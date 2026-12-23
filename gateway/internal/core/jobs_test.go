@@ -42,7 +42,7 @@ func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 		t.Fatal("a single gateway has a cluster node")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	h.App.OncePerPeriod(ctx, "test_task", sched, run)
+	h.Gateway.OncePerPeriod(ctx, "test_task", sched, run)
 	h.WaitFor("the task ran", func() bool { return runs.Load() == 1 })
 	time.Sleep(100 * time.Millisecond)
 	cancel()
@@ -57,7 +57,7 @@ func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 	h = apptest.New(t, apptest.Options{Dir: dir})
 	ctx, cancel = context.WithCancel(context.Background())
 	defer cancel()
-	h.App.OncePerPeriod(ctx, "test_task", sched, run)
+	h.Gateway.OncePerPeriod(ctx, "test_task", sched, run)
 	time.Sleep(300 * time.Millisecond)
 	if runs.Load() != 1 {
 		t.Fatalf("the restart made the task run again: %d", runs.Load())
@@ -80,7 +80,7 @@ func TestSingleGatewayTakesUpAFailedRunWhereItStopped(t *testing.T) {
 	calls, fail := 0, true
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	h.App.OncePerPeriod(ctx, "test_mail",
+	h.Gateway.OncePerPeriod(ctx, "test_mail",
 		func() jobs.Schedule { return jobs.Schedule{Every: 24 * time.Hour, Grace: 10 * time.Second} },
 		func(_ context.Context, r *jobs.Run) error {
 			mu.Lock()
@@ -123,18 +123,18 @@ func TestSingleGatewayRotatesBrowserCheckKeysWhileItRuns(t *testing.T) {
 	clock := &testClock{t: time.Now().UTC()}
 	t.Cleanup(core.SetJobsClock(clock.now, 5*time.Millisecond))
 	h := apptest.New(t, apptest.Options{})
-	key := string(humanCheck(t, h.App).Current().ClearanceKey)
+	key := string(humanCheck(t, h.Gateway).Current().ClearanceKey)
 	// The first look finds young keys and changes nothing.
 	time.Sleep(200 * time.Millisecond)
-	if string(humanCheck(t, h.App).Current().ClearanceKey) != key {
+	if string(humanCheck(t, h.Gateway).Current().ClearanceKey) != key {
 		t.Fatal("young keys were rotated")
 	}
-	if err := h.App.AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
+	if err := h.Gateway.AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	clock.add(time.Hour + time.Second)
 	h.WaitFor("the keys are rotated", func() bool {
-		st := humanCheck(t, h.App).Current()
+		st := humanCheck(t, h.Gateway).Current()
 		return string(st.ClearanceKey) != key && string(st.PrevClearanceKey) == key
 	})
 }

@@ -32,7 +32,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 `})
 	h.Login()
 	// Scenarios act only after the learning period.
-	if err := h.App.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	const attacker = "198.51.100.7"
@@ -180,7 +180,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		t.Fatalf("settings: %s", b)
 	}
 	b = expect(t, h, "PATCH", "/behaviour/settings", map[string]any{"scenarios": map[string]any{"waf_repeat": "block"}}, 200, "BehaviourSettings")
-	if h.App.Config().Behaviour.Scenarios.WAFRepeat.Mode != "block" {
+	if h.Gateway.Config().Behaviour.Scenarios.WAFRepeat.Mode != "block" {
 		t.Fatalf("patch not applied: %s", b)
 	}
 

@@ -288,16 +288,16 @@ func TestTmpdirStack(t *testing.T) {
 	cfgA := writeSiteAt(t, dirA, testport.Free(t), testport.Free(t), "")
 	cfgB := writeSiteAt(t, dirB, testport.Free(t), testport.Free(t), "")
 
-	a, err := core.New(t.Context(), core.Options{ConfigPath: cfgA, BodyTemp: true, Modules: modulesForTest(t)})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: cfgA, BodyTemp: true, Modules: modulesForTest(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { a.Stop() })
+	t.Cleanup(func() { gw.Stop() })
 	dirAEnv := core.BodyTempDir(filepath.Join(dirA, "data"))
 	if got := os.Getenv("TMPDIR"); got != dirAEnv {
 		t.Fatalf("TMPDIR after session A build = %q, want %q", got, dirAEnv)
 	}
-	b, err := core.New(t.Context(), core.Options{ConfigPath: cfgB, BodyTemp: true, Modules: modulesForTest(t)})
+	b, err := core.NewGateway(t.Context(), core.Options{ConfigPath: cfgB, BodyTemp: true, Modules: modulesForTest(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,11 +307,11 @@ func TestTmpdirStack(t *testing.T) {
 		t.Fatalf("TMPDIR after session B build = %q, want %q", got, dirBEnv)
 	}
 
-	if err := a.Start(); err != nil {
+	if err := gw.Start(); err != nil {
 		t.Fatal(err)
 	}
 	// Free A while B is alive: TMPDIR must stay on B.
-	a.Stop()
+	gw.Stop()
 	if got := os.Getenv("TMPDIR"); got != dirBEnv {
 		t.Fatalf("TMPDIR after freeing A while B alive = %q, want %q (B)", got, dirBEnv)
 	}

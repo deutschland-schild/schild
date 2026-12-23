@@ -158,7 +158,7 @@ func gateOf(t *testing.T, a *App) *gate.Gate {
 }
 
 // sessionOf is the running gateway behind a loaded config.
-func sessionOf(a *App) *core.App { return a.st.app }
+func sessionOf(a *App) *core.Gateway { return a.st.app }
 
 // TestUsagePoolSharesAndReleases: two configs with one schild.yaml share one
 // Schild instance (one gate, one SQLite handle, refcount 2); Cleanup of one

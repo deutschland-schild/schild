@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
-// What the app does for the module schild.dashboard.
+// What the gateway does for the module schild.dashboard.
 
 const dashboardModule = "schild.dashboard"
 
@@ -25,35 +25,35 @@ func CheckDashboardModule(cfg *config.Site, loaded map[string]modules.SchildServ
 }
 
 // forDashboard is TEMPORARY, see modules.ForDashboard.
-func (a *App) forDashboard() modules.ForDashboard {
+func (gw *Gateway) forDashboard() modules.ForDashboard {
 	return modules.ForDashboard{
-		SetupCode: a.setupCode,
+		SetupCode: gw.setupCode,
 
-		Ready:       a.Gate.Ready,
-		Mode:        func() string { return a.Gate.Settings().Mode },
-		ClientOf:    func(r *http.Request) clientip.Result { return a.Gate.Settings().Resolver.Resolve(r) },
-		Releases:    a.Gate.Exceptions,
-		Requests24h: &a.Gate.Counters.Rolling,
-		Latency:     &a.Gate.Counters.Latency,
-		OwnAddress:  a.ownAddress,
+		Ready:       gw.Gate.Ready,
+		Mode:        func() string { return gw.Gate.Settings().Mode },
+		ClientOf:    func(r *http.Request) clientip.Result { return gw.Gate.Settings().Resolver.Resolve(r) },
+		Releases:    gw.Gate.Exceptions,
+		Requests24h: &gw.Gate.Counters.Rolling,
+		Latency:     &gw.Gate.Counters.Latency,
+		OwnAddress:  gw.ownAddress,
 
-		ProxiesTooBroad: a.proxiesTooBroad,
-		ProxyMissing:    a.Gate.Proxies.Missing,
-		SettingsDropped: a.SettingsDropped,
+		ProxiesTooBroad: gw.proxiesTooBroad,
+		ProxyMissing:    gw.Gate.Proxies.Missing,
+		SettingsDropped: gw.SettingsDropped,
 
-		Apply:              a.Apply,
-		ApplyBehaviour:     a.ApplyBehaviour,
-		ApplyDistributed:   a.ApplyDistributed,
-		SetDashboardLimits: a.SetDashboardLimits,
-		DashboardLimits:    a.DashboardLimits,
-		InstalledAt:        a.InstalledAt,
+		Apply:              gw.Apply,
+		ApplyBehaviour:     gw.ApplyBehaviour,
+		ApplyDistributed:   gw.ApplyDistributed,
+		SetDashboardLimits: gw.SetDashboardLimits,
+		DashboardLimits:    gw.DashboardLimits,
+		InstalledAt:        gw.InstalledAt,
 
-		Exceptions: a.listRuleExceptions,
+		Exceptions: gw.listRuleExceptions,
 		CreateException: func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
-			return a.createRuleException(ctx, req, "", "")
+			return gw.createRuleException(ctx, req, "", "")
 		},
 		RemoveException: func(ctx context.Context, key string, rules []string) (bool, error) {
-			return a.removeRuleException(ctx, key, rules, "", "", "")
+			return gw.removeRuleException(ctx, key, rules, "", "", "")
 		},
 	}
 }

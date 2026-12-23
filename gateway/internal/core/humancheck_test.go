@@ -22,9 +22,9 @@ import (
 )
 
 // humanCheck is the browser check of a gateway.
-func humanCheck(t testing.TB, a *core.App) *humancheck.HumanCheckService {
+func humanCheck(t testing.TB, gw *core.Gateway) *humancheck.HumanCheckService {
 	t.Helper()
-	return core.RunningModule[*humancheck.HumanCheckService](t, a)
+	return core.RunningModule[*humancheck.HumanCheckService](t, gw)
 }
 
 // TestReloadKeepsTheBrowserCheck (RFC-0153): a reload makes the browser check
@@ -83,18 +83,18 @@ func TestReloadKeepsTheBrowserCheck(t *testing.T) {
 			t.Fatal("the task has no solution")
 		}
 	}
-	verify := humanCheck(t, h.App).Current().Prefix + "verify"
+	verify := humanCheck(t, h.Gateway).Current().Prefix + "verify"
 	solution := url.Values{"token": {field(`name="token" value="([^"]+)"`)}, "number": {strconv.Itoa(number)}}
 	if resp, _ = visit("POST", "a.example", verify, "", solution); resp.StatusCode != http.StatusSeeOther || len(resp.Cookies()) != 1 {
 		t.Fatalf("the solution: %d, cookies %v", resp.StatusCode, resp.Cookies())
 	}
 	passed := resp.Cookies()[0].Value
 
-	before := humanCheck(t, h.App)
+	before := humanCheck(t, h.Gateway)
 	if _, err := h.Reload(); err != nil {
 		t.Fatal(err)
 	}
-	after := humanCheck(t, h.App)
+	after := humanCheck(t, h.Gateway)
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
 	}
@@ -125,39 +125,39 @@ func TestReloadKeepsTheBrowserCheck(t *testing.T) {
 // schild.db with a policy, asks no visitor and leaves the policy as it is.
 func TestGatewayWithoutBrowserCheck(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	website := h.App.Sites.View().Websites()[0].ID
-	if _, err := humanCheck(t, h.App).SetPolicy(t.Context(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", ""); err != nil {
+	website := h.Gateway.Sites.View().Websites()[0].ID
+	if _, err := humanCheck(t, h.Gateway).SetPolicy(t.Context(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", ""); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := h.App.Store.Get(t.Context(), humancheck.StoreKey)
+	stored, err := h.Gateway.Store.Get(t.Context(), humancheck.StoreKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	status := func(a *core.App) int {
+	status := func(gw *core.Gateway) int {
 		w, r := httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
 		r.Header.Set("Accept", "text/html")
-		a.Gate.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		gw.Gate.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
 		return w.Code
 	}
-	if n := status(h.App); n != hc.StatusChallenge {
+	if n := status(h.Gateway); n != hc.StatusChallenge {
 		t.Fatalf("with the module: %d", n)
 	}
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := core.New(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t), NoListeners: true})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t), NoListeners: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Stop()
+	defer gw.Stop()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel() // before Stop, which waits for the loops
-	a.Loops(ctx)
-	if n := status(a); n != 200 {
+	gw.Loops(ctx)
+	if n := status(gw); n != 200 {
 		t.Errorf("without the module: %d", n)
 	}
-	if now, err := a.Store.Get(t.Context(), humancheck.StoreKey); err != nil || !bytes.Equal(now, stored) {
+	if now, err := gw.Store.Get(t.Context(), humancheck.StoreKey); err != nil || !bytes.Equal(now, stored) {
 		t.Errorf("the stored policy changed (%v): %s", err, now)
 	}
 }

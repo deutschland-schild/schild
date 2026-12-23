@@ -70,8 +70,8 @@ func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, text []by
 
 // readLoaded is readCaddyfile for the Caddyfile of a config that Caddy
 // provisions.
-func (a *App) readLoaded(cfg *config.Site, prev *sites.View, file *Caddyfile) (*nextIngress, error) {
-	n, err := readCaddyfile(cfg, a.dataDir, prev, []byte(file.Text), file.Additional)
+func (gw *Gateway) readLoaded(cfg *config.Site, prev *sites.View, file *Caddyfile) (*nextIngress, error) {
+	n, err := readCaddyfile(cfg, gw.dataDir, prev, []byte(file.Text), file.Additional)
 	if err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
@@ -83,9 +83,9 @@ func (a *App) readLoaded(cfg *config.Site, prev *sites.View, file *Caddyfile) (*
 
 // checkLoaded checks the Caddyfile of a config that shall take the place of
 // the running one. Called with the access lock held.
-func (a *App) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, error) {
-	running := a.ingress.now()
-	if running.json == nil || a.Draining() {
+func (gw *Gateway) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, error) {
+	running := gw.ingress.now()
+	if running.json == nil || gw.Draining() {
 		return nil, errors.New("ingress: this gateway is starting or stopping")
 	}
 	if file.Replaces != "" && file.Replaces != running.sha {
@@ -103,12 +103,12 @@ func (a *App) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, erro
 		}
 		// With routes that cannot be read a start goes on without them. A
 		// reload would take them away.
-		additional, err := additionalCaddyfile(a.dataDir)
+		additional, err := additionalCaddyfile(gw.dataDir)
 		if err != nil {
 			return nil, fmt.Errorf("ingress: %w. The running config stays", err)
 		}
 		// A route that was loaded a moment ago runs before routes.json has it.
-		module, ok, err := modules.Find[modules.ChangesCaddyfile](a.core())
+		module, ok, err := modules.Find[modules.ChangesCaddyfile](gw.core())
 		if err != nil {
 			return nil, err
 		}
@@ -117,14 +117,14 @@ func (a *App) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, erro
 			return nil, errors.New("ingress: the routes changed since the command read them, run it again")
 		}
 	}
-	n, err := a.readLoaded(cfg, a.Sites.View(), file)
+	n, err := gw.readLoaded(cfg, gw.Sites.View(), file)
 	if err != nil {
 		return nil, err
 	}
 	if err := sameStorage(running, n.ing); err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
-	if err := a.checkLocked(running, n.view, n.ing.JSON); err != nil {
+	if err := gw.checkLocked(running, n.view, n.ing.JSON); err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
 	return n, nil
@@ -132,60 +132,60 @@ func (a *App) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, erro
 
 // putInForce takes the websites of n over once Caddy runs it. Requests of the
 // old config still find theirs, until OldConfigEnded.
-func (a *App) putInForce(n *nextIngress) {
-	a.Sites.Swap(n.view)
-	a.ingress.set(n)
+func (gw *Gateway) putInForce(n *nextIngress) {
+	gw.Sites.Swap(n.view)
+	gw.ingress.set(n)
 }
 
 // OldConfigEnded: Caddy has ended the config before the running one, no
 // request uses its websites any more.
-func (a *App) OldConfigEnded() { a.Sites.Settle() }
+func (gw *Gateway) OldConfigEnded() { gw.Sites.Settle() }
 
 // FirstConfigRuns: Caddy runs the config this gateway started with.
-func (a *App) FirstConfigRuns(ctx context.Context) {
-	cfg := a.Config()
-	if a.first == nil {
-		a.log.Info("schild running", "profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
+func (gw *Gateway) FirstConfigRuns(ctx context.Context) {
+	cfg := gw.Config()
+	if gw.first == nil {
+		gw.log.Info("schild running", "profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
 			"dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics, "version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
 		return
 	}
-	n := a.first
-	a.auditLoaded(ctx, n)
-	a.ingress.set(n)
-	a.logIngressRuns(cfg, n.ing)
+	n := gw.first
+	gw.auditLoaded(ctx, n)
+	gw.ingress.set(n)
+	gw.logIngressRuns(cfg, n.ing)
 }
 
 // auditLoaded records the Caddyfile of a start or a reload.
-func (a *App) auditLoaded(ctx context.Context, n *nextIngress) {
+func (gw *Gateway) auditLoaded(ctx context.Context, n *nextIngress) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditWait)
 	defer cancel()
-	if err := a.auditCaddyConfig(ctx, n.ing.JSON, auditlog.Origin{}); err != nil {
-		a.log.Error("audit log: the applied configuration is not recorded", "source", configSourceCaddyfile, "err", err)
+	if err := gw.auditCaddyConfig(ctx, n.ing.JSON, auditlog.Origin{}); err != nil {
+		gw.log.Error("audit log: the applied configuration is not recorded", "source", configSourceCaddyfile, "err", err)
 	}
 }
 
-func (a *App) logIngressRuns(cfg *config.Site, ing *caddymodule.Ingress) {
+func (gw *Gateway) logIngressRuns(cfg *config.Site, ing *caddymodule.Ingress) {
 	var names []string
 	for _, s := range ing.Check.Sites {
 		names = append(names, s.Name())
 	}
-	a.log.Info("schild running as ingress", "profile", cfg.Profile, "caddyfile", cfg.Ingress.Caddyfile,
+	gw.log.Info("schild running as ingress", "profile", cfg.Profile, "caddyfile", cfg.Ingress.Caddyfile,
 		"storage", ing.StorageRoot, "sites", strings.Join(names, "; "), "dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics,
 		"version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
 }
 
 // loadThroughCaddy gives Caddy the whole config with n in it. The module
 // schild checks n again and puts it in force.
-func (a *App) loadThroughCaddy(n *nextIngress, replaces string) error {
+func (gw *Gateway) loadThroughCaddy(n *nextIngress, replaces string) error {
 	var m map[string]any
 	if err := json.Unmarshal(n.ing.JSON, &m); err != nil {
 		return err
 	}
-	cfgJSON, err := withSchild(m, a.opts.ConfigPath, a.settingsFile(), a.dataDir, n.caddyfile(replaces))
+	cfgJSON, err := withSchild(m, gw.opts.ConfigPath, gw.settingsFile(), gw.dataDir, n.caddyfile(replaces))
 	if err != nil {
 		return err
 	}
-	return a.opts.Load(cfgJSON)
+	return gw.opts.Load(cfgJSON)
 }
 
 // withSchild adds to the Caddy config m of the sites what makes it a config of

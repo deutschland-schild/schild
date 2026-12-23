@@ -42,7 +42,7 @@ func TestTransferRateOfRequests(t *testing.T) {
 	a, b := pair(t)
 	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 	time.Sleep(3 * time.Second)
-	ra, rb := a.h.App.Ring(), b.h.App.Ring()
+	ra, rb := a.h.Gateway.Ring(), b.h.Gateway.Ring()
 	a0, b0 := ra.Stats(), rb.Stats()
 	uas := []string{"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "curl/8.9.1"}
 	total := rate * secs

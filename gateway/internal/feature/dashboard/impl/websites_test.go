@@ -42,7 +42,7 @@ func visitHost(t *testing.T, h *apptest.Harness, host, path, ip string) int {
 func TestWebsites(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example", "www.shop.example"}, Schild: true},
 		{Addresses: []string{"verein.example"}, Schild: true},
 		{Addresses: []string{"legacy.example"}, Proxies: true},
@@ -163,7 +163,7 @@ func TestWebsites(t *testing.T) {
 func TestWouldBlockReason(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe"})
 	h.Login()
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example"}, Schild: true},
 	}}))
 	if c := visitHost(t, h, "shop.example", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.5"); c != 200 {
@@ -199,13 +199,13 @@ func TestWouldBlockReason(t *testing.T) {
 func TestBlockLongCount(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example"}, Schild: true},
 	}}))
 	now := time.Now().UTC().Truncate(time.Second)
 	for i, lv := range []int{1, 3} {
 		since := now.Add(-time.Duration(i+1) * time.Minute)
-		if err := h.App.Store.PutBlock(context.Background(), events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", 70+i), KeyBits: 32, NetClass: "hosting",
+		if err := h.Gateway.Store.PutBlock(context.Background(), events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", 70+i), KeyBits: 32, NetClass: "hosting",
 			Source: "behaviour:login_bruteforce", Level: lv, DurationS: 86400 * 2, Since: since.Format(time.RFC3339),
 			Until: since.Add(48 * time.Hour).Format(time.RFC3339), Incident: fmt.Sprintf("K7QM-4XB%d", 2+i)}); err != nil {
 			t.Fatal(err)

@@ -9,15 +9,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
-// Component is a subsystem managed explicitly by App.
+// Component is a subsystem managed explicitly by Gateway.
 // Unlike Caddy's init()-based module registry, components are constructed and
-// registered explicitly in App.New so dependencies stay statically traceable.
+// registered explicitly in core.NewGateway so dependencies stay statically traceable.
 type Component interface {
 	Name() string
 }
 
 // LoopRunner is implemented by components that run a long-lived background loop.
-// App starts each LoopRunner through goLoop (panic recovery, restart, and
+// Gateway starts each LoopRunner through goLoop (panic recovery, restart, and
 // clean shutdown via context cancellation).
 type LoopRunner interface {
 	Component
@@ -32,7 +32,7 @@ type Reloadable interface {
 }
 
 // Cleaner is optionally implemented by components that release resources when
-// the owning App shuts down. Cleanups run in reverse registration order.
+// the owning Gateway shuts down. Cleanups run in reverse registration order.
 type Cleaner interface {
 	Component
 	Cleanup() error
@@ -71,28 +71,28 @@ func newCleanerComponent(name string, closeFn func() error) Cleaner {
 	return cleanerComponent{name: name, close: closeFn}
 }
 
-// registerComponent adds c to App's explicit lifecycle list.
-func (a *App) registerComponent(c Component) {
+// registerComponent adds c to Gateway's explicit lifecycle list.
+func (gw *Gateway) registerComponent(c Component) {
 	if c == nil {
 		return
 	}
-	a.components = append(a.components, c)
+	gw.components = append(gw.components, c)
 }
 
 // startComponents launches every registered LoopRunner via goLoop in
 // registration order.
-func (a *App) startComponents(ctx context.Context) {
-	for _, c := range a.components {
+func (gw *Gateway) startComponents(ctx context.Context) {
+	for _, c := range gw.components {
 		if r, ok := c.(LoopRunner); ok {
-			a.goLoop(ctx, r.Name(), r.Run)
+			gw.goLoop(ctx, r.Name(), r.Run)
 		}
 	}
 }
 
 // applyComponents propagates a validated runtime config to every registered
 // Reloadable component in registration order.
-func (a *App) applyComponents(ctx context.Context, cfg *config.Site) error {
-	for _, c := range a.components {
+func (gw *Gateway) applyComponents(ctx context.Context, cfg *config.Site) error {
+	for _, c := range gw.components {
 		if r, ok := c.(Reloadable); ok {
 			if err := r.Apply(ctx, cfg); err != nil {
 				return err
@@ -104,42 +104,42 @@ func (a *App) applyComponents(ctx context.Context, cfg *config.Site) error {
 
 // cleanupComponents invokes Cleanup on every registered Cleaner in reverse
 // registration order, logging any error without stopping subsequent cleanups.
-func (a *App) cleanupComponents() {
-	for i := len(a.components) - 1; i >= 0; i-- {
-		if cl, ok := a.components[i].(Cleaner); ok {
-			if err := cl.Cleanup(); err != nil && a.log != nil {
-				a.log.Warn("component cleanup", "component", cl.Name(), "err", err)
+func (gw *Gateway) cleanupComponents() {
+	for i := len(gw.components) - 1; i >= 0; i-- {
+		if cl, ok := gw.components[i].(Cleaner); ok {
+			if err := cl.Cleanup(); err != nil && gw.log != nil {
+				gw.log.Warn("component cleanup", "component", cl.Name(), "err", err)
 			}
 		}
 	}
 }
 
-// registerDefaultComponents wires App's background loops and shutdown cleanups
+// registerDefaultComponents wires Gateway's background loops and shutdown cleanups
 // into the explicit component lifecycle in a single readable place.
-func (a *App) registerDefaultComponents() {
-	a.registerComponent(newLoopComponent("events", a.Events.Run))
-	a.registerComponent(newLoopComponent("incidents", func(ctx context.Context) {
-		a.Gate.RunIncidents(ctx, a.Store)
+func (gw *Gateway) registerDefaultComponents() {
+	gw.registerComponent(newLoopComponent("events", gw.Events.Run))
+	gw.registerComponent(newLoopComponent("incidents", func(ctx context.Context) {
+		gw.Gate.RunIncidents(ctx, gw.Store)
 	}))
-	a.registerComponent(newLoopComponent("body-spool", a.spoolLoop))
-	a.registerComponent(newLoopComponent("memory", a.watchMemory))
+	gw.registerComponent(newLoopComponent("body-spool", gw.spoolLoop))
+	gw.registerComponent(newLoopComponent("memory", gw.watchMemory))
 	// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
-	a.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
-	a.registerComponent(newLoopComponent("summaries", func(ctx context.Context) {
+	gw.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
+	gw.registerComponent(newLoopComponent("summaries", func(ctx context.Context) {
 		every(ctx, time.Minute, func() {
-			a.flushSummaries(ctx)
-			if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-				a.Gate.Exceptions.Load(xs)
+			gw.flushSummaries(ctx)
+			if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
+				gw.Gate.Exceptions.Load(xs)
 			}
 		})
 	}))
-	a.registerComponent(newLoopComponent("retention", a.retentionLoop))
-	a.registerComponent(newLoopComponent("audit", a.Audit.Run))
-	if a.mirror != nil {
-		a.registerComponent(newCleanerComponent("event-mirror", func() error {
-			a.mirror.Close()
+	gw.registerComponent(newLoopComponent("retention", gw.retentionLoop))
+	gw.registerComponent(newLoopComponent("audit", gw.Audit.Run))
+	if gw.mirror != nil {
+		gw.registerComponent(newCleanerComponent("event-mirror", func() error {
+			gw.mirror.Close()
 			return nil
 		}))
 	}
-	a.registerComponent(newLoopComponent("storage-budget", a.storageBudgetLoop))
+	gw.registerComponent(newLoopComponent("storage-budget", gw.storageBudgetLoop))
 }

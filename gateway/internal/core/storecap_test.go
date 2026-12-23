@@ -15,21 +15,21 @@ import (
 func TestNoteCapWarnsOncePerHour(t *testing.T) {
 	Parallel(t)
 	var buf bytes.Buffer
-	a := &App{log: slog.New(slog.NewTextHandler(&buf, nil))}
+	gw := &Gateway{log: slog.New(slog.NewTextHandler(&buf, nil))}
 	now := time.Now()
 	r := &store.CapResult{CapBytes: 10 << 20, UsedAfter: 12 << 20, Unreachable: true}
-	a.noteCap(r, now)
-	a.noteCap(r, now.Add(30*time.Minute))
-	a.noteCap(r, now.Add(59*time.Minute))
-	if n := strings.Count(buf.String(), "store_cap_unreachable"); n != 1 || !a.capUnreachable.Load() {
-		t.Fatalf("%d warnings, flag %t:\n%s", n, a.capUnreachable.Load(), buf.String())
+	gw.noteCap(r, now)
+	gw.noteCap(r, now.Add(30*time.Minute))
+	gw.noteCap(r, now.Add(59*time.Minute))
+	if n := strings.Count(buf.String(), "store_cap_unreachable"); n != 1 || !gw.capUnreachable.Load() {
+		t.Fatalf("%d warnings, flag %t:\n%s", n, gw.capUnreachable.Load(), buf.String())
 	}
-	a.noteCap(r, now.Add(61*time.Minute))
+	gw.noteCap(r, now.Add(61*time.Minute))
 	if n := strings.Count(buf.String(), "store_cap_unreachable"); n != 2 {
 		t.Fatalf("%d warnings after an hour", n)
 	}
-	a.noteCap(&store.CapResult{CapBytes: 10 << 20, UsedAfter: 9 << 20}, now.Add(62*time.Minute))
-	if a.capUnreachable.Load() {
+	gw.noteCap(&store.CapResult{CapBytes: 10 << 20, UsedAfter: 9 << 20}, now.Add(62*time.Minute))
+	if gw.capUnreachable.Load() {
 		t.Fatal("flag not cleared")
 	}
 }

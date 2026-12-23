@@ -49,7 +49,7 @@ func TestCrawlerStaleBotID(t *testing.T) {
 	h.Login()
 	id := websiteID(t, h)
 	raw := fmt.Sprintf(`{"entries":{%q:{"policy":{"bots":{"claudebot":"block","dropped-bot":"block"}},"updated_at":"2026-11-02T10:00:00Z","actor":"dashboard"}}}`, id)
-	if err := h.App.Store.Put(context.Background(), crawlers.StoreKey, []byte(raw)); err != nil {
+	if err := h.Gateway.Store.Put(context.Background(), crawlers.StoreKey, []byte(raw)); err != nil {
 		t.Fatal(err)
 	}
 	dir := h.Dir
@@ -105,8 +105,8 @@ func TestCrawlerEngineFromConfig(t *testing.T) {
 		t.Run(fmt.Sprintf("monitoring-%v-ranges-%v", tc.monitoring, tc.ranges), func(t *testing.T) {
 			extra := fmt.Sprintf("monitoring:\n  enabled: %v\nbots:\n  verify:\n    ranges: %v\n", tc.monitoring, tc.ranges)
 			h := apptest.New(t, apptest.Options{Extra: extra})
-			if (h.App.Monitor != nil) != tc.monitoring {
-				t.Fatalf("monitor %v", h.App.Monitor != nil)
+			if (h.Gateway.Monitor != nil) != tc.monitoring {
+				t.Fatalf("monitor %v", h.Gateway.Monitor != nil)
 			}
 			h.Login()
 			id := websiteID(t, h)
@@ -221,11 +221,11 @@ func TestCrawlerPolicyDashboard(t *testing.T) {
 
 	// Every change is an event with the dashboard user.
 	h.Flush()
-	rows, _, err := h.App.Store.ListEvents(t.Context(), store.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
+	rows, _, err := h.Gateway.Store.ListEvents(t.Context(), store.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
 	if err != nil || len(rows) != 3 {
 		t.Fatalf("events: %d %v", len(rows), err)
 	}
-	ev, _ := h.App.Store.GetEvent(t.Context(), rows[0].ID)
+	ev, _ := h.Gateway.Store.GetEvent(t.Context(), rows[0].ID)
 	if !strings.Contains(string(ev.Body), `"actor":"dashboard"`) || !strings.Contains(string(ev.Body), `"bots":{"gptbot":"allow"}`) {
 		t.Fatalf("event %s", ev.Body)
 	}

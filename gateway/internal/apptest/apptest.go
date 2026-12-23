@@ -1,6 +1,6 @@
 //go:build !release
 
-// Package apptest assembles a complete schild (core.New) with a test backend
+// Package apptest assembles a complete schild (core.NewGateway) with a test backend
 // for integration and API contract tests. TEST ONLY.
 //
 // # Which test may run in parallel
@@ -15,7 +15,7 @@
 //     (Options.Caddyfile). A process has one Caddy, and the check of a
 //     Caddyfile binds a gate for a moment. New refuses both in a parallel
 //     test.
-//   - It changes something of the package: a hook or a time of package app
+//   - It changes something of the package: a hook or a time of package core
 //     (the functions core.Set..., core.OneGroupHashKey, core.StartAsBuildBefore
 //     and variables such as loopRestart). These are for every gateway of the
 //     process.
@@ -30,8 +30,8 @@
 // show says so in a comment ("Not parallel: ...").
 //
 // What a parallel test may rely on: a directory of its own (t.TempDir), a
-// port of its own until it ends (FreeAddr), and state on its own *core.App
-// (methods such as App.SetClocks are fine).
+// port of its own until it ends (FreeAddr), and state on its own *core.Gateway
+// (methods such as Gateway.SetClocks are fine).
 package apptest
 
 import (
@@ -72,7 +72,7 @@ import (
 // Harness is a running schild with a test backend.
 type Harness struct {
 	T       testing.TB
-	App     *core.App
+	Gateway *core.Gateway
 	Backend *httptest.Server
 	Proxy   *httptest.Server
 	Dash    *httptest.Server
@@ -90,12 +90,12 @@ type Harness struct {
 	done        chan error
 	startErr    error // of a start that was refused (Options.StartFails)
 	closed      bool
-	endModules  func() // of core.New, without Listeners
+	endModules  func() // of core.NewGateway, without Listeners
 	cancel      context.CancelFunc
 	Password    string
 	// SetupCode is the one of the first start, "" with a password or a reset.
 	SetupCode string
-	// NewErr is the error of core.New with Options.NewFails.
+	// NewErr is the error of core.NewGateway with Options.NewFails.
 	NewErr error
 }
 
@@ -135,17 +135,17 @@ type Options struct {
 	// verification do not depend on the day they run.
 	BotsNow func() time.Time
 	// StartFails: the test expects the start to be refused. Stop returns
-	// its error, and there is no App.
+	// its error, and there is no Gateway.
 	StartFails bool
-	// NewFails: the test expects core.New to refuse the start; the harness
+	// NewFails: the test expects core.NewGateway to refuse the start; the harness
 	// then holds its error (NewErr) and nothing runs.
 	NewFails bool
-	// BeforeLoops runs on the app after core.New and before its loops start:
+	// BeforeLoops runs on the gateway after core.NewGateway and before its loops start:
 	// a test sets a hook there that the first round of a loop has to meet.
-	BeforeLoops func(a *core.App)
+	BeforeLoops func(gw *core.Gateway)
 }
 
-// FreeAddr returns a 127.0.0.1 address for a listener of the app, which
+// FreeAddr returns a 127.0.0.1 address for a listener of the gateway, which
 // binds it later (testport: nobody takes the port in between).
 func FreeAddr(t testing.TB) string {
 	t.Helper()
@@ -224,11 +224,11 @@ func New(t testing.TB, o Options) *Harness {
 	if os.Getenv("SCHILD_TEST_LOG") != "" {
 		log = slog.New(slog.NewTextHandler(os.Stderr, nil))
 	}
-	var a *core.App
+	var gw *core.Gateway
 	var err error
 	loaded := caddyplugin.Modules()
 	if o.Listeners {
-		a, err = h.startCaddy(ctx, cfgPath, []byte(yaml), log, o)
+		gw, err = h.startCaddy(ctx, cfgPath, []byte(yaml), log, o)
 		if o.StartFails {
 			if err == nil {
 				t.Error("the gateway started, the test expects it to refuse")
@@ -244,14 +244,14 @@ func New(t testing.TB, o Options) *Harness {
 		delete(loaded, o.Without)
 		var forConfig core.LoadedModules
 		forConfig, h.endModules = oneConfig(t, loaded)
-		a, err = core.New(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+		gw, err = core.NewGateway(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
 	}
 	if o.NewFails {
 		cancel()
 		h.endModules()
 		h.Backend.Close()
 		if err == nil {
-			t.Fatal("core.New started, the test expects it to refuse")
+			t.Fatal("core.NewGateway started, the test expects it to refuse")
 		}
 		h.NewErr = err
 		return h
@@ -259,13 +259,13 @@ func New(t testing.TB, o Options) *Harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.App, h.SetupCode = a, a.SetupCode()
+	h.Gateway, h.SetupCode = gw, gw.SetupCode()
 	if !o.Listeners {
-		a.Events.Validate = true
+		gw.Events.Validate = true
 		if o.BeforeLoops != nil {
-			o.BeforeLoops(a)
+			o.BeforeLoops(gw)
 		}
-		a.Loops(ctx)
+		gw.Loops(ctx)
 	}
 	backendURL := h.Backend.URL
 	forward := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -280,8 +280,8 @@ func New(t testing.TB, o Options) *Harness {
 		w.WriteHeader(resp.StatusCode)
 		_, _ = io.Copy(w, resp.Body)
 	})
-	h.Proxy = httptest.NewServer(a.Gate.Handler(forward))
-	h.Dash = httptest.NewServer(h.dashboard(a))
+	h.Proxy = httptest.NewServer(gw.Gate.Handler(forward))
+	h.Dash = httptest.NewServer(h.dashboard(gw))
 	jar, _ := cookiejar.New(nil)
 	h.Client = &http.Client{Jar: jar}
 	t.Cleanup(h.Close)
@@ -295,7 +295,7 @@ type runningDashboard interface {
 
 // dashboard answers with the dashboard of the config that runs, 404 in a build
 // without it.
-func (h *Harness) dashboard(a *core.App) http.Handler {
+func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 	var (
 		mu      sync.Mutex
 		service runningDashboard
@@ -303,7 +303,7 @@ func (h *Harness) dashboard(a *core.App) http.Handler {
 	)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		for _, m := range a.RunningModules() {
+		for _, m := range gw.RunningModules() {
 			if d, ok := m.(runningDashboard); ok && d != service {
 				service, handler = d, d.Handler()
 			}
@@ -335,7 +335,7 @@ func NeededModules(t testing.TB, more ...string) core.LoadedModules {
 	return LoadModules(t, factories)
 }
 
-// LoadModules gives a gateway of core.New its modules, and ends them with the test.
+// LoadModules gives a gateway of core.NewGateway its modules, and ends them with the test.
 func LoadModules(t testing.TB, factories map[string]modules.SchildServiceFactory) core.LoadedModules {
 	loaded, end := oneConfig(t, factories)
 	t.Cleanup(end)
@@ -371,7 +371,7 @@ func cleanUp(t testing.TB, loaded map[string]modules.SchildServiceFactory) {
 // Module returns the module of the gateway that runs now and has the type M.
 func Module[M any](h *Harness) M {
 	h.T.Helper()
-	for _, m := range h.App.RunningModules() {
+	for _, m := range h.Gateway.RunningModules() {
 		if m, ok := m.(M); ok {
 			return m
 		}
@@ -385,16 +385,16 @@ func Module[M any](h *Harness) M {
 // adapter, loaded by Caddy, which starts the module schild. It returns when
 // all of it runs. Caddy stops when ctx ends or the process gets SIGTERM, the
 // signal a drain sends.
-func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log *slog.Logger, o Options) (*core.App, error) {
-	var a *core.App
+func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log *slog.Logger, o Options) (*core.Gateway, error) {
+	var gw *core.Gateway
 	core.TestOptions = func(opts *core.Options) {
 		// TMPDIR belongs to the whole test binary.
 		opts.Log, opts.BodyTemp, opts.BotsNow = log, false, botsNow(o)
-		opts.BeforeLoops = func(started *core.App) {
-			a = started
-			a.Events.Validate = true
+		opts.BeforeLoops = func(started *core.Gateway) {
+			gw = started
+			gw.Events.Validate = true
 			if o.BeforeLoops != nil {
-				o.BeforeLoops(a)
+				o.BeforeLoops(gw)
 			}
 		}
 	}
@@ -422,10 +422,10 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 		case <-term:
 		}
 		// What the module does when the process ends (event "stopping").
-		a.DrainTraffic()
+		gw.DrainTraffic()
 		h.done <- caddy.Stop()
 	}()
-	return a, nil
+	return gw, nil
 }
 
 // Reload is `schild reload`: the adapter reads schild.yaml and the Caddyfile
@@ -481,7 +481,7 @@ func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 	return b.String()
 }
 
-// Stop ends the app (Caddy too in listener mode) and returns its error, with
+// Stop ends the gateway (Caddy too in listener mode) and returns its error, with
 // StartFails that of the start.
 func (h *Harness) Stop() error {
 	if h.closed {
@@ -500,13 +500,13 @@ func (h *Harness) Stop() error {
 		}
 	}
 	time.Sleep(50 * time.Millisecond)
-	// Without listeners nothing calls App.Stop; end what it would end, so no writer of the request ring or the
+	// Without listeners nothing calls Gateway.Stop; end what it would end, so no writer of the request ring or the
 	// metrics store is still busy when the test removes its temp directory.
-	for _, m := range h.App.RunningModules() {
+	for _, m := range h.Gateway.RunningModules() {
 		m.Stop()
 	}
 	h.endModules()
-	return h.App.Store.Close()
+	return h.Gateway.Store.Close()
 }
 
 // Close stops everything.
@@ -547,8 +547,8 @@ func (h *Harness) Visit(method, path, ip, ctype, body string) *http.Response {
 func (h *Harness) Flush() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	h.App.Events.Flush(ctx)
-	h.App.Gate.FlushIncidents(ctx)
+	h.Gateway.Events.Flush(ctx)
+	h.Gateway.Gate.FlushIncidents(ctx)
 }
 
 // API calls the dashboard API and returns status and raw body.

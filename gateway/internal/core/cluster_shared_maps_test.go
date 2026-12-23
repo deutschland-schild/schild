@@ -30,11 +30,11 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.App.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
 	const key = accesslock.StoreKey
 	scope := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			e := locks(t, g.h.App).Lookup(website)
+			e := locks(t, g.h.Gateway).Lookup(website)
 			if want == "" {
 				return e == nil
 			}
@@ -43,7 +43,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	}
 	maintenance := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			m := locks(t, g.h.App).MaintenanceOf(website)
+			m := locks(t, g.h.Gateway).MaintenanceOf(website)
 			if want == "" {
 				return m == nil
 			}
@@ -53,7 +53,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	pw := "korrekt-pferd-batterie"
 	set := func(g *groupNode, p access.Protection) {
 		t.Helper()
-		if _, err := locks(t, g.h.App).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: p, Password: &pw, Actor: "dashboard", User: "admin"}); err != nil {
+		if _, err := locks(t, g.h.Gateway).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: p, Password: &pw, Actor: "dashboard", User: "admin"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -64,13 +64,13 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	// With it travels the key behind the sessions of visitors: who signed in
 	// on one gateway is signed in on the other.
 	onBoth(t, nodes, key, "the gateways sign the sessions of visitors with different keys", func(g *groupNode) bool {
-		return bytes.Equal(locks(t, g.h.App).Current().Key, locks(t, a.h.App).Current().Key)
+		return bytes.Equal(locks(t, g.h.Gateway).Current().Key, locks(t, a.h.Gateway).Current().Key)
 	})
 
 	// A change, and at the same moment the maintenance mode on the other
 	// gateway: two entries of one value, both stay.
 	set(a, access.Protection{Scope: access.ScopePaths, Paths: []string{"/intern"}})
-	if _, err := locks(t, b.h.App).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, b.h.Gateway).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the change of the protection did not reach both gateways", scope(access.ScopePaths))
@@ -78,7 +78,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	sameStored(t, nodes, key, "after a change on each")
 
 	// The last protection is removed; the maintenance mode stays.
-	if ok, err := locks(t, a.h.App).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
+	if ok, err := locks(t, a.h.Gateway).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
 	onBoth(t, nodes, key, "the removal of the last protection did not reach both gateways", scope(""))
@@ -94,16 +94,16 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 
 	// The maintenance mode: its text changed on the other gateway, then off
 	// (the last one), then on again from the first.
-	if _, err := locks(t, a.h.App).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, a.h.Gateway).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the new text of the maintenance mode did not reach both gateways", maintenance("back at one"))
-	if _, err := locks(t, b.h.App).SetMaintenance(ctx, website, false, "", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, b.h.Gateway).SetMaintenance(ctx, website, false, "", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the end of the maintenance mode did not reach both gateways", maintenance(""))
 	sameStored(t, nodes, key, "after the end of the last maintenance mode")
-	if _, err := locks(t, a.h.App).SetMaintenance(ctx, website, true, "again", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, a.h.Gateway).SetMaintenance(ctx, website, true, "again", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "a maintenance mode set after the last one ended did not reach both gateways", maintenance("again"))
@@ -123,17 +123,17 @@ func TestGroupSharesCrawlerPolicies(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.App.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
 	const key = crawlers.StoreKey
 	set := func(g *groupNode, categories map[string]string) {
 		t.Helper()
-		if _, err := policies(t, g.h.App).SetPolicy(ctx, website, cc.Input{Categories: categories}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard, User: "admin"}); err != nil {
+		if _, err := policies(t, g.h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: categories}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard, User: "admin"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	holds := func(category, want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			e := policies(t, g.h.App).CurrentPolicies().Entries[website]
+			e := policies(t, g.h.Gateway).CurrentPolicies().Entries[website]
 			return e != nil && e.Policy.Categories[category] == want
 		}
 	}
@@ -166,11 +166,11 @@ func TestGroupSharesChangesOfTheBrowserCheck(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.App.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
 	const key = humancheck.StoreKey
 	mode := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			e := humanCheck(t, g.h.App).Lookup(website)
+			e := humanCheck(t, g.h.Gateway).Lookup(website)
 			if want == "" {
 				return e == nil
 			}
@@ -179,7 +179,7 @@ func TestGroupSharesChangesOfTheBrowserCheck(t *testing.T) {
 	}
 	set := func(g *groupNode, m string) {
 		t.Helper()
-		if _, err := humanCheck(t, g.h.App).SetPolicy(ctx, website, hc.Policy{Mode: m}, "dashboard", "admin"); err != nil {
+		if _, err := humanCheck(t, g.h.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: m}, "dashboard", "admin"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -192,7 +192,7 @@ func TestGroupSharesChangesOfTheBrowserCheck(t *testing.T) {
 	onBoth(t, nodes, key, "the change of the policy did not reach both gateways", mode(hc.ModeFindings))
 	sameStored(t, nodes, key, "after a change of the policy")
 
-	if err := humanCheck(t, b.h.App).RemovePolicy(ctx, website); err != nil {
+	if err := humanCheck(t, b.h.Gateway).RemovePolicy(ctx, website); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the removal of the last policy did not reach both gateways", mode(""))
@@ -216,14 +216,14 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	pw := "korrekt-pferd-batterie"
 	fill := func(h *apptest.Harness) string {
 		t.Helper()
-		website := h.App.Sites.View().Websites()[0].ID
-		if _, err := policies(t, h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+		website := h.Gateway.Sites.View().Websites()[0].ID
+		if _, err := policies(t, h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := locks(t, h.App).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+		if _, err := locks(t, h.Gateway).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := locks(t, h.App).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
+		if _, err := locks(t, h.Gateway).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
 			t.Fatal(err)
 		}
 		return website
@@ -235,10 +235,10 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	}
 	solo = apptest.New(t, apptest.Options{Dir: emptied.dir})
 	fill(solo)
-	if ok, err := locks(t, solo.App).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
+	if ok, err := locks(t, solo.Gateway).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
-	if _, err := locks(t, solo.App).SetMaintenance(ctx, website, false, "", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, solo.Gateway).SetMaintenance(ctx, website, false, "", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	if err := solo.Stop(); err != nil {
@@ -251,9 +251,9 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	held.start(t)
 	inService(t, nodes...)
 	all := func(g *groupNode) bool {
-		e := locks(t, g.h.App).Lookup(website)
-		m := locks(t, g.h.App).MaintenanceOf(website)
-		c := policies(t, g.h.App).CurrentPolicies().Entries[website]
+		e := locks(t, g.h.Gateway).Lookup(website)
+		m := locks(t, g.h.Gateway).MaintenanceOf(website)
+		c := policies(t, g.h.Gateway).CurrentPolicies().Entries[website]
 		return e != nil && e.Protection.Scope == access.ScopeSite && m != nil && m.Message == "back at noon" &&
 			c != nil && c.Policy.Categories["ai_training"] == cc.Block
 	}

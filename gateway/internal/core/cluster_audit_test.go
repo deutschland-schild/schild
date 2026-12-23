@@ -20,7 +20,7 @@ func auditEntry(subject string, at time.Time) auditlog.Entry {
 
 func (g *groupNode) writeAudit(t *testing.T, subject string, at time.Time) {
 	t.Helper()
-	if err := g.h.App.Audit.Write(context.Background(), auditEntry(subject, at)); err != nil {
+	if err := g.h.Gateway.Audit.Write(context.Background(), auditEntry(subject, at)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -29,7 +29,7 @@ func (g *groupNode) writeAudit(t *testing.T, subject string, at time.Time) {
 // action, of that action.
 func auditOf(t *testing.T, g *groupNode, f auditlog.Filter) int {
 	t.Helper()
-	items, _, err := g.h.App.Audit.List(context.Background(), f, "", 0)
+	items, _, err := g.h.Gateway.Audit.List(context.Background(), f, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,12 +79,12 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	// entry of web-2.
 	days := 11
 	call := auditlog.WithOrigin(context.Background(), auditlog.Origin{Operation: "dashboard:updateSettings", Actor: auditlog.Dashboard("admin", "0a1b2c3d")})
-	if _, err := b.h.App.Apply(call, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: &days}}); err != nil {
+	if _, err := b.h.Gateway.Apply(call, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: &days}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range nodes {
 		g.h.WaitFor(g.name+" holds the setting of web-2 and its entry", func() bool {
-			return g.h.App.Config().Retention.EventsDays == days && auditOf(t, g, auditlog.Filter{Action: "settings.set"}) == 1
+			return g.h.Gateway.Config().Retention.EventsDays == days && auditOf(t, g, auditlog.Filter{Action: "settings.set"}) == 1
 		})
 	}
 	// Every node was asked by every node now. What is older than
@@ -110,7 +110,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 		if got := auditOf(t, g, auditlog.Filter{Action: "audit.start"}); got != 3 {
 			t.Errorf("%s holds %d entries audit.start, want one per node", g.name, got)
 		}
-		if n := g.h.App.Audit.Counters(); n.Differing != 0 || n.Skipped != 0 {
+		if n := g.h.Gateway.Audit.Counters(); n.Differing != 0 || n.Skipped != 0 {
 			t.Errorf("%s: %d entries with another content, %d that did not pass", g.name, n.Differing, n.Skipped)
 		}
 	}

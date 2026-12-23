@@ -33,9 +33,9 @@ func TestLocksNeedTheModule(t *testing.T) {
 			if err := h.Stop(); err != nil {
 				t.Fatal(err)
 			}
-			a, err := core.New(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t), NoListeners: true})
-			if a != nil {
-				defer a.Stop()
+			gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t), NoListeners: true})
+			if gw != nil {
+				defer gw.Stop()
 			}
 			if what == "" {
 				if err != nil {

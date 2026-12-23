@@ -29,7 +29,7 @@ func TestGroupSharesTheAllowlistDownToItsLastEntry(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.App.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
 	b.h.Login()
 
 	add := func(g *groupNode, ip string) string {
@@ -93,7 +93,7 @@ func TestGroupSharesPasswordChangeAndLogout(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.App.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
 	b.h.Login()
 	sameTable(t, nodes, "sessions", "after a login on each")
 	// with reports whether a gateway takes the session of another one.
@@ -181,7 +181,7 @@ func TestGroupSharesRuleDecisions(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.App.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
 	b.h.Login()
 	set := func(g *groupNode, rule string, disabled bool, note string) {
 		t.Helper()
@@ -245,7 +245,7 @@ func TestGroupSharesAgentTokensAndReleasedSenders(t *testing.T) {
 		t.Helper()
 		tok := contractapi.NewToken()
 		now := time.Now().UTC()
-		if err := g.h.App.Store.AddAgentToken(ctx, store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
+		if err := g.h.Gateway.Store.AddAgentToken(ctx, store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
 			Label: label, Created: now, Expires: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
@@ -253,7 +253,7 @@ func TestGroupSharesAgentTokensAndReleasedSenders(t *testing.T) {
 	}
 	active := func(hash string, want bool) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			tok, err := g.h.App.Store.AgentTokenByHash(ctx, hash)
+			tok, err := g.h.Gateway.Store.AgentTokenByHash(ctx, hash)
 			return err == nil && tok.Active(time.Now()) == want
 		}
 	}
@@ -264,7 +264,7 @@ func TestGroupSharesAgentTokensAndReleasedSenders(t *testing.T) {
 	tableOnBoth(t, nodes, "agent_tokens", "two tokens made at the same moment are not both on both gateways", func(g *groupNode) bool {
 		return active(hx, true)(g) && active(hy, true)(g)
 	})
-	if err := b.h.App.Store.RevokeAgentToken(ctx, id, time.Now()); err != nil {
+	if err := b.h.Gateway.Store.RevokeAgentToken(ctx, id, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	tableOnBoth(t, nodes, "agent_tokens", "a token revoked on one gateway is not revoked on both", active(hash, false))
@@ -278,15 +278,15 @@ func TestGroupSharesAgentTokensAndReleasedSenders(t *testing.T) {
 	until := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
 	release := func(g *groupNode, ip string) {
 		t.Helper()
-		if err := g.h.App.Store.AddException(ctx, store.Exception{IP: ip, Sources: []string{"dashboard"}, Expires: until}); err != nil {
+		if err := g.h.Gateway.Store.AddException(ctx, store.Exception{IP: ip, Sources: []string{"dashboard"}, Expires: until}); err != nil {
 			t.Fatal(err)
 		}
-		g.h.App.Gate.Exceptions.Add(netip.MustParseAddr(ip), []string{"dashboard"}, until)
+		g.h.Gateway.Gate.Exceptions.Add(netip.MustParseAddr(ip), []string{"dashboard"}, until)
 	}
 	released := func(ips ...string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
 			for _, ip := range ips {
-				if !g.h.App.Gate.Exceptions.Has(netip.MustParseAddr(ip), "dashboard", time.Now()) {
+				if !g.h.Gateway.Gate.Exceptions.Has(netip.MustParseAddr(ip), "dashboard", time.Now()) {
 					return false
 				}
 			}

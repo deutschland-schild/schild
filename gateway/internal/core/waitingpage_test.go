@@ -25,7 +25,7 @@ import (
 // the release function.
 func overload(t *testing.T, h *apptest.Harness, host string) func() {
 	t.Helper()
-	g := h.App.Gate
+	g := h.Gateway.Gate
 	g.SetEvalLimits(gate.EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
 	entered, release := make(chan struct{}), make(chan struct{})
 	var held atomic.Bool
@@ -176,7 +176,7 @@ func TestWaitingPageEndToEnd(t *testing.T) {
 // before FEAT-03 (the block page with an incident number, Retry-After 5).
 func TestWaitingPageDisabled(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: ingressCaddyfile, Extra: "waiting_page:\n  enabled: false\n"})
-	if h.App.Gate.WaitingPage() {
+	if h.Gateway.Gate.WaitingPage() {
 		t.Fatal("waiting_page.enabled false not applied")
 	}
 	_, port, _ := strings.Cut(h.IngressAddr, ":")

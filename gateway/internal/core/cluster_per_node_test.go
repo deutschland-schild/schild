@@ -23,7 +23,7 @@ import (
 func TestEveryTableIsSharedOrPerNodeOnPurpose(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{Extra: "host_check: {}\n"})
-	tables, err := h.App.Store.Tables(context.Background())
+	tables, err := h.Gateway.Store.Tables(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestEveryKeyOfTheStoreIsSharedOrPerNodeOnPurpose(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Extra: "host_check: {}\n"})
 	h.Login()
 	h.Visit("GET", "/", "203.0.113.5", "", "")
-	keys, err := h.App.Store.Keys(context.Background())
+	keys, err := h.Gateway.Store.Keys(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestEveryKeyOfTheStoreIsSharedOrPerNodeOnPurpose(t *testing.T) {
 func TestWhatTheGatewaySharesIsWhatTheContractTakes(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
-	registered := h.App.StateAlone().SharedThingIDs()
+	registered := h.Gateway.StateAlone().SharedThingIDs()
 	for _, class := range []string{contract.ClassSettings, contract.ClassAccess, contract.ClassLogins} {
 		for _, id := range registered[class] {
 			if thing, ok := contract.ThingOf(class, contract.EntryID(id, "x")); !ok || thing != id {

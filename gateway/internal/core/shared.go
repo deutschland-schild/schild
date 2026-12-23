@@ -15,7 +15,7 @@ import (
 )
 
 // coreShares is what the core shares with the group, said as a module says it.
-type coreShares struct{ a *App }
+type coreShares struct{ gw *Gateway }
 
 // agentPseudonymKey is the key behind the pseudonyms of clients in the agent API.
 const agentPseudonymKey = "agent_pseudonym_key_v1"
@@ -24,10 +24,10 @@ const agentPseudonymKey = "agent_pseudonym_key_v1"
 // rule exceptions.
 func (c coreShares) SharedValues() []group.SharedValue {
 	return []group.SharedValue{
-		{Key: dashLimitsKey, ListID: "id", Take: c.a.takeStoredSettings(dashLimitsKey)},
-		{Key: overlayKey, Depth: 8, Take: c.a.takeStoredSettings(overlayKey)},
+		{Key: dashLimitsKey, ListID: "id", Take: c.gw.takeStoredSettings(dashLimitsKey)},
+		{Key: overlayKey, Depth: 8, Take: c.gw.takeStoredSettings(overlayKey)},
 		{Key: ownersKey, Depth: 1},
-		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: c.a.takeRuleExceptions},
+		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: c.gw.takeRuleExceptions},
 
 		// The agent API reads this key at its first call: a node that served agents
 		// before it joined names clients its own way until its next start.
@@ -37,7 +37,7 @@ func (c coreShares) SharedValues() []group.SharedValue {
 
 // SharedTables are the tables of schild.db that a group has in common.
 func (c coreShares) SharedTables() []group.SharedTable {
-	a := c.a
+	gw := c.gw
 	return []group.SharedTable{
 		// Of modules, which put them in force (sharedTables). A build without the
 		// module shares them all the same: its state would differ from that of its
@@ -47,13 +47,13 @@ func (c coreShares) SharedTables() []group.SharedTable {
 
 		// An exception is the same on every node by all it says.
 		{Class: contract.ClassAccess, Name: "ip_exceptions", Taken: func(ctx context.Context) {
-			if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-				a.Gate.Exceptions.Load(xs)
+			if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
+				gw.Gate.Exceptions.Load(xs)
 			}
 		}},
 		{Class: contract.ClassLogins, Name: "users", Taken: func(ctx context.Context) {
-			if err := a.setupCode.ClearWithUsers(ctx); err != nil {
-				a.log.Warn("cluster: setup code not cleared after taking logins", "err", err)
+			if err := gw.setupCode.ClearWithUsers(ctx); err != nil {
+				gw.log.Warn("cluster: setup code not cleared after taking logins", "err", err)
 			}
 		}},
 		{Class: contract.ClassLogins, Name: "sessions"},
@@ -86,24 +86,24 @@ var ruleRetryAfter = 15 * time.Second
 // reloadSharedRules runs in the sync of the group. Once the store has accepted the
 // change, subsequent rounds see identical records. Retry activation separately
 // from replication and always rebuild from the latest state.
-func (a *App) reloadSharedRules(ctx context.Context) {
-	if a.rules() == nil {
+func (gw *Gateway) reloadSharedRules(ctx context.Context) {
+	if gw.rules() == nil {
 		return
 	}
-	crs, err := a.rules().ReloadShared(ctx)
-	a.Metrics.BaselineProtection.Set(boolf(crs))
+	crs, err := gw.rules().ReloadShared(ctx)
+	gw.Metrics.BaselineProtection.Set(boolf(crs))
 	if err != nil {
-		a.ruleRetry = time.Now().Add(ruleRetryAfter)
-		ratelog.Error(a.log, "cluster: rule activation failed, retry scheduled", "err", err)
+		gw.ruleRetry = time.Now().Add(ruleRetryAfter)
+		ratelog.Error(gw.log, "cluster: rule activation failed, retry scheduled", "err", err)
 		return
 	}
-	a.ruleRetry = time.Time{}
+	gw.ruleRetry = time.Time{}
 }
 
 // retrySharedRules builds the rules again that did not build, once it is time.
-func (a *App) retrySharedRules(ctx context.Context) {
-	if !a.ruleRetry.IsZero() && !time.Now().Before(a.ruleRetry) {
-		a.reloadSharedRules(ctx)
+func (gw *Gateway) retrySharedRules(ctx context.Context) {
+	if !gw.ruleRetry.IsZero() && !time.Now().Before(gw.ruleRetry) {
+		gw.reloadSharedRules(ctx)
 	}
 }
 
@@ -111,16 +111,16 @@ func (a *App) retrySharedRules(ctx context.Context) {
 // limits of another node and applies both, validated with this node's
 // schild.yaml as at the start. A value that does not fit this node's file
 // is not stored: the node keeps its settings and says so.
-func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []byte) error {
+func (gw *Gateway) takeStoredSettings(id string) func(ctx context.Context, old, v []byte) error {
 	return func(ctx context.Context, old, v []byte) error {
-		a.mu.Lock()
-		ov, dash := a.overlay, a.dashLimits
+		gw.mu.Lock()
+		ov, dash := gw.overlay, gw.dashLimits
 		switch id {
 		case overlayKey:
 			ov = map[string]any{}
 			if len(v) > 0 {
 				if err := json.Unmarshal(v, &ov); err != nil {
-					a.mu.Unlock()
+					gw.mu.Unlock()
 					return err
 				}
 			}
@@ -128,29 +128,29 @@ func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []b
 			dash = nil
 			if len(v) > 0 {
 				if err := json.Unmarshal(v, &dash); err != nil {
-					a.mu.Unlock()
+					gw.mu.Unlock()
 					return err
 				}
 			}
 		}
-		next, err := a.mergedWith(ov, dash)
+		next, err := gw.mergedWith(ov, dash)
 		if err != nil {
-			a.mu.Unlock()
+			gw.mu.Unlock()
 			return fmt.Errorf("settings of the group do not fit the schild.yaml of this node (config drift): %w", err)
 		}
-		if err := a.Store.Swap(ctx, id, old, v); err != nil {
-			a.mu.Unlock()
+		if err := gw.Store.Swap(ctx, id, old, v); err != nil {
+			gw.mu.Unlock()
 			return err
 		}
-		prev := a.Config()
-		a.overlay, a.dashLimits = ov, dash
-		a.cfg.Store(next)
-		a.applyRuntime(ctx, prev, next)
-		a.mu.Unlock()
+		prev := gw.Config()
+		gw.overlay, gw.dashLimits = ov, dash
+		gw.cfg.Store(next)
+		gw.applyRuntime(ctx, prev, next)
+		gw.mu.Unlock()
 		// States and CRS settings of the rule repositories need the rules
 		// built again; the registry takes its own lock, so after ours.
 		if !reflect.DeepEqual(prev.Rules, next.Rules) {
-			a.reloadSharedRules(ctx)
+			gw.reloadSharedRules(ctx)
 		}
 		return nil
 	}
@@ -165,7 +165,7 @@ func (a *App) takeStoredSettings(id string) func(ctx context.Context, old, v []b
 // at the same moment are different entries unless they name the same rule,
 // and then both say the same: that rule is off for that value. The record
 // with the later clock names who took it off and why.
-func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
+func (gw *Gateway) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 	next, dropped, err := readExceptionGrants(v)
 	if err != nil {
 		return err
@@ -174,9 +174,9 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 		// nameGrant lets none in, so this is a value written past it.
 		return fmt.Errorf("%d entries of the group are no grant of a rule exception", dropped)
 	}
-	a.exceptionsMu.Lock()
-	defer a.exceptionsMu.Unlock()
-	view, nums, err := a.exceptionNums.numbered(next)
+	gw.exceptionsMu.Lock()
+	defer gw.exceptionsMu.Unlock()
+	view, nums, err := gw.exceptionNums.numbered(next)
 	if err != nil {
 		return err
 	}
@@ -184,24 +184,24 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 	if err != nil {
 		return err
 	}
-	if err := a.buildExceptions(text); err != nil {
+	if err := gw.buildExceptions(text); err != nil {
 		return fmt.Errorf("the rules did not build with the exceptions of the group: %w", err)
 	}
-	wrote := !nums.same(a.exceptionNums)
+	wrote := !nums.same(gw.exceptionNums)
 	if wrote {
-		err = a.putExceptionNumbers(ctx, nums)
+		err = gw.putExceptionNumbers(ctx, nums)
 	}
 	if err == nil {
-		err = a.Store.Swap(ctx, ruleExceptionsKey, old, v)
+		err = gw.Store.Swap(ctx, ruleExceptionsKey, old, v)
 	}
 	if err != nil {
-		a.keepExceptionNumbers(ctx, wrote)
-		if old, rerr := renderRuleExceptions(a.exceptions); rerr == nil {
-			_ = a.buildExceptions(old)
+		gw.keepExceptionNumbers(ctx, wrote)
+		if old, rerr := renderRuleExceptions(gw.exceptions); rerr == nil {
+			_ = gw.buildExceptions(old)
 		}
 		return err
 	}
-	a.grants, a.exceptions, a.exceptionNums = next, view, nums
+	gw.grants, gw.exceptions, gw.exceptionNums = next, view, nums
 	return nil
 }
 

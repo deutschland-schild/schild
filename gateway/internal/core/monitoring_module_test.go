@@ -25,7 +25,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 	answers := map[string]map[string]string{}
 	for name, o := range map[string]apptest.Options{"without the module": {Extra: off, Without: "schild.monitoring"}, "switched off": {Extra: off}} {
 		h := apptest.New(t, o)
-		if h.App.Monitor != nil || h.App.Requests != nil {
+		if h.Gateway.Monitor != nil || h.Gateway.Requests != nil {
 			t.Fatalf("%s: the gateway counts", name)
 		}
 		if resp := h.Visit("GET", "/", "203.0.113.9", "", ""); resp.StatusCode != http.StatusOK {
@@ -33,7 +33,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 		}
 		h.Login()
 		tok, now := contractapi.NewToken(), time.Now().UTC()
-		if err := h.App.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
+		if err := h.Gateway.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
 			Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
@@ -78,24 +78,24 @@ func (b budgetSeen) SetStorageBudget(s monitoring.StorageBudget) {
 }
 
 // TestMonitoringLearnsOfTheStorage: the limit of schild.db and the storage budget
-// are the app's to check, and the monitoring shows both as hints.
+// are the gateway's to check, and the monitoring shows both as hints.
 func TestMonitoringLearnsOfTheStorage(t *testing.T) {
 	budget := make(chan monitoring.StorageBudget, 1)
-	h := apptest.New(t, apptest.Options{BeforeLoops: func(a *core.App) {
-		m := a.MonitorImpl()
+	h := apptest.New(t, apptest.Options{BeforeLoops: func(gw *core.Gateway) {
+		m := gw.MonitorImpl()
 		for _, is := range []bool{true, false} {
-			a.SetCapUnreachable(is)
+			gw.SetCapUnreachable(is)
 			now := time.Now()
 			m.Sample(now)
 			if got := m.Snapshot(now).Schild.StoreCapUnreachable; got != is {
 				t.Errorf("the monitoring reads %v, want %v", got, is)
 			}
 		}
-		a.Monitor = budgetSeen{Numbers: m, got: budget}
+		gw.Monitor = budgetSeen{Numbers: m, got: budget}
 	}})
 	select {
 	case got := <-budget:
-		if f := h.App.StorageBudget(); got != f.Hint() || got.Path == "" {
+		if f := h.Gateway.StorageBudget(); got != f.Hint() || got.Path == "" {
 			t.Errorf("the monitoring got %+v, the check says %+v", got, f)
 		}
 	case <-time.After(10 * time.Second):

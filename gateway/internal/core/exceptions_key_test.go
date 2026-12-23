@@ -26,7 +26,7 @@ import (
 func shopGateway(t *testing.T, dir string) *apptest.Harness {
 	t.Helper()
 	h := apptest.New(t, apptest.Options{Mode: "autoblock", Dir: dir})
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	return h
 }
 
@@ -41,7 +41,7 @@ func shopReq(target string, rules ...string) contractapi.ExceptionRequest {
 
 func shown(h *apptest.Harness) string {
 	var out []string
-	for _, x := range h.App.RuleExceptions() {
+	for _, x := range h.Gateway.RuleExceptions() {
 		out = append(out, x.Target+"["+strings.Join(x.Rules, ",")+"]")
 	}
 	return strings.Join(out, " ")
@@ -57,14 +57,14 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 	if got := sqlIn(h, "message"); got != 403 {
 		t.Fatalf("before: %d", got)
 	}
-	x, err := h.App.CreateRuleException(ctx, shopReq("ARGS:message", "932235"))
+	x, err := h.Gateway.CreateRuleException(ctx, shopReq("ARGS:message", "932235"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := sqlIn(h, "message"); got != 403 {
 		t.Fatalf("with an exception for another rule: %d", got)
 	}
-	y, err := h.App.CreateRuleExceptionAs(ctx, shopReq("ARGS:message", "942100", "941100"), contractapi.SetByAgent, "tok_000000000001", "agent")
+	y, err := h.Gateway.CreateRuleExceptionAs(ctx, shopReq("ARGS:message", "942100", "941100"), contractapi.SetByAgent, "tok_000000000001", "agent")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,12 +81,12 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 		t.Fatalf("with the rules of both requests: %d", got)
 	}
 	// Another spelling of the same field is the same value.
-	z, err := h.App.CreateRuleException(ctx, shopReq("ARGS:Message", "942100"))
+	z, err := h.Gateway.CreateRuleException(ctx, shopReq("ARGS:Message", "942100"))
 	if err != nil || z.Key != x.Key || shown(h) != "ARGS:message[932235,941100,942100]" {
 		t.Fatalf("the same field in capitals: %v %+v, listed %s", err, z, shown(h))
 	}
 	h.Flush()
-	rows, _, _ := h.App.Store.ListEvents(ctx, store.EventFilter{Type: events.RuleExceptionSet}, 0, 10)
+	rows, _, _ := h.Gateway.Store.ListEvents(ctx, store.EventFilter{Type: events.RuleExceptionSet}, 0, 10)
 	var set []string
 	for _, r := range rows {
 		var e struct {
@@ -114,11 +114,11 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 		t.Fatalf("the CRS of the test has %d rules to name, the case needs %d", len(many), 2*contractapi.MaxExceptionRules)
 	}
 	for _, part := range [][]string{many[:contractapi.MaxExceptionRules], many[contractapi.MaxExceptionRules:]} {
-		if z, err = h.App.CreateRuleException(ctx, shopReq("ARGS:message", part...)); err != nil {
+		if z, err = h.Gateway.CreateRuleException(ctx, shopReq("ARGS:message", part...)); err != nil {
 			t.Fatalf("16 more rules for the value: %v", err)
 		}
 	}
-	if list := h.App.RuleExceptions(); len(list) != 1 || len(list[0].Rules) != 3+len(many) || z.RuleNumber != x.RuleNumber {
+	if list := h.Gateway.RuleExceptions(); len(list) != 1 || len(list[0].Rules) != 3+len(many) || z.RuleNumber != x.RuleNumber {
 		t.Fatalf("after 32 more rules the gateway lists %d exceptions, the first with %d rules", len(list), len(z.Rules))
 	}
 	if got := sqlIn(h, "message"); got != 200 {
@@ -126,11 +126,11 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 	}
 	// The removal of all 35 is events the schema takes: 16 rules each at
 	// most, every rule once. apptest validates events and drops others.
-	if ok, err := h.App.RemoveRuleException(ctx, x.Key, nil); err != nil || !ok {
+	if ok, err := h.Gateway.RemoveRuleException(ctx, x.Key, nil); err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
 	h.Flush()
-	rows, _, _ = h.App.Store.ListEvents(ctx, store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
+	rows, _, _ = h.Gateway.Store.ListEvents(ctx, store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
 	var removed []string
 	for _, r := range rows {
 		var e struct {
@@ -154,25 +154,25 @@ func TestARefusedChangeKeepsTheNumberOfAnException(t *testing.T) {
 	dir := t.TempDir()
 	h := shopGateway(t, dir)
 	ctx := context.Background()
-	x, err := h.App.CreateRuleException(ctx, shopReq("ARGS:message", "941100"))
+	x, err := h.Gateway.CreateRuleException(ctx, shopReq("ARGS:message", "941100"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, _ := json.Marshal(h.App.ExceptionGrants())
-	if _, err = h.App.CreateRuleException(ctx, shopReq("ARGS:message", "942100")); err != nil {
+	old, _ := json.Marshal(h.Gateway.ExceptionGrants())
+	if _, err = h.Gateway.CreateRuleException(ctx, shopReq("ARGS:message", "942100")); err != nil {
 		t.Fatal(err)
 	}
-	if err = h.App.TakeStaleRuleExceptions(old); err == nil {
+	if err = h.Gateway.TakeStaleRuleExceptions(old); err == nil {
 		t.Fatal("a change against a list that is not the stored one was taken")
 	}
-	if got := h.App.RuleExceptions()[0].RuleNumber; got != x.RuleNumber {
+	if got := h.Gateway.RuleExceptions()[0].RuleNumber; got != x.RuleNumber {
 		t.Fatalf("after the refused change the exception has number %d, want %d", got, x.RuleNumber)
 	}
 	if err = h.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	h = shopGateway(t, dir)
-	if got := h.App.RuleExceptions()[0].RuleNumber; got != x.RuleNumber {
+	if got := h.Gateway.RuleExceptions()[0].RuleNumber; got != x.RuleNumber {
 		t.Fatalf("after a restart the exception has number %d, want %d", got, x.RuleNumber)
 	}
 }
@@ -199,7 +199,7 @@ func TestTheTakeoverStoresAGrantItReplaced(t *testing.T) {
 	st.Close()
 	for start := 1; start <= 2; start++ {
 		h := shopGateway(t, dir)
-		if list := h.App.RuleExceptions(); len(list) != 1 || list[0].Reason != "from before" || list[0].RuleNumber != 1900000 {
+		if list := h.Gateway.RuleExceptions(); len(list) != 1 || list[0].Reason != "from before" || list[0].RuleNumber != 1900000 {
 			t.Fatalf("start %d lists %+v, want the older grant with number 1900000", start, list)
 		}
 		if err := h.Stop(); err != nil {
@@ -214,17 +214,17 @@ func TestAFailedRequestSentAgainSetsOneException(t *testing.T) {
 	h := shopGateway(t, "")
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := h.App.CreateRuleException(gone, shopReq("ARGS:message", "942100")); err == nil {
+	if _, err := h.Gateway.CreateRuleException(gone, shopReq("ARGS:message", "942100")); err == nil {
 		t.Fatal("a request whose store write fails was answered as set")
 	}
 	if got := sqlIn(h, "message"); got != 403 || shown(h) != "" {
 		t.Fatalf("after the failed request: %d, listed %q", got, shown(h))
 	}
-	x, err := h.App.CreateRuleException(context.Background(), shopReq("ARGS:message", "942100"))
+	x, err := h.Gateway.CreateRuleException(context.Background(), shopReq("ARGS:message", "942100"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := h.App.CreateRuleException(context.Background(), shopReq("ARGS:message", "942100"))
+	again, err := h.Gateway.CreateRuleException(context.Background(), shopReq("ARGS:message", "942100"))
 	if err != nil || again.Key != x.Key || again.RuleNumber != x.RuleNumber || shown(h) != "ARGS:message[942100]" {
 		t.Fatalf("the request sent again: %v %+v, listed %s", err, again, shown(h))
 	}
@@ -239,32 +239,32 @@ func TestAFailedRequestSentAgainSetsOneException(t *testing.T) {
 func TestAPortalRemovesTheRulesItSet(t *testing.T) {
 	h := shopGateway(t, "")
 	ctx := context.Background()
-	x, err := h.App.CreateRuleException(ctx, shopReq("ARGS:message", "941100"))
+	x, err := h.Gateway.CreateRuleException(ctx, shopReq("ARGS:message", "941100"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found, own, _ := h.App.RemovePortalException(ctx, "shop.example", x.Key); !found || own {
+	if found, own, _ := h.Gateway.RemovePortalException(ctx, "shop.example", x.Key); !found || own {
 		t.Fatalf("a portal removed an exception of the operator: found %v own %v", found, own)
 	}
 	req := shopReq("ARGS:message", "942100")
 	req.Reason = "asked by the shop"
-	p, err := h.App.CreateRuleExceptionAs(ctx, req, contractapi.SetByIntegration, "pk_000000000001", "portal")
+	p, err := h.Gateway.CreateRuleExceptionAs(ctx, req, contractapi.SetByIntegration, "pk_000000000001", "portal")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p.Key != x.Key || p.SetBy != contractapi.SetByIntegration || p.Reason != "asked by the shop" || strings.Join(p.Rules, ",") != "941100,942100" {
 		t.Fatalf("the portal reads %+v", p)
 	}
-	if got := h.App.RuleExceptions()[0]; got.SetBy != contractapi.SetByDashboard || got.Reason != x.Reason {
+	if got := h.Gateway.RuleExceptions()[0]; got.SetBy != contractapi.SetByDashboard || got.Reason != x.Reason {
 		t.Fatalf("the operator reads %+v", got)
 	}
-	if found, own, _ := h.App.RemovePortalException(ctx, "other.example", x.Key); found || own {
+	if found, own, _ := h.Gateway.RemovePortalException(ctx, "other.example", x.Key); found || own {
 		t.Fatal("a portal of another website found the exception")
 	}
-	if found, own, err := h.App.RemovePortalException(ctx, "shop.example", x.Key); !found || !own || err != nil {
+	if found, own, err := h.Gateway.RemovePortalException(ctx, "shop.example", x.Key); !found || !own || err != nil {
 		t.Fatalf("the portal removes its rule: %v %v %v", found, own, err)
 	}
-	list := h.App.PortalExceptions(ctx, "shop.example")
+	list := h.Gateway.PortalExceptions(ctx, "shop.example")
 	if len(list) != 1 || list[0].SetBy != contractapi.SetByDashboard || strings.Join(list[0].Rules, ",") != "941100" {
 		t.Fatalf("after the portal removed its rule it reads %+v", list)
 	}
@@ -301,7 +301,7 @@ func TestSingleGatewayTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 		t.Fatalf("after the upgrade the gateway lists %s, want %s", got, want)
 	}
 	numbers := map[string]int{}
-	for _, x := range h.App.RuleExceptions() {
+	for _, x := range h.Gateway.RuleExceptions() {
 		numbers[x.Target] = x.RuleNumber
 		if x.Key != contractapi.ExceptionKey("shop.example", "/kontakt", x.Target, "crs") || x.Reason != "from before" || x.SetBy != contractapi.SetByAgent || x.TokenID != "tok_000000000001" {
 			t.Fatalf("took over %+v", x)
@@ -314,11 +314,11 @@ func TestSingleGatewayTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 		t.Fatalf("the exceptions of before are not in force: %d %d", a, b)
 	}
 	// A new exception does not take the number of one of before.
-	n, err := h.App.CreateRuleException(context.Background(), shopReq("ARGS:new", "942100"))
+	n, err := h.Gateway.CreateRuleException(context.Background(), shopReq("ARGS:new", "942100"))
 	if err != nil || n.RuleNumber == 1900004 || n.RuleNumber == 1900002 || n.RuleNumber == 1977777 || n.RuleNumber == 1900009 {
 		t.Fatalf("a new exception: %v, rule number %d", err, n.RuleNumber)
 	}
-	if ok, err := h.App.RemoveRuleException(context.Background(), contractapi.ExceptionKey("shop.example", "/kontakt", "ARGS:message", "crs"), nil); err != nil || !ok {
+	if ok, err := h.Gateway.RemoveRuleException(context.Background(), contractapi.ExceptionKey("shop.example", "/kontakt", "ARGS:message", "crs"), nil); err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
 	if err := h.Stop(); err != nil {
@@ -328,7 +328,7 @@ func TestSingleGatewayTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 	if got := shown(h); got != "ARGS:other[932235,942100] ARGS:new[942100]" {
 		t.Fatalf("after one more start the gateway lists %s", got)
 	}
-	for _, x := range h.App.RuleExceptions() {
+	for _, x := range h.Gateway.RuleExceptions() {
 		if x.Target == "ARGS:other" && x.RuleNumber != 1900002 || x.Target == "ARGS:new" && x.RuleNumber != n.RuleNumber {
 			t.Fatalf("%s has the rule number %d after the restart", x.Target, x.RuleNumber)
 		}

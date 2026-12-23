@@ -33,14 +33,14 @@ import (
 //     cannot reach each other the task may run on both sides.
 //
 // Every node of a group has to call it with the same name.
-func (a *App) oncePerPeriod(ctx context.Context, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
-	var st jobs.Store = &localJobs{a: a}
+func (gw *Gateway) oncePerPeriod(ctx context.Context, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
+	var st jobs.Store = &localJobs{gw: gw}
 	var lead jobs.Lead = jobs.Alone{}
-	if g := a.Group(); g != nil {
+	if g := gw.Group(); g != nil {
 		st, lead = g.Jobs()
 	}
-	task := jobs.Task{Name: name, Schedule: schedule, Run: run, Now: jobsNow, Look: jobsLook, Log: a.log}
-	a.goLoop(ctx, "job-"+name, func(ctx context.Context) { jobs.Loop(ctx, st, lead, task) })
+	task := jobs.Task{Name: name, Schedule: schedule, Run: run, Now: jobsNow, Look: jobsLook, Log: gw.log}
+	gw.goLoop(ctx, "job-"+name, func(ctx context.Context) { jobs.Loop(ctx, st, lead, task) })
 }
 
 // jobsNow and jobsLook are the clock and the pace of the tasks (variables
@@ -66,7 +66,7 @@ type localNote struct {
 
 // localJobs is the jobs.Store of a single gateway: one small value in
 // schild.db, read and written whole.
-type localJobs struct{ a *App }
+type localJobs struct{ gw *Gateway }
 
 // localJobsMu serialises the notes of all tasks: they share one value, and
 // two tasks that write at once must not lose each other's note.
@@ -79,7 +79,7 @@ var localJobsMu sync.Mutex
 // so the tasks run on and the next Put writes a value that can be read.
 func (l *localJobs) load() (map[string]localNote, error) {
 	ctx := context.Background()
-	raw, err := l.a.Store.Get(ctx, localJobsKey)
+	raw, err := l.gw.Store.Get(ctx, localJobsKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return map[string]localNote{}, nil
 	}
@@ -91,10 +91,10 @@ func (l *localJobs) load() (map[string]localNote, error) {
 		if err == nil {
 			err = errors.New("not an object")
 		}
-		if perr := l.a.Store.Put(ctx, localJobsUnreadableKey, raw); perr != nil {
+		if perr := l.gw.Store.Put(ctx, localJobsUnreadableKey, raw); perr != nil {
 			return nil, fmt.Errorf("keep unreadable job notes: %w", perr)
 		}
-		ratelog.Error(l.a.log, "local job notes are unreadable: a copy is kept and the tasks start without notes",
+		ratelog.Error(l.gw.log, "local job notes are unreadable: a copy is kept and the tasks start without notes",
 			"err", err, "copy", localJobsUnreadableKey)
 		return map[string]localNote{}, nil
 	}
@@ -106,7 +106,7 @@ func (l *localJobs) Get(id string) (time.Time, bool) {
 	defer localJobsMu.Unlock()
 	m, err := l.load()
 	if err != nil {
-		ratelog.Error(l.a.log, "read local job notes", "err", err)
+		ratelog.Error(l.gw.log, "read local job notes", "err", err)
 		return time.Time{}, false
 	}
 	n, ok := m[id]
@@ -131,16 +131,16 @@ func (l *localJobs) Put(id string, at, expires time.Time) error {
 	if err != nil {
 		return err
 	}
-	return l.a.Store.Put(context.Background(), localJobsKey, raw)
+	return l.gw.Store.Put(context.Background(), localJobsKey, raw)
 }
 
 // startJobs starts the tasks of the modules that run once per period, for a
 // single gateway and for a group alike. A reload cannot change which modules
 // run (checkSameModules), so the names stay; the module behind one does not.
-func (a *App) startJobs(ctx context.Context) {
-	for name := range a.groupJobs() {
-		a.oncePerPeriod(ctx, name,
-			func() jobs.Schedule { return a.groupJobs()[name].Schedule() },
-			func(ctx context.Context, run *jobs.Run) error { return a.groupJobs()[name].Run(ctx, run) })
+func (gw *Gateway) startJobs(ctx context.Context) {
+	for name := range gw.groupJobs() {
+		gw.oncePerPeriod(ctx, name,
+			func() jobs.Schedule { return gw.groupJobs()[name].Schedule() },
+			func(ctx context.Context, run *jobs.Run) error { return gw.groupJobs()[name].Run(ctx, run) })
 	}
 }

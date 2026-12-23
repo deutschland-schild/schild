@@ -17,7 +17,7 @@ import (
 func TestIdleNodeLeavesItsSharedStateAlone(t *testing.T) {
 	// Not parallel: the test counts the work of an idle node in a window of real time.
 	a, b := pair(t)
-	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.Group().InService() && b.h.App.Group().InService() })
+	a.h.WaitFor("both nodes are in service", func() bool { return a.h.Gateway.Group().InService() && b.h.Gateway.Group().InService() })
 	// The first sync, its writes and what follows them have to be through.
 	// That took 8 s on most machines and longer under the race detector in
 	// CI, where a node was then counted while it still worked. So the test
@@ -66,17 +66,17 @@ func TestIdleNodeLeavesItsSharedStateAlone(t *testing.T) {
 func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 	// Not parallel: the test has an upper bound for how long a change takes.
 	a, b := pair(t)
-	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.Group().InService() && b.h.App.Group().InService() })
+	a.h.WaitFor("both nodes are in service", func() bool { return a.h.Gateway.Group().InService() && b.h.Gateway.Group().InService() })
 	time.Sleep(3 * time.Second)
 	ctx := context.Background()
 
 	// A setting stored by this process.
 	start := time.Now()
-	if err := a.h.App.Store.Put(ctx, "some_feature_v1", []byte(`{"on":true}`)); err != nil {
+	if err := a.h.Gateway.Store.Put(ctx, "some_feature_v1", []byte(`{"on":true}`)); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the value web-1 stored", func() bool {
-		v, err := b.h.App.Store.Get(ctx, "some_feature_v1")
+		v, err := b.h.Gateway.Store.Get(ctx, "some_feature_v1")
 		return err == nil && string(v) == `{"on":true}`
 	})
 	t.Logf("a change of this process reached the other node after %s", time.Since(start))
@@ -86,7 +86,7 @@ func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 
 	// The same through another handle on the file, as a command on the host
 	// has it: this process is told nothing.
-	cli, err := store.Open(a.h.App.Store.Path())
+	cli, err := store.Open(a.h.Gateway.Store.Path())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds what the command line wrote on web-1", func() bool {
-		v, err := b.h.App.Store.Get(ctx, "some_feature_v1")
+		v, err := b.h.Gateway.Store.Get(ctx, "some_feature_v1")
 		return err == nil && string(v) == `{"on":false}`
 	})
 	t.Logf("a write of the command line reached the other node after %s", time.Since(start))
@@ -111,7 +111,7 @@ func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 func TestStateIsHashedAgainWhenABlockNearsItsEnd(t *testing.T) {
 	core.Parallel(t)
 	a, b := pair(t)
-	a.h.WaitFor("both nodes are in service", func() bool { return a.h.App.Group().InService() && b.h.App.Group().InService() })
+	a.h.WaitFor("both nodes are in service", func() bool { return a.h.Gateway.Group().InService() && b.h.Gateway.Group().InService() })
 	a.block("203.0.113.77", "S-ENDS-SOON", 14*time.Second)
 	b.h.WaitFor("web-2 holds the block", func() bool { return b.blocked("203.0.113.77") == "S-ENDS-SOON" })
 	with := func(g *groupNode) string { return stateOf(g.h).StateHashes()["blocks"] }

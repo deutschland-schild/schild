@@ -41,13 +41,13 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 
 	set := func(g *groupNode, website string) {
 		t.Helper()
-		if _, err := policies(t, g.h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+		if _, err := policies(t, g.h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := locks(t, g.h.App).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+		if _, err := locks(t, g.h.Gateway).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := humanCheck(t, g.h.App).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+		if _, err := humanCheck(t, g.h.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -55,25 +55,25 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 	// a crawler policy has no removal.
 	remove := func(g *groupNode, website string) {
 		t.Helper()
-		if ok, err := locks(t, g.h.App).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
+		if ok, err := locks(t, g.h.Gateway).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
 			t.Fatalf("remove the protection of %s: %v %v", website, ok, err)
 		}
-		if err := humanCheck(t, g.h.App).RemovePolicy(ctx, website); err != nil {
+		if err := humanCheck(t, g.h.Gateway).RemovePolicy(ctx, website); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// held names the websites a gateway holds a policy for, per map.
 	held := func(g *groupNode) string {
 		var c, p, h []string
-		for w, e := range policies(t, g.h.App).CurrentPolicies().Entries {
+		for w, e := range policies(t, g.h.Gateway).CurrentPolicies().Entries {
 			if len(e.Policy.Categories) > 0 {
 				c = append(c, w)
 			}
 		}
-		for w := range locks(t, g.h.App).Current().Entries {
+		for w := range locks(t, g.h.Gateway).Current().Entries {
 			p = append(p, w)
 		}
-		for w := range humanCheck(t, g.h.App).Current().Entries {
+		for w := range humanCheck(t, g.h.Gateway).Current().Entries {
 			h = append(h, w)
 		}
 		sort.Strings(c)
@@ -134,22 +134,22 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.App.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
 	pw := "korrekt-pferd-batterie"
-	if _, err := locks(t, a.h.App).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+	if _, err := locks(t, a.h.Gateway).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := policies(t, a.h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := policies(t, a.h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A key of the store nobody registered, cut into its fields; the fields
 	// of "office" are not in the order of the alphabet.
 	const custom = "future_nested_v1"
-	if err := a.h.App.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"22:00"}}`)); err != nil {
+	if err := a.h.Gateway.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"22:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	protection := `["entries","` + website + `"]`
-	onBoth(t, nodes, accesslock.StoreKey, "the protection did not reach both gateways", func(g *groupNode) bool { return locks(t, g.h.App).Lookup(website) != nil })
+	onBoth(t, nodes, accesslock.StoreKey, "the protection did not reach both gateways", func(g *groupNode) bool { return locks(t, g.h.Gateway).Lookup(website) != nil })
 	onBoth(t, nodes, custom, "the key did not reach both gateways", func(g *groupNode) bool { return sameJSON(kvOf(g, custom), kvOf(a, custom)) })
 	// The records of the entries nobody will change from here.
 	records := func(g *groupNode) string {
@@ -163,24 +163,24 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 
 	// Each gateway changes another entry of each value and so writes the
 	// value anew, and each takes the change of the other.
-	if _, err := locks(t, b.h.App).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, b.h.Gateway).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.h.App.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"23:00"}}`)); err != nil {
+	if err := b.h.Gateway.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"23:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, accesslock.StoreKey, "the maintenance mode did not reach both gateways", func(g *groupNode) bool {
-		m := locks(t, g.h.App).MaintenanceOf(website)
+		m := locks(t, g.h.Gateway).MaintenanceOf(website)
 		return m != nil && m.Message == "back at noon"
 	})
-	if _, err := locks(t, a.h.App).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
+	if _, err := locks(t, a.h.Gateway).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.h.App.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"21:00"}}`)); err != nil {
+	if err := a.h.Gateway.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"21:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, accesslock.StoreKey, "the new text of the maintenance mode did not reach both gateways", func(g *groupNode) bool {
-		m := locks(t, g.h.App).MaintenanceOf(website)
+		m := locks(t, g.h.Gateway).MaintenanceOf(website)
 		return m != nil && m.Message == "back at one"
 	})
 	onBoth(t, nodes, custom, "the change of the key did not reach both gateways", func(g *groupNode) bool { return sameJSON(kvOf(g, custom), kvOf(a, custom)) })

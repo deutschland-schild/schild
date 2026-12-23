@@ -30,7 +30,7 @@ func siteFile(t *testing.T, h *apptest.Harness) (path, text string) {
 }
 
 func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
-	level, _, _ := core.RunningModule[*allowlist.AllowlistService](t, h.App).MatchFor(netip.MustParseAddr(ip), "", time.Now())
+	level, _, _ := core.RunningModule[*allowlist.AllowlistService](t, h.Gateway).MatchFor(netip.MustParseAddr(ip), "", time.Now())
 	return level != ""
 }
 
@@ -41,38 +41,38 @@ func TestReloadOfSettings(t *testing.T) {
 	t.Parallel()
 	h := apptest.New(t, apptest.Options{})
 	path, text := siteFile(t, h)
-	store, gate, counters := h.App.Store, h.App.Gate, h.App.Engine().EngineState
+	store, gate, counters := h.Gateway.Store, h.Gateway.Gate, h.Gateway.Engine().EngineState
 
 	next := strings.Replace(text, "ip: 192.0.2.10,", "ip: 192.0.2.77,", 1) +
 		"behaviour: {rate_limits: [{id: shop-search, route: /suche, limit: 5, per: 1m, mode: observe}]}\nwaiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
-	change, err := h.App.CheckLoad(t.Context(), path, []byte(next), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(next), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !onAllowlist(t, h, "192.0.2.10") || len(h.App.Config().Behaviour.RateLimits) != 0 {
+	if !onAllowlist(t, h, "192.0.2.10") || len(h.Gateway.Config().Behaviour.RateLimits) != 0 {
 		t.Fatal("the check changed the running settings")
 	}
 	if err := change.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	c := h.App.Config()
+	c := h.Gateway.Config()
 	if onAllowlist(t, h, "192.0.2.10") || !onAllowlist(t, h, "192.0.2.77") {
 		t.Error("the allowlist of the new file is not in force")
 	}
 	if len(c.Behaviour.RateLimits) != 1 || c.WaitingPage.On() || c.Retention.MaxSizeMB != 300 {
 		t.Errorf("settings after the reload: %+v %+v %+v", c.Behaviour.RateLimits, c.WaitingPage, c.Retention)
 	}
-	if h.App.Store != store || h.App.Gate != gate || h.App.Engine().EngineState != counters {
+	if h.Gateway.Store != store || h.Gateway.Gate != gate || h.Gateway.Engine().EngineState != counters {
 		t.Error("the reload built new state")
 	}
-	back, err := h.App.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	back, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := back.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !onAllowlist(t, h, "192.0.2.10") || onAllowlist(t, h, "192.0.2.77") || len(h.App.Config().Behaviour.RateLimits) != 0 {
+	if !onAllowlist(t, h, "192.0.2.10") || onAllowlist(t, h, "192.0.2.77") || len(h.Gateway.Config().Behaviour.RateLimits) != 0 {
 		t.Error("the old file did not bring its settings back")
 	}
 }
@@ -84,19 +84,19 @@ func TestReloadNamesStartOnlySettings(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	path, text := siteFile(t, h)
 	next := text + "ingress: {trusted_proxies: [192.0.2.0/24]}\nretention: {raw_ip_days: 3, max_size_mb: 300}\n"
-	_, err := h.App.CheckSite(path, []byte(next))
+	_, err := h.Gateway.CheckSite(path, []byte(next))
 	var start *core.StartOnlyError
 	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"ingress.trusted_proxies", "retention.raw_ip_days"}) {
 		t.Fatalf("err %v", err)
 	}
-	if h.App.Config().Retention.MaxSizeMB == 300 {
+	if h.Gateway.Config().Retention.MaxSizeMB == 300 {
 		t.Error("a refused reload changed a setting")
 	}
 	// The same settings written differently are no change.
-	if _, err := h.App.CheckSite(path, []byte("# a comment\n"+text+"waiting_page: {enabled: true}\n")); err != nil {
+	if _, err := h.Gateway.CheckSite(path, []byte("# a comment\n"+text+"waiting_page: {enabled: true}\n")); err != nil {
 		t.Errorf("a default written out: %v", err)
 	}
-	if _, err := h.App.CheckSite(path, []byte(text+"unknown_key: 1\n")); err == nil {
+	if _, err := h.Gateway.CheckSite(path, []byte(text+"unknown_key: 1\n")); err == nil {
 		t.Error("an invalid file passed")
 	}
 }

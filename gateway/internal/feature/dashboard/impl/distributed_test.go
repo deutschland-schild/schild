@@ -61,7 +61,7 @@ func post(t *testing.T, h *apptest.Harness, ip, ua, cookie, accept string) *http
 func TestDistributedEndToEnd(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "review", Extra: distYAML})
 	h.Login()
-	if err := h.App.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	// The app set its login form cookie for a real visitor earlier.
@@ -122,7 +122,7 @@ func TestDistributedEndToEnd(t *testing.T) {
 		t.Fatalf("settings: %s", b)
 	}
 	expect(t, h, "PATCH", "/distributed/settings", map[string]any{"detectors": map[string]any{"shape_wave": "respond"}}, 200, "DistributedSettings")
-	if h.App.Config().Behaviour.Distributed.Detectors.ShapeWave.Mode != "respond" {
+	if h.Gateway.Config().Behaviour.Distributed.Detectors.ShapeWave.Mode != "respond" {
 		t.Fatal("patch not applied")
 	}
 
@@ -177,7 +177,7 @@ func TestDistributedEndToEnd(t *testing.T) {
 func TestDistributedGatewayObserve(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe", Extra: distYAML})
 	h.Login()
-	if err := h.App.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 400; i++ {

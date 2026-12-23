@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
-// What the app does for the module schild.behaviour, and without it.
+// What the gateway does for the module schild.behaviour, and without it.
 
 const (
 	behaviourModule = "schild.behaviour"
@@ -65,11 +65,11 @@ func checkBehaviour(cfg *config.Site, loaded bool) error {
 
 // checkWebsiteBlocks refuses to start a gateway that has blocks for a website
 // stored and no module that enforces them.
-func (a *App) checkWebsiteBlocks(ctx context.Context, from map[string]modules.SchildServiceFactory) error {
+func (gw *Gateway) checkWebsiteBlocks(ctx context.Context, from map[string]modules.SchildServiceFactory) error {
 	if from[behaviourModule] != nil {
 		return nil
 	}
-	raw, err := a.Store.Get(ctx, websiteBlocksKey)
+	raw, err := gw.Store.Get(ctx, websiteBlocksKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil
 	}

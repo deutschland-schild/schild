@@ -146,7 +146,7 @@ func TestReloadRefusesHostAgents(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Extra: "host_check: {}\n"})
 	path, text := siteFile(t, h)
 	next := strings.Replace(text, "host_check: {}", `host_check: {agents: {enabled: true, listen: "127.0.0.1:8790"}}`, 1)
-	if _, err := h.App.CheckSite(path, []byte(next)); err == nil || !strings.Contains(err.Error(), "not part of this version") {
+	if _, err := h.Gateway.CheckSite(path, []byte(next)); err == nil || !strings.Contains(err.Error(), "not part of this version") {
 		t.Fatalf("a reload with host_check.agents: %v", err)
 	}
 }
@@ -158,7 +158,7 @@ func TestMonitoringNamesTheSystemOfTheReport(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "reports")
 	writeGatewayCheckReport(t, dir, "web-1", "11111111-2222-4333-8444-777777777777")
 	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + dir + "\n"})
-	m := h.App.MonitorImpl()
+	m := h.Gateway.MonitorImpl()
 	// The first sample may come before the server check has read the reports. The
 	// monitoring asks again after 10 s.
 	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
@@ -189,18 +189,18 @@ func TestWithoutTheServerCheckModule(t *testing.T) {
 	if err := g.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := core.New(t.Context(), core.Options{ConfigPath: filepath.Join(g.h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t, "schild.cluster"), NoListeners: true, Log: slog.New(slog.DiscardHandler)})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(g.h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t, "schild.cluster"), NoListeners: true, Log: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Stop()
-	if s := core.RunningModule[*dashboard.DashboardService](t, a).Overview(t.Context()).Servers; s != nil {
+	defer gw.Stop()
+	if s := core.RunningModule[*dashboard.DashboardService](t, gw).Overview(t.Context()).Servers; s != nil {
 		t.Errorf("Server card without the module: %+v", s)
 	}
-	if o := a.MonitorImpl().Snapshot(time.Now()).OS; o != nil && o.Source != "uname" {
+	if o := gw.MonitorImpl().Snapshot(time.Now()).OS; o != nil && o.Source != "uname" {
 		t.Errorf("a report without the module: %+v", o)
 	}
-	if ids := a.StateAlone().SharedThingIDs()["settings"]; slices.Contains(ids, "host_accepted") {
+	if ids := gw.StateAlone().SharedThingIDs()["settings"]; slices.Contains(ids, "host_accepted") {
 		t.Error("the group shares accepted findings nobody stores")
 	}
 }

@@ -58,7 +58,7 @@ func dashLog(t testing.TB, h *apptest.Harness) *audittest.Log {
 
 // oneSite makes the gateway know one website with a fixed id.
 func oneSite(h *apptest.Harness) {
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
 }
 
 // rawAudit is what the stores of the log hold as bytes: audit.db with its
@@ -77,7 +77,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	if !found {
 		t.Fatalf("no %s in %s", auditlog.FileName, filepath.Join(h.Dir, "data"))
 	}
-	rows, err := h.App.Store.AuditOutbox(context.Background(), 100000)
+	rows, err := h.Gateway.Store.AuditOutbox(context.Background(), 100000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func storedBodies(t testing.TB, h *apptest.Harness) map[string]string {
 func moved(h *apptest.Harness) {
 	h.T.Helper()
 	h.WaitFor("the outbox to be moved to audit.db", func() bool {
-		n, _, err := h.App.Store.AuditOutboxLen(context.Background())
+		n, _, err := h.Gateway.Store.AuditOutboxLen(context.Background())
 		return err == nil && n == 0
 	})
 }
@@ -673,7 +673,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("updateSettings", func(t *testing.T) {
-		was := h.App.Config().Retention.RawIPDays
+		was := h.Gateway.Config().Retention.RawIPDays
 		body := map[string]any{"retention": map[string]any{"raw_ip_days": 3}}
 		m.call(t, "PATCH", "/settings", body, 200)
 		m.entries(t, "updateSettings", want{Action: "settings.set", Subject: "*", Fields: map[string]field{
@@ -688,7 +688,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 			t.Fatalf("the WAF did not stop the probe: %d", r.StatusCode)
 		}
 		h.Flush()
-		rows, _, err := h.App.Store.ListEvents(ctx, store.EventFilter{IP: "198.51.100.61"}, 0, 10)
+		rows, _, err := h.Gateway.Store.ListEvents(ctx, store.EventFilter{IP: "198.51.100.61"}, 0, 10)
 		if err != nil || len(rows) == 0 || rows[0].Incident == "" {
 			t.Fatalf("no incident of the probe: %v", err)
 		}
@@ -980,7 +980,7 @@ func TestAuditMatrixEndWave(t *testing.T) {
 	h.Login()
 	log := dashLog(t, h)
 	log.Fresh()
-	if err := h.App.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	engine(h).LearnCookies("shop.example", []string{"wordpress_test_cookie"})
@@ -1258,7 +1258,7 @@ func agentToken(t testing.TB, h *apptest.Harness, scope, label string) string {
 	t.Helper()
 	tok := contractapi.NewToken()
 	now := time.Now().UTC()
-	if err := h.App.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
+	if err := h.Gateway.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
 		Label: label, Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -1439,7 +1439,7 @@ func TestAuditSurvival(t *testing.T) {
 
 	// An entry that waits in the outbox when the cap runs: the cap counts
 	// it and does not delete it.
-	id, err := h.App.Store.NextAuditID(ctx, "k")
+	id, err := h.Gateway.Store.NextAuditID(ctx, "k")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1453,7 +1453,7 @@ func TestAuditSurvival(t *testing.T) {
 	if waiting == "" {
 		t.Fatal("no entry to copy")
 	}
-	if err := h.App.Store.PutAudit(ctx, store.AuditRow{ID: id, TimeMS: time.Now().UnixMilli(), Class: "change", Body: []byte(waiting)}); err != nil {
+	if err := h.Gateway.Store.PutAudit(ctx, store.AuditRow{ID: id, TimeMS: time.Now().UnixMilli(), Class: "change", Body: []byte(waiting)}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1463,21 +1463,21 @@ func TestAuditSurvival(t *testing.T) {
 	}
 	h.Flush()
 	events := func() int {
-		rows, _, err := h.App.Store.ListEvents(ctx, store.EventFilter{}, 0, 1000)
+		rows, _, err := h.Gateway.Store.ListEvents(ctx, store.EventFilter{}, 0, 1000)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return len(rows)
 	}
 	had := events()
-	res, err := h.App.Store.SizeCap(ctx, 1)
+	res, err := h.Gateway.Store.SizeCap(ctx, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Total() == 0 || events() >= had {
 		t.Fatalf("the size cap deleted nothing (%d events before, %d after, %+v): the test does not show what it should", had, events(), res)
 	}
-	h.App.Retention(ctx)
+	h.Gateway.Retention(ctx)
 	check := func(what string, l *audittest.Log, hh *apptest.Harness) {
 		t.Helper()
 		after := l.All("")

@@ -58,7 +58,7 @@ func (e *StartOnlyError) Error() string {
 // SiteChange is a checked schild.yaml that can take the place of the one a
 // running gateway has.
 type SiteChange struct {
-	a    *App
+	gw   *Gateway
 	base map[string]any
 	// next is the Caddyfile that comes with it, nil without one. routes: it
 	// is a load of the routes, and the Caddyfile of the operator is as before.
@@ -77,30 +77,30 @@ type SiteChange struct {
 // schild does not know them (an xcaddy build). It changes nothing. Until
 // Discard nobody sets an access lock or a maintenance mode, so none is set for
 // a website the config takes away.
-func (a *App) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, loaded LoadedModules) (*SiteChange, error) {
-	if err := a.checkSameModules(loaded.Factories); err != nil {
+func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, loaded LoadedModules) (*SiteChange, error) {
+	if err := gw.checkSameModules(loaded.Factories); err != nil {
 		return nil, err
 	}
-	c, err := a.CheckSite(path, body)
+	c, err := gw.CheckSite(path, body)
 	if err != nil {
 		return nil, err
 	}
-	c.unlock = a.holdLocks()
+	c.unlock = gw.holdLocks()
 	switch {
 	case file != nil:
 		if c.routes = file.Replaces != ""; c.routes {
 			// A reload may have changed the settings since the load made
 			// the config.
-			c.base = a.settingsFile()
+			c.base = gw.settingsFile()
 		}
-		c.next, err = a.checkLoaded(a.Config(), file)
-	case a.opts.Caddyfile != nil:
+		c.next, err = gw.checkLoaded(gw.Config(), file)
+	case gw.opts.Caddyfile != nil:
 		err = errors.New("ingress: this gateway runs a Caddyfile that schild checks, and the config comes without one: load it with schild reload")
 	case ownSites:
-		err = a.checkNothingLocked()
+		err = gw.checkNothingLocked()
 	}
 	if err == nil {
-		c.modules, err = a.makeModules(ctx, loaded, c.site)
+		c.modules, err = gw.makeModules(ctx, loaded, c.site)
 	}
 	if err != nil {
 		c.unlock()
@@ -110,18 +110,18 @@ func (a *App) CheckLoad(ctx context.Context, path string, body []byte, file *Cad
 }
 
 // settingsFile is the content of the schild.yaml that runs.
-func (a *App) settingsFile() map[string]any {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.base
+func (gw *Gateway) settingsFile() map[string]any {
+	gw.mu.Lock()
+	defer gw.mu.Unlock()
+	return gw.base
 }
 
 // checkNothingLocked refuses a config with sites schild does not know while a
 // website has an access lock or a maintenance mode: the config may serve it
 // without them. Called with the access lock held.
-func (a *App) checkNothingLocked() error {
-	cur := a.Sites.View()
-	on := slices.DeleteFunc(a.lockedWebsites(), func(id string) bool {
+func (gw *Gateway) checkNothingLocked() error {
+	cur := gw.Sites.View()
+	on := slices.DeleteFunc(gw.lockedWebsites(), func(id string) bool {
 		_, ok := cur.Website(id)
 		return !ok
 	})
@@ -136,7 +136,7 @@ func (c *SiteChange) Discard() { c.unlock() }
 
 // CheckSite checks whether the schild.yaml body, read from path, can take
 // the place of the running one. It changes nothing.
-func (a *App) CheckSite(path string, body []byte) (*SiteChange, error) {
+func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	next, base, err := loadConfig(path, body)
 	if err != nil {
 		return nil, err
@@ -144,9 +144,9 @@ func (a *App) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if err := CheckHostAgents(next, os.Getenv); err != nil {
 		return nil, err
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	cur, err := mergeConfig(a.base, nil, nil)
+	gw.mu.Lock()
+	defer gw.mu.Unlock()
+	cur, err := mergeConfig(gw.base, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -157,11 +157,11 @@ func (a *App) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if len(keys) > 0 {
 		return nil, &StartOnlyError{Keys: keys}
 	}
-	merged, err := mergeConfig(base, a.overlay, a.dashLimits)
+	merged, err := mergeConfig(base, gw.overlay, gw.dashLimits)
 	if err != nil {
 		return nil, fmt.Errorf("%s does not fit the settings made in the dashboard: %w", path, err)
 	}
-	return &SiteChange{a: a, base: base, site: merged, unlock: func() {}}, nil
+	return &SiteChange{gw: gw, base: base, site: merged, unlock: func() {}}, nil
 }
 
 // Apply puts the change in force. Settings made in the dashboard stay.
@@ -170,26 +170,26 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	if c.next != nil {
 		c.applyCaddyfile(ctx)
 	}
-	a := c.a
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	next, err := mergeConfig(c.base, a.overlay, a.dashLimits)
+	gw := c.gw
+	gw.mu.Lock()
+	defer gw.mu.Unlock()
+	next, err := mergeConfig(c.base, gw.overlay, gw.dashLimits)
 	if err != nil {
 		return err
 	}
-	prev := a.Config()
-	a.base = c.base
+	prev := gw.Config()
+	gw.base = c.base
 	if c.modules != nil {
 		// After the settings: the new modules read them, the old ones may
 		// still answer requests on their way.
-		defer a.replaceModules(ctx, c.modules)
+		defer gw.replaceModules(ctx, c.modules)
 	}
 	if reflect.DeepEqual(prev, next) {
 		return nil
 	}
-	a.cfg.Store(next)
-	a.auditConfigApplied(ctx, next)
-	a.applyRuntime(ctx, prev, next)
+	gw.cfg.Store(next)
+	gw.auditConfigApplied(ctx, next)
+	gw.applyRuntime(ctx, prev, next)
 	return nil
 }
 
@@ -197,29 +197,29 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 // does not wait for those that take events or requests: they may still have some
 // to send, and get nothing new. The end of the gateway waits for them, as for
 // every loop.
-func (a *App) replaceModules(ctx context.Context, set *moduleSet) {
-	old := a.modules.Load()
-	a.useModules(ctx, set)
+func (gw *Gateway) replaceModules(ctx context.Context, set *moduleSet) {
+	old := gw.modules.Load()
+	gw.useModules(ctx, set)
 	set.start()
 	old.stopOthers()
 	old.stopMonitoring() // the new one goes on with the files
-	a.startLoop(a.loopsCtx, "modules-stop", func(context.Context) { old.stopListeners() })
+	gw.startLoop(gw.loopsCtx, "modules-stop", func(context.Context) { old.stopListeners() })
 }
 
 func (c *SiteChange) applyCaddyfile(ctx context.Context) {
-	a := c.a
-	changed := !bytes.Equal(a.ingress.now().json, c.next.ing.JSON)
-	left := a.settingsLeft(a.Sites.View(), c.next.view)
-	a.putInForce(c.next)
+	gw := c.gw
+	changed := !bytes.Equal(gw.ingress.now().json, c.next.ing.JSON)
+	left := gw.settingsLeft(gw.Sites.View(), c.next.view)
+	gw.putInForce(c.next)
 	if len(left) > 0 {
-		a.log.Warn("no website has these names any more, so their browser check and their crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name", "names", left)
+		gw.log.Warn("no website has these names any more, so their browser check and their crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name", "names", left)
 	}
 	if c.routes {
 		return // the call records it and says it in the log
 	}
-	a.auditLoaded(ctx, c.next)
+	gw.auditLoaded(ctx, c.next)
 	if changed {
-		a.logIngressRuns(a.Config(), c.next.ing)
+		gw.logIngressRuns(gw.Config(), c.next.ing)
 	}
 }
 

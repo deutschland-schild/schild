@@ -97,7 +97,7 @@ func TestGroupStatusShowsHowEveryGatewayIsDoing(t *testing.T) {
 	a, b := pair(t)
 	// web-1 names itself at once and web-2 within the next word of web-2.
 	a.h.WaitFor("web-1 shows the vitals of both gateways", func() bool {
-		st := a.h.App.Group().Status()
+		st := a.h.Gateway.Group().Status()
 		n := 0
 		for _, m := range st.Members {
 			if m.Vitals != nil && m.Vitals.Service == "ready" && m.Vitals.StartedAt != "" {
@@ -108,7 +108,7 @@ func TestGroupStatusShowsHowEveryGatewayIsDoing(t *testing.T) {
 	})
 	// Both run on one machine: the clocks agree, and the overview names nothing of the group.
 	a.h.WaitFor("web-1 knows the clock of web-2", func() bool {
-		for _, m := range a.h.App.Group().Status().Members {
+		for _, m := range a.h.Gateway.Group().Status().Members {
 			if m.Name == b.name && m.ClockSkewMS != nil {
 				return *m.ClockSkewMS > -2000 && *m.ClockSkewMS < 2000
 			}
@@ -117,14 +117,14 @@ func TestGroupStatusShowsHowEveryGatewayIsDoing(t *testing.T) {
 	})
 	// (The two test nodes differ in their files, so a config drift is named rightly.)
 	for _, code := range []string{"cluster_peers_unreachable", "cluster_clock_skew"} {
-		if slices.Contains(a.h.App.Group().Reasons(), code) {
+		if slices.Contains(a.h.Gateway.Group().Reasons(), code) {
 			t.Errorf("overview of web-1 carries %s although the pair is in step", code)
 		}
 	}
 	// A node that leaves traffic says so to the others.
-	b.h.App.Group().Leave()
+	b.h.Gateway.Group().Leave()
 	a.h.WaitFor("web-1 shows web-2 draining", func() bool {
-		for _, m := range a.h.App.Group().Status().Members {
+		for _, m := range a.h.Gateway.Group().Status().Members {
 			if m.Name == b.name {
 				return m.Vitals != nil && m.Vitals.Service == "draining"
 			}

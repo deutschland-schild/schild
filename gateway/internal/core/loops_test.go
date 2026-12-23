@@ -14,10 +14,10 @@ func TestLoopPanicRestarts(t *testing.T) {
 	old := loopRestart
 	loopRestart = time.Millisecond
 	t.Cleanup(func() { loopRestart = old })
-	a := &App{log: slog.New(slog.DiscardHandler)}
+	gw := &Gateway{log: slog.New(slog.DiscardHandler)}
 	ctx, cancel := context.WithCancel(context.Background())
 	var runs atomic.Int32
-	a.goLoop(ctx, "test", func(ctx context.Context) {
+	gw.goLoop(ctx, "test", func(ctx context.Context) {
 		if runs.Add(1) < 3 {
 			panic("parser bug")
 		}
@@ -30,11 +30,11 @@ func TestLoopPanicRestarts(t *testing.T) {
 	if n := runs.Load(); n != 3 {
 		t.Fatalf("loop ran %d times, want 3 (two panics, then running)", n)
 	}
-	if a.waitLoops(50 * time.Millisecond) {
+	if gw.waitLoops(50 * time.Millisecond) {
 		t.Fatal("waitLoops returned while the loop still runs")
 	}
 	cancel()
-	if !a.waitLoops(5 * time.Second) {
+	if !gw.waitLoops(5 * time.Second) {
 		t.Fatal("loop did not end with its context")
 	}
 }
@@ -44,13 +44,13 @@ func TestLoopNoRestartAfterCancel(t *testing.T) {
 	old := loopRestart
 	loopRestart = time.Hour
 	t.Cleanup(func() { loopRestart = old })
-	a := &App{log: slog.New(slog.DiscardHandler)}
+	gw := &Gateway{log: slog.New(slog.DiscardHandler)}
 	ctx, cancel := context.WithCancel(context.Background())
-	a.goLoop(ctx, "test", func(context.Context) {
+	gw.goLoop(ctx, "test", func(context.Context) {
 		cancel()
 		panic("during shutdown")
 	})
-	if !a.waitLoops(5 * time.Second) {
+	if !gw.waitLoops(5 * time.Second) {
 		t.Fatal("loop waited for its restart after the context ended")
 	}
 }

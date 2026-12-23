@@ -76,11 +76,11 @@ func seed(t *testing.T, h *apptest.Harness) {
 	h.Visit("GET", "/?q=%27%20OR%201%3D1--", "203.0.113.50", "", "")
 	h.Flush()
 	ctx := context.Background()
-	if err := h.App.Store.Put(ctx, "settings_overlay_v1", []byte(`{"retention":{"events_days":14}}`)); err != nil {
+	if err := h.Gateway.Store.Put(ctx, "settings_overlay_v1", []byte(`{"retention":{"events_days":14}}`)); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	if err := h.App.Store.PutBlock(ctx, events.ActiveBlock{ClientKey: "203.0.113.51", KeyBits: 32, NetClass: "unknown", Source: "behaviour:login_bruteforce",
+	if err := h.Gateway.Store.PutBlock(ctx, events.ActiveBlock{ClientKey: "203.0.113.51", KeyBits: 32, NetClass: "unknown", Source: "behaviour:login_bruteforce",
 		Level: 1, DurationS: 600, Since: now.Format(time.RFC3339), Until: now.Add(10 * time.Minute).Format(time.RFC3339), Incident: "K7QM-4XWD"}); err != nil {
 		t.Fatal(err)
 	}
@@ -153,8 +153,8 @@ func firstRun(t *testing.T, h *apptest.Harness) bool {
 func TestResetPasswordRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
 	seed(t, h)
-	data := filepath.Dir(h.App.Store.Path())
-	before := takeSnapshot(t, h.App.Store)
+	data := filepath.Dir(h.Gateway.Store.Path())
+	before := takeSnapshot(t, h.Gateway.Store)
 	if before.events == 0 || before.blocks != 1 || before.overlay == "" {
 		t.Fatalf("seed: %+v", before)
 	}
@@ -163,7 +163,7 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	controltest.Serve(t, data, h.App.Control)
+	controltest.Serve(t, data, h.Gateway.Control)
 	r, err := resetPassword(context.Background(), "test-node", data, "deploy")
 	if err != nil {
 		t.Fatal(err)
@@ -190,14 +190,14 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 	if got := setupRemote(t, h, r.Code); got != 409 {
 		t.Fatalf("second setup with the same code: %d, want 409", got)
 	}
-	if h.App.Store.PendingSetupHash(context.Background()) != nil {
+	if h.Gateway.Store.PendingSetupHash(context.Background()) != nil {
 		t.Fatal("pending setup hash kept after setup")
 	}
 	h.Flush()
-	if after := takeSnapshot(t, h.App.Store); after != before {
+	if after := takeSnapshot(t, h.Gateway.Store); after != before {
 		t.Fatalf("reset touched events, settings or blocks:\nbefore %+v\nafter  %+v", before, after)
 	}
-	as := auditEvents(t, h.App.Store)
+	as := auditEvents(t, h.Gateway.Store)
 	if len(as) != 1 || as[0] != (events.AccessReset{Via: "control_path", UsersRemoved: 1, SessionsEnded: r.Sessions, HostUser: "deploy"}) {
 		t.Fatalf("audit %+v", as)
 	}
@@ -210,8 +210,8 @@ func TestResetPasswordStopped(t *testing.T) {
 	dir := shortDir(t)
 	h := apptest.New(t, apptest.Options{Dir: dir})
 	seed(t, h)
-	data := filepath.Dir(h.App.Store.Path())
-	before := takeSnapshot(t, h.App.Store)
+	data := filepath.Dir(h.Gateway.Store.Path())
+	before := takeSnapshot(t, h.Gateway.Store)
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestResetPasswordStopped(t *testing.T) {
 	}
 
 	h2 := apptest.New(t, apptest.Options{Dir: dir})
-	if h2.App.SetupCode() != "" {
+	if h2.Gateway.SetupCode() != "" {
 		t.Fatal("a new setup code was generated (and logged) although a reset code is pending")
 	}
 	if !firstRun(t, h2) {
@@ -269,7 +269,7 @@ func TestResetPasswordStopped(t *testing.T) {
 func TestResetPasswordRefused(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
 	seed(t, h)
-	data := filepath.Dir(h.App.Store.Path())
+	data := filepath.Dir(h.Gateway.Store.Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +282,7 @@ func TestResetPasswordRefused(t *testing.T) {
 	if code, _ := h.API("GET", "/overview", nil); code != 200 {
 		t.Fatalf("session ended although refused: %d", code)
 	}
-	if !h.App.Store.HasUsers(context.Background()) || len(auditEvents(t, h.App.Store)) != 0 {
+	if !h.Gateway.Store.HasUsers(context.Background()) || len(auditEvents(t, h.Gateway.Store)) != 0 {
 		t.Fatal("store changed although refused")
 	}
 }
@@ -319,7 +319,7 @@ func TestHostUser(t *testing.T) {
 // code once a password is set or after a reset.
 func TestSetupCodeCommand(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	data := filepath.Dir(h.App.Store.Path())
+	data := filepath.Dir(h.Gateway.Store.Path())
 	// Not running (no control path): a clear error, nothing created.
 	if _, err := setupCode(context.Background(), data, "deploy"); err == nil || !strings.Contains(err.Error(), "start schild") {
 		t.Fatalf("without a control path: %v", err)
@@ -329,7 +329,7 @@ func TestSetupCodeCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	controltest.Serve(t, data, h.App.Control)
+	controltest.Serve(t, data, h.Gateway.Control)
 
 	for range 2 { // asking does not use the code up
 		code, err := setupCode(context.Background(), data, "deploy")

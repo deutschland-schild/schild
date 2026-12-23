@@ -167,12 +167,12 @@ func noEntry(t *testing.T, data, what string, run func()) {
 // lock, as schild run does. stop ends both, as the end of schild run does.
 func serveControl(t *testing.T, h *apptest.Harness) (data string, stop func()) {
 	t.Helper()
-	data = filepath.Dir(h.App.Store.Path())
+	data = filepath.Dir(h.Gateway.Store.Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := controltest.Serve(t, data, h.App.Control)
+	srv := controltest.Serve(t, data, h.Gateway.Control)
 	stopped := false
 	stop = func() {
 		if !stopped {
@@ -198,7 +198,7 @@ func TestAuditStoreCommands(t *testing.T) {
 			t.Setenv("SUDO_USER", "deploy")
 			h := apptest.New(t, apptest.Options{})
 			cfg := filepath.Join(h.Dir, "schild.yaml")
-			data := filepath.Dir(h.App.Store.Path())
+			data := filepath.Dir(h.Gateway.Store.Path())
 			if stopped {
 				if err := h.Stop(); err != nil {
 					t.Fatal(err)
@@ -473,7 +473,7 @@ func TestAuditRulesCommands(t *testing.T) {
 		}
 	})
 
-	if err := h.App.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	if err := h.Gateway.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	e = newEntry(t, data, "rule_repository.reset", "cli:rules reset", func() {
@@ -487,7 +487,7 @@ func TestAuditRulesCommands(t *testing.T) {
 
 	// Stopped: the command drops the stored set itself, in one transaction
 	// with its entry. Without a stored set nothing changes.
-	if err := h.App.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	if err := h.Gateway.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {
@@ -612,7 +612,7 @@ func TestAuditClusterDrain(t *testing.T) {
 func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
-	data := filepath.Dir(h.App.Store.Path())
+	data := filepath.Dir(h.Gateway.Store.Path())
 	reload := func() error { _, err := h.Reload(); return err }
 	// The entries of the Caddyfile, and none of the way cli.
 	fromFile := func() (out []auditEntry) {
@@ -803,12 +803,12 @@ func TestAuditList(t *testing.T) {
 	// characters when it writes; the command escapes what is left.
 	agent := auditlog.Entry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: auditlog.Agent(tokID, "Laptop"), Address: "198.51.100.9",
 		Subject: "crs/942100", After: map[string]any{"disabled": true}, Reason: "false positive\x1b[2Jon \"/cart\""}
-	if err := h.App.Audit.Write(ctx, agent); err != nil {
+	if err := h.Gateway.Audit.Write(ctx, agent); err != nil {
 		t.Fatal(err)
 	}
 	// One entry is in audit.db already, the others wait in the outbox or
 	// are moved by the gateway: the command reads both.
-	if err := h.App.Audit.Move(ctx); err != nil {
+	if err := h.Gateway.Audit.Move(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := cmdAllow([]string{"203.0.113.8", "-config", cfg, "-data", data}); err != nil {
@@ -863,7 +863,7 @@ func TestAuditList(t *testing.T) {
 	// An entry of two days ago is outside of --since 1d.
 	old := agent
 	old.Time, old.Subject, old.Reason = time.Now().UTC().Add(-48*time.Hour), "crs/942200", ""
-	if err := h.App.Audit.Write(ctx, old); err != nil {
+	if err := h.Gateway.Audit.Write(ctx, old); err != nil {
 		t.Fatal(err)
 	}
 	if got := audit("--since", "1d", "--token", tokID); count(got) != 1 || strings.Contains(got, "crs/942200") {
@@ -950,7 +950,7 @@ func TestAuditCheck(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
 	cfg := filepath.Join(h.Dir, "schild.yaml")
-	data := filepath.Dir(h.App.Store.Path())
+	data := filepath.Dir(h.Gateway.Store.Path())
 	ctx := context.Background()
 	check := func() (string, error) {
 		var out bytes.Buffer
@@ -962,7 +962,7 @@ func TestAuditCheck(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := h.App.Audit.Move(ctx); err != nil {
+	if err := h.Gateway.Audit.Move(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := check(); err != nil || !strings.Contains(out, "no hole") {
@@ -994,7 +994,7 @@ func TestAuditCheck(t *testing.T) {
 
 // nodeOf is the node of a gateway in its group, nil without one.
 func nodeOf(h *apptest.Harness) *mesh.Node {
-	g := h.App.Group()
+	g := h.Gateway.Group()
 	if g == nil {
 		return nil
 	}

@@ -21,11 +21,11 @@ func SetSharedSafety(d time.Duration) (undo func()) {
 
 // SharedRuleRetry reports whether the last activation failed and optionally
 // advances only this node's retry deadline.
-func (a *App) SharedRuleRetry(advance bool) (pending bool) {
-	a.State().BetweenRounds(func() {
-		pending = !a.ruleRetry.IsZero()
+func (gw *Gateway) SharedRuleRetry(advance bool) (pending bool) {
+	gw.State().BetweenRounds(func() {
+		pending = !gw.ruleRetry.IsZero()
 		if pending && advance {
-			a.ruleRetry = time.Now()
+			gw.ruleRetry = time.Now()
 		}
 	})
 	return pending

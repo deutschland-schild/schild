@@ -19,7 +19,7 @@ import (
 )
 
 func sharedStateOf(g *groupNode, member string) map[string]string {
-	for _, m := range g.h.App.Group().Status().Members {
+	for _, m := range g.h.Gateway.Group().Status().Members {
 		if m.Name == member {
 			return m.SharedState
 		}
@@ -47,7 +47,7 @@ func TestNodesInStepHaveTheSameStateHashes(t *testing.T) {
 	ctx := context.Background()
 	a.h.Login()
 	a.block("203.0.113.210", "S-HASH", 15*time.Minute)
-	if err := a.h.App.Store.Put(ctx, "future_hash_v1", []byte(`{"b":1,"a":[1,2]}`)); err != nil {
+	if err := a.h.Gateway.Store.Put(ctx, "future_hash_v1", []byte(`{"b":1,"a":[1,2]}`)); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := a.h.API("POST", "/allowlist", map[string]any{"ip": "203.0.113.211", "label": "hash", "level": "no_block"}); code != 201 {
@@ -66,7 +66,7 @@ func TestNodesInStepHaveTheSameStateHashes(t *testing.T) {
 	// It stays that way: no difference is named and nothing is repaired.
 	time.Sleep(12 * time.Second)
 	for _, g := range []*groupNode{a, b} {
-		if stateOf(g.h).StateDiffers() || stateOf(g.h).StateRepairs() != 0 || slices.Contains(g.h.App.Group().Reasons(), "cluster_state_differs") {
+		if stateOf(g.h).StateDiffers() || stateOf(g.h).StateRepairs() != 0 || slices.Contains(g.h.Gateway.Group().Reasons(), "cluster_state_differs") {
 			t.Fatalf("%s names a difference or repaired although the nodes are in step (repairs %d)", g.name, stateOf(g.h).StateRepairs())
 		}
 	}
@@ -78,7 +78,7 @@ func TestANodeThatDidNotApplyAChangeIsFoundAndRepaired(t *testing.T) {
 	t.Cleanup(clusterimpl.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
 	a, b := pair(t)
 	ctx := context.Background()
-	if err := a.h.App.Store.Put(ctx, "future_repair_v1", []byte(`{"mode":"group"}`)); err != nil {
+	if err := a.h.Gateway.Store.Put(ctx, "future_repair_v1", []byte(`{"mode":"group"}`)); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the value of web-1", func() bool { return sameJSON(kvOf(b, "future_repair_v1"), `{"mode":"group"}`) })
@@ -91,7 +91,7 @@ func TestANodeThatDidNotApplyAChangeIsFoundAndRepaired(t *testing.T) {
 	if st := sharedStateOf(a, b.name); st["blocks"] != "same" || st["logins"] != "same" {
 		t.Errorf("only the settings differ, shown: %v", st)
 	}
-	b.h.WaitFor("the overview of web-2 names the difference", func() bool { return slices.Contains(b.h.App.Group().Reasons(), "cluster_state_differs") })
+	b.h.WaitFor("the overview of web-2 names the difference", func() bool { return slices.Contains(b.h.Gateway.Group().Reasons(), "cluster_state_differs") })
 	b.h.WaitFor("web-2 holds the group's value again", func() bool { return sameJSON(kvOf(b, "future_repair_v1"), `{"mode":"group"}`) })
 	if got := kvOf(a, "future_repair_v1"); !sameJSON(got, `{"mode":"group"}`) {
 		t.Fatalf("the repair changed the value of the node that was right: %s", got)
@@ -117,7 +117,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 	}
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	ctx := context.Background()
 	stop := make(chan struct{})
@@ -151,7 +151,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 				Incident string `json:"incident"`
 			}
 			_ = json.Unmarshal([]byte(body), &rb)
-			if err := nodes[(i+2)%3].h.App.Store.Put(ctx, "future_stream_v1", []byte(fmt.Sprintf(`{"n":%d}`, i))); err != nil {
+			if err := nodes[(i+2)%3].h.Gateway.Store.Put(ctx, "future_stream_v1", []byte(fmt.Sprintf(`{"n":%d}`, i))); err != nil {
 				fail("setting: %v", err)
 				return
 			}
@@ -174,7 +174,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 	end := time.Now().Add(20 * time.Second)
 	for time.Now().Before(end) {
 		for _, g := range nodes {
-			for _, m := range g.h.App.Group().Status().Members {
+			for _, m := range g.h.Gateway.Group().Status().Members {
 				if m.Name == g.name {
 					continue
 				}
@@ -186,7 +186,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 					}
 				}
 			}
-			if stateOf(g.h).StateDiffers() || slices.Contains(g.h.App.Group().Reasons(), "cluster_state_differs") {
+			if stateOf(g.h).StateDiffers() || slices.Contains(g.h.Gateway.Group().Reasons(), "cluster_state_differs") {
 				differs["overview of "+g.name]++
 			}
 		}
@@ -236,10 +236,10 @@ func TestNodeAwayLongerThanATombstoneDoesNotBringARemovedEntryBack(t *testing.T)
 	ctx := context.Background()
 	const gone, kept = "198.51.100.41", "198.51.100.42"
 	e := &store.AllowEntry{IP: gone, Label: "removed while web-2 is away", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
-	if err := b.h.App.Store.AddAllow(ctx, e); err != nil {
+	if err := b.h.Gateway.Store.AddAllow(ctx, e); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.h.App.Store.AddAllow(ctx, &store.AllowEntry{IP: kept, Label: "stays", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := a.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: kept, Label: "stays", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range []*groupNode{a, b} {
@@ -248,7 +248,7 @@ func TestNodeAwayLongerThanATombstoneDoesNotBringARemovedEntryBack(t *testing.T)
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.h.App.Store.DeleteAllow(ctx, e.ID); err != nil {
+	if err := a.h.Gateway.Store.DeleteAllow(ctx, e.ID); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 published the removal", func() bool { return tombstones(t, a.clusterDir(), "access") > 0 })
@@ -257,7 +257,7 @@ func TestNodeAwayLongerThanATombstoneDoesNotBringARemovedEntryBack(t *testing.T)
 	// ... and web-2 was last in step before that.
 	execCluster(t, b.clusterDir(), `UPDATE meta SET v = ? WHERE k = 'mark:in_step_at'`, fmt.Sprint(time.Now().Add(-31*24*time.Hour).UnixMilli()))
 	b.start(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.Gateway.Group().InService() })
 	b.h.WaitFor("web-2 dropped the entry the group removed", func() bool { return !allowed(b, gone) && allowed(b, kept) })
 	// Long enough for a difference to be repaired twice.
 	time.Sleep(8 * time.Second)

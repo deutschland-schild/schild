@@ -8,11 +8,11 @@ import (
 
 // lookupGeo asks the geo module of the config that runs. Without one every
 // address is unknown.
-func (a *App) lookupGeo(ip netip.Addr) modules.GeoInfo {
-	if g := a.modules.Load().gate.Geo; g != nil {
+func (gw *Gateway) lookupGeo(ip netip.Addr) modules.GeoInfo {
+	if g := gw.modules.Load().gate.Geo; g != nil {
 		return g.Lookup(ip)
 	}
 	return modules.UnknownGeo
 }
 
-func (a *App) netClass(ip netip.Addr) string { return a.lookupGeo(ip).NetClass }
+func (gw *Gateway) netClass(ip netip.Addr) string { return gw.lookupGeo(ip).NetClass }

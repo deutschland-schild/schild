@@ -44,7 +44,7 @@ type ingressSite struct {
 	dir, addr, port string
 	backend         string
 	caddyfile, yaml string
-	app             *core.App
+	app             *core.Gateway
 }
 
 func startIngress(t *testing.T, hosts ...string) *ingressSite {
@@ -131,24 +131,24 @@ func (s *ingressSite) lock(website string) {
 }
 
 // lockCommand is a command of `schild lock`.
-func lockCommand(ctx context.Context, a *core.App, req host_commands.Request) error {
-	if resp := a.Control(ctx, req); !resp.OK {
+func lockCommand(ctx context.Context, gw *core.Gateway, req host_commands.Request) error {
+	if resp := gw.Control(ctx, req); !resp.OK {
 		return errors.New(resp.Error)
 	}
 	return nil
 }
 
-func unlockWebsite(ctx context.Context, a *core.App, website string) error {
-	return lockCommand(ctx, a, host_commands.Request{Op: host_commands.OpAccessRemove, Website: website})
+func unlockWebsite(ctx context.Context, gw *core.Gateway, website string) error {
+	return lockCommand(ctx, gw, host_commands.Request{Op: host_commands.OpAccessRemove, Website: website})
 }
 
-func lockWebsite(t *testing.T, a *core.App, website string) {
+func lockWebsite(t *testing.T, gw *core.Gateway, website string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- lockCommand(ctx, a, host_commands.Request{Op: host_commands.OpAccessSet, Website: website,
+		done <- lockCommand(ctx, gw, host_commands.Request{Op: host_commands.OpAccessSet, Website: website,
 			Access: &host_commands.AccessSet{Scope: access.ScopeSite, Password: "correct horse battery"}})
 	}()
 	select {
@@ -177,7 +177,7 @@ func (s *ingressSite) deleteRoute(ctx context.Context, id string) error {
 }
 
 // dashboardRoutes are the operations the modules of g add to the dashboard API.
-func dashboardRoutes(g *core.App) []dashboard.Route {
+func dashboardRoutes(g *core.Gateway) []dashboard.Route {
 	var routes []dashboard.Route
 	for _, m := range g.RunningModules() {
 		if m, ok := m.(dashboard.HasRoutes); ok {

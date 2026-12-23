@@ -98,13 +98,13 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	a.block(kept, "S-KEPT", 15*time.Minute)
 	b.h.WaitFor("web-2 holds both blocks", func() bool { return b.blocked(lifted) == "S-LIFTED" && b.blocked(kept) == "S-KEPT" })
 	first, second := "observe", "block"
-	if b.h.App.Engine().Mode("path_probing") == first {
+	if b.h.Gateway.Engine().Mode("path_probing") == first {
 		first, second = second, first
 	}
-	if _, err := a.h.App.ApplyBehaviour(ctx, map[string]string{"path_probing": first}, nil, nil); err != nil {
+	if _, err := a.h.Gateway.ApplyBehaviour(ctx, map[string]string{"path_probing": first}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.App.Engine().Mode("path_probing") == first })
+	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.Gateway.Engine().Mode("path_probing") == first })
 	for _, ip := range []string{erasedBefore, erasedBetween} {
 		b.h.Visit("GET", "/?q=<script>alert(1)</script>", ip, "", "")
 	}
@@ -123,7 +123,7 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	if b.blocked(lifted) != "S-LIFTED" || b.blocked(kept) != "S-KEPT" {
 		t.Fatalf("web-2 lost blocks over the move: %q, %q", b.blocked(lifted), b.blocked(kept))
 	}
-	if b.h.App.Engine().Mode("path_probing") != first {
+	if b.h.Gateway.Engine().Mode("path_probing") != first {
 		t.Fatal("web-2 lost the scenario mode over the move")
 	}
 	if held(t, b, contract.ClassErasure) == 0 {
@@ -131,7 +131,7 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	}
 	// In between: web-2 changes the setting in the new group; web-1, still in
 	// the old one, releases a block and erases an address.
-	if _, err := b.h.App.ApplyBehaviour(ctx, map[string]string{"path_probing": second}, nil, nil); err != nil {
+	if _, err := b.h.Gateway.ApplyBehaviour(ctx, map[string]string{"path_probing": second}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	a.release(t, lifted)
@@ -139,7 +139,7 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 		t.Fatalf("erasure on web-1: %d %s", code, body)
 	}
 	time.Sleep(1500 * time.Millisecond)
-	if b.blocked(lifted) == "" || eventsOf(t, b, erasedBetween) == 0 || a.h.App.Engine().Mode("path_probing") != first {
+	if b.blocked(lifted) == "" || eventsOf(t, b, erasedBetween) == 0 || a.h.Gateway.Engine().Mode("path_probing") != first {
 		t.Fatal("something crossed between the old and the new group")
 	}
 
@@ -147,16 +147,16 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	sg.move(t, a)
 	for _, g := range []*groupNode{a, b} {
 		g.h.WaitFor(g.name+" ended the block that was released in the old group", func() bool { return g.blocked(lifted) == "" })
-		g.h.WaitFor(g.name+" runs the setting made in the new group", func() bool { return g.h.App.Engine().Mode("path_probing") == second })
+		g.h.WaitFor(g.name+" runs the setting made in the new group", func() bool { return g.h.Gateway.Engine().Mode("path_probing") == second })
 		g.h.WaitFor(g.name+" holds both erasures", func() bool { return held(t, g, contract.ClassErasure) == 2 })
 	}
 	b.h.WaitFor("web-2 erased the address web-1 erased in the old group", func() bool { return eventsOf(t, b, erasedBetween) == 0 })
 	// And it stays that way: nobody brings the old block or the old value back.
 	time.Sleep(1500 * time.Millisecond)
 	for _, g := range []*groupNode{a, b} {
-		if g.blocked(lifted) != "" || g.blocked(kept) != "S-KEPT" || g.h.App.Engine().Mode("path_probing") != second || eventsOf(t, g, erasedBefore) != 0 {
+		if g.blocked(lifted) != "" || g.blocked(kept) != "S-KEPT" || g.h.Gateway.Engine().Mode("path_probing") != second || eventsOf(t, g, erasedBefore) != 0 {
 			t.Errorf("%s after the change: lifted %q, kept %q, mode %s, events of the erased address %d", g.name, g.blocked(lifted), g.blocked(kept),
-				g.h.App.Engine().Mode("path_probing"), eventsOf(t, g, erasedBefore))
+				g.h.Gateway.Engine().Mode("path_probing"), eventsOf(t, g, erasedBefore))
 		}
 	}
 }

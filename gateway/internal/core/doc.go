@@ -1,16 +1,18 @@
-// Package core is the composition root of `schild run`: it loads configuration,
-// opens local storage, wires the request gate, rule repositories, HTTP
-// listeners and background loops, and orchestrates graceful shutdown.
+// Package core is the gateway behind the Caddy app schild. NewGateway builds one from
+// schild.yaml, Start and Stop run it, and a reload puts a new config into the one that runs:
 //
-// File layout inside this package:
-//   - app.go, lifecycle.go, loops.go: App struct, New, Run, and component lifecycle
-//   - listeners.go: embedded Caddy startup, dashboard TLS/HTTP, and readiness listener
-//   - settings.go, stored.go: config overlays, runtime Apply, and WAF eval limits
-//   - agentapi.go, modules.go, control.go: management API wiring
-//   - audit.go, audit_system.go, audithints.go: audit log wiring
-//   - routes.go, ingress.go, ingressload.go, sites.go: the Caddyfile that runs, its checks and the routes behind it
-//   - behaviour.go, modules_behaviour.go, bots.go, exceptions.go,
-//     hosts.go, localrules.go, monitoring.go,
-//     rulestate.go: feature adapters wired into App
-//   - cluster_*.go: node-to-node group sync
+//	caddyplugin   the Caddy app and the directive schild
+//	     |
+//	  Gateway     store, audit log, websites, limits, background loops
+//	     |  \
+//	     |   modules    one service of each feature in the build (package modules)
+//	     |
+//	    Gate      asks them about each request
+//
+// To read it, begin with gateway.go (what a gateway is made of), init.go (in which order),
+// run.go (start and stop), reload.go and modules.go. The files modules_*.go and those
+// named after a feature are what the core still does for it.
+//
+// The parts of a gateway lie in the packages below. The core knows a feature by its
+// contract only, so a build can leave each of them out.
 package core

@@ -123,14 +123,14 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	}
 	cli.Close()
 	h.WaitFor("CLI allowlist entry", func() bool {
-		lvl, _ := core.RunningModule[*allowlist.AllowlistService](t, h.App).Match(mustAddr("203.0.113.77"), time.Now())
+		lvl, _ := core.RunningModule[*allowlist.AllowlistService](t, h.Gateway).Match(mustAddr("203.0.113.77"), time.Now())
 		return lvl == modules.AllowBypassWAF
 	})
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	h2 := apptest.New(t, apptest.Options{Dir: dir})
-	if d := h2.App.Config().Retention.RawIPDays; d != 3 {
+	if d := h2.Gateway.Config().Retention.RawIPDays; d != 3 {
 		t.Fatalf("retention after restart: %d", d)
 	}
 }

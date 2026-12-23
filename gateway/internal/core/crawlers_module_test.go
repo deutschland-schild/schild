@@ -27,9 +27,9 @@ import (
 const uaGPTBot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"
 
 // policies is the crawler control of a gateway.
-func policies(t testing.TB, a *core.App) *crawlers.CrawlersService {
+func policies(t testing.TB, gw *core.Gateway) *crawlers.CrawlersService {
 	t.Helper()
-	return core.RunningModule[*crawlers.CrawlersService](t, a)
+	return core.RunningModule[*crawlers.CrawlersService](t, gw)
 }
 
 func blockTraining(t *testing.T, s *crawlers.CrawlersService, website string) {
@@ -59,7 +59,7 @@ func TestReloadKeepsCrawlerPolicies(t *testing.T) {
 			t.Errorf("GPTBot on %s: %d, want %d", website, resp.StatusCode, want)
 		}
 	}
-	before := policies(t, h.App)
+	before := policies(t, h.Gateway)
 	blockTraining(t, before, "a.example")
 	visit("a.example", 403)
 	visit("b.example", 200)
@@ -67,7 +67,7 @@ func TestReloadKeepsCrawlerPolicies(t *testing.T) {
 	if _, err := h.Reload(); err != nil {
 		t.Fatal(err)
 	}
-	after := policies(t, h.App)
+	after := policies(t, h.Gateway)
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
 	}
@@ -95,13 +95,13 @@ func TestReloadKeepsCrawlerPolicies(t *testing.T) {
 // it when it has a policy that blocks something.
 func TestSettingsLeftNamesCrawlerRules(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	website := h.App.Sites.View().Websites()[0].ID
+	website := h.Gateway.Sites.View().Websites()[0].ID
 	next := sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"other.example"}})
-	if left := h.App.SettingsLeft(next); len(left) != 0 {
+	if left := h.Gateway.SettingsLeft(next); len(left) != 0 {
 		t.Fatalf("nothing is set, and %v is left", left)
 	}
-	blockTraining(t, policies(t, h.App), website)
-	if left := h.App.SettingsLeft(next); !slices.Equal(left, []string{website}) {
+	blockTraining(t, policies(t, h.Gateway), website)
+	if left := h.Gateway.SettingsLeft(next); !slices.Equal(left, []string{website}) {
 		t.Fatalf("left %v, want %s", left, website)
 	}
 }
@@ -111,34 +111,34 @@ func TestSettingsLeftNamesCrawlerRules(t *testing.T) {
 // it has no crawler control, after the check of the scope.
 func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	blockTraining(t, policies(t, h.App), h.App.Sites.View().Websites()[0].ID)
+	blockTraining(t, policies(t, h.Gateway), h.Gateway.Sites.View().Websites()[0].ID)
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	mods := caddyplugin.Modules()
 	delete(mods, "schild.crawlers")
-	a, err := core.New(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: apptest.LoadModules(t, mods)})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: apptest.LoadModules(t, mods)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Stop()
+	defer gw.Stop()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel() // before Stop, which waits for the loops
-	a.Loops(ctx)
-	if id, _ := a.GateBots().MatchUA(uaGPTBot); id == 0 {
+	gw.Loops(ctx)
+	if id, _ := gw.GateBots().MatchUA(uaGPTBot); id == 0 {
 		t.Error("the bot catalogue is gone with crawler control")
 	}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("User-Agent", uaGPTBot)
-	a.Gate.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
+	gw.Gate.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
 	if w.Code != 200 || w.Body.String() != "app ok" {
 		t.Errorf("GPTBot: %d %s", w.Code, w.Body)
 	}
 	call := func(method, scope string) (int, string) {
 		t.Helper()
 		tok, now := contractapi.NewToken(), time.Now().UTC()
-		if err := a.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
+		if err := gw.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
 			Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +146,7 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 		r.Host = agentListen
 		r.Header.Set("Authorization", "Bearer "+tok)
 		w := httptest.NewRecorder()
-		agentAPIOf(t, a).Handler(agentListen).ServeHTTP(w, r)
+		agentAPIOf(t, gw).Handler(agentListen).ServeHTTP(w, r)
 		return w.Code, w.Body.String()
 	}
 	for _, c := range []struct {

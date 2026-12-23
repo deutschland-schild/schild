@@ -38,11 +38,11 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 		{ID: "allow-2", CIDR: "2001:db8:1:2::5/128", Level: modules.AllowNoBlock},
 	})
 
-	a := &App{
+	gw := &Gateway{
 		Gate: gate.New(gate.Settings{Resolver: res}),
 	}
-	a.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewAllowlistService(modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
-	api := agentapi.NewAgentAPIService(a.core(), new(agentapi.AgentAPIState))
+	gw.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewAllowlistService(modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
+	api := agentapi.NewAgentAPIService(gw.core(), new(agentapi.AgentAPIState))
 
 	addBlock := func(ip string, dur time.Duration, inc string) {
 		eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip),

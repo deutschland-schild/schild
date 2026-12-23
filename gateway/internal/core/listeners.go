@@ -16,8 +16,8 @@ import (
 )
 
 // PrepareIngress adapts and checks the Caddyfile of schild.yaml (ADR-0014).
-func (a *App) PrepareIngress() (*caddymodule.Ingress, error) {
-	return IngressFor(a.Config(), a.dataDir)
+func (gw *Gateway) PrepareIngress() (*caddymodule.Ingress, error) {
+	return IngressFor(gw.Config(), gw.dataDir)
 }
 
 // IngressFor adapts and checks the Caddyfile of cfg with the routes of the
@@ -124,20 +124,20 @@ func HealthListener(ln net.Listener) net.Listener {
 // /readyz (reflecting a.Gate.Ready(): 200 when in service, 503 while draining
 // or clock-skewed) and /healthz (process liveness). It never exposes /metrics,
 // the dashboard or any control API.
-func (a *App) HealthHandler() http.Handler {
+func (gw *Gateway) HealthHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	mux.HandleFunc("GET /readyz", a.readiness)
-	mux.HandleFunc("GET /health", a.readiness)
+	mux.HandleFunc("GET /readyz", gw.readiness)
+	mux.HandleFunc("GET /health", gw.readiness)
 	return mux
 }
 
-func (a *App) readiness(w http.ResponseWriter, _ *http.Request) {
+func (gw *Gateway) readiness(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	if !a.Gate.Ready() {
+	if !gw.Gate.Ready() {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_, _ = w.Write([]byte("not ready\n"))
 		return

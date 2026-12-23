@@ -18,25 +18,25 @@ import (
 // disk budget. It never keeps the gateway from starting because of its
 // size; a file that cannot be read is kept under another name and a new log
 // starts (auditlog.Open).
-func (a *App) openAudit(ctx context.Context, cfg *config.Site) error {
+func (gw *Gateway) openAudit(ctx context.Context, cfg *config.Site) error {
 	stream, err := auditStream(cfg.Audit.Stream)
 	if err != nil {
 		// The copy never holds the gateway back: said once, and the log
 		// itself is written.
-		a.log.Error("audit.stream cannot be opened: the audit log is written, the copy is not", "stream", cfg.Audit.Stream, "err", err)
+		gw.log.Error("audit.stream cannot be opened: the audit log is written, the copy is not", "stream", cfg.Audit.Stream, "err", err)
 	}
-	a.auditStream = stream
-	l, err := auditlog.Open(ctx, a.Store, filepath.Join(a.dataDir, auditlog.FileName), auditlog.Options{
-		Node:     a.eventNode(cfg),
-		KeepDays: func() int64 { return a.Config().Audit.Days() },
+	gw.auditStream = stream
+	l, err := auditlog.Open(ctx, gw.Store, filepath.Join(gw.dataDir, auditlog.FileName), auditlog.Options{
+		Node:     gw.eventNode(cfg),
+		KeepDays: func() int64 { return gw.Config().Audit.Days() },
 		Stream:   stream,
-		Log:      a.log,
-		Now:      a.opts.Now,
+		Log:      gw.log,
+		Now:      gw.opts.Now,
 	})
 	if err != nil {
-		return fmt.Errorf("open audit log in %s: %w", a.dataDir, err)
+		return fmt.Errorf("open audit log in %s: %w", gw.dataDir, err)
 	}
-	a.Audit = l
+	gw.Audit = l
 	return nil
 }
 
@@ -53,39 +53,39 @@ func auditStream(target string) (io.Writer, error) {
 }
 
 // closeAudit closes the audit log and the file of its copy.
-func (a *App) closeAudit() {
-	_ = a.Audit.Close()
-	if c, ok := a.auditStream.(io.Closer); ok && a.auditStream != io.Writer(os.Stdout) {
+func (gw *Gateway) closeAudit() {
+	_ = gw.Audit.Close()
+	if c, ok := gw.auditStream.(io.Closer); ok && gw.auditStream != io.Writer(os.Stdout) {
 		_ = c.Close()
 	}
 }
 
 // retainAudit deletes the audit entries that are past their age
 // (audit.keep_days; contracts/audit.md section 6).
-func (a *App) retainAudit(ctx context.Context) {
-	n, err := a.Audit.Retain(ctx)
+func (gw *Gateway) retainAudit(ctx context.Context) {
+	n, err := gw.Audit.Retain(ctx)
 	if err != nil {
-		a.log.Error("audit log retention", "err", err)
+		gw.log.Error("audit log retention", "err", err)
 		return
 	}
 	if n > 0 {
-		a.log.Info("audit log: entries past audit.keep_days deleted", "deleted", n)
+		gw.log.Info("audit log: entries past audit.keep_days deleted", "deleted", n)
 	}
 }
 
-// putAudited writes a value the app keeps under a key and the entries of
+// putAudited writes a value the gateway keeps under a key and the entries of
 // the change in one transaction of schild.db (contracts/audit.md section
 // 4). entries builds them from the origin of the change, which the handler
 // of the call put into ctx. A change without an origin (a member of the
 // group handed it over, the start read it) writes the value alone. The
 // caller may hold its own lock: the transaction is around this write only.
-func (a *App) putAudited(ctx context.Context, key string, raw []byte, entries func(o auditlog.Origin) []auditlog.Entry) error {
-	return a.writeAudited(ctx, entries, func(ctx context.Context) error { return a.Store.Put(ctx, key, raw) })
+func (gw *Gateway) putAudited(ctx context.Context, key string, raw []byte, entries func(o auditlog.Origin) []auditlog.Entry) error {
+	return gw.writeAudited(ctx, entries, func(ctx context.Context) error { return gw.Store.Put(ctx, key, raw) })
 }
 
 // writeAudited is putAudited for any write of the store.
-func (a *App) writeAudited(ctx context.Context, entries func(o auditlog.Origin) []auditlog.Entry, write func(ctx context.Context) error) error {
-	return a.Audit.Change(ctx, entries, write)
+func (gw *Gateway) writeAudited(ctx context.Context, entries func(o auditlog.Origin) []auditlog.Entry, write func(ctx context.Context) error) error {
+	return gw.Audit.Change(ctx, entries, write)
 }
 
 // one is the entries of a change with a single entry.

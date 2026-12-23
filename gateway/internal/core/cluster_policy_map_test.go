@@ -62,7 +62,7 @@ func (g *groupNode) writeNodeKey(t *testing.T, seed []byte) {
 // in the store and in the running state, for the message of a test.
 func humanCheckOf(t testing.TB, g *groupNode, website string) string {
 	mode := "none"
-	if e := humanCheck(t, g.h.App).Lookup(website); e != nil {
+	if e := humanCheck(t, g.h.Gateway).Lookup(website); e != nil {
 		mode = e.Policy.Mode
 	}
 	return fmt.Sprintf("%s runs mode %s, stored: %s", g.name, mode, kvOf(g, humancheck.StoreKey))
@@ -105,12 +105,12 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 
 			// web-1 ran alone before and switched the browser check on.
 			solo := apptest.New(t, apptest.Options{Dir: held.dir})
-			sites := solo.App.Sites.View().Websites()
+			sites := solo.Gateway.Sites.View().Websites()
 			if len(sites) == 0 {
 				t.Fatal("the test gateway has no website")
 			}
 			website := sites[0].ID
-			if _, err := humanCheck(t, solo.App).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+			if _, err := humanCheck(t, solo.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 				t.Fatal(err)
 			}
 			if err := solo.Stop(); err != nil {
@@ -119,7 +119,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 
 			held.start(t)
 			held.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(held.h).Addr() != "" })
-			if e := humanCheck(t, held.h.App).Lookup(website); e == nil || e.Policy.Mode != hc.ModeAlways {
+			if e := humanCheck(t, held.h.Gateway).Lookup(website); e == nil || e.Policy.Mode != hc.ModeAlways {
 				t.Fatalf("web-1 lost its policy at the restart: %s", humanCheckOf(t, held, website))
 			}
 			fresh.start(t)
@@ -128,11 +128,11 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 			}
 			for _, g := range nodes {
 				g := g
-				g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.Group().InService() })
+				g.h.WaitFor(g.name+" is in service", func() bool { return g.h.Gateway.Group().InService() })
 			}
 			// The first keys were handed over: both run one set.
 			sameKeys := func() bool {
-				x, y := humanCheck(t, held.h.App).Current(), humanCheck(t, fresh.h.App).Current()
+				x, y := humanCheck(t, held.h.Gateway).Current(), humanCheck(t, fresh.h.Gateway).Current()
 				return x != nil && y != nil && x.Prefix == y.Prefix &&
 					string(x.ChallengeKey) == string(y.ChallengeKey) && string(x.ClearanceKey) == string(y.ClearanceKey)
 			}
@@ -142,7 +142,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 			// the time to hand over every entry and every removal.
 			both := func() bool {
 				for _, g := range nodes {
-					if e := humanCheck(t, g.h.App).Lookup(website); e == nil || e.Policy.Mode != hc.ModeAlways {
+					if e := humanCheck(t, g.h.Gateway).Lookup(website); e == nil || e.Policy.Mode != hc.ModeAlways {
 						return false
 					}
 				}
@@ -177,7 +177,7 @@ func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
 	a, b := pair(t)
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	// The group holds the empty map, as a new group does.
 	b.h.WaitFor("the group holds the empty map of the policies", func() bool {
@@ -188,13 +188,13 @@ func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
 		}
 		return true
 	})
-	website := a.h.App.Sites.View().Websites()[0].ID
-	if _, err := humanCheck(t, a.h.App).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	if _, err := humanCheck(t, a.h.Gateway).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	both := func() bool {
 		for _, g := range []*groupNode{a, b} {
-			if e := humanCheck(t, g.h.App).Lookup(website); e == nil || e.Policy.Mode != hc.ModeAlways {
+			if e := humanCheck(t, g.h.Gateway).Lookup(website); e == nil || e.Policy.Mode != hc.ModeAlways {
 				return false
 			}
 		}
@@ -223,14 +223,14 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	ctx := context.Background()
-	website := a.h.App.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
 	held := func(want bool) func() bool {
 		return func() bool {
 			for _, g := range nodes {
-				e := humanCheck(t, g.h.App).Lookup(website)
+				e := humanCheck(t, g.h.Gateway).Lookup(website)
 				if (e != nil && e.Policy.Mode == hc.ModeAlways) != want {
 					return false
 				}
@@ -252,12 +252,12 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 			t.Fatalf("%s, and it did not stay so:\n%s\n%s", what, humanCheckOf(t, a, website), humanCheckOf(t, b, website))
 		}
 	}
-	if _, err := humanCheck(t, a.h.App).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	if _, err := humanCheck(t, a.h.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	settle("the policy did not reach both nodes", held(true))
 
-	if err := humanCheck(t, a.h.App).RemovePolicy(ctx, website); err != nil {
+	if err := humanCheck(t, a.h.Gateway).RemovePolicy(ctx, website); err != nil {
 		t.Fatal(err)
 	}
 	settle("the removal of the last policy did not reach both nodes", held(false))
@@ -269,7 +269,7 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 	}
 
 	// The other node sets a policy after that.
-	if _, err := humanCheck(t, b.h.App).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	if _, err := humanCheck(t, b.h.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	settle("a policy set after the removal did not reach both nodes", held(true))

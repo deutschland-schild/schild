@@ -9,8 +9,8 @@ import (
 )
 
 // OncePerPeriod is oncePerPeriod (jobs.go).
-func (a *App) OncePerPeriod(ctx context.Context, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
-	a.oncePerPeriod(ctx, name, schedule, run)
+func (gw *Gateway) OncePerPeriod(ctx context.Context, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
+	gw.oncePerPeriod(ctx, name, schedule, run)
 }
 
 // SetJobsClock gives the tasks started from now on another clock and pace,

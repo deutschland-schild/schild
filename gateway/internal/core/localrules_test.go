@@ -63,11 +63,11 @@ func (r *rulesDir) status(path string) int {
 }
 
 func (r *rulesDir) reload() host_commands.Response {
-	return r.h.App.Control(context.Background(), host_commands.Request{Op: host_commands.OpRulesSync, Repository: "local"})
+	return r.h.Gateway.Control(context.Background(), host_commands.Request{Op: host_commands.OpRulesSync, Repository: "local"})
 }
 
 func (r *rulesDir) count(result string) float64 {
-	return testutil.ToFloat64(r.h.App.Metrics.LocalRulesReloads.WithLabelValues(result))
+	return testutil.ToFloat64(r.h.Gateway.Metrics.LocalRulesReloads.WithLabelValues(result))
 }
 
 // The case of the measurement: an exception for one rule on one path, no restart.
@@ -124,29 +124,29 @@ func TestReloadAddsAndRemoves(t *testing.T) {
 func TestReloadMovesWhatDependsOnTheSet(t *testing.T) {
 	core.Parallel(t)
 	r := newRules(t)
-	before := r.h.App.ConfigHash()
+	before := r.h.Gateway.ConfigHash()
 	r.write("a.conf", blockRule)
 	if resp := r.reload(); !resp.OK {
 		t.Fatalf("%+v", resp)
 	}
-	if r.h.App.ConfigHash() == before {
+	if r.h.Gateway.ConfigHash() == before {
 		t.Fatal("the config version stayed")
 	}
 	if !apptest.Module[*impl.WAFService](r.h).HasRule("local", "1000001") {
 		t.Fatal("the rule list does not know the new rule")
 	}
 	// A start with these rules has the same version.
-	loaded := r.h.App.ConfigHash()
+	loaded := r.h.Gateway.ConfigHash()
 	path := filepath.Join(r.h.Dir, "schild.yaml")
 	if err := r.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := core.New(t.Context(), core.Options{ConfigPath: path, Modules: apptest.NeededModules(t), NoListeners: true})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: path, Modules: apptest.NeededModules(t), NoListeners: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Stop()
-	if a.ConfigHash() != loaded {
+	defer gw.Stop()
+	if gw.ConfigHash() != loaded {
 		t.Error("another config version after a restart with the same files")
 	}
 }
@@ -159,7 +159,7 @@ func TestNoBrakeShowsInTheGauge(t *testing.T) {
 	}
 	r := newRules(t)
 	deadline := time.Now().Add(10 * time.Second)
-	for testutil.ToFloat64(r.h.App.Metrics.MemoryPressure) != bodylimit.PressureUnknown {
+	for testutil.ToFloat64(r.h.Gateway.Metrics.MemoryPressure) != bodylimit.PressureUnknown {
 		if time.Now().After(deadline) {
 			t.Fatal("the gauge says calm")
 		}
@@ -251,7 +251,7 @@ func TestReloadDropsNoRequest(t *testing.T) {
 	r := newRules(t)
 	// Eight clients at once: a slow machine must not answer 503 for a full
 	// evaluation queue, that is not what this test is about.
-	r.h.App.Gate.SetEvalLimits(gate.EvalLimits{QueueWait: time.Minute})
+	r.h.Gateway.Gate.SetEvalLimits(gate.EvalLimits{QueueWait: time.Minute})
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 	var bad, n atomic.Int64
@@ -327,7 +327,7 @@ func TestReloadOnSignal(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	c := make(chan os.Signal, 1)
-	go r.h.App.ReloadOnSignal(ctx, c)
+	go r.h.Gateway.ReloadOnSignal(ctx, c)
 	c <- os.Interrupt // any value: the channel has only SIGHUP on it
 	deadline := time.Now().Add(30 * time.Second)
 	for r.count(bodylimit.ReloadApplied) == 0 {

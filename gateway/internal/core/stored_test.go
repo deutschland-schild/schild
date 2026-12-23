@@ -50,28 +50,28 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := core.DroppedSettings(ctx, h.App.Store, base); len(n) != 0 {
+	if n := core.DroppedSettings(ctx, h.Gateway.Store, base); len(n) != 0 {
 		t.Fatalf("notes without an overlay: %v", n)
 	}
 	if code, b := h.API("PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}}); code != 200 {
 		t.Fatalf("settings: %d %s", code, b)
 	}
-	if n := core.DroppedSettings(ctx, h.App.Store, base); len(n) != 0 {
+	if n := core.DroppedSettings(ctx, h.Gateway.Store, base); len(n) != 0 {
 		t.Fatalf("notes for a valid overlay: %v", n)
 	}
 	// ADR-0004: a mode an older version stored means nothing and drops nothing.
-	if err := h.App.Store.Put(ctx, "settings_overlay_v1", []byte(`{"mode":"learn"}`)); err != nil {
+	if err := h.Gateway.Store.Put(ctx, "settings_overlay_v1", []byte(`{"mode":"learn"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if n := core.DroppedSettings(ctx, h.App.Store, base); len(n) != 0 {
+	if n := core.DroppedSettings(ctx, h.Gateway.Store, base); len(n) != 0 {
 		t.Fatalf("notes for an old mode: %v", n)
 	}
 	// What an older version stored, or what a changed schild.yaml no longer
 	// allows: here a retention outside the schema.
-	if err := h.App.Store.Put(ctx, "settings_overlay_v1", []byte(`{"retention":{"raw_ip_days":999}}`)); err != nil {
+	if err := h.Gateway.Store.Put(ctx, "settings_overlay_v1", []byte(`{"retention":{"raw_ip_days":999}}`)); err != nil {
 		t.Fatal(err)
 	}
-	notes := core.DroppedSettings(ctx, h.App.Store, base)
+	notes := core.DroppedSettings(ctx, h.Gateway.Store, base)
 	if len(notes) != 1 || !strings.Contains(notes[0], "NOT applied") || !strings.Contains(notes[0], "schild.yaml") {
 		t.Fatalf("notes: %v", notes)
 	}
@@ -80,8 +80,8 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	}
 
 	h2 := apptest.New(t, apptest.Options{Mode: "observe", Dir: dir})
-	if !h2.App.SettingsDropped() || h2.App.Config().Mode != "observe" {
-		t.Fatalf("after the restart: dropped %v, mode %q (want the file's observe)", h2.App.SettingsDropped(), h2.App.Config().Mode)
+	if !h2.Gateway.SettingsDropped() || h2.Gateway.Config().Mode != "observe" {
+		t.Fatalf("after the restart: dropped %v, mode %q (want the file's observe)", h2.Gateway.SettingsDropped(), h2.Gateway.Config().Mode)
 	}
 	h2.Login()
 	if !hasReason(t, h2, "dashboard_settings_dropped") {
@@ -90,10 +90,10 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if code, b := h2.API("PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}}); code != 200 {
 		t.Fatalf("settings: %d %s", code, b)
 	}
-	if h2.App.SettingsDropped() || hasReason(t, h2, "dashboard_settings_dropped") {
+	if h2.Gateway.SettingsDropped() || hasReason(t, h2, "dashboard_settings_dropped") {
 		t.Fatal("still reported after the settings were saved again")
 	}
-	if n := core.DroppedSettings(ctx, h2.App.Store, base); len(n) != 0 {
+	if n := core.DroppedSettings(ctx, h2.Gateway.Store, base); len(n) != 0 {
 		t.Fatalf("notes after saving again: %v", n)
 	}
 }

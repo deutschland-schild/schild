@@ -48,7 +48,7 @@ func auditAgent(t *testing.T, extra string) *apptestAgent {
 		extra += "  requests_per_minute: 600\n"
 	}
 	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n" + extra})
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
 	h.Login()
 	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 }
@@ -70,7 +70,7 @@ func agentLog(a *apptestAgent, tok string) *audittest.Log {
 func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	t.Helper()
 	h.WaitFor("the outbox to be moved to audit.db", func() bool {
-		n, _, err := h.App.Store.AuditOutboxLen(context.Background())
+		n, _, err := h.Gateway.Store.AuditOutboxLen(context.Background())
 		return err == nil && n == 0
 	})
 	out := map[string][]byte{}
@@ -82,7 +82,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	if out[auditlog.FileName] == nil {
 		t.Fatalf("no %s in %s", auditlog.FileName, filepath.Join(h.Dir, "data"))
 	}
-	rows, err := h.App.Store.AuditOutbox(context.Background(), 100000)
+	rows, err := h.Gateway.Store.AuditOutbox(context.Background(), 100000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestAuditMatrixAgent(t *testing.T) {
 		pk := integration.NewKey()
 		pkID := integration.KeyID(pk)
 		signKey := base64.StdEncoding.EncodeToString(integration.NewSignKey())
-		pks := portal_api_keys.NewStore(a.h.App.Store)
+		pks := portal_api_keys.NewStore(a.h.Gateway.Store)
 		if err := pks.Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			return append(list, portal_api_keys.Key{
 				ID: pkID, Hash: integration.HashKey(pk), SignKey: signKey,
@@ -257,7 +257,7 @@ func TestAuditMatrixAgent(t *testing.T) {
 		// always bring it on a busy CI machine, so the test waits for it.
 		a.h.Flush()
 		a.h.WaitFor("the incident is stored as unblocked", func() bool {
-			in, err := a.h.App.Store.GetIncident(context.Background(), blocked)
+			in, err := a.h.Gateway.Store.GetIncident(context.Background(), blocked)
 			return err == nil && in.Status == "unblocked"
 		})
 		m.call(t, "POST", path, guardTok, `{"reason":"again"}`, 200)

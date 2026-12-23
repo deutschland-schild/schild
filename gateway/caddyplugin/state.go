@@ -25,7 +25,7 @@ var states = caddy.NewUsagePool()
 // it, the old one and the new one.
 type state struct {
 	log logTarget
-	app *core.App
+	app *core.Gateway
 }
 
 // Destruct stops the gateway: no config uses it any more.
@@ -35,7 +35,7 @@ func (s *state) Destruct() error {
 }
 
 // running is the gateway that runs on dataDir, nil for none.
-func running(dataDir string) (found *core.App) {
+func running(dataDir string) (found *core.Gateway) {
 	states.Range(func(key, value any) bool {
 		if key == dataDir {
 			found = value.(*state).app
@@ -147,37 +147,37 @@ func newState(inst *instance, file *core.Caddyfile, loaded core.LoadedModules, l
 	if core.TestOptions != nil {
 		core.TestOptions(&opts)
 	}
-	a, err := core.New(context.Background(), opts)
+	gw, err := core.NewGateway(context.Background(), opts)
 	if err != nil {
 		return nil, err
 	}
-	if err = a.Start(); err == nil {
-		err = inspects(a)
+	if err = gw.Start(); err == nil {
+		err = inspects(gw)
 	}
 	if err != nil {
-		a.Stop()
+		gw.Stop()
 		return nil, err
 	}
-	s.app = a
-	go signals(a, s.log.logger())
+	s.app = gw
+	go signals(gw, s.log.logger())
 	return s, nil
 }
 
 // signals serves a running gateway: SIGHUP, which Caddy ignores, reads rules.d
 // again, and `schild cluster drain` stops the process as SIGTERM does.
-func signals(a *core.App, log *slog.Logger) {
+func signals(gw *core.Gateway, log *slog.Logger) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
-	go a.ReloadOnSignal(ctx, hup)
+	go gw.ReloadOnSignal(ctx, hup)
 	select {
-	case <-a.DrainRequested():
+	case <-gw.DrainRequested():
 		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
 			log.Error("the drain cannot stop the process", "err", err)
 		}
-	case <-a.Stopped():
+	case <-gw.Stopped():
 	}
 }
 
@@ -195,8 +195,8 @@ func (s stopping) Handle(context.Context, caddy.Event) error {
 
 // inspects refuses a config whose gate cannot inspect requests. A node of a
 // group that is out of service can: it answers 503 to the balancer.
-func inspects(a *core.App) error {
-	if !a.Gate.Loaded() {
+func inspects(gw *core.Gateway) error {
+	if !gw.Gate.Loaded() {
 		return errors.New("the gate is not ready (no WAF instance loaded); see the log of schild")
 	}
 	return nil

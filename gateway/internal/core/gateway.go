@@ -1,13 +1,3 @@
-// Package app wires `schild run`: configuration, the local store, the WAF
-// engine, the gate inside the embedded Caddy, the rule repositories, the
-// dashboard and the metrics endpoint, plus the background loops (event
-// writer, retention, crowdsec updates).
-//
-// The dashboard runs in-process on its own listener (default
-// 127.0.0.1:8788). This is the documented prototype fallback for "dashboard as a
-// separate least-privilege process": both share the same binary and user;
-// the dashboard listener is bound to localhost by default and every API
-// call needs a login.
 package core
 
 import (
@@ -53,16 +43,16 @@ type Options struct {
 	// snapshots (tests; nil: time.Now).
 	BotsNow func() time.Time
 	// BeforeLoops runs before Start starts the loops (tests).
-	BeforeLoops func(a *App)
+	BeforeLoops func(gw *Gateway)
 	// ConfigBytes is schild.yaml content already read from disk (Caddy
 	// plugin). When set, LoadConfig uses it instead of reading
 	// ConfigPath again, so the instance runs exactly the bytes that were
 	// checked (no second read, no time-of-check / time-of-use gap).
 	ConfigBytes []byte
 	// Caddyfile is the Caddyfile of the config Caddy starts, nil without one
-	// (ingressload.go).
+	// (caddyfile.go).
 	//
-	// TODO(RFC-0153): the app needs the websites, not the Caddyfile. The
+	// TODO(RFC-0153): the gateway needs the websites, not the Caddyfile. The
 	// adapter shall hand them over (section 3, "TODO").
 	Caddyfile *Caddyfile
 	// Modules are those of the first config.
@@ -77,8 +67,8 @@ type Options struct {
 // of tests; package apptest sets it.
 var TestOptions func(*Options)
 
-// App is one running schild.
-type App struct {
+// Gateway is one running schild.
+type Gateway struct {
 	// run is the state of Start and Stop (run.go).
 	run runState
 	// ingress is the Caddyfile that runs (ReloadIngress).
@@ -165,7 +155,7 @@ type App struct {
 	// drainCh is closed by Drain.
 	drainCh   chan struct{}
 	drainOnce sync.Once
-	// components holds subsystems managed through App's explicit lifecycle
+	// components holds subsystems managed through Gateway's explicit lifecycle
 	// (lifecycle.go: startComponents, applyComponents, cleanupComponents).
 	components []Component
 }
@@ -177,10 +167,10 @@ const (
 )
 
 // Config returns the effective configuration.
-func (a *App) Config() *config.Site { return a.cfg.Load() }
+func (gw *Gateway) Config() *config.Site { return gw.cfg.Load() }
 
 // SetupCode returns the first-run code ("" once a password is set).
-func (a *App) SetupCode() string { return a.setupCode.FirstRunCode() }
+func (gw *Gateway) SetupCode() string { return gw.setupCode.FirstRunCode() }
 
 // DataDir resolves the data directory to an absolute path.
 func DataDir(cfg *config.Site, override string) string {
@@ -197,11 +187,11 @@ func DataDir(cfg *config.Site, override string) string {
 	return dir // the working directory is gone
 }
 
-// New builds the app without starting listeners or loops. The phase helpers
+// NewGateway builds the gateway without starting listeners or loops. The phase helpers
 // in init.go run in order: store and configuration, shared services, the
 // protection engines, the rule repositories, the management servers, then the
 // mesh listener.
-func New(ctx context.Context, opts Options) (_ *App, err error) {
+func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	log := opts.Log
 	if log == nil {
 		log = slog.Default()
@@ -213,51 +203,51 @@ func New(ctx context.Context, opts Options) (_ *App, err error) {
 	if err := CheckHostAgents(cfg, os.Getenv); err != nil {
 		return nil, err
 	}
-	a := &App{opts: opts, log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
-	a.dataDir = DataDir(cfg, opts.DataDir)
-	ctx, a.run.cancelNew = context.WithCancel(ctx)
+	gw := &Gateway{opts: opts, log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
+	gw.dataDir = DataDir(cfg, opts.DataDir)
+	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
 		if err != nil {
-			a.run.cancelNew()
+			gw.run.cancelNew()
 		}
 	}()
 	if opts.BodyTemp {
 		// openStore points TMPDIR at the temp space of bodies: claim it
 		// while it still holds the previous value.
-		a.run.tmpClaim = pushTmpdirClaim(BodyTempDir(a.dataDir))
+		gw.run.tmpClaim = pushTmpdirClaim(BodyTempDir(gw.dataDir))
 		defer func() {
 			if err != nil {
-				releaseTmpdirClaim(a.run.tmpClaim)
+				releaseTmpdirClaim(gw.run.tmpClaim)
 			}
 		}()
 	}
-	if cfg, err = a.openStore(ctx, cfg); err != nil {
+	if cfg, err = gw.openStore(ctx, cfg); err != nil {
 		return nil, err
 	}
-	a.cfg.Store(cfg)
+	gw.cfg.Store(cfg)
 	if opts.Caddyfile != nil {
-		if err := dropSentCaddyfile(cfg, a.dataDir, a.log); err != nil {
+		if err := dropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
 			return nil, err
 		}
-		if a.first, err = a.readLoaded(cfg, nil, opts.Caddyfile); err != nil {
+		if gw.first, err = gw.readLoaded(cfg, nil, opts.Caddyfile); err != nil {
 			return nil, err
 		}
 	}
-	if err := a.prepareServices(ctx, cfg); err != nil {
+	if err := gw.prepareServices(ctx, cfg); err != nil {
 		return nil, err
 	}
-	if err := a.buildEngines(ctx, cfg); err != nil {
+	if err := gw.buildEngines(ctx, cfg); err != nil {
 		return nil, err
 	}
-	if err := a.openStored(ctx); err != nil {
+	if err := gw.openStored(ctx); err != nil {
 		return nil, err
 	}
-	if err := a.wireManagement(ctx, cfg); err != nil {
+	if err := gw.wireManagement(ctx, cfg); err != nil {
 		return nil, err
 	}
-	a.registerDefaultComponents()
-	a.Gate.SetReady(true)
-	return a, nil
+	gw.registerDefaultComponents()
+	gw.Gate.SetReady(true)
+	return gw, nil
 }
 
 func boolf(b bool) float64 {
@@ -269,81 +259,81 @@ func boolf(b bool) float64 {
 
 // ruleHits are the rule hits of the last 24 h and the requests of that
 // window, for the rule lists.
-func (a *App) ruleHits(now time.Time) (map[string]int64, int64) {
-	if a.Gate == nil || a.Gate.Counters == nil {
+func (gw *Gateway) ruleHits(now time.Time) (map[string]int64, int64) {
+	if gw.Gate == nil || gw.Gate.Counters == nil {
 		return map[string]int64{}, 0
 	}
-	return a.Gate.Counters.Hits.Rules(now), a.Gate.Counters.Rolling.Sum(stats.Requests, 24*time.Hour, now)
+	return gw.Gate.Counters.Hits.Rules(now), gw.Gate.Counters.Rolling.Sum(stats.Requests, 24*time.Hour, now)
 }
 
-func (a *App) addSummary(outcome, country string, t time.Time) {
+func (gw *Gateway) addSummary(outcome, country string, t time.Time) {
 	k := store.SummaryKey{Hour: t.Unix() / 3600, Outcome: outcome, Country: country}
-	a.sumMu.Lock()
-	a.summaries[k]++
-	a.sumMu.Unlock()
+	gw.sumMu.Lock()
+	gw.summaries[k]++
+	gw.sumMu.Unlock()
 }
 
-func (a *App) flushSummaries(ctx context.Context) {
+func (gw *Gateway) flushSummaries(ctx context.Context) {
 	// The timer and shutdown may overlap. Only hold sumMu for the swap,
 	// never while waiting for SQLite on the request path.
-	a.sumFlushMu.Lock()
-	defer a.sumFlushMu.Unlock()
-	a.sumMu.Lock()
-	fresh := a.summaries
-	a.summaries = map[store.SummaryKey]int{}
-	a.sumMu.Unlock()
+	gw.sumFlushMu.Lock()
+	defer gw.sumFlushMu.Unlock()
+	gw.sumMu.Lock()
+	fresh := gw.summaries
+	gw.summaries = map[store.SummaryKey]int{}
+	gw.sumMu.Unlock()
 	// Keep at most one failed interval. Retry it separately so a persistent
 	// outage cannot accumulate an unbounded history or lose fresh counts.
-	if len(a.sumRetry) > 0 {
-		if _, err := a.Store.AddSummaries(ctx, a.sumRetry); err != nil {
-			a.log.Error("summary retry failed, dropping previous interval", "err", err)
-			a.summariesDropped(a.sumRetry)
+	if len(gw.sumRetry) > 0 {
+		if _, err := gw.Store.AddSummaries(ctx, gw.sumRetry); err != nil {
+			gw.log.Error("summary retry failed, dropping previous interval", "err", err)
+			gw.summariesDropped(gw.sumRetry)
 		}
-		a.sumRetry = nil
+		gw.sumRetry = nil
 	}
-	if retry, err := a.Store.AddSummaries(ctx, fresh); err != nil {
+	if retry, err := gw.Store.AddSummaries(ctx, fresh); err != nil {
 		if retry {
-			a.sumRetry = fresh
+			gw.sumRetry = fresh
 		} else {
 			// The commit was tried and its outcome is not known. Writing
 			// the interval again could count it twice, so it is given up.
-			a.summariesDropped(fresh)
+			gw.summariesDropped(fresh)
 		}
-		a.log.Error("write summaries", "err", err, "retry_pending", retry)
+		gw.log.Error("write summaries", "err", err, "retry_pending", retry)
 	}
 }
 
 // summariesDropped counts the requests of an interval that is given up.
-func (a *App) summariesDropped(s map[store.SummaryKey]int) {
-	if a.Metrics == nil {
+func (gw *Gateway) summariesDropped(s map[store.SummaryKey]int) {
+	if gw.Metrics == nil {
 		return
 	}
 	n := 0
 	for _, c := range s {
 		n += c
 	}
-	a.Metrics.SummaryCountsDropped.Add(float64(n))
+	gw.Metrics.SummaryCountsDropped.Add(float64(n))
 }
 
 // Retention applies the retention settings once: age retention, the
 // bounded tables and one size-cap pass (ADR-0011).
-func (a *App) Retention(ctx context.Context) {
-	c := a.Config().Retention
-	res, err := a.Store.ApplyRetention(ctx, time.Now().UTC(), store.Retention{RawIPDays: c.RawIPDays, EventsDays: c.EventsDays, MaxSizeMB: c.MaxSizeMB, SummariesDays: c.SummariesDays,
-		Expired: a.allowExpired}, store.TruncateBody)
+func (gw *Gateway) Retention(ctx context.Context) {
+	c := gw.Config().Retention
+	res, err := gw.Store.ApplyRetention(ctx, time.Now().UTC(), store.Retention{RawIPDays: c.RawIPDays, EventsDays: c.EventsDays, MaxSizeMB: c.MaxSizeMB, SummariesDays: c.SummariesDays,
+		Expired: gw.allowExpired}, store.TruncateBody)
 	if err != nil {
-		a.log.Error("retention", "err", err)
+		gw.log.Error("retention", "err", err)
 		return
 	}
 	calls := 0
 	if res.Cap != nil {
 		calls = res.Cap.Calls
-		a.noteCap(res.Cap, time.Now())
+		gw.noteCap(res.Cap, time.Now())
 	}
-	a.retainAudit(ctx)
-	a.auditTokensExpired(ctx)
+	gw.retainAudit(ctx)
+	gw.auditTokensExpired(ctx)
 	if res.Truncated+res.Deleted+res.DeletedSize+calls+res.KeptBlocks+res.Allow > 0 {
-		a.log.Info("retention applied", "ip_truncated", res.Truncated, "deleted_age", res.Deleted, "deleted_size", res.DeletedSize, "agent_calls_trimmed", calls,
+		gw.log.Info("retention applied", "ip_truncated", res.Truncated, "deleted_age", res.Deleted, "deleted_size", res.DeletedSize, "agent_calls_trimmed", calls,
 			"kept_blocks_ended", res.KeptBlocks, "allowlist_expired", res.Allow)
 	}
 }
@@ -351,11 +341,11 @@ func (a *App) Retention(ctx context.Context) {
 // noteCap keeps the outcome of a size-cap pass for the hint
 // store_cap_unreachable and logs at most one warning per hour while the cap
 // cannot be reached.
-func (a *App) noteCap(r *store.CapResult, now time.Time) {
-	a.capUnreachable.Store(r.Unreachable)
-	if r.Unreachable && now.Sub(a.capWarnedAt) >= time.Hour {
-		a.capWarnedAt = now
-		a.log.Warn("schild.db stays above retention.max_size_mb: every value class is at its floor of newest rows (store_cap_unreachable)",
+func (gw *Gateway) noteCap(r *store.CapResult, now time.Time) {
+	gw.capUnreachable.Store(r.Unreachable)
+	if r.Unreachable && now.Sub(gw.capWarnedAt) >= time.Hour {
+		gw.capWarnedAt = now
+		gw.log.Warn("schild.db stays above retention.max_size_mb: every value class is at its floor of newest rows (store_cap_unreachable)",
 			"used_bytes", r.UsedAfter, "cap_bytes", r.CapBytes)
 	}
 }
@@ -363,28 +353,28 @@ func (a *App) noteCap(r *store.CapResult, now time.Time) {
 // retentionLoop runs Retention (age retention, bounded tables, size cap)
 // at start and every 10 minutes, and a size-cap pass alone as soon as the
 // writers wrote a tenth of the cap (storage.CheckDue, ADR-0011).
-func (a *App) retentionLoop(ctx context.Context) {
-	sched := store.NewCapScheduler(a.Store)
+func (gw *Gateway) retentionLoop(ctx context.Context) {
+	sched := store.NewCapScheduler(gw.Store)
 	check := func() {
 		now := time.Now()
-		maxMB := a.Config().Retention.MaxSizeMB
+		maxMB := gw.Config().Retention.MaxSizeMB
 		if !sched.Due(now, maxMB) {
 			return
 		}
 		full := sched.Full(now)
 		sched.Ran(now)
 		if full {
-			a.Retention(ctx)
+			gw.Retention(ctx)
 			return
 		}
-		res, err := a.Store.SizeCap(ctx, maxMB)
+		res, err := gw.Store.SizeCap(ctx, maxMB)
 		if err != nil {
-			a.log.Error("size cap", "err", err)
+			gw.log.Error("size cap", "err", err)
 			return
 		}
-		a.noteCap(res, time.Now())
+		gw.noteCap(res, time.Now())
 		if n := res.Total(); n > 0 {
-			a.log.Info("size cap applied", "deleted_size", n-res.Calls, "agent_calls_trimmed", res.Calls, "used_bytes", res.UsedAfter, "cap_bytes", res.CapBytes)
+			gw.log.Info("size cap applied", "deleted_size", n-res.Calls, "agent_calls_trimmed", res.Calls, "used_bytes", res.UsedAfter, "cap_bytes", res.CapBytes)
 		}
 	}
 	check()
@@ -392,12 +382,12 @@ func (a *App) retentionLoop(ctx context.Context) {
 }
 
 // Loops starts the background goroutines (no listeners).
-func (a *App) Loops(ctx context.Context) {
-	a.loopsCtx = ctx
-	a.startComponents(ctx)
-	a.startGroup()
-	a.startJobs(ctx)
-	a.modules.Load().start()
+func (gw *Gateway) Loops(ctx context.Context) {
+	gw.loopsCtx = ctx
+	gw.startComponents(ctx)
+	gw.startGroup()
+	gw.startJobs(ctx)
+	gw.modules.Load().start()
 }
 
 func every(ctx context.Context, d time.Duration, f func()) {

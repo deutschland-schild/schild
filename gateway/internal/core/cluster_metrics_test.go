@@ -18,7 +18,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	// reads one after the other. When other tests took the CPU, a bucket
 	// moved between two reads (1 of 3 runs with every core busy).
 	a, b := pair(t)
-	if a.h.App.Monitor == nil || b.h.App.Monitor == nil {
+	if a.h.Gateway.Monitor == nil || b.h.Gateway.Monitor == nil {
 		t.Skip("monitoring is off in this harness")
 	}
 	for i := 0; i < 25; i++ {
@@ -44,8 +44,8 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	var theirs monitoring.NodeView
 	for {
 		stateOf(b.h).PullGroupMetrics(context.Background())
-		if !b.h.App.MonitorImpl().NodeNewest(idA, cm.Res10s).IsZero() {
-			v, err := b.h.App.Monitor.Nodes(idA)
+		if !b.h.Gateway.MonitorImpl().NodeNewest(idA, cm.Res10s).IsZero() {
+			v, err := b.h.Gateway.Monitor.Nodes(idA)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -58,11 +58,11 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	own, err := b.h.App.Monitor.Nodes(nodeOf(b.h).ID())
+	own, err := b.h.Gateway.Monitor.Nodes(nodeOf(b.h).ID())
 	if err != nil {
 		t.Fatal(err)
 	}
-	all, _ := b.h.App.Monitor.Nodes("")
+	all, _ := b.h.Gateway.Monitor.Nodes("")
 	if got, want := requests(all), requests(theirs)+requests(own); got < 25 || got != want {
 		t.Fatalf("the group shows %v requests, the nodes %v", got, want)
 	}
@@ -82,7 +82,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	}
 	a.h.WaitFor("web-1 holds buckets of web-2, which had no visitor, and names nobody", func() bool {
 		stateOf(a.h).PullGroupMetrics(context.Background())
-		v, err := a.h.App.Monitor.Nodes("")
+		v, err := a.h.Gateway.Monitor.Nodes("")
 		if err != nil {
 			return false
 		}
@@ -92,7 +92,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	})
 	// A node hands over what it measured itself, never what it holds of others.
 	stateOf(a.h).PullGroupMetrics(context.Background())
-	if v, err := a.h.App.Monitor.Nodes(nodeOf(b.h).ID()); err == nil && requests(v) >= 25 {
+	if v, err := a.h.Gateway.Monitor.Nodes(nodeOf(b.h).ID()); err == nil && requests(v) >= 25 {
 		t.Fatal("web-2 handed the buckets of web-1 back to it as its own")
 	}
 }

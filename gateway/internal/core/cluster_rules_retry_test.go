@@ -15,7 +15,7 @@ import (
 // A temporary read error during activation must heal without another edit.
 func TestGroupRetriesRuleActivation(t *testing.T) {
 	a, b := pair(t)
-	target := b.h.App
+	target := b.h.Gateway
 	if !apptest.Module[*impl.WAFService](b.h).Composer.Config().CRS {
 		t.Fatal("expected CRS on at startup")
 	}

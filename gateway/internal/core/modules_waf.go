@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// What the app and the module schild.waf do for each other.
+// What the gateway and the module schild.waf do for each other.
 
 const wafModule = "schild.waf"
 
@@ -38,24 +38,24 @@ func CheckRulesModule(cfg *config.Site, loaded map[string]modules.SchildServiceF
 // LoadModule is what to do when a setting needs a module that is not loaded.
 const LoadModule = "build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules"
 
-// forWAF is what the app does for the module. TEMPORARY, see modules.ForWAF.
-func (a *App) forWAF() modules.ForWAF {
-	now := a.opts.Now
+// forWAF is what the gateway does for the module. TEMPORARY, see modules.ForWAF.
+func (gw *Gateway) forWAF() modules.ForWAF {
+	now := gw.opts.Now
 	if now == nil {
 		now = time.Now
 	}
-	return modules.ForWAF{Settings: a, Mode: func() string { return a.Gate.Settings().Mode }, Hits: a.ruleHits,
-		Websites: a.protectedWebsites, OnLocal: a.setConfigHash, ReloadShared: a.reloadSharedRules, Now: now,
+	return modules.ForWAF{Settings: gw, Mode: func() string { return gw.Gate.Settings().Mode }, Hits: gw.ruleHits,
+		Websites: gw.protectedWebsites, OnLocal: gw.setConfigHash, ReloadShared: gw.reloadSharedRules, Now: now,
 		Exceptions: func() (string, error) {
-			a.exceptionsMu.Lock()
-			defer a.exceptionsMu.Unlock()
-			return renderRuleExceptions(a.exceptions)
+			gw.exceptionsMu.Lock()
+			defer gw.exceptionsMu.Unlock()
+			return renderRuleExceptions(gw.exceptions)
 		}}
 }
 
 // rules is the module that inspects the requests, nil in a build without it.
-func (a *App) rules() modules.Rules {
-	if set := a.modules.Load(); set != nil {
+func (gw *Gateway) rules() modules.Rules {
+	if set := gw.modules.Load(); set != nil {
 		return set.rules
 	}
 	return nil // not wired yet
@@ -63,8 +63,8 @@ func (a *App) rules() modules.Rules {
 
 // buildExceptions puts rule exceptions into the rules that run. Without the
 // module there are none, and the exceptions are only stored.
-func (a *App) buildExceptions(text string) error {
-	if r := a.rules(); r != nil {
+func (gw *Gateway) buildExceptions(text string) error {
+	if r := gw.rules(); r != nil {
 		return r.SetExceptions(text)
 	}
 	return nil

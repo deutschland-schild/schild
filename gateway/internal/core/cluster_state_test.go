@@ -9,10 +9,10 @@ import (
 )
 
 // stateOf is a gateway in its group, nodeOf its node: nil without a group.
-func stateOf(h *apptest.Harness) *clusterimpl.ClusterState { return h.App.State() }
+func stateOf(h *apptest.Harness) *clusterimpl.ClusterState { return h.Gateway.State() }
 
 func nodeOf(h *apptest.Harness) *mesh.Node {
-	if s := h.App.State(); s != nil {
+	if s := h.Gateway.State(); s != nil {
 		return s.Node()
 	}
 	return nil

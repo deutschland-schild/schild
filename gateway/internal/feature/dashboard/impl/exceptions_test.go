@@ -55,7 +55,7 @@ func contact(h *apptest.Harness, field string) int {
 // for the named field only, is listed for agents too and leaves an audit event.
 func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock"})
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	h.Login()
 	if got := contact(h, "message"); got != 403 {
 		t.Fatalf("before: %d", got)
@@ -92,7 +92,7 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 
 	h.Flush()
 	for _, typ := range []string{events.RuleExceptionSet, events.RuleExceptionRemoved} {
-		rows, _, _ := h.App.Store.ListEvents(context.Background(), store.EventFilter{Type: typ}, 0, 10)
+		rows, _, _ := h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: typ}, 0, 10)
 		if len(rows) != 1 || !strings.Contains(string(rows[0].Body), `"actor":"dashboard"`) || strings.Contains(string(rows[0].Body), "token_") {
 			t.Fatalf("%s: %d events", typ, len(rows))
 		}
@@ -110,7 +110,7 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 // checked with that rule again, the exception stands for the others.
 func TestRuleExceptionRuleTakenOutInTheDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock"})
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	h.Login()
 	req := agentapi.ExceptionRequest{Website: "shop.example", Path: "/kontakt", Target: "ARGS:message", Repository: "crs", Rules: []string{"932235", "942100"},
 		Reason: "SQL examples in the contact form"}
@@ -132,7 +132,7 @@ func TestRuleExceptionRuleTakenOutInTheDashboard(t *testing.T) {
 		t.Fatalf("the last rule out removes the exception: %+v", l)
 	}
 	h.Flush()
-	rows, _, _ := h.App.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
+	rows, _, _ := h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
 	if len(rows) != 2 {
 		t.Fatalf("%d removed events", len(rows))
 	}
@@ -150,7 +150,7 @@ func TestRuleExceptionRuleTakenOutInTheDashboard(t *testing.T) {
 // What the dashboard refuses, with the field named.
 func TestRuleExceptionRefusedInTheDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock"})
-	h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	h.Login()
 	good := agentapi.ExceptionRequest{Website: "shop.example", Path: "/kontakt", Target: "ARGS:message", Repository: "crs", Rules: []string{"942100"}, Reason: "why"}
 	for name, c := range map[string]struct {

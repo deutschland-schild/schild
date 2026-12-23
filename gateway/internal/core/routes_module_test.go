@@ -22,7 +22,7 @@ func TestRouteCallOutlivesItsModule(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
 	b.Login()
 	module := func() *dynamic_routes.DynamicRoutesService {
-		return core.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.App)
+		return core.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.Gateway)
 	}
 	first := module()
 	if code, body := b.API("PUT", "/routes/extra", benchRoute(b, "extra")); code != 200 {
@@ -68,16 +68,16 @@ func TestRouteCallOutlivesItsModule(t *testing.T) {
 func TestLookLoadsTheRoutesAndEndsItsModule(t *testing.T) {
 	dir := apptest.ShortDir(t)
 	late := testRoute("late", "http://127.0.0.1:1")
-	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Dir: dir, Listeners: true, Caddyfile: groupCaddyfile, BeforeLoops: func(*core.App) {
+	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Dir: dir, Listeners: true, Caddyfile: groupCaddyfile, BeforeLoops: func(*core.Gateway) {
 		// The first config is made, and no look ran yet.
 		writeRoutes(t, dir, late)
 	}}), t: t}
-	first := core.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.App)
+	first := core.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.Gateway)
 	b.WaitFor("the look loads the route", func() bool { code, _ := b.body("late.example"); return code == 502 })
-	if core.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.App) == first {
+	if core.RunningModule[*dynamic_routes.DynamicRoutesService](t, b.Gateway) == first {
 		t.Fatal("the load made no new module")
 	}
-	if err := b.App.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil || !b.served("extra.example") {
+	if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil || !b.served("extra.example") {
 		t.Fatalf("a route after it: %v, served %v", err, b.served("extra.example"))
 	}
 }
@@ -87,10 +87,10 @@ func TestLookLoadsTheRoutesAndEndsItsModule(t *testing.T) {
 // routes the gateway holds.
 func TestLookAfterAReloadWithOtherRoutes(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
-	if err := b.App.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
+	if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
 		t.Fatal(err)
 	}
-	b.App.SyncRoutes() // this config knows what runs
+	b.Gateway.SyncRoutes() // this config knows what runs
 	if err := os.WriteFile(filepath.Join(b.data(), "routes.json"), []byte("[]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestAdapterAddsTheRoutes(t *testing.T) {
 	if _, err := b.Reload(); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, additional := b.App.IngressInForce(); additional != routes.RenderCaddyfile([]routes.Route{r}) {
+	if _, _, additional := b.Gateway.IngressInForce(); additional != routes.RenderCaddyfile([]routes.Route{r}) {
 		t.Fatalf("behind the Caddyfile runs\n%s", additional)
 	}
 }

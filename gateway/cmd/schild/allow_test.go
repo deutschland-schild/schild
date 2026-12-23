@@ -29,7 +29,7 @@ func TestParseInterleaved(t *testing.T) {
 func TestAllowRmHonoursConfig(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	cfg := filepath.Join(h.Dir, "schild.yaml")
-	data := filepath.Dir(h.App.Store.Path())
+	data := filepath.Dir(h.Gateway.Store.Path())
 	if err := cmdAllow([]string{"203.0.113.7", "-ttl", "24h", "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ import (
 
 // serverCheck is the server check of a gateway.
 func serverCheck(h *apptest.Harness) *servercheck.ServerCheckService {
-	return core.RunningModule[*servercheck.ServerCheckService](h.T, h.App)
+	return core.RunningModule[*servercheck.ServerCheckService](h.T, h.Gateway)
 }
 
 func writeGatewayCheckReport(t *testing.T, dir, hostname, reportID string) []byte {

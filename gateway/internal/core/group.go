@@ -16,82 +16,82 @@ import (
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
-// What the app and the group of gateways (ADR-0010) do for each other.
+// What the gateway and the group of gateways (ADR-0010) do for each other.
 
 // Group is the group of this gateway, nil without cluster.enabled and before the
 // modules are made. It is the same through every reload.
-func (a *App) Group() group.Group {
-	if a.modules.Load() == nil {
+func (gw *Gateway) Group() group.Group {
+	if gw.modules.Load() == nil {
 		return nil
 	}
-	return group.Of(a.core())
+	return group.Of(gw.core())
 }
 
 // startGroup comes before the other services: they find its records.
-func (a *App) startGroup() {
-	g := a.Group()
+func (gw *Gateway) startGroup() {
+	g := gw.Group()
 	if g == nil {
 		return
 	}
-	a.Gate.InService = func() bool { return a.Group().InService() }
-	a.Gate.Leaving = a.Draining
+	gw.Gate.InService = func() bool { return gw.Group().InService() }
+	gw.Gate.Leaving = gw.Draining
 	g.Start()
 }
 
 // forGroup is TEMPORARY, see group.Gateway.
-func (a *App) forGroup() group.Gateway {
+func (gw *Gateway) forGroup() group.Gateway {
 	return group.Gateway{
-		Running:    func() []modules.SchildService { return a.modules.Load().running },
-		Shares:     coreShares{a},
+		Running:    func() []modules.SchildService { return gw.modules.Load().running },
+		Shares:     coreShares{gw},
 		Retired:    retiredSettings,
-		RetryRules: a.retrySharedRules,
-		Ready:      a.Gate.Ready,
-		Erase:      a.eraseForGroup,
+		RetryRules: gw.retrySharedRules,
+		Ready:      gw.Gate.Ready,
+		Erase:      gw.eraseForGroup,
 		InstalledAt: func(ctx context.Context) string {
-			at, _ := a.Store.Get(ctx, installedAtKey)
+			at, _ := gw.Store.Get(ctx, installedAtKey)
 			return string(at)
 		},
-		StorageRoot: a.storageRoot}
+		StorageRoot: gw.storageRoot}
 }
 
 // eraseForGroup erases an address another node erased, as the dashboard does on
 // its own node: events, incidents, sessions, allowlist entries, exceptions and the
 // requests of the address.
-func (a *App) eraseForGroup(ctx context.Context, ip netip.Addr, e *contract.Erasure) {
-	if _, err := a.Store.DeleteIP(ctx, e.IP, e.KeepIncidents, store.TruncateBody); err != nil {
-		a.log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
+func (gw *Gateway) eraseForGroup(ctx context.Context, ip netip.Addr, e *contract.Erasure) {
+	if _, err := gw.Store.DeleteIP(ctx, e.IP, e.KeepIncidents, store.TruncateBody); err != nil {
+		gw.log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
 		return
 	}
-	if xs, err := a.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-		a.Gate.Exceptions.Load(xs)
+	if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
+		gw.Gate.Exceptions.Load(xs)
 	}
-	a.reloadAllowlist(ctx)
-	if a.Requests != nil {
-		if _, err := a.Requests.ForgetIP(ctx, ip); err != nil {
-			a.log.Error("cluster: requests of an address erased on another node were not erased here", "from", e.Node, "err", err)
+	gw.reloadAllowlist(ctx)
+	if gw.Requests != nil {
+		if _, err := gw.Requests.ForgetIP(ctx, ip); err != nil {
+			gw.log.Error("cluster: requests of an address erased on another node were not erased here", "from", e.Node, "err", err)
 		}
 	}
-	a.log.Debug("cluster: erased an address that was erased on a node of the group", "from", e.Node)
+	gw.log.Debug("cluster: erased an address that was erased on a node of the group", "from", e.Node)
 }
 
 // storageRoot is the Caddy storage root of this gateway, as the ingress
 // uses it.
-func (a *App) storageRoot() string {
-	if ing, _ := a.PrepareIngress(); ing != nil && ing.StorageRoot != "" {
+func (gw *Gateway) storageRoot() string {
+	if ing, _ := gw.PrepareIngress(); ing != nil && ing.StorageRoot != "" {
 		return ing.StorageRoot
 	}
-	return caddymodule.DefaultStorage(a.dataDir)
+	return caddymodule.DefaultStorage(gw.dataDir)
 }
 
 // Drain takes this node out of traffic and stops it, like SIGTERM.
-func (a *App) Drain() { a.drainOnce.Do(func() { close(a.drainCh) }) }
+func (gw *Gateway) Drain() { gw.drainOnce.Do(func() { close(gw.drainCh) }) }
 
 // DrainRequested is closed by Drain: the process is to stop.
-func (a *App) DrainRequested() <-chan struct{} { return a.drainCh }
+func (gw *Gateway) DrainRequested() <-chan struct{} { return gw.drainCh }
 
 // Draining reports whether this gateway left the traffic of its group.
-func (a *App) Draining() bool {
-	g := a.Group()
+func (gw *Gateway) Draining() bool {
+	g := gw.Group()
 	return g != nil && g.Leaving()
 }
 
@@ -101,10 +101,10 @@ func (a *App) Draining() bool {
 // is refused. Then the stop goes on; Caddy ends idle connections and lets
 // running requests finish within cluster.drain.grace_s. From here on no
 // Caddyfile is loaded any more, in a group or not.
-func (a *App) DrainTraffic() {
-	a.ingress.stop()
-	cfg, g := a.Config(), a.Group()
-	if g == nil || a.opts.NoListeners {
+func (gw *Gateway) DrainTraffic() {
+	gw.ingress.stop()
+	cfg, g := gw.Config(), gw.Group()
+	if g == nil || gw.opts.NoListeners {
 		return
 	}
 	g.Leave()
@@ -112,7 +112,7 @@ func (a *App) DrainTraffic() {
 	if d <= 0 {
 		return
 	}
-	a.log.Info("cluster: this node left traffic (readiness 503), it stops when the balancer had time to see it", "delay", d.String(), "grace", cfg.Cluster.Drain.Grace().String())
+	gw.log.Info("cluster: this node left traffic (readiness 503), it stops when the balancer had time to see it", "delay", d.String(), "grace", cfg.Cluster.Drain.Grace().String())
 	time.Sleep(d)
 }
 
@@ -135,27 +135,27 @@ func CheckClusterModule(cfg *config.Site, loaded map[string]modules.SchildServic
 
 // joinGroup runs before the modules are made: they and the audit log need to know who
 // this gateway is in its group.
-func (a *App) joinGroup(cfg *config.Site) error {
+func (gw *Gateway) joinGroup(cfg *config.Site) error {
 	if !cfg.Cluster.Enabled {
 		return nil
 	}
-	if err := CheckClusterModule(cfg, a.opts.Modules.Factories); err != nil {
+	if err := CheckClusterModule(cfg, gw.opts.Modules.Factories); err != nil {
 		return err
 	}
 	// From the start: no release on this node goes without its lift for
 	// the group (store/outbox.go).
-	a.Store.ShareLifts()
-	joiner, ok := a.opts.Modules.Factories[clusterModule].(group.Joiner)
+	gw.Store.ShareLifts()
+	joiner, ok := gw.opts.Modules.Factories[clusterModule].(group.Joiner)
 	if !ok {
 		return errors.New("module " + clusterModule + ": it cannot join a group")
 	}
-	who, err := joiner.Join(cfg, a.dataDir, a.log)
+	who, err := joiner.Join(cfg, gw.dataDir, gw.log)
 	if err != nil {
 		return err
 	}
-	a.groupNodeID, a.groupHashKey = who.NodeID, who.HashKey
+	gw.groupNodeID, gw.groupHashKey = who.NodeID, who.HashKey
 	if testGroupHashKey != nil && who.HashKey != nil {
-		a.groupHashKey = testGroupHashKey
+		gw.groupHashKey = testGroupHashKey
 	}
 	return nil
 }
@@ -165,8 +165,8 @@ func (a *App) joinGroup(cfg *config.Site) error {
 // cluster.name_from_host its host, else node_name) and ends with the start
 // of the node id: the nodes tell their own events from the others' by it,
 // and a deployment often gives every node the same node_name.
-func (a *App) eventNode(cfg *config.Site) string {
-	if a.groupNodeID == "" {
+func (gw *Gateway) eventNode(cfg *config.Site) string {
+	if gw.groupNodeID == "" {
 		return cfg.NodeName
 	}
 	host, _ := os.Hostname()
@@ -174,5 +174,5 @@ func (a *App) eventNode(cfg *config.Site) string {
 	if len(name) > 48 {
 		name = name[:48]
 	}
-	return name + "." + strings.TrimPrefix(a.groupNodeID, "n-")[:12]
+	return name + "." + strings.TrimPrefix(gw.groupNodeID, "n-")[:12]
 }

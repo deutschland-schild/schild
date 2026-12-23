@@ -73,6 +73,6 @@ func DroppedSettings(ctx context.Context, st *store.Store, base map[string]any) 
 
 // SettingsDropped reports whether settings stored by the dashboard were not
 // applied at start and have not been saved again since.
-func (a *App) SettingsDropped() bool {
-	return a.droppedOverlay.Load() || a.droppedLimits.Load()
+func (gw *Gateway) SettingsDropped() bool {
+	return gw.droppedOverlay.Load() || gw.droppedLimits.Load()
 }

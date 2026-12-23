@@ -34,7 +34,7 @@ const (
 func reload(t *testing.T, h *apptest.Harness, more string) {
 	t.Helper()
 	path, text := siteFile(t, h)
-	change, err := h.App.CheckLoad(t.Context(), path, []byte(text+more), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text+more), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestBehaviourNeedsTheModule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := h.App.Store.Put(t.Context(), "website_blocks_v1", raw); err != nil {
+		if err := h.Gateway.Store.Put(t.Context(), "website_blocks_v1", raw); err != nil {
 			t.Fatal(err)
 		}
 		if err := h.Stop(); err != nil {
@@ -99,14 +99,14 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 		}
 	}
 	// The group writes its settings the same way.
-	_, limit := h.App.SetDashboardLimits(t.Context(), []config.RateLimit{{ID: "form", Route: "/form", Limit: 5, Burst: 5, Per: "1m", Mode: config.BehaviourBlock}})
-	_, scenario := h.App.ApplyBehaviour(t.Context(), map[string]string{config.ScenarioPathProbing: config.BehaviourBlock}, nil, nil)
+	_, limit := h.Gateway.SetDashboardLimits(t.Context(), []config.RateLimit{{ID: "form", Route: "/form", Limit: 5, Burst: 5, Per: "1m", Mode: config.BehaviourBlock}})
+	_, scenario := h.Gateway.ApplyBehaviour(t.Context(), map[string]string{config.ScenarioPathProbing: config.BehaviourBlock}, nil, nil)
 	for _, err := range []error{limit, scenario} {
 		if err == nil || !strings.Contains(err.Error(), noBehaviour) {
 			t.Errorf("a rule switched on without the module: %v", err)
 		}
 	}
-	if on := h.App.Config().Behaviour; on.Scenarios.PathProbing.Mode != config.BehaviourOff || len(on.RateLimits) != 0 {
+	if on := h.Gateway.Config().Behaviour; on.Scenarios.PathProbing.Mode != config.BehaviourOff || len(on.RateLimits) != 0 {
 		t.Errorf("a refused change is in the settings: %+v", on)
 	}
 }
@@ -116,10 +116,10 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 func TestAWaveOutlivesAReload(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{Extra: "behaviour: {presets: [wordpress], distributed: {detectors: {route_wave: {mode: respond}}}}\n"})
-	if err := h.App.SetInstalledAt(t.Context(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := h.Gateway.SetInstalledAt(t.Context(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	before := h.App.Engine()
+	before := h.Gateway.Engine()
 	login := func(i int) *behaviour_engine.Request {
 		return &behaviour_engine.Request{Time: time.Now(), IP: netip.MustParseAddr(fmt.Sprintf("198.18.%d.%d", i/250, i%250+1)),
 			Client: events.Client{Geo: events.Geo{Country: "DE", NetClass: "hosting"}}, Host: "shop.example", Method: "POST", Path: "/wp-login.php",
@@ -137,7 +137,7 @@ func TestAWaveOutlivesAReload(t *testing.T) {
 		t.Fatal("no wave: the test shows nothing")
 	}
 	reload(t, h, "waiting_page: {enabled: false}\n")
-	after := h.App.Engine()
+	after := h.Gateway.Engine()
 	if after == before {
 		t.Fatal("the reload replaced no module")
 	}
@@ -157,9 +157,9 @@ func TestGroupBlocksOverAReload(t *testing.T) {
 	const old, own, others = "203.0.113.80", "203.0.113.81", "203.0.113.82"
 	a.block(old, "S-OLD", 15*time.Minute)
 	b.h.WaitFor("web-2 took the block", func() bool { return b.blocked(old) == "S-OLD" })
-	engine := b.h.App.Engine()
+	engine := b.h.Gateway.Engine()
 	reload(t, b.h, "waiting_page: {enabled: false}\n")
-	if b.h.App.Engine() == engine {
+	if b.h.Gateway.Engine() == engine {
 		t.Fatal("the reload replaced no module")
 	}
 	if got := b.blocked(old); got != "S-OLD" {
@@ -182,13 +182,13 @@ func TestKeptBlockOverAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	block := func(ip string) {
 		t.Helper()
-		m, _, _ := modules.Find[behaviour.Blocks](modules.SchildCore{Services: h.App.RunningModules})
+		m, _, _ := modules.Find[behaviour.Blocks](modules.SchildCore{Services: h.Gateway.RunningModules})
 		if _, ok := m.Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: 48 * time.Hour, Time: time.Now()}); !ok {
 			t.Fatalf("%s is not blocked", ip)
 		}
 	}
-	website := h.App.Sites.View().Websites()[0].ID
-	if _, err := h.App.AddWebsiteBlock(t.Context(), website, "203.0.113.92", "abuse", time.Hour); err != nil {
+	website := h.Gateway.Sites.View().Websites()[0].ID
+	if _, err := h.Gateway.AddWebsiteBlock(t.Context(), website, "203.0.113.92", "abuse", time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	block("203.0.113.90")

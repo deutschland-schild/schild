@@ -293,7 +293,7 @@ func TestAuthAndSecurity(t *testing.T) {
 		t.Fatalf("remote setup without code: %d", resp.StatusCode)
 	}
 	resp.Body.Close()
-	req, _ = http.NewRequest("POST", h.Dash.URL+"/api/v0/auth/setup", strings.NewReader(`{"password":"short","setup_code":"`+h.App.SetupCode()+`"}`))
+	req, _ = http.NewRequest("POST", h.Dash.URL+"/api/v0/auth/setup", strings.NewReader(`{"password":"short","setup_code":"`+h.Gateway.SetupCode()+`"}`))
 	req.Header.Set("X-Forwarded-For", "203.0.113.9")
 	resp, _ = http.DefaultClient.Do(req)
 	if resp.StatusCode != 400 {
@@ -528,7 +528,7 @@ func TestAPIContract(t *testing.T) {
 	// Every local event written during this test matched events.schema.json
 	// (the harness validates each one; invalid events would be dropped).
 	h.Flush()
-	if n := testutil.ToFloat64(h.App.Metrics.EventsDropped); n != 0 {
+	if n := testutil.ToFloat64(h.Gateway.Metrics.EventsDropped); n != 0 {
 		t.Fatalf("%v local events failed validation or were dropped", n)
 	}
 }
@@ -606,7 +606,7 @@ func TestTestProfileStaysObserve(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock", Profile: "test"})
 	h.Login()
 	ov := decode[dashboard.Overview](t, expect(t, h, "GET", "/overview", nil, 200, "Overview"))
-	if h.App.Gate.Settings().Mode != "observe" || ov.Profile != "test" {
+	if h.Gateway.Gate.Settings().Mode != "observe" || ov.Profile != "test" {
 		t.Fatalf("%+v", ov)
 	}
 }

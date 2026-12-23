@@ -28,7 +28,7 @@ func TestReturningNodeDropsTheBlockOfAnErasedAddressBeforeItIsInStep(t *testing.
 	const ip = "203.0.113.200"
 	a.block(ip, "S-ERASED-AWAY", 7*24*time.Hour)
 	b.h.WaitFor("web-2 blocks the address", func() bool { return b.blocked(ip) == "S-ERASED-AWAY" })
-	b.h.App.FlushBlocks()
+	b.h.Gateway.FlushBlocks()
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestFreshNodeThatReachesNoMemberStaysOutOfTraffic(t *testing.T) {
 		t.Fatal("no cluster node")
 	}
 	time.Sleep(1500 * time.Millisecond)
-	if h.App.Group().InService() {
+	if h.Gateway.Group().InService() {
 		t.Fatal("a node that never reached its group answers ready")
 	}
 	// It orders no certificate either: the lock of an order waits until the
@@ -131,7 +131,7 @@ func TestNodeNotInStepListensAndAnswers503(t *testing.T) {
 func TestNodeThatRestartsAloneListensDuringTheWait(t *testing.T) {
 	t.Cleanup(clusterimpl.SetFirstSyncWait(3 * time.Second))
 	a, b := pair(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.Gateway.Group().InService() })
 	if err := a.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestNodeThatWasInStepServesAloneAfterTheWait(t *testing.T) {
 	const wait = 3 * time.Second
 	t.Cleanup(clusterimpl.SetFirstSyncWait(wait))
 	a, b := pair(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.Gateway.Group().InService() })
 	if err := stateOf(b.h).WaitInStep(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -199,10 +199,10 @@ func TestNodeThatWasInStepServesAloneAfterTheWait(t *testing.T) {
 	}
 	begun := time.Now()
 	b.start(t)
-	if early := b.h.App.Group().InService(); early && time.Since(begun) < wait {
+	if early := b.h.Gateway.Group().InService(); early && time.Since(begun) < wait {
 		t.Fatal("web-2 answers ready before the wait although it reached nobody")
 	}
-	b.h.WaitFor("web-2 serves alone after the wait", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 serves alone after the wait", func() bool { return b.h.Gateway.Group().InService() })
 	if since := time.Since(begun); since < wait {
 		t.Fatalf("web-2 serves alone after %s, before the wait of %s", since, wait)
 	}

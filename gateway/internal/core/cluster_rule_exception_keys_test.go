@@ -42,7 +42,7 @@ func xkey(path string) string {
 // exceptions for one path show as two.
 func listed(g *groupNode) string {
 	var out []string
-	for _, x := range g.h.App.RuleExceptions() {
+	for _, x := range g.h.Gateway.RuleExceptions() {
 		out = append(out, fmt.Sprintf("%s[%s]", x.Path, strings.Join(x.Rules, ",")))
 	}
 	sort.Strings(out)
@@ -52,7 +52,7 @@ func listed(g *groupNode) string {
 // grantsOf is what a gateway stores, in the order of the entry keys, every
 // field as stored.
 func grantsOf(g *groupNode) string {
-	gs := g.h.App.ExceptionGrants()
+	gs := g.h.Gateway.ExceptionGrants()
 	sort.Slice(gs, func(i, j int) bool {
 		return contractapi.GrantEntryKey(gs[i].Key, gs[i].Rule) < contractapi.GrantEntryKey(gs[j].Key, gs[j].Rule)
 	})
@@ -87,7 +87,7 @@ func settled(t *testing.T, nodes []*groupNode, what, want string) {
 	onBoth(t, nodes, key, what+": the gateways store different rule exceptions", func(g *groupNode) bool {
 		return grantsOf(g) == grantsOf(nodes[0])
 	})
-	for _, gr := range nodes[0].h.App.ExceptionGrants() {
+	for _, gr := range nodes[0].h.Gateway.ExceptionGrants() {
 		entry := contractapi.GrantEntryKey(gr.Key, gr.Rule)
 		rec := recordOf(nodes[0], key, entry)
 		if rec == "none" {
@@ -128,7 +128,7 @@ func atTheSameMoment(t *testing.T, a, b, first *groupNode, onA, onB func()) {
 
 func mustCreate(t *testing.T, g *groupNode, req contractapi.ExceptionRequest) contractapi.RuleException {
 	t.Helper()
-	x, err := g.h.App.CreateRuleException(context.Background(), req)
+	x, err := g.h.Gateway.CreateRuleException(context.Background(), req)
 	if err != nil {
 		t.Fatalf("%s: set %s: %v", g.name, req.Path, err)
 	}
@@ -137,7 +137,7 @@ func mustCreate(t *testing.T, g *groupNode, req contractapi.ExceptionRequest) co
 
 func mustRemove(t *testing.T, g *groupNode, key string, rules ...string) {
 	t.Helper()
-	if ok, err := g.h.App.RemoveRuleException(context.Background(), key, rules); err != nil || !ok {
+	if ok, err := g.h.Gateway.RemoveRuleException(context.Background(), key, rules); err != nil || !ok {
 		t.Fatalf("%s: remove %v of %s: %v %v", g.name, rules, key, ok, err)
 	}
 }
@@ -179,7 +179,7 @@ func TestTheSameExceptionOnTwoGatewaysIsOne(t *testing.T) {
 			t.Fatalf("both gateways gave the rule of %s the number %d: web-1 set another exception before it", path("/r204"), x.RuleNumber)
 		}
 		for _, g := range nodes {
-			for _, e := range g.h.App.RuleExceptions() {
+			for _, e := range g.h.Gateway.RuleExceptions() {
 				if e.RuleNumber < contractapi.ExceptionIDMin || e.RuleNumber > contractapi.ExceptionIDMax {
 					t.Fatalf("%s: the rule of %s has the number %d", g.name, e.Path, e.RuleNumber)
 				}
@@ -239,12 +239,12 @@ func TestAnExceptionKeepsItsKeyWhenRulesAreTakenOut(t *testing.T) {
 	settled(t, nodes, "an exception with three rules", "/edit[941100,941160,941180]")
 	numbers := map[string]int{}
 	for _, g := range nodes {
-		numbers[g.name] = g.h.App.RuleExceptions()[0].RuleNumber
+		numbers[g.name] = g.h.Gateway.RuleExceptions()[0].RuleNumber
 	}
 	mustRemove(t, b, x.Key, "941160")
 	settled(t, nodes, "a rule taken out on the other gateway", "/edit[941100,941180]")
 	for _, g := range nodes {
-		got := g.h.App.RuleExceptions()[0]
+		got := g.h.Gateway.RuleExceptions()[0]
 		if got.Key != x.Key || got.RuleNumber != numbers[g.name] || got.Reason != x.Reason || got.Created != x.Created || got.SetBy != x.SetBy {
 			t.Fatalf("%s: the exception after the change is %+v, set as %+v with the rule number %d", g.name, got, x, numbers[g.name])
 		}
@@ -329,7 +329,7 @@ func TestRuleExceptionsAfterARestart(t *testing.T) {
 	x := mustCreate(t, b, xreq("/second", "941100", "941160"))
 	settled(t, nodes, "two exceptions", "/first[941100] /second[941100,941160]")
 	before := map[string]int{}
-	for _, e := range b.h.App.RuleExceptions() {
+	for _, e := range b.h.Gateway.RuleExceptions() {
 		before[e.Key] = e.RuleNumber
 	}
 	if err := b.h.Stop(); err != nil {
@@ -340,7 +340,7 @@ func TestRuleExceptionsAfterARestart(t *testing.T) {
 	startWebsites(t, b)
 	inService(t, a, b)
 	settled(t, nodes, "after the restart of web-2", "/first[941100] /second[941100] /third[941100]")
-	for _, e := range b.h.App.RuleExceptions() {
+	for _, e := range b.h.Gateway.RuleExceptions() {
 		if n, held := before[e.Key]; held && n != e.RuleNumber {
 			t.Fatalf("web-2 gave the rule of %s the number %d, it had %d before the restart", e.Path, e.RuleNumber, n)
 		}
@@ -410,7 +410,7 @@ func TestGroupTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 	if got := listed(a); got != want {
 		t.Fatalf("web-1 lists %s after its upgrade, want %s", got, want)
 	}
-	for _, e := range a.h.App.RuleExceptions() {
+	for _, e := range a.h.Gateway.RuleExceptions() {
 		wantID := map[string]int{"/plain": 1900000, "/twice": 1940441, "/split": 1900007}[e.Path]
 		if e.RuleNumber != wantID || e.Key != xkey(e.Path) || e.Reason != "from before" {
 			t.Fatalf("web-1 took over %+v, want the rule number %d and the key of its value", e, wantID)

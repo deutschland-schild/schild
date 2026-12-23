@@ -16,7 +16,7 @@ import (
 func TestTokenCLI(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	cfg := filepath.Join(h.Dir, "schild.yaml")
-	data := h.App.Store.Path()
+	data := h.Gateway.Store.Path()
 	data = filepath.Dir(data)
 	run := func(args ...string) (string, error) {
 		var out bytes.Buffer
