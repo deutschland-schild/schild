@@ -28,6 +28,14 @@ type HasListener interface {
 	Listener() Listener
 }
 
+// NoListener is a dashboard that listens nowhere. It stands for the module in a build
+// without it.
+var NoListener HasListener = noListener{}
+
+type noListener struct{}
+
+func (noListener) Listener() Listener { return Listener{} }
+
 // CertFileKey is the setting a refusal of the certificate names.
 const CertFileKey = "dashboard.tls.cert_file"
 

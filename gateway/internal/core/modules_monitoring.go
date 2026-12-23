@@ -19,9 +19,6 @@ func (gw *Gateway) forMonitoring() modules.ForMonitoring {
 // showMonitoring gives the numbers to those that are no modules yet. Called once:
 // they are the same through every reload.
 func (gw *Gateway) showMonitoring(set *moduleSet) {
-	if set.monitoring == nil {
-		return
-	}
 	// A nil *T in an interface is not nil, so each is looked at.
 	if n := set.monitoring.Numbers(); n != nil {
 		gw.Monitor = n
@@ -47,8 +44,5 @@ func (gw *Gateway) maxTrackedWebsites() int {
 
 // monitoringBounds is what the monitoring that runs may store.
 func (gw *Gateway) monitoringBounds() monitoring.StorageBounds {
-	if m := gw.modules.Load().monitoring; m != nil {
-		return m.StorageBounds()
-	}
-	return monitoring.StorageBounds{}
+	return gw.modules.Load().monitoring.StorageBounds()
 }

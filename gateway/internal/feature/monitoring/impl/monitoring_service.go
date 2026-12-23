@@ -35,8 +35,8 @@ func NewMonitoringService(c modules.SchildCore, cfg config.MonitoringConfig, s *
 }
 
 func (m *MonitoringService) Connect(others modules.Others) error {
-	catalogue, _, botsErr := modules.Find[bots.Bots](others)
-	reports, _, reportsErr := modules.Find[servercheck.HostReports](others)
+	catalogue, botsErr := modules.FindOrAbsent[bots.Bots](others, nil)
+	reports, reportsErr := modules.FindOrAbsent(others, servercheck.NoHostReports)
 	m.connected = connectedModules{bots: catalogue, hostReports: reports, observers: modules.All[monitoring.RequestObserver](others)}
 	return errors.Join(botsErr, reportsErr)
 }

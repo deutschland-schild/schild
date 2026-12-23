@@ -9,9 +9,9 @@ import (
 // ConnectsToOthers is a service that calls other modules directly.
 type ConnectsToOthers interface {
 	// Connect is called once, after Build of every module and before Start of any. The
-	// service looks up the modules it needs with Find and All, and keeps them in fields.
-	// That is the only place for a lookup: a request never searches for a module. An
-	// error refuses the config.
+	// service looks up the modules it needs with FindRequired, FindOrAbsent and All, and
+	// keeps them in fields. That is the only place for a lookup: a request never searches
+	// for a module. An error refuses the config.
 	Connect(others Others) error
 }
 
@@ -29,10 +29,31 @@ func All[T any](others Others) []T {
 	return found
 }
 
-// Find returns the one service that is a T. ok is false when the build has
-// none. More than one is an error: a build then has two modules for one job,
-// and which of them answers must not be left to their order.
-func Find[T any](others Others) (found T, ok bool, err error) {
+// FindRequired returns the one service that is a T, for a caller that cannot work without
+// it. A build that has none is refused, and the error names T.
+func FindRequired[T any](others Others) (T, error) {
+	found, ok, err := findOne[T](others)
+	if err == nil && !ok {
+		err = fmt.Errorf("this build has no module that is a %s, and it is required: build schild with one", reflect.TypeFor[T]())
+	}
+	return found, err
+}
+
+// FindOrAbsent returns the one service that is a T, for a caller that goes on without it.
+// In a build that has none, and with an error, it returns absent: the value for "not
+// there" of the package that defines T, such as cluster.Alone. It does nothing, so the
+// caller calls it like any other.
+func FindOrAbsent[T any](others Others, absent T) (T, error) {
+	found, ok, err := findOne[T](others)
+	if !ok {
+		return absent, err
+	}
+	return found, nil
+}
+
+// findOne: ok is false when the build has no T. More than one is an error: a build then
+// has two modules for one job, and which of them answers must not be left to their order.
+func findOne[T any](others Others) (found T, ok bool, err error) {
 	all := All[T](others)
 	switch len(all) {
 	case 0:
@@ -44,5 +65,5 @@ func Find[T any](others Others) (found T, ok bool, err error) {
 	for i, m := range all {
 		names[i] = fmt.Sprintf("%T", m)
 	}
-	return found, false, fmt.Errorf("the build has %d modules that are a %s, and only one may be: %s", len(all), reflect.TypeFor[T](), strings.Join(names, ", "))
+	return found, false, fmt.Errorf("this build has %d modules that are a %s, and only one may be: %s", len(all), reflect.TypeFor[T](), strings.Join(names, ", "))
 }

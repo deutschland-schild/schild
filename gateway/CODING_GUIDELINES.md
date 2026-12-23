@@ -121,7 +121,9 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Caddy's own mechanism first:** Before you write your own registry, list of instances, flag parsing or lifecycle, look at how Caddy and its modules do it.
 - **State lives as long as one config.** What has to survive a reload is small, lies in a `StatePool` and is called `...State` (section 9).
 - **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
-- **Look up other modules once, in `Connect`:** A service that needs another module implements `modules.ConnectsToOthers`. The core calls `Connect(others modules.Others) error` once, after every module was built and before any starts. It looks with `modules.Find` or `modules.All` and keeps the result in a field; an error refuses the config. No lookup in a request, a call or a loop. `SchildCore.Services` is going away.
+- **Look up other modules once, in `Connect`:** A service that needs another module implements `modules.ConnectsToOthers`. The core calls `Connect(others modules.Others) error` once, after every module was built and before any starts. It looks with `modules.FindRequired`, `modules.FindOrAbsent` or `modules.All` and keeps the result in a field; an error refuses the config. No lookup in a request, a call or a loop. `SchildCore.Services` is going away.
+- **Say whether you can work without the other module:** `modules.FindRequired` refuses a build that lacks it, and the error names what is missing. `modules.FindOrAbsent(others, cluster.Alone)` goes on without it. Two modules for the same task are an error in both.
+- **Who defines an interface defines the value for "not there":** `geo.NoGeo` lies next to `geo.Geo`. It is a real value that does nothing, so the caller calls it without a check for `nil`. The name is `No<Thing>`, or a word that says it better, such as `cluster.Alone`.
 - **Call another module directly:** `m.allowlist.Allowed(ip, "", now)`. No method of your own that only looks up another module, or passes the call on.
 - **Delete unused code.**
 

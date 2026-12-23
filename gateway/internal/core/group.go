@@ -21,7 +21,7 @@ import (
 // modules are made. It is the same through every reload.
 func (gw *Gateway) Group() group.Group {
 	set := gw.modules.Load()
-	if set == nil || set.group == nil {
+	if set == nil {
 		return nil
 	}
 	return set.group.Group()

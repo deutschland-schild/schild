@@ -8,6 +8,13 @@ type HasServers interface {
 	ServersSummary(ctx context.Context) *ServersSummary
 }
 
+// NoServers knows no server. It stands for the module in a build without it.
+var NoServers HasServers = noServers{}
+
+type noServers struct{}
+
+func (noServers) ServersSummary(context.Context) *ServersSummary { return nil }
+
 // ServersSummary is Overview.servers (contracts v0.3, host-check.md).
 type ServersSummary struct {
 	Hosts         int64          `json:"hosts"`

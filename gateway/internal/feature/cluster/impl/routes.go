@@ -13,9 +13,7 @@ import (
 // takeGroupRoute tells the module with the routes that another gateway wrote
 // one. A build without it keeps the record in cluster.db and hands it on.
 func (s *ClusterState) takeGroupRoute(rec *contract.Record) {
-	if m := s.connected.Load().routes; m != nil {
-		m.TakeGroupRoute(rec)
-	}
+	s.connected.Load().routes.TakeGroupRoute(rec)
 }
 
 // Routes are the records of the class routes.

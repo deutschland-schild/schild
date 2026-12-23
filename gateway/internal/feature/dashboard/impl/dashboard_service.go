@@ -62,8 +62,9 @@ type DashboardService struct {
 	// instantiated
 	listener *dashboardListener // nil: the dashboard does not listen
 
-	// Of other modules, from Connect. Each is nil in a build without the module: monitor
-	// and requestRing with monitoring off as well, group on a gateway without one.
+	// Of other modules, from Connect. monitor and requestRing are nil without a monitoring
+	// that counts, group on a gateway without one. RuleRepositories, bots, blocks, rules,
+	// wafRules and agentAPI are nil in a build without the module.
 	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
 	requestRing      reqring.Requests         // nil answers 409 requests_off
 	RuleRepositories ruleset.RuleRepositories // nil answers 404
@@ -130,31 +131,26 @@ func NewDashboardState() *DashboardState {
 func (s *DashboardService) Connect(others modules.Others) error {
 	errs := make([]error, 11)
 	var counting monitoring.Monitoring
-	if counting, _, errs[0] = modules.Find[monitoring.Monitoring](others); counting != nil {
-		s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
-	}
+	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
 	var member cluster.HasGroup
-	if member, _, errs[1] = modules.Find[cluster.HasGroup](others); member != nil {
-		s.group = member.Group()
-	}
-	s.RuleRepositories, _, errs[2] = modules.Find[ruleset.RuleRepositories](others)
-	s.bots, _, errs[3] = modules.Find[bots.Bots](others)
-	s.geo, _, errs[4] = modules.Find[geo.Geo](others)
-	s.blocks, _, errs[5] = modules.Find[behaviour.Blocks](others)
-	s.rules, _, errs[6] = modules.Find[behaviour.Rules](others)
-	s.wafRules, _, errs[7] = modules.Find[waf.Rules](others)
-	s.allowlist, _, errs[8] = modules.Find[allowlist.EditsAllowlist](others)
-	s.agentAPI, _, errs[9] = modules.Find[agentapi.HasSwitch](others)
-	s.servers, _, errs[10] = modules.Find[servercheck.HasServers](others)
+	member, errs[1] = modules.FindOrAbsent(others, cluster.Alone)
+	s.group = member.Group()
+	s.RuleRepositories, errs[2] = modules.FindOrAbsent[ruleset.RuleRepositories](others, nil)
+	s.bots, errs[3] = modules.FindOrAbsent[bots.Bots](others, nil)
+	s.geo, errs[4] = modules.FindOrAbsent(others, geo.NoGeo)
+	s.blocks, errs[5] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
+	s.rules, errs[6] = modules.FindOrAbsent[behaviour.Rules](others, nil)
+	s.wafRules, errs[7] = modules.FindOrAbsent[waf.Rules](others, nil)
+	s.allowlist, errs[8] = modules.FindOrAbsent(others, allowlist.NoAllowlist)
+	s.agentAPI, errs[9] = modules.FindOrAbsent[agentapi.HasSwitch](others, nil)
+	s.servers, errs[10] = modules.FindOrAbsent(others, servercheck.NoServers)
 	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
 	return errors.Join(errs...)
 }
 
 func (s *DashboardService) lookUpGeo(ip netip.Addr) events.Geo {
-	g := modules.UnknownGeo
-	if s.geo != nil {
-		g = s.geo.Lookup(ip)
-	}
+	g := s.geo.Lookup(ip)
 	return events.Geo{Country: g.Country, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
 }
 

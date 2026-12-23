@@ -11,3 +11,11 @@ type TakesGroupRoutes interface {
 	// store. It runs in the goroutine of the sync, one record at a time.
 	TakeGroupRoute(rec *contract.Record)
 }
+
+// NoTakerOfGroupRoutes does nothing with a route. It stands for the module in a build
+// without it: the record stays in cluster.db, and the group hands it on.
+var NoTakerOfGroupRoutes TakesGroupRoutes = noTakerOfGroupRoutes{}
+
+type noTakerOfGroupRoutes struct{}
+
+func (noTakerOfGroupRoutes) TakeGroupRoute(*contract.Record) {}

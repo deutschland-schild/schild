@@ -23,6 +23,9 @@ func newService(t *testing.T, core modules.SchildCore, s *BehaviourState, cfg co
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := m.Connect(nil); err != nil {
+		t.Fatal(err)
+	}
 	m.UseSettings(t.Context(), modules.Settings{Site: core.Config()})
 	return m
 }

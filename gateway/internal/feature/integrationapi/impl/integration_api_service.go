@@ -55,11 +55,12 @@ type IntegrationAPIService struct {
 	operations          map[string]operation // pattern -> operation
 	gatewayPseudonymKey []byte
 
-	// Of other modules, from Connect. Each is nil in a build without the module.
+	// Of other modules, from Connect. blocks and pages are nil in a build without the
+	// module.
 	blocks behaviour.WebsiteBlocks
 	pages  dashboard.Pages
-	// monitoringNumbers are the history of every gateway of the group, nil with
-	// monitoring.enabled false as well.
+	// monitoringNumbers are the history of every gateway of the group, nil without a
+	// monitoring that counts.
 	monitoringNumbers monitoring.NodeView
 	// endpoints are of the modules that add operations to this API.
 	endpoints []integrationapi.ProvidesIntegrationEndpoints
@@ -89,13 +90,12 @@ func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules
 func (s *IntegrationAPIService) Connect(others modules.Others) error {
 	errs := make([]error, 3)
 	var counting monitoring.Monitoring
-	if counting, _, errs[0] = modules.Find[monitoring.Monitoring](others); counting != nil {
-		if n := counting.Numbers(); n != nil {
-			s.monitoringNumbers = n.Group()
-		}
+	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	if n := counting.Numbers(); n != nil {
+		s.monitoringNumbers = n.Group()
 	}
-	s.blocks, _, errs[1] = modules.Find[behaviour.WebsiteBlocks](others)
-	s.pages, _, errs[2] = modules.Find[dashboard.Pages](others)
+	s.blocks, errs[1] = modules.FindOrAbsent[behaviour.WebsiteBlocks](others, nil)
+	s.pages, errs[2] = modules.FindOrAbsent[dashboard.Pages](others, nil)
 	s.endpoints = modules.All[integrationapi.ProvidesIntegrationEndpoints](others)
 	return errors.Join(errs...)
 }

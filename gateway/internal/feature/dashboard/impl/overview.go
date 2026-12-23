@@ -177,14 +177,6 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 	}
 	overview.Rules = overviewRules{CRSVersion: buildinfo.CRSVersion}
 	overview.GeoDB = newOverviewGeoDB(s.geoSource())
-	overview.Servers = s.serversSummary(ctx)
+	overview.Servers = s.servers.ServersSummary(ctx)
 	return overview
-}
-
-// serversSummary is the Server card of the overview, nil for none.
-func (s *DashboardService) serversSummary(ctx context.Context) *servercheck.ServersSummary {
-	if s.servers == nil {
-		return nil
-	}
-	return s.servers.ServersSummary(ctx)
 }

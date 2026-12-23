@@ -51,6 +51,15 @@ type HasGroup interface {
 	TakeOver()
 }
 
+// Alone is a gateway without a group. It stands for the module in a build without it.
+var Alone HasGroup = alone{}
+
+type alone struct{}
+
+func (alone) Group() Group { return nil }
+
+func (alone) TakeOver() {}
+
 // Group is this gateway as a node of its group. It goes on through a reload, so the
 // gateway starts and ends it, and not the service of a config: Open and Start when it
 // starts, before the other services start; Leave, Stop with the other background work,

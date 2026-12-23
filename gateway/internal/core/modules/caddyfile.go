@@ -24,6 +24,14 @@ type ChangesCaddyfile interface {
 	CaddyfileChanging() bool
 }
 
+// NoCaddyfileChanges never changes the Caddyfile. The core uses it in a build without a
+// module that does.
+var NoCaddyfileChanges ChangesCaddyfile = noCaddyfileChanges{}
+
+type noCaddyfileChanges struct{}
+
+func (noCaddyfileChanges) CaddyfileChanging() bool { return false }
+
 // RunningCaddyfile is the Caddyfile this gateway runs, for a HasCaddyfile that
 // changes its text.
 type RunningCaddyfile interface {

@@ -168,11 +168,9 @@ func (s *ClusterState) Open(gateway group.Gateway) error {
 // the mesh runs, so no record or message that arrives at once misses its handler.
 func (s *ClusterState) Start() {
 	ctx, node := s.background, s.node
-	s.requestsKeepHours = monitoring.SettingsWithoutModule().RequestsKeepHours
-	if m := s.connected.Load().monitoring; m != nil {
-		s.numbers, s.requests = m.Numbers(), m.Requests()
-		s.requestsKeepHours = m.Settings().RequestsKeepHours
-	}
+	counting := s.connected.Load().monitoring
+	s.numbers, s.requests = counting.Numbers(), counting.Requests()
+	s.requestsKeepHours = counting.Settings().RequestsKeepHours
 	node.SetBlockCount(s.groupBlockCount)
 	s.running.Store(true)
 	if node.Removed() {

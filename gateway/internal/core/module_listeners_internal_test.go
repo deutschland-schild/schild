@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // slowListener is a module that is busy with a batch until finish is closed.
@@ -32,7 +33,7 @@ func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	given, replaced := make(chan struct{}), make(chan struct{})
 	go func() { gw.eventsWritten(nil); close(given) }()
 	<-old.busy
-	go func() { gw.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
+	go func() { gw.replaceModules(t.Context(), &moduleSet{group: group.Alone}); close(replaced) }()
 	select {
 	case <-replaced:
 		t.Error("the reload did not wait for the batch")
@@ -65,7 +66,7 @@ func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	gw := &Gateway{Gate: new(gate.Gate)}
 	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	replaced := make(chan struct{})
-	go func() { gw.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
+	go func() { gw.replaceModules(t.Context(), &moduleSet{group: group.Alone}); close(replaced) }()
 	select {
 	case <-replaced:
 	case <-time.After(5 * time.Second):

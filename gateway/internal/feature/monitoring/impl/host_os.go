@@ -42,7 +42,7 @@ func (s *MonitoringState) readHostOS() *HostOS {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	connected := s.connected.Load()
-	if connected == nil || connected.hostReports == nil {
+	if connected == nil {
 		return nil
 	}
 	_, report, ok, err := connected.hostReports.LocalReportRaw(ctx)

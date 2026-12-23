@@ -2,6 +2,7 @@ package servercheck
 
 import (
 	"context"
+	"errors"
 )
 
 // HostReports is the module with the reports of the server check (FEAT-16).
@@ -20,6 +21,30 @@ type HostReports interface {
 	// RemovePeer drops what is stored of a gateway that left the group.
 	RemovePeer(ctx context.Context, node string) error
 }
+
+// NoHostReports has no report and stores none. It stands for the module in a build
+// without it.
+var NoHostReports HostReports = noHostReports{}
+
+type noHostReports struct{}
+
+var errNoHostReports = errors.New("this build has no server check")
+
+func (noHostReports) LocalReportRaw(context.Context) (info HostReportInfo, report []byte, ok bool, err error) {
+	return info, nil, false, nil
+}
+
+// PeerDigest fails: "" would say that the report of the gateway is missing here, and the
+// group would fetch it again and again.
+func (noHostReports) PeerDigest(context.Context, string) (string, error) {
+	return "", errNoHostReports
+}
+
+func (noHostReports) UpsertPeerReport(context.Context, string, string, string, []byte) error {
+	return errNoHostReports
+}
+
+func (noHostReports) RemovePeer(context.Context, string) error { return nil }
 
 // HostReportInfo is what a gateway tells the others of its newest report.
 type HostReportInfo struct {

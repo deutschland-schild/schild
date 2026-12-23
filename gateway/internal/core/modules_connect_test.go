@@ -1,0 +1,30 @@
+package core
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+)
+
+type needsClock struct{}
+
+type clock interface{ Now() string }
+
+func (needsClock) Start() {}
+func (needsClock) Stop()  {}
+
+func (needsClock) Connect(others modules.Others) error {
+	_, err := modules.FindRequired[clock](others)
+	return err
+}
+
+// A build that lacks a required module is refused, and the error says which module needs
+// what.
+func TestMissingRequiredModuleIsNamed(t *testing.T) {
+	set := &moduleSet{ids: []string{"schild.alarm"}, running: modules.Others{needsClock{}}}
+	err := set.connect()
+	if err == nil || !strings.Contains(err.Error(), "module schild.alarm: ") || !strings.Contains(err.Error(), "core.clock") {
+		t.Fatalf("%v, want an error that names both", err)
+	}
+}

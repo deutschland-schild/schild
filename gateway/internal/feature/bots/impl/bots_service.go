@@ -51,8 +51,8 @@ func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites
 
 // Connect observes robots.txt only for a monitoring: nobody else shows what comes of it.
 func (s *BotsService) Connect(others modules.Others) error {
-	m, found, err := modules.Find[monitoring.Monitoring](others)
-	if found && m.Settings().Enabled {
+	m, err := modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	if m.Settings().Enabled {
 		s.robots = newRobotsObserverOf(s.site, s.websites, s.log, s.state)
 	}
 	return err

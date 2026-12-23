@@ -32,10 +32,10 @@ type BehaviourService struct {
 	// dependencies
 	core   modules.SchildCore
 	config config.BehaviourConfig
-	// of Connect, each nil without its module
+	// of Connect
 	allowlist allowlist.Allowlist
 	geo       geo.Geo
-	cluster   cluster.Group // nil without a group as well
+	cluster   cluster.Group // nil without a group
 
 	// instantiated
 	*requests.Checker
@@ -85,16 +85,14 @@ func (m *BehaviourService) engineConfig() behaviour_engine.Config {
 }
 
 func (m *BehaviourService) Connect(others modules.Others) (err error) {
-	if m.allowlist, _, err = modules.Find[allowlist.Allowlist](others); err != nil {
+	if m.allowlist, err = modules.FindOrAbsent[allowlist.Allowlist](others, allowlist.NoAllowlist); err != nil {
 		return err
 	}
-	if m.geo, _, err = modules.Find[geo.Geo](others); err != nil {
+	if m.geo, err = modules.FindOrAbsent(others, geo.NoGeo); err != nil {
 		return err
 	}
-	group, found, err := modules.Find[cluster.HasGroup](others)
-	if found {
-		m.cluster = group.Group()
-	}
+	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	m.cluster = group.Group()
 	return err
 }
 

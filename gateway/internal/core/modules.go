@@ -48,17 +48,17 @@ type moduleSet struct {
 	gate    gate.Modules // those the gate asks
 	bots    bots.Bots    // the bot catalogue, nil without its module
 	rules   waf.Rules    // schild.waf, nil without it
-	// monitoring is schild.monitoring, nil without it.
+	// monitoring is schild.monitoring.
 	monitoring monitoring.Monitoring
 	// takeEvents are those of running that want events (module_listeners.go).
 	takeEvents []modules.EventLogObserver
-	// allowlist is the one to edit, nil without schild.allowlist: no address is an own one then.
+	// allowlist is the one to edit.
 	allowlist allowlist.EditsAllowlist
-	// dashboard listens for the dashboard, nil without schild.dashboard.
+	// dashboard listens for the dashboard.
 	dashboard dashboard.HasListener
-	// group is the module that shares with the other gateways, nil without schild.cluster.
+	// group is the module that shares with the other gateways.
 	group group.HasGroup
-	// caddyfile changes the Caddyfile while the gateway runs, nil without schild.dynamic_routes.
+	// caddyfile changes the Caddyfile while the gateway runs.
 	caddyfile          modules.ChangesCaddyfile
 	takeSettings       []modules.TakesSettings
 	locksWebsites      []modules.LocksWebsites
@@ -127,58 +127,57 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 }
 
 // connect looks up who does what among the modules that were built: for the core in the
-// fields of set, and for the modules that call others. Nobody searches later.
+// fields of set, and for the modules that call others. Nobody searches later. The gate
+// compares its modules with nil, so what it asks is nil in a build without the module.
 func (set *moduleSet) connect() (err error) {
 	set.gate.Guards = modules.All[modules.Guard](set.running)
-	if set.gate.Crawlers, _, err = modules.Find[crawlers.CrawlerControl](set.running); err != nil {
+	if set.gate.Crawlers, err = modules.FindOrAbsent[crawlers.CrawlerControl](set.running, nil); err != nil {
 		return err
 	}
-	if set.gate.Geo, _, err = modules.Find[geo.Geo](set.running); err != nil {
+	if set.gate.Geo, err = modules.FindOrAbsent[geo.Geo](set.running, nil); err != nil {
 		return err
 	}
-	if set.gate.HumanCheck, _, err = modules.Find[humancheck.HumanCheck](set.running); err != nil {
+	if set.gate.HumanCheck, err = modules.FindOrAbsent[humancheck.HumanCheck](set.running, nil); err != nil {
 		return err
 	}
-	if set.gate.Allowlist, _, err = modules.Find[allowlist.Allowlist](set.running); err != nil {
+	if set.gate.Allowlist, err = modules.FindOrAbsent[allowlist.Allowlist](set.running, nil); err != nil {
 		return err
 	}
-	if set.gate.Behaviour, _, err = modules.Find[behaviour.Behaviour](set.running); err != nil {
+	if set.gate.Behaviour, err = modules.FindOrAbsent[behaviour.Behaviour](set.running, nil); err != nil {
 		return err
 	}
-	if set.bots, _, err = modules.Find[bots.Bots](set.running); err != nil {
+	if set.bots, err = modules.FindOrAbsent[bots.Bots](set.running, nil); err != nil {
 		return err
 	}
 	set.gate.Bots = set.bots
-	if set.rules, _, err = modules.Find[waf.Rules](set.running); err != nil {
+	if set.rules, err = modules.FindOrAbsent[waf.Rules](set.running, nil); err != nil {
 		return err
 	}
 	if set.rules != nil { // a nil pointer is no nil interface
 		set.gate.WAF = set.rules
 	}
-	if set.monitoring, _, err = modules.Find[monitoring.Monitoring](set.running); err != nil {
+	if set.monitoring, err = modules.FindOrAbsent(set.running, monitoring.NoMonitoring); err != nil {
 		return err
 	}
-	if set.monitoring != nil {
-		if n := set.monitoring.Numbers(); n != nil {
-			set.gate.Monitoring = n
-		}
+	if n := set.monitoring.Numbers(); n != nil {
+		set.gate.Monitoring = n
 	}
-	if set.allowlist, _, err = modules.Find[allowlist.EditsAllowlist](set.running); err != nil {
+	if set.allowlist, err = modules.FindOrAbsent(set.running, allowlist.NoAllowlist); err != nil {
 		return err
 	}
-	if set.dashboard, _, err = modules.Find[dashboard.HasListener](set.running); err != nil {
+	if set.dashboard, err = modules.FindOrAbsent(set.running, dashboard.NoListener); err != nil {
 		return err
 	}
-	if set.group, _, err = modules.Find[group.HasGroup](set.running); err != nil {
+	if set.group, err = modules.FindOrAbsent(set.running, group.Alone); err != nil {
 		return err
 	}
-	if set.caddyfile, _, err = modules.Find[modules.ChangesCaddyfile](set.running); err != nil {
+	if set.caddyfile, err = modules.FindOrAbsent(set.running, modules.NoCaddyfileChanges); err != nil {
 		return err
 	}
-	if _, _, err = modules.Find[agentapi.HasSwitch](set.running); err != nil {
+	if _, err = modules.FindOrAbsent[agentapi.HasSwitch](set.running, nil); err != nil {
 		return err
 	}
-	if _, _, err = modules.Find[dashboard.Pages](set.running); err != nil {
+	if _, err = modules.FindOrAbsent[dashboard.Pages](set.running, nil); err != nil {
 		return err
 	}
 	set.takeEvents = modules.All[modules.EventLogObserver](set.running)
@@ -192,9 +191,11 @@ func (set *moduleSet) connect() (err error) {
 			set.groupJobs[j.Name] = j
 		}
 	}
-	for _, m := range modules.All[modules.ConnectsToOthers](set.running) {
-		if err := m.Connect(set.running); err != nil {
-			return err
+	for i, m := range set.running {
+		if m, ok := m.(modules.ConnectsToOthers); ok {
+			if err := m.Connect(set.running); err != nil {
+				return fmt.Errorf("module %s: %w", set.ids[i], err)
+			}
 		}
 	}
 	return nil
@@ -207,9 +208,7 @@ func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
 	set.next.Store(nil)
 	gw.handover.Lock()
 	gw.modules.Store(set)
-	if set.group != nil {
-		set.group.TakeOver()
-	}
+	set.group.TakeOver()
 	gw.handover.Unlock()
 	gw.Gate.UseModules(set.gate)
 }

@@ -21,8 +21,8 @@ type ClusterService struct {
 	connected connectedModules
 }
 
-// connectedModules are the modules of one config that the group calls, nil for each that
-// is missing.
+// connectedModules are the modules of one config that the group calls. blocks, counts and
+// rules are nil in a build without the module.
 type connectedModules struct {
 	blocks          group.SharesBlocks
 	counts          group.SharesCounts
@@ -42,12 +42,12 @@ func NewClusterService(enabled bool, state *ClusterState) *ClusterService {
 func (s *ClusterService) Connect(others modules.Others) error {
 	c := &s.connected
 	errs := make([]error, 6)
-	c.blocks, _, errs[0] = modules.Find[group.SharesBlocks](others)
-	c.counts, _, errs[1] = modules.Find[group.SharesCounts](others)
-	c.routes, _, errs[2] = modules.Find[group.TakesGroupRoutes](others)
-	c.rules, _, errs[3] = modules.Find[waf.Rules](others)
-	c.hostReports, _, errs[4] = modules.Find[servercheck.HostReports](others)
-	c.monitoring, _, errs[5] = modules.Find[monitoring.Monitoring](others)
+	c.blocks, errs[0] = modules.FindOrAbsent[group.SharesBlocks](others, nil)
+	c.counts, errs[1] = modules.FindOrAbsent[group.SharesCounts](others, nil)
+	c.routes, errs[2] = modules.FindOrAbsent(others, group.NoTakerOfGroupRoutes)
+	c.rules, errs[3] = modules.FindOrAbsent[waf.Rules](others, nil)
+	c.hostReports, errs[4] = modules.FindOrAbsent(others, servercheck.NoHostReports)
+	c.monitoring, errs[5] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	c.sharedValues = modules.All[group.HasSharedValues](others)
 	c.sharedTables = modules.All[group.HasSharedTables](others)
 	c.followSharedKey = modules.All[group.FollowsSharedKey](others)

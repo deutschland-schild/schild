@@ -41,7 +41,7 @@ func (gw *Gateway) Ring() *request_ring.RequestRing { return gw.Requests.(*reque
 
 // behaviour is the module schild.behaviour of the config that runs.
 func (gw *Gateway) behaviour() *impl.BehaviourService {
-	m, _, _ := modules.Find[*impl.BehaviourService](gw.modules.Load().running)
+	m, _ := modules.FindRequired[*impl.BehaviourService](gw.modules.Load().running)
 	return m
 }
 
