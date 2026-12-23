@@ -60,19 +60,6 @@ func (gw *Gateway) closeAudit() {
 	}
 }
 
-// retainAudit deletes the audit entries that are past their age
-// (audit.keep_days; contracts/audit.md section 6).
-func (gw *Gateway) retainAudit(ctx context.Context) {
-	n, err := gw.Audit.Retain(ctx)
-	if err != nil {
-		gw.log.Error("audit log retention", "err", err)
-		return
-	}
-	if n > 0 {
-		gw.log.Info("audit log: entries past audit.keep_days deleted", "deleted", n)
-	}
-}
-
 // putAudited writes a value the gateway keeps under a key and the entries of
 // the change in one transaction of schild.db (contracts/audit.md section
 // 4). entries builds them from the origin of the change, which the handler

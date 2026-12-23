@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -83,7 +84,7 @@ func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Sit
 
 // prepareServices warns about the effective configuration and opens the
 // services every later phase reports to: metrics, the cluster node, the
-// audit log, the event log and the website registry.
+// audit log, the retention, the event log and the website registry.
 func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error {
 	if cfg.Profile == "test" {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
@@ -100,6 +101,7 @@ func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error 
 	if err := gw.openAudit(ctx, cfg); err != nil {
 		return err
 	}
+	gw.Retention = retention.NewRetention(gw.Store, gw.Audit, func() config.Retention { return gw.Config().Retention }, gw.log)
 	gw.Events = eventlog.New(gw.Store, gw.eventNode(cfg), gw.Metrics, gw.log)
 	gw.Sites = sites.NewRegistry(gw.websitesView(cfg))
 	if left := websiteSettingsLeft(cfg, gw.Sites.View()); len(left) > 0 {

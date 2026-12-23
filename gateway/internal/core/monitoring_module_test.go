@@ -80,10 +80,18 @@ func (b budgetSeen) SetStorageBudget(s monitoring.StorageBudget) {
 // are the gateway's to check, and the monitoring shows both as hints.
 func TestMonitoringLearnsOfTheStorage(t *testing.T) {
 	budget := make(chan monitoring.StorageBudget, 1)
-	h := apptest.New(t, apptest.Options{BeforeLoops: func(gw *core.Gateway) {
+	h := apptest.New(t, apptest.Options{Extra: "retention: {max_size_mb: 10}\n", BeforeLoops: func(gw *core.Gateway) {
 		m := gw.MonitorImpl()
 		for _, is := range []bool{true, false} {
-			gw.SetCapUnreachable(is)
+			// A setting is no event, so the size cap may not delete it.
+			big := []byte{}
+			if is {
+				big = make([]byte, 12<<20)
+			}
+			if err := gw.Store.Put(t.Context(), "test_big_value", big); err != nil {
+				t.Fatal(err)
+			}
+			gw.Retention.RunOnce(t.Context())
 			now := time.Now()
 			m.Sample(now)
 			if got := m.Snapshot(now).Schild.StoreCapUnreachable; got != is {

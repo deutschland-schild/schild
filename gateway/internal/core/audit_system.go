@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
@@ -17,10 +16,10 @@ import (
 )
 
 // What schild writes into the audit log by itself (contracts/audit.md
-// section 2): the configuration it applied (config.apply), an own IP and a
-// token that expired (system:expiry), rules it loaded without a call
-// (system:hub_update, system:sighup), and its entry into a group
-// (system:cluster).
+// section 2): the configuration it applied (config.apply), rules it loaded
+// without a call (system:hub_update, system:sighup), and its entry into a group
+// (system:cluster). An own IP and a token that expired (system:expiry) are in
+// package retention.
 
 // Sources of config.apply.
 const (
@@ -168,53 +167,4 @@ func (gw *Gateway) auditSource(ctx context.Context, source string, keys map[stri
 		rec.Add(auditlog.Entry{Action: "config.apply", Operation: operation, Actor: by.Actor, Subject: source, Before: before, After: after})
 		return gw.Store.SetAuditConfig(ctx, source, now)
 	})
-}
-
-// allowExpired writes allowlist.remove for the own IPs whose time is over,
-// in the transaction that removes them (store.Retention.Expired).
-func (gw *Gateway) allowExpired(ctx context.Context, gone []store.AllowEntry) error {
-	var entries []auditlog.Entry
-	for i := range gone {
-		entries = append(entries, auditlog.Entry{Action: "allowlist.remove", Operation: "system:expiry", Actor: auditlog.System(),
-			Subject: gone[i].ID, Before: gone[i].AuditState()})
-	}
-	return gw.Audit.Write(ctx, entries...)
-}
-
-// auditTokensExpired writes token.expire for every agent token whose time
-// is over, once: a token is looked up long after it ended. In a group the
-// tokens are shared; the node that sees the end first writes the entry, and
-// a node that holds that entry writes none.
-func (gw *Gateway) auditTokensExpired(ctx context.Context) {
-	if gw.Audit == nil {
-		return
-	}
-	tokens, err := gw.Store.ListAgentTokens(ctx)
-	if err != nil {
-		return
-	}
-	now := time.Now().UTC()
-	for _, t := range tokens {
-		if !t.RevokedAt.IsZero() || now.Before(t.Expires) {
-			continue
-		}
-		mark := "token_expired:" + t.ID
-		if v, err := gw.Store.AuditState(ctx, mark); err != nil || v != "" {
-			continue
-		}
-		have, _, err := gw.Audit.List(ctx, auditlog.Filter{Action: "token.expire", Subject: "token", SubjectID: t.ID}, "", 1)
-		if err != nil {
-			continue
-		}
-		err = gw.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			if len(have) == 0 {
-				rec.Add(auditlog.Entry{Action: "token.expire", Operation: "system:expiry", Actor: auditlog.System(), Subject: t.ID, Time: t.Expires,
-					Before: map[string]any{"scope": t.Scope, "label": t.Label, "expires": t.Expires.UTC().Format(time.RFC3339)}})
-			}
-			return gw.Store.SetAuditState(ctx, mark, "1")
-		})
-		if err != nil {
-			gw.log.Warn("audit log: the end of a token is not recorded", "token", t.ID, "err", err)
-		}
-	}
 }

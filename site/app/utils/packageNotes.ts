@@ -31,6 +31,7 @@ export const packageNotes: Record<string, string> = {
   'core/state_pool': 'Keeps the state of modules that has to survive a reload.',
   'core/stats': 'Maintains rolling counters in memory.',
   'core/status_command': 'Says on the host how the gateway is doing.',
+  'core/storage/retention': 'Deletes stored data once it is older or larger than the settings allow.',
   'core/store': 'Persists gateway data in a local SQLite database.',
   'feature/accesslock': 'Says what the access lock is. It has no contract.',
   'feature/accesslock/caddymodule': 'Registers the access lock as a Caddy module.',
