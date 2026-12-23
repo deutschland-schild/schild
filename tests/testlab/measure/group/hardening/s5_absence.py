@@ -20,7 +20,7 @@ def run(lab):
     out = lab.data
     rng = random.Random(SEED)
     names = ["a1", "a2", "a3"]
-    nodes = group(lab, names, extra=RING)
+    nodes = group(lab, names, modules=RING)
     wait_group(lab, nodes, cid="a.setup")
     ds = first_setup(lab, nodes, cid="a.setup")
     n1, n2, n3 = nodes

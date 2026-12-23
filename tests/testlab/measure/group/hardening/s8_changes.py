@@ -110,12 +110,7 @@ def start_refused(lab):
             with open(path, "w") as f:
                 f.write("tooshort\n" if key == "short" else sec)
             os.chmod(path, mode)
-        n = HNode(lab, "a%d" % idx, idx, {"secret_file": path, "peers": idx_peers(lab, [idx])})
-        if key == "nosecretfile":
-            with open(n.cfg) as f:
-                y = [l for l in f.read().splitlines() if "secret_file" not in l]
-            with open(n.cfg, "w") as f:
-                f.write("\n".join(y) + "\n")
+        n = HNode(lab, "a%d" % idx, idx, {"secret_file": "" if key == "nosecretfile" else path, "peers": idx_peers(lab, [idx])})
         hold = None
         if key == "port":
             hold = socket.socket()
@@ -205,7 +200,6 @@ def fresh_while_down(lab):
     c1.term()
     c1.wait_exit(30)
     c1.cluster["peers"] = idx_peers(lab, idx)
-    c1.write_config()
     c2 = HNode(lab, "c2", idx[1], {"secret_file": sec, "peers": idx_peers(lab, idx)})
     c3 = HNode(lab, "c3", idx[2], {"secret_file": sec, "peers": idx_peers(lab, idx)})
     c2.start()
@@ -421,7 +415,6 @@ def strangers(lab):
     # then the deployment names a fourth address no member holds (a new group would wait for it, contract 10)
     for n in nodes:
         n.cluster["peers"] = idx_peers(lab, idx) + [extra_addr]
-        n.write_config()
         restart(lab, n)
         n.wait_ready(40)
     d1 = ds[0]

@@ -11,8 +11,12 @@ import re
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from caddy_json import old_schild_yaml, with_modules  # noqa: E402
 
 PASSWORD = "measure-27-pass-x"
 OWN_ONLY = "203.0.113.250"
@@ -36,17 +40,6 @@ def summary(values, digits=2):
         return {"n": 0}
     return {"n": len(values), "p50": round(pct(values, 50), digits), "p95": round(pct(values, 95), digits),
             "p99": round(pct(values, 99), digits), "max": round(max(values), digits), "min": round(min(values), digits)}
-
-
-def caddy_json(binary, cfg, dir):
-    """The config of Caddy for the schild.yaml cfg, with the crowdsec rules off: they are a setting of a module,
-    which a schild.yaml cannot say."""
-    config = json.loads(subprocess.run([binary, "adapt", "--config", cfg], cwd=dir, check=True, capture_output=True).stdout)
-    config["apps"]["schild"]["modules"]["waf"] = {"crowdsec": {"state": "off"}}
-    out = os.path.join(dir, "caddy.json")
-    with open(out, "w") as f:
-        json.dump(config, f)
-    return out
 
 
 class Conn:
@@ -161,7 +154,7 @@ class Dash:
         return sorted(b["client"] for b in js.get("items", [])) if st == 200 else None
 
     def allowlist(self):
-        """Addresses of the allowlist, without OWN_ONLY: the entry one node has in its schild.yaml (item 02d)."""
+        """Addresses of the allowlist, without OWN_ONLY: the entry one node has in its config (item 02d)."""
         st, js = self.call("GET", "/allowlist?limit=500")
         if st != 200:
             return None
@@ -180,56 +173,71 @@ class Dash:
 class Node:
     """One `schild run` process with its own ports, config and data directory."""
 
-    def __init__(self, lab, name, idx, cluster=None, extra=""):
-        self.lab, self.name = lab, name
+    DRAIN_S = (4, 5)  # cluster.drain: delay_s and grace_s when a node names none
+
+    def __init__(self, lab, name, idx, cluster=None, modules=None):
+        """modules: settings of modules (apps.schild.modules) on top of those every node of the harness gets."""
+        self.lab, self.name, self.binary = lab, name, lab.bin
         base = lab.port0 + idx * 10
         self.proxy, self.dash, self.metrics, self.agent, self.mesh = base, base + 1, base + 2, base + 3, base + 4
         self.dir = os.path.join(lab.root, name)
         self.data = os.path.join(self.dir, "data")
-        self.cfg = os.path.join(self.dir, "schild.yaml")
+        self.cfg = None  # the file schild was started with, see write_config
         self.log = os.path.join(self.dir, "log")
-        self.cluster, self.extra, self.proc = cluster, extra, None
+        self.cluster, self.more, self.proc = cluster, modules or {}, None
         os.makedirs(self.dir, exist_ok=True)
-        self.write_config()
+
+    def site(self):
+        """What belongs into schild.yaml."""
+        return {
+            "config_version": 0,
+            "node_name": self.name,
+            "upstream": {"url": "http://127.0.0.1:%d" % self.lab.backend_port},
+            "listen": {"proxy": "127.0.0.1:%d" % self.proxy, "metrics": "127.0.0.1:%d" % self.metrics},
+            "storage": {"path": self.data},
+        }
+
+    def modules(self):
+        """The settings of the modules, by the names of apps.schild.modules."""
+        m = {
+            "dashboard": {"listen": "127.0.0.1:%d" % self.dash},
+            "geo": {"db_path": self.lab.geo},
+            "agentapi": {"enabled": True, "listen": "127.0.0.1:%d" % self.agent},
+            # no call leaves the machine (docs/gateway/02-betrieb.md, "Welche Daten wo bleiben")
+            "waf": {"crowdsec": {"state": "off"}},
+            "bots": {"ranges_fetch": False},
+        }
+        c = self.cluster
+        if c is not None:
+            m["cluster"] = {
+                "enabled": True, "listen": "127.0.0.1:%d" % self.mesh, "secret_file": c["secret_file"], "peers": c["peers"],
+                "drain": {"delay_s": c.get("delay_s", self.DRAIN_S[0]), "grace_s": c.get("grace_s", self.DRAIN_S[1])},
+            }
+            if c.get("advertise"):
+                m["cluster"]["advertise"] = c["advertise"]
+        return {**m, **self.more}
 
     def write_config(self):
-        y = [
-            "config_version: 0",
-            "node_name: %s" % self.name,
-            "upstream:",
-            '  url: "http://127.0.0.1:%d"' % self.lab.backend_port,
-            "listen:",
-            '  proxy: "127.0.0.1:%d"' % self.proxy,
-            '  dashboard: "127.0.0.1:%d"' % self.dash,
-            '  metrics: "127.0.0.1:%d"' % self.metrics,
-            "geo:",
-            "  db_path: %s" % self.lab.geo,
-            "storage:",
-            "  path: %s" % self.data,
-            "agent_api:",
-            "  enabled: true",
-            '  listen: "127.0.0.1:%d"' % self.agent,
-            # no call leaves the machine (docs/gateway/02-betrieb.md, "Welche Daten wo bleiben");
-            # caddy_json switches the crowdsec rules off
-            "bots:",
-            "  ranges_fetch: false",
-        ]
-        if self.cluster is not None:
-            y += ["cluster:", "  enabled: true", '  listen: "127.0.0.1:%d"' % self.mesh]
-            # cluster.enabled needs cluster.secret_file (ecd319e): every node of the harness gets one
-            y += ["  secret_file: %s" % (self.cluster.get("secret_file") or self.lab.secret)]
-            if self.cluster.get("peers"):
-                y += ["  peers: [%s]" % ", ".join('"%s"' % p for p in self.cluster["peers"])]
-            y += ["  drain:", "    delay_s: %d" % self.cluster.get("delay_s", 4), "    grace_s: %d" % self.cluster.get("grace_s", 5)]
-        if self.extra:
-            y.append(self.extra)
+        """Writes the config for self.binary, names it in self.cfg and answers the arguments that start schild with it."""
+        self.cfg = os.path.join(self.dir, "schild.yaml")
+        if self.binary != self.lab.bin:  # an older commit (OLD_REV) may read every setting from schild.yaml
+            p = subprocess.run([self.binary, "run", "--help"], capture_output=True, text=True, timeout=30)
+            if "--adapter" not in p.stdout + p.stderr:
+                with open(self.cfg, "w") as f:
+                    f.write(old_schild_yaml(self.site(), self.modules()))
+                return ["run", "-config", self.cfg]
         with open(self.cfg, "w") as f:
-            f.write("\n".join(y) + "\n")
+            json.dump(self.site(), f, indent=2)  # JSON is YAML too
+        adapted = subprocess.run([self.binary, "adapt", "--config", self.cfg], cwd=self.dir, check=True, capture_output=True).stdout
+        self.cfg = os.path.join(self.dir, "caddy.json")
+        with open(self.cfg, "w") as f:
+            f.write(with_modules(adapted, self.modules()))
+        return ["run", "--config", self.cfg, "--adapter", "schild"]
 
     def start(self):
+        args = self.write_config()
         self.started_at = now()
-        self.proc = subprocess.Popen([self.lab.bin, "run", "--config", caddy_json(self.lab.bin, self.cfg, self.dir)], stdout=open(self.log, "ab"),
-                                     stderr=subprocess.STDOUT, cwd=self.dir)
+        self.proc = subprocess.Popen([self.binary, *args], stdout=open(self.log, "ab"), stderr=subprocess.STDOUT, cwd=self.dir)
         self.lab.procs.append(self.proc)
         return self
 
