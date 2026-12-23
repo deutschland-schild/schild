@@ -15,7 +15,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 - **No `init()` in `internal/core` or `internal/feature/*`:** Only the packages `caddymodule` have one, to register with Caddy. Wire components explicitly in `core.NewGateway` so every dependency is traceable with "Go to Definition".
 - **Use the lifecycle interfaces:** New background loops implement `LoopRunner` (or `Starter`), runtime-reloaded components implement `Reloadable`, and resources with shutdown work implement `Cleaner`. Avoid adding ad-hoc goroutines or `Close()` calls directly to `gateway.go`.
 - **Build new → validate → swap → cleanup:** Runtime config changes build an immutable new instance, validate it, swap it atomically, and clean up the old one. Long-lived counters and learning state live outside the reloadable snapshot.
-- **Return routes, don't import management servers:** When exposing management endpoints from a feature, return `[]Route` (inspired by Caddy's `AdminRouter`) instead of importing `dashboard` or `agentapi`.
+- **Return endpoints, don't import management servers:** A feature that offers management endpoints returns `[]Endpoint` from `DashboardEndpoints()`, `IntegrationEndpoints()` or `AgentEndpoints()`. The list is made in `for_<name>/endpoints.go`.
 
 ## 3. Hot-path discipline
 
@@ -121,7 +121,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Caddy's own mechanism first:** Before you write your own registry, list of instances, flag parsing or lifecycle, look at how Caddy and its modules do it.
 - **State lives as long as one config.** What has to survive a reload is small, lies in a `StatePool` and is called `...State` (section 9).
 - **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
-- **Look up other modules once:** `modules.Find` and `modules.All` are for the time a config is built, never for a request, a call or a loop. The result lies in a field, and an error refuses the config. Existing calls elsewhere go step by step.
+- **Look up other modules once, in `Connect`:** A service that needs another module implements `modules.ConnectsToOthers`. The core calls `Connect(others modules.Others) error` once, after every module was built and before any starts. It looks with `modules.Find` or `modules.All` and keeps the result in a field; an error refuses the config. No lookup in a request, a call or a loop. `SchildCore.Services` is going away.
 - **Call another module directly:** `m.allowlist.Allowed(ip, "", now)`. No method of your own that only looks up another module, or passes the call on.
 - **Delete unused code.**
 
@@ -155,6 +155,8 @@ feature/dynamic_routes/
 - **`for_<name>/` is what a feature adds to another one:** `for_dashboard_api`, `for_integration_api`, `for_agent_api`. The name says the direction. It translates between the two: for an API it reads the request, calls the interface at the top level and writes the answer. It does not import `impl`, and it decides nothing about the domain.
 - **`for_storage/` is what a feature adds to the storage of the core:** the definition of its tables, and what has to happen to them when old data is removed, when everything about an IP address is deleted, and when a group shares them. The core opens the database and the transaction, and it knows no table of a feature. The queries only the feature needs lie in `impl`.
 - **What belongs to the feature itself has no `for_`:** `config`, `impl`, and parts such as `impl/sink`.
+- **A part that a program outside the gateway links gets a package of its own next to `impl`,** such as `servercheck/host_check`. It imports neither Caddy nor the core nor `impl`. `cmd/schild-agent/main_test.go` names each package the agent may link.
+- **`feature_shape_test.go` checks it:** one package comment in the top `doc.go`, none in `impl` (`caddymodule` has its own). `for_agent_api`, `for_dashboard_api`, `for_integration_api` and `for_storage` are the only names, and none imports an `impl`.
 
 A module registers its endpoints, and the API collects them from all modules when it starts. So the API knows no single module, no module has to register or unregister anything, and a build without the API needs no special case:
 
@@ -165,6 +167,8 @@ func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
 }
 ```
 
+`Endpoints` takes the interface of the feature, and the log when it has errors to log: `for_dashboard_api.Endpoints(s, s.core.Log)`.
+
 The life of a service:
 
 1. Caddy makes an `ExportServiceFactory` for every config, a reload included, and fills in its settings from `apps.schild.modules.export`. `Provision` sets the defaults, `Validate` refuses wrong values.
@@ -172,7 +176,7 @@ The life of a service:
 3. `Start` connects and starts the background work.
 4. `Stop` ends it within a fixed time, and sends or stores what is left.
 
-**Settings:** `config/` holds them as a struct with JSON tags, and the factory embeds it. It is a package of its own because `caddymodule`, `impl` and `sink` all use it; it imports none of them. Only `export` has its settings there so far. The other features still read their section of `schild.yaml` from `SchildCore.Config` and follow one by one.
+**Settings:** `config/` holds them as a struct with JSON tags, and the factory embeds it. It is a package of its own because `caddymodule`, `impl` and `sink` all use it; it imports none of them. `schild.yaml` holds no settings of a module. What the dashboard changes while the gateway runs is a type of its own, `...RuntimeConfig`, and lies in `schild.db`. A feature without settings, such as `crawlers`, has no `config/`.
 
 What a reload must not lose goes into a `StatePool` (section 9).
 
@@ -201,10 +205,12 @@ A reload builds the services of the new config while those of the old one still 
 ```go
 var geoStates = state_pool.New[*impl.GeoState]()
 
-type GeoServiceFactory struct{}
+type GeoServiceFactory struct {
+	config.GeoConfig // the settings
+}
 
-func (*GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewGeoService(c.Config().Geo, geoStates.Take(c, impl.NewGeoState), c.Log), nil
+func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	return impl.NewGeoService(m.GeoConfig, geoStates.Take(c, impl.NewGeoState), c.Log), nil
 }
 ```
 
