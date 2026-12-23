@@ -14,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // keptBlocks writes the blocks over 24 h to schild.db, which are restored at the
@@ -144,8 +143,8 @@ func (m *BehaviourService) restoreBlocks(ctx context.Context) {
 	}
 	now := time.Now()
 	netClass := func(netip.Addr) string { return modules.UnknownGeo.NetClass }
-	if g, ok, _ := modules.Find[geo.Geo](m.core.Services()); ok { // the app refuses two
-		netClass = func(ip netip.Addr) string { return g.Lookup(ip).NetClass }
+	if m.geo != nil {
+		netClass = func(ip netip.Addr) string { return m.geo.Lookup(ip).NetClass }
 	}
 	// The net class of a row sets its ladder (7 days only for hosting); it
 	// is not trusted as stored but derived again from the geo data. A row
