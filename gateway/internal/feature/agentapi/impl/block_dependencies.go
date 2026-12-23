@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // blockDependencies is what the block writes need from the gateway. nil on AgentAPIService: the
@@ -52,7 +53,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 		},
 		isReleased: c.ForAgentAPI.Released,
 		NetClass: func(ip netip.Addr) string {
-			if g, ok, _ := modules.Find[modules.Geo](c); ok {
+			if g, ok, _ := modules.Find[geo.Geo](c); ok {
 				return g.Lookup(ip).NetClass
 			}
 			return modules.UnknownGeo.NetClass

@@ -38,13 +38,6 @@ type GuardAnswer struct {
 	Write func(w http.ResponseWriter, r *http.Request) int
 }
 
-// Geo is the module that knows the country and the network of an address.
-type Geo interface {
-	// Lookup is asked for every request: it must not wait, and asks no third
-	// party (ADR-0003).
-	Lookup(addr netip.Addr) GeoInfo
-}
-
 // GeoInfo is what is known of an address (events.Geo without the JSON tags).
 type GeoInfo struct {
 	Country  string
