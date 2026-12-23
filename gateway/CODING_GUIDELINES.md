@@ -48,22 +48,39 @@ What we leave out:
 - **Layers above:** A comment does not say who calls the method. It says what the method means and what a caller has to keep to. The layers below may be named, and so may the contracts the code uses.
 - **Comments that assume the reader knows Caddy:** Say what Caddy does at that point.
 
-A package comment says in one sentence what the feature does, then lists what a user of it looks for, with an example where a word is not clear. The lists are indented, or `go doc` joins them into one line:
+**A feature has one package comment**, in the `doc.go` at its top. `impl` has no `doc.go`: two texts about one feature say the same twice. The parts always come in this order:
+
+1. **Problem:** the first sentence says what the feature does. Then: which problem it solves, and what a user of it gets, with an example where a word is not clear.
+2. **API:** what the feature offers, and to whom: endpoints, commands, the interface other modules ask. Say who calls whom while the gateway runs.
+3. **Implementation idea:** how it works inside, in a few sentences or a small picture in ASCII when data passes through several steps.
+4. **Implementation details:** only what is not obvious from the code, such as what happens when a step fails. Leave the part out when there is nothing.
+
+The headings are those of `go doc`, and lists and pictures are indented, or `go doc` joins them into one line:
 
 ```go
-// Package export exports events into other systems:
+// Package dynamic_routes serves websites that are added while the gateway runs, in
+// addition to those of the Caddyfile.
 //
-//   - event logs (e.g. if a firewall rule was reconfigured)
-//   - request logs
+// # Problem
 //
-// Supported transports:
+// A portal adds a website for a customer, and nobody wants to edit the Caddyfile and
+// reload for it. A route, such as shop.example to http://127.0.0.1:8080, is in force at
+// once and still there after a restart. In a group it holds for every gateway.
 //
-//   - OTLP (OpenTelemetry)
-//   - NATS (plain and JetStream)
-package export
+// # API
+//
+// The module registers its endpoints with the dashboard API, which knows nothing of routes:
+//
+//	PUT /api/v0/routes/shop
+//	  -> dashboard API     checks login, origin and CSRF token, writes the audit log
+//	  -> for_dashboard_api reads the JSON, answers with a status
+//	  -> DynamicRoutes     checks and stores the route
+//
+// # Implementation idea
+//
+// ...
+package dynamic_routes
 ```
-
-How it works inside is the comment of `impl`: a small picture in ASCII when data passes through several steps, then one line for each step, with what happens when it fails.
 
 A doc comment stays when it adds a fact: `nil without one`, the unit, or the API operation a type is the answer of. Something temporary says `TEMPORARY` and what ends it.
 
@@ -112,16 +129,36 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 
 ```
 feature/export/
-  doc.go                     what it does, for a user of it; the contract, if others ask it something
+  doc.go                     problem, API, implementation idea, details (section 5)
   caddymodule/
     module.go                ExportServiceFactory: Caddy makes it, Build calls impl.NewExportService
   config/
     export_config.go         ExportConfig: the settings, SetDefaults and Check
   impl/
-    doc.go                   how it works inside, with a picture
     export_service.go        ExportService: Start, Stop, and what it observes
     export_record/           the type both sides below share, and how it is built
     sink/                    ExportSink and its implementations
+```
+
+A feature that others ask, or that adds something to another module, has two more parts:
+
+```
+feature/dynamic_routes/
+  dynamic_routes.go          DynamicRoutes: the interface of the feature, and its errors
+  for_dashboard_api/         the endpoints it adds to the dashboard API
+```
+
+- **The top level is the API of the feature:** interfaces and types others may use. `impl` fulfils them and is private: only `caddymodule` and tests import it.
+- **`for_<name>/` is what a feature adds to another one:** `for_dashboard_api`, `for_integration_api`, `for_agent_api`. The name says the direction. It translates between the two: for an API it reads the request, calls the interface at the top level and writes the answer. It does not import `impl`, and it decides nothing about the domain.
+- **What belongs to the feature itself has no `for_`:** `config`, `impl`, and parts such as `impl/sink`.
+
+A module registers its endpoints, and the API collects them from all modules when it starts. So the API knows no single module, no module has to register or unregister anything, and a build without the API needs no special case:
+
+```go
+// in impl
+func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
+	return for_dashboard_api.Endpoints(s)
+}
 ```
 
 The life of a service:
@@ -139,12 +176,12 @@ A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command
 
 What to check, in this order:
 
-1. The three folders, as a move of its own that changes nothing else.
+1. The folders, `for_<name>` included, as a move of its own that changes nothing else.
 2. `<Name>ServiceFactory` builds a `<Name>Service` through `impl.New<Name>Service`. The factory passes single dependencies on, not the whole `SchildCore`, as long as they are few.
 3. What only one feature can fulfil lies in `feature/<name>` of that feature, also when the core or the gate asks it: `waf.WAF`, `bots.Bots`, `geo.DatabaseSource`. The others import that package, never its `impl`. `internal/core/modules` keeps what the core asks any module, such as `HasCaddyfile`, and `TestCoreHoldsOnlyItsOwnContracts` refuses the rest.
 4. Explicit names for types, fields, helpers and locals (section 6). `ctx`, `err`, `cfg`, `log` and one-letter receivers stay.
 5. Order in the files, groups of fields, guards last, nothing exported without need (section 7).
-6. Comments (section 5): the package comment of the feature and that of `impl` first.
+6. Comments (section 5): the package comment of the feature first.
 7. The tests move along with the same checks. A test in `package impl_test` gets a private name through `export_test.go`; do not export it for a test. Those of one part lie next to it, those of the whole way next to the service.
 8. The places that name the folders: `arch_test.go`, `specs/features/`, `site/app/utils/packageNotes.ts`.
 
