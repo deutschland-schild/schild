@@ -228,7 +228,7 @@ func Agent(sub string, args []string, log *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("gateway:     %s (%s)\npin:         %s\nkey id:      %s\nkey file:    %s\nfingerprint: %s\nenrolled:    %s\n",
+		fmt.Fprintf(os.Stdout, "gateway:     %s (%s)\npin:         %s\nkey id:      %s\nkey file:    %s\nfingerprint: %s\nenrolled:    %s\n",
 			st.GatewayURL, st.GatewayName, st.Pin, st.KeyID, st.KeyFile, st.Fingerprint, st.EnrolledAt)
 		return nil
 	}
