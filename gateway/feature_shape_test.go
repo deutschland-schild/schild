@@ -56,7 +56,7 @@ var commandsOnly = []string{
 // feature that has only that one and is still listed, so the list only shrinks.
 var implStillHasComment = []string{
 	"agentapi", "behaviour", "bots", "cluster", "dashboard",
-	"export", "geo", "humancheck", "integrationapi", "monitoring", "servercheck", "setup_wizard", "waf",
+	"export", "geo", "integrationapi", "monitoring", "servercheck", "setup_wizard", "waf",
 }
 
 // forFolders are what a feature can add something to: the APIs, and the storage of the

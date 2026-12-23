@@ -16,7 +16,7 @@ import (
 func TestChallenge(t *testing.T) {
 	g, now, ip := NewHumanCheckState(), time.Now(), netip.MustParseAddr("203.0.113.10")
 	st := g.Current().clone()
-	st.Entries["example.org"] = &StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
+	st.Entries["example.org"] = &humancheck.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
 	g.PutInForce(st)
 	view := func() *http.Request {
 		r := httptest.NewRequest("GET", "https://example.org/", nil)
@@ -28,8 +28,8 @@ func TestChallenge(t *testing.T) {
 		t.Fatalf("a visitor who did not pass: %+v", a)
 	}
 	w := httptest.NewRecorder()
-	if n := a.Write(w, view()); n != hc.StatusChallenge || w.Code != n || g.counts().Served != 1 {
-		t.Errorf("the page: %d, written %d, counts %+v", n, w.Code, g.counts())
+	if n := a.Write(w, view()); n != hc.StatusChallenge || w.Code != n || g.Counts().Served != 1 {
+		t.Errorf("the page: %d, written %d, counts %+v", n, w.Code, g.Counts())
 	}
 
 	r := view()

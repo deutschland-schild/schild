@@ -14,6 +14,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_dashboard_api"
 )
 
 // HumanCheckService is the browser check of one config: what the gate asks, and the
@@ -54,7 +57,7 @@ func LoadHumanCheckState(ctx context.Context, core modules.SchildCore) (*HumanCh
 			return nil, fmt.Errorf("human check: %w", err)
 		}
 		if stored.Entries == nil {
-			stored.Entries = map[string]*StoredHumanCheckPolicy{}
+			stored.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
 		}
 		if !hc.ValidPrefix(stored.Prefix) || len(stored.ChallengeKey) == 0 || len(stored.ClearanceKey) == 0 {
 			fresh := NewPersistentHumanCheckState(now)
@@ -92,13 +95,15 @@ func (s *HumanCheckService) Start() {}
 
 func (s *HumanCheckService) Stop() {}
 
+func (s *HumanCheckService) DashboardEndpoints() []dashboard.Endpoint {
+	return for_dashboard_api.Endpoints(s, s.core.Log)
+}
+
 // HasSettings reports whether a website has a policy that a reload could leave
 // behind.
 func (s *HumanCheckService) HasSettings(website string) bool { return s.Lookup(website) != nil }
 
-// SetPolicy is in force before it returns. A policy that is not valid is a
-// *humancheck.FieldError.
-func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor, user string) (*StoredHumanCheckPolicy, error) {
+func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor, user string) (*humancheck.StoredHumanCheckPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
 	if _, ok := s.core.Sites.View().Website(website); !ok {
@@ -113,7 +118,7 @@ func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, polic
 		return nil, err
 	}
 	next := s.Current().clone()
-	stored := &StoredHumanCheckPolicy{Policy: policy, UpdatedAt: now, Actor: actor, User: user}
+	stored := &humancheck.StoredHumanCheckPolicy{Policy: policy, UpdatedAt: now, Actor: actor, User: user}
 	old := next.Entries[website]
 	next.Entries[website] = stored
 	if err := s.storeAndPutInForce(ctx, next, auditlog.One("human_check.set", website, website, auditedPolicy(old), auditedPolicy(stored))); err != nil {
@@ -162,7 +167,7 @@ func (s *HumanCheckService) takeShared(ctx context.Context, old, value []byte) e
 		return err
 	}
 	if shared.Entries == nil {
-		shared.Entries = map[string]*StoredHumanCheckPolicy{}
+		shared.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
 	}
 	if len(shared.ChallengeKey) == 0 || len(shared.ClearanceKey) == 0 {
 		return errors.New("browser check of the group without keys")
@@ -224,7 +229,7 @@ func lookAtKeysEvery() time.Duration {
 
 // auditedPolicy is what human_check.set and human_check.remove record of a
 // policy.
-func auditedPolicy(stored *StoredHumanCheckPolicy) map[string]any {
+func auditedPolicy(stored *humancheck.StoredHumanCheckPolicy) map[string]any {
 	if stored == nil {
 		return nil
 	}
@@ -234,8 +239,10 @@ func auditedPolicy(stored *StoredHumanCheckPolicy) map[string]any {
 }
 
 var (
-	_ modules.SchildService      = (*HumanCheckService)(nil)
-	_ modules.HasWebsiteSettings = (*HumanCheckService)(nil)
-	_ cluster.HasSharedValues    = (*HumanCheckService)(nil)
-	_ modules.HasGroupJobs       = (*HumanCheckService)(nil)
+	_ modules.SchildService                = (*HumanCheckService)(nil)
+	_ modules.HasWebsiteSettings           = (*HumanCheckService)(nil)
+	_ humancheck.HumanCheckPolicies        = (*HumanCheckService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)
+	_ cluster.HasSharedValues              = (*HumanCheckService)(nil)
+	_ modules.HasGroupJobs                 = (*HumanCheckService)(nil)
 )

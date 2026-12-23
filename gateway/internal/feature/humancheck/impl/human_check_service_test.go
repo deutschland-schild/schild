@@ -9,6 +9,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // TestLoad: the keys last over a start until they are a day old. A gateway of a
@@ -52,7 +53,7 @@ func TestLoad(t *testing.T) {
 func TestHasSettings(t *testing.T) {
 	g := NewHumanCheckState()
 	st := g.Current().clone()
-	st.Entries["example.org"] = &StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
+	st.Entries["example.org"] = &humancheck.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
 	g.PutInForce(st)
 	s := NewHumanCheckService(modules.SchildCore{}, g)
 	if !s.HasSettings("example.org") || s.HasSettings("other.example") {
