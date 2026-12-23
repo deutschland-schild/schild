@@ -22,11 +22,11 @@
 //
 // # Implementation idea
 //
-//	hub, every hour ---+
-//	                   +--> checks, build, measured cost --> running WAF, schild.db
-//	node of the group -+              |
-//	                                  v
-//	                       refused: the running rules stay
+//	hub, every interval_s ---+
+//	                         +--> checks, build, measured cost --> running WAF, schild.db
+//	node of the group -------+              |
+//	                                        v
+//	                             refused: the running rules stay
 //
 // # Implementation details
 //
