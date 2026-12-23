@@ -7,7 +7,7 @@
 # ever target our own containers here (conventions.md §6/§7).
 name: schild-adversaries
 
-x-ca: &ca "../../testlab/compose/secrets/ca.pem:/etc/schild-ca/ca.pem:ro"
+x-ca: &ca "../../testlab/compose/testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"
 
 networks:
   federation:

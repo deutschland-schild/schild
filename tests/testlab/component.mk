@@ -36,7 +36,7 @@ testlab-compose-config: ## validate every compose file (docker compose config)
 	@echo "testlab: compose config OK (t0, t1, t1+agents, t0+traffic)"
 
 .PHONY: testlab-secrets
-testlab-secrets: ## TEST ONLY keys, test CA, TLS certs and geo fixture into tests/testlab/compose/secrets (FORCE=1 regenerates)
+testlab-secrets: ## TEST ONLY keys, test CA, TLS certs and geo fixture into tests/testlab/compose/testkeys (FORCE=1 regenerates)
 	tests/testlab/scripts/gen-secrets.sh
 
 .PHONY: testlab-up-run

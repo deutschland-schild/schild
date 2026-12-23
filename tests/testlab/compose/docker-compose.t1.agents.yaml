@@ -23,7 +23,7 @@
 # that image with `make gateway-image AGENT=1` for this scenario. Canary values: internal/hostcanary
 # (compose/agents_test.go keeps this file in sync).
 
-x-ca: &ca "./secrets/ca.pem:/etc/schild-ca/ca.pem:ro"
+x-ca: &ca "./testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"
 
 x-schild-bin: &schildbin
   type: image
@@ -61,8 +61,8 @@ services:
   schild-api:
     volumes: !override
       - ./config/t1/api-agents:/etc/schild:ro
-      - ./secrets/sites/api/agent-tls:/run/schild/agent-tls:ro
-      - ./secrets/geo:/var/lib/schild/geo:ro
+      - ./testkeys/sites/api/agent-tls:/run/schild/agent-tls:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
       - hostcheck-api:/var/lib/schild/host-check:ro
@@ -103,7 +103,7 @@ services:
       APP_VM_MODE: agent
     volumes:
       - *schildbin
-      - ./secrets/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
+      - ./testkeys/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
       - agentstate-app-vm:/var/lib/schild-agent
 
   app-revoked:
@@ -115,7 +115,7 @@ services:
       APP_VM_SERVICES: sshd
     volumes:
       - *schildbin
-      - ./secrets/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
+      - ./testkeys/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
       - agentstate-app-revoked:/var/lib/schild-agent
 
   app-unenrolled:
@@ -129,8 +129,8 @@ services:
       SCHILD_AGENT_KEYID: test-agent-b
     volumes:
       - *schildbin
-      - ./secrets/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
-      - ./secrets/agents/app-unenrolled/agent.key:/etc/schild-testlab/agent.key:ro
+      - ./testkeys/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
+      - ./testkeys/agents/app-unenrolled/agent.key:/etc/schild-testlab/agent.key:ro
 
   # One-shot phases of the agent smoke (scripts/agent-smoke.sh runs them).
   # inet with a fixed load-generator address (trusted proxy of schild-api),
@@ -146,7 +146,7 @@ services:
       SMOKE_PASSWORD: ${SMOKE_PASSWORD:-}
       SMOKE_SETUP_CODE_API: ${SMOKE_SETUP_CODE_API:-}
     volumes:
-      - ./secrets/sites/api/agent-tls/pin:/run/agent-tls/pin:ro
+      - ./testkeys/sites/api/agent-tls/pin:/run/agent-tls/pin:ro
       - labdata-a:/scan/lab-a:ro
       - labdata-b:/scan/lab-b:ro
       - labdata-c:/scan/lab-c:ro

@@ -1,6 +1,6 @@
 # lab.yaml for lab-c in the test lab, profile t0. TEST ONLY: public test keys
 # (contracts/testkeys) and the test CA.
-# Secrets (keys, TLS) come from testlab/compose/secrets (make testlab-secrets).
+# Secrets (keys, TLS) come from testlab/compose/testkeys (make testlab-secrets).
 config_version: 0
 profile: test
 identity: { operator: op-test-c, lab: lab-c }
