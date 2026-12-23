@@ -144,7 +144,7 @@ directory. Every Caddy config that uses the directory holds one reference:
   answered 503.
 - `gateway/caddyplugin` registers the app module `schild` (`schild`) and
   finds the modules of the build in the Caddy namespace `schild` (`modules.go`).
-  Its `Provision` only checks (the schild.yaml, its certificates, the database); its `Start` builds the instance with `core.New`
+  Its `Provision` only checks (the schild.yaml, its certificates, the database); its `Start` builds the instance with `core.NewGateway`
   and opens the listeners Schild owns (dashboard, metrics, health, agent API, integration API). The
   site listeners stay with Caddy. Its `Cleanup` calls `UsagePool.Delete`; the
   pool's `Destruct` is `App.Stop`.

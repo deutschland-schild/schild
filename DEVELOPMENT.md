@@ -39,8 +39,8 @@ python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 | Management APIs | `gateway/internal/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |
 | Libraries | `gateway/internal/lib/*` | Without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent` |
 | Host | `gateway/internal/host/*` | What runs outside the gateway: `hostagent`, `hostcheck`, `hostcli`, `hostsetup`, `nftfw`, `logcheck`, `failopen` |
-| Cluster | `gateway/internal/cluster` | Peers and signed changes in the background |
-| Wiring root | `gateway/internal/core` | Explicit composition (`App.New`), reload swaps, lifecycle loops, listeners |
+| Cluster | `gateway/internal/feature/cluster` | The group of gateways: what it shares, peers and signed changes in the background |
+| Wiring root | `gateway/internal/core` | Explicit composition (`core.NewGateway`), reload swaps, lifecycle loops, listeners |
 
 Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
 

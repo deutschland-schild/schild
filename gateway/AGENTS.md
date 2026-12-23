@@ -22,7 +22,7 @@ The request path is one chain, top-down, and imports only point down:
 | Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
 | Libraries | `internal/lib/*` | Adding a helper without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent` |
 | Host | `internal/host/*` | Host checks, agent, nftables, log check, `schild front`: what runs outside the gateway |
-| Cluster | `internal/cluster` | Peers and signed changes in the background |
+| Cluster | `internal/feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
 | Wiring root | `internal/core` | Constructing components, swaps, loops, listeners |
 
 One request: Caddy calls `http.handlers.schild` (`core/caddymodule`), bound to
@@ -45,14 +45,14 @@ Decision table — pick the row before creating a file:
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to (`api_dashboard.go`, `api_integration.go`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
 | New host check or host tool | `internal/host/hostcheck`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
-| New cluster sync record | `internal/cluster` + an `internal/core/cluster_*.go` adapter | `contract/cluster.md`, `Roster.Check` |
-| New background loop / reload | `internal/core` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `App.New` |
+| Something new the group shares | the module it belongs to (`cluster.HasSharedValues`, `HasSharedTables`); a new class of records in `internal/feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
+| New background loop / reload | `internal/core` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `core.NewGateway` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
 | New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too, or in `internal/core/modules/<package it is for>.go` when the core asks | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
-| Wire everything together | `internal/core` only | `App.New` |
+| Wire everything together | `internal/core` only | `core.NewGateway` |
 
 Cross-feature imports are refused: a protection never imports another one or
-`app`; a hot-path package never imports `store` or a management API; a management
+`internal/core` itself; a hot-path package never imports `store` or a management API; a management
 API never imports a protection (the frozen legacy exceptions live in
 `arch_test.go`). The rules name their packages one by one, and every folder of
 `feature/` is in a list. The packages in `notYetModules` have no rule until they
@@ -75,7 +75,7 @@ These are contracts, not style:
 - **No `fmt.Print*`** in `core/modules`, `gate`, `feature/*`: log through an
   injected `log/slog` logger.
 - **No `init()`** in `app`, `feature/*`, `core/modules`. Wire explicitly in
-  `App.New`. (Only the packages `caddymodule` register with Caddy in `init()`.)
+  `core.NewGateway`. (Only the packages `caddymodule` register with Caddy in `init()`.)
 - **Never block a request on storage**: events, incidents, audit entries and
   every SQLite write go to background writers through non-blocking sends (a
   full queue drops the record and counts it, never waits). Request-path code
