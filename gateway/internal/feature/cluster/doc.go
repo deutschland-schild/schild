@@ -6,19 +6,47 @@ package cluster
 
 import (
 	"context"
+	"log/slog"
 	"net/netip"
 
+	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// Group is this gateway as a node of its group. The gateway has none without
-// cluster.enabled. It goes on through a reload.
-//
-// The gateway starts it before the other services, and ends it in three steps:
-// Leave, Stop with the other background work, and Close.
+// Joiner is the module before anything is built. The gateway asks it with
+// cluster.enabled only.
+type Joiner interface {
+	// Join takes this gateway into its group when schild.yaml names a secret of one
+	// (cluster.secret_file), and says who it is there. The audit log and every hash
+	// need that first. An error refuses the start: with cluster.enabled a gateway
+	// never runs alone.
+	Join(cfg *config.Site, dataDir string, log *slog.Logger) (Identity, error)
+}
+
+// Identity is empty for a gateway that belongs to no group yet. Open refuses it.
+type Identity struct {
+	NodeID string
+	// HashKey keys the hashes the gateways compare with each other.
+	HashKey *[16]byte
+}
+
+// HasGroup is the service of the module.
+type HasGroup interface {
+	// Group is nil without cluster.enabled.
+	Group() Group
+}
+
+// Group is this gateway as a node of its group. It goes on through a reload, so the
+// gateway starts and ends it, and not the service of a config: Open and Start when it
+// starts, before the other services start; Leave, Stop with the other background work,
+// and Close when it ends.
 type Group interface {
-	modules.SchildService
+	// Open binds the port of the mesh.
+	Open() error
+	Start()
+	// Stop returns at once. The gateway waits for all background work together.
+	Stop()
 
 	// Records and Routes are nil before Start.
 	Records() modules.GroupRecords

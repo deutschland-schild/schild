@@ -93,10 +93,10 @@ func (a *App) prepareServices(ctx context.Context, cfg *config.Site) error {
 	}
 	a.Metrics = metrics.New()
 	// Before the event log and the engine: both take from the group.
-	if err := a.prepareCluster(cfg); err != nil {
+	if err := a.joinGroup(cfg); err != nil {
 		return err
 	}
-	// After the cluster is prepared: an entry names the node as its events do.
+	// After it joined its group: an entry names the node as its events do.
 	if err := a.openAudit(ctx, cfg); err != nil {
 		return err
 	}
@@ -230,8 +230,10 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.logConfigChange(ctx, a.started, "", cfg)
 	a.auditConfigApplied(ctx, cfg)
 	// The port of the mesh is held from here on.
-	if err := a.openCluster(cfg); err != nil {
-		return err
+	if g := a.Group(); g != nil {
+		if err := g.Open(); err != nil {
+			return err
+		}
 	}
 	a.setConfigHash(localRules)
 	// Once: a reload replaces the modules these ask. Nothing is written or

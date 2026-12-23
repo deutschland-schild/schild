@@ -35,7 +35,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
 // Options of a run.
@@ -155,8 +154,6 @@ type App struct {
 	loops sync.WaitGroup
 	// loopsCtx is the context of Loops, which the loops of the modules end with.
 	loopsCtx context.Context
-	// clusterState is this gateway in its group, nil without one (Group).
-	clusterState *clusterimpl.ClusterState
 	// groupNodeID is the node id of this gateway in its group; "": none.
 	groupNodeID string
 	// groupHashKey keys the hashes the nodes compare: of their state and, in the

@@ -29,6 +29,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/caddymodule" // the module schild.accesslock
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/caddymodule"   // the module schild.agentapi
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"  // the module schild.behaviour
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule"    // the module schild.cluster
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"      // the module schild.dashboard
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes

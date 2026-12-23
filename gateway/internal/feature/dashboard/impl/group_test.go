@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
@@ -53,7 +52,7 @@ type member struct {
 	peers      [2]string
 }
 
-func (m *member) clusterDir() string { return clusterimpl.ClusterDir(filepath.Join(m.dir, "data")) }
+func (m *member) clusterDir() string { return mesh.Dir(filepath.Join(m.dir, "data")) }
 
 func (m *member) start(t *testing.T) {
 	t.Helper()

@@ -241,7 +241,7 @@ func (n *Node) Publish(class, id string, data any, deleted bool, expires time.Ti
 // (class, id), a tombstone included, and returns ErrHeld otherwise. The
 // look and the write are one step, so a record another node wrote of the
 // thing is never replaced by it: the handover of something a node held
-// before it had a group (the routes of the gateway). It returns ErrCancelled
+// before it had a group (the routes of the gateway). It returns errCancelled
 // while this node holds a note that it does not hand the thing over
 // (CancelNew).
 func (n *Node) PublishNew(class, id string, data any) (*contract.Record, error) {
@@ -259,7 +259,7 @@ func (n *Node) PublishNew(class, id string, data any) (*contract.Record, error) 
 // only when the store holds no record that is the state of (class, id), a
 // tombstone included; otherwise CancelNew returns ErrHeld and the caller has
 // to look at that record. The look and the write are one step. While the
-// note is there, PublishNew writes no record of the thing (ErrCancelled).
+// note is there, PublishNew writes no record of the thing (errCancelled).
 // The note stays on this node and is no record: a thing of another node
 // with the same id is left alone.
 func (n *Node) CancelNew(class, id string, note []byte) error {

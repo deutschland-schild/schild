@@ -120,11 +120,14 @@ func (a *App) IngressInForce() (cfgJSON, text []byte, additional string) {
 }
 
 // State is the group of this gateway, as the tests look into it.
-func (a *App) State() *clusterimpl.ClusterState { return a.clusterState }
+func (a *App) State() *clusterimpl.ClusterState {
+	s, _ := a.Group().(*clusterimpl.ClusterState)
+	return s
+}
 
 // StateAlone knows what a group would share of this gateway. It has no node.
 func (a *App) StateAlone() *clusterimpl.ClusterState {
-	return clusterimpl.StateAlone(a.core())
+	return clusterimpl.NewClusterState(a.core())
 }
 
 // AgeHumanCheckKeys sets when the keys of the browser check were rotated
