@@ -62,7 +62,7 @@ services:
     volumes: !override
       - ./config/t1/api-agents:/etc/schild:ro
       - ./secrets/sites/api/agent-tls:/run/schild/agent-tls:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./secrets/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
       - hostcheck-api:/var/lib/schild/host-check:ro

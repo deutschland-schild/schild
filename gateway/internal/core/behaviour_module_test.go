@@ -34,7 +34,7 @@ const (
 func reload(t *testing.T, h *apptest.Harness, more string) {
 	t.Helper()
 	path, text := siteFile(t, h)
-	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text+more), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text+more), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
 	if err != nil {
 		t.Fatal(err)
 	}

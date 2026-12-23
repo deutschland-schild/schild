@@ -1479,7 +1479,7 @@ export interface components {
                 source?: string;
                 built_at?: components["schemas"]["Timestamp"];
                 /**
-                 * @description schild.yaml geo.provider.
+                 * @description Setting provider of the module geo.
                  * @enum {string}
                  */
                 provider?: "dbip" | "ipinfo" | "maxmind";

@@ -77,6 +77,7 @@ export const packageNotes: Record<string, string> = {
   'feature/export/caddymodule': 'Registers the export as a Caddy module.',
   'feature/geo': 'What the geo lookup knows of an address, and why a download failed.',
   'feature/geo/caddymodule': 'Registers the geo lookup as a Caddy module.',
+  'feature/geo/config': 'Holds the settings of the geo lookup with their defaults and checks.',
   'feature/geo/impl': 'Opens the geo databases, downloads them and looks addresses up in them.',
   'feature/geo/impl/database_record': 'Says what the entry of a geo database means, the same for every provider.',
   'feature/geo/impl/test_databases': 'Builds small geo databases for tests.',

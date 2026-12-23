@@ -15,18 +15,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
 // writeSiteAt writes a minimal valid schild.yaml at dir/schild.yaml with the
-// given dashboard and metrics addresses, a data dir under dir and a geo
-// fixture. extra is appended YAML.
+// given dashboard and metrics addresses and a data dir under dir. extra is
+// appended YAML.
 func writeSiteAt(t *testing.T, dir, dash, metrics, extra string) string {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(dir, "geo"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := geo.WriteFixture(filepath.Join(dir, "geo", "geo.mmdb")); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	p := filepath.Join(dir, "schild.yaml")
@@ -40,8 +36,6 @@ upstream:
   url: "http://127.0.0.1:9"
 waf:
   eval_timeout_ms: 5000
-geo:
-  db_path: ` + filepath.Join(dir, "geo", "geo.mmdb") + `
 storage:
   path: ` + filepath.Join(dir, "data") + `
 rules:

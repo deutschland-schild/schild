@@ -3,6 +3,7 @@
 package core_test
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -85,14 +86,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, text := siteFile(t, h)
-	next := strings.Replace(text, filepath.Join(h.Dir, "geo", "geo.mmdb"), other, 1)
-	if next == text {
-		t.Fatal("schild.yaml names no geo database")
-	}
-	if err := os.WriteFile(path, []byte(next), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	h.ModuleSettings["geo"] = fmt.Sprintf(`{"db_path": %q}`, other)
 	if _, err := h.Reload(); err != nil {
 		t.Fatal(err)
 	}

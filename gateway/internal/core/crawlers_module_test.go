@@ -117,7 +117,7 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	}
 	mods := caddyplugin.Modules()
 	delete(mods, "schild.crawlers")
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: apptest.LoadModules(t, mods)})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: apptest.LoadModulesWith(t, mods, h.AllModuleSettings())})
 	if err != nil {
 		t.Fatal(err)
 	}

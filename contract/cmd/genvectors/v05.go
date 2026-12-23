@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
-// v0.5 (MVP-22, D35): request ring, bots and geo in schild.yaml; the bot
+// v0.5 (MVP-22, D35): request ring and bots in schild.yaml; the bot
 // catalogue, bot matching and verification, and the geo field mapping.
 // Appended after every v0.4 vector so earlier vectors keep their numbers.
 // Addresses are documentation ranges (RFC 5737, RFC 3849) only; the
@@ -31,16 +31,11 @@ func genSiteConfigV05(g *gen) {
 	g.retire(c, true) // requests-full (the settings lie with the module, RFC-0153)
 	g.retire(c, true) // requests-off (the settings lie with the module, RFC-0153)
 	g.retire(c, true) // requests-monitoring-off (the settings lie with the module, RFC-0153)
+	for range 4 {
+		g.retire(c, true) // geo-ipinfo, geo-ipinfo-env, geo-maxmind-paid, geo-dbip-explicit: settings of the module schild.geo (RFC-0153)
+	}
 	g.retire(c, true) // bots-defaults (the settings lie with the module, RFC-0153)
 	g.retire(c, true) // bots-full (the settings lie with the module, RFC-0153)
-	add(true, "", "geo-ipinfo", "v0.5 MVP-22: IPinfo with the operator's own token from a file; IPinfo Lite, daily.", with(siteConfig, "geo", map[string]any{
-		"provider": "ipinfo", "token_file": "/etc/schild/ipinfo.token"}))
-	add(true, "", "geo-ipinfo-env", "v0.5 MVP-22: IPinfo with the token from SCHILD_GEO_TOKEN, every 12 h, gateway without the network.", with(standaloneConfig, "geo", map[string]any{
-		"provider": "ipinfo", "refresh_hours": 12}))
-	add(true, "", "geo-maxmind-paid", "v0.5 MVP-22: MaxMind paid databases incl. anonymous IP, every 3 days.", with(siteConfig, "geo", map[string]any{
-		"provider": "maxmind", "token_file": "/etc/schild/maxmind.token", "database": []string{"GeoIP2-Country", "GeoIP2-ISP", "GeoIP2-Anonymous-IP"}, "refresh_hours": 72}))
-	add(true, "", "geo-dbip-explicit", "v0.5 MVP-22: the bundled DB-IP Lite named explicitly (the default).", with(siteConfig, "geo", map[string]any{
-		"provider": "dbip", "db_path": "/var/lib/schild/geo/geo.mmdb"}))
 
 	for _, f := range []struct {
 		name string
@@ -62,25 +57,15 @@ func genSiteConfigV05(g *gen) {
 		{name: "bots-block-ai"},
 		{name: "bots-robots-enforce"},
 		{name: "bots-verify-unknown"},
-		{"geo-token-inline", contract.CodeSchema, "geo", map[string]any{"provider": "ipinfo", "token": "TEST-ONLY-NOT-A-TOKEN"}, "v0.5 MVP-22: the token never lives in schild.yaml (token_file or SCHILD_GEO_TOKEN)."},
-		{"geo-license-key-inline", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "license_key": "TEST-ONLY-NOT-A-KEY"}, "v0.5 MVP-22: no licence key in schild.yaml either."},
-		{"geo-unknown-provider", contract.CodeSchema, "geo", map[string]any{"provider": "ip2location"}, "v0.5 MVP-22: dbip, ipinfo or maxmind."},
-		{"geo-live-api", contract.CodeSchema, "geo", map[string]any{"provider": "ipinfo", "lookup": "api"}, "v0.5 MVP-22: no live lookups per request (they would send visitor addresses out)."},
-		{"geo-token-file-relative", contract.CodeSchema, "geo", map[string]any{"provider": "ipinfo", "token_file": "ipinfo.token"}, "v0.5 MVP-22: token_file is an absolute path."},
-		{"geo-token-file-dbip", contract.CodeSchema, "geo", map[string]any{"provider": "dbip", "token_file": "/etc/schild/ipinfo.token"}, "v0.5 MVP-22: the bundled database needs no token."},
-		{"geo-token-file-default-provider", contract.CodeSchema, "geo", map[string]any{"token_file": "/etc/schild/ipinfo.token"}, "v0.5 MVP-22: without provider (dbip) no token_file."},
-		{"geo-database-dbip", contract.CodeSchema, "geo", map[string]any{"provider": "dbip", "database": []string{"dbip-city-lite"}}, "v0.5 MVP-22: the bundled database is not chosen by name."},
-		{"geo-refresh-dbip", contract.CodeSchema, "geo", map[string]any{"refresh_hours": 24}, "v0.5 MVP-22: nothing is downloaded for dbip."},
-		{"geo-refresh-zero", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "refresh_hours": 0}, "v0.5 MVP-22: refresh_hours at least 1."},
-		{"geo-refresh-too-long", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "refresh_hours": 169}, "v0.5 MVP-22: refresh_hours at most 168."},
-		{"geo-database-duplicate", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "database": []string{"GeoLite2-ASN", "GeoLite2-ASN"}}, "v0.5 MVP-22: each database once."},
-		{"geo-database-path", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "database": []string{"../GeoLite2-ASN"}}, "v0.5 MVP-22: database ids, never paths."},
 	} {
 		if f.v == nil { // the settings lie with their module now (RFC-0153)
 			g.retire(c, false)
 			continue
 		}
 		add(false, f.code, f.name, f.desc, with(siteConfig, f.key, f.v))
+	}
+	for range 13 {
+		g.retire(c, false) // geo-token-inline to geo-database-path, the same
 	}
 }
 

@@ -62,7 +62,7 @@ func enum(d map[string]any, name string) []string {
 }
 
 // TestEnums: the Go value sets equal the OpenAPI enums and the catalogue
-// schema; the geo providers equal geo.provider in schild.yaml.
+// schema; the geo providers equal geo_db.provider of the overview.
 func TestEnums(t *testing.T) {
 	d, _ := openAPI(t)
 	for name, want := range map[string][]string{"RequestOutcome": Outcomes, "VisitorPattern": Patterns, "BotVerification": bots.Verifications} {
@@ -83,17 +83,14 @@ func TestEnums(t *testing.T) {
 	if !reflect.DeepEqual(catEnum, bots.Categories) {
 		t.Errorf("catalogue categories %v vs %v", catEnum, bots.Categories)
 	}
-	var site map[string]any
-	b, _ = os.ReadFile("../../contracts/config/schild.schema.json")
-	_ = json.Unmarshal(b, &site)
+	geoDB := comp(d, "Overview")["properties"].(map[string]any)["geo_db"].(map[string]any)["properties"].(map[string]any)
 	var prov []string
-	for _, x := range site["properties"].(map[string]any)["geo"].(map[string]any)["properties"].(map[string]any)["provider"].(map[string]any)["enum"].([]any) {
+	for _, x := range geoDB["provider"].(map[string]any)["enum"].([]any) {
 		prov = append(prov, x.(string))
 	}
 	if !reflect.DeepEqual(prov, geo.Providers) {
 		t.Errorf("geo providers %v vs %v", prov, geo.Providers)
 	}
-	geoDB := comp(d, "Overview")["properties"].(map[string]any)["geo_db"].(map[string]any)["properties"].(map[string]any)
 	var opt []string
 	for _, x := range geoDB["optional_fields"].(map[string]any)["items"].(map[string]any)["enum"].([]any) {
 		opt = append(opt, x.(string))
