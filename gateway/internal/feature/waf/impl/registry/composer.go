@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/agentapi"
@@ -26,8 +25,6 @@ type Composer struct {
 	engine  *engine.Engine
 	log     *slog.Logger
 	metrics *metrics.Metrics
-	// OnSwap is called after each WAF swap with the build time.
-	OnSwap func(d time.Duration)
 	// afterBuild runs between the build and the commit of a rebuild (tests).
 	afterBuild func()
 
@@ -152,9 +149,6 @@ func (c *Composer) swapLocked(inst *engine.Instance) {
 	if c.metrics != nil {
 		c.metrics.RuleSwaps.Inc()
 		c.metrics.RuleSwapSeconds.Observe(inst.BuildTime.Seconds())
-	}
-	if c.OnSwap != nil {
-		c.OnSwap(inst.BuildTime)
 	}
 }
 

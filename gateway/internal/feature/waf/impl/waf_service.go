@@ -82,5 +82,6 @@ var (
 	_ modules.SchildService    = (*WAFService)(nil)
 	_ waf.Rules                = (*WAFService)(nil)
 	_ cluster.HasSharedTables  = (*WAFService)(nil)
+	_ cluster.HasSharedValues  = (*WAFService)(nil)
 	_ ruleset.RuleRepositories = (*WAFService)(nil)
 )
