@@ -141,7 +141,7 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	}
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
-	cur, err := mergeConfig(gw.base, nil)
+	cur, err := siteOf(gw.base)
 	if err != nil {
 		return nil, err
 	}
@@ -152,12 +152,8 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if len(keys) > 0 {
 		return nil, &StartOnlyError{Keys: keys}
 	}
-	merged, err := mergeConfig(base, gw.overlay)
-	if err != nil {
-		return nil, fmt.Errorf("%s does not fit the settings made in the dashboard: %w", path, err)
-	}
-	gw.useRuntimeRetention(merged)
-	return &SiteChange{gw: gw, base: base, site: merged, unlock: func() {}}, nil
+	gw.useRuntimeRetention(next)
+	return &SiteChange{gw: gw, base: base, site: next, unlock: func() {}}, nil
 }
 
 // Apply puts the change in force. Settings made in the dashboard stay.
@@ -169,7 +165,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	gw := c.gw
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
-	next, err := mergeConfig(c.base, gw.overlay)
+	next, err := siteOf(c.base)
 	if err != nil {
 		return err
 	}

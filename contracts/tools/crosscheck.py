@@ -4204,7 +4204,7 @@ CL_VERSION = 1
 CL_MAX_DATA = 256 << 10
 CL_MAX_ID = 512
 CL_THINGS = {
-    "settings": {"settings_overlay_v1", "retention_runtime_config_v1", "behaviour_rate_limits_v1", "behaviour_runtime_config_v1", "waf_runtime_config_v1", "rules_state_by_v1", "crawler_policies_v1",
+    "settings": {"retention_runtime_config_v1", "behaviour_rate_limits_v1", "behaviour_runtime_config_v1", "waf_runtime_config_v1", "rules_state_by_v1", "crawler_policies_v1",
                  "access_protections_v1", "human_check_v1", "rule_exceptions_v3", "agent_pseudonym_key_v1",
                  "website_allowlist_v1", "website_blocks_v1", "host_accepted"},
     "access": {"allowlist", "ip_exceptions", "rule_decisions"},

@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -12,53 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 )
-
-func deepMerge(dst, src map[string]any) map[string]any {
-	out := map[string]any{}
-	for k, v := range dst {
-		out[k] = v
-	}
-	for k, v := range src {
-		if sm, ok := v.(map[string]any); ok {
-			if dm, ok := out[k].(map[string]any); ok {
-				out[k] = deepMerge(dm, sm)
-				continue
-			}
-		}
-		out[k] = v
-	}
-	return out
-}
-
-// merged merges the overlay and validates the result like schild.yaml. What people changed
-// of the retention is in it.
-func (gw *Gateway) merged(ov map[string]any) (*config.Site, error) {
-	next, err := mergeConfig(gw.base, ov)
-	if err != nil {
-		return nil, err
-	}
-	gw.useRuntimeRetention(next)
-	return next, nil
-}
-
-func cloneMap(m map[string]any) map[string]any {
-	b, _ := json.Marshal(m)
-	var out map[string]any
-	_ = json.Unmarshal(b, &out)
-	if out == nil {
-		out = map[string]any{}
-	}
-	return out
-}
-
-func sub(m map[string]any, k string) map[string]any {
-	if v, ok := m[k].(map[string]any); ok {
-		return v
-	}
-	v := map[string]any{}
-	m[k] = v
-	return v
-}
 
 // Apply validates and applies a settings patch from the dashboard.
 func (gw *Gateway) Apply(ctx context.Context, p modules.SettingsPatch) (*config.Site, error) {
@@ -90,7 +42,7 @@ func (gw *Gateway) takeRetention(ctx context.Context, old, value []byte) error {
 // changeRetention runs change, which gets the values of the config file, and puts its
 // result in force. The caller holds gw.mu.
 func (gw *Gateway) changeRetention(ctx context.Context, change func(file retention.RetentionConfig) error) (*config.Site, error) {
-	site, err := mergeConfig(gw.base, nil)
+	site, err := siteOf(gw.base)
 	if err != nil {
 		return nil, err
 	}
