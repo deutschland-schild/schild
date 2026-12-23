@@ -15,9 +15,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // A real search engine stays verified in a reload, by its name and by fetched
@@ -83,8 +85,11 @@ func TestReloadKeepsRobots(t *testing.T) {
 	service := func(monitoringOn bool) *BotsService {
 		t.Helper()
 		cfg := &config.Site{Upstream: config.Upstream{URL: up.URL}}
-		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false)}, cfg, func() bool { return monitoringOn }, reg, nil, log, learned)
+		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false)}, cfg, reg, nil, log, learned)
 		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Connect(modules.Others{monitoringModule{on: monitoringOn}}); err != nil {
 			t.Fatal(err)
 		}
 		return s
@@ -109,6 +114,15 @@ func TestReloadKeepsRobots(t *testing.T) {
 	}
 }
 
+// monitoringModule is a monitoring of which only the settings are asked.
+type monitoringModule struct {
+	monitoring.Monitoring
+	modules.SchildService
+	on bool
+}
+
+func (m monitoringModule) Settings() monitoring.Settings { return monitoring.Settings{Enabled: m.on} }
+
 // The service fetches the ranges between Start and Stop.
 func TestServiceFetchesRanges(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -117,7 +131,7 @@ func TestServiceFetchesRanges(t *testing.T) {
 	defer srv.Close()
 	learned := NewBotsState(nil)
 	learned.fetchRanges.next = time.Now()
-	s, err := NewBotsService(bots_config.BotsConfig{}, new(config.Site), func() bool { return true }, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
+	s, err := NewBotsService(bots_config.BotsConfig{}, new(config.Site), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
 	if err != nil {
 		t.Fatal(err)
 	}
