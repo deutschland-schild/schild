@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	humancheck_contract "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -87,7 +88,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 }
 
 // humanCheckFunc is a module that answers /check itself and asks f for the rest.
-type humanCheckFunc func(r *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer
+type humanCheckFunc func(r *http.Request, q humancheck_contract.HumanCheckRequest) *modules.GuardAnswer
 
 func (f humanCheckFunc) Endpoint(r *http.Request, _ modules.GuardRequest) *modules.GuardAnswer {
 	if r.URL.Path != "/check" {
@@ -101,7 +102,7 @@ func (f humanCheckFunc) Endpoint(r *http.Request, _ modules.GuardRequest) *modul
 	}}
 }
 
-func (f humanCheckFunc) Challenge(r *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
+func (f humanCheckFunc) Challenge(r *http.Request, q humancheck_contract.HumanCheckRequest) *modules.GuardAnswer {
 	return f(r, q)
 }
 
@@ -120,8 +121,8 @@ func TestHumanCheckMoments(t *testing.T) {
 	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}),
 		behaviour.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: blocked})
 
-	var asked []modules.HumanCheckRequest
-	check := humanCheckFunc(func(_ *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
+	var asked []humancheck_contract.HumanCheckRequest
+	check := humanCheckFunc(func(_ *http.Request, q humancheck_contract.HumanCheckRequest) *modules.GuardAnswer {
 		asked = append(asked, q)
 		return nil
 	})

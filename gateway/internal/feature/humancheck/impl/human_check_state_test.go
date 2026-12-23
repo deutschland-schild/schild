@@ -15,6 +15,7 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 func TestInterstitialAndVerifyFlow(t *testing.T) {
@@ -256,8 +257,8 @@ func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 }
 
 // asked is what the gate says of a request of ip for example.org.
-func asked(ip netip.Addr, now time.Time) modules.HumanCheckRequest {
-	return modules.HumanCheckRequest{GuardRequest: modules.GuardRequest{Website: "example.org", Client: ip, Time: now}}
+func asked(ip netip.Addr, now time.Time) humancheck.HumanCheckRequest {
+	return humancheck.HumanCheckRequest{GuardRequest: modules.GuardRequest{Website: "example.org", Client: ip, Time: now}}
 }
 
 func serveInterstitial(g *HumanCheckState, w http.ResponseWriter, r *http.Request, v humanCheckDecision, siteLabel string, now time.Time) bool {

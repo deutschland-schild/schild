@@ -84,6 +84,7 @@ var (
 		"internal/feature/cluster",
 		"internal/feature/dashboard",
 		"internal/feature/geo",
+		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",

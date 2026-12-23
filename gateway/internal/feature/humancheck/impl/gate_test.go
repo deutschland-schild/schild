@@ -8,7 +8,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // TestChallenge: what the gate gets for a page view of a website that asks for
@@ -66,7 +66,7 @@ func TestEndpoint(t *testing.T) {
 
 // A website without a policy costs a request no allocation.
 func TestNoPolicyAllocatesNothing(t *testing.T) {
-	var g modules.HumanCheck = NewHumanCheckState()
+	var g humancheck.HumanCheck = NewHumanCheckState()
 	r, q := httptest.NewRequest("GET", "/", nil), asked(netip.MustParseAddr("203.0.113.10"), time.Now())
 	if n := testing.AllocsPerRun(100, func() {
 		if g.Endpoint(r, q.GuardRequest) != nil || g.Challenge(r, q) != nil {

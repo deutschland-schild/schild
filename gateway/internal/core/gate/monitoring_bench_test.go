@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -20,7 +21,7 @@ import (
 type noChallenge struct{}
 
 func (noChallenge) Endpoint(*http.Request, modules.GuardRequest) *modules.GuardAnswer { return nil }
-func (noChallenge) Challenge(*http.Request, modules.HumanCheckRequest) *modules.GuardAnswer {
+func (noChallenge) Challenge(*http.Request, humancheck.HumanCheckRequest) *modules.GuardAnswer {
 	return nil
 }
 
