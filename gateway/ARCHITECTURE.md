@@ -9,17 +9,15 @@ and fast feedback loop, start at [AGENTS.md](AGENTS.md).
 
 `gateway/internal/` is laid out by what a package is for. The target is
 [RFC-0153](../specs/rfcs/0153-schild-core-caddy-module.md): a core every build
-needs, and features that can be left out. The packages lie in their folders;
-the features become Caddy modules one at a time.
+needs, and features that can be left out. Every feature but `waf_crowdsec` and
+`setup_wizard` is a Caddy module.
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | What every feature needs: the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
-| `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `export`, `geo`, `monitoring`, `servercheck`, `waf`, `waf_crowdsec` |
+| `core/` | The wiring root, and what every feature needs: the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
+| `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `waf`, `waf_crowdsec` |
 | `lib/` | Libraries without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `uaclass`, `useragent`. A package that keeps state belongs to the core or to a feature |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
-| `cluster/` | This gateway as a node of its group. It moves to `feature/` later |
-| `app/` | The wiring root |
 | `apptest/`, `tools/` | Helpers for tests and builds |
 
 `internal/core/gate` is the request path proper: it drives one HTTP request through
@@ -76,17 +74,17 @@ these interfaces (`internal/core/lifecycle.go`):
   learning state live outside the reloadable snapshot.
 - `Cleaner` — `Cleanup() error`: releases resources at shutdown, in reverse
   registration order; one error is logged and does not stop the others.
-- `Route` — `{Pattern, Handler}`: a feature exposes management endpoints by
-  returning routes (inspired by Caddy's admin routes) instead of importing
-  `feature/dashboard` or `feature/agentapi`.
+
+A module offers management endpoints by returning them: `DashboardEndpoints()`,
+`IntegrationEndpoints()` and `AgentEndpoints()` return a list of the type `Endpoint`
+of that API. The API collects them and knows no single module.
 
 `core/caddymodule`, `caddyplugin` and the package `caddymodule` of a module keep
 the Caddy-style `init()` calls because they only register with Caddy.
 
 **Modules.** A feature that a build can leave out is a Caddy module
 `schild.<name>` (RFC-0153, phase 4). `caddyplugin/standard` lists them all, and
-the `schild` binary imports it. The features that are no modules yet are wired
-in `internal/core`.
+the `schild` binary imports it.
 
 - *Lifetime.* The Caddy app `schild` loads the modules as its guests with every
   config, a reload included. All are made first, then all are started. The new
@@ -104,16 +102,25 @@ in `internal/core`.
 - *What only one feature can fulfil* lies in the folder of that feature, also when the
   core or the gate asks it: `feature/waf` how a request is inspected, `feature/bots` the
   bot catalogue, `feature/dashboard`, `feature/agentapi` and `feature/integrationapi`
-  the routes others add, `feature/cluster` what a module shares with its group.
+  the endpoints others add, `feature/cluster` what a module shares with its group.
   `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package
   comment when it has none, `impl/` holds the code, and `caddymodule/` registers
-  it. `waf_crowdsec` does not have it yet (RFC-0153).
+  it. A module with settings has `config/` as well. `waf_crowdsec` does not have
+  these parts yet (RFC-0153).
+- *Settings.* They lie in Caddy's JSON at `apps.schild.modules.<name>`, not in
+  `schild.yaml`. Caddy fills them into the factory, `Provision` sets the defaults and
+  `Validate` refuses wrong values. `--adapter schild` lists every module of the
+  build and keeps what an edited JSON says.
 - *Finding each other.* A module says what it brings by implementing these
-  interfaces. `modules.All` finds every module that does, `modules.Find` the one.
-- *Without its module* a feature that `schild.yaml` switches on refuses the start
-  and names the module (`caddyplugin/modules.go`). So do a stored access lock and
-  a stored website that the gateway could not serve any more.
+  interfaces. A service that needs another one has a method `Connect`, which the core
+  calls once after every module was built. There `modules.All` finds every module that
+  does, `modules.Find` the one.
+- *Without its module* a feature does not run. A build without `schild.waf` or
+  `schild.behaviour` refuses the start, unless the config lists the modules to run
+  (`caddyplugin/modules.go`). What is stored and switched on refuses the start as well
+  when its module is missing: rules, rate limits, blocks for a website, the switch of the
+  agent API, an access lock, a website of `/api/v0/routes`.
 
 ## 4. Hot-path discipline
 
@@ -150,9 +157,9 @@ in `internal/core`.
   is in a list. `notYetModules` keep no rule until phase 4 of RFC-0153.
 - **Modules can be left out** (`TestModuleImports`): only
   `caddyplugin/standard` imports a module, a module imports of other features
-  the contracts only and not the app, and only its package `caddymodule` imports Caddy.
+  the contracts only and not `internal/core` itself, and only its package `caddymodule` imports Caddy.
   `moduleImportsForNow` lists the exceptions and what ends each.
-- **No `init()`** in `app`, the protections, the modules or `core/modules`
+- **No `init()`** in `internal/core`, the protections, the modules or `core/modules`
   (`TestNoInitInFeaturesOrApp`).
 - **No `fmt.Print*`** in `gate`, `core/modules` or a protection
   (`TestNoFmtPrintInFeaturesOrGate`).

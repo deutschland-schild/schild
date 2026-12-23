@@ -15,9 +15,9 @@ xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/sta
 ```
 
 `caddyplugin/standard` is the core with all modules, as in the `schild` binary.
-`caddyplugin` alone is the core. The features move into modules one after the
-other (RFC-0153). A Caddy built without the bot catalogue, for example, refuses
-a `schild.yaml` with `bots.verify.fcrdns: true` and names the module.
+`caddyplugin` alone is the core. It refuses to start: without `schild.waf` and
+`schild.behaviour` nothing would inspect a request. Only a config that lists the
+modules to run (`apps.schild.modules`) can leave them out.
 
 The resulting `caddy` binary serves your sites, terminates TLS/ACME and
 hands every request of a site with the `schild` directive to the Schild gate.
@@ -58,10 +58,9 @@ example.com {
   `file_server` site may leave it out.
 
 The schild.yaml is the same file `schild run` reads: `storage.path` (data
-directory with `schild.db`), `waf`, `rules`, `allowlist`, `geo`,
-`listen.metrics` (default `127.0.0.1:9101`). The settings of some modules lie in
-Caddy's JSON at `apps.schild.modules` instead, such as `listen` of `dashboard`
-(default `127.0.0.1:8788`) and of `agentapi` (default `127.0.0.1:8789`). Its
+directory with `schild.db`), `waf` (limits for requests), `retention`,
+`listen.metrics` (default `127.0.0.1:9101`). The settings of the modules are not in
+it, see "Settings of the modules". Its
 `listen.proxy` and `upstream` are not used in the plugin: Caddy serves the
 sites; the `reverse_proxy` in the site block (not `upstream.url`) names the
 application. `config.ParseSite` still validates the file as a whole, so
@@ -79,14 +78,39 @@ Caddyfile (proxy mode), `SCHILD_LOG_LEVEL` (default `info`),
 `SCHILD_CADDY_LOG_LEVEL` (default `warn`) and `SCHILD_LOG_FORMAT` (`json`,
 `text`) set the log up on `stderr`.
 
+## Settings of the modules
+
+The rules, the allowlist, the dashboard, the agent API and the other modules have
+their settings in Caddy's JSON at `apps.schild.modules.<name>`. A Caddyfile has no
+place for them: with a Caddyfile every module of the build runs with its defaults.
+For other settings run Caddy with JSON: `caddy adapt --config Caddyfile --pretty >
+caddy.json`, then add the app `schild`. List every module that has to run. One that
+is not in the list does not run.
+
+```json
+{
+  "apps": {
+    "schild": {
+      "modules": {
+        "behaviour": {},
+        "dashboard": { "listen": "127.0.0.1:9788" },
+        "waf": { "crs": { "state": "detect" } }
+      }
+    }
+  }
+}
+```
+
+The module `cluster` needs `--adapter schild`.
+
 ## Caddyfile bootstrap
 
 `caddy run --config Caddyfile` bootstraps Schild from the Caddyfile alone:
 the `schild` directive acquires the instance named by `config` (or the
 default schild.yaml) when Caddy provisions the config, and the first start
 prints the dashboard setup code to the Caddy log (`setup_code`). The
-dashboard, metrics and agent API listen on the addresses of the schild.yaml,
-as under `schild run`.
+metrics listen on the address of the schild.yaml, the dashboard and the agent API on
+their defaults, as under `schild run`.
 
 A Caddyfile with `schild { config <path> }` under `schild run` is refused by
 its ingress check: the standalone binary uses the schild.yaml that started
@@ -101,6 +125,11 @@ Caddyfile of its own: in proxy mode it serves `listen.proxy` in front of
 check that every backend sits behind `schild`. The admin API listens on
 `caddy-admin.sock` (mode 0600) in the data directory, not on TCP. The content
 of `schild.yaml` is part of the config, in the app `schild`.
+
+The adapter also reads its own output, with the settings of the modules edited:
+`caddy run --config /etc/schild/caddy.json --adapter schild`. It takes
+`apps.schild.site` (the copy of `schild.yaml`) and `apps.schild.modules` from the file
+and makes the rest anew.
 
 ## Host commands
 
@@ -126,8 +155,8 @@ directory. Every Caddy config that uses the directory holds one reference:
 - `caddy reload` **keeps** the running instance: same gate, no reset of
   counters, no second SQLite handle. Changed settings of the schild.yaml are
   taken over into it.
-- For now, some settings are only read at a start (listen addresses, limits,
-  `geo`, `cluster` and others). A reload that changes one of them is refused
+- For now, some settings are only read at a start (`listen.metrics`, limits, the modules
+  `cluster`, `monitoring` and `waf`, which modules run, and others). A reload that changes one of them is refused
   and names it: restart Caddy to apply it.
 - While an access lock or the maintenance mode is on, `caddy reload` is
   refused: schild cannot tell whether your Caddyfile still serves the website
