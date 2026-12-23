@@ -126,7 +126,7 @@ class Lab(dict):
         return wait_until(lambda: all(self.lb_state().get(k) == v for k, v in want.items()), timeout, 0.1)
 
 
-def fresh_group(lab, nodes, names=None, drain=None, extra="", start=True, settle=3.0):
+def fresh_group(lab, nodes, names=None, drain=None, modules=None, start=True, settle=3.0):
     """Wipe the nodes, deploy the same files to each and start them together. Answers seconds to ready per node.
 
     Without `names` the files are the guide's: one node_name for all nodes and `name_from_host: true`, so only
@@ -135,9 +135,9 @@ def fresh_group(lab, nodes, names=None, drain=None, extra="", start=True, settle
     for i, n in enumerate(nodes):
         n.wipe()
         if names:
-            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=names[i], drain=drain, extra=extra)
+            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=names[i], drain=drain, modules=modules)
         else:
-            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=ONE_NAME, name_from_host=True, drain=drain, extra=extra)
+            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=ONE_NAME, name_from_host=True, drain=drain, modules=modules)
     if not start:
         return {}
     for n in nodes:
@@ -214,13 +214,13 @@ def s1(lab):
     S = "s1"
     n1, n2 = lab.nodes[0], lab.nodes[1]
     pair = [n1, n2]
-    # "Nur listen unterscheidet sich von Server zu Server": the same schild.yaml on both, with the guide's cluster
-    # block (name_from_host: true included) and one node_name for both
+    # "Nur listen unterscheidet sich von Server zu Server": the same config on both, with the guide's settings of the
+    # module cluster (name_from_host: true included) and one node_name for both
     for n in pair:
         n.wipe()
         n.write_files([m.ip for m in pair], lab.balancers(), node_name=None, name_from_host=True)
-    rc, out = n1.cli("ingress validate")
-    R.check(S, "1.01", "a schild.yaml with the guide's cluster block and no node_name: what schild says", None, {"exit": rc},
+    rc, out = n1.run("schild adapt --config %s 2>&1 >/dev/null" % n1.YAML)
+    R.check(S, "1.01", "a schild.yaml without node_name: what `schild adapt` says", None, {"exit": rc},
             out.splitlines()[0] if out else "")
     for n in pair:
         n.write_files([m.ip for m in pair], lab.balancers(), node_name=ONE_NAME, name_from_host=True)
@@ -356,9 +356,9 @@ def s1(lab):
     for label, block in cfgs.items():
         bad_cf = re.sub(r"\t\t\tproxy_protocol \{.*?\n\t\t\t\}\n", block, good, flags=re.S)
         n1.put("/etc/schild/Caddyfile.bad", bad_cf)
-        n1.put("/etc/schild/bad.yaml", n1.get(Node.CFG).replace("/etc/schild/Caddyfile", "/etc/schild/Caddyfile.bad"))
-        rc, out = n1.run("schild preflight -config /etc/schild/bad.yaml 2>&1 | tail -3")
-        rc2, out2 = n1.run("schild ingress validate -config /etc/schild/bad.yaml 2>&1 | grep -i -E 'REFUSE|proxy|result' | head -4")
+        n1.put("/etc/schild/bad.json", n1.get(n1.config()).replace("/etc/schild/Caddyfile", "/etc/schild/Caddyfile.bad"))
+        rc, out = n1.run("schild preflight -config /etc/schild/bad.json 2>&1 | tail -3")
+        rc2, out2 = n1.run("schild ingress validate -config /etc/schild/bad.json 2>&1 | grep -i -E 'REFUSE|proxy|result' | head -4")
         refused = "REFUSE" in out + out2 or "refuse" in (out + out2).lower()
         cid = {"no allow list": "1.18", "allow 0.0.0.0/0": "1.19", "allow list with fallback_policy use": "1.20"}[label]
         R.check(S, cid, "in a cluster schild refuses to start with a proxy_protocol wrapper: %s" % label,

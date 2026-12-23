@@ -25,7 +25,7 @@ Everything on the lab host is named `sg27-*` (containers, the network `sg27-net`
 
 | VM | What runs there |
 | --- | --- |
-| `sg27-n1` ... `sg27-n16` | one `schild run` each, as the web server (ingress mode): `schild.yaml`, Caddyfile and `cluster.secret` as the guide says, the same on every node but `cluster.listen` (and `node_name`) |
+| `sg27-n1` ... `sg27-n16` | one `schild run` each, as the web server (ingress mode): `caddy.json` (what `schild adapt` makes of `schild.yaml`, plus the settings of the modules), Caddyfile and `cluster.secret` as the guide says, the same on every node but `cluster.listen` (and `node_name`). `schild-old` gets all of it in one `schild-old.yaml` when it is a release up to 0.1.0-alpha.17 |
 | `sg27-lb` | HAProxy 3.0 in TCP mode: health check `GET /.schild/readyz`, PROXY protocol v2 to the gateways; in scenario 4 also the edge (`schild firewall run -group`) with real nftables |
 | `sg27-app` | the application behind the gateways (`app.py`, answers 200); in scenario 7 the ACME test server pebble |
 | `sg27-client` | the driver (`run.py`) and the load client. Visitors come from 203.0.113.0/24 (documentation range): the client VM holds these addresses and the other VMs route them back to it, so the balancer and the edge see real packets from those sources |

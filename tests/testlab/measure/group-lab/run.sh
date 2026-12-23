@@ -37,6 +37,7 @@ mkdir -p "$WORK/img" "$WORK/extra" "$OUT" "$CM_DIR"
 if [ "${REUSE:-0}" = 1 ]; then
   echo "== reuse: the VMs of an earlier call, scripts copied again"
   push --exclude __pycache__ --exclude loadgen "$HERE/" "${SCHILD_LAB_HOST}:sg27-work/lab/"
+  push "$HERE/../caddy_json.py" "${SCHILD_LAB_HOST}:sg27-work/lab/"
   lab 'cd ~/sg27-work && for f in lab/*.py lab/inventory.json; do container cp $f sg27-client:/opt/sg27/$(basename $f) >/dev/null; done'
 else
   echo "== build (test binaries, never a release)"
@@ -71,6 +72,7 @@ else
   lab 'mkdir -p ~/sg27-work/lab ~/sg27-work/extra ~/sg27-work/out'
   push "$WORK/sg27-node.tar" "${SCHILD_LAB_HOST}:sg27-work/sg27-node.tar"
   push --exclude __pycache__ "$HERE/" "${SCHILD_LAB_HOST}:sg27-work/lab/"
+  push "$HERE/../caddy_json.py" "${SCHILD_LAB_HOST}:sg27-work/lab/"
   push "$WORK/extra/" "${SCHILD_LAB_HOST}:sg27-work/extra/"
   lab 'container image load -i ~/sg27-work/sg27-node.tar >/dev/null && rm ~/sg27-work/sg27-node.tar'
   VMS="client:1G:4 app:512M:2 lb:512M:2 n1:768M:2 n2:768M:2"

@@ -2,7 +2,7 @@
 
 Runs inside the client VM of the test network (Python 3 standard library only). Every other VM runs the
 control agent ctl.py; this module reaches them over the test network. Black box: schild is driven through its
-binary, schild.yaml, the Caddyfile, its listeners, its command line and the documented dashboard API.
+binary, its config, the Caddyfile, its listeners, its command line and the documented dashboard API.
 """
 import http.client
 import json
@@ -12,6 +12,8 @@ import socket
 import threading
 import time
 import urllib.parse
+
+from caddy_json import old_schild_yaml, with_modules  # ../caddy_json.py, run.sh puts it next to this file
 
 CTL_PORT = 9927
 PASSWORD = "measure-27-lab-pass"
@@ -572,7 +574,9 @@ class Dash:
 class Node(VM):
     """One gateway VM: schild as the web server (ingress mode) with the files an operator deploys."""
 
-    CFG = "/etc/schild/schild.yaml"
+    YAML = "/etc/schild/schild.yaml"
+    JSON = "/etc/schild/caddy.json"           # schild.yaml plus the settings of the modules
+    OLD_YAML = "/etc/schild/schild-old.yaml"  # all of it, for an earlier build
     LOG = "/var/log/schild/log"
     DATA = "/var/lib/schild"
     PROC = "'schild(-old)?'"      # the process of the current build or of the earlier one (run.sh, OLD_REV), for pgrep and pkill -x
@@ -582,43 +586,38 @@ class Node(VM):
         self.lab = lab
         self.started_at = None
         self.binary = "schild"
+        self.site, self.modules, self.configs = {}, {}, {}
 
-    def write_files(self, peers, balancers, node_name=None, cluster=True, drain=None, extra="", caddy_global="", site_extra="",
+    def write_files(self, peers, balancers, node_name=None, cluster=True, drain=None, modules=None, caddy_global="", site_extra="",
                     site_addr=None, name_from_host=False):
-        """The deployment: schild.yaml, the Caddyfile and the group secret, as docs/gateway/03-cluster.md says.
+        """The deployment: schild.yaml, the Caddyfile and the group secret, as docs/gateway/03-cluster.md says. The
+        settings of the modules (modules: more of them) come to schild.yaml in config().
 
         Only cluster.listen differs from node to node (and node_name, when one is given). name_from_host: the line
         `name_from_host: true` of the guide, with which one node_name for all nodes still gives every node its own name."""
-        y = ["config_version: 0"]
+        self.site = {"config_version": 0, "ingress": {"caddyfile": "/etc/schild/Caddyfile"}, "storage": {"path": self.DATA}}
         if node_name:
-            y.append("node_name: %s" % node_name)
-        y += [
-            "ingress:",
-            "  caddyfile: /etc/schild/Caddyfile",
-            "listen:",
-            '  dashboard: "0.0.0.0:%d"' % DASH_PORT,   # test network only; the driver calls the documented API here
-            "geo:",
-            "  db_path: /opt/geo.mmdb",               # TEST ONLY geo fixture of the documentation ranges
-            "storage:",
-            "  path: %s" % self.DATA,
-            # no call leaves the lab (docs/gateway/02-betrieb.md); the VMs have no route out anyway.
-            # start switches the crowdsec rules off
-            "bots:",
-            "  ranges_fetch: false",
-        ]
+            self.site["node_name"] = node_name
+        self.modules = {
+            "dashboard": {"listen": "0.0.0.0:%d" % DASH_PORT},   # test network only; the driver calls the documented API here
+            "geo": {"db_path": "/opt/geo.mmdb"},                 # TEST ONLY geo fixture of the documentation ranges
+            # no call leaves the lab (docs/gateway/02-betrieb.md); the VMs have no route out anyway
+            "waf": {"crowdsec": {"state": "off"}},
+            "bots": {"ranges_fetch": False},
+        }
         if cluster:
-            y += ["cluster:", "  enabled: true", '  listen: "%s:%d"' % (self.ip, MESH_PORT)]
             # cluster.enabled needs cluster.secret_file (ecd319e): written always, peers when given
-            y += ["  secret_file: /etc/schild/cluster.secret"]
+            c = {"enabled": True, "listen": "%s:%d" % (self.ip, MESH_PORT), "secret_file": "/etc/schild/cluster.secret"}
             if peers is not None:
-                y += ["  peers: [%s]" % ", ".join('"%s:%d"' % (p, MESH_PORT) for p in peers)]
+                c["peers"] = ["%s:%d" % (p, MESH_PORT) for p in peers]
                 if name_from_host:
-                    y += ["  name_from_host: true"]
+                    c["name_from_host"] = True
             if drain:
-                y += ["  drain:", "    delay_s: %d" % drain[0], "    grace_s: %d" % drain[1]]
-        if extra:
-            y.append(extra)
-        self.put(self.CFG, "\n".join(y) + "\n")
+                c["drain"] = {"delay_s": drain[0], "grace_s": drain[1]}
+            self.modules["cluster"] = c
+        self.modules.update(modules or {})
+        self.put(self.YAML, json.dumps(self.site, indent=2) + "\n")   # JSON is YAML too
+        self.configs = {}
         caddy = [
             "{",
             caddy_global or "\tauto_https off",
@@ -655,15 +654,24 @@ class Node(VM):
         self.nft_clear()
         self.delay_clear()
 
-    def start(self):
-        # the crowdsec rules are a setting of a module, which a schild.yaml cannot say
-        adapted = self.CFG + ".json"
-        run = "run --config %s" % adapted
-        # an earlier build (run.sh, OLD_REV) may still know `run -config` only
+    def config(self):
+        """The file schild and its commands read, for the build this node runs. Made once after write_files."""
+        if self.binary not in self.configs:
+            self.configs[self.binary] = self.make_config()
+        return self.configs[self.binary]
+
+    def make_config(self):
+        # an earlier build (run.sh, OLD_REV) may read every setting from schild.yaml, and know `run -config` only
         if self.binary != "schild" and "--adapter" not in self.run("%s run --help 2>&1" % self.binary)[1]:
-            run = "run -config %s" % self.CFG
-        else:
-            self.run("""%s adapt --config %s | sed 's/"waf":{}/"waf":{"crowdsec":{"state":"off"}}/' > %s""" % (self.binary, self.CFG, adapted))
+            self.put(self.OLD_YAML, old_schild_yaml(self.site, self.modules))
+            return self.OLD_YAML
+        adapted = self.sh("%s adapt --config %s 2>/tmp/adapt.err || { cat /tmp/adapt.err; exit 1; }" % (self.binary, self.YAML))
+        self.put(self.JSON, with_modules(adapted, self.modules))
+        return self.JSON
+
+    def start(self):
+        cfg = self.config()
+        run = "run -config %s" % cfg if cfg == self.OLD_YAML else "run --config %s --adapter schild" % cfg
         self.started_at = now()
         # The dashboard listens on every interface of the VM without TLS: the
         # driver in the client VM calls it over the host-only test network.
@@ -708,8 +716,8 @@ class Node(VM):
         return None
 
     def cli(self, args, timeout=60, stdin=None):
-        """`schild ARGS -config CFG` on the node; answers (exit code, output)."""
-        return self.run("%s %s -config %s" % (self.binary, args, self.CFG), timeout, stdin)
+        """`schild ARGS -config FILE` on the node; answers (exit code, output)."""
+        return self.run("%s %s -config %s" % (self.binary, args, self.config()), timeout, stdin)
 
     def setup_code(self):
         codes = re.findall(r'"setup_code":"([^"]+)"', self.logtext())
