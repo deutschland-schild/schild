@@ -105,8 +105,8 @@ def group_by_config(lab):
     os.chmod(lab.secret, 0o600)
     peers = ["127.0.0.1:%d" % (lab.port0 + i * 10 + 4) for i in (1, 2, 3)]
     lab.peersA = peers
-    own = 'allowlist:\n  - { ip: 203.0.113.250, label: "own of n3", level: no_block, expires: never }'
-    A = [Node(lab, "n%d" % i, i, {"secret_file": lab.secret, "peers": peers}, extra=own if i == 3 else "").start() for i in (1, 2, 3)]
+    own = {"allowlist": {"entries": [{"ip": "203.0.113.250", "label": "own of n3", "level": "no_block", "expires": "never"}]}}
+    A = [Node(lab, "n%d" % i, i, {"secret_file": lab.secret, "peers": peers}, modules=own if i == 3 else None).start() for i in (1, 2, 3)]
     ready = all_ready(A)
     # the first-run setup only after every node took its first sync (item 14 measures what happens before)
     synced = wait_for(lambda: all(status_of(n)[0].count(" ok ") == 2 for n in A), 20, 0.3)
@@ -322,13 +322,13 @@ def block_holds(lab, A, d1):
 
 @item("02d_own_allowlist")
 def own_allowlist(lab, A, d1):
-    """n3 alone has 203.0.113.250 on the allowlist of its schild.yaml; n1 blocks the address."""
+    """n3 alone has 203.0.113.250 on the allowlist of its config; n1 blocks the address."""
     addr = "203.0.113.250"
     st, js = d1.block(addr)
     time.sleep(3.0)
     sts = [get(n.proxy, "/", addr) for n in A]
-    check("02d", "the allowlist of a node's own schild.yaml beats a block received from the group", st == 200 and sts == [403, 403, 200],
-          "block on n1 %s; request from the address on n1, n2, n3: %s (n3 has it in schild.yaml)" % (st, sts))
+    check("02d", "the allowlist of a node's own config beats a block received from the group", st == 200 and sts == [403, 403, 200],
+          "block on n1 %s; request from the address on n1, n2, n3: %s (n3 has it in its config)" % (st, sts))
     if st == 200:
         d1.unblock(js["incident"])
     return {"block": st, "statuses": sts}
