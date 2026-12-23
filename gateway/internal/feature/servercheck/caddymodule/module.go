@@ -6,7 +6,7 @@ import (
 	"context"
 
 	"github.com/caddyserver/caddy/v2"
-
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
@@ -14,6 +14,7 @@ import (
 
 func init() {
 	caddy.RegisterModule(new(ServerCheckServiceFactory))
+	command_line.Register(impl.CheckCommand)
 }
 
 // serverCheckStates outlive a reload, so it gives no sender of the agent listener new limits.
