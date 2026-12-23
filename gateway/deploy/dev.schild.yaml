@@ -14,5 +14,3 @@ storage:
   path: /tmp/schild-dev/data
 rules:
   local: { dir: /tmp/schild-dev/rules.d }   # make gateway-run copies deploy/rules.d here
-allowlist:
-  - { ip: 192.0.2.10, label: "Dev admin", level: no_block, expires: never }

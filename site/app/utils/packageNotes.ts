@@ -42,6 +42,7 @@ export const packageNotes: Record<string, string> = {
   'feature/agentapi/impl': 'Serves the local API for automation, monitoring and rule management.',
   'feature/allowlist': 'Says what the allowlist is. It has no contract.',
   'feature/allowlist/caddymodule': 'Registers the allowlist as a Caddy module.',
+  'feature/allowlist/config': 'Holds the own addresses the operator writes into the config, with their checks.',
   'feature/allowlist/impl': 'Checks whether a visitor address matches an allowlist entry.',
   'feature/behaviour': 'Contract for the blocks, scenarios, rate limits and waves as other features see and change them.',
   'feature/behaviour/caddymodule': 'Registers the behaviour rules, the rate limits and the blocks as a Caddy module.',

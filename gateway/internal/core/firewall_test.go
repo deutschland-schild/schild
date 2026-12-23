@@ -16,6 +16,7 @@ import (
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist_config "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -43,7 +44,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	gw := &Gateway{
 		Gate: gate.New(gate.Settings{Resolver: res}),
 	}
-	gw.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewAllowlistService(modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
+	gw.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
 	api := agentapi.NewAgentAPIService(agent_config.AgentAPIConfig{}, gw.core(), new(agentapi.AgentAPIState))
 
 	addBlock := func(ip string, dur time.Duration, inc string) {

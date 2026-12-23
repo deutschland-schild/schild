@@ -172,7 +172,7 @@ func (s *AllowlistService) dashboardStoreEntry(w http.ResponseWriter, r *http.Re
 func (s *AllowlistService) dashboardDelete(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	id := r.PathValue("id")
 	if strings.HasPrefix(id, "cfg-") {
-		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Dieser Eintrag steht in schild.yaml. Ändere ihn dort.", nil)
+		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Dieser Eintrag steht in der Konfiguration. Ändere ihn dort.", nil)
 		return
 	}
 	err := s.core.Audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {

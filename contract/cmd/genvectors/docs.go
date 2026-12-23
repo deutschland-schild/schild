@@ -135,14 +135,7 @@ func genSiteConfig(g *gen) {
 	m = siteConfig()
 	m["profile"] = "test"
 	add(true, "", "test-profile", "Test profile: test lab only, observe mode only.", m)
-	m = siteConfig()
-	m["allowlist"] = []any{
-		map[string]any{"ip": "203.0.113.42", "label": "Office", "level": "no_block", "expires": "never"},
-		map[string]any{"cidr": "198.51.100.0/24", "label": "Agency", "level": "no_block", "expires": "2026-11-30T00:00:00Z"},
-		map[string]any{"host": "home.example.net", "label": "Home office", "level": "bypass_waf", "expires": "2026-11-02T00:00:00Z"},
-		map[string]any{"ip": "2001:db8::1", "label": "Admin IPv6", "level": "no_block", "expires": "never"},
-	}
-	add(true, "", "allowlist", "Own IPs, ranges and DynDNS names.", m)
+	g.retire(c, true) // allowlist: settings of the module schild.allowlist (RFC-0153)
 	m = siteConfig()
 	m["mode"] = "autoblock"
 	add(true, "", "raised-floor", "Mode autoblock. D72: the floor of independent operators is gone with the network.", m)
@@ -170,9 +163,7 @@ func genSiteConfig(g *gen) {
 			m["labs"] = []any{labEntry("lab-a", "http://lab-a.schild.test:7080")}
 		}, "D72: labs is an unknown key."},
 		{"sample-rate", contract.CodeSchema, func(m map[string]any) { m["signals"] = map[string]any{"sample_rate": 0.001} }, "D72: signals is an unknown key."},
-		{"allowlist-ip-and-cidr", contract.CodeSchema, func(m map[string]any) {
-			m["allowlist"] = []any{map[string]any{"ip": "203.0.113.42", "cidr": "203.0.113.0/24", "label": "x", "level": "no_block", "expires": "never"}}
-		}, "Exactly one of ip, cidr, host."},
+		{name: "allowlist-ip-and-cidr"}, // retired: as allowlist
 		{"duplicate-lab", contract.CodeSchema, func(m map[string]any) {
 			m["labs"] = []any{labEntry("lab-a", "https://lab-a.schild.test:7443"), labEntry("lab-a", "https://lab-a-2.schild.test:7443")}
 		}, "D72: labs is an unknown key."},

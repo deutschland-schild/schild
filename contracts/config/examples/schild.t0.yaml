@@ -20,5 +20,3 @@ waf:
 retention:
   raw_ip_days: 7
   events_days: 14
-allowlist:
-  - { ip: 192.0.2.10, label: "Testlab admin", level: no_block, expires: never }

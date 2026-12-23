@@ -168,7 +168,7 @@ const columns: ColumnDef<AllowlistEntry, unknown>[] = [
     meta: { label: 'Angelegt', hideOnMobile: true },
     cell: ({ row }) => h('div', { class: 'text-muted-foreground' }, [
       h('span', {}, [
-        row.original.source === 'config' ? 'schild.yaml' : row.original.source === 'cli' ? 'Kommandozeile' : 'Dashboard',
+        row.original.source === 'config' ? 'Konfiguration' : row.original.source === 'cli' ? 'Kommandozeile' : 'Dashboard',
         ', ',
         h(RelativeTime, { value: row.original.created_at }),
       ]),
@@ -183,7 +183,7 @@ const columns: ColumnDef<AllowlistEntry, unknown>[] = [
     enableHiding: false,
     meta: { class: 'w-12 text-right' },
     cell: ({ row }) => row.original.source === 'config'
-      ? h('span', { class: 'text-xs text-muted-foreground', title: 'Steht in schild.yaml. Dort ändern.' }, 'yaml')
+      ? h('span', { class: 'text-xs text-muted-foreground', title: 'Steht in der Konfiguration. Dort ändern.' }, 'Config')
       : h(Button, { 'variant': 'ghost', 'size': 'icon-sm', 'aria-label': `${target(row.original)} entfernen`, 'data-testid': 'allow-delete', 'onClick': () => remove(row.original) }, () => h(Trash2, { 'aria-hidden': 'true' })),
   },
 ]

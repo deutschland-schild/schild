@@ -11,7 +11,6 @@ import (
 // website-scope.md section 2: the keys of schild.yaml a website may hold.
 // Everything below one of them has scope website too.
 var websiteKeys = []string{
-	"allowlist",
 	"behaviour.preset_limit_modes",
 	"behaviour.preset_limits",
 	"behaviour.presets",
@@ -74,7 +73,6 @@ func TestAKeyWithoutAScopeIsFound(t *testing.T) {
 
 func TestTheKindsOfWebsiteKeys(t *testing.T) {
 	for path, want := range map[string]string{
-		"allowlist":                                 KindItems,
 		"behaviour.rate_limits":                     KindItems,
 		"rules.crs.disabled_rules":                  KindUnion,
 		"behaviour.presets":                         KindValue,

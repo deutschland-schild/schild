@@ -15,7 +15,7 @@ import (
 )
 
 // TestCoreWithoutTheAllowlist: a gateway without the module knows no own
-// address. The entry of schild.yaml has no effect, and "Freigeben" with
+// address. The entry of the harness has no effect, and "Freigeben" with
 // allow_ip releases the client without an entry.
 func TestCoreWithoutTheAllowlist(t *testing.T) {
 	core.Parallel(t)

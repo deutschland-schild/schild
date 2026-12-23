@@ -43,9 +43,10 @@ func TestReloadOfSettings(t *testing.T) {
 	path, text := siteFile(t, h)
 	store, gate, counters := h.Gateway.Store, h.Gateway.Gate, h.Gateway.Engine().EngineState
 
-	next := strings.Replace(text, "ip: 192.0.2.10,", "ip: 192.0.2.77,", 1) +
-		"behaviour: {rate_limits: [{id: shop-search, route: /suche, limit: 5, per: 1m, mode: observe}]}\nwaiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
-	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(next), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
+	next := text + "behaviour: {rate_limits: [{id: shop-search, route: /suche, limit: 5, per: 1m, mode: observe}]}\nwaiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
+	settings := h.AllModuleSettings()
+	settings["allowlist"] = strings.Replace(settings["allowlist"], "192.0.2.10", "192.0.2.77", 1)
+	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(next), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), settings))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestReloadOfSettings(t *testing.T) {
 	}
 	c := h.Gateway.Config()
 	if onAllowlist(t, h, "192.0.2.10") || !onAllowlist(t, h, "192.0.2.77") {
-		t.Error("the allowlist of the new file is not in force")
+		t.Error("the allowlist of the new config is not in force")
 	}
 	if len(c.Behaviour.RateLimits) != 1 || c.WaitingPage.On() || c.Retention.MaxSizeMB != 300 {
 		t.Errorf("settings after the reload: %+v %+v %+v", c.Behaviour.RateLimits, c.WaitingPage, c.Retention)

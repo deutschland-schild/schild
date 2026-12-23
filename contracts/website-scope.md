@@ -17,7 +17,7 @@ A website is what [`contract/websites`](../contract/websites/) derives at every 
 
 Every property of `config-schild` carries `x-scope`: `gateway` or `website`. A property without one takes the scope of the nearest property above it that has one. A test of the contract fails when a property has no scope (`contract/websites`, `Settings`).
 
-A key of scope `website` has one of three kinds. **Value:** one value, and section 3 says which holds; a list such as `behaviour.presets` is one value, so a website has its own list or the list of the gateway. **Union:** the three `disabled_rules`; the list of a website adds to the list of the gateway, because a rule the gateway leaves out is in no WAF instance. **Items:** `allowlist` and `behaviour.rate_limits`; every item names its website itself, and they are not below `websites.<website id>`.
+A key of scope `website` has one of three kinds. **Value:** one value, and section 3 says which holds; a list such as `behaviour.presets` is one value, so a website has its own list or the list of the gateway. **Union:** the three `disabled_rules`; the list of a website adds to the list of the gateway, because a rule the gateway leaves out is in no WAF instance. **Items:** `behaviour.rate_limits`; every item names its website itself, and they are not below `websites.<website id>`. Own IPs are such items too. They are no key of `schild.yaml`: those of the config lie with the module `allowlist` of Caddy's JSON (RFC-0153).
 
 | Scope `website` | Key |
 | --- | --- |
@@ -28,7 +28,7 @@ A key of scope `website` has one of three kinds. **Value:** one value, and secti
 | Scenarios | `behaviour.scenarios.*` (mode and thresholds of the five scenarios) |
 | Presets | `behaviour.presets`, `behaviour.preset_limits`, `behaviour.preset_limit_modes` |
 | Rate limits | an item of `behaviour.rate_limits` with `site` (section 10) |
-| Own IPs | an item of `allowlist` with `website` (section 5) |
+| Own IPs | an entry of the allowlist with `website` (section 5), no key of `schild.yaml` |
 | Block page | `block_page.contact_url` (new) |
 
 Everything else has scope `gateway`. That includes: listeners, TLS, `ingress.*`, `upstream.*`, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `retention.*`, `audit.*`, `geo.*`, `host_check.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
@@ -144,7 +144,7 @@ Every change of this contract writes an entry ([audit.md](audit.md)) with `websi
 
 Nothing of this is in a published contract before the build serves it (as for the audit log, D108).
 
-- `config-schild`: the further keys of `websites`, `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `allowlist[].website`; the meaning of `rate_limits[].site`.
+- `config-schild`: the further keys of `websites`, `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `website` of an entry of the allowlist; the meaning of `rate_limits[].site`.
 - `events`: scope and website of a block; scope of `allowlisted`.
 - `cluster-record`: version 2 of `incident_blocks`, `allowlist`, `ip_exceptions`, `rule_decisions`; the thing `website_settings_v1`.
 - Client dashboard API and agent API: `website` on own IPs, releases, blocks and incidents; reading and setting a website value with `inherited` and `locked`; the list of what is out of force (section 9).

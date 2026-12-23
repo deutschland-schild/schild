@@ -408,7 +408,8 @@ func (h *Harness) setModuleSettings(o Options, geoDatabase string) {
 	h.ModuleSettings = map[string]string{}
 	maps.Copy(h.ModuleSettings, o.ModuleSettings)
 	h.ownSettings = map[string]string{
-		"geo": fmt.Sprintf(`{"db_path": %q}`, geoDatabase),
+		"geo":       fmt.Sprintf(`{"db_path": %q}`, geoDatabase),
+		"allowlist": `{"entries": [{"ip": "192.0.2.10", "label": "Testlab admin", "level": "no_block", "expires": "never"}]}`,
 	}
 	if h.AgentAddr != "" {
 		h.ownSettings["agentapi"] = fmt.Sprintf(`{"listen": %q}`, h.AgentAddr)
@@ -536,7 +537,7 @@ func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 	} else {
 		fmt.Fprintf(&b, "listen:\n  proxy: %q\n  dashboard: %q\n  metrics: %q\nupstream:\n  url: %q\n", h.ProxyAddr, dashAddr, metricsAddr, h.Backend.URL)
 	}
-	fmt.Fprintf(&b, "waf:\n  eval_timeout_ms: 5000\nstorage:\n  path: %s\nallowlist:\n  - { ip: 192.0.2.10, label: \"Testlab admin\", level: no_block, expires: never }\n%s",
+	fmt.Fprintf(&b, "waf:\n  eval_timeout_ms: 5000\nstorage:\n  path: %s\n%s",
 		filepath.Join(h.Dir, "data"), o.Extra)
 	return b.String()
 }

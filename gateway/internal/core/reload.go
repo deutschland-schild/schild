@@ -27,7 +27,6 @@ import (
 // listen.proxy and upstream are the config of Caddy, which the reload
 // replaces. mode means nothing any more (ADR-0004).
 var liveKeys = []string{
-	"allowlist",
 	"audit.keep_days",
 	"behaviour",
 	"dashboard",

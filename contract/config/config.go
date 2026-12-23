@@ -48,7 +48,6 @@ type Site struct {
 	Storage     Storage     `json:"storage"`
 	Retention   Retention   `json:"retention"`
 	Dashboard   Dashboard   `json:"dashboard"`
-	Allowlist   []Allow     `json:"allowlist"`
 	HostCheck   *HostCheck  `json:"host_check,omitempty"` // v0.3 (MVP-11)
 	Behaviour   Behaviour   `json:"behaviour"`            // v0.4 (MVP-17)
 	WaitingPage WaitingPage `json:"waiting_page"`         // v0.5 (D37, MVP-23 step 1)
@@ -364,15 +363,6 @@ type AgentKey struct {
 	PublicKey string `json:"public_key"`
 	Hostname  string `json:"hostname,omitempty"`
 	Revoked   bool   `json:"revoked,omitempty"`
-}
-
-type Allow struct {
-	IP      string `json:"ip,omitempty"`
-	CIDR    string `json:"cidr,omitempty"`
-	Host    string `json:"host,omitempty"`
-	Label   string `json:"label"`
-	Level   string `json:"level"`
-	Expires string `json:"expires"`
 }
 
 func boolp(b bool) *bool      { return &b }
