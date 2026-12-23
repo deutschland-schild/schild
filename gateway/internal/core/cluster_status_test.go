@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	clusterconfig "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
@@ -137,11 +137,6 @@ func TestGroupStatusShowsHowEveryGatewayIsDoing(t *testing.T) {
 // node_name stays, also when a deployment gives every node its own.
 func TestMemberNameOfANode(t *testing.T) {
 	core.Parallel(t)
-	site := func(name string, fromHost bool) *config.Site {
-		s := &config.Site{NodeName: "schild-1"}
-		s.Cluster.Name, s.Cluster.NameFromHost = name, fromHost
-		return s
-	}
 	for _, c := range []struct {
 		name     string
 		fromHost bool
@@ -154,7 +149,8 @@ func TestMemberNameOfANode(t *testing.T) {
 		{"", false, "web-3", "schild-1"},
 		{"gw-a", false, "web-3", "gw-a"},
 	} {
-		if got := site(c.name, c.fromHost).MemberName(c.host); got != c.want {
+		settings := clusterconfig.ClusterConfig{Name: c.name, NameFromHost: c.fromHost}
+		if got := settings.MemberName("schild-1", c.host); got != c.want {
 			t.Errorf("MemberName(name %q, from host %v, host %q) = %q, want %q", c.name, c.fromHost, c.host, got, c.want)
 		}
 	}

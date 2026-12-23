@@ -44,6 +44,7 @@ type ingressSite struct {
 	dir, addr, port string
 	backend         string
 	caddyfile, yaml string
+	modules         map[string]string // the settings of modules, by their name
 	app             *core.Gateway
 }
 
@@ -101,7 +102,7 @@ func (s *ingressSite) adapt() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return adaptSite(s.t, s.yaml, body)
+	return adaptWithSettings(s.t, s.yaml, body, s.modules)
 }
 
 // reload is `schild reload`.

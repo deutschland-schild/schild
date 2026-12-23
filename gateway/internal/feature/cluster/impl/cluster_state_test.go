@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
@@ -26,14 +26,13 @@ func TestDestructLeavesARunningNode(t *testing.T) {
 	if err := os.WriteFile(secretFile, []byte(secret), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := &config.Site{}
-	cfg.Cluster.Enabled, cfg.Cluster.Name, cfg.Cluster.Listen, cfg.Cluster.SecretFile = true, "web-1", "127.0.0.1:0", secretFile
+	settings := config.ClusterConfig{Enabled: true, Name: "web-1", Listen: "127.0.0.1:0", SecretFile: secretFile}
 	for _, running := range []bool{false, true} {
-		core := modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Config: func() *config.Site { return cfg }}
-		if _, err := Join(cfg, core.DataDir, core.Log); err != nil {
+		core := modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		if _, err := Join(&settings, "schild", core.DataDir, core.Log); err != nil {
 			t.Fatal(err)
 		}
-		s := NewClusterState(core)
+		s := NewClusterState(core, settings)
 		if err := s.Open(group.Gateway{}); err != nil {
 			t.Fatal(err)
 		}

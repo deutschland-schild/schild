@@ -6,22 +6,23 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // Join takes a node set up by configuration into its group (cluster.secret_file).
-func Join(cfg *config.Site, dataDir string, log *slog.Logger) (who group.Identity, err error) {
+func Join(settings *config.ClusterConfig, nodeName, dataDir string, log *slog.Logger) (who group.Identity, err error) {
 	dir := mesh.Dir(dataDir)
-	if cfg.Cluster.SecretFile != "" {
+	host, _ := os.Hostname()
+	who.Name = settings.MemberName(nodeName, host)
+	if settings.SecretFile != "" {
 		// The same files were deployed to every node.
-		secret, err := mesh.ReadSecret(cfg.Cluster.SecretFile)
+		secret, err := mesh.ReadSecret(settings.SecretFile)
 		if err != nil {
 			return who, fmt.Errorf("cluster: the node is not set up (%w); deploy the group secret to cluster.secret_file (schild cluster secret makes one), or set cluster.enabled false", err)
 		}
-		host, _ := os.Hostname()
-		_, moved, err := mesh.Configure(dir, cfg.MemberName(host), cfg.Cluster.Address(), secret, nil)
+		_, moved, err := mesh.Configure(dir, who.Name, settings.Address(), secret, nil)
 		if moved != nil {
 			log.Warn("cluster: cluster.secret_file names another group than this node was in: it moved there and took along what it held. The other nodes follow when they start with the same file",
 				"from", moved.From, "to", moved.To, "records", moved.Carried, "left", moved.Skipped, "old_directory", moved.Aside)

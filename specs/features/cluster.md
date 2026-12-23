@@ -27,7 +27,10 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `cluster.{enabled,listen,advertise,secret_file,peers,drain.{delay_s,grace_s}}`, `listen.health`.
+- **Config (Caddy's JSON, `apps.schild.modules.cluster`):** `{enabled,name,name_from_host,listen,advertise,allow_public_listen,secret_file,peers,drain.{delay_s,grace_s}}`. `schild.yaml` has no such section. Errors, this document and `contracts/cluster.md` name a key as `cluster.<key>`.
+  - The settings also change the rest of Caddy's config: the certificate storage, the session ticket keys, the grace period and the check of `proxy_protocol`. So the edited JSON is loaded with `--adapter schild`, which takes `schild.yaml` and the module settings from it and makes the rest anew. With a Caddyfile, a JSON loaded without the adapter is refused.
+  - A reload that changes one of them, or leaves them out, is refused and names the keys: a node joins its group once, at the start.
+- **Config (`schild.yaml`):** `listen.health`.
 - **CLI:** `schild cluster secret`, `schild cluster status`, `schild cluster remove NODE`, `schild cluster drain`.
 - **Contracts:** [`contracts/cluster.md`](../../contracts/cluster.md), [`contracts/cluster-record.schema.json`](../../contracts/cluster-record.schema.json), `contract/cluster/`.
 
@@ -46,7 +49,7 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/cluster/` (the module `schild.cluster`: its contract, also how a module says what it shares, `caddymodule/` with the certificate storage `caddy.storage.schild_cluster`, `impl/` with what the group shares, `impl/mesh/` with the node), `gateway/internal/core/{group,shared}.go` (what the core does for the group and shares itself), `gateway/internal/feature/behaviour/impl/{group_blocks,counts}.go` and `impl/group_blocks/` (blocks and counts of the group), `gateway/internal/core/jobs/`, `gateway/internal/feature/servercheck/impl/group_reports.go`
+- **Implementation:** `gateway/internal/feature/cluster/` (the module `schild.cluster`: its contract, also how a module says what it shares, `config/` with its settings, `caddymodule/` with the certificate storage `caddy.storage.schild_cluster`, `impl/` with what the group shares, `impl/mesh/` with the node), `gateway/internal/core/{group,shared}.go` (what the core does for the group and shares itself), `gateway/internal/feature/behaviour/impl/{group_blocks,counts}.go` and `impl/group_blocks/` (blocks and counts of the group), `gateway/internal/core/jobs/`, `gateway/internal/feature/servercheck/impl/group_reports.go`
 - **Contracts:** `contract/cluster/`, `contracts/vectors/cluster-record/`
 - **Tests:** `gateway/internal/feature/cluster/**/*_test.go`, `gateway/internal/core/cluster*_test.go` (whole gateways in one group), `gateway/caddyplugin/cluster_reload_test.go`, `tests/testlab/measure/cluster-cloud/`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

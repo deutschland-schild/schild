@@ -14,9 +14,10 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/contract/config"
+	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -93,7 +94,8 @@ type groupVersions struct {
 }
 
 // groupConfigVersion is the config version a node tells its group: SHA-256
-// over schild.yaml as loaded, without the keys and node-local sections that
+// over schild.yaml as loaded, with the settings of the group as its section
+// cluster (withClusterSettings), without the keys and node-local sections that
 // differ from node to node by design (node_name, dashboard, host_check,
 // listen.dashboard, listen.metrics, listen.health, cluster.name, cluster.name_from_host, cluster.listen,
 // cluster.advertise, cluster.allow_public_listen, storage.path) and with
@@ -105,7 +107,7 @@ type groupVersions struct {
 func groupConfigVersion(raw []byte, localRules string) string {
 	h := sha256.New()
 	var doc map[string]any
-	if j, err := config.YAMLToJSON(raw); err == nil && json.Unmarshal(j, &doc) == nil {
+	if j, err := contractconfig.YAMLToJSON(raw); err == nil && json.Unmarshal(j, &doc) == nil {
 		for _, key := range []string{"node_name", "dashboard", "host_check"} {
 			delete(doc, key)
 		}
@@ -520,8 +522,28 @@ func (s *ClusterState) Reasons() []string {
 
 // SetConfig keeps the version of the configuration for the others.
 func (s *ClusterState) SetConfig(schildYAML []byte, localRules string) {
-	version := groupConfigVersion(schildYAML, localRules)
+	version := groupConfigVersion(withClusterSettings(schildYAML, s.settings), localRules)
 	s.groupConfig.Store(&version)
+}
+
+// withClusterSettings is schild.yaml with the settings of the group as its section
+// cluster, so gateways that name other peers show as different. A file that does not
+// parse stays as it is.
+func withClusterSettings(schildYAML []byte, settings config.ClusterConfig) []byte {
+	j, err := contractconfig.YAMLToJSON(schildYAML)
+	if err != nil {
+		return schildYAML
+	}
+	var doc map[string]any
+	if json.Unmarshal(j, &doc) != nil || doc == nil {
+		return schildYAML
+	}
+	doc["cluster"] = settings
+	with, err := json.Marshal(doc)
+	if err != nil {
+		return schildYAML
+	}
+	return with
 }
 
 // stamp writes a time as the dashboard API does; stampPtr is nil for the zero time.

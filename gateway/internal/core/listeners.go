@@ -16,7 +16,7 @@ import (
 
 // PrepareIngress adapts and checks the Caddyfile of schild.yaml (ADR-0014).
 func (gw *Gateway) PrepareIngress() (*caddymodule.Ingress, error) {
-	return operator_caddyfile.Check(gw.Config(), gw.dataDir)
+	return operator_caddyfile.Check(gw.Config(), gw.dataDir, gw.membership)
 }
 
 func listen(name, addr string) (net.Listener, error) {

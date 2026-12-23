@@ -7,7 +7,6 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
@@ -27,7 +26,7 @@ func TestClusterStatusNamesAClockThatIsOff(t *testing.T) {
 		member("n-5", "web-5", 90*time.Second, now.Add(-10*time.Minute)),
 	}}
 	var out bytes.Buffer
-	printClusterStatus(&out, st, &config.Site{}, now)
+	printClusterStatus(&out, st, false, now)
 	text := out.String()
 	for _, want := range []string{"Clock: web-2 is 1m30s ahead of this node", "Clock: web-3 is 30s behind this node"} {
 		if !strings.Contains(text, want) {

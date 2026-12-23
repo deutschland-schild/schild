@@ -63,7 +63,7 @@ func TestFreshNodeThatReachesNoMemberStaysOutOfTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The named peer is an address nothing listens on.
-	h := apptest.New(t, apptest.Options{Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q]}\n", apptest.FreeAddr(t), secretFile, apptest.FreeAddr(t))})
+	h := apptest.New(t, apptest.Options{ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q]}`, apptest.FreeAddr(t), secretFile, apptest.FreeAddr(t)))})
 	if nodeOf(h) == nil {
 		t.Fatal("no cluster node")
 	}
@@ -95,7 +95,7 @@ func TestNodeNotInStepListensAndAnswers503(t *testing.T) {
 	}
 	start := time.Now()
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: groupCaddyfile,
-		Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q]}\n", apptest.FreeAddr(t), secretFile, apptest.FreeAddr(t))})
+		ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q]}`, apptest.FreeAddr(t), secretFile, apptest.FreeAddr(t)))})
 	if d := time.Since(start); d > 8*time.Second {
 		t.Fatalf("the web listener of a node that is not in step came up after %s", d)
 	}
@@ -139,7 +139,7 @@ func TestNodeThatRestartsAloneListensDuringTheWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	h := apptest.New(t, apptest.Options{Dir: b.dir, Listeners: true, Caddyfile: groupCaddyfile, Extra: b.clusterYAML()})
+	h := apptest.New(t, apptest.Options{Dir: b.dir, Listeners: true, Caddyfile: groupCaddyfile, ModuleSettings: b.moduleSettings()})
 	listening := time.Since(start)
 	ready := func() int {
 		req, _ := http.NewRequest("GET", "http://"+h.IngressAddr+"/.schild/readyz", nil)

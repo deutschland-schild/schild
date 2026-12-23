@@ -108,7 +108,7 @@ func TestIdleCostOfAGroup(t *testing.T) {
 	peers := `"` + strings.Join(addrs, `", "`) + `"`
 	nodes := make([]*apptest.Harness, n)
 	for i := range nodes {
-		nodes[i] = apptest.New(t, apptest.Options{Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%s]}\n", addrs[i], secretFile, peers)})
+		nodes[i] = apptest.New(t, apptest.Options{ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%s]}`, addrs[i], secretFile, peers))})
 	}
 	nodes[0].WaitFor("every node reaches every other", func() bool {
 		for _, h := range nodes {

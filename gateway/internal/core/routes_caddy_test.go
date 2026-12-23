@@ -85,8 +85,8 @@ func TestRouteCallWithoutARecordRunsNothing(t *testing.T) {
 	a, b := nodes[0], nodes[1]
 	loads := core.FakeRouteLoads(filepath.Join(a.dir, "data"))
 	loads.RealLoads()
-	noDrain := strings.Replace(a.clusterYAML(), "}\n", ", drain: {delay_s: 0, grace_s: 1}}\n", 1)
-	a.h = apptest.New(t, apptest.Options{Dir: a.dir, Listeners: true, Caddyfile: groupCaddyfile, Extra: noDrain})
+	noDrain := strings.TrimSuffix(a.clusterJSON(), "}") + `, "drain": {"delay_s": 0, "grace_s": 1}}`
+	a.h = apptest.New(t, apptest.Options{Dir: a.dir, Listeners: true, Caddyfile: groupCaddyfile, ModuleSettings: inGroup(noDrain)})
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.startIngress(t)
 	inService(t, nodes...)

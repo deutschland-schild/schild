@@ -268,8 +268,8 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 		wg.Add(1)
 		go func(g *groupNode) {
 			defer wg.Done()
-			g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, name: %q, listen: %q, secret_file: %q, peers: [%q, %q, %q]}\n",
-				g.name, g.addr, secretFile, nodes[0].addr, nodes[1].addr, nodes[2].addr)})
+			g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "name": %q, "listen": %q, "secret_file": %q, "peers": [%q, %q, %q]}`,
+				g.name, g.addr, secretFile, nodes[0].addr, nodes[1].addr, nodes[2].addr))})
 		}(g)
 	}
 	wg.Wait()

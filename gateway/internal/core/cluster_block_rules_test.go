@@ -309,7 +309,7 @@ func TestAgentLiftsABlockTheNodeDoesNotRun(t *testing.T) {
 	core.Parallel(t)
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	b.moduleSettings = manyAgentCalls
+	b.moreSettings = manyAgentCalls
 	a.start(t)
 	b.start(t)
 	inService(t, a, b)
@@ -356,7 +356,7 @@ func TestAgentBlockDrawsNoKnownIncidentNumber(t *testing.T) {
 	core.Parallel(t)
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	b.moduleSettings = manyAgentCalls
+	b.moreSettings = manyAgentCalls
 	a.start(t)
 	b.start(t)
 	inService(t, a, b)
@@ -427,7 +427,7 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 	core.Parallel(t)
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	b.moduleSettings = manyAgentCalls
+	b.moreSettings = manyAgentCalls
 	a.start(t)
 	b.start(t)
 	ctx := context.Background()
@@ -755,7 +755,7 @@ func TestAgentLiftsOnlyAnIncidentThatHasABlock(t *testing.T) {
 	core.Parallel(t)
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	b.moduleSettings = manyAgentCalls
+	b.moreSettings = manyAgentCalls
 	a.start(t)
 	b.start(t)
 	inService(t, a, b)

@@ -8,25 +8,40 @@ import (
 	"context"
 	"log/slog"
 	"net/netip"
+	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
-// Joiner is the module before anything is built. The gateway asks it with
-// cluster.enabled only.
+// Joiner is the module before anything is built, with the settings of its config.
 type Joiner interface {
-	// Join takes this gateway into its group when schild.yaml names a secret of one
-	// (cluster.secret_file), and says who it is there. The audit log and every hash
-	// need that first. An error refuses the start: with cluster.enabled a gateway
-	// never runs alone.
-	Join(cfg *config.Site, dataDir string, log *slog.Logger) (Identity, error)
+	// Membership is nil without cluster.enabled: this gateway runs alone.
+	Membership() *Membership
+	// StartOnlyChanges are the settings that differ from those of running, by their key
+	// (cluster.name). A node joins its group once, so a reload cannot change one.
+	StartOnlyChanges(running Joiner) []string
+	// Join takes this gateway into the group of cluster.secret_file, and says who it is
+	// there. The audit log and every hash need that first. nodeName is its name when the
+	// settings of the group give it none. An error refuses the start: with
+	// cluster.enabled a gateway never runs alone.
+	Join(nodeName, dataDir string, log *slog.Logger) (Identity, error)
 }
 
-// Identity is empty for a gateway that belongs to no group yet. Open refuses it.
+// Membership is what a group changes for a gateway before it joined: in the config of
+// Caddy, which is made first, and in how it stops.
+type Membership struct {
+	Listen string // the address of the mesh
+	// DrainDelay is how long a gateway serves on after it left traffic, DrainGrace how
+	// long running requests may take after that.
+	DrainDelay, DrainGrace time.Duration
+}
+
+// Identity is empty but for the name for a gateway that belongs to no group yet. Open
+// refuses it.
 type Identity struct {
+	Name   string // of this gateway in its group
 	NodeID string
 	// HashKey keys the hashes the gateways compare with each other.
 	HashKey *[16]byte
@@ -73,7 +88,8 @@ type Group interface {
 	Erased(ctx context.Context, client netip.Addr, keepIncidents bool) *ErasureNodes
 
 	// SetConfig is told schild.yaml and the rules of rules.d as they were loaded.
-	// The group compares a hash of them, and nothing of them leaves this gateway.
+	// The group compares a hash of them and of its own settings, and nothing of them
+	// leaves this gateway.
 	SetConfig(schildYAML []byte, localRules string)
 
 	// Close closes the store of the group. The behaviour, the audit log and the

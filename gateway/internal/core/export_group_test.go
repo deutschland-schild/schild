@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"time"
 
+	clusterconfig "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
@@ -19,7 +20,7 @@ func (gw *Gateway) State() *clusterimpl.ClusterState {
 
 // StateAlone knows what a group would share of this gateway. It has no node.
 func (gw *Gateway) StateAlone() *clusterimpl.ClusterState {
-	return clusterimpl.NewClusterState(gw.core()).ServeAlone(gw.forGroup())
+	return clusterimpl.NewClusterState(gw.core(), clusterconfig.ClusterConfig{}).ServeAlone(gw.forGroup())
 }
 
 // AgeHumanCheckKeys sets when the keys of the browser check were rotated

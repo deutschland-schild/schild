@@ -57,7 +57,7 @@ func genWebsiteScope(g *gen) {
 	ok("scope-behaviour", "The section behaviour.", scope("behaviour"))
 	ok("scope-body-limit", "Limits of the WAF.", scope("waf.request_body_limit_bytes"))
 	ok("scope-retention", "Retention.", scope("retention.raw_ip_days"))
-	ok("scope-cluster", "The group.", scope("cluster.peers"))
+	g.retire(c, true) // scope-cluster (its settings lie in the JSON of Caddy, RFC-0153)
 	ok("scope-node-name", "A key at the top.", scope("node_name"))
 	ok("scope-waiting-page", "The waiting page.", scope("waiting_page.enabled"))
 	bad("scope-unknown", "A key schild.yaml does not have.", scope("rules.crs.mode"))

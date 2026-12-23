@@ -12,8 +12,7 @@ import (
 func TestEventSourceNamesTheMember(t *testing.T) {
 	Parallel(t)
 	cfg := &config.Site{NodeName: "schild"}
-	cfg.Cluster.Name = "web-3"
-	gw := &Gateway{}
+	gw := &Gateway{groupName: "web-3"}
 	if got := gw.eventNode(cfg); got != "schild" {
 		t.Errorf("a single gateway: %q", got)
 	}
@@ -21,7 +20,7 @@ func TestEventSourceNamesTheMember(t *testing.T) {
 	if got := gw.eventNode(cfg); got != "web-3.0123456789ab" {
 		t.Errorf("a node named web-3: %q", got)
 	}
-	cfg.Cluster.Name = strings.Repeat("x", 60)
+	gw.groupName = strings.Repeat("x", 60)
 	if got := gw.eventNode(cfg); len(got) != 48+1+12 {
 		t.Errorf("a long name is not cut: %q", got)
 	}

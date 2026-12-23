@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
@@ -27,12 +27,13 @@ func clusterConfig(t *testing.T, name, listen, secretFile string) (cfgPath, data
 	t.Helper()
 	dir := t.TempDir()
 	dataDir = filepath.Join(dir, "data")
-	cfgPath = filepath.Join(dir, "schild.yaml")
-	yaml := fmt.Sprintf("config_version: 0\nnode_name: %s\nupstream: {url: \"http://127.0.0.1:8081\"}\nstorage: {path: %q}\n", name, dataDir)
+	cfgPath = filepath.Join(dir, "caddy.json")
+	settings := "{}"
 	if listen != "" {
-		yaml += fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", listen, secretFile)
+		settings = fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, listen, secretFile)
 	}
-	if err := os.WriteFile(cfgPath, []byte(yaml), 0o600); err != nil {
+	caddyJSON := fmt.Sprintf(`{"apps": {"schild": {"site": {"config_version": 0, "node_name": %q, "upstream": {"url": "http://127.0.0.1:8081"}, "storage": {"path": %q}}, "modules": {"cluster": %s}}}}`, name, dataDir, settings)
+	if err := os.WriteFile(cfgPath, []byte(caddyJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return cfgPath, dataDir
@@ -137,13 +138,12 @@ func TestClusterSecret(t *testing.T) {
 // drain names the node as the group does: cluster.name, or with
 // cluster.name_from_host its host, before node_name.
 func TestDrainNamesTheMember(t *testing.T) {
-	cfg := &config.Site{NodeName: "schild"}
-	cfg.Cluster.Name = "web-3"
-	if got := impl.DrainMessage(cfg, "ignored"); !strings.HasPrefix(got, "web-3 left traffic") {
+	settings := &config.ClusterConfig{Name: "web-3"}
+	if got := impl.DrainMessage(settings, "schild", "ignored"); !strings.HasPrefix(got, "web-3 left traffic") {
 		t.Errorf("with cluster.name: %q", got)
 	}
-	cfg.Cluster.Name, cfg.Cluster.NameFromHost = "", true
-	if got := impl.DrainMessage(cfg, "web-4.example.net"); !strings.HasPrefix(got, "web-4 left traffic") {
+	settings.Name, settings.NameFromHost = "", true
+	if got := impl.DrainMessage(settings, "schild", "web-4.example.net"); !strings.HasPrefix(got, "web-4 left traffic") {
 		t.Errorf("with cluster.name_from_host: %q", got)
 	}
 }
@@ -219,7 +219,7 @@ func TestAuditClusterDrain(t *testing.T) {
 	if err := os.WriteFile(secretFile, []byte(strings.Repeat("ab", 32)+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t), Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", apptest.FreeAddr(t), secretFile)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t), ModuleSettings: map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, apptest.FreeAddr(t), secretFile)}})
 	if nodeOf(h) == nil {
 		t.Fatal("the harness is no node of a group")
 	}

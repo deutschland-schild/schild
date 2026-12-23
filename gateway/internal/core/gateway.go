@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -145,8 +146,11 @@ type Gateway struct {
 	loops sync.WaitGroup
 	// loopsCtx is the context of Loops, which the loops of the modules end with.
 	loopsCtx context.Context
-	// groupNodeID is the node id of this gateway in its group; "": none.
-	groupNodeID string
+	// membership is set for a gateway of a group, from the first config on
+	// (checkSameGroup). groupName and groupNodeID are its name and its node id there;
+	// "": it is in none yet.
+	membership             *cluster.Membership
+	groupName, groupNodeID string
 	// groupHashKey keys the hashes the nodes compare: of their state and, in the
 	// modules, of what they count. nil: the node has none.
 	groupHashKey *[16]byte
@@ -189,7 +193,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {

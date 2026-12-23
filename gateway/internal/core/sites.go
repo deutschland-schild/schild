@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // websitesView derives the websites of cfg (v0.5, FEAT-04): the Caddyfile site
@@ -27,7 +28,7 @@ func (gw *Gateway) websitesView(cfg *config.Site) *sites.View {
 	if gw.first != nil {
 		v = gw.first.view
 	} else {
-		v = deriveWebsites(cfg, gw.dataDir, nil, gw.maxTrackedWebsites())
+		v = deriveWebsites(cfg, gw.dataDir, gw.membership, nil, gw.maxTrackedWebsites())
 	}
 	if !cfg.CaddyIngress() {
 		return v
@@ -78,28 +79,28 @@ func notDerived(v *sites.View) bool {
 // deriveWebsites is websitesView without the log lines; prev is the view a
 // running gateway has (sites.NewViewAfter), nil at a start. maxTracked websites
 // have numbers of their own (0: the default); it changes nothing else.
-func deriveWebsites(cfg *config.Site, dataDir string, prev *sites.View, maxTracked int) *sites.View {
+func deriveWebsites(cfg *config.Site, dataDir string, membership *cluster.Membership, prev *sites.View, maxTracked int) *sites.View {
 	if !cfg.CaddyIngress() {
-		return deriveWebsitesOf(cfg, dataDir, prev, maxTracked, nil)
+		return deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, nil)
 	}
 	// A Caddyfile that cannot be read is named by the reading below, and
 	// routes that cannot be read by the look of the routes.
 	text, _ := os.ReadFile(cfg.Ingress.Caddyfile)
 	additional, _ := operator_caddyfile.Additional(dataDir)
 	if len(text) == 0 {
-		return deriveWebsitesOf(cfg, dataDir, prev, maxTracked, nil)
+		return deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, nil)
 	}
-	return deriveWebsitesOf(cfg, dataDir, prev, maxTracked, operator_caddyfile.WithAdditional(text, additional))
+	return deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, operator_caddyfile.WithAdditional(text, additional))
 }
 
 // deriveWebsitesOf is deriveWebsites with body in place of the Caddyfile's
 // text (nil: the file).
-func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, maxTracked int, body []byte) *sites.View {
+func deriveWebsitesOf(cfg *config.Site, dataDir string, membership *cluster.Membership, prev *sites.View, maxTracked int, body []byte) *sites.View {
 	if !cfg.CaddyIngress() {
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts, MaxTracked: maxTracked})
 	}
 	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites, MaxTracked: maxTracked}
-	ing, err := operator_caddyfile.CheckText(cfg, dataDir, body)
+	ing, err := operator_caddyfile.CheckText(cfg, dataDir, membership, body)
 	if ing != nil {
 		in.Blocks, err = caddymodule.SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
 	}
@@ -114,9 +115,10 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, maxTra
 }
 
 // WebsiteCount is the number of websites of cfg (the metrics.db bound of
-// the disk budget grows with it; preflight runs before the gateway exists).
+// the disk budget grows with it; preflight runs before the gateway exists). A group
+// changes nothing of it.
 func WebsiteCount(cfg *config.Site, dataDir string) int {
-	return len(deriveWebsites(cfg, dataDir, nil, 0).Websites())
+	return len(deriveWebsites(cfg, dataDir, nil, nil, 0).Websites())
 }
 
 // configSHA is the hash of the effective configuration (annotations).

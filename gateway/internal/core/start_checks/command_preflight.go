@@ -39,6 +39,10 @@ func runPreflight(args []string) error {
 	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return err
 	}
+	membership, err := membershipIn(*cfgPath)
+	if err != nil {
+		return err
+	}
 	dir := config_file.DataDir(cfg, *data)
 	pf := preflight.Site(cfg)
 	printStoredSettings(dir, base)
@@ -46,7 +50,7 @@ func runPreflight(args []string) error {
 	for _, n := range notes {
 		fmt.Printf("  %s\n", n)
 	}
-	ingressErr := checkCaddyfile(cfg, dir, true)
+	ingressErr := checkCaddyfile(cfg, dir, membership, true)
 	budgetErr := checkDiskBudget(*cfgPath, cfg, dir, true)
 	pf.Print(os.Stdout)
 	if err := pf.Err(); err != nil {

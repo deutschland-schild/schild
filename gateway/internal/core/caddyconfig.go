@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -20,9 +21,23 @@ import (
 // that serves it (`--adapter schild`): the site listeners of proxy mode or of
 // the Caddyfile that ingress.caddyfile names, the app schild with the content
 // of schild.yaml, and the admin API on a socket only the user of schild
-// opens. It reads files and changes none.
+// opens. body can also be such a JSON with settings of modules in it, which stay
+// (config_file.ReadAdapterInput). It reads files and changes none.
 func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, err error) {
-	cfg, base, err := config_file.Parse(path, body)
+	input, err := config_file.ReadAdapterInput(path, body)
+	if err != nil {
+		return nil, nil, err
+	}
+	settings := input.Modules
+	if settings == nil {
+		settings = modulesOfBuild()
+	}
+	loaded, err := caddymodule.LoadModules(settings)
+	if err != nil {
+		return nil, nil, err
+	}
+	membership := membershipOf(loaded)
+	cfg, base, err := config_file.Parse(input.Path, input.Site)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -33,24 +48,16 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	var m map[string]any
 	var file *Caddyfile
 	if cfg.CaddyIngress() {
-		// Caddy would name the storage of the group it does not find.
-		if err := CheckClusterModule(cfg, caddymodule.Modules()); err != nil {
-			return nil, nil, err
-		}
 		// The Caddyfile of the operator holds the sites and the log.
-		m, file, warnings, err = configFromCaddyfile(cfg, dataDir)
+		m, file, warnings, err = configFromCaddyfile(cfg, dataDir, membership)
 	} else {
 		// No Caddyfile: one site in front of upstream.url, and the log.
-		m, err = configFromUpstream(cfg, dataDir)
+		m, err = configFromUpstream(cfg, dataDir, membership)
 	}
 	if err != nil {
 		return nil, warnings, err
 	}
-	if cfgJSON, err = withSchild(m, path, base, dataDir, file, modulesOfBuild()); err != nil {
-		return nil, warnings, err
-	}
-	loaded, err := caddymodule.ModulesWithDefaults() // as modulesOfBuild lists them
-	if err != nil {
+	if cfgJSON, err = withSchild(m, input.Path, base, dataDir, file, settings); err != nil {
 		return nil, warnings, err
 	}
 	if err := CheckModuleListeners(cfg, loaded); err != nil {
@@ -64,7 +71,7 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 
 // configFromCaddyfile is the config of the Caddyfile and the additional config
 // behind it, checked, with the website of each site block.
-func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Caddyfile, []string, error) {
+func configFromCaddyfile(cfg *config.Site, dataDir string, membership *cluster.Membership) (map[string]any, *Caddyfile, []string, error) {
 	var warnings []string
 	additional, err := operator_caddyfile.AdditionalOrRefusal(cfg, dataDir)
 	if errors.Is(err, operator_caddyfile.ErrKeptCaddyfile) {
@@ -82,7 +89,7 @@ func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Cad
 		return nil, nil, warnings, fmt.Errorf("ingress: %s is not valid UTF-8", cfg.Ingress.Caddyfile)
 	}
 	// Which websites have numbers of their own is nothing a config of Caddy says.
-	n, err := readCaddyfile(cfg, dataDir, nil, 0, text, additional)
+	n, err := readCaddyfile(cfg, dataDir, membership, nil, 0, text, additional)
 	if n.ing != nil {
 		warnings = append(warnings, n.ing.Check.Warnings...)
 	}
@@ -106,8 +113,8 @@ func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Cad
 // configFromUpstream is the config without a Caddyfile: the site of
 // upstream.url, and a log on stderr with one level for schild and one for
 // Caddy, which says little at its default WARN.
-func configFromUpstream(cfg *config.Site, dataDir string) (map[string]any, error) {
-	site, err := upstreamSite(cfg, dataDir)
+func configFromUpstream(cfg *config.Site, dataDir string, membership *cluster.Membership) (map[string]any, error) {
+	site, err := upstreamSite(cfg, dataDir, membership)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +143,7 @@ func logLevel(name, unset string) string {
 
 // upstreamSite is the one site without a Caddyfile: listen.proxy in front of
 // upstream.url.
-func upstreamSite(cfg *config.Site, dataDir string) ([]byte, error) {
+func upstreamSite(cfg *config.Site, dataDir string, membership *cluster.Membership) ([]byte, error) {
 	resolver, err := clientip.New(cfg.Ingress.TrustedProxies, cfg.Ingress.ClientIPHeaders)
 	if err != nil {
 		return nil, err
@@ -146,8 +153,8 @@ func upstreamSite(cfg *config.Site, dataDir string) ([]byte, error) {
 		trusted = nil // Caddy believes no forwarding header either (FEAT-01)
 	}
 	var grace time.Duration
-	if cfg.Cluster.Enabled {
-		grace = cfg.Cluster.Drain.Grace()
+	if membership != nil {
+		grace = membership.DrainGrace
 	}
 	return caddymodule.BuildConfig(caddymodule.Options{Listen: cfg.Listen.Proxy, Upstream: cfg.Upstream.URL, UpstreamTimeout: time.Duration(cfg.Upstream.TimeoutMS) * time.Millisecond,
 		TrustedProxies: trusted, DataDir: dataDir, Grace: grace})

@@ -45,6 +45,35 @@ func adaptSite(t *testing.T, path string, body []byte) ([]byte, error) {
 	return json.Marshal(cfg)
 }
 
+// adaptWithSettings puts settings of modules, by their name, into the config of the
+// adapter, and has it make the config anew with them.
+func adaptWithSettings(t *testing.T, path string, body []byte, settings map[string]string) ([]byte, error) {
+	t.Helper()
+	cfg, err := adaptSite(t, path, body)
+	if err != nil || len(settings) == 0 {
+		return cfg, err
+	}
+	return adaptSite(t, filepath.Join(filepath.Dir(path), "caddy.json"), withSettings(t, cfg, settings))
+}
+
+// withSettings puts settings of modules into cfg, as an operator edits the file.
+func withSettings(t *testing.T, cfg []byte, settings map[string]string) []byte {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(cfg, &m); err != nil {
+		t.Fatal(err)
+	}
+	loaded := m["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)
+	for name, s := range settings {
+		loaded[name] = json.RawMessage(s)
+	}
+	edited, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return edited
+}
+
 // TestAdapterTakesEveryValidSite: every schild.yaml the contract calls valid
 // becomes a Caddy config with the app schild, a site listener and the admin
 // API on a socket (AC-12 of RFC-0153). The Caddyfile the vectors name is a

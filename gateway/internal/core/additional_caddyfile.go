@@ -32,7 +32,7 @@ func (r runningCaddyfile) LoadAdditional(additional string) (loaded bool, err er
 	if additional == running.additional {
 		return false, nil
 	}
-	n, err := readCaddyfile(cfg, gw.dataDir, gw.Sites.View(), gw.maxTrackedWebsites(), running.text, additional)
+	n, err := readCaddyfile(cfg, gw.dataDir, gw.membership, gw.Sites.View(), gw.maxTrackedWebsites(), running.text, additional)
 	if err != nil {
 		return false, err
 	}

@@ -4,14 +4,15 @@ package caddyplugin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -50,7 +51,7 @@ func startGroupOfTwo(t *testing.T) *groupOfTwo {
 		t.Fatal(err)
 	}
 	mine, others := testport.Free(t), testport.Free(t)
-	appendTo(t, g.yaml, fmt.Sprintf("cluster: {enabled: true, name: web-1, listen: %q, secret_file: %q, peers: [%q], drain: {delay_s: 0}}\n", mine, secretFile, others))
+	g.modules = map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "name": "web-1", "listen": %q, "secret_file": %q, "peers": [%q], "drain": {"delay_s": 0}}`, mine, secretFile, others)}
 	dir := mesh.Dir(t.TempDir())
 	if _, _, err := mesh.Configure(dir, "web-2", others, key, nil); err != nil {
 		t.Fatal(err)
@@ -186,20 +187,16 @@ func TestRefusedReloadKeepsTheGroup(t *testing.T) {
 	}
 	g.undisturbed(func() { refusedWith(t, cfg, func() {}) })
 
-	yaml, err := os.ReadFile(g.yaml)
-	if err != nil {
-		t.Fatal(err)
-	}
-	before := string(yaml)
-	for _, change := range [][2]string{{"name: web-1", "name: web-9"}, {"enabled: true, name", "enabled: false, name"}} {
-		g.write(g.yaml, strings.Replace(before, change[0], change[1], 1))
+	before := g.modules["cluster"]
+	for _, change := range [][2]string{{`"name": "web-1"`, `"name": "web-9"`}, {`"enabled": true`, `"enabled": false`}} {
+		g.modules["cluster"] = strings.Replace(before, change[0], change[1], 1)
 		g.undisturbed(func() {
 			if err := g.reload(); err == nil || !strings.Contains(err.Error(), "cluster") {
 				t.Errorf("%s: %v, want a refusal that names cluster", change[1], err)
 			}
 		})
 	}
-	g.write(g.yaml, before)
+	g.modules["cluster"] = before
 	g.share("test_after_v1")
 }
 
@@ -236,7 +233,7 @@ func TestFirstConfigThatFailsFreesTheGroup(t *testing.T) {
 	}
 	secretFile := filepath.Join(s.dir, "secret")
 	s.write(secretFile, secret+"\n")
-	appendTo(t, s.yaml, fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", testport.Free(t), secretFile))
+	s.modules = map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, testport.Free(t), secretFile)}
 	cfg, err := s.adapt()
 	if err != nil {
 		t.Fatal(err)
@@ -245,6 +242,67 @@ func TestFirstConfigThatFailsFreesTheGroup(t *testing.T) {
 	refusedWith(t, cfg, func() {})
 	s.start(s.dir)
 	if _, err := s.app.Store.Get(t.Context(), "nothing_v1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+}
+
+// TestAdapterMakesTheConfigOfAGroup: an operator puts the settings of the group into the
+// JSON of the adapter. The adapter takes that file and makes the rest of the config for a
+// gateway of a group. The same file without the adapter is refused: Caddy would keep the
+// certificates on this gateway alone.
+func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
+	s := writeIngress(t, "a.example.test")
+	alone, err := s.adapt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := mesh.NewSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secretFile := filepath.Join(s.dir, "secret")
+	s.write(secretFile, secret+"\n")
+	settings := fmt.Sprintf(`{"enabled":true,"listen":%q,"secret_file":%q,"drain":{"delay_s":0,"grace_s":7}}`, testport.Free(t), secretFile)
+	edited := withSettings(t, alone, map[string]string{"cluster": settings})
+
+	t.Cleanup(func() { _ = caddy.Stop() })
+	if err := caddy.Load(edited, true); err == nil || !strings.Contains(err.Error(), "--adapter schild") {
+		t.Fatalf("without the adapter: %v, want a refusal that names it", err)
+	}
+	_ = caddy.Stop()
+
+	cfg, err := adaptSite(t, filepath.Join(s.dir, "caddy.json"), edited)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var made struct {
+		Storage struct {
+			Module string `json:"module"`
+		} `json:"storage"`
+		Apps struct {
+			HTTP struct {
+				GracePeriod string `json:"grace_period"`
+			} `json:"http"`
+			Schild struct {
+				ConfigFile string                     `json:"config_file"`
+				Modules    map[string]json.RawMessage `json:"modules"`
+			} `json:"schild"`
+		} `json:"apps"`
+	}
+	if err := json.Unmarshal(cfg, &made); err != nil {
+		t.Fatal(err)
+	}
+	if made.Storage.Module != "schild_cluster" || made.Apps.HTTP.GracePeriod != "7s" {
+		t.Errorf("storage %q, grace period %q", made.Storage.Module, made.Apps.HTTP.GracePeriod)
+	}
+	var kept, put any
+	if err := errors.Join(json.Unmarshal(made.Apps.Schild.Modules["cluster"], &kept), json.Unmarshal([]byte(settings), &put)); err != nil {
+		t.Fatal(err)
+	}
+	if app := made.Apps.Schild; filepath.Base(app.ConfigFile) != "schild.yaml" || !reflect.DeepEqual(kept, put) {
+		t.Errorf("schild.yaml %q, settings of the group %s", app.ConfigFile, app.Modules["cluster"])
+	}
+	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatal(err)
 	}
 }

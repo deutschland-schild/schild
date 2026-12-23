@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -54,14 +55,14 @@ func (n *nextIngress) caddyfile(replaces string) *Caddyfile {
 
 // readCaddyfile adapts text with additional behind it, checks it and derives its websites. prev is the
 // view of the running gateway, nil at a start. maxTracked is as for deriveWebsites.
-func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, maxTracked int, text []byte, additional string) (*nextIngress, error) {
+func readCaddyfile(cfg *config.Site, dataDir string, membership *cluster.Membership, prev *sites.View, maxTracked int, text []byte, additional string) (*nextIngress, error) {
 	n := &nextIngress{text: text, additional: additional}
 	body := operator_caddyfile.WithAdditional(text, additional)
 	var err error
-	if n.ing, err = operator_caddyfile.CheckText(cfg, dataDir, body); err != nil {
+	if n.ing, err = operator_caddyfile.CheckText(cfg, dataDir, membership, body); err != nil {
 		return n, err
 	}
-	n.view = deriveWebsitesOf(cfg, dataDir, prev, maxTracked, body)
+	n.view = deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, body)
 	if notDerived(n.view) {
 		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.view.Err)
 	}
@@ -72,11 +73,15 @@ func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, maxTracke
 // readLoaded is readCaddyfile for the Caddyfile of a config that Caddy
 // provisions.
 func (gw *Gateway) readLoaded(cfg *config.Site, prev *sites.View, file *Caddyfile) (*nextIngress, error) {
-	n, err := readCaddyfile(cfg, gw.dataDir, prev, gw.maxTrackedWebsites(), []byte(file.Text), file.Additional)
+	n, err := readCaddyfile(cfg, gw.dataDir, gw.membership, prev, gw.maxTrackedWebsites(), []byte(file.Text), file.Additional)
 	if err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
 	if textSHA(n.ing.JSON) != file.Digest {
+		if gw.membership != nil {
+			// A group changes the config of Caddy, such as the storage of the certificates.
+			return nil, errors.New("ingress: the Caddyfile gives another config here than in the command. After a change of cluster settings in the JSON of Caddy load that file with --adapter schild, which makes the config anew for a gateway of a group. Otherwise a file the Caddyfile imports changed while it was read, or the command has other variables of the environment than schild")
+		}
 		return nil, errors.New("ingress: the Caddyfile gives another config here than in the command. Either a file it imports changed while it was read: run the command again. Or it uses variables of the environment, and the command has others than schild: use systemctl reload schild")
 	}
 	return n, nil

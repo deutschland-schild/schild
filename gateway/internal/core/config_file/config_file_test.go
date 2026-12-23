@@ -56,3 +56,17 @@ func TestRunsModule(t *testing.T) {
 		t.Error("a config that cannot be read is no error")
 	}
 }
+
+func TestReadAdapterInput(t *testing.T) {
+	yaml := []byte("config_version: 0\nnode_name: web-1\n")
+	if in, err := ReadAdapterInput("/etc/schild/schild.yaml", yaml); err != nil || string(in.Site) != string(yaml) || in.Path != "/etc/schild/schild.yaml" || in.Modules != nil {
+		t.Errorf("a schild.yaml: %+v, %v", in, err)
+	}
+	in, err := ReadAdapterInput("/etc/schild/caddy.json", []byte(`{"apps": {"schild": {"config_file": "/etc/schild/schild.yaml", "site": {"node_name": "web-1"}, "modules": {"export": {"batch_size": 7}}}}}`))
+	if err != nil || in.Path != "/etc/schild/schild.yaml" || string(in.Site) != `{"node_name": "web-1"}` || string(in.Modules["export"]) != `{"batch_size": 7}` {
+		t.Errorf("a JSON of Caddy: %+v, %v", in, err)
+	}
+	if _, err := ReadAdapterInput("/etc/schild/caddy.json", []byte(`{"apps": {"schild": {}}}`)); err == nil {
+		t.Error("a JSON without the content of schild.yaml was not refused")
+	}
+}

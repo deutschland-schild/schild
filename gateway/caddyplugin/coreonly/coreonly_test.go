@@ -86,20 +86,31 @@ func TestCoreHasNoModules(t *testing.T) {
 		t.Fatalf("%v, want an error that names dashboard.enabled, what to set and the module", err)
 	}
 	site += "dashboard: {enabled: false}\n"
-	// A gateway that belongs to a group never runs alone.
-	group := fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", testport.Free(t), filepath.Join(dir, "secret"))
-	if err := load(site + rulesOff + behaviourOff + group); err == nil || !strings.Contains(err.Error(), "cluster.enabled") || !strings.Contains(err.Error(), "schild.cluster") {
-		t.Fatalf("%v, want an error that names cluster.enabled and the module", err)
+	// A gateway that belongs to a group never runs alone: settings of a module that the
+	// build lacks are refused, by Caddy and by the adapter, which reads them first.
+	group := fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, testport.Free(t), filepath.Join(dir, "secret"))
+	refusesGroup := func(yaml string) {
+		t.Helper()
+		adapter, file := caddyconfig.GetAdapter("schild"), map[string]any{"filename": filepath.Join(dir, "schild.yaml")}
+		cfg, _, err := adapter.Adapt([]byte(yaml), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inGroup := []byte(strings.Replace(string(cfg), `"modules":{}`, `"modules":{"cluster":`+group+`}`, 1))
+		if err := caddy.Load(inGroup, true); err == nil || !strings.Contains(err.Error(), "schild.cluster") {
+			t.Fatalf("%v, want an error that names the module", err)
+		}
+		if _, _, err := adapter.Adapt(inGroup, file); err == nil || !strings.Contains(err.Error(), "schild.cluster") {
+			t.Fatalf("the adapter: %v, want an error that names the module", err)
+		}
 	}
+	refusesGroup(site + rulesOff + behaviourOff)
 	// With a Caddyfile the storage of its certificates is of the module as well.
 	caddyfile := filepath.Join(dir, "Caddyfile")
 	if err := os.WriteFile(caddyfile, []byte("{\n\tauto_https off\n}\nhttp://a.example.test:8080 {\n\tschild\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	inGroup := strings.NewReplacer("proxy: "+strconv.Quote(addr)+", ", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site) + rulesOff + behaviourOff + group
-	if _, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(inGroup), map[string]any{"filename": filepath.Join(dir, "schild.yaml")}); err == nil || !strings.Contains(err.Error(), "cluster.enabled") || !strings.Contains(err.Error(), "schild.cluster") {
-		t.Fatalf("with a Caddyfile: %v, want an error that names cluster.enabled and the module", err)
-	}
+	refusesGroup(strings.NewReplacer("proxy: "+strconv.Quote(addr)+", ", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site) + rulesOff + behaviourOff)
 	if err := load(site + rulesOff + behaviourOff); err != nil {
 		t.Fatal(err)
 	}

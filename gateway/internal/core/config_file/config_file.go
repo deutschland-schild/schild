@@ -82,18 +82,21 @@ func RunsModule(path, name string) (bool, error) {
 
 func isCaddyJSON(path string) bool { return strings.EqualFold(filepath.Ext(path), ".json") }
 
-// schildAppJSON is what the commands read of the app schild.
+// schildAppJSON is what the commands and the adapter read of the app schild.
 type schildAppJSON struct {
-	Site    json.RawMessage            `json:"site"`
-	Modules map[string]json.RawMessage `json:"modules"`
+	ConfigFile string                     `json:"config_file"`
+	Site       json.RawMessage            `json:"site"`
+	Modules    map[string]json.RawMessage `json:"modules"`
+}
+
+type caddyJSON struct {
+	Apps struct {
+		Schild *schildAppJSON `json:"schild"`
+	} `json:"apps"`
 }
 
 func schildApp(path string) (schildAppJSON, error) {
-	var file struct {
-		Apps struct {
-			Schild schildAppJSON `json:"schild"`
-		} `json:"apps"`
-	}
+	var file caddyJSON
 	b, err := os.ReadFile(path)
 	if err == nil {
 		err = json.Unmarshal(b, &file)
@@ -101,7 +104,38 @@ func schildApp(path string) (schildAppJSON, error) {
 	if err != nil {
 		return schildAppJSON{}, fmt.Errorf("%s: %w", path, err)
 	}
-	return file.Apps.Schild, nil
+	if file.Apps.Schild == nil {
+		return schildAppJSON{}, nil
+	}
+	return *file.Apps.Schild, nil
+}
+
+// AdapterInput is what the adapter makes a config of Caddy from.
+type AdapterInput struct {
+	Path string // of the schild.yaml
+	Site []byte // its content
+	// Modules is the JSON of the modules by their name (apps.schild.modules), nil when
+	// the input has none.
+	Modules map[string]json.RawMessage
+}
+
+// ReadAdapterInput reads body, the file at path: a schild.yaml, or a config of Caddy that
+// the adapter made and somebody put settings of modules into. Such settings can change the
+// rest of the config, as those of a group do with the storage of the certificates. So
+// the adapter takes schild.yaml and the modules from it and makes the rest anew.
+func ReadAdapterInput(path string, body []byte) (AdapterInput, error) {
+	var file caddyJSON
+	if json.Unmarshal(body, &file) != nil || file.Apps.Schild == nil {
+		return AdapterInput{Path: path, Site: body}, nil // a schild.yaml has no apps
+	}
+	app := file.Apps.Schild
+	if len(app.Site) == 0 {
+		return AdapterInput{}, fmt.Errorf("%s: apps.schild.site is missing", path)
+	}
+	if app.ConfigFile != "" {
+		path = app.ConfigFile
+	}
+	return AdapterInput{Path: path, Site: app.Site, Modules: app.Modules}, nil
 }
 
 // Parse is Load with b in place of the file's text when b is

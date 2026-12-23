@@ -80,6 +80,9 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 	if err != nil {
 		return nil, err
 	}
+	if err := gw.checkSameGroup(loaded.Factories); err != nil {
+		return nil, err
+	}
 	c.unlock = gw.holdLocks()
 	switch {
 	case file != nil:

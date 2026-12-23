@@ -125,7 +125,7 @@ func agentGroup(t *testing.T, names ...string) []*groupNode {
 	t.Helper()
 	nodes := newGroup(t, names...)
 	for _, g := range nodes {
-		g.moduleSettings = manyAgentCalls
+		g.moreSettings = manyAgentCalls
 		g.start(t)
 	}
 	return nodes

@@ -27,8 +27,8 @@ func TestGroupSharesRoutes(t *testing.T) {
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
 	// Without the delay a gateway of a group waits before it stops.
-	noDrain := strings.Replace(a.clusterYAML(), "}\n", ", drain: {delay_s: 0, grace_s: 1}}\n", 1)
-	a.h = apptest.New(t, apptest.Options{Dir: a.dir, Listeners: true, Caddyfile: groupCaddyfile, Extra: noDrain})
+	noDrain := strings.TrimSuffix(a.clusterJSON(), "}") + `, "drain": {"delay_s": 0, "grace_s": 1}}`
+	a.h = apptest.New(t, apptest.Options{Dir: a.dir, Listeners: true, Caddyfile: groupCaddyfile, ModuleSettings: inGroup(noDrain)})
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.startIngress(t)
 	inService(t, nodes...)
