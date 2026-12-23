@@ -205,7 +205,7 @@ func (s *IntegrationAPIService) setWebsiteDataFrom(w http.ResponseWriter, r *htt
 
 	// The value and its entry are one change in schild.db.
 	err := s.portalAudited(r.Context(), "website.data_from", website, website, func(ctx context.Context) (any, any, error) {
-		raw, err := s.store.Get(ctx, DataFromKey)
+		raw, err := s.store.Get(ctx, dataFromKey)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return nil, nil, err
 		}
@@ -223,7 +223,7 @@ func (s *IntegrationAPIService) setWebsiteDataFrom(w http.ResponseWriter, r *htt
 		if err != nil {
 			return nil, nil, err
 		}
-		return map[string]any{"data_from": oldVal}, map[string]any{"data_from": newVal}, s.store.Put(ctx, DataFromKey, outRaw)
+		return map[string]any{"data_from": oldVal}, map[string]any{"data_from": newVal}, s.store.Put(ctx, dataFromKey, outRaw)
 	})
 	if err != nil {
 		writeProblem(w, http.StatusInternalServerError, "internal", "Could not store data_from.")

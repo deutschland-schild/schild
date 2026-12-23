@@ -50,11 +50,6 @@ var hostCommands = []command_line.Command{
       that reaches a backend; then, as the current user: data directory,
       certificate storage, Caddy provisioning, log files and sockets of
       the Caddyfile (--adapt-only: the Caddyfile only); exit 1 on REFUSE`, Run: cmdIngress},
-	{Name: "portal", Short: "Manages the portal keys of the integration API", Long: `  schild portal add (--website ID ... | --all-websites) --allow CAPABILITY ... --label TEXT [--expires 365d]
-                  | list | revoke ID | website ID --website ID (--allow CAPABILITY ... | --default) | prune
-      portal keys of the integration API (integration_api in schild.yaml):
-      the backend of a hoster's portal opens sessions for single websites;
-      shown once, stored hashed`, Run: cmdPortal},
 	{Name: "status", Short: "Shows profile, backend, allowlist and health", Long: `  schild status [--config FILE]
       show profile, backend, allowlist and health; says when settings
       saved in the dashboard no longer fit schild.yaml`, Run: cmdStatus},

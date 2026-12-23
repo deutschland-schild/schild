@@ -255,8 +255,6 @@ var moduleImportsForNow = map[string]string{
 	"internal/apptest -> internal/feature/geo/impl":                       "when the database for tests is a package of its own",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
 	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":   "when the crowdsec rules are a module",
-	"cmd/schild -> internal/feature/integrationapi/impl":                  "when the module brings the commands `schild portal`",
-	"cmd/schild -> internal/feature/integrationapi/portal_api_keys":       "when the module brings the commands `schild portal`",
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it
