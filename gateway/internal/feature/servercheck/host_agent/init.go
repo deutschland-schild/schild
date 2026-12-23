@@ -16,8 +16,8 @@ import (
 )
 
 // InitOptions of `schild-agent init`: an agent enrolled by explicit public
-// key in the gateway's schild.yaml (servercheck.agents.keys, contracts/
-// host-check.md section 5, way 2) instead of a one-time code.
+// key in the settings of the gateway (agents.keys of the module servercheck,
+// contracts/host-check.md section 5, way 2) instead of a one-time code.
 type InitOptions struct {
 	Dir         string
 	GatewayURL  string
@@ -33,9 +33,8 @@ type InitOptions struct {
 }
 
 // Init writes agent.json without contacting the gateway and prints what the
-// gateway's schild.yaml needs (keyid, public_key, hostname). The agent's
-// reports are accepted once that entry is in schild.yaml and schild was
-// restarted; until then the gateway answers `signature`.
+// settings of the gateway need (keyid, public_key, hostname). The agent's
+// reports are accepted once that entry is there and schild was reloaded; until then the gateway answers `signature`.
 func Init(o InitOptions) (*State, error) {
 	now := time.Now
 	if o.Now != nil {

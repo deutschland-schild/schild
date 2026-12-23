@@ -1,6 +1,5 @@
 // Package caddymodule registers the module schild.waf with Caddy. A build that
-// does not import it inspects no request with rules, and starts only when
-// the Caddy config lists its modules and so leaves this one out.
+// does not import it inspects no request with rules.
 package caddymodule
 
 import (
