@@ -2,11 +2,16 @@ package caddymodule
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -21,8 +26,7 @@ func TestConfigsShareTheList(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	core := modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Services: func() []modules.SchildService { return nil },
-		Config: func() *config.Site { return &config.Site{} }}
+	core := modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Services: func() []modules.SchildService { return nil }}
 	newConfig := func() (end func(), state *allowlist.AllowlistState) {
 		t.Helper()
 		c, end := test_config.New(t, core)
@@ -46,4 +50,54 @@ func TestConfigsShareTheList(t *testing.T) {
 		t.Error("the list outlived its gateway")
 	}
 	endLater()
+}
+
+const office = `{"ip": "203.0.113.42", "label": "Office", "level": "no_block", "expires": "never"}`
+
+// Caddy fills the module from its JSON.
+func TestSettingsFromCaddy(t *testing.T) {
+	ctx, cancel := caddy.NewContext(caddy.Context{Context: context.Background()})
+	defer cancel()
+	load := func(raw string) (*AllowlistServiceFactory, error) {
+		m, err := ctx.LoadModuleByID("schild.allowlist", json.RawMessage(raw))
+		if err != nil {
+			return nil, err
+		}
+		return m.(*AllowlistServiceFactory), nil
+	}
+	if m, err := load(`{"entries": [` + office + `]}`); err != nil || len(m.Entries) != 1 || m.Entries[0].IP != "203.0.113.42" {
+		t.Errorf("%v, %+v", err, m)
+	}
+	if m, err := load(`{}`); err != nil || len(m.Entries) != 0 {
+		t.Errorf("without settings: %v, %+v", err, m)
+	}
+	for _, refused := range []string{`{"entries": [{"ip": "203.0.113.42"}]}`, `{"no_such_key": 1}`, `[` + office + `]`} {
+		if _, err := load(refused); err == nil {
+			t.Errorf("%s was not refused", refused)
+		}
+	}
+}
+
+// `schild status` counts the entries of the config. A schild.yaml has none.
+func TestCountConfigEntries(t *testing.T) {
+	count := func(name, text string) (int, error) {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return new(AllowlistServiceFactory).CountConfigEntries(path)
+	}
+	inCaddy := func(entries string) string {
+		return `{"apps": {"schild": {"modules": {"allowlist": {"entries": [` + entries + `]}}}}}`
+	}
+	if n, err := count("caddy.json", inCaddy(office+", "+office)); err != nil || n != 2 {
+		t.Errorf("%d, %v, want 2", n, err)
+	}
+	if n, err := count("schild.yaml", "node_name: gw-1\n"); err != nil || n != 0 {
+		t.Errorf("schild.yaml: %d, %v, want 0", n, err)
+	}
+	if _, err := count("caddy.json", inCaddy(`{"ip": "203.0.113.42"}`)); err == nil || !strings.Contains(err.Error(), "allowlist.entries[0].label") {
+		t.Errorf("a wrong entry: %v", err)
+	}
 }

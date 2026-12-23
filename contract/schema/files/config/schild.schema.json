@@ -185,28 +185,6 @@
         }
       }
     },
-    "allowlist": {
-      "x-scope": "website",
-      "description": "Local only, never sent or distributed.",
-      "type": "array",
-      "maxItems": 1024,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["label", "level", "expires"],
-        "properties": {
-          "ip": { "type": "string", "maxLength": 45, "pattern": "^[0-9A-Fa-f.:]{2,45}$" },
-          "cidr": { "$ref": "#/$defs/cidr" },
-          "host": { "type": "string", "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\\.)+[A-Za-z]{2,63}$" },
-          "label": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "level": { "type": "string", "enum": ["no_block", "bypass_waf"] },
-          "expires": {
-            "anyOf": [ { "const": "never" }, { "$ref": "../common.schema.json#/$defs/timestamp" } ]
-          }
-        },
-        "oneOf": [ { "required": ["ip"] }, { "required": ["cidr"] }, { "required": ["host"] } ]
-      }
-    },
     "host_check": {
       "x-scope": "gateway",
       "description": "v0.3 (MVP-11, host-check.md): server check on the gateway and agents on app VMs. Optional; without it the dashboard shows no Server section. Host reports never leave the operator network.",

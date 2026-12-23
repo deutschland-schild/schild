@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -38,6 +40,10 @@ func runStatus(args []string) error {
 	data := fs.String("data", "", "data directory")
 	_ = fs.Parse(args)
 	cfg, base, err := config_file.Load(*cfgPath)
+	if err != nil {
+		return err
+	}
+	allowed, err := allowlistInConfig(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -64,7 +70,7 @@ func runStatus(args []string) error {
 	}
 	fmt.Printf("data dir:        %s (%.1f MB)\n", dir, float64(st.SizeBytes())/(1<<20))
 	es, _ := st.ListAllow(ctx)
-	fmt.Printf("allowlist:       %d stored + %d in schild.yaml\n", len(es), len(cfg.Allowlist))
+	fmt.Printf("allowlist:       %d stored + %d in the config\n", len(es), allowed)
 	type statusListener struct {
 		name        string
 		addr        string
@@ -91,6 +97,17 @@ func runStatus(args []string) error {
 		fmt.Printf("WARNING:         %s\n", n)
 	}
 	return nil
+}
+
+// allowlistInConfig counts the own addresses in the config, 0 in a build without the
+// allowlist.
+func allowlistInConfig(cfgPath string) (int, error) {
+	for _, m := range caddymodule.Modules() {
+		if m, ok := m.(allowlist.CountsConfigEntries); ok {
+			return m.CountConfigEntries(cfgPath)
+		}
+	}
+	return 0, nil
 }
 
 // statusTLSConfig builds a verified TLS 1.3 client config for the local

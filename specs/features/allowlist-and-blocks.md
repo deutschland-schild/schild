@@ -16,7 +16,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 ## 2. Behavior & Rules
 
 - **Own IPs / Allowlist (`gateway/internal/feature/allowlist`):**
-  - Operator-scoped entries (config, CLI `schild allow`, dashboard): IPs, CIDRs, or DynDNS hostnames with TTL (`24h`, `7d`, `30d`, `never`) and level `no_block` (inspects/logs, never blocks) or `bypass_waf` (skips all checks). Operator own IPs always win over every block, including cluster-replicated blocks.
+  - Operator-scoped entries (config at `apps.schild.modules.allowlist` in Caddy's JSON, not in `schild.yaml`; CLI `schild allow`, dashboard): IPs, CIDRs, or DynDNS hostnames with TTL (`24h`, `7d`, `30d`, `never`) and level `no_block` (inspects/logs, never blocks) or `bypass_waf` (skips all checks). Operator own IPs always win over every block, including cluster-replicated blocks.
   - Website-scoped entries (`website_allowlist_v1`, via Integration API, max 50/website, capped at `no_block`): beat website manual blocks and automatic scenarios/rate limits, but do **not** bypass operator/agent manual blocks ([`FEAT-04`](websites-and-scope.md)).
 - **Manual & Agent blocks:**
   - Dashboard manual blocks (`DashboardSource`) and Agent API blocks (`AgentSource`, scope `blocks:write`, budgets `block_writes_per_hour` = 600, `max_agent_blocks` = 2,000) share the same active block table and incident model (`XXXX-XXXX`), capped at 24 h (7 days for hosting IPs).
@@ -29,13 +29,14 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 ## 3. Interfaces & Configuration
 
+- **Config (Caddy's JSON, `apps.schild.modules.allowlist`):** `entries`, at most 1,024, each with one of `ip`, `cidr`, `host`, and with `label`, `level` and `expires`. Wrong entries are refused at start and reload.
 - **CLI:** `schild allow IP|CIDR|HOST|--mine [--ttl ..] [--level ..]`, `schild allow list|rm ID`, `schild firewall run|status|off`.
 - **APIs:** Dashboard `/api/v0/allowlist*`, `/api/v0/blocks*`; Agent `POST /agent/v0/blocks`, `POST /agent/v0/incidents/{incident}/lift`, `POST /agent/v0/firewall/sync`; Integration `/integration/v0/allowlist*`, `/integration/v0/blocks*`.
 - **Contracts:** [`contracts/agent-block.schema.json`](../../contracts/agent-block.schema.json), `contract/firewall/`, `contract/agentapi/`.
 
 ## 4. Invariants & Acceptance Criteria
 
-- **AC-1:** An operator own IP (`schild.yaml`, CLI, or dashboard) is never blocked at the gate or pushed into nftables, including when it overlaps a blocked IPv6 `/64`.
+- **AC-1:** An operator own IP (config, CLI, or dashboard) is never blocked at the gate or pushed into nftables, including when it overlaps a blocked IPv6 `/64`.
 - **AC-2:** `schild run` requires zero `CAP_NET_ADMIN` privileges; nftables writes happen exclusively in `schild firewall run`.
 - **AC-3:** A block created or lifted on the gateway propagates into `inet schild` within ~1 second and is cleaned up automatically by kernel timeout or `SIGTERM`.
 
@@ -45,7 +46,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/allowlist/impl/` (the Caddy module `schild.allowlist`; a build without it knows no own address), `gateway/internal/feature/allowlist/allowlist.go` (what others ask it), `gateway/internal/feature/behaviour/impl/behaviour_engine/{agentblocks,siteblocks}.go` and `gateway/internal/feature/behaviour/impl/{client_blocks,website_blocks,kept_blocks,group_blocks}.go` (the module `schild.behaviour`; a build without it does not start while blocks for a website are stored), `gateway/internal/host/nftfw/`, `gateway/internal/feature/allowlist/impl/command_allow.go`, `gateway/internal/feature/behaviour/impl/command_firewall.go`
+- **Implementation:** `gateway/internal/feature/allowlist/{config,impl}/` (settings and service of the Caddy module `schild.allowlist`; a build without it knows no own address), `gateway/internal/feature/allowlist/allowlist.go` (what others ask it), `gateway/internal/feature/behaviour/impl/behaviour_engine/{agentblocks,siteblocks}.go` and `gateway/internal/feature/behaviour/impl/{client_blocks,website_blocks,kept_blocks,group_blocks}.go` (the module `schild.behaviour`; a build without it does not start while blocks for a website are stored), `gateway/internal/host/nftfw/`, `gateway/internal/feature/allowlist/impl/command_allow.go`, `gateway/internal/feature/behaviour/impl/command_firewall.go`
 - **Contracts:** `contract/firewall/`, `contract/agentapi/blocks.go`, `contracts/vectors/agent-block/`
-- **Tests:** `gateway/internal/feature/allowlist/{impl,caddymodule}/*_test.go`, `gateway/internal/core/{allow_reload,behaviour_module}_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
+- **Tests:** `gateway/internal/feature/allowlist/{config,impl,caddymodule}/*_test.go`, `gateway/internal/core/{allow_reload,behaviour_module}_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
 - **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

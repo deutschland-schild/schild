@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -21,6 +22,7 @@ type AllowlistService struct {
 	*AllowlistState
 
 	// dependencies
+	cfg  config.AllowlistConfig
 	core modules.SchildCore
 	// isFirstConfig: no config ran before this one, so the state was just loaded and
 	// no name is resolved.
@@ -38,18 +40,20 @@ const (
 // entriesRead runs in Reload after the entries are read. Only tests set it.
 var entriesRead = func() {}
 
-func NewAllowlistService(core modules.SchildCore, state *AllowlistState, isFirstConfig bool) *AllowlistService {
-	return &AllowlistService{AllowlistState: state, core: core, isFirstConfig: isFirstConfig}
+func NewAllowlistService(cfg config.AllowlistConfig, core modules.SchildCore, state *AllowlistState, isFirstConfig bool) *AllowlistService {
+	return &AllowlistService{AllowlistState: state, cfg: cfg, core: core, isFirstConfig: isFirstConfig}
 }
 
 // LoadAllowlistState returns the state of a gateway that starts, with its entries.
-func LoadAllowlistState(ctx context.Context, core modules.SchildCore) (*AllowlistState, error) {
+func LoadAllowlistState(ctx context.Context, cfg config.AllowlistConfig, core modules.SchildCore) (*AllowlistState, error) {
 	state := NewAllowlistState()
-	return state, NewAllowlistService(core, state, true).Reload(ctx)
+	state.useConfig(cfg)
+	return state, NewAllowlistService(cfg, core, state, true).Reload(ctx)
 }
 
 func (s *AllowlistService) Start() {
 	if !s.isFirstConfig {
+		s.useConfig(s.cfg)
 		if err := s.Reload(context.Background()); err != nil {
 			// The entries before stay in force. No version is stored under -1, so
 			// the loop allowlist-reload reads them again.
@@ -86,7 +90,7 @@ func (s *AllowlistService) Stop() {
 	s.stopLoops = nil
 }
 
-// Reload puts the entries in schild.yaml and schild.db in force, and ends the
+// Reload puts the entries in the config and schild.db in force, and ends the
 // running blocks of the operator's own addresses: the allowlist always wins,
 // also over a kept 7-day block.
 //
@@ -100,7 +104,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	defer s.reloadLock.Unlock()
 	version := s.core.Store.AllowVersion(ctx)
 	var entries []store.AllowEntry
-	for i, e := range s.core.Config().Allowlist {
+	for i, e := range s.entriesOfConfig {
 		entries = append(entries, store.AllowEntry{ID: fmt.Sprintf("cfg-%d", i+1), IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
 			Level: e.Level, Expires: e.Expires, CreatedAt: s.core.Started, Source: "config"})
 	}

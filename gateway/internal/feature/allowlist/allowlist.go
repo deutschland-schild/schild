@@ -20,6 +20,13 @@ type Allowlist interface {
 	Overlaps(p netip.Prefix, now time.Time) bool
 }
 
+// CountsConfigEntries is the module before it runs, for a command of the host.
+type CountsConfigEntries interface {
+	// CountConfigEntries is the number of own addresses in the config at configPath.
+	// Those in schild.db are not among them.
+	CountConfigEntries(configPath string) (int, error)
+}
+
 // The levels of an own address.
 const (
 	AllowNoBlock   = "no_block"   // checked and recorded, never blocked
@@ -35,6 +42,6 @@ type EditsAllowlist interface {
 	// AllowNoBlock, to be stored by the caller. ok is false when the allowlist
 	// does not take it.
 	NewEntry(ip netip.Addr, label, ttl string, now time.Time) (e *store.AllowEntry, ok bool)
-	// Reload puts the entries in schild.db and schild.yaml in force.
+	// Reload puts the entries in schild.db and the config in force.
 	Reload(ctx context.Context) error
 }

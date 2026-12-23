@@ -1,14 +1,14 @@
 {
   "contract": "website-scope",
-  "description": "Own IPs are set as entries, not as a value.",
+  "description": "Rate limits are set as entries, not as a value.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"locked\":[],\"op\":\"set\",\"path\":\"allowlist\"}",
+  "input_raw": "{\"locked\":[],\"op\":\"set\",\"path\":\"behaviour.rate_limits\"}",
   "input_decoded": {
     "locked": [],
     "op": "set",
-    "path": "allowlist"
+    "path": "behaviour.rate_limits"
   },
   "expect": {
     "valid": true,

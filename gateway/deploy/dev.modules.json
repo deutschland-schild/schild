@@ -1,3 +1,4 @@
 {
-  "geo": { "db_path": "/tmp/schild-dev/geo/geo.mmdb" }
+  "geo": { "db_path": "/tmp/schild-dev/geo/geo.mmdb" },
+  "allowlist": { "entries": [{ "ip": "192.0.2.10", "label": "Dev admin", "level": "no_block", "expires": "never" }] }
 }

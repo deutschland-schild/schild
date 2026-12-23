@@ -1,6 +1,6 @@
 // Package impl keeps the own addresses in memory, for the gate to ask at each request:
 //
-//	schild.yaml --+
+//	config -------+
 //	              +--> Reload --> AllowlistState <-- Allowed (each request)
 //	schild.db ----+                    ^
 //	                                   |

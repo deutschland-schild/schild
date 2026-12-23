@@ -14,6 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 )
 
 // AllowlistState is the list in force. It outlives a reload: the addresses of DynDNS
@@ -27,12 +28,16 @@ type AllowlistState struct {
 	current       atomic.Pointer[allowlistSnapshot]
 	changeLock    sync.Mutex // around changes of current and resolvedHosts
 	resolvedHosts map[string][]netip.Addr
-	reloadLock    sync.Mutex   // one AllowlistService.Reload at a time
-	loadedVersion atomic.Int64 // store.AllowVersion of the entries in current
-	websitesLock  sync.Mutex   // one change of the entries under WebsiteAllowlistKey at a time
+	reloadLock    sync.Mutex // one AllowlistService.Reload at a time
+	// entriesOfConfig are those of the config that runs, under reloadLock. The service of
+	// the config before may still call Reload: with entries of its own it would put an
+	// address back in force that the operator took out.
+	entriesOfConfig []config.EntryConfig
+	loadedVersion   atomic.Int64 // store.AllowVersion of the entries in current
+	websitesLock    sync.Mutex   // one change of the entries under WebsiteAllowlistKey at a time
 }
 
-// CompiledAllowlistEntry is an entry of schild.yaml or schild.db, parsed once so that a
+// CompiledAllowlistEntry is an entry of the config or schild.db, parsed once so that a
 // request only compares.
 type CompiledAllowlistEntry struct {
 	store.AllowEntry
@@ -50,6 +55,13 @@ func NewAllowlistState() *AllowlistState {
 	}
 	state.current.Store(&allowlistSnapshot{})
 	return state
+}
+
+// useConfig takes the entries of a config that starts to run, for the next Reload.
+func (l *AllowlistState) useConfig(cfg config.AllowlistConfig) {
+	l.reloadLock.Lock()
+	defer l.reloadLock.Unlock()
+	l.entriesOfConfig = cfg.Entries
 }
 
 func compileEntry(e store.AllowEntry) (*CompiledAllowlistEntry, error) {
