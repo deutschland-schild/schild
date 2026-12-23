@@ -8825,7 +8825,7 @@
     ]
    },
    "patch": {
-    "description": "Set `state` to off, detect (matches are logged, nothing blocks) or block. `reset_state` goes back to the value of schild.yaml. In force at once. Scope rules:write.\n\nErrors: 503 `busy` (other rule changes are running, retry).",
+    "description": "Set `state` to off, detect (matches are logged, nothing blocks) or block. `reset_state` goes back to the value of the configuration. In force at once. Scope rules:write.\n\nErrors: 503 `busy` (other rule changes are running, retry).",
     "operationId": "updateAgentRuleRepository",
     "parameters": [
      {
@@ -9086,7 +9086,7 @@
     ]
    },
    "patch": {
-    "description": "Switches one rule for the whole gateway, with a note. When a rule is wrong for one field of one page only, createAgentException is narrower. Scope rules:write.\n\nErrors: 409 `config_limit` (disabled in schild.yaml, can only be enabled there), 503 `busy`.",
+    "description": "Switches one rule for the whole gateway, with a note. When a rule is wrong for one field of one page only, createAgentException is narrower. Scope rules:write.\n\nErrors: 409 `config_limit` (disabled in the configuration, can only be enabled there), 503 `busy`.",
     "operationId": "updateAgentRule",
     "parameters": [
      {

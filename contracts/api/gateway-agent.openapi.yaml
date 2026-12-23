@@ -300,7 +300,7 @@ paths:
       operationId: updateAgentRuleRepository
       summary: "Switch a rule repository"
       description: |-
-        Set `state` to off, detect (matches are logged, nothing blocks) or block. `reset_state` goes back to the value of schild.yaml. In force at once. Scope rules:write.
+        Set `state` to off, detect (matches are logged, nothing blocks) or block. `reset_state` goes back to the value of the configuration. In force at once. Scope rules:write.
 
         Errors: 503 `busy` (other rule changes are running, retry).
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }]
@@ -399,7 +399,7 @@ paths:
       description: |-
         Switches one rule for the whole gateway, with a note. When a rule is wrong for one field of one page only, createAgentException is narrower. Scope rules:write.
 
-        Errors: 409 `config_limit` (disabled in schild.yaml, can only be enabled there), 503 `busy`.
+        Errors: 409 `config_limit` (disabled in the configuration, can only be enabled there), 503 `busy`.
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }, { $ref: "#/components/parameters/Rule" }]
       requestBody:
         required: true

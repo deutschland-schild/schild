@@ -78,12 +78,12 @@
       "properties": {
         "op": { "const": "switch" },
         "repository": { "$ref": "#/$defs/repositoryId" },
-        "config": { "description": "rules.<repository>.state in schild.yaml (absent: not set).", "$ref": "#/$defs/state" },
+        "config": { "description": "waf.<repository>.state in the configuration (absent: not set).", "$ref": "#/$defs/state" },
         "overlay": { "description": "The value in the settings overlay (absent: none).", "$ref": "#/$defs/state" },
         "overlay_by": { "description": "Who set the overlay value (absent: dashboard).", "$ref": "#/$defs/actor" },
         "requested": { "description": "The value asked for.", "$ref": "#/$defs/state" },
         "actor": { "description": "Who asks (absent: dashboard).", "$ref": "#/$defs/actor" },
-        "reset": { "description": "Drop the overlay value: schild.yaml counts again.", "type": "boolean" }
+        "reset": { "description": "Drop the overlay value: the configuration counts again.", "type": "boolean" }
       }
     },
     "agentWrite": {
