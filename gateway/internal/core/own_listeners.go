@@ -24,9 +24,6 @@ func listenersOfSite(cfg *config.Site) []modules.OwnListener {
 		{Setting: "listen.metrics", Address: cfg.Listen.Metrics, Opens: true},
 		{Setting: "listen.health", Address: cfg.Listen.Health, Opens: true},
 	}
-	if cfg.Cluster.Enabled {
-		own = append(own, modules.OwnListener{Setting: "cluster.listen", Address: cfg.Cluster.Listen, Opens: true})
-	}
 	return slices.DeleteFunc(own, withoutAddress)
 }
 

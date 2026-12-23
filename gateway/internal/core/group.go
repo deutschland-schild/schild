@@ -2,9 +2,8 @@ package core
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"net/netip"
-	"os"
 	"strings"
 	"time"
 
@@ -103,16 +102,16 @@ func (gw *Gateway) Draining() bool {
 // Caddyfile is loaded any more, in a group or not.
 func (gw *Gateway) DrainTraffic() {
 	gw.ingress.stop()
-	cfg, g := gw.Config(), gw.Group()
+	g := gw.Group()
 	if g == nil || gw.opts.NoListeners {
 		return
 	}
 	g.Leave()
-	d := cfg.Cluster.Drain.Delay()
+	d := gw.membership.DrainDelay
 	if d <= 0 {
 		return
 	}
-	gw.log.Info("cluster: this node left traffic (readiness 503), it stops when the balancer had time to see it", "delay", d.String(), "grace", cfg.Cluster.Drain.Grace().String())
+	gw.log.Info("cluster: this node left traffic (readiness 503), it stops when the balancer had time to see it", "delay", d.String(), "grace", gw.membership.DrainGrace.String())
 	time.Sleep(d)
 }
 
@@ -124,36 +123,60 @@ var testGroupHashKey *[16]byte
 
 const clusterModule = "schild.cluster"
 
-// CheckClusterModule refuses a schild.yaml that switches the group on without its
-// module: a gateway that belongs to a group never runs alone.
-func CheckClusterModule(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
-	if !cfg.Cluster.Enabled || loaded[clusterModule] != nil {
-		return nil
+// joinerOf is the module of the group in the modules of a config, nil without it.
+func joinerOf(loaded map[string]modules.SchildServiceFactory) group.Joiner {
+	joiner, _ := loaded[clusterModule].(group.Joiner)
+	return joiner
+}
+
+// membershipOf is nil for a gateway that runs alone, also in a build without the module.
+func membershipOf(loaded map[string]modules.SchildServiceFactory) *group.Membership {
+	if joiner := joinerOf(loaded); joiner != nil {
+		return joiner.Membership()
 	}
-	return errors.New("cluster.enabled is true, and the module " + clusterModule + " is not loaded: " + LoadModule + ", or set cluster.enabled to false")
+	return nil
+}
+
+// MembershipFromSettings is what the JSON of the module schild.cluster says, for who has no
+// gateway: the adapter and the commands of the host. nil: no group. Settings for a
+// module that the build lacks are an error, a gateway of a group never runs alone.
+func MembershipFromSettings(settings json.RawMessage) (*group.Membership, error) {
+	if len(settings) == 0 {
+		return nil, nil
+	}
+	m, err := caddymodule.LoadModule(clusterModule, settings)
+	if err != nil {
+		return nil, err
+	}
+	return membershipOf(map[string]modules.SchildServiceFactory{clusterModule: m}), nil
+}
+
+// checkSameGroup refuses a reload that changes the settings of the group.
+func (gw *Gateway) checkSameGroup(loaded map[string]modules.SchildServiceFactory) error {
+	next := joinerOf(loaded)
+	if next == nil {
+		return nil // checkSameModules: neither config has the module
+	}
+	if keys := next.StartOnlyChanges(joinerOf(gw.opts.Modules.Factories)); len(keys) > 0 {
+		return &StartOnlyError{Keys: keys}
+	}
+	return nil
 }
 
 // joinGroup runs before the modules are made: they and the audit log need to know who
 // this gateway is in its group.
 func (gw *Gateway) joinGroup(cfg *config.Site) error {
-	if !cfg.Cluster.Enabled {
+	if gw.membership == nil {
 		return nil
-	}
-	if err := CheckClusterModule(cfg, gw.opts.Modules.Factories); err != nil {
-		return err
 	}
 	// From the start: no release on this node goes without its lift for
 	// the group (store/outbox.go).
 	gw.Store.ShareLifts()
-	joiner, ok := gw.opts.Modules.Factories[clusterModule].(group.Joiner)
-	if !ok {
-		return errors.New("module " + clusterModule + ": it cannot join a group")
-	}
-	who, err := joiner.Join(cfg, gw.dataDir, gw.log)
+	who, err := joinerOf(gw.opts.Modules.Factories).Join(cfg.NodeName, gw.dataDir, gw.log)
 	if err != nil {
 		return err
 	}
-	gw.groupNodeID, gw.groupHashKey = who.NodeID, who.HashKey
+	gw.groupName, gw.groupNodeID, gw.groupHashKey = who.Name, who.NodeID, who.HashKey
 	if testGroupHashKey != nil && who.HashKey != nil {
 		gw.groupHashKey = testGroupHashKey
 	}
@@ -169,8 +192,7 @@ func (gw *Gateway) eventNode(cfg *config.Site) string {
 	if gw.groupNodeID == "" {
 		return cfg.NodeName
 	}
-	host, _ := os.Hostname()
-	name := cfg.MemberName(host)
+	name := gw.groupName
 	if len(name) > 48 {
 		name = name[:48]
 	}

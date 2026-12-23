@@ -53,7 +53,7 @@ func TestIngressValidate(t *testing.T) {
 	if !strings.Contains(out, "  REFUSE    "+want+"\n") || !strings.Contains(out, "result: REFUSE (Caddyfile)") {
 		t.Fatalf("missing %q in:\n%s", want, out)
 	}
-	if hc, _, _ := config_file.Load(hidden); checkCaddyfile(hc, t.TempDir(), false) == nil {
+	if hc, _, _ := config_file.Load(hidden); checkCaddyfile(hc, t.TempDir(), nil, false) == nil {
 		t.Fatal("preflight accepted a rewrite before schild")
 	}
 	broken := writeStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\treverse_proxy\n")
@@ -65,11 +65,11 @@ func TestIngressValidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := checkCaddyfile(cfg, t.TempDir(), true); err != nil {
+	if err := checkCaddyfile(cfg, t.TempDir(), nil, true); err != nil {
 		t.Fatal(err)
 	}
 	cfg, _, _ = config_file.Load(bad)
-	if err := checkCaddyfile(cfg, t.TempDir(), false); err == nil {
+	if err := checkCaddyfile(cfg, t.TempDir(), nil, false); err == nil {
 		t.Fatal("preflight accepted an unprotected site")
 	}
 }
@@ -93,7 +93,7 @@ func TestDeployExample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ing, err := operator_caddyfile.Check(cfg, t.TempDir())
+	ing, err := operator_caddyfile.Check(cfg, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

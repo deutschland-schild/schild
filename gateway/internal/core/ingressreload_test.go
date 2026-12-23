@@ -810,11 +810,11 @@ func TestCheckWithoutAccessToTheDataDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
-	ing, note, err := operator_caddyfile.CheckForCommand(cfg, locked)
+	ing, note, err := operator_caddyfile.CheckForCommand(cfg, locked, nil)
 	if err != nil || ing == nil || !strings.Contains(note, "the routes cannot be read") {
 		t.Fatalf("%v, note %q", err, note)
 	}
-	if _, note, err := operator_caddyfile.CheckForCommand(cfg, data); err != nil || note != "" {
+	if _, note, err := operator_caddyfile.CheckForCommand(cfg, data, nil); err != nil || note != "" {
 		t.Fatalf("with access: %v, note %q", err, note)
 	}
 	// The gateway itself does not start on it.

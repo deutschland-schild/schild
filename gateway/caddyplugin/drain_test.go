@@ -28,10 +28,16 @@ func TestSIGTERMDrainsANode(t *testing.T) {
 	s := writeIngress(t, "a.example.test")
 	secret := filepath.Join(s.dir, "secret")
 	s.write(secret, base64.StdEncoding.EncodeToString(make([]byte, 32))+"\n")
-	appendTo(t, s.yaml, fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, drain: {delay_s: 3, grace_s: 5}}\n", testport.Free(t), secret))
+	s.modules = map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "drain": {"delay_s": 3, "grace_s": 5}}`, testport.Free(t), secret)}
+	cfg, err := s.adapt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	caddyJSON := filepath.Join(s.dir, "caddy.json")
+	s.write(caddyJSON, string(cfg))
 
 	node := exec.Command(os.Args[0], "-test.run=^TestSIGTERMDrainsANode$")
-	node.Env = append(os.Environ(), "SCHILD_TEST_NODE="+s.yaml)
+	node.Env = append(os.Environ(), "SCHILD_TEST_NODE="+caddyJSON)
 	if err := node.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +83,7 @@ func TestSIGTERMDrainsANode(t *testing.T) {
 	}
 }
 
-// runNode is `schild run` for the schild.yaml at path. It does not return.
+// runNode is `schild run --adapter schild` for the JSON of Caddy at path. It does not return.
 func runNode(t *testing.T, path string) {
 	body, err := os.ReadFile(path)
 	if err != nil {

@@ -279,7 +279,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if cfg.ModeWarning() != "" || cfg.Rules.CRS.State != "block" || cfg.Rules.Crowdsec.State != "detect" {
 		t.Fatalf("quickstart: mode %q, rules %+v", cfg.LegacyMode, cfg.Rules)
 	}
-	ing, err := operator_caddyfile.Check(cfg, t.TempDir())
+	ing, err := operator_caddyfile.Check(cfg, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

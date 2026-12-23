@@ -11,12 +11,12 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
@@ -27,7 +27,7 @@ var ClusterCommand = command_line.Command{
 	Long: `  schild cluster secret | status | remove NODE | drain
       a group of gateways that share their address blocks from node to
       node, no store beside them; set up by cluster.secret_file and
-      cluster.peers in schild.yaml (schild cluster -h)`,
+      cluster.peers in Caddy's JSON (schild cluster -h)`,
 	Run: runClusterCommand,
 }
 
@@ -36,16 +36,17 @@ schild cluster status                  members, last contact, records held
 schild cluster remove NODE             end the membership of a node (name or id); no member talks to it afterwards
 schild cluster drain                   take this node out of traffic and stop it: the readiness answer turns to
                                        503, it stops after cluster.drain.delay_s (as on systemctl stop)
-Common flags: --config FILE, --data DIR
+Common flags: --config FILE (the JSON of Caddy that schild runs with), --data DIR
 
 A group shares address blocks, the settings made in the dashboard, logins,
 certificates, counts, events and requests between its gateways (MVP-27). The
 node's name is cluster.name, with cluster.name_from_host its host name, else
-node_name; its address is cluster.advertise or cluster.listen of schild.yaml.
+node_name of schild.yaml; its address is cluster.advertise or cluster.listen. All
+cluster settings lie in the JSON of Caddy at apps.schild.modules.cluster.
 
 A group is set up by configuration: the same cluster.secret_file and cluster.peers on every
-node, deployed like the rest of schild.yaml (Ansible, for example). A node lets itself into
-the group when schild starts.`
+node, deployed like the rest of the configuration (Ansible, for example). A node lets itself
+into the group when schild starts.`
 
 // runClusterCommand sets up and shows the group of this gateway on the host
 // (ADR-0010). Like tokens, membership is never changed through the
@@ -70,11 +71,19 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	}
 	fs := flag.NewFlagSet("cluster "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	cfgPath := fs.String("config", "", "schild.yaml")
+	cfgPath := fs.String("config", "", "schild.yaml, or the JSON of Caddy")
 	data := fs.String("data", "", "data directory")
 	pos := command_line.ParseInterleaved(fs, args[1:])
 	cfg, _, err := config_file.Load(*cfgPath)
 	if err != nil {
+		return err
+	}
+	var settings config.ClusterConfig
+	if err := config_file.ModuleSettings(*cfgPath, "cluster", &settings); err != nil {
+		return err
+	}
+	settings.SetDefaults()
+	if err := settings.Check(); err != nil {
 		return err
 	}
 	dir := mesh.Dir(config_file.DataDir(cfg, *data))
@@ -113,13 +122,13 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 			return errors.New("cluster drain: " + resp.Error)
 		}
 		host, _ := os.Hostname()
-		fmt.Fprintln(out, drainMessage(cfg, host))
+		fmt.Fprintln(out, drainMessage(&settings, cfg.NodeName, host))
 	case "status":
 		st, err := mesh.ReadStatus(dir, now)
 		if err != nil {
 			return err
 		}
-		printClusterStatus(out, st, cfg, now())
+		printClusterStatus(out, st, settings.Enabled, now())
 	default:
 		return fmt.Errorf("cluster: unknown command %q\n%s", sub, clusterUsage)
 	}
@@ -128,15 +137,15 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 
 // drainMessage is what `schild cluster drain` prints: the node by its name
 // in the group, as the dashboard and `schild cluster status` name it.
-func drainMessage(cfg *config.Site, hostname string) string {
-	return fmt.Sprintf("%s left traffic: /.schild/readyz answers 503. It stops in %s, running requests get %s to finish.", cfg.MemberName(hostname), cfg.Cluster.Drain.Delay(), cfg.Cluster.Drain.Grace())
+func drainMessage(settings *config.ClusterConfig, nodeName, hostname string) string {
+	return fmt.Sprintf("%s left traffic: /.schild/readyz answers 503. It stops in %s, running requests get %s to finish.", settings.MemberName(nodeName, hostname), settings.Drain.Delay(), settings.Drain.Grace())
 }
 
-func printClusterStatus(out io.Writer, st *mesh.Status, cfg *config.Site, now time.Time) {
+func printClusterStatus(out io.Writer, st *mesh.Status, enabled bool, now time.Time) {
 	fmt.Fprintf(out, "Group %s\n", st.Group)
 	running := !st.Seen.IsZero() && now.Sub(st.Seen) < 10*time.Second
 	switch {
-	case !cfg.Cluster.Enabled:
+	case !enabled:
 		fmt.Fprintln(out, "cluster.enabled is false: this gateway runs alone.")
 	case !running:
 		fmt.Fprintln(out, "The node does not run (no sign of it in the last 10 s): contact times below are its last.")

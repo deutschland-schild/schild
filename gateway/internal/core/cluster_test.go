@@ -5,11 +5,13 @@ package core_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptrace"
@@ -22,6 +24,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -43,27 +46,38 @@ type groupNode struct {
 	mode string
 	// extra: more YAML of this node's schild.yaml.
 	extra string
-	// moduleSettings: apptest.Options.ModuleSettings of this node.
-	moduleSettings map[string]string
+	// moreSettings: settings of modules besides those of the group.
+	moreSettings map[string]string
 	// beforeLoops runs on the gateway of the next start before its loops run.
 	beforeLoops func(gw *core.Gateway)
 }
 
 func (g *groupNode) clusterDir() string { return mesh.Dir(filepath.Join(g.dir, "data")) }
 
-// clusterYAML is the cluster section of the node's schild.yaml; the node
+// inGroup gives the module schild.cluster its settings.
+func inGroup(clusterJSON string) map[string]string {
+	return map[string]string{"cluster": clusterJSON}
+}
+
+func (g *groupNode) moduleSettings() map[string]string {
+	settings := inGroup(g.clusterJSON())
+	maps.Copy(settings, g.moreSettings)
+	return settings
+}
+
+// clusterJSON are the settings of the node for its group; the node
 // takes its test name as its name in the group.
-func (g *groupNode) clusterYAML() string {
+func (g *groupNode) clusterJSON() string {
 	peers := make([]string, len(g.peers))
 	for i, p := range g.peers {
 		peers[i] = fmt.Sprintf("%q", p)
 	}
-	return fmt.Sprintf("cluster: {enabled: true, name: %q, listen: %q, secret_file: %q, peers: [%s]}\n", g.name, g.addr, g.secretFile, strings.Join(peers, ", "))
+	return fmt.Sprintf(`{"enabled": true, "name": %q, "listen": %q, "secret_file": %q, "peers": [%s]}`, g.name, g.addr, g.secretFile, strings.Join(peers, ", "))
 }
 
 func (g *groupNode) start(t *testing.T) {
 	t.Helper()
-	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: g.clusterYAML() + g.extra, ModuleSettings: g.moduleSettings, Mode: g.mode, BeforeLoops: g.beforeLoops})
+	g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: g.moduleSettings(), Extra: g.extra, Mode: g.mode, BeforeLoops: g.beforeLoops})
 	if nodeOf(g.h) == nil {
 		t.Fatalf("%s: no cluster node", g.name)
 	}
@@ -202,7 +216,7 @@ func TestSingleGatewayHasNoCluster(t *testing.T) {
 // configuration is refused, the gateway does not run alone.
 func TestClusterEnabledWithoutSecretFileIsRefused(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{NewFails: true, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q}\n", apptest.FreeAddr(t))})
+	h := apptest.New(t, apptest.Options{NewFails: true, ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q}`, apptest.FreeAddr(t)))})
 	if !strings.Contains(h.NewErr.Error(), "cluster.secret_file") {
 		t.Errorf("the error does not name the cause: %v", h.NewErr)
 	}
@@ -223,7 +237,7 @@ func TestGroupFromConfigurationOnly(t *testing.T) {
 	a := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-1"}
 	b := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-2"}
 	start := func(g *groupNode) {
-		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, a.addr, b.addr)})
+		g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q, %q]}`, g.addr, secretFile, a.addr, b.addr))})
 		if nodeOf(g.h) == nil {
 			t.Fatalf("%s: no cluster node", g.name)
 		}
@@ -241,34 +255,34 @@ func TestGroupFromConfigurationOnly(t *testing.T) {
 // names the cause and the fix.
 func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 	core.Parallel(t)
-	refused := func(t *testing.T, extra string, want ...string) {
+	refused := func(t *testing.T, clusterJSON string, want ...string) {
 		t.Helper()
-		h := apptest.New(t, apptest.Options{NewFails: true, Extra: extra})
+		h := apptest.New(t, apptest.Options{NewFails: true, ModuleSettings: inGroup(clusterJSON)})
 		for _, w := range want {
 			if !strings.Contains(h.NewErr.Error(), w) {
 				t.Errorf("the error does not say %q: %v", w, h.NewErr)
 			}
 		}
 	}
-	yaml := func(listen, secretFile string) string {
-		return fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", listen, secretFile)
+	settings := func(listen, secretFile string) string {
+		return fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, listen, secretFile)
 	}
 	t.Run("missing secret file", func(t *testing.T) {
-		refused(t, yaml(apptest.FreeAddr(t), filepath.Join(t.TempDir(), "missing")), "cluster.secret_file", "cluster.enabled false")
+		refused(t, settings(apptest.FreeAddr(t), filepath.Join(t.TempDir(), "missing")), "cluster.secret_file", "cluster.enabled false")
 	})
 	t.Run("short secret", func(t *testing.T) {
 		p := filepath.Join(t.TempDir(), "cluster.secret")
 		if err := os.WriteFile(p, []byte("short\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		refused(t, yaml(apptest.FreeAddr(t), p), "shorter than 32 bytes", "schild cluster secret")
+		refused(t, settings(apptest.FreeAddr(t), p), "shorter than 32 bytes", "schild cluster secret")
 	})
 	t.Run("secret others read", func(t *testing.T) {
 		p := writeSecret(t)
 		if err := os.Chmod(p, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		refused(t, yaml(apptest.FreeAddr(t), p), "chmod 0640")
+		refused(t, settings(apptest.FreeAddr(t), p), "chmod 0640")
 	})
 	t.Run("mesh port taken", func(t *testing.T) {
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -276,7 +290,7 @@ func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer ln.Close()
-		refused(t, yaml(ln.Addr().String(), writeSecret(t)), "cluster.listen", "free the port")
+		refused(t, settings(ln.Addr().String(), writeSecret(t)), "cluster.listen", "free the port")
 	})
 	t.Run("node key others read", func(t *testing.T) {
 		dir := apptest.ShortDir(t)
@@ -289,7 +303,7 @@ func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 		if err := os.Chmod(filepath.Join(g.clusterDir(), "node.key"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		h := apptest.New(t, apptest.Options{NewFails: true, Dir: dir, Extra: g.clusterYAML()})
+		h := apptest.New(t, apptest.Options{NewFails: true, Dir: dir, ModuleSettings: g.moduleSettings()})
 		if !strings.Contains(h.NewErr.Error(), "node.key") || !strings.Contains(h.NewErr.Error(), "cluster.enabled false") {
 			t.Errorf("the error does not name the key and the fix: %v", h.NewErr)
 		}
@@ -451,7 +465,7 @@ func eventsOf(t *testing.T, g *groupNode, ip string) int {
 // drains, and still serves the requests that reach it; then it stops.
 func TestGroupNodeDrains(t *testing.T) {
 	addr := apptest.FreeAddr(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, drain: {delay_s: 2, grace_s: 5}}\n", addr, writeSecret(t))})
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "drain": {"delay_s": 2, "grace_s": 5}}`, addr, writeSecret(t)))})
 	ready := func() int {
 		resp, err := http.Get("http://" + h.ProxyAddr + "/.schild/readyz")
 		if err != nil {
@@ -584,7 +598,7 @@ func TestGroupLimitCountsAcrossNodes(t *testing.T) {
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
 	start := func(g *groupNode) {
-		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: limit + g.clusterYAML()})
+		g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: g.moduleSettings(), Extra: limit})
 	}
 	start(a)
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
@@ -832,7 +846,7 @@ func TestFreshGroupKeepsAWriteMadeRightAfterStart(t *testing.T) {
 	a := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-1"}
 	b := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-2"}
 	start := func(g *groupNode) {
-		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, a.addr, b.addr)})
+		g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q, %q]}`, g.addr, secretFile, a.addr, b.addr))})
 	}
 	start(a)
 	// Before web-2 exists and before any sync: a node with named peers that
@@ -1111,7 +1125,7 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	a := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-1"}
 	b := &groupNode{dir: apptest.ShortDir(t), addr: apptest.FreeAddr(t), name: "web-2"}
 	start := func(g *groupNode, secretFile string) {
-		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, a.addr, b.addr)})
+		g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q, %q]}`, g.addr, secretFile, a.addr, b.addr))})
 		if nodeOf(g.h) == nil {
 			t.Fatalf("%s: no cluster node", g.name)
 		}
@@ -1213,4 +1227,25 @@ func TestUnblockOnAnotherNodeInTheMomentTheBlockStarts(t *testing.T) {
 	}
 	a.h.WaitFor("web-1 serves "+ip+" again", func() bool { return a.blocked(ip) == "" })
 	b.h.WaitFor("web-2 serves "+ip+" again", func() bool { return b.blocked(ip) == "" })
+}
+
+// A reload never takes a node out of its group: a config whose module has lost its
+// settings is refused with the keys, and the node stays in the group.
+func TestReloadWithoutTheSettingsOfTheGroupIsRefused(t *testing.T) {
+	core.Parallel(t)
+	h := apptest.New(t, apptest.Options{ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, apptest.FreeAddr(t), writeSecret(t)))})
+	path, text := siteFile(t, h)
+	_, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	var startOnly *core.StartOnlyError
+	if !errors.As(err, &startOnly) {
+		t.Fatalf("got %v, want a StartOnlyError", err)
+	}
+	for _, key := range []string{"cluster.enabled", "cluster.listen", "cluster.secret_file"} {
+		if !strings.Contains(err.Error(), key) {
+			t.Errorf("the error does not name %s: %v", key, err)
+		}
+	}
+	if h.Gateway.Group() == nil {
+		t.Error("the node left its group")
+	}
 }

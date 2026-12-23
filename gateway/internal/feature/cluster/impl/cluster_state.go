@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -28,12 +29,14 @@ import (
 //     waits, the cursors, what the others said last. Their loops go on, because a
 //     message that arrives in between has to find its handler.
 //
-// Nothing here belongs to one config. It asks the services that run now.
+// Nothing here belongs to one config. It asks the services that run now. The settings
+// are no exception: a reload that changes one is refused.
 type ClusterState struct {
 	// dependencies
-	core    modules.SchildCore
-	gateway group.Gateway // empty before Open
-	node    *mesh.Node    // nil before Open
+	core     modules.SchildCore
+	settings config.ClusterConfig
+	gateway  group.Gateway // empty before Open
+	node     *mesh.Node    // nil before Open
 
 	// background is what the handlers of the node work with until Stop.
 	background context.Context
@@ -133,8 +136,8 @@ type ClusterState struct {
 	hubShare atomic.Pointer[hubIndex]
 }
 
-func NewClusterState(core modules.SchildCore) *ClusterState {
-	return &ClusterState{core: core}
+func NewClusterState(core modules.SchildCore, settings config.ClusterConfig) *ClusterState {
+	return &ClusterState{core: core, settings: settings}
 }
 
 // Open opens the node and binds the port of the mesh. A node that cannot run (its port
@@ -142,8 +145,8 @@ func NewClusterState(core modules.SchildCore) *ClusterState {
 // gateway of a group runs alone while its readiness answer says 200.
 func (s *ClusterState) Open(gateway group.Gateway) error {
 	s.serve(gateway)
-	cfg, dir := s.core.Config().Cluster, mesh.Dir(s.core.DataDir)
-	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: cfg.Listen, Log: s.core.Log, Peers: cfg.Peers})
+	dir := mesh.Dir(s.core.DataDir)
+	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: s.settings.Listen, Log: s.core.Log, Peers: s.settings.Peers})
 	if errors.Is(err, mesh.ErrNoGroup) {
 		return fmt.Errorf("cluster.enabled, but this node belongs to no group: set cluster.secret_file (the same file on every node, schild cluster secret makes one) and cluster.peers, or set cluster.enabled false: %w", err)
 	}

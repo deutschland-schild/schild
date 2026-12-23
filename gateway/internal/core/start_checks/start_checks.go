@@ -26,7 +26,11 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 		return "", err
 	}
 	dir := config_file.DataDir(cfg, "")
-	if err := checkCaddyfile(cfg, dir, false); err != nil {
+	membership, err := membershipIn(path)
+	if err != nil {
+		return "", err
+	}
+	if err := checkCaddyfile(cfg, dir, membership, false); err != nil {
 		return "", err
 	}
 	if err := checkDiskBudget(path, cfg, dir, false); err != nil {

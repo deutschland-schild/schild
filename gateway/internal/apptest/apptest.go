@@ -189,7 +189,7 @@ func New(t testing.TB, o Options) *Harness {
 		// comment).
 		t.Setenv("SCHILD_TEST_USES_CADDY", "1")
 	}
-	h := &Harness{T: t, Dir: o.Dir, Password: password}
+	h := &Harness{T: t, Dir: o.Dir, Password: password, ModuleSettings: o.ModuleSettings}
 	switch {
 	case h.Dir != "":
 	case o.Listeners:
@@ -424,7 +424,9 @@ func (h *Harness) AllModuleSettings() map[string]string {
 	return all
 }
 
-// adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it.
+// adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it. Such
+// a JSON goes through the adapter again, because settings can change the rest of the
+// config (config_file.ReadAdapterInput).
 func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning, error) {
 	b, said, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
 	if err != nil {
@@ -438,8 +440,10 @@ func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning
 	for name, settings := range h.AllModuleSettings() {
 		loaded[name] = json.RawMessage(settings)
 	}
-	b, err = json.Marshal(cfg)
-	return b, said, err
+	if b, err = json.Marshal(cfg); err != nil {
+		return nil, said, err
+	}
+	return caddyconfig.GetAdapter("schild").Adapt(b, map[string]any{"filename": filepath.Join(h.Dir, "caddy.json")})
 }
 
 // startCaddy starts the gateway as `schild run` does: the config of the

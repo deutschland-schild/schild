@@ -176,7 +176,7 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
-	ing, checkErr := operator_caddyfile.Check(cfg, config_file.DataDir(cfg, ""))
+	ing, checkErr := operator_caddyfile.Check(cfg, config_file.DataDir(cfg, ""), nil)
 	if ing == nil {
 		return fmt.Errorf("init: %w", checkErr)
 	}

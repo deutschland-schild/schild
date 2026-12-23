@@ -53,7 +53,7 @@ func newSecretGroup(t *testing.T, caddyfile string) *secretGroup {
 func (sg *secretGroup) start(t *testing.T, g *groupNode, secretFile string) {
 	t.Helper()
 	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: sg.caddyfile,
-		Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", g.addr, secretFile, sg.a.addr, sg.b.addr)})
+		ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q, %q]}`, g.addr, secretFile, sg.a.addr, sg.b.addr))})
 }
 
 // move restarts a node with the new secret file, as a deployment does.
@@ -224,7 +224,7 @@ func TestUnusableNewSecretLeavesTheOldGroup(t *testing.T) {
 	for _, file := range []string{short, open, filepath.Join(t.TempDir(), "missing")} {
 		// schild does not start, and says why.
 		h := apptest.New(t, apptest.Options{Dir: b.dir, Caddyfile: sg.caddyfile, NewFails: true,
-			Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q, peers: [%q, %q]}\n", b.addr, file, a.addr, b.addr)})
+			ModuleSettings: inGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q, %q]}`, b.addr, file, a.addr, b.addr))})
 		if !strings.Contains(h.NewErr.Error(), "cluster.secret_file") {
 			t.Errorf("%s: the error does not name the secret file: %v", filepath.Base(file), h.NewErr)
 		}

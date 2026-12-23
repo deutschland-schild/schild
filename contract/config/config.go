@@ -53,9 +53,8 @@ type Site struct {
 	WaitingPage WaitingPage `json:"waiting_page"`         // v0.5 (D37, MVP-23 step 1)
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
-	Rules    Rules              `json:"rules"`   // v0.6 (D73)
-	Cluster  Cluster            `json:"cluster"` // MVP-27, D105
-	Audit    Audit              `json:"audit"`   // MVP-36, D108
+	Rules    Rules              `json:"rules"` // v0.6 (D73)
+	Audit    Audit              `json:"audit"` // MVP-36, D108
 }
 
 // Audit is the audit log (contracts/audit.md).
@@ -586,9 +585,6 @@ func (s *Site) check() error {
 		return err
 	}
 	if err := s.checkDashboard(); err != nil {
-		return err
-	}
-	if err := s.Cluster.check(); err != nil {
 		return err
 	}
 	return s.Behaviour.check()

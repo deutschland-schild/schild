@@ -50,17 +50,6 @@ func (a *App) loadModules(ctx caddy.Context) error {
 // checkModules refuses a schild.yaml that switches on a module that is not
 // loaded, and a module with a listener on the address of another.
 func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
-	for _, need := range []struct {
-		on              bool
-		setting, module string
-	}{} {
-		if need.on && loaded[need.module] == nil {
-			return fmt.Errorf("%s is true, and the module %s is not loaded: "+loadIt+", or set %s to false", need.setting, need.module, need.setting)
-		}
-	}
-	if err := core.CheckClusterModule(cfg, loaded); err != nil {
-		return err
-	}
 	if cfg.HostCheck != nil && loaded["schild.servercheck"] == nil {
 		return errors.New("host_check is set, and the module schild.servercheck is not loaded: " + loadIt + ", or take host_check out of schild.yaml")
 	}

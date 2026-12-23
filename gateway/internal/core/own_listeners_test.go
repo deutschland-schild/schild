@@ -29,7 +29,7 @@ func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 		{"integration API and metrics", "listen: {metrics: \"127.0.0.1:9555\"}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "listen.metrics"}},
 		{"integration API and health", "listen: {health: \"127.0.0.1:9555\"}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "listen.health"}},
 		{"integration API and agent API", "", map[string]string{"integrationapi": portalOn, "agentapi": agentOn}, []string{"integrationapi.listen 127.0.0.1:9555", "agentapi.listen"}},
-		{"integration API and cluster", "cluster: {enabled: true, listen: \"127.0.0.1:9555\", secret_file: /etc/schild/secret}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "cluster.listen"}},
+		{"integration API and cluster", "", map[string]string{"integrationapi": portalOn, "cluster": `{"enabled": true, "listen": "127.0.0.1:9555", "secret_file": "/etc/schild/secret"}`}, []string{"integrationapi.listen 127.0.0.1:9555", "cluster.listen"}},
 		{"another spelling of an IPv6 address", "listen: {health: \"[0:0:0:0:0:0:0:1]:9555\"}\n", map[string]string{"integrationapi": `{"enabled": true, "listen": "[::1]:9555"}`}, []string{"integrationapi.listen [::1]:9555", "listen.health"}},
 		{"agent API and dashboard", "listen: {dashboard: \"127.0.0.1:9555\"}\n", map[string]string{"agentapi": agentOn}, []string{"agentapi.listen 127.0.0.1:9555", "listen.dashboard"}},
 		{"agent API and metrics", "listen: {metrics: \"127.0.0.1:9555\"}\n", map[string]string{"agentapi": agentOn}, []string{"agentapi.listen 127.0.0.1:9555", "listen.metrics"}},

@@ -99,7 +99,7 @@ func websitesPair(t *testing.T) (a, b *groupNode) {
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b = nodes[0], nodes[1]
 	start := func(g *groupNode) {
-		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: threeWebsites, Extra: g.clusterYAML()})
+		g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: threeWebsites, ModuleSettings: g.moduleSettings()})
 		if nodeOf(g.h) == nil {
 			t.Fatalf("%s: no cluster node", g.name)
 		}

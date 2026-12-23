@@ -213,7 +213,7 @@ func rawStatus(t *testing.T, addr, host, path string) int {
 // TestIngressFor checks the helper used by `schild ingress validate`.
 func TestIngressFor(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Caddyfile: ingressCaddyfile, Extra: "", Mode: "observe"})
-	ing, err := operator_caddyfile.Check(h.Gateway.Config(), filepath.Join(h.Dir, "data"))
+	ing, err := operator_caddyfile.Check(h.Gateway.Config(), filepath.Join(h.Dir, "data"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

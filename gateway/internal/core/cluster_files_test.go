@@ -24,7 +24,7 @@ const groupCaddyfile = "{\n\tauto_https off\n\thttp_port {port}\n}\n\nhttp://sho
 
 func (g *groupNode) startIngress(t *testing.T) {
 	t.Helper()
-	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: groupCaddyfile, Extra: g.clusterYAML()})
+	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: groupCaddyfile, ModuleSettings: g.moduleSettings()})
 	if nodeOf(g.h) == nil || g.h.Gateway.Group().Files() == nil {
 		t.Fatalf("%s: no group for the certificate storage", g.name)
 	}

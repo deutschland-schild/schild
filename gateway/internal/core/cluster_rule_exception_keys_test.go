@@ -313,7 +313,7 @@ func TestRemovalOnOneGatewayAndChangeOnTheOther(t *testing.T) {
 // startWebsites starts a gateway of a group with the three websites.
 func startWebsites(t *testing.T, g *groupNode) {
 	t.Helper()
-	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: threeWebsites, Extra: g.clusterYAML()})
+	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Caddyfile: threeWebsites, ModuleSettings: g.moduleSettings()})
 	if nodeOf(g.h) == nil {
 		t.Fatalf("%s: no cluster node", g.name)
 	}
