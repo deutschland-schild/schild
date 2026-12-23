@@ -337,7 +337,7 @@ func TestModulesAreLookedUpOnlyAtTheStart(t *testing.T) {
 			}
 			ast.Inspect(declaration, func(node ast.Node) bool {
 				if selector, ok := node.(*ast.SelectorExpr); ok {
-					if name := selectorText(selector); name == "modules.Find" || name == "modules.All" {
+					if name := selectorText(selector); slices.Contains([]string{"modules.FindRequired", "modules.FindOrAbsent", "modules.All"}, name) {
 						t.Errorf("%s: %s outside of Connect (CODING_GUIDELINES.md, section 8)", file.position(node), name)
 					}
 				}

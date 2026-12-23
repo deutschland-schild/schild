@@ -12,3 +12,10 @@ type Geo interface {
 	// party (ADR-0003).
 	Lookup(addr netip.Addr) modules.GeoInfo
 }
+
+// NoGeo knows nothing of any address. It stands for the module in a build without it.
+var NoGeo Geo = noGeo{}
+
+type noGeo struct{}
+
+func (noGeo) Lookup(netip.Addr) modules.GeoInfo { return modules.UnknownGeo }

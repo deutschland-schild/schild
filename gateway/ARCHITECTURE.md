@@ -115,7 +115,9 @@ the `schild` binary imports it.
 - *Finding each other.* A module says what it brings by implementing these
   interfaces. A service that needs another one has a method `Connect`, which the core
   calls once after every module was built. There `modules.All` finds every module that
-  does, `modules.Find` the one.
+  does. `modules.FindRequired` finds the one, and a build without it is refused.
+  `modules.FindOrAbsent` finds the one or returns the value for "not there", which the
+  package of the interface offers and which does nothing, such as `cluster.Alone`.
 - *Without its module* a feature does not run. Only a build can lack one, a config
   cannot leave it out. The core does not look for what is stored and would need the
   missing module, such as an access lock. Settings of a module that the build lacks are

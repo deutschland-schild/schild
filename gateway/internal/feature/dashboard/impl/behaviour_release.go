@@ -81,11 +81,7 @@ func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req releaseReque
 	case "exception":
 		p.exception = releaseException(req, ip, now)
 	case "permanent":
-		var allow *store.AllowEntry
-		ok := false
-		if list := s.allowlist; list != nil {
-			allow, ok = list.NewEntry(ip, releaseLabel(req.Label), "never", now)
-		}
+		allow, ok := s.allowlist.NewEntry(ip, releaseLabel(req.Label), "never", now)
 		if !ok {
 			invalid(w, "Diese Adresse lässt sich nicht dauerhaft erlauben.")
 			return nil, false

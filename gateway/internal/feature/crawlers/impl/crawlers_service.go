@@ -42,7 +42,7 @@ func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *Crawlers
 }
 
 func (s *CrawlersService) Connect(others modules.Others) (err error) {
-	s.bots, _, err = modules.Find[bots.Bots](others)
+	s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil)
 	return err
 }
 

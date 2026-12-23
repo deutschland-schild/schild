@@ -178,11 +178,7 @@ func (s *DashboardService) unblockAllowEntry(in *store.Incident, req unblockRequ
 	if !req.AllowIP || ipErr != nil || (shortened && !ip.Is4()) {
 		return nil
 	}
-	list := s.allowlist
-	if list == nil {
-		return nil
-	}
-	e, ok := list.NewEntry(ip, "Vorfall "+in.Incident, req.AllowTTL, now)
+	e, ok := s.allowlist.NewEntry(ip, "Vorfall "+in.Incident, req.AllowTTL, now)
 	if !ok {
 		return nil
 	}

@@ -57,10 +57,7 @@ func DashboardListenerInFile(path string) (dashboard.Listener, error) {
 
 // dashboardListener is the one of the config that runs, switched off without the module.
 func (gw *Gateway) dashboardListener() dashboard.Listener {
-	if with := gw.modules.Load().dashboard; with != nil {
-		return with.Listener()
-	}
-	return dashboard.Listener{}
+	return gw.modules.Load().dashboard.Listener()
 }
 
 // forDashboard is TEMPORARY, see modules.ForDashboard.

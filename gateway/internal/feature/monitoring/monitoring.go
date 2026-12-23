@@ -34,11 +34,22 @@ type Keep struct {
 	TenMinuteDays   int `json:"ten_minute_days"`
 }
 
-// SettingsWithoutModule are those of a monitoring that is switched off and otherwise not
-// set.
-func SettingsWithoutModule() Settings {
+// NoMonitoring counts and stores nothing, like a monitoring that is switched off. It
+// stands for the module in a build without it.
+var NoMonitoring Monitoring = noMonitoring{}
+
+type noMonitoring struct{}
+
+func (noMonitoring) Numbers() Numbers { return nil }
+
+func (noMonitoring) Requests() Requests { return nil }
+
+// Settings are those of a monitoring that is switched off and otherwise not set.
+func (noMonitoring) Settings() Settings {
 	return Settings{Keep: Keep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}, RequestsKeepHours: 720}
 }
+
+func (noMonitoring) StorageBounds() StorageBounds { return StorageBounds{} }
 
 // Numbers are the counted requests and the samples of the server.
 type Numbers interface {

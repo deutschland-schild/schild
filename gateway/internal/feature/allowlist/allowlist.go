@@ -47,6 +47,24 @@ type EditsAllowlist interface {
 	Reload(ctx context.Context) error
 }
 
+// NoAllowlist knows no own address and takes none. It stands for the module in a build
+// without it, also for who asks for an Allowlist only.
+var NoAllowlist EditsAllowlist = noAllowlist{}
+
+type noAllowlist struct{}
+
+func (noAllowlist) Allowed(netip.Addr, string, time.Time) (level string, ofWebsite bool) {
+	return "", false
+}
+
+func (noAllowlist) Overlaps(netip.Prefix, time.Time) bool { return false }
+
+func (noAllowlist) NewEntry(netip.Addr, string, string, time.Time) (*store.AllowEntry, bool) {
+	return nil, false
+}
+
+func (noAllowlist) Reload(context.Context) error { return nil }
+
 // EntryInForce is an own address as requests are compared with it.
 type EntryInForce struct {
 	store.AllowEntry

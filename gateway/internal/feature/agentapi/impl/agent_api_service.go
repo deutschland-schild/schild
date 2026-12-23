@@ -61,8 +61,9 @@ type AgentAPIService struct {
 	writes       *writeTable
 	pseudonymKey []byte
 
-	// Of other modules, from Connect. Each is nil in a build without the module, monitor,
-	// requests and botDirectory with monitoring off as well. The blocks are in Blocks.
+	// Of other modules, from Connect. monitor, requests and botDirectory are nil without a
+	// monitoring that counts; of the others each but geo is nil in a build without the
+	// module. The blocks are in Blocks.
 	monitor            monitoring.Monitor
 	requests           reqring.Requests
 	RuleRepositories   ruleset.RuleRepositories
@@ -99,21 +100,19 @@ func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildC
 func (s *AgentAPIService) Connect(others modules.Others) error {
 	errs := make([]error, 8)
 	var counting monitoring.Monitoring
-	s.monitoringSettings = monitoring.SettingsWithoutModule()
-	if counting, _, errs[0] = modules.Find[monitoring.Monitoring](others); counting != nil {
-		s.monitoringSettings = counting.Settings()
-		s.monitor, s.requests = counting.Numbers(), counting.Requests()
-	}
+	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	s.monitoringSettings = counting.Settings()
+	s.monitor, s.requests = counting.Numbers(), counting.Requests()
 	var catalogue bots.Bots
-	if catalogue, _, errs[1] = modules.Find[bots.Bots](others); catalogue != nil && s.monitoringSettings.Enabled {
+	if catalogue, errs[1] = modules.FindOrAbsent[bots.Bots](others, nil); catalogue != nil && s.monitoringSettings.Enabled {
 		s.botDirectory = catalogue
 	}
-	s.pages, _, errs[2] = modules.Find[dashboard.Pages](others)
-	s.RuleRepositories, _, errs[3] = modules.Find[ruleset.RuleRepositories](others)
-	s.geo, _, errs[4] = modules.Find[geo.Geo](others)
-	s.wafRules, _, errs[5] = modules.Find[waf.Rules](others)
-	s.behaviourRules, _, errs[6] = modules.Find[behaviour.Rules](others)
-	s.Blocks.blocks, _, errs[7] = modules.Find[behaviour.Blocks](others)
+	s.pages, errs[2] = modules.FindOrAbsent[dashboard.Pages](others, nil)
+	s.RuleRepositories, errs[3] = modules.FindOrAbsent[ruleset.RuleRepositories](others, nil)
+	s.geo, errs[4] = modules.FindOrAbsent(others, geo.NoGeo)
+	s.wafRules, errs[5] = modules.FindOrAbsent[waf.Rules](others, nil)
+	s.behaviourRules, errs[6] = modules.FindOrAbsent[behaviour.Rules](others, nil)
+	s.Blocks.blocks, errs[7] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
 	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
 	return errors.Join(errs...)
 }

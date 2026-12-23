@@ -31,11 +31,9 @@ func (s *DynamicRoutesService) Connect(others modules.Others) error {
 	if s.cluster != nil {
 		return nil
 	}
-	with, found, err := modules.Find[cluster.HasGroup](others)
-	if found {
-		if group := with.Group(); group != nil {
-			s.cluster = group
-		}
+	with, err := modules.FindOrAbsent(others, cluster.Alone)
+	if group := with.Group(); group != nil {
+		s.cluster = group
 	}
 	return err
 }

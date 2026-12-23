@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -147,10 +146,6 @@ func (m *BehaviourService) restoreBlocks(ctx context.Context) {
 		return
 	}
 	now := time.Now()
-	netClass := func(netip.Addr) string { return modules.UnknownGeo.NetClass }
-	if m.geo != nil {
-		netClass = func(ip netip.Addr) string { return m.geo.Lookup(ip).NetClass }
-	}
 	// The net class of a row sets its ladder (7 days only for hosting); it
 	// is not trusted as stored but derived again from the geo data. A row
 	// whose class no longer matches is dropped (FEAT-04 fix round 2,
@@ -159,7 +154,7 @@ func (m *BehaviourService) restoreBlocks(ctx context.Context) {
 	var drop []string
 	for _, r := range rows {
 		ip, err := netip.ParseAddr(r.ClientKey)
-		if err != nil || netClass(ip) != r.NetClass {
+		if err != nil || m.geo.Lookup(ip).NetClass != r.NetClass {
 			drop = append(drop, r.ClientKey)
 			continue
 		}

@@ -9,7 +9,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
@@ -50,12 +49,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 			return ip.IsValid() && c.ForAgentAPI.OwnAddresses()(netip.PrefixFrom(ip, ip.BitLen()))
 		},
 		isReleased: c.ForAgentAPI.Released,
-		NetClass: func(ip netip.Addr) string {
-			if s.geo != nil {
-				return s.geo.Lookup(ip).NetClass
-			}
-			return modules.UnknownGeo.NetClass
-		},
+		NetClass:   func(ip netip.Addr) string { return s.geo.Lookup(ip).NetClass },
 		emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
 			c.Events.EmitWithID(id, typ, t, data, idx)
 		},

@@ -106,6 +106,9 @@ func TestErasureOfTheGroupEndsTheBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := m.Connect(nil); err != nil {
+		t.Fatal(err)
+	}
 	ip, now := netip.MustParseAddr("203.0.113.7"), time.Now()
 	if !m.Engine.ApplyBlock(behaviour.Block{Key: behaviour.BlockKey(ip), Scenario: behaviour.BlockByHand, NetClass: "hosting", Level: 1, Since: now, Until: now.Add(time.Hour), Duration: time.Hour, Incident: "AAAA-BBBB"}) {
 		t.Fatal("not blocked")

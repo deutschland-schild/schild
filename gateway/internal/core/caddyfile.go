@@ -113,8 +113,7 @@ func (gw *Gateway) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress,
 			return nil, fmt.Errorf("ingress: %w. The running config stays", err)
 		}
 		// A route that was loaded a moment ago runs before routes.json has it.
-		module := gw.modules.Load().caddyfile
-		ahead := module != nil && module.CaddyfileChanging() && additional != running.additional
+		ahead := gw.modules.Load().caddyfile.CaddyfileChanging() && additional != running.additional
 		if additional != file.Additional || ahead {
 			return nil, errors.New("ingress: the routes changed since the command read them, run it again")
 		}

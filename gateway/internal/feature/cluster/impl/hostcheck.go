@@ -87,9 +87,6 @@ func (h *hostCheckReplicator) serve(ctx context.Context) {
 // one asked for; the mesh question is then answered with the gzipped report.
 func (h *hostCheckReplicator) answer(ctx context.Context, digest string) ([]byte, bool) {
 	reports := h.state.connected.Load().hostReports
-	if reports == nil {
-		return nil, false
-	}
 	info, raw, ok, err := reports.LocalReportRaw(ctx)
 	if err != nil || !ok || info.Digest != digest {
 		return nil, false
@@ -132,9 +129,6 @@ func (h *hostCheckReplicator) announce(ctx context.Context) {
 // already stored for the peer.
 func (h *hostCheckReplicator) newerDigest(ctx context.Context, from, digest string) bool {
 	reports := h.state.connected.Load().hostReports
-	if reports == nil {
-		return false
-	}
 	have, err := reports.PeerDigest(ctx, from)
 	return err == nil && have != digest
 }
@@ -181,9 +175,6 @@ func (h *hostCheckReplicator) pull(ctx context.Context, from, digest, hostname s
 		name = hostname
 	}
 	reports := h.state.connected.Load().hostReports
-	if reports == nil {
-		return
-	}
 	if err := reports.UpsertPeerReport(ctx, from, name, digest, raw); err != nil {
 		ratelog.Warn(h.state.core.Log, "cluster: peer host check refused", "from", h.node.PeerName(from), "err", err)
 		return
@@ -226,9 +217,6 @@ func (h *hostCheckReplicator) loop(ctx context.Context) {
 // changed, or when the last announce is older than the announce window.
 func (h *hostCheckReplicator) announceLocal(ctx context.Context) {
 	reports := h.state.connected.Load().hostReports
-	if reports == nil {
-		return
-	}
 	info, _, ok, err := reports.LocalReportRaw(ctx)
 	if err != nil || !ok {
 		return
@@ -247,9 +235,6 @@ func (h *hostCheckReplicator) announceLocal(ctx context.Context) {
 // dropRemoved drops the stored reports of peers that left the cluster.
 func (h *hostCheckReplicator) dropRemoved(ctx context.Context) {
 	reports := h.state.connected.Load().hostReports
-	if reports == nil {
-		return
-	}
 	st, err := h.node.Live()
 	if err != nil || st == nil {
 		return
