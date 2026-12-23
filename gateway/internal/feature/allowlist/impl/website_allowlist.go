@@ -12,8 +12,8 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
@@ -25,7 +25,7 @@ type WebsiteAllowlistEntry struct {
 	CIDR       string    `json:"cidr,omitempty"`
 	Host       string    `json:"host,omitempty"`
 	Label      string    `json:"label"`
-	Level      string    `json:"level"`   // always modules.AllowNoBlock
+	Level      string    `json:"level"`   // always allowlist.AllowNoBlock
 	Expires    string    `json:"expires"` // "never" or RFC3339
 	CreatedAt  time.Time `json:"created_at"`
 	SetBy      string    `json:"set_by"` // integration | dashboard
@@ -60,7 +60,7 @@ func (s *AllowlistService) AddToWebsite(ctx context.Context, e WebsiteAllowlistE
 	if count >= contract.MaxAllowlistPerWebsite {
 		return WebsiteAllowlistEntry{}, errWebsiteAllowlistFull
 	}
-	e.ID, e.Level, e.CreatedAt, e.SetBy = "wa_"+msg.NewID()[:12], modules.AllowNoBlock, now, contractapi.SetByIntegration
+	e.ID, e.Level, e.CreatedAt, e.SetBy = "wa_"+msg.NewID()[:12], allowlist.AllowNoBlock, now, contractapi.SetByIntegration
 	if e.Expires == "" {
 		e.Expires = "never"
 	}
@@ -178,7 +178,7 @@ func (s *AllowlistService) takeSharedWebsiteEntries(ctx context.Context, old, va
 // the WAF off.
 func (e *WebsiteAllowlistEntry) allowEntry() store.AllowEntry {
 	return store.AllowEntry{ID: e.ID, Website: e.Website, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
-		Level: modules.AllowNoBlock, Expires: e.Expires, CreatedAt: e.CreatedAt, Source: e.SetBy}
+		Level: allowlist.AllowNoBlock, Expires: e.Expires, CreatedAt: e.CreatedAt, Source: e.SetBy}
 }
 
 func (e *WebsiteAllowlistEntry) expired(now time.Time) bool {

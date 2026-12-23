@@ -14,8 +14,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
@@ -113,7 +113,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, errs := allowlist.ValidateAllowlistEntry(allowlist.RequestedAllowlistEntry{IP: "203.0.113.77", Label: "CLI", Level: modules.AllowBypassWAF, TTL: "24h"}, time.Now())
+	e, errs := allowlist.ValidateAllowlistEntry(allowlist.RequestedAllowlistEntry{IP: "203.0.113.77", Label: "CLI", Level: allowlist_contract.AllowBypassWAF, TTL: "24h"}, time.Now())
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -124,7 +124,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	cli.Close()
 	h.WaitFor("CLI allowlist entry", func() bool {
 		lvl, _ := core.RunningModule[*allowlist.AllowlistService](t, h.Gateway).Match(mustAddr("203.0.113.77"), time.Now())
-		return lvl == modules.AllowBypassWAF
+		return lvl == allowlist_contract.AllowBypassWAF
 	})
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)

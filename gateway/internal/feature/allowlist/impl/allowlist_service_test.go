@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
 // blocks are the running blocks of an owner of them.
@@ -51,14 +52,14 @@ func testCore(t *testing.T, cfg *config.Site) modules.SchildCore {
 		}}
 }
 
-func listed(l modules.Allowlist, ip, website string) bool {
+func listed(l allowlist.Allowlist, ip, website string) bool {
 	level, _ := l.Allowed(netip.MustParseAddr(ip), website, time.Now())
 	return level != ""
 }
 
 func addStored(t *testing.T, st *store.Store, ip string) {
 	t.Helper()
-	e := &store.AllowEntry{IP: ip, Label: "test", Level: modules.AllowNoBlock, Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
+	e := &store.AllowEntry{IP: ip, Label: "test", Level: allowlist.AllowNoBlock, Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
 	if err := st.AddAllow(t.Context(), e); err != nil {
 		t.Fatal(err)
 	}
@@ -98,8 +99,8 @@ func TestAllowEntryStoredDuringAReloadIsLoaded(t *testing.T) {
 // resolved now, and a change through the old instance counts for the new one.
 func TestReloadOfTheConfig(t *testing.T) {
 	const home = "198.51.100.99"
-	host := config.Allow{Host: "home.dyndns.example", Label: "home", Level: modules.AllowNoBlock}
-	cfg := &config.Site{Allowlist: []config.Allow{host, {IP: "192.0.2.10", Label: "admin", Level: modules.AllowNoBlock}}}
+	host := config.Allow{Host: "home.dyndns.example", Label: "home", Level: allowlist.AllowNoBlock}
+	cfg := &config.Site{Allowlist: []config.Allow{host, {IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock}}}
 	core := testCore(t, cfg)
 	l, err := LoadAllowlistState(t.Context(), core)
 	if err != nil {
@@ -127,7 +128,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	fails = true
 	mu.Unlock()
 
-	cfg.Allowlist = []config.Allow{host, {IP: "192.0.2.77", Label: "admin", Level: modules.AllowNoBlock}}
+	cfg.Allowlist = []config.Allow{host, {IP: "192.0.2.77", Label: "admin", Level: allowlist.AllowNoBlock}}
 	second := NewAllowlistService(core, l, false)
 	if !listed(second, "192.0.2.10", "") || listed(second, "192.0.2.77", "") {
 		t.Fatal("a config that does not run yet changed the list")
@@ -152,7 +153,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 // Entries that cannot be read leave the list as it is, and the loop reads them
 // again.
 func TestReloadThatCannotRead(t *testing.T) {
-	cfg := &config.Site{Allowlist: []config.Allow{{IP: "192.0.2.10", Label: "admin", Level: modules.AllowNoBlock}}}
+	cfg := &config.Site{Allowlist: []config.Allow{{IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock}}}
 	core := testCore(t, cfg)
 	l, err := LoadAllowlistState(t.Context(), core)
 	if err != nil {
@@ -219,8 +220,8 @@ func TestReloadEndsBlocks(t *testing.T) {
 // once: neither loses what the other found, nor entries set meanwhile.
 func TestRefreshDNSAddsToTheList(t *testing.T) {
 	l := NewAllowlistState()
-	a := store.AllowEntry{ID: "a", Host: "a.example", Label: "a", Level: modules.AllowNoBlock}
-	b := store.AllowEntry{ID: "b", Host: "b.example", Label: "b", Level: modules.AllowNoBlock}
+	a := store.AllowEntry{ID: "a", Host: "a.example", Label: "a", Level: allowlist.AllowNoBlock}
+	b := store.AllowEntry{ID: "b", Host: "b.example", Label: "b", Level: allowlist.AllowNoBlock}
 	l.ReplaceEntries([]store.AllowEntry{a})
 	inner := false
 	l.resolveHost = func(ctx context.Context, host string) ([]netip.Addr, error) {
@@ -245,15 +246,15 @@ func TestRefreshDNSAddsToTheList(t *testing.T) {
 func TestAllowedDoesNotAllocate(t *testing.T) {
 	l := NewAllowlistState()
 	l.ReplaceEntries([]store.AllowEntry{
-		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: modules.AllowNoBlock, Expires: "never"},
-		{ID: "b", Website: "shop.example", CIDR: "203.0.113.0/24", Label: "office", Level: modules.AllowNoBlock, Expires: "never"},
+		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock, Expires: "never"},
+		{ID: "b", Website: "shop.example", CIDR: "203.0.113.0/24", Label: "office", Level: allowlist.AllowNoBlock, Expires: "never"},
 	})
-	var asked modules.Allowlist = l
+	var asked allowlist.Allowlist = l
 	ip, now := netip.MustParseAddr("203.0.113.9"), time.Now()
 	if n := testing.AllocsPerRun(1000, func() { asked.Allowed(ip, "shop.example", now) }); n != 0 {
 		t.Fatalf("%v allocations per request", n)
 	}
-	if level, ofWebsite := asked.Allowed(ip, "shop.example", now); level != modules.AllowNoBlock || !ofWebsite {
+	if level, ofWebsite := asked.Allowed(ip, "shop.example", now); level != allowlist.AllowNoBlock || !ofWebsite {
 		t.Fatalf("%q %v", level, ofWebsite)
 	}
 }

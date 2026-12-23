@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
 // AllowlistState is the list in force. It outlives a reload: the addresses of DynDNS
@@ -71,7 +71,7 @@ func compileEntry(e store.AllowEntry) (*CompiledAllowlistEntry, error) {
 	case e.Host == "":
 		return nil, errors.New("needs ip, cidr or host")
 	}
-	if e.Level != modules.AllowNoBlock && e.Level != modules.AllowBypassWAF {
+	if e.Level != allowlist.AllowNoBlock && e.Level != allowlist.AllowBypassWAF {
 		return nil, fmt.Errorf("level %q", e.Level)
 	}
 	if e.Expires != "" && e.Expires != "never" {
@@ -125,10 +125,10 @@ func (l *AllowlistState) MatchFor(addr netip.Addr, website string, now time.Time
 			continue
 		}
 		if e.Website == "" {
-			if e.Level == modules.AllowBypassWAF {
-				return modules.AllowBypassWAF, e, false
+			if e.Level == allowlist.AllowBypassWAF {
+				return allowlist.AllowBypassWAF, e, false
 			}
-			operatorLevel, operatorMatch = modules.AllowNoBlock, e
+			operatorLevel, operatorMatch = allowlist.AllowNoBlock, e
 		} else if websiteMatch == nil {
 			websiteMatch = e
 		}
@@ -137,7 +137,7 @@ func (l *AllowlistState) MatchFor(addr netip.Addr, website string, now time.Time
 		return operatorLevel, operatorMatch, false
 	}
 	if websiteMatch != nil {
-		return modules.AllowNoBlock, websiteMatch, true
+		return allowlist.AllowNoBlock, websiteMatch, true
 	}
 	return "", nil, false
 }
@@ -230,4 +230,4 @@ func (e *CompiledAllowlistEntry) expired(now time.Time) bool {
 	return !e.until.IsZero() && !now.Before(e.until)
 }
 
-var _ modules.Allowlist = (*AllowlistState)(nil)
+var _ allowlist.Allowlist = (*AllowlistState)(nil)

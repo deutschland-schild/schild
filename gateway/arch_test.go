@@ -78,6 +78,7 @@ var (
 	// here, not in contractsPackage (TestCoreHoldsOnlyItsOwnContracts).
 	contractPackages = []string{
 		"internal/feature/agentapi",
+		"internal/feature/allowlist",
 		"internal/feature/behaviour",
 		"internal/feature/bots",
 		"internal/feature/cluster",

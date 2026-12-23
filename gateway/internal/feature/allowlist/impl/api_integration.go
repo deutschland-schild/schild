@@ -9,7 +9,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
@@ -155,7 +155,7 @@ func portalEntry(e WebsiteAllowlistEntry) PortalAllowlistEntry {
 		CIDR:    e.CIDR,
 		Host:    contractapi.Sanitize(e.Host, 253),
 		Label:   contractapi.Sanitize(e.Label, contract.MaxAllowlistLabel),
-		Level:   modules.AllowNoBlock,
+		Level:   allowlist.AllowNoBlock,
 		Expires: e.Expires,
 		SetBy:   "operator",
 		Created: formatTime(e.CreatedAt),
