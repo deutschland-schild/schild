@@ -75,10 +75,6 @@ var hostCommands = []command_line.Command{
       copied out of the image is put at /usr/local/bin/schild
   schild check uninstall
       remove those units again; reports and binary stay`, Run: cmdCheck},
-	{Name: "firewall", Short: "Keeps the address blocks in nftables", Long: `  schild firewall run | status | off
-      CAP_NET_ADMIN on the host's network: keep schild's address blocks
-      in the nftables table "inet schild" (ports 80 and 443, kernel
-      timeouts), from the agent API (schild firewall -h)`, Run: cmdFirewall},
 	{Name: "audit", Short: "Shows the audit log", Long: `  schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]
       host only: the audit log, newest first: who changed what, when,
       through which way, and what it was before; reads only, also next
