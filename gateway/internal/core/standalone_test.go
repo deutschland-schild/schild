@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // TestLocalDecisions: the gateway decides alone (FEAT-17: no labs, relays or

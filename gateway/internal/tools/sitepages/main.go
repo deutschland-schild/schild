@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
@@ -43,7 +44,7 @@ func main() {
 			accesslock.WriteAccessPage(w, r, v, "", now)
 		},
 		"maintenance.html": func(w http.ResponseWriter, r *http.Request) {
-			v := accesslock.AccessDecision{Result: access.Result{Answer: access.AnswerMaintenance, Status: http.StatusServiceUnavailable}, Stored: &accesslock.StoredAccessProtection{}}
+			v := accesslock.AccessDecision{Result: access.Result{Answer: access.AnswerMaintenance, Status: http.StatusServiceUnavailable}, Stored: &accesslock_contract.StoredAccessProtection{}}
 			accesslock.WriteAccessPage(w, r, v, "", now)
 		},
 	}

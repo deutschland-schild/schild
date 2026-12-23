@@ -26,7 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
-	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // reloadBench is a gateway in ingress mode whose Caddyfile the test writes.

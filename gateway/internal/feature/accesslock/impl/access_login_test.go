@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
@@ -21,7 +22,7 @@ func TestLoginFormReadEnds(t *testing.T) {
 	formWait = 200 * time.Millisecond
 	l := NewAccessLockState()
 	st := NewPersistentAccessLockState()
-	st.Entries["a"] = &StoredAccessProtection{Protection: access.Protection{Website: "a", Scope: access.ScopeSite, Password: true}, Hash: passhash.Hash("secret")}
+	st.Entries["a"] = &accesslock.StoredAccessProtection{Protection: access.Protection{Website: "a", Scope: access.ScopeSite, Password: true}, Hash: passhash.Hash("secret")}
 	l.PutInForce(st)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		l.answerLogin(w, r, "a", netip.MustParseAddr("192.0.2.1"), false, time.Now())

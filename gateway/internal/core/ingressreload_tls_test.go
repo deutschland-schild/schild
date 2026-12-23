@@ -23,7 +23,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // tlsBench is a gateway with HTTPS websites: certificates of the internal

@@ -20,7 +20,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_integration_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
@@ -34,20 +39,8 @@ type AccessLockService struct {
 	core modules.SchildCore
 }
 
-// AccessLockChange is one change of the access lock of a website (FEAT-09).
-type AccessLockChange struct {
-	Protection access.Protection
-	// Password: a new shared password; nil keeps the stored one.
-	Password       *string
-	RemovePassword bool
-	Actor, User    string
-}
-
-// Who set a lock.
-const (
-	setByDashboard = "dashboard"
-	setByCLI       = "cli"
-)
+// setByCLI is who set a lock with `schild lock`.
+const setByCLI = "cli"
 
 var errUnknownWebsite = errors.New("unknown website")
 
@@ -69,7 +62,7 @@ func LoadAccessLockState(ctx context.Context, core modules.SchildCore) (*AccessL
 			return nil, fmt.Errorf("access lock: %w", err)
 		}
 		if stored.Entries == nil {
-			stored.Entries = map[string]*StoredAccessProtection{}
+			stored.Entries = map[string]*accesslock.StoredAccessProtection{}
 		}
 		// FEAT-09: what the maintenance switch stored as a protection before is
 		// the maintenance mode now. Same effect, and the website is free for a
@@ -78,9 +71,9 @@ func LoadAccessLockState(ctx context.Context, core modules.SchildCore) (*AccessL
 		for website, protection := range stored.Entries {
 			if isMaintenanceStoredAsProtection(protection.Protection) {
 				if stored.Maintenance == nil {
-					stored.Maintenance = map[string]*StoredMaintenance{}
+					stored.Maintenance = map[string]*accesslock.StoredMaintenance{}
 				}
-				stored.Maintenance[website] = &StoredMaintenance{Message: protection.Protection.Message, UpdatedAt: protection.UpdatedAt, Actor: protection.Actor, User: protection.User}
+				stored.Maintenance[website] = &accesslock.StoredMaintenance{Message: protection.Protection.Message, UpdatedAt: protection.UpdatedAt, Actor: protection.Actor, User: protection.User}
 				delete(stored.Entries, website)
 				moved = true
 			}
@@ -118,6 +111,14 @@ func (a *AccessLockService) Start() {}
 
 func (a *AccessLockService) Stop() {}
 
+func (a *AccessLockService) DashboardEndpoints() []dashboard.Endpoint {
+	return for_dashboard_api.Endpoints(a, a.core.Log)
+}
+
+func (a *AccessLockService) IntegrationEndpoints() []integrationapi.Endpoint {
+	return for_integration_api.Endpoints(a)
+}
+
 // HoldLocks lets a reload finish before a lock changes: nobody locks a website that
 // the reload takes away.
 func (a *AccessLockService) HoldLocks() (release func()) {
@@ -132,10 +133,7 @@ func (a *AccessLockService) LockedWebsites() []string {
 	return slices.AppendSeq(websites, maps.Keys(inForce.Maintenance))
 }
 
-// SetAccess sets or changes the protection of a website. It is in force
-// before it returns and every session of the website ends. A validation
-// error is an *access.FieldError.
-func (a *AccessLockService) SetAccess(ctx context.Context, website string, change AccessLockChange) (*StoredAccessProtection, error) {
+func (a *AccessLockService) SetAccess(ctx context.Context, website string, change accesslock.AccessLockChange) (*accesslock.StoredAccessProtection, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
 	site, ok := a.core.Sites.View().Website(website)
@@ -165,7 +163,7 @@ func (a *AccessLockService) SetAccess(ctx context.Context, website string, chang
 		return nil, err
 	}
 	next := current.Clone()
-	stored := &StoredAccessProtection{Protection: protection, Hash: hash, Epoch: newEpoch(old), UpdatedAt: now, Actor: change.Actor, User: change.User}
+	stored := &accesslock.StoredAccessProtection{Protection: protection, Hash: hash, Epoch: newEpoch(old), UpdatedAt: now, Actor: change.Actor, User: change.User}
 	next.Entries[website] = stored
 	if err := a.storeAndPutInForce(ctx, next, auditlog.One("access_lock.set", website, website, auditedProtection(old), auditedProtection(stored))); err != nil {
 		return nil, err
@@ -177,7 +175,6 @@ func (a *AccessLockService) SetAccess(ctx context.Context, website string, chang
 	return stored, nil
 }
 
-// RemoveAccess ends the protection of a website; false when there was none.
 func (a *AccessLockService) RemoveAccess(ctx context.Context, website, actor, user string) (bool, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
@@ -201,11 +198,7 @@ func (a *AccessLockService) removeAccess(ctx context.Context, website, actor, us
 	return true, nil
 }
 
-// SetMaintenance switches the maintenance mode of a website on (or changes
-// its text) or off (FEAT-09). It is in force before it returns and leaves the
-// protection of the website as it is. A validation error is an
-// *access.FieldError.
-func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, on bool, message, actor, user string) (*StoredMaintenance, error) {
+func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, on bool, message, actor, user string) (*accesslock.StoredMaintenance, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
 	current := a.AccessLockState.Current()
@@ -232,13 +225,14 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 	if site.Protection != websites.Protected {
 		return nil, &access.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
 	}
-	maintenance := &StoredMaintenance{Message: message, UpdatedAt: now, Actor: actor, User: user}
-	if err := maintenance.protection(website).CheckShape(); err != nil {
+	maintenance := &accesslock.StoredMaintenance{Message: message, UpdatedAt: now, Actor: actor, User: user}
+	protection := maintenanceAsProtection(website, message)
+	if err := protection.CheckShape(); err != nil {
 		return nil, err
 	}
 	next := current.Clone()
 	if next.Maintenance == nil {
-		next.Maintenance = map[string]*StoredMaintenance{}
+		next.Maintenance = map[string]*accesslock.StoredMaintenance{}
 	}
 	next.Maintenance[website] = maintenance
 	if err := a.storeAndPutInForce(ctx, next, auditlog.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(maintenance))); err != nil {
@@ -282,7 +276,7 @@ func (a *AccessLockService) takeShared(ctx context.Context, old, value []byte) e
 		}
 	}
 	if shared.Entries == nil {
-		shared.Entries = map[string]*StoredAccessProtection{}
+		shared.Entries = map[string]*accesslock.StoredAccessProtection{}
 	}
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
@@ -307,7 +301,7 @@ func writeActiveProtections(core modules.SchildCore, inForce *PersistentAccessLo
 }
 
 // newEpoch returns a random epoch other than the one of old.
-func newEpoch(old *StoredAccessProtection) uint64 {
+func newEpoch(old *accesslock.StoredAccessProtection) uint64 {
 	var random [8]byte
 	for {
 		_, _ = rand.Read(random[:])
@@ -321,7 +315,7 @@ func newEpoch(old *StoredAccessProtection) uint64 {
 // auditedProtection is what access_lock.set and access_lock.remove record of a
 // protection. The password stands there by its hash, which the audit log
 // never records: it shows that the password changed, not what it is.
-func auditedProtection(stored *StoredAccessProtection) map[string]any {
+func auditedProtection(stored *accesslock.StoredAccessProtection) map[string]any {
 	if stored == nil {
 		return nil
 	}
@@ -335,7 +329,7 @@ func auditedProtection(stored *StoredAccessProtection) map[string]any {
 }
 
 // auditedMaintenance is what maintenance.set records.
-func auditedMaintenance(maintenance *StoredMaintenance) map[string]any {
+func auditedMaintenance(maintenance *accesslock.StoredMaintenance) map[string]any {
 	if maintenance == nil {
 		return map[string]any{"on": false}
 	}
@@ -347,7 +341,10 @@ func auditedMaintenance(maintenance *StoredMaintenance) map[string]any {
 }
 
 var (
-	_ modules.SchildService   = (*AccessLockService)(nil)
-	_ modules.LocksWebsites   = (*AccessLockService)(nil)
-	_ cluster.HasSharedValues = (*AccessLockService)(nil)
+	_ modules.SchildService                       = (*AccessLockService)(nil)
+	_ modules.LocksWebsites                       = (*AccessLockService)(nil)
+	_ accesslock.AccessLocks                      = (*AccessLockService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints        = (*AccessLockService)(nil)
+	_ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)
+	_ cluster.HasSharedValues                     = (*AccessLockService)(nil)
 )
