@@ -64,9 +64,6 @@ func runStatus(args []string) error {
 	} else {
 		fmt.Printf("profile:         %s\n", cfg.Profile)
 	}
-	for _, w := range cfg.Warnings() {
-		fmt.Printf("warning:         %s\n", w)
-	}
 	if cfg.CaddyIngress() {
 		fmt.Printf("ingress:         Caddyfile %s\n", cfg.Ingress.Caddyfile)
 	} else {

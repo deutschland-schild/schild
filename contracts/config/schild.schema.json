@@ -41,11 +41,6 @@
       "enum": ["production", "test"],
       "default": "production"
     },
-    "mode": {
-      "x-scope": "gateway",
-      "description": "Deprecated (D89): there is no protection mode; every rule repository, scenario and limit has its own switch. Still accepted so older files load: the gateway ignores autoblock and review with a warning, and observe sets the repositories that rules does not set to detect.",
-      "$ref": "../common.schema.json#/$defs/mode"
-    },
     "node_name": { "x-scope": "gateway", "$ref": "../common.schema.json#/$defs/id" },
     "listen": {
       "x-scope": "gateway",

@@ -19,7 +19,7 @@ func writeStandalone(t *testing.T, caddyfile string) string {
 	if err := os.WriteFile(cf, []byte(caddyfile), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := "config_version: 0\nprofile: production\nmode: autoblock\nnode_name: web-1\ningress:\n  caddyfile: " + cf +
+	cfg := "config_version: 0\nprofile: production\nnode_name: web-1\ningress:\n  caddyfile: " + cf +
 		"\n  storage: " + filepath.Join(dir, "caddy") + "\nstorage:\n  path: " + filepath.Join(dir, "data") + "\n"
 	p := filepath.Join(dir, "schild.yaml")
 	if err := os.WriteFile(p, []byte(cfg), 0o600); err != nil {

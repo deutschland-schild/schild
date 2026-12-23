@@ -17,8 +17,8 @@ import (
 // node to node by design, and nothing else.
 func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	core.Parallel(t)
-	one := "node_name: web-1\nmode: autoblock\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	two := "cluster:\n  peers: [\"10.0.0.2:8790\", \"10.0.0.1:8790\"]\n  advertise: \"10.0.0.2:8790\"\n  enabled: true\n  listen: \"0.0.0.0:8790\"\nmode: autoblock\nnode_name: web-2\nlisten: {metrics: \"10.0.0.2:9090\", health: \"10.0.0.2:8789\"}\n"
+	one := "node_name: web-1\nprofile: production\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
+	two := "cluster:\n  peers: [\"10.0.0.2:8790\", \"10.0.0.1:8790\"]\n  advertise: \"10.0.0.2:8790\"\n  enabled: true\n  listen: \"0.0.0.0:8790\"\nprofile: production\nnode_name: web-2\nlisten: {metrics: \"10.0.0.2:9090\", health: \"10.0.0.2:8789\"}\n"
 	v := clusterimpl.GroupConfigVersion([]byte(one), "rules")
 	if len(v) != 64 {
 		t.Fatalf("version %q", v)
@@ -27,8 +27,8 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 		t.Error("two nodes of one deployment (other name, listen, advertise, metrics and health listeners, order of keys and peers) have different config versions")
 	}
 	// listen.health is bound to the private address of each server.
-	h1 := "mode: autoblock\nlisten: {health: \"10.0.0.1:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	h2 := "mode: autoblock\nlisten: {health: \"10.0.0.2:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
+	h1 := "profile: production\nlisten: {health: \"10.0.0.1:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
+	h2 := "profile: production\nlisten: {health: \"10.0.0.2:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
 	if clusterimpl.GroupConfigVersion([]byte(h1), "rules") != clusterimpl.GroupConfigVersion([]byte(h2), "rules") {
 		t.Error("two nodes that differ in listen.health and cluster.listen only have different config versions")
 	}
@@ -39,18 +39,18 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	// settings may legitimately differ between nodes (for example, APIs
 	// enabled on one node only).
 	for name, same := range map[string]string{
-		"cluster name_from_host and allow_public_listen": "mode: autoblock\ncluster:\n  enabled: true\n  name_from_host: true\n  allow_public_listen: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"storage.path": "mode: autoblock\nstorage: {path: \"/srv/schild\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"cluster name_from_host and allow_public_listen": "profile: production\ncluster:\n  enabled: true\n  name_from_host: true\n  allow_public_listen: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"storage.path": "profile: production\nstorage: {path: \"/srv/schild\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
 		if clusterimpl.GroupConfigVersion([]byte(same), "rules") != v {
 			t.Errorf("%s: different config version", name)
 		}
 	}
 	for name, other := range map[string]string{
-		"another mode":           "node_name: web-1\nmode: observe\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"another peers":          "node_name: web-1\nmode: autoblock\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\"]\n",
-		"another proxy listener": "node_name: web-1\nmode: autoblock\nlisten: {proxy: \":8081\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"another website state":  "node_name: web-1\nmode: autoblock\nwebsites: {a.example: {rules: {crs: {state: detect}}}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"another profile":        "node_name: web-1\nprofile: test\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"another peers":          "node_name: web-1\nprofile: production\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\"]\n",
+		"another proxy listener": "node_name: web-1\nprofile: production\nlisten: {proxy: \":8081\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"another website state":  "node_name: web-1\nprofile: production\nwebsites: {a.example: {rules: {crs: {state: detect}}}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
 		if clusterimpl.GroupConfigVersion([]byte(other), "rules") == v {
 			t.Errorf("%s: same config version", name)

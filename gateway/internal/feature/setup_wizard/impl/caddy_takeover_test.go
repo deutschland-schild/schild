@@ -74,8 +74,8 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	if !cfg.CaddyIngress() || cfg.Ingress.Caddyfile != o.Caddyfile || cfg.Ingress.CaddyStorage != takeoverStorage {
 		t.Fatalf("ingress: %+v", cfg.Ingress)
 	}
-	if cfg.ModeWarning() != "" || cfg.Profile != "production" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "" {
-		t.Fatalf("config: mode %q profile %q node %q upstream %q", cfg.LegacyMode, cfg.Profile, cfg.NodeName, cfg.Upstream.URL)
+	if cfg.Profile != "production" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "" {
+		t.Fatalf("config: mode %q profile %q node %q upstream %q", cfg.Mode, cfg.Profile, cfg.NodeName, cfg.Upstream.URL)
 	}
 	if l, err := core.DashboardListenerInFile(o.Path); err != nil || !listenaddr.Loopback(l.Address) {
 		t.Fatalf("dashboard not on loopback: %q (%v)", l.Address, err)
@@ -275,10 +275,6 @@ func TestCaddyQuickstart(t *testing.T) {
 	cfg, _, err := config_file.Load(p)
 	if err != nil {
 		t.Fatal(err)
-	}
-	// ADR-0004: no mode, so each rule repository has its default state.
-	if cfg.ModeWarning() != "" || cfg.OnlyDetects() {
-		t.Fatalf("quickstart: mode %q", cfg.LegacyMode)
 	}
 	ing, err := operator_caddyfile.Check(cfg, t.TempDir(), nil)
 	if err != nil {

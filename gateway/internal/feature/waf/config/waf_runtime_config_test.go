@@ -72,10 +72,4 @@ func TestWith(t *testing.T) {
 	if s := (WAFConfig{}).With(WAFRuntimeConfig{}); s.CRS.State != "block" || s.Crowdsec.State != "detect" || s.Local.State != "block" {
 		t.Errorf("states nobody set: %+v", s)
 	}
-	// The old mode observe is for a state nobody set.
-	config.OnlyDetects = true
-	config.CRS.State = "block"
-	if s := config.With(WAFRuntimeConfig{}); s.CRS.State != "block" || s.Crowdsec.State != "detect" || s.Local.State != "detect" {
-		t.Errorf("states with mode observe: %+v", s)
-	}
 }

@@ -48,9 +48,6 @@ func runIngress(args []string) error {
 		return err
 	}
 	fmt.Printf("schild.yaml: valid (profile %s)\n", cfg.Profile)
-	for _, w := range cfg.Warnings() {
-		fmt.Printf("  WARN      %s\n", w)
-	}
 	if !cfg.CaddyIngress() {
 		return errors.New("ingress validate: schild.yaml has no ingress.caddyfile")
 	}

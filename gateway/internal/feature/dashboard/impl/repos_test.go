@@ -218,17 +218,16 @@ func TestCrowdsecRulesAndDisabling(t *testing.T) {
 	}
 }
 
-// ADR-0004: an old mode review in schild.yaml means nothing; the rules of the
-// image block as soon as the repository does.
-func TestOldReviewModeIsIgnored(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Extra: "mode: review\n"})
+// ADR-0004: nobody approves a rule of the image; it blocks as soon as the repository does.
+func TestImageRulesNeedNoApproval(t *testing.T) {
+	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	v := setState(t, h, "crowdsec", map[string]any{"state": "block"})
 	if v.Effect != rules.EffectBlock || v.LimitedBy != "" || v.Counts.Settling != 0 {
 		t.Fatalf("%+v", v)
 	}
 	if r := h.Visit("GET", hubAttack, "203.0.113.5", "", ""); r.StatusCode != 403 {
-		t.Fatalf("review: %d", r.StatusCode)
+		t.Fatalf("state block: %d", r.StatusCode)
 	}
 	if d := ruleOf(t, h, "GET", "/rules/crowdsec/"+strconv.Itoa(crowdsec.BaseID(hubName)), nil, 200); d.Effect != rules.EffectBlock || d.Status != rules.StatusActive {
 		t.Fatalf("%+v", d)

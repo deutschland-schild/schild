@@ -68,7 +68,7 @@ Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle und
 
 Ohne Neustart übernimmt Schild diese Schlüssel:
 
-- `mode`, `agent_api`, `allowlist`, `behaviour`, `bots`, `dashboard`, `geo`, `host_check`, `integration_api` und `waiting_page`
+- `agent_api`, `allowlist`, `behaviour`, `bots`, `dashboard`, `geo`, `host_check`, `integration_api` und `waiting_page`
 - `listen.dashboard`, `listen.proxy`, `upstream.url` und `upstream.timeout_ms`
 - `audit.keep_days`, `retention.max_size_mb` und `retention.summaries_days`
 
@@ -413,7 +413,7 @@ Eine Regel stoppt die einzelne Anfrage, auf die sie passt. Eine Adresse für ein
 
 **Testprofil:** Mit `profile: test` sperrt Schild gar nichts, egal wie die Schalter stehen, auch nicht von Hand. Das Profil ist für Testlabore gedacht, Release-Versionen lehnen es ab.
 
-Eine Zeile `mode:` aus einer älteren `schild.yaml` stört nicht. Schild ignoriert sie und sagt beim Start, dass du sie löschen kannst. Bei `mode: observe` stellt Schild alle Regelquellen, die du unter `rules` nicht selbst einstellst, auf „erkennen“.
+Eine Zeile `mode:` aus einer älteren `schild.yaml` musst du löschen, sonst startet Schild nicht. Stand dort `mode: observe`, dann stell danach jede Regelquelle auf „erkennen“, die weiter nur zusehen soll.
 
 ## Regeln einstellen
 

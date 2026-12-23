@@ -4,7 +4,7 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"config_version\":0,\"ingress\":{\"caddyfile\":\"/etc/caddy/Caddyfile\",\"storage\":\"/data/caddy\",\"unprotected_sites\":[\"static.verein.example\",\"*.preview.verein.example\"]},\"listen\":{\"metrics\":\"127.0.0.1:9101\"},\"mode\":\"autoblock\",\"node_name\":\"web-1\",\"profile\":\"production\"}",
+  "input_raw": "{\"config_version\":0,\"ingress\":{\"caddyfile\":\"/etc/caddy/Caddyfile\",\"storage\":\"/data/caddy\",\"unprotected_sites\":[\"static.verein.example\",\"*.preview.verein.example\"]},\"listen\":{\"metrics\":\"127.0.0.1:9101\"},\"node_name\":\"web-1\",\"profile\":\"production\"}",
   "input_decoded": {
     "config_version": 0,
     "ingress": {
@@ -18,7 +18,6 @@
     "listen": {
       "metrics": "127.0.0.1:9101"
     },
-    "mode": "autoblock",
     "node_name": "web-1",
     "profile": "production"
   },
