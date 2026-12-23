@@ -300,7 +300,8 @@ func (g *groupNode) agentCall(t *testing.T, method, path, body string) *httptest
 	return w
 }
 
-const agentYAML = "agent_api:\n  enabled: true\n  requests_per_minute: 600\n"
+// manyAgentCalls are the module settings for a test that calls the agent API often.
+var manyAgentCalls = map[string]string{"agentapi": `{"requests_per_minute": 600}`}
 
 // I3: an agent lifts a block on a node that does not run it. The group
 // holds the block, so the lift is noted and ends it where it runs.
@@ -308,7 +309,7 @@ func TestAgentLiftsABlockTheNodeDoesNotRun(t *testing.T) {
 	core.Parallel(t)
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	b.extra = agentYAML
+	b.moduleSettings = manyAgentCalls
 	a.start(t)
 	b.start(t)
 	inService(t, a, b)
@@ -355,7 +356,7 @@ func TestAgentBlockDrawsNoKnownIncidentNumber(t *testing.T) {
 	core.Parallel(t)
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	b.extra = agentYAML
+	b.moduleSettings = manyAgentCalls
 	a.start(t)
 	b.start(t)
 	inService(t, a, b)
@@ -426,7 +427,7 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 	core.Parallel(t)
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	b.extra = agentYAML
+	b.moduleSettings = manyAgentCalls
 	a.start(t)
 	b.start(t)
 	ctx := context.Background()
@@ -754,7 +755,7 @@ func TestAgentLiftsOnlyAnIncidentThatHasABlock(t *testing.T) {
 	core.Parallel(t)
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	b.extra = agentYAML
+	b.moduleSettings = manyAgentCalls
 	a.start(t)
 	b.start(t)
 	inService(t, a, b)

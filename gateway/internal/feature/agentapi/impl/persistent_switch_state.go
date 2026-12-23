@@ -23,7 +23,7 @@ const switchKey = "agent_api_v1"
 // and who follows it.
 type persistentSwitchState struct {
 	mu sync.Mutex // around a change and the listener that follows
-	// overlay is what the dashboard set, nil: schild.yaml decides.
+	// overlay is what the dashboard set, nil: the setting enabled decides.
 	overlay *switchOverlay
 	// serving has the listener that follows, nil before Start and in tests
 	// without listeners: then a change is only stored.
@@ -64,20 +64,20 @@ func (p *persistentSwitchState) load(ctx context.Context, st *store.Store, log *
 		o, _, err = decodeOverlay(raw)
 	}
 	if err != nil {
-		log.Warn("agent API: the stored switch is not readable; schild.yaml decides", "err", err)
+		log.Warn("agent API: the stored switch is not readable; the config decides", "err", err)
 		return
 	}
 	p.overlay = o
 }
 
-// on: enabled false in schild.yaml is final, the dashboard cannot switch the
+// on: enabled false in the settings is final, the dashboard cannot switch the
 // agent API on against it. Called with mu held, as source.
 func (p *persistentSwitchState) on(s *AgentAPIService) bool {
-	return s.cfg().AgentAPI.On() && (p.overlay == nil || p.overlay.Enabled)
+	return s.apiConfig.On() && (p.overlay == nil || p.overlay.Enabled)
 }
 
 func (p *persistentSwitchState) source(s *AgentAPIService) string {
-	if p.overlay != nil && s.cfg().AgentAPI.On() {
+	if p.overlay != nil && s.apiConfig.On() {
 		return "dashboard"
 	}
 	return "config"
@@ -97,7 +97,7 @@ func (s *AgentAPIService) follower() *AgentAPIService {
 func (s *AgentAPIService) SharedKey() string { return switchKey }
 
 // FollowShared brings the switch into force after another gateway of a group
-// changed it (ADR-0010). enabled false in this gateway's schild.yaml stays final,
+// changed it (ADR-0010). enabled false in the settings of this gateway stays final,
 // as for its own dashboard.
 func (s *AgentAPIService) FollowShared(_ context.Context, v []byte) {
 	s.agentSwitch.mu.Lock()
@@ -125,7 +125,7 @@ func (s *AgentAPIService) FollowShared(_ context.Context, v []byte) {
 		follower.listener.close(s.log)
 	} else if s.agentSwitch.serving != nil {
 		if err := follower.listener.open(follower); err != nil {
-			s.log.Error("agent API listener not started after another node switched it on (request handling is not affected)", "addr", follower.cfg().AgentAPI.Listen, "err", err)
+			s.log.Error("agent API listener not started after another node switched it on (request handling is not affected)", "addr", follower.apiConfig.Listen, "err", err)
 		}
 	}
 	s.log.Info("agent API switched by another node of the group", "enabled", next)
@@ -138,9 +138,12 @@ func (s *AgentAPIService) AgentAPISwitch(ctx context.Context) agentapi.Switch {
 	return s.follower().switchNow(ctx)
 }
 
+// CallLogDays is for the call log in the dashboard (listAgentCalls).
+func (s *AgentAPIService) CallLogDays() int { return s.apiConfig.LogDays }
+
 // switchNow is AgentAPISwitch with the lock of the switch held.
 func (s *AgentAPIService) switchNow(ctx context.Context) agentapi.Switch {
-	c := s.cfg().AgentAPI
+	c := s.apiConfig
 	st := agentapi.Switch{Enabled: s.agentSwitch.on(s), ConfigEnabled: c.On(), Source: s.agentSwitch.source(s),
 		Listen: c.Listen, Listening: s.listener.server != nil, Error: s.listener.lastErr}
 	if o := s.agentSwitch.overlay; o != nil && c.On() {
@@ -170,7 +173,7 @@ func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user s
 	defer s.agentSwitch.mu.Unlock()
 	follower := s.follower()
 	before, beforeSource := s.agentSwitch.on(follower), s.agentSwitch.source(follower)
-	next, source := follower.cfg().AgentAPI.On(), "config"
+	next, source := follower.apiConfig.On(), "config"
 	if enabled != nil && *enabled && !next {
 		return follower.switchNow(ctx), agentapi.ErrOffInConfig
 	}
@@ -181,7 +184,7 @@ func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user s
 	}
 	if next && s.agentSwitch.serving != nil {
 		if err := follower.listener.open(follower); err != nil {
-			return follower.switchNow(ctx), fmt.Errorf("%w: %s", agentapi.ErrListen, follower.cfg().AgentAPI.Listen)
+			return follower.switchNow(ctx), fmt.Errorf("%w: %s", agentapi.ErrListen, follower.apiConfig.Listen)
 		}
 	}
 	entries := auditlog.One("agent_api.set", "agent_api", "", map[string]any{"enabled": before, "source": beforeSource}, map[string]any{"enabled": next, "source": source})

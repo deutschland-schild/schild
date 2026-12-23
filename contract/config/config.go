@@ -52,7 +52,6 @@ type Site struct {
 	Allowlist   []Allow     `json:"allowlist"`
 	HostCheck   *HostCheck  `json:"host_check,omitempty"` // v0.3 (MVP-11)
 	Behaviour   Behaviour   `json:"behaviour"`            // v0.4 (MVP-17)
-	AgentAPI    AgentAPI    `json:"agent_api"`            // v0.4 (MVP-21)
 	WaitingPage WaitingPage `json:"waiting_page"`         // v0.5 (D37, MVP-23 step 1)
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
@@ -475,7 +474,6 @@ func (s *Site) defaults() {
 	}
 	orInt(&s.Dashboard.SessionTTLMinutes, 720)
 	s.Behaviour.defaults()
-	s.AgentAPI.defaults()
 	if s.WaitingPage.Enabled == nil {
 		s.WaitingPage.Enabled = boolp(true) // D37: default on (decided by the initiator 2026-10-29)
 	}
@@ -640,9 +638,6 @@ func (s *Site) check() error {
 		return err
 	}
 	if err := s.checkDashboard(); err != nil {
-		return err
-	}
-	if err := s.checkAgentAPI(); err != nil {
 		return err
 	}
 	if err := s.Cluster.check(); err != nil {

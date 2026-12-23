@@ -311,21 +311,6 @@
         "peers": { "description": "IP:port of the mesh listeners of the other nodes, where a node that knows no member yet finds the group; read in canonical form (an IPv6 address as Go's netip writes it), so it compares with the addresses of the member list. The node's own address may be in the list, so one list serves every node. Needs secret_file (semantic check, code config).", "type": "array", "maxItems": 32, "uniqueItems": true, "items": { "type": "string", "pattern": "^([0-9]{1,3}(\\.[0-9]{1,3}){3}|\\[[0-9A-Fa-f:]+\\]):[0-9]{1,5}$" } }
       }
     },
-    "agent_api": {
-      "x-scope": "gateway",
-      "description": "API for automation and coding agents, described by the OpenAPI document it serves (D61) on its own loopback listener. Bearer tokens are created, listed and revoked only on the host (`schild token add --scope agent:read --expires 90d`), stored hashed, never in this file. Scopes: agent:read (default), rules:write, blocks:write, exceptions:write, crawlers:write, portal:write, firewall:sync, export:read. On by default (D103): without a token every call answers 401.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "description": "D103: on by default. false is final: the dashboard cannot switch the agent API on against it. With true the dashboard can switch it off, until its value is reset.", "type": "boolean", "default": true },
-        "listen": { "description": "Loopback (127.0.0.0/8, [::1] or localhost) or, for a container whose port is published on the loopback of its host, every interface (0.0.0.0 or [::], D103); no other address. Outside a container schild does not open a listener on every interface unless SCHILD_AGENT_API_ANY_INTERFACE=1. Different from listen.dashboard and listen.metrics (semantic check, code config).", "type": "string", "pattern": "^(127\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}|0\\.0\\.0\\.0|\\[::1?\\]|localhost):[0-9]{1,5}$", "default": "127.0.0.1:8789" },
-        "requests_per_minute": { "description": "Per token; above it 429 with Retry-After.", "type": "integer", "minimum": 1, "maximum": 600, "default": 120 },
-        "max_concurrent": { "description": "Requests in flight per token; above it 429.", "type": "integer", "minimum": 1, "maximum": 8, "default": 2 },
-        "log_days": { "description": "How long the local call log (token id, time, operation, status, rows, bytes) is kept.", "type": "integer", "minimum": 1, "maximum": 90, "default": 30 },
-        "block_writes_per_hour": { "description": "v0.5 (D42): createAgentBlock and liftAgentBlock calls that change something, per token and rolling hour; above it 429 block_budget.", "type": "integer", "minimum": 1, "maximum": 36000, "default": 600 },
-        "max_agent_blocks": { "description": "v0.5 (D42): blocks set by agents that may run at once on this gateway, over all tokens; above it 429 block_cap.", "type": "integer", "minimum": 1, "maximum": 4096, "default": 2000 }
-      }
-    },
     "waiting_page": {
       "x-scope": "gateway",
       "description": "v0.5 (D37, MVP-23 step 1): the calm waiting page for schild's own overload answers. A document navigation (Sec-Fetch-Dest document, or without Fetch Metadata an Accept preferring text/html; GET, HEAD and POST) answered 503 with fail-closed reason waf_busy, waf_timeout, or body_busy gets the waiting page (503, jittered Retry-After 5-8 s, meta refresh, German or English, the website name, no incident number); every other request with those reasons gets 503 + problem details. Never a pass: fail closed stays fail closed. Rules in contracts/waiting-page.md. Per-website text and image overrides are not part of this version.",

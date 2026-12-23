@@ -23,7 +23,6 @@ func listenersOfSite(cfg *config.Site) []modules.OwnListener {
 		{Setting: "listen.dashboard", Address: cfg.Listen.Dashboard, Opens: *cfg.Dashboard.Enabled},
 		{Setting: "listen.metrics", Address: cfg.Listen.Metrics, Opens: true},
 		{Setting: "listen.health", Address: cfg.Listen.Health, Opens: true},
-		{Setting: "agent_api.listen", Address: cfg.AgentAPI.Listen, Opens: cfg.AgentAPI.On()},
 	}
 	if cfg.Cluster.Enabled {
 		own = append(own, modules.OwnListener{Setting: "cluster.listen", Address: cfg.Cluster.Listen, Opens: true})

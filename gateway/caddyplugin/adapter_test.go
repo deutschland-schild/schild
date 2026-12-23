@@ -30,10 +30,19 @@ func socketDir(t *testing.T) string {
 	return dir
 }
 
+// adaptSite is `--adapter schild`, with a port of its own for the agent API.
 func adaptSite(t *testing.T, path string, body []byte) ([]byte, error) {
 	t.Helper()
-	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
-	return cfg, err
+	b, _, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	if err != nil {
+		return b, err
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)["agentapi"] = map[string]any{"listen": agentAddr(t, path)}
+	return json.Marshal(cfg)
 }
 
 // TestAdapterTakesEveryValidSite: every schild.yaml the contract calls valid
@@ -129,7 +138,7 @@ func TestAdaptedSiteServes(t *testing.T) {
 			dir, addr := socketDir(t), testport.Free(t)
 			t.Setenv("SCHILD_DATA_DIR", dir)
 			_, port, _ := net.SplitHostPort(addr)
-			site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\n", testport.Free(t))
+			site := "config_version: 0\nnode_name: t\n"
 			listen := fmt.Sprintf("dashboard: %q, metrics: %q", testport.Free(t), testport.Free(t))
 			if mode == "proxy" {
 				site += fmt.Sprintf("listen: {proxy: %q, %s}\nupstream: {url: %q}\n", addr, listen, backend.URL)
@@ -219,21 +228,26 @@ func TestAdaptedProxyLogs(t *testing.T) {
 func TestAdapterRefusesSiteOnOwnListener(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SCHILD_DATA_DIR", dir)
+	onAgentAPI := filepath.Join(dir, "Caddyfile.agentapi")
+	// The agent API has its default here: the adapter gives modules no other settings.
+	if err := os.WriteFile(onAgentAPI, []byte("http://shop.example:8789 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	cf := filepath.Join(dir, "Caddyfile")
 	if err := os.WriteFile(cf, []byte("http://shop.example:9555 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ingress := "ingress: {caddyfile: " + cf + "}\n"
-	for key, site := range map[string]string{
-		"listen.dashboard": ingress + "listen: {dashboard: \"127.0.0.1:9555\"}\n",
-		"listen.metrics":   "listen: {proxy: \":9555\", metrics: \"127.0.0.1:9555\"}\nupstream: {url: \"http://127.0.0.1:9\"}\n",
-		"listen.health":    ingress + "listen: {health: \"127.0.0.1:9555\"}\n",
-		"agent_api.listen": ingress + "agent_api: {listen: \"127.0.0.1:9555\"}\n",
-		"":                 ingress,
+	for own, site := range map[string]string{
+		"listen.dashboard 127.0.0.1:9555": ingress + "listen: {dashboard: \"127.0.0.1:9555\"}\n",
+		"listen.metrics 127.0.0.1:9555":   "listen: {proxy: \":9555\", metrics: \"127.0.0.1:9555\"}\nupstream: {url: \"http://127.0.0.1:9\"}\n",
+		"listen.health 127.0.0.1:9555":    ingress + "listen: {health: \"127.0.0.1:9555\"}\n",
+		"agentapi.listen 127.0.0.1:8789":  "ingress: {caddyfile: " + onAgentAPI + "}\n",
+		"":                                ingress,
 	} {
 		_, err := adaptSite(t, "schild.yaml", []byte("config_version: 0\nnode_name: t\n"+site))
-		if key == "" && err != nil || key != "" && (err == nil || !strings.Contains(err.Error(), key+" 127.0.0.1:9555")) {
-			t.Errorf("%q: %v", key, err)
+		if own == "" && err != nil || own != "" && (err == nil || !strings.Contains(err.Error(), own)) {
+			t.Errorf("%q: %v", own, err)
 		}
 	}
 }

@@ -19,7 +19,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
   - Operator-scoped entries (config, CLI `schild allow`, dashboard): IPs, CIDRs, or DynDNS hostnames with TTL (`24h`, `7d`, `30d`, `never`) and level `no_block` (inspects/logs, never blocks) or `bypass_waf` (skips all checks). Operator own IPs always win over every block, including cluster-replicated blocks.
   - Website-scoped entries (`website_allowlist_v1`, via Integration API, max 50/website, capped at `no_block`): beat website manual blocks and automatic scenarios/rate limits, but do **not** bypass operator/agent manual blocks ([`FEAT-04`](websites-and-scope.md)).
 - **Manual & Agent blocks:**
-  - Dashboard manual blocks (`DashboardSource`) and Agent API blocks (`AgentSource`, scope `blocks:write`, budgets `agent_api.block_writes_per_hour` = 600, `max_agent_blocks` = 2,000) share the same active block table and incident model (`XXXX-XXXX`), capped at 24 h (7 days for hosting IPs).
+  - Dashboard manual blocks (`DashboardSource`) and Agent API blocks (`AgentSource`, scope `blocks:write`, budgets `block_writes_per_hour` = 600, `max_agent_blocks` = 2,000) share the same active block table and incident model (`XXXX-XXXX`), capped at 24 h (7 days for hosting IPs).
   - Never block allowlisted IPs; lifting/releasing in the dashboard lifts all blocks for that address across the cluster (`ClassLifts`).
 - **Website-scoped manual blocks (`gateway/internal/feature/behaviour/impl/behaviour_engine/siteblocks.go`):** Set via Integration API (`blocks:write`, max 50/website); scoped strictly to one website and never pushed to the host firewall.
 - **Host nftables firewall (`schild firewall run`, `gateway/internal/host/nftfw`):**

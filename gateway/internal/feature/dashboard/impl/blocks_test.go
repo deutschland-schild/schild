@@ -54,12 +54,13 @@ func syncFirewall(t *testing.T, h *apptest.Harness, tok string, req firewall.Syn
 	return w.Code, ans
 }
 
-const agentOn = "agent_api:\n  enabled: true\n  requests_per_minute: 600\n"
+// manyAgentCalls are the module settings for a test that calls the agent API often.
+var manyAgentCalls = map[string]string{"agentapi": `{"requests_per_minute": 600}`}
 
 // FEAT-10: every block that runs is in the list and in the answer for the
 // firewall; the list says what the firewall applied.
 func TestBlocksListAndFirewallSync(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "autoblock", Extra: agentOn})
+	h := apptest.New(t, apptest.Options{Mode: "autoblock", ModuleSettings: manyAgentCalls})
 	h.Login()
 	l := decode[dashboard.BlockList](t, expect(t, h, "GET", "/blocks", nil, 200, "BlockList"))
 	if len(l.Items) != 0 || l.Total != 0 || l.Firewall.State != "off" || l.Firewall.Table != firewall.Table {
@@ -103,7 +104,7 @@ func TestBlocksListAndFirewallSync(t *testing.T) {
 
 // The firewall's token reads nothing else, and other tokens cannot sync.
 func TestFirewallScopeIsNarrow(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "autoblock", Extra: agentOn})
+	h := apptest.New(t, apptest.Options{Mode: "autoblock", ModuleSettings: manyAgentCalls})
 	tok := firewallToken(t, h)
 	for _, path := range []string{"/agent/v0/status", "/agent/v0/events", "/agent/v0/websites"} {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
@@ -129,7 +130,7 @@ func TestFirewallScopeIsNarrow(t *testing.T) {
 // Unblocking in the dashboard ends the block for good (FEAT-10): it leaves the
 // list and the next answer to the firewall, at once.
 func TestUnblockTakesTheBlockOutOfTheFirewall(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "review", Extra: agentOn + "behaviour:\n  presets: [wordpress]\n  scenarios:\n    login_bruteforce: {mode: block}\n"})
+	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: manyAgentCalls, Extra: "behaviour:\n  presets: [wordpress]\n  scenarios:\n    login_bruteforce: {mode: block}\n"})
 	h.Login()
 	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
@@ -182,7 +183,7 @@ func TestUnblockTakesTheBlockOutOfTheFirewall(t *testing.T) {
 // listed, handed to the firewall and recorded; own, private and shared
 // addresses are refused, and the unblock frees it again.
 func TestBlockByHand(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "autoblock", Extra: agentOn})
+	h := apptest.New(t, apptest.Options{Mode: "autoblock", ModuleSettings: manyAgentCalls})
 	h.Login()
 	const attacker = "203.0.113.50"
 	body := func(addr string, set map[string]any) map[string]any {

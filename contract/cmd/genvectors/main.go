@@ -96,8 +96,6 @@ func main() {
 	genSiteConfigV04Monitoring(g)
 	// v0.4 addendum (2026-10-28): WAF evaluation keys, behaviour reason learning.
 	genV04Addendum(g)
-	// v0.4 (MVP-21): agent API.
-	genSiteConfigV04AgentAPI(g)
 	// v0.5 (MVP-22, D35): request ring, bots, geo; bot catalogue, bot
 	// matching and geo field mapping.
 	genSiteConfigV05(g)
@@ -169,7 +167,6 @@ func main() {
 	clusterRecordLate := genClusterRecord(g)
 	// Draft (MVP-36): the audit log.
 	genAudit(g)
-	genSiteConfigAgentAPIAnyInterface(g)
 	// MVP-36 as built: audit.keep_days and audit.stream.
 	genSiteConfigAudit(g)
 	// D108: the hints of the audit log mark only the server.

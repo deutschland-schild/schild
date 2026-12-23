@@ -17,7 +17,7 @@ type tokenLimit struct {
 // admit applies requests_per_minute and max_concurrent of the token; nil
 // release means refused (retry after seconds).
 func (s *AgentAPIService) admit(token *store.AgentToken) (release func(), retry int) {
-	cfg := s.cfg().AgentAPI
+	cfg := s.apiConfig
 	stored, _ := s.limits.LoadOrStore(token.ID, &tokenLimit{})
 	limit := stored.(*tokenLimit)
 	now := s.now()

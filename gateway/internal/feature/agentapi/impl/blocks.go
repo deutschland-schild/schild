@@ -69,7 +69,7 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	d, cfg, token := s.Blocks, s.cfg().AgentAPI, call.token
+	d, cfg, token := s.Blocks, s.apiConfig, call.token
 	now := s.now()
 	d.mu.Lock()
 	budget := d.budget(token.ID, cfg.BlockWritesPerHour, cfg.MaxAgentBlocks, now)
@@ -144,7 +144,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusInternalServerError, "internal", "The target could not be read.")
 		return
 	}
-	d, cfg, token := s.Blocks, s.cfg().AgentAPI, call.token
+	d, cfg, token := s.Blocks, s.apiConfig, call.token
 	now := s.now()
 	// One decision at a time: the budget and the cap count what the last one did.
 	d.mu.Lock()
@@ -262,7 +262,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 	case incident.Status == "unblocked":
 		status = "unblocked"
 	}
-	d, cfg, token := s.Blocks, s.cfg().AgentAPI, call.token
+	d, cfg, token := s.Blocks, s.apiConfig, call.token
 	now := s.now()
 	d.mu.Lock()
 	defer d.mu.Unlock()

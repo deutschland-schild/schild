@@ -12,7 +12,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -36,38 +35,38 @@ func (gw *Gateway) forAgentAPI() modules.ForAgentAPI {
 	}
 }
 
-// The switch of the agent API in schild.db, as feature/agentapi stores it. The
-// core knows it by name, because the agent API is on unless somebody turns it
-// off: a build without the module must not start as if it were there.
+// The switch of the agent API in schild.db, as feature/agentapi stores it. The core
+// knows it by name: a build without the module must not start as if the API were there
+// that somebody switched on.
 const (
 	agentSwitchKey = "agent_api_v1"
 	agentModule    = "schild.agentapi"
 )
 
-// checkAgentModule refuses to start a gateway whose agent API is on, by
-// schild.yaml and by the switch of the dashboard, and that has no module for it.
-func (gw *Gateway) checkAgentModule(ctx context.Context, cfg *config.Site, from map[string]modules.SchildServiceFactory) error {
-	if from[agentModule] != nil || !cfg.AgentAPI.On() {
+// checkAgentModule refuses to start a gateway without the module while the dashboard has
+// the agent API switched on. Without that switch a config that leaves the module out
+// leaves the API out: its settings lie with the module, so nothing else can say "off".
+func (gw *Gateway) checkAgentModule(ctx context.Context, from map[string]modules.SchildServiceFactory) error {
+	if from[agentModule] != nil {
+		return nil
+	}
+	raw, err := gw.Store.Get(ctx, agentSwitchKey)
+	if errors.Is(err, store.ErrNotFound) {
 		return nil
 	}
 	var set struct {
-		Enabled *bool `json:"enabled"`
+		Enabled bool `json:"enabled"` // false in a part of the switch, which a group shares field by field
 	}
-	raw, err := gw.Store.Get(ctx, agentSwitchKey)
 	if err == nil {
 		err = json.Unmarshal(raw, &set)
 	}
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	if err != nil {
 		return fmt.Errorf("the switch of the agent API: %w", err)
 	}
-	where := "agent_api.enabled is true"
-	if set.Enabled != nil {
-		if !*set.Enabled {
-			return nil
-		}
-		where += ", and the dashboard switched the agent API on"
+	if !set.Enabled {
+		return nil
 	}
-	return fmt.Errorf("%s, and the module %s is not loaded: "+LoadModule+", or set agent_api.enabled to false", where, agentModule)
+	return fmt.Errorf("the dashboard switched the agent API on, and the module %s is not loaded: "+LoadModule+", or switch it off in the dashboard with a build that has the module", agentModule)
 }
 
 // ownAddress: nobody blocks the allowlist, this host or a trusted

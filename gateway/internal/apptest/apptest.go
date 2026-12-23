@@ -198,9 +198,8 @@ func New(t testing.TB, o Options) *Harness {
 		proxyAddr, dashAddr, metricsAddr = FreeAddr(t), FreeAddr(t), FreeAddr(t)
 	}
 	h.ProxyAddr, h.DashAddr, h.MetricsAddr = proxyAddr, dashAddr, metricsAddr
-	if o.Listeners && !strings.Contains(o.Extra, "agent_api:") {
+	if _, own := o.ModuleSettings["agentapi"]; o.Listeners && !own {
 		h.AgentAddr = FreeAddr(t)
-		o.Extra += fmt.Sprintf("agent_api: {listen: %q}\n", h.AgentAddr)
 	}
 	h.Backend = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.Hits.Add(1)
@@ -399,10 +398,11 @@ func Module[M any](h *Harness) M {
 	return none
 }
 
-// adapt makes the Caddy config of the schild.yaml and puts ModuleSettings into it.
+// adapt makes the Caddy config of the schild.yaml and puts ModuleSettings into it, and
+// AgentAddr unless they have settings of the agent API.
 func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning, error) {
 	b, said, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
-	if err != nil || len(h.ModuleSettings) == 0 {
+	if err != nil || len(h.ModuleSettings) == 0 && h.AgentAddr == "" {
 		return b, said, err
 	}
 	var cfg map[string]any
@@ -410,6 +410,9 @@ func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning
 		return nil, said, err
 	}
 	loaded := cfg["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)
+	if h.AgentAddr != "" {
+		loaded["agentapi"] = map[string]string{"listen": h.AgentAddr}
+	}
 	for name, settings := range h.ModuleSettings {
 		loaded[name] = json.RawMessage(settings)
 	}

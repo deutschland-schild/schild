@@ -18,7 +18,7 @@ import (
 // schild.yaml and the other with a module.
 func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 	core.Parallel(t)
-	const portalOn = `{"enabled": true, "listen": "127.0.0.1:9555"}`
+	const portalOn, agentOn = `{"enabled": true, "listen": "127.0.0.1:9555"}`, `{"listen": "127.0.0.1:9555"}`
 	for _, c := range []struct {
 		name, yaml string
 		settings   map[string]string
@@ -28,9 +28,15 @@ func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 		{"integration API and dashboard", "listen: {dashboard: \"127.0.0.1:9555\"}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "listen.dashboard"}},
 		{"integration API and metrics", "listen: {metrics: \"127.0.0.1:9555\"}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "listen.metrics"}},
 		{"integration API and health", "listen: {health: \"127.0.0.1:9555\"}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "listen.health"}},
-		{"integration API and agent API", "agent_api: {listen: \"127.0.0.1:9555\"}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "agent_api.listen"}},
+		{"integration API and agent API", "", map[string]string{"integrationapi": portalOn, "agentapi": agentOn}, []string{"integrationapi.listen 127.0.0.1:9555", "agentapi.listen"}},
 		{"integration API and cluster", "cluster: {enabled: true, listen: \"127.0.0.1:9555\", secret_file: /etc/schild/secret}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "cluster.listen"}},
 		{"another spelling of an IPv6 address", "listen: {health: \"[0:0:0:0:0:0:0:1]:9555\"}\n", map[string]string{"integrationapi": `{"enabled": true, "listen": "[::1]:9555"}`}, []string{"integrationapi.listen [::1]:9555", "listen.health"}},
+		{"agent API and dashboard", "listen: {dashboard: \"127.0.0.1:9555\"}\n", map[string]string{"agentapi": agentOn}, []string{"agentapi.listen 127.0.0.1:9555", "listen.dashboard"}},
+		{"agent API and metrics", "listen: {metrics: \"127.0.0.1:9555\"}\n", map[string]string{"agentapi": agentOn}, []string{"agentapi.listen 127.0.0.1:9555", "listen.metrics"}},
+		{"agent API and health", "listen: {health: \"127.0.0.1:9555\"}\n", map[string]string{"agentapi": agentOn}, []string{"agentapi.listen 127.0.0.1:9555", "listen.health"}},
+		{"agent API and the default of the dashboard", "", map[string]string{"agentapi": `{"listen": "127.0.0.1:8788"}`}, []string{"agentapi.listen 127.0.0.1:8788", "listen.dashboard"}},
+		{"agent API switched off, and metrics", "listen: {metrics: \"127.0.0.1:9555\"}\n", map[string]string{"agentapi": `{"enabled": false, "listen": "127.0.0.1:9555"}`}, []string{"agentapi.listen 127.0.0.1:9555", "listen.metrics"}},
+		{"agent API on the port of a dashboard that moved", "listen: {dashboard: \"127.0.0.1:9556\"}\n", map[string]string{"agentapi": `{"listen": "127.0.0.1:8788"}`}, nil},
 		{"integration API switched off", "listen: {dashboard: \"127.0.0.1:9555\"}\n", map[string]string{"integrationapi": `{"listen": "127.0.0.1:9555"}`}, nil},
 	} {
 		cfg, err := config.ParseSite([]byte("config_version: 0\nnode_name: t\nupstream: {url: \"http://127.0.0.1:9\"}\n" + c.yaml))
@@ -52,9 +58,9 @@ func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 // Without Caddy the core refuses such a config itself.
 func TestStartRefusedByTheAddressOfAnotherListener(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{NewFails: true, Extra: "agent_api: {listen: \"127.0.0.1:9555\"}\n", ModuleSettings: integrationAPIOn("127.0.0.1:9555")})
-	if !strings.Contains(h.NewErr.Error(), "agent_api.listen") {
-		t.Errorf("%v does not name agent_api.listen", h.NewErr)
+	h := apptest.New(t, apptest.Options{NewFails: true, ModuleSettings: map[string]string{"integrationapi": integrationAPIOn("127.0.0.1:9555")["integrationapi"], "agentapi": `{"listen": "127.0.0.1:9555"}`}})
+	if !strings.Contains(h.NewErr.Error(), "agentapi.listen") {
+		t.Errorf("%v does not name agentapi.listen", h.NewErr)
 	}
 }
 
@@ -70,6 +76,7 @@ func TestNoWebsiteOnTheListenerOfAModule(t *testing.T) {
 	website := "{\n\tauto_https off\n}\nhttp://a.example:" + port + " {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	for module, settings := range map[string]map[string]string{
 		"integrationapi": integrationAPIOn(addr),
+		"agentapi":       agentAPIOn(addr),
 	} {
 		t.Run(module, func(t *testing.T) {
 			refusal := module + ".listen " + addr + " is also the address of a website"

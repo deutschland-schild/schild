@@ -262,12 +262,6 @@ func checkSiteConfig(v map[string]any) error {
 			return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.dashboard, listen.metrics or listen.proxy", hl)
 		}
 	}
-	if a, ok := v["agent_api"].(map[string]any); ok {
-		al := str(a, "listen", "127.0.0.1:8789")
-		if al == dash || al == met || (hl != "" && al == hl) {
-			return contract.Errf(contract.CodeConfig, "agent_api.listen %s equals listen.dashboard, listen.metrics or listen.health", al)
-		}
-	}
 	// D114: dashboard.tls cert_file and key_file belong together; non-loopback
 	// listen.dashboard needs dashboard.tls (except unspecified 0.0.0.0 / [::]
 	// for containers, which the runtime checks).

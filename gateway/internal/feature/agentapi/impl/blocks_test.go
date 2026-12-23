@@ -25,7 +25,13 @@ const (
 
 func blockAgent(t *testing.T, mode, extra string) *apptestAgent {
 	t.Helper()
-	h := apptest.New(t, apptest.Options{Mode: mode, Extra: "agent_api:\n  enabled: true\n  requests_per_minute: 600\n" + extra})
+	return blockAgentWith(t, mode, extra, `"requests_per_minute": 600`)
+}
+
+// blockAgentWith is blockAgent with these fields of the module settings.
+func blockAgentWith(t *testing.T, mode, extra, fields string) *apptestAgent {
+	t.Helper()
+	h := apptest.New(t, apptest.Options{Mode: mode, Extra: extra, ModuleSettings: agentSettings(fields)})
 	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 }
 
@@ -187,7 +193,7 @@ func TestAgentBlockOwnAndReleased(t *testing.T) {
 }
 
 func TestAgentBlockBudgetAndCap(t *testing.T) {
-	a := blockAgent(t, "autoblock", "  block_writes_per_hour: 2\n")
+	a := blockAgentWith(t, "autoblock", "", `"requests_per_minute": 600, "block_writes_per_hour": 2`)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	for i := 1; i <= 2; i++ {
 		_, ev := incidentOf(t, a, fmt.Sprintf("198.51.100.%d", i))
@@ -206,7 +212,7 @@ func TestAgentBlockBudgetAndCap(t *testing.T) {
 		t.Fatalf("second token: %d %s", w.Code, w.Body)
 	}
 
-	b := blockAgent(t, "autoblock", "  max_agent_blocks: 1\n")
+	b := blockAgentWith(t, "autoblock", "", `"requests_per_minute": 600, "max_agent_blocks": 1`)
 	btok := b.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	_, e1 := incidentOf(t, b, "198.51.100.1")
 	_, e2 := incidentOf(t, b, "198.51.100.2")

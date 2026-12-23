@@ -12,9 +12,11 @@ import (
 type HasSwitch interface {
 	AgentAPISwitch(ctx context.Context) Switch
 	// SetAgentAPI opens or closes the listener before it returns; nil gives the
-	// switch back to schild.yaml. After ErrListen and
+	// switch back to the config. After ErrListen and
 	// ErrOffInConfig the switch is as it was, and is returned.
 	SetAgentAPI(ctx context.Context, enabled *bool, user string) (Switch, error)
+	// CallLogDays is how long the call log is kept.
+	CallLogDays() int
 	// FirewallState is what `schild firewall run` said in its last call
 	// (FEAT-10); ok is false before the first one.
 	FirewallState() (last firewall.Report, ok bool)
@@ -22,7 +24,7 @@ type HasSwitch interface {
 
 // Switch is the answer of getAgentAPI and setAgentAPI.
 type Switch struct {
-	// Enabled is what holds: off when schild.yaml says so, else the value of
+	// Enabled is what holds: off when the config says so, else the value of
 	// the dashboard, else on.
 	Enabled       bool   `json:"enabled"`
 	ConfigEnabled bool   `json:"config_enabled"`
@@ -38,9 +40,9 @@ type Switch struct {
 }
 
 // ErrListen: the listener of the agent API did not open.
-// ErrOffInConfig: schild.yaml has enabled false, which only the file
-// takes back.
+// ErrOffInConfig: the settings of the module have enabled false, which only a
+// reload with other settings takes back.
 var (
 	ErrListen      = errors.New("agent API listener did not open")
-	ErrOffInConfig = errors.New("agent API is off in schild.yaml")
+	ErrOffInConfig = errors.New("agent API is off in the config")
 )

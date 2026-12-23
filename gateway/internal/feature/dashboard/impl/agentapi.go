@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"time"
 
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
@@ -32,8 +33,7 @@ func (s *DashboardService) agentAPIState(ctx context.Context) agentapi.Switch {
 	if m := s.agentAPI(); m != nil {
 		return m.AgentAPISwitch(ctx)
 	}
-	c := s.config().AgentAPI
-	return agentapi.Switch{ConfigEnabled: c.On(), Source: "config", Listen: c.Listen}
+	return agentapi.Switch{Source: "config", Listen: contractapi.DefaultListen}
 }
 
 // firewallState is the last report of `schild firewall run`; ok is false while
@@ -50,7 +50,7 @@ func (s *DashboardService) getAgentAPI(w http.ResponseWriter, r *http.Request) {
 }
 
 // setAgentAPI switches the agent API on or off, or gives the switch back to
-// schild.yaml (FEAT-13, ADR-0007). Session and CSRF, no password: a token is still needed
+// the config (FEAT-13, ADR-0007). Session and CSRF, no password: a token is still needed
 // for every call, and tokens come from the host only.
 func (s *DashboardService) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 	var in agentAPIInput
@@ -77,7 +77,7 @@ func (s *DashboardService) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusConflict, "conflict", "Die Agent-API ließ sich auf "+st.Listen+" nicht öffnen. Der Port ist belegt, oder die Adresse ist außerhalb eines Containers nicht erlaubt. Der Schalter bleibt, wie er war.", nil)
 		return
 	case errors.Is(err, agentapi.ErrOffInConfig):
-		problem(w, http.StatusConflict, "config_limit", "Die Agent-API ist in schild.yaml ausgeschaltet (agent_api.enabled: false) und lässt sich nur dort wieder einschalten.", nil)
+		problem(w, http.StatusConflict, "config_limit", "Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agentapi) und lässt sich nur dort wieder einschalten.", nil)
 		return
 	case err != nil:
 		s.internal(w, err)
@@ -134,8 +134,11 @@ func (s *DashboardService) listAgentCalls(w http.ResponseWriter, r *http.Request
 	if from.IsZero() {
 		from = to.Add(-30 * 24 * time.Hour)
 	}
-	c := s.config().AgentAPI
-	out := agentCallLog{Enabled: s.agentAPIState(r.Context()).Enabled, LogDays: min(max(c.LogDays, 1), 90), Tokens: []agentToken{}, Items: []agentCall{}}
+	logDays := contractapi.DefaultLogDays // calls from before a build without the module
+	if m := s.agentAPI(); m != nil {
+		logDays = m.CallLogDays()
+	}
+	out := agentCallLog{Enabled: s.agentAPIState(r.Context()).Enabled, LogDays: logDays, Tokens: []agentToken{}, Items: []agentCall{}}
 	ctx := r.Context()
 	toks, err := s.store.ListAgentTokens(ctx)
 	if err != nil {

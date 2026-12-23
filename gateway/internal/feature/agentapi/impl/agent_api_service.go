@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -35,13 +36,14 @@ const prefix = "/agent/v0"
 // A reload makes a new one. What it must not lose lies in AgentAPIState.
 type AgentAPIService struct {
 	// dependencies
-	core     modules.SchildCore
-	store    *store.Store
-	eventLog *eventlog.Log
-	sites    *sites.Registry
-	auditLog *auditlog.Log
-	config   func() *config.Site
-	log      *slog.Logger
+	apiConfig agent_config.AgentAPIConfig // the settings of this API, config those of schild.yaml
+	core      modules.SchildCore
+	store     *store.Store
+	eventLog  *eventlog.Log
+	sites     *sites.Registry
+	auditLog  *auditlog.Log
+	config    func() *config.Site
+	log       *slog.Logger
 	// exceptions are the rule exceptions (ADR-0006).
 	exceptions modules.AgentExceptions
 
@@ -75,8 +77,8 @@ type AgentAPIService struct {
 
 // NewAgentAPIService counts on in state, which a reload hands from one config to the
 // next.
-func NewAgentAPIService(c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
-	s := &AgentAPIService{core: c, store: c.Store, eventLog: c.Events, sites: c.Sites, auditLog: c.Audit, config: c.Config, log: c.Log,
+func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
+	s := &AgentAPIService{apiConfig: apiConfig, core: c, store: c.Store, eventLog: c.Events, sites: c.Sites, auditLog: c.Audit, config: c.Config, log: c.Log,
 		exceptions:    c.ForAgentAPI.Exceptions,
 		AgentAPIState: state, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
@@ -99,7 +101,7 @@ func (s *AgentAPIService) Start() {
 		return
 	}
 	if err := s.listener.open(s); err != nil {
-		s.log.Error("agent API listener not started (request handling is not affected)", "addr", s.cfg().AgentAPI.Listen, "err", err)
+		s.log.Error("agent API listener not started (request handling is not affected)", "addr", s.apiConfig.Listen, "err", err)
 	}
 }
 

@@ -92,8 +92,10 @@ func TestModulesOfTheConfig(t *testing.T) {
 		if err := json.Unmarshal(siteConfig(t, s.cfgPath, nil), &cfg); err != nil {
 			t.Fatal(err)
 		}
+		app := cfg["apps"].(map[string]any)["schild"].(map[string]any)
+		delete(app, "modules")
 		if list != "" {
-			cfg["apps"].(map[string]any)["schild"].(map[string]any)["modules"] = json.RawMessage(list)
+			app["modules"] = json.RawMessage(list)
 		}
 		b, err := json.Marshal(cfg)
 		if err != nil {
@@ -114,7 +116,6 @@ func TestModulesOfTheConfig(t *testing.T) {
 	}
 	off := strings.Replace(string(yaml), "\nrules:\n  crowdsec: {", "\nrules:\n  crs: {state: off}\n  crowdsec: {state: off, ", 1)
 	off = strings.Replace(off, "\n  local: {", "\n  local: {state: off, ", 1)
-	off = strings.Replace(off, "\nagent_api: {", "\nagent_api: {enabled: false, ", 1)
 	write := func(yaml string) {
 		t.Helper()
 		if err := os.WriteFile(s.cfgPath, []byte(yaml), 0o600); err != nil {

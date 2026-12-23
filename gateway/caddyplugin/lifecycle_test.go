@@ -57,12 +57,11 @@ geo:
   db_path: %s
 storage:
   path: %s
-agent_api: {listen: %q}
 rules:
   crowdsec: {auto_update: false}
   local: {dir: %q}
 %s`, testport.Free(t), s.dash, s.metrics,
-		filepath.Join(dir, "geo", "geo.mmdb"), filepath.Join(dir, "data"), testport.Free(t), filepath.Join(dir, "rules.d"), extra)
+		filepath.Join(dir, "geo", "geo.mmdb"), filepath.Join(dir, "data"), filepath.Join(dir, "rules.d"), extra)
 	if err := os.WriteFile(s.cfgPath, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -75,6 +74,9 @@ func siteConfig(t *testing.T, path string, apps map[string]any) []byte {
 	t.Helper()
 	all := map[string]any{"schild": map[string]any{"config_file": path}}
 	maps.Copy(all, apps)
+	if app := all["schild"].(map[string]any); app["modules"] == nil {
+		app["modules"] = modulesOfTest(t, path)
+	}
 	cfg, err := json.Marshal(map[string]any{
 		"admin": map[string]any{"disabled": true, "config": map[string]any{"persist": false}},
 		"apps":  all,
@@ -83,6 +85,29 @@ func siteConfig(t *testing.T, path string, apps map[string]any) []byte {
 		t.Fatal(err)
 	}
 	return cfg
+}
+
+// modulesOfTest lists every module of the build, as a config without a list has them. The
+// agent API gets a port of its own, always the same for one schild.yaml.
+func modulesOfTest(t *testing.T, path string) map[string]any {
+	t.Helper()
+	list := map[string]any{}
+	for id := range Modules() {
+		list[strings.TrimPrefix(id, "schild.")] = map[string]any{}
+	}
+	list["agentapi"] = map[string]any{"listen": agentAddr(t, path)}
+	return list
+}
+
+var agentAddrs sync.Map // path of the schild.yaml -> address
+
+func agentAddr(t *testing.T, path string) string {
+	t.Helper()
+	if addr, ok := agentAddrs.Load(path); ok {
+		return addr.(string)
+	}
+	addr, _ := agentAddrs.LoadOrStore(path, testport.Free(t))
+	return addr.(string)
 }
 
 // failingApps is an HTTP app that does not start: its address is taken.
