@@ -16,7 +16,7 @@
 # halves. Project name: schild-testlab-t1.
 name: schild-testlab-t1
 
-x-ca: &ca "./secrets/ca.pem:/etc/schild-ca/ca.pem:ro"
+x-ca: &ca "./testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"
 
 x-lab: &lab
   image: schild-lab:dev
@@ -166,7 +166,7 @@ services:
     environment: *schildenv              # mode observe, profile test
     volumes:
       - ./config/t1/api:/etc/schild:ro
-      - ./secrets/geo:/var/lib/schild/geo:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
 
@@ -175,23 +175,23 @@ services:
     environment: *schildenv              # mode autoblock, profile production
     volumes:
       - ./config/t1/shop:/etc/schild:ro
-      - ./secrets/geo:/var/lib/schild/geo:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-shop:/var/lib/schild
       - export-shop:/var/lib/schild/export
 
   # ---- four labs of four operators (planned part, lab-side tests only) -------
   lab-a:
     <<: *lab
-    volumes: ["./config/t1/lab-a:/etc/schild-lab:ro", "./secrets/labs/lab-a:/run/schild-lab:ro", *ca, "labdata-a:/var/lib/schild-lab"]
+    volumes: ["./config/t1/lab-a:/etc/schild-lab:ro", "./testkeys/labs/lab-a:/run/schild-lab:ro", *ca, "labdata-a:/var/lib/schild-lab"]
   lab-b:
     <<: *lab
-    volumes: ["./config/t1/lab-b:/etc/schild-lab:ro", "./secrets/labs/lab-b:/run/schild-lab:ro", *ca, "labdata-b:/var/lib/schild-lab"]
+    volumes: ["./config/t1/lab-b:/etc/schild-lab:ro", "./testkeys/labs/lab-b:/run/schild-lab:ro", *ca, "labdata-b:/var/lib/schild-lab"]
   lab-c:
     <<: *lab
-    volumes: ["./config/t1/lab-c:/etc/schild-lab:ro", "./secrets/labs/lab-c:/run/schild-lab:ro", *ca, "labdata-c:/var/lib/schild-lab"]
+    volumes: ["./config/t1/lab-c:/etc/schild-lab:ro", "./testkeys/labs/lab-c:/run/schild-lab:ro", *ca, "labdata-c:/var/lib/schild-lab"]
   lab-d:
     <<: *lab
-    volumes: ["./config/t1/lab-d:/etc/schild-lab:ro", "./secrets/labs/lab-d:/run/schild-lab:ro", *ca, "labdata-d:/var/lib/schild-lab"]
+    volumes: ["./config/t1/lab-d:/etc/schild-lab:ro", "./testkeys/labs/lab-d:/run/schild-lab:ro", *ca, "labdata-d:/var/lib/schild-lab"]
 
   # Placeholder slot for the adversaries agent (MVP-07): a malicious lab.
   lab-mal:
@@ -291,17 +291,17 @@ services:
   schild-wp:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/wp:/etc/schild:ro", "./secrets/geo:/var/lib/schild/geo:ro"]
+    volumes: ["./config/t1/wp:/etc/schild:ro", "./testkeys/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   schild-dvwa:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/dvwa:/etc/schild:ro", "./secrets/geo:/var/lib/schild/geo:ro"]
+    volumes: ["./config/t1/dvwa:/etc/schild:ro", "./testkeys/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   schild-juice:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/juice:/etc/schild:ro", "./secrets/geo:/var/lib/schild/geo:ro"]
+    volumes: ["./config/t1/juice:/etc/schild:ro", "./testkeys/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   stripper-wp:
     <<: *stripper

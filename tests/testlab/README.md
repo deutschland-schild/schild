@@ -37,7 +37,7 @@ testlab/
     docker-compose.t1.yaml   profile t1: 2 light sites (observe / autoblock); 4 labs (4 operators),
                              2 relays; profile `full`: WordPress, DVWA, Juice Shop; `adversary`: lab-mal
     config/t0, config/t1     schild.yaml / lab.yaml per node (validated by compose/config_test.go)
-    secrets/                 generated, gitignored: TEST ONLY keys, test CA + TLS, geo fixture
+    testkeys/                generated, gitignored: TEST ONLY keys, test CA + TLS, geo fixture
   dockerfiles/testlab.Dockerfile
   scripts/                   preflight.sh, gen-secrets.sh, up.sh, smoke.sh, browser-check.mjs
   traffic/              MVP-06 (see below)
@@ -78,7 +78,7 @@ make testlab-agent-smoke           # MVP-11: agent steps against a running t1 (a
 make testlab-readonly-proof        # MVP-11: schild check changes nothing but the report dir
 make testlab-readonly-proof-selftest  # MVP-11: the proof passes a clean fake and catches a writing one
 make selftest                      # evaluator planted-fault self-test (MVP-05 kill criterion)
-make testlab-secrets               # TEST ONLY keys, test CA, TLS, geo fixture -> compose/secrets (gitignored)
+make testlab-secrets               # TEST ONLY keys, test CA, TLS, geo fixture -> compose/testkeys (gitignored)
 make testlab-up   PROFILE=t0|t1    # secrets, lab users, stack; waits until healthy
 make smoke        PROFILE=t0|t1    # end-to-end proof + evaluator + browser check (see below)
 make testlab-down PROFILE=t0|t1    # stop and remove containers, networks and volumes (incl. profile t12)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # TEST ONLY secrets of the MVP-11 agent lab (profile t1), written next to the
-# other test-lab secrets into testlab/compose/secrets/ (gitignored):
+# other test-lab secrets into testlab/compose/testkeys/ (gitignored):
 #
 #   sites/api/agent-tls/{cert,key}.pem   TLS certificate of the gateway's agent
 #                                        listener (host schild-api, own dev CA:
@@ -17,7 +17,7 @@
 # Idempotent: existing files are kept unless FORCE=1.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)  # repository root
-out="$root/tests/testlab/compose/secrets"
+out="$root/tests/testlab/compose/testkeys"
 tlsdir="$out/sites/api/agent-tls"
 if [ -f "$tlsdir/pin" ] && [ -f "$out/agents/app-unenrolled/agent.key" ] && [ "${FORCE:-0}" != 1 ]; then
   echo "testlab agent secrets: present (FORCE=1 regenerates)"

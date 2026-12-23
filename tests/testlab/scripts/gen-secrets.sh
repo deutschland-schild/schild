@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes the TEST ONLY secrets of the test lab into testlab/compose/secrets/
+# Writes the TEST ONLY secrets of the test lab into testlab/compose/testkeys/
 # (gitignored), shared by profiles t0 and t1:
 #
 #   ca.pem                         test CA (labs serve TLS with it; relays trust it)
@@ -15,7 +15,7 @@
 # files are kept unless FORCE=1.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)  # repository root
-out="$root/tests/testlab/compose/secrets"
+out="$root/tests/testlab/compose/testkeys"
 if [ -f "$out/ca.pem" ] && [ "${FORCE:-0}" != 1 ]; then
   echo "testlab secrets: present in $out (FORCE=1 regenerates)"
   "$root/tests/testlab/scripts/gen-agent-secrets.sh"   # MVP-11 agent lab (added later: fills in existing setups)

@@ -20,7 +20,7 @@
 # Project name: schild-testlab-t0.
 name: schild-testlab-t0
 
-x-ca: &ca "./secrets/ca.pem:/etc/schild-ca/ca.pem:ro"
+x-ca: &ca "./testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"
 
 x-lab: &lab
   image: schild-lab:dev
@@ -147,7 +147,7 @@ services:
       SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
     volumes:
       - ./config/t0/api:/etc/schild:ro
-      - ./secrets/geo:/var/lib/schild/geo:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
     networks: [sites]                      # D72: no federation, the gateway talks to no lab or relay
@@ -209,7 +209,7 @@ services:
       SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
     volumes:
       - ./config/t0/api-t12:/etc/schild:ro
-      - ./secrets/geo:/var/lib/schild/geo:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-api-t12:/var/lib/schild
       - export-api-t12:/var/lib/schild/export
     depends_on: { front-api: { condition: service_started } }
@@ -218,13 +218,13 @@ services:
   # ---- three labs of three operators (planned part, lab-side tests only) -----
   lab-a:
     <<: *lab
-    volumes: ["./config/t0/lab-a:/etc/schild-lab:ro", "./secrets/labs/lab-a:/run/schild-lab:ro", *ca, "labdata-a:/var/lib/schild-lab"]
+    volumes: ["./config/t0/lab-a:/etc/schild-lab:ro", "./testkeys/labs/lab-a:/run/schild-lab:ro", *ca, "labdata-a:/var/lib/schild-lab"]
   lab-b:
     <<: *lab
-    volumes: ["./config/t0/lab-b:/etc/schild-lab:ro", "./secrets/labs/lab-b:/run/schild-lab:ro", *ca, "labdata-b:/var/lib/schild-lab"]
+    volumes: ["./config/t0/lab-b:/etc/schild-lab:ro", "./testkeys/labs/lab-b:/run/schild-lab:ro", *ca, "labdata-b:/var/lib/schild-lab"]
   lab-c:
     <<: *lab
-    volumes: ["./config/t0/lab-c:/etc/schild-lab:ro", "./secrets/labs/lab-c:/run/schild-lab:ro", *ca, "labdata-c:/var/lib/schild-lab"]
+    volumes: ["./config/t0/lab-c:/etc/schild-lab:ro", "./testkeys/labs/lab-c:/run/schild-lab:ro", *ca, "labdata-c:/var/lib/schild-lab"]
 
   # ---- two relays (planned part, lab-side tests only) -------------------------
   relay-1:
