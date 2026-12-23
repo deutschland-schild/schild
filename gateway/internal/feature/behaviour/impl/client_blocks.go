@@ -4,8 +4,6 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -152,12 +150,11 @@ func (m *BehaviourService) EndBlocksOf(own func(netip.Addr) bool) {
 // ownAt returns the test whether an address is an own one of the operator at
 // now, always false in a build without the allowlist.
 func (m *BehaviourService) ownAt(now time.Time) func(netip.Addr) bool {
-	list, ok, _ := modules.Find[allowlist.Allowlist](m.core.Services()) // the app refuses two
 	return func(ip netip.Addr) bool {
-		if !ok {
+		if m.allowlist == nil {
 			return false
 		}
-		level, _ := list.Allowed(ip, "", now)
+		level, _ := m.allowlist.Allowed(ip, "", now)
 		return level != ""
 	}
 }

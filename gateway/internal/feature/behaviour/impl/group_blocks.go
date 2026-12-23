@@ -69,10 +69,10 @@ func (m *BehaviourService) JoinGroup() {
 
 // node are the records of the group, nil when this gateway shares no blocks.
 func (m *BehaviourService) node() cluster.GroupRecords {
-	if !m.group.joined.Load() {
+	if !m.group.joined.Load() || m.cluster == nil {
 		return nil
 	}
-	return cluster.RecordsOf(m.core)
+	return m.cluster.Records()
 }
 
 // groupLifted reports whether the group holds a lift of the incident: a record

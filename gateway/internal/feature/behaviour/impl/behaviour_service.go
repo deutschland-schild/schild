@@ -8,11 +8,13 @@ import (
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // BehaviourService is the behaviour rules, rate limits and blocks of one config, on
@@ -30,6 +32,10 @@ type BehaviourService struct {
 	// dependencies
 	core   modules.SchildCore
 	config config.BehaviourConfig
+	// of Connect, each nil without its module
+	allowlist allowlist.Allowlist
+	geo       geo.Geo
+	cluster   cluster.Group // nil without a group as well
 
 	// instantiated
 	*requests.Checker
@@ -78,8 +84,22 @@ func (m *BehaviourService) engineConfig() behaviour_engine.Config {
 	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.site.Mode == contractconfig.ModeObserve, InstalledAt: m.site.InstalledAt}
 }
 
+func (m *BehaviourService) Connect(others modules.Others) (err error) {
+	if m.allowlist, _, err = modules.Find[allowlist.Allowlist](others); err != nil {
+		return err
+	}
+	if m.geo, _, err = modules.Find[geo.Geo](others); err != nil {
+		return err
+	}
+	group, found, err := modules.Find[cluster.HasGroup](others)
+	if found {
+		m.cluster = group.Group()
+	}
+	return err
+}
+
 // UseSettings also brings back the kept blocks, the first time: they need the
-// modules schild.geo and schild.allowlist, which NewBehaviourService cannot ask yet.
+// modules schild.geo and schild.allowlist, which NewBehaviourService does not have yet.
 func (m *BehaviourService) UseSettings(ctx context.Context, s modules.Settings) {
 	m.runtime.mu.Lock()
 	m.site = s
@@ -131,14 +151,15 @@ func every(d time.Duration, f func()) func(context.Context) {
 }
 
 var (
-	_ modules.SchildService   = (*BehaviourService)(nil)
-	_ behaviour.Behaviour     = (*BehaviourService)(nil)
-	_ modules.TakesSettings   = (*BehaviourService)(nil)
-	_ behaviour.Blocks        = (*BehaviourService)(nil)
-	_ behaviour.EndsBlocks    = (*BehaviourService)(nil)
-	_ behaviour.WebsiteBlocks = (*BehaviourService)(nil)
-	_ behaviour.Rules         = (*BehaviourService)(nil)
-	_ cluster.SharesBlocks    = (*BehaviourService)(nil)
-	_ cluster.SharesCounts    = (*BehaviourService)(nil)
-	_ cluster.HasSharedValues = (*BehaviourService)(nil)
+	_ modules.SchildService    = (*BehaviourService)(nil)
+	_ modules.ConnectsToOthers = (*BehaviourService)(nil)
+	_ behaviour.Behaviour      = (*BehaviourService)(nil)
+	_ modules.TakesSettings    = (*BehaviourService)(nil)
+	_ behaviour.Blocks         = (*BehaviourService)(nil)
+	_ behaviour.EndsBlocks     = (*BehaviourService)(nil)
+	_ behaviour.WebsiteBlocks  = (*BehaviourService)(nil)
+	_ behaviour.Rules          = (*BehaviourService)(nil)
+	_ cluster.SharesBlocks     = (*BehaviourService)(nil)
+	_ cluster.SharesCounts     = (*BehaviourService)(nil)
+	_ cluster.HasSharedValues  = (*BehaviourService)(nil)
 )
