@@ -137,6 +137,8 @@ import (
 type DynamicRoutesState struct {
 	// dependencies
 	core modules.SchildCore // what is taken from it is the gateway's, not that of a config
+	// cluster is of Connect, nil without a group.
+	cluster cluster.Group
 
 	// state
 	loadLock sync.Mutex // held for a whole load
@@ -308,18 +310,18 @@ func (m *DynamicRoutesState) RouteConflicts() []RouteConflict {
 	return out
 }
 
-// group is the routes of the group, nil on a gateway that has none.
-func (m *DynamicRoutesState) group() cluster.GroupRoutes {
-	if group := cluster.Of(m.core); group != nil {
-		return group.Routes()
+// groupRoutes are the routes of the group, nil without one and until it has started.
+func (m *DynamicRoutesState) groupRoutes() cluster.GroupRoutes {
+	if m.cluster == nil {
+		return nil
 	}
-	return nil
+	return m.cluster.Routes()
 }
 
 // routesOfGroup reports whether this gateway has a group: its routes are
 // then the routes of the group, and a change is a record.
 func (m *DynamicRoutesState) routesOfGroup() bool {
-	return m.group() != nil
+	return m.groupRoutes() != nil
 }
 
 // CaddyfileChanging reports a load on its way. A reload in between would take the
