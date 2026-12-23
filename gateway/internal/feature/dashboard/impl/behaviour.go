@@ -268,7 +268,7 @@ func (s *DashboardService) behaviourRoutes(a func(string, http.HandlerFunc)) {
 }
 
 func (s *DashboardService) behaviourAvailable(w http.ResponseWriter) bool {
-	if s.blocks() == nil || s.rules() == nil {
+	if s.blocks == nil || s.rules == nil {
 		problem(w, http.StatusServiceUnavailable, "unavailable", "Verhalten und Limits sind auf diesem Gateway nicht aktiv.", nil)
 		return false
 	}
@@ -332,7 +332,7 @@ func (s *DashboardService) hitClient(h *behaviourHit, client *events.Client, eve
 	g := client.Geo
 	h.Geo = &eventGeo{Country: g.Country, City: g.City, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
 	ip, err := netip.ParseAddr(client.IP)
-	blocks, rules := s.blocks(), s.rules()
+	blocks, rules := s.blocks, s.rules
 	if err != nil || blocks == nil || rules == nil {
 		return
 	}
@@ -465,7 +465,7 @@ func (s *DashboardService) getBehaviourHit(w http.ResponseWriter, r *http.Reques
 				d.Requests = append(d.Requests, eventSummaryOf(x))
 			}
 		}
-		if blocks := s.blocks(); blocks != nil {
+		if blocks := s.blocks; blocks != nil {
 			if b, ok := blocks.RunningFor(ip); ok {
 				d.Blocks = append(d.Blocks, blockView(b))
 			}

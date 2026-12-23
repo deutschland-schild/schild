@@ -174,7 +174,7 @@ type wouldBlockContext struct {
 func (s *DashboardService) wouldBlockContext() wouldBlockContext {
 	rc := wouldBlockContext{learning: func(time.Time) bool { return false }}
 	rc.gatewayObserve = s.Mode() == decide.ModeObserve
-	if rules := s.rules(); rules != nil {
+	if rules := s.rules; rules != nil {
 		lu := rules.Rules().LearningUntil
 		// Zero means an unknown first start, which keeps learning.
 		rc.learning = func(t time.Time) bool { return lu.IsZero() || t.Before(lu) }

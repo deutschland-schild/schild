@@ -131,7 +131,7 @@ func (s *DashboardService) blockEnd(b *behaviourBlock, in *store.Incident) {
 		return
 	}
 	now := s.now()
-	blocks := s.blocks()
+	blocks := s.blocks
 	running, known := false, blocks != nil
 	if known && until.After(now) {
 		if ip, err := netip.ParseAddr(in.IP); err == nil {

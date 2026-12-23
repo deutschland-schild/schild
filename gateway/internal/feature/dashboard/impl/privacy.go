@@ -172,7 +172,7 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 	}
 	// A single gateway names no lifts, and still ends the block that runs.
 	running := 0
-	blocks := s.blocks()
+	blocks := s.blocks
 	if blocks != nil {
 		if _, ok := blocks.RunningFor(ip); ok {
 			running = 1
@@ -205,8 +205,8 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 	}
 	s.reloadAllow(r.Context())
 	out := privacyDeleteResult{IP: ip.String(), DeletedEvents: res.Events, DeletedSessions: res.Sessions, DeletedAllowlistEntries: res.Allowlist, ErasedRequests: erased}
-	if group := cluster.Of(s.core); group != nil {
-		out.Nodes = boundedNodes(group.Erased(r.Context(), ip, req.KeepIncidents))
+	if s.group != nil {
+		out.Nodes = boundedNodes(s.group.Erased(r.Context(), ip, req.KeepIncidents))
 	}
 	writeJSON(w, 200, out)
 }

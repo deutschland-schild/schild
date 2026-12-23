@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -123,8 +122,10 @@ func contains(l []string, x string) bool {
 func (s *DashboardService) serverState(now time.Time) (websites.Server, websites.ServerHealth) {
 	node := s.config().NodeName
 	// The nodes of a group often have the same node_name.
-	if member := cluster.RecordsOf(s.core); member != nil {
-		node = member.Name()
+	if s.group != nil {
+		if member := s.group.Records(); member != nil {
+			node = member.Name()
+		}
 	}
 	state := "ok"
 	if !s.Ready() {
@@ -168,7 +169,7 @@ func baselineOf(codes []string, withoutCRS bool) string {
 // without one, and none while the gateway has the CRS off, which no website brings
 // back.
 func (s *DashboardService) ownCRSState(website string) rules.State {
-	if state, _ := waf.CRSInForce(s.wafRules()); state == rules.StateOff {
+	if state, _ := waf.CRSInForce(s.wafRules); state == rules.StateOff {
 		return rules.State{}
 	}
 	return s.config().Websites[website].Rules.CRS.State
@@ -236,7 +237,6 @@ func (s *DashboardService) groupSitesNow(now time.Time) map[string]*monitoring.T
 
 // WebsiteList is listWebsites (also the agent API).
 func (s *DashboardService) WebsiteList(now time.Time) websites.List {
-	s.findModules()
 	v := s.websitesView()
 	srv, health := s.serverState(now)
 	out := websites.List{GeneratedAt: timeText(now), Node: srv.Node, Server: &health, Websites: []websites.Summary{}}
@@ -262,7 +262,6 @@ func (s *DashboardService) WebsiteList(now time.Time) websites.List {
 // WebsiteDetail is getWebsite (also the agent API); ok false for an
 // unknown id.
 func (s *DashboardService) WebsiteDetail(ctx context.Context, id string, now time.Time) (websites.Detail, bool) {
-	s.findModules()
 	v := s.websitesView()
 	w, ok := v.Website(id)
 	if !ok {
