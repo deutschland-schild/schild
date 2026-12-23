@@ -4,8 +4,8 @@ import (
 	"net/http"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -43,7 +43,7 @@ func (g *Gate) humanCheckEndpoint(w http.ResponseWriter, r *http.Request, ri *re
 // the "Kurze Prüfung" interstitial when the module wants one (ADR-0017 v1_cut).
 func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	sharedClass := ri.geo.NetClass == "cgnat" || ri.geo.NetClass == "mobile" || ri.geo.NetClass == "tor"
-	a := ri.mods.HumanCheck.Challenge(r, modules.HumanCheckRequest{
+	a := ri.mods.HumanCheck.Challenge(r, humancheck.HumanCheckRequest{
 		GuardRequest:      g.guardRequest(r, ri),
 		GoodBot:           g.goodBot(r, ri),
 		SharedScenarioHit: sharedClass && ri.wouldRL,

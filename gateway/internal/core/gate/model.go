@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -68,7 +69,7 @@ type Modules struct {
 	Crawlers modules.CrawlerControl
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut),
 	// nil without the module.
-	HumanCheck modules.HumanCheck
+	HumanCheck humancheck.HumanCheck
 	// Geo knows the country and the network of an address, nil without its
 	// module.
 	Geo modules.Geo

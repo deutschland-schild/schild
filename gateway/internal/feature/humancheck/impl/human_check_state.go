@@ -14,6 +14,7 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // HumanCheckState decides about requests and takes the solutions. It outlives a reload of
@@ -91,7 +92,7 @@ func (g *HumanCheckState) Endpoint(r *http.Request, q modules.GuardRequest) *mod
 // (ADR-0017 v1_cut) and returns the "Kurze Prüfung" interstitial when needed. A
 // request that passes loses the clearance cookie. Any internal error fails open
 // so visitors are never locked out.
-func (g *HumanCheckState) Challenge(r *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
+func (g *HumanCheckState) Challenge(r *http.Request, q humancheck.HumanCheckRequest) *modules.GuardAnswer {
 	decision, active := g.decide(r, q)
 	if !active {
 		return nil
@@ -240,7 +241,7 @@ func (g *HumanCheckState) answerEndpoint(w http.ResponseWriter, r *http.Request,
 
 // decide returns false when nothing asks for a check: neither the policy of the website nor
 // a distributed attack.
-func (g *HumanCheckState) decide(r *http.Request, q modules.HumanCheckRequest) (humanCheckDecision, bool) {
+func (g *HumanCheckState) decide(r *http.Request, q humancheck.HumanCheckRequest) (humanCheckDecision, bool) {
 	website, now := q.Website, q.Time
 	inForce := g.current.Load()
 	stored := inForce.Entries[website]
@@ -473,4 +474,4 @@ func isHTTPS(r *http.Request) bool {
 	return strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
 
-var _ modules.HumanCheck = (*HumanCheckState)(nil)
+var _ humancheck.HumanCheck = (*HumanCheckState)(nil)

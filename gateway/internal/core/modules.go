@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -100,7 +101,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if set.gate.Geo, _, err = modules.Find[modules.Geo](core); err != nil {
 		return nil, err
 	}
-	if set.gate.HumanCheck, _, err = modules.Find[modules.HumanCheck](core); err != nil {
+	if set.gate.HumanCheck, _, err = modules.Find[humancheck.HumanCheck](core); err != nil {
 		return nil, err
 	}
 	if set.gate.Allowlist, _, err = modules.Find[allowlist.Allowlist](core); err != nil {
