@@ -1,4 +1,4 @@
-package main
+package start_checks
 
 import (
 	"errors"
@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 )
 
 // storedCertificates counts the certificates in a Caddy storage root;
@@ -207,7 +209,7 @@ func ownerCommand(dir string) string {
 	uid := os.Getuid()
 	_, statErr := os.Stat(dir)
 	missing := errors.Is(statErr, os.ErrNotExist)
-	q := shellQuote(dir)
+	q := command_line.ShellQuote(dir)
 	if uid != 0 && readUnitSandbox().None {
 		cmd := fmt.Sprintf("chown -R %d:%d %s", uid, os.Getgid(), q)
 		if missing {

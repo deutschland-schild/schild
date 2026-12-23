@@ -5,12 +5,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 )
@@ -193,7 +193,7 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 	}
 
 	fmt.Fprintf(w, "wrote %s (Caddyfile %s, node_name %s)\n\n", o.Path, caddyfile, o.NodeName)
-	fprintIngress(w, cfg, ing, checkErr)
+	operator_caddyfile.PrintCheck(w, cfg, ing, checkErr)
 	fmt.Fprintln(w)
 
 	fmt.Fprintln(w, "certificates")
@@ -265,17 +265,7 @@ func logDirs(adapted []byte) []string {
 func copyStorageCommands(from string) []string {
 	return []string{
 		"sudo mkdir -p " + caddySwapStorage,
-		"sudo cp -a " + shellQuote(strings.TrimRight(from, "/")+"/.") + " " + caddySwapStorage + "/",
+		"sudo cp -a " + command_line.ShellQuote(strings.TrimRight(from, "/")+"/.") + " " + caddySwapStorage + "/",
 		"sudo chown -R schild:schild " + caddySwapStorage,
 	}
-}
-
-var shellSafeRe = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)
-
-// shellQuote quotes s for a POSIX shell when it needs quoting.
-func shellQuote(s string) string {
-	if shellSafeRe.MatchString(s) {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

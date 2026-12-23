@@ -1,4 +1,4 @@
-package main
+package start_checks
 
 import (
 	"errors"
@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/caddy-dns/hetzner/v2"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 )
 
@@ -24,7 +26,7 @@ func TestIngressValidateDNSToken(t *testing.T) {
 	cfg := writeStandalone(t, "*.example.test {\n\ttls {\n\t\tdns hetzner {file."+token+"}\n\t}\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	run := func(args ...string) (string, error) {
 		var err error
-		out := captureStdout(t, func() { err = cmdIngress(append([]string{"validate", "-config", cfg}, args...)) })
+		out := test_commands.CaptureStdout(t, func() { err = runIngress(append([]string{"validate", "-config", cfg}, args...)) })
 		return out, err
 	}
 	out, err := run()

@@ -207,14 +207,14 @@ func TestAuditList(t *testing.T) {
 		t.Fatal(err)
 	}
 	var err error
-	shown := captureStdout(t, func() {
+	shown := test_commands.CaptureStdout(t, func() {
 		err = agentapi.TokenCommand.Run([]string{"add", "--label", "Laptop", "-config", cfg, "-data", data})
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tokID := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(shown)
-	captureStdout(t, func() {
+	test_commands.CaptureStdout(t, func() {
 		err = accesslock.LockCommand.Run([]string{"on", "default", "--address", "198.51.100.0/24", "-config", cfg, "-data", data})
 	})
 	if err != nil {

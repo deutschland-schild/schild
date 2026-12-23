@@ -1,4 +1,4 @@
-package main
+package start_checks
 
 import (
 	"context"
@@ -8,17 +8,25 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
-	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
-// cmdPreflight prints what schild run checks before it starts.
-func cmdPreflight(args []string) error {
+// PreflightCommand is `schild preflight`.
+var PreflightCommand = command_line.Command{
+	Name: "preflight", Short: "Checks what schild run checks before it starts",
+	Long: `  schild preflight [--config FILE]
+      refuse test agent keys, "test" key ids and the test lab CA;
+      checks the Caddyfile in ingress mode; prints the result,
+      exit 1 when schild would refuse to start`,
+	Run: runPreflight,
+}
+
+// runPreflight prints what schild run checks before it starts.
+func runPreflight(args []string) error {
 	fs := flag.NewFlagSet("preflight", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
@@ -33,8 +41,8 @@ func cmdPreflight(args []string) error {
 	dir := config_file.DataDir(cfg, *data)
 	pf := preflight.Site(cfg)
 	printStoredSettings(dir, base)
-	ingressErr := checkIngress(cfg, dir, true)
-	budgetErr := checkBudget(cfg, dir, true)
+	ingressErr := checkCaddyfile(cfg, dir, true)
+	budgetErr := checkDiskBudget(cfg, dir, true)
 	pf.Print(os.Stdout)
 	if err := pf.Err(); err != nil {
 		return err
@@ -66,39 +74,4 @@ func printStoredSettings(dataDir string, base map[string]any) {
 	for _, n := range core.DroppedSettings(context.Background(), st, base) {
 		fmt.Printf("  WARN      %s\n", n)
 	}
-}
-
-// budgetCheck is replaced in tests.
-var budgetCheck = diskbudget.Check
-
-// checkBudget is the disk budget of ADR-0011 (contracts/storage-bounds.md
-// section 2): the bounds schild keeps on storage.path must fit the file
-// system, else `schild preflight` and `schild run` refuse (contract code
-// config, /retention/max_size_mb). print writes the figures.
-func checkBudget(cfg *config.Site, dataDir string, print bool) error {
-	f, err := budgetCheck(cfg, dataDir, core.WebsiteCount(cfg, dataDir))
-	if err != nil {
-		if print {
-			fmt.Printf("  note      storage budget not checked: %v\n", err)
-		}
-		return nil
-	}
-	if print {
-		state := "ok      "
-		switch f.Verdict {
-		case storage.BudgetHint:
-			state = "WARN    "
-		case storage.BudgetError:
-			state = "REFUSE  "
-		}
-		fmt.Printf("  %s  storage budget %s (used %s) on %s: total %s, available %s, reserve %s\n", state,
-			diskbudget.MiB(f.BudgetBytes), diskbudget.MiB(f.UsedBytes), f.Path, diskbudget.MiB(f.TotalBytes), diskbudget.MiB(f.AvailBytes), diskbudget.MiB(f.ReserveBytes))
-		if f.Verdict == storage.BudgetHint {
-			fmt.Println("            filling the bounds would leave less than the reserve available (hint storage_budget)")
-		}
-	}
-	if err := f.Err(); err != nil {
-		return fmt.Errorf("preflight: %w", err)
-	}
-	return nil
 }

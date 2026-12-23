@@ -1,0 +1,83 @@
+package start_checks
+
+import (
+	"fmt"
+	"maps"
+	"net"
+	"os"
+	"slices"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
+)
+
+// checkCaddyfile is the preflight part of ingress mode (ADR-0014): the Caddyfile
+// exists, adapts with the stock adapter and every site that reaches a
+// backend uses the schild directive. print writes the result (schild
+// preflight); otherwise only the error is returned.
+func checkCaddyfile(cfg *config.Site, dataDir string, print bool) error {
+	if print {
+		for _, n := range localChecks(cfg, dataDir) {
+			fmt.Printf("  %s\n", n)
+		}
+	}
+	if !cfg.CaddyIngress() {
+		return nil
+	}
+	ing, note, err := operator_caddyfile.CheckForCommand(cfg, dataDir)
+	if print {
+		if note != "" {
+			fmt.Printf("  NOTE      %s\n", note)
+		}
+		operator_caddyfile.PrintCheck(os.Stdout, cfg, ing, err)
+	}
+	if err != nil {
+		return fmt.Errorf("ingress: %w", err)
+	}
+	return nil
+}
+
+// localChecks are the notes of `schild preflight` beyond the key check:
+// data dir, the lines of the modules and listen addresses (ADR-0014).
+func localChecks(cfg *config.Site, dataDir string) []string {
+	var out []string
+	if fi, err := os.Stat(dataDir); err != nil || !fi.IsDir() {
+		out = append(out, fmt.Sprintf("note      data dir %s does not exist yet (created at start)", dataDir))
+	} else {
+		out = append(out, fmt.Sprintf("ok        data dir %s", dataDir))
+	}
+	build := caddymodule.Modules()
+	for _, id := range slices.Sorted(maps.Keys(build)) {
+		if m, ok := build[id].(modules.HasPreflightLines); ok {
+			out = append(out, m.PreflightLines(cfg, os.Getenv)...)
+		}
+	}
+	checkListeners := []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}}
+	if cfg.Listen.Health != "" {
+		checkListeners = append(checkListeners, struct{ name, addr string }{"health", cfg.Listen.Health})
+	}
+	for _, l := range checkListeners {
+		_, _, err := net.SplitHostPort(l.addr)
+		switch {
+		case err != nil:
+			out = append(out, fmt.Sprintf("WARN      %s listen address %q is not host:port", l.name, l.addr))
+		case listenaddr.Loopback(l.addr):
+			out = append(out, fmt.Sprintf("ok        %s on %s (loopback; reach it with ssh -L)", l.name, l.addr))
+		case l.name == "dashboard" && *cfg.Dashboard.Enabled:
+			msg := dashboard.ExposedMsg
+			if cfg.Dashboard.TLS.On() {
+				msg = dashboard.ExposedTLSMsg
+			}
+			out = append(out, fmt.Sprintf("WARN      dashboard on %s: %s", l.addr, msg))
+		case l.name == "health":
+			out = append(out, fmt.Sprintf("ok        health on %s (dedicated readiness listener for load balancers)", l.addr))
+		default:
+			out = append(out, fmt.Sprintf("WARN      %s on %s is not loopback: make sure only you can reach it", l.name, l.addr))
+		}
+	}
+	return out
+}

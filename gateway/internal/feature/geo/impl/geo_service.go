@@ -90,7 +90,7 @@ func (s *GeoService) logMissingDatabase() {
 		return
 	}
 	if _, ok := FindDatabaseFile(s.cfg.DBPath); !ok {
-		s.log.Info(MissingDatabaseNote(s.cfg))
+		s.log.Info(missingDatabaseNote(s.cfg))
 		return
 	}
 	s.log.Warn("geo database not loaded: country and network of an address stay unknown, everything else works", "err", s.openError)
