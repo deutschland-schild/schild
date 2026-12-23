@@ -14,7 +14,7 @@ The request path is one chain, top-down, and imports only point down:
 
 | Layer | Package | You touch it when… |
 | --- | --- | --- |
-| Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`Guard`, `HumanCheck`, `Geo`, …) |
+| Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `Guard`, `HasCaddyfile`, …) |
 | Request gate | `internal/core/gate` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
 | Core | `internal/core/*` | Changing what every feature needs: `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `limits/connlimit`, `limits/waitpage`, `jobs`, `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, `host_commands` |
 | Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck` |
@@ -41,14 +41,14 @@ Decision table — pick the row before creating a file:
 
 | Task | Home | Contract |
 | --- | --- | --- |
-| New protection | `internal/feature/<name>` as a module | An interface in `internal/core/modules/gate.go` that the gate asks; brings its own routes |
+| New protection | `internal/feature/<name>` as a module | An interface in `internal/feature/<name>` that the gate asks; brings its own routes |
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to (`api_dashboard.go`, `api_integration.go`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
 | New host check or host tool | `internal/host/hostcheck`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
 | Something new the group shares | the module it belongs to (`cluster.HasSharedValues`, `HasSharedTables`); a new class of records in `internal/feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
 | New background loop / reload | `internal/core` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `core.NewGateway` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
-| New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too, or in `internal/core/modules/<package it is for>.go` when the core asks | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
+| New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `internal/core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
 | Wire everything together | `internal/core` only | `core.NewGateway` |
 
 Cross-feature imports are refused: a protection never imports another one or

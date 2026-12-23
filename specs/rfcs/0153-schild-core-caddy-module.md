@@ -211,7 +211,7 @@ gateway/
 
     | Contribution | Contract in | Collected by |
     | --- | --- | --- |
-    | a check in the pipeline (`Guard`, `CrawlerControl`, …) | `core/modules/gate.go` | `core/gate` |
+    | a check in the pipeline (`CrawlerControl`, `WAF`, …) | `feature/<name>` | `core/gate` |
     | a check that answers the request itself (the pages and the login of `accesslock`) | `core/modules` (`Guard`) | `core/gate` |
     | routes | `dashboard`, `agentapi`, `integrationapi` | the API |
     | commands for a running gateway | `core/host_commands` | the admin socket |
@@ -455,12 +455,12 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 
 **Phase 4 — Modules**
 
-- [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
+- [x] The contracts between the core and its modules (`core/modules` for what the core asks any module, `feature/<name>` for what one feature fulfils), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
 - [x] Each module brings its commands (`impl/command_*.go`, registered in `caddymodule`). The others lie next to what they are about, and `cmd/schild/commands.go` lists them: `preflight` and `ingress` in `core/start_checks`, `status` and `health` in `core/status_command`, `audit` below `core/auditlog`, `front` and `logcheck` below `host/`
 - [x] `schild init` is `feature/setup_wizard`, a feature of commands only. Only the `schild` binary has it: the steps it prints are about `schild.service`
 - [x] `geo` brings its lines of `schild preflight` (`modules.HasPreflightLines`)
-- [ ] `integrationapi`: what `internal/core` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
+- [ ] `integrationapi`: what `internal/core` still does for it (`core/modules/for_now.go`), with each feature that becomes a module
 - [x] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each
 - [ ] `waf_crowdsec` in the shape of `export`, the last one in the list `notYetInShape` in `gateway/feature_shape_test.go`. It knows the engine of `waf` and has to be cut from it first
 - [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)

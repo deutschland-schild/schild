@@ -48,7 +48,7 @@ Inspects HTTP request phases 1 and 2 in-process via Coraza (`v3.8.1`) with atomi
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.waf` in `gateway/internal/feature/waf/` (contract: `.`, `ruleset/` and `gateway/internal/core/modules/waf.go`; `impl/engine/`, `impl/registry/`, `caddymodule/`), `gateway/internal/feature/waf_crowdsec/`, `gateway/internal/core/gate/`, `gateway/internal/lib/decide/`, `gateway/internal/lib/blockpage/`, `gateway/internal/core/exceptions.go`
+- **Implementation:** the module `schild.waf` in `gateway/internal/feature/waf/` (contract: `.` and `ruleset/`; `impl/engine/`, `impl/registry/`, `caddymodule/`), `gateway/internal/feature/waf_crowdsec/`, `gateway/internal/core/gate/`, `gateway/internal/lib/decide/`, `gateway/internal/lib/blockpage/`, `gateway/internal/core/exceptions.go`
 - **Contracts:** `contract/rules/`, `contract/crowdsec/`, `contract/seclang/`, `contract/agentapi/exceptions.go`
 - **Tests:** `gateway/internal/feature/waf/**/*_test.go`, `gateway/internal/core/waf_module_test.go`, `gateway/internal/core/gate/withoutrules_test.go`, `gateway/caddyplugin/waf_reload_test.go`, `gateway/internal/lib/decide/*_test.go`, `make gateway-coraza`, `go-fuzz` (`FuzzValidate`)
 - **Related ADRs:** [`ADR-0004`](../adr/0004-unified-rule-repositories.md), [`ADR-0005`](../adr/0005-seclang-allowlist-subset.md), [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md)
