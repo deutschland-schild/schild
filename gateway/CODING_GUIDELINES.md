@@ -131,7 +131,7 @@ The life of a service:
 
 What a reload must not lose goes into a `StatePool` (section 9).
 
-A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `impl/host_commands.go` instead. `feature/allowlist` is an example. Commands about the gateway as a whole, such as `schild status`, stay in `cmd/schild`.
+A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `impl/host_commands.go` instead. `feature/allowlist` is an example. A feature can consist of commands only, such as `feature/setup_wizard`: it has no service and stands in the list `commandsOnly` of the shape test. Commands about the gateway as a whole, such as `schild status`, lie next to what they show or run, below `internal/core` or `internal/host`. `cmd/schild` only lists them.
 
 What to check, in this order:
 
