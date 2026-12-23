@@ -1,13 +1,13 @@
 //go:build !release
 
-// Package apptest assembles a complete schild (app.New) with a test backend
+// Package apptest assembles a complete schild (core.New) with a test backend
 // for integration and API contract tests. TEST ONLY.
 //
 // # Which test may run in parallel
 //
-// The tests of internal/app wait for real time most of the time, so they
+// The tests of internal/core wait for real time most of the time, so they
 // run in parallel where nothing of the process is theirs alone. A test
-// function calls app.Parallel(t) as its first statement (never t.Parallel
+// function calls core.Parallel(t) as its first statement (never t.Parallel
 // itself, see there for the reason) unless one of these holds, for the test
 // itself or for a helper it calls:
 //
@@ -16,7 +16,7 @@
 //     Caddyfile binds a gate for a moment. New refuses both in a parallel
 //     test.
 //   - It changes something of the package: a hook or a time of package app
-//     (the functions app.Set..., app.OneGroupHashKey, app.StartAsBuildBefore
+//     (the functions core.Set..., core.OneGroupHashKey, core.StartAsBuildBefore
 //     and variables such as loopRestart). These are for every gateway of the
 //     process.
 //   - It changes the process: t.Setenv, os.Chdir, TMPDIR.
@@ -30,7 +30,7 @@
 // show says so in a comment ("Not parallel: ...").
 //
 // What a parallel test may rely on: a directory of its own (t.TempDir), a
-// port of its own until it ends (FreeAddr), and state on its own *app.App
+// port of its own until it ends (FreeAddr), and state on its own *core.App
 // (methods such as App.SetClocks are fine).
 package apptest
 
@@ -62,8 +62,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
@@ -72,7 +72,7 @@ import (
 // Harness is a running schild with a test backend.
 type Harness struct {
 	T       testing.TB
-	App     *app.App
+	App     *core.App
 	Backend *httptest.Server
 	Proxy   *httptest.Server
 	Dash    *httptest.Server
@@ -90,12 +90,12 @@ type Harness struct {
 	done        chan error
 	startErr    error // of a start that was refused (Options.StartFails)
 	closed      bool
-	endModules  func() // of app.New, without Listeners
+	endModules  func() // of core.New, without Listeners
 	cancel      context.CancelFunc
 	Password    string
 	// SetupCode is the one of the first start, "" with a password or a reset.
 	SetupCode string
-	// NewErr is the error of app.New with Options.NewFails.
+	// NewErr is the error of core.New with Options.NewFails.
 	NewErr error
 }
 
@@ -137,12 +137,12 @@ type Options struct {
 	// StartFails: the test expects the start to be refused. Stop returns
 	// its error, and there is no App.
 	StartFails bool
-	// NewFails: the test expects app.New to refuse the start; the harness
+	// NewFails: the test expects core.New to refuse the start; the harness
 	// then holds its error (NewErr) and nothing runs.
 	NewFails bool
-	// BeforeLoops runs on the app after app.New and before its loops start:
+	// BeforeLoops runs on the app after core.New and before its loops start:
 	// a test sets a hook there that the first round of a loop has to meet.
-	BeforeLoops func(a *app.App)
+	BeforeLoops func(a *core.App)
 }
 
 // FreeAddr returns a 127.0.0.1 address for a listener of the app, which
@@ -224,7 +224,7 @@ func New(t testing.TB, o Options) *Harness {
 	if os.Getenv("SCHILD_TEST_LOG") != "" {
 		log = slog.New(slog.NewTextHandler(os.Stderr, nil))
 	}
-	var a *app.App
+	var a *core.App
 	var err error
 	loaded := caddyplugin.Modules()
 	if o.Listeners {
@@ -242,16 +242,16 @@ func New(t testing.TB, o Options) *Harness {
 			loaded = needed()
 		}
 		delete(loaded, o.Without)
-		var forConfig app.LoadedModules
+		var forConfig core.LoadedModules
 		forConfig, h.endModules = oneConfig(t, loaded)
-		a, err = app.New(ctx, app.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+		a, err = core.New(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
 	}
 	if o.NewFails {
 		cancel()
 		h.endModules()
 		h.Backend.Close()
 		if err == nil {
-			t.Fatal("app.New started, the test expects it to refuse")
+			t.Fatal("core.New started, the test expects it to refuse")
 		}
 		h.NewErr = err
 		return h
@@ -295,7 +295,7 @@ type runningDashboard interface {
 
 // dashboard answers with the dashboard of the config that runs, 404 in a build
 // without it.
-func (h *Harness) dashboard(a *app.App) http.Handler {
+func (h *Harness) dashboard(a *core.App) http.Handler {
 	var (
 		mu      sync.Mutex
 		service runningDashboard
@@ -327,7 +327,7 @@ func needed() map[string]modules.SchildServiceFactory {
 
 // NeededModules is the smallest build that starts with the default settings, for a
 // test of a build without another module. more are the modules the test needs besides.
-func NeededModules(t testing.TB, more ...string) app.LoadedModules {
+func NeededModules(t testing.TB, more ...string) core.LoadedModules {
 	factories := needed()
 	for _, id := range more {
 		factories[id] = caddyplugin.Modules()[id]
@@ -335,8 +335,8 @@ func NeededModules(t testing.TB, more ...string) app.LoadedModules {
 	return LoadModules(t, factories)
 }
 
-// LoadModules gives a gateway of app.New its modules, and ends them with the test.
-func LoadModules(t testing.TB, factories map[string]modules.SchildServiceFactory) app.LoadedModules {
+// LoadModules gives a gateway of core.New its modules, and ends them with the test.
+func LoadModules(t testing.TB, factories map[string]modules.SchildServiceFactory) core.LoadedModules {
 	loaded, end := oneConfig(t, factories)
 	t.Cleanup(end)
 	return loaded
@@ -344,9 +344,9 @@ func LoadModules(t testing.TB, factories map[string]modules.SchildServiceFactory
 
 // oneConfig are the modules for one config. end does what Caddy does with them when it
 // has ended.
-func oneConfig(t testing.TB, factories map[string]modules.SchildServiceFactory) (loaded app.LoadedModules, end func()) {
+func oneConfig(t testing.TB, factories map[string]modules.SchildServiceFactory) (loaded core.LoadedModules, end func()) {
 	var atConfigEnd []func() error
-	loaded = app.LoadedModules{Factories: factories, AtConfigEnd: func(f func() error) { atConfigEnd = append(atConfigEnd, f) }}
+	loaded = core.LoadedModules{Factories: factories, AtConfigEnd: func(f func() error) { atConfigEnd = append(atConfigEnd, f) }}
 	return loaded, func() {
 		cleanUp(t, factories)
 		for _, f := range atConfigEnd {
@@ -385,12 +385,12 @@ func Module[M any](h *Harness) M {
 // adapter, loaded by Caddy, which starts the module schild. It returns when
 // all of it runs. Caddy stops when ctx ends or the process gets SIGTERM, the
 // signal a drain sends.
-func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log *slog.Logger, o Options) (*app.App, error) {
-	var a *app.App
-	app.TestOptions = func(opts *app.Options) {
+func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log *slog.Logger, o Options) (*core.App, error) {
+	var a *core.App
+	core.TestOptions = func(opts *core.Options) {
 		// TMPDIR belongs to the whole test binary.
 		opts.Log, opts.BodyTemp, opts.BotsNow = log, false, botsNow(o)
-		opts.BeforeLoops = func(started *app.App) {
+		opts.BeforeLoops = func(started *core.App) {
 			a = started
 			a.Events.Validate = true
 			if o.BeforeLoops != nil {
@@ -398,7 +398,7 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 			}
 		}
 	}
-	defer func() { app.TestOptions = nil }()
+	defer func() { core.TestOptions = nil }()
 	// As `schild run` does before Caddy opens its admin socket in it.
 	if err := os.MkdirAll(filepath.Join(h.Dir, "data"), 0o700); err != nil {
 		return nil, err

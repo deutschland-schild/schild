@@ -1,0 +1,102 @@
+//go:build !release
+
+package core_test
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+)
+
+func siteFile(t *testing.T, h *apptest.Harness) (path, text string) {
+	t.Helper()
+	path = filepath.Join(h.Dir, "schild.yaml")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path, string(b)
+}
+
+func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
+	level, _, _ := core.RunningModule[*allowlist.AllowlistService](t, h.App).MatchFor(netip.MustParseAddr(ip), "", time.Now())
+	return level != ""
+}
+
+// TestReloadOfSettings: a changed schild.yaml reaches the running gateway,
+// which keeps its store, its gate and the counters of the behaviour rules (AC-2 of
+// RFC-0153). Going back to the old file brings the settings before it back.
+func TestReloadOfSettings(t *testing.T) {
+	t.Parallel()
+	h := apptest.New(t, apptest.Options{})
+	path, text := siteFile(t, h)
+	store, gate, counters := h.App.Store, h.App.Gate, h.App.Engine().EngineState
+
+	next := strings.Replace(text, "ip: 192.0.2.10,", "ip: 192.0.2.77,", 1) +
+		"behaviour: {rate_limits: [{id: shop-search, route: /suche, limit: 5, per: 1m, mode: observe}]}\nwaiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
+	change, err := h.App.CheckLoad(t.Context(), path, []byte(next), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !onAllowlist(t, h, "192.0.2.10") || len(h.App.Config().Behaviour.RateLimits) != 0 {
+		t.Fatal("the check changed the running settings")
+	}
+	if err := change.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	c := h.App.Config()
+	if onAllowlist(t, h, "192.0.2.10") || !onAllowlist(t, h, "192.0.2.77") {
+		t.Error("the allowlist of the new file is not in force")
+	}
+	if len(c.Behaviour.RateLimits) != 1 || c.WaitingPage.On() || c.Retention.MaxSizeMB != 300 {
+		t.Errorf("settings after the reload: %+v %+v %+v", c.Behaviour.RateLimits, c.WaitingPage, c.Retention)
+	}
+	if h.App.Store != store || h.App.Gate != gate || h.App.Engine().EngineState != counters {
+		t.Error("the reload built new state")
+	}
+	back, err := h.App.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := back.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !onAllowlist(t, h, "192.0.2.10") || onAllowlist(t, h, "192.0.2.77") || len(h.App.Config().Behaviour.RateLimits) != 0 {
+		t.Error("the old file did not bring its settings back")
+	}
+}
+
+// TestReloadNamesStartOnlySettings: a reload never drops a change silently.
+// It refuses keys that only a start reads and names each.
+func TestReloadNamesStartOnlySettings(t *testing.T) {
+	t.Parallel()
+	h := apptest.New(t, apptest.Options{})
+	path, text := siteFile(t, h)
+	next := text + "ingress: {trusted_proxies: [192.0.2.0/24]}\nretention: {raw_ip_days: 3, max_size_mb: 300}\n"
+	_, err := h.App.CheckSite(path, []byte(next))
+	var start *core.StartOnlyError
+	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"ingress.trusted_proxies", "retention.raw_ip_days"}) {
+		t.Fatalf("err %v", err)
+	}
+	if h.App.Config().Retention.MaxSizeMB == 300 {
+		t.Error("a refused reload changed a setting")
+	}
+	// The same settings written differently are no change.
+	if _, err := h.App.CheckSite(path, []byte("# a comment\n"+text+"waiting_page: {enabled: true}\n")); err != nil {
+		t.Errorf("a default written out: %v", err)
+	}
+	if _, err := h.App.CheckSite(path, []byte(text+"unknown_key: 1\n")); err == nil {
+		t.Error("an invalid file passed")
+	}
+}

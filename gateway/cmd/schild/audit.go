@@ -18,7 +18,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -66,11 +66,11 @@ func cliActor() auditlog.Actor { return auditlog.CLI(hostAccount(os.Getenv, curr
 // log that writes into its outbox (contracts/audit.md section 4): the change
 // and its entry are one transaction, also while schild is stopped.
 func openAudited(cfgPath, data string) (*store.Store, *auditlog.Log, error) {
-	cfg, _, err := app.LoadConfig(cfgPath)
+	cfg, _, err := core.LoadConfig(cfgPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	st, err := store.Open(filepath.Join(app.DataDir(cfg, data), "schild.db"))
+	st, err := store.Open(filepath.Join(core.DataDir(cfg, data), "schild.db"))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -131,11 +131,11 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	if check && (*website != "" || *token != "" || *action != "" || *since != "" || *asJSON) {
 		return usageError{errors.New("audit check takes no filter")}
 	}
-	cfg, _, err := app.LoadConfig(*cfgPath)
+	cfg, _, err := core.LoadConfig(*cfgPath)
 	if err != nil {
 		return err
 	}
-	dir := app.DataDir(cfg, *data)
+	dir := core.DataDir(cfg, *data)
 	db := filepath.Join(dir, "schild.db")
 	// A reading command never creates a store.
 	if _, err := os.Stat(db); err != nil {

@@ -16,8 +16,8 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/keys"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
@@ -37,9 +37,9 @@ func serverCheck(h *apptest.Harness) *servercheck.ServerCheckService {
 func TestServerSection(t *testing.T) {
 	reports := t.TempDir()
 	if keys.Release {
-		t.Skip("app servers with schild-agent need the test switch " + app.HostAgentsEnv + ", which release builds ignore (D77)")
+		t.Skip("app servers with schild-agent need the test switch " + core.HostAgentsEnv + ", which release builds ignore (D77)")
 	}
-	t.Setenv(app.HostAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
+	t.Setenv(core.HostAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
 	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + reports + "\n  agents:\n    enabled: true\n    listen: \"0.0.0.0:8790\"\n"})
 	if !serverCheck(h).Enabled() {
 		t.Fatal("hosts not set up")

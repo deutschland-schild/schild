@@ -32,7 +32,7 @@ Every operational surface uses its own listener, URL prefix, bind policy, and au
 
 - **Positive:** Administrative endpoints are physically unreachable over public website ports; token leaks stay confined to one scope and one surface; dashboard plain-HTTP exposure off loopback is prevented by default.
 - **Trade-offs:** Operators configuring multiple listeners must ensure no two active listeners share a port (`contract/config` rejects collisions at startup).
-- **Enforcement:** `contract/config` validation tests, `gateway/internal/app/app.go` bind checks, and per-listener HTTP handler tests.
+- **Enforcement:** `contract/config` validation tests, `gateway/internal/core/app.go` bind checks, and per-listener HTTP handler tests.
 
 ## Alternatives Considered
 

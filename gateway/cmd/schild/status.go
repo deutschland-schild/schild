@@ -12,7 +12,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -22,7 +22,7 @@ func cmdStatus(args []string) error {
 	cfgPath := fs.String("config", "", "schild.yaml")
 	data := fs.String("data", "", "data directory")
 	_ = fs.Parse(args)
-	cfg, base, err := app.LoadConfig(*cfgPath)
+	cfg, base, err := core.LoadConfig(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -32,7 +32,7 @@ func cmdStatus(args []string) error {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	dropped := app.DroppedSettings(ctx, st, base)
+	dropped := core.DroppedSettings(ctx, st, base)
 	fmt.Println(buildinfo.String())
 	if cfg.Profile == "test" {
 		fmt.Printf("profile:         test (nothing is blocked)\n")

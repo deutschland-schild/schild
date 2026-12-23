@@ -1,0 +1,197 @@
+//go:build !release
+
+package core_test
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/access"
+	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
+	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
+)
+
+// Two gateways set the policies of two different websites at the same
+// moment, in each of the three maps of website policies (crawler policies,
+// protections, browser check): the policy of a website is an entry of its
+// own, so both stay, on both gateways. They are the first policies of the
+// group. Then the same with a removal on one side: one gateway removes the
+// policy of its website while the other sets one for a third website, and
+// the last two policies are removed on two gateways at once.
+func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
+	// Not parallel: the times of the first keys are shared by every node of
+	// the process, and three websites need a Caddyfile.
+	t.Cleanup(clusterimpl.SetFirstKeysTimes(500*time.Millisecond, 4*time.Second))
+	a, b := websitesPair(t)
+	nodes := []*groupNode{a, b}
+	ctx := context.Background()
+	pw := "korrekt-pferd-batterie"
+	// The first keys of the browser check are handed over: from here a
+	// policy leaves at once.
+	sameStored(t, nodes, humancheck.StoreKey, "after the first keys")
+
+	set := func(g *groupNode, website string) {
+		t.Helper()
+		if _, err := policies(t, g.h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := locks(t, g.h.App).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := humanCheck(t, g.h.App).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// remove takes the protection and the browser check of a website away;
+	// a crawler policy has no removal.
+	remove := func(g *groupNode, website string) {
+		t.Helper()
+		if ok, err := locks(t, g.h.App).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
+			t.Fatalf("remove the protection of %s: %v %v", website, ok, err)
+		}
+		if err := humanCheck(t, g.h.App).RemovePolicy(ctx, website); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// held names the websites a gateway holds a policy for, per map.
+	held := func(g *groupNode) string {
+		var c, p, h []string
+		for w, e := range policies(t, g.h.App).CurrentPolicies().Entries {
+			if len(e.Policy.Categories) > 0 {
+				c = append(c, w)
+			}
+		}
+		for w := range locks(t, g.h.App).Current().Entries {
+			p = append(p, w)
+		}
+		for w := range humanCheck(t, g.h.App).Current().Entries {
+			h = append(h, w)
+		}
+		sort.Strings(c)
+		sort.Strings(p)
+		sort.Strings(h)
+		return fmt.Sprintf("crawlers [%s] protections [%s] browser check [%s]", strings.Join(c, " "), strings.Join(p, " "), strings.Join(h, " "))
+	}
+	check := func(what, crawlerSites, sites string) {
+		t.Helper()
+		want := fmt.Sprintf("crawlers [%s] protections [%s] browser check [%s]", crawlerSites, sites, sites)
+		cond := func(g *groupNode) bool { return held(g) == want }
+		deadline := time.Now().Add(15 * time.Second)
+		for !(cond(a) && cond(b)) && time.Now().Before(deadline) {
+			time.Sleep(25 * time.Millisecond)
+		}
+		for i := 0; i < 20; i++ { // and it stays so
+			if !(cond(a) && cond(b)) {
+				t.Fatalf("%s: want %s\nweb-1 holds %s\nweb-2 holds %s", what, want, held(a), held(b))
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		for _, key := range []string{crawlers.StoreKey, accesslock.StoreKey, humancheck.StoreKey} {
+			sameStored(t, nodes, key, "("+what+")")
+		}
+	}
+
+	set(a, "a.example")
+	set(b, "b.example")
+	check("the first policies of a group, set for two websites at the same moment", "a.example b.example", "a.example b.example")
+
+	remove(a, "a.example")
+	set(b, "c.example")
+	check("a removal on one gateway and a new policy on the other at the same moment", "a.example b.example c.example", "b.example c.example")
+
+	remove(a, "b.example")
+	remove(b, "c.example")
+	check("the last two policies, removed on two gateways at the same moment", "a.example b.example c.example", "")
+
+	set(b, "a.example")
+	check("a policy set after the last ones were removed", "a.example b.example c.example", "a.example")
+}
+
+// A gateway publishes an entry when the entry changed on it (section 5),
+// and no other one. A value is written in two forms: by the code that owns
+// it, with the fields of an entry in the order of its Go type, and by the
+// sync, which puts the entries of other gateways in and writes the fields
+// in the order of the alphabet. Neither is a change of an entry.
+//
+// Before, an entry counted as changed when its bytes had changed: after
+// every change of one entry, on the gateway that made it and on the one
+// that took it, the other entries of the value were published again, each
+// as a new record with a new clock. Such a record stood against whatever
+// another gateway did with the entry at the same moment, a removal
+// included (TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment).
+func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
+	core.Parallel(t)
+	a, b := pair(t)
+	nodes := []*groupNode{a, b}
+	inService(t, nodes...)
+	ctx := context.Background()
+	website := a.h.App.Sites.View().Websites()[0].ID
+	pw := "korrekt-pferd-batterie"
+	if _, err := locks(t, a.h.App).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := policies(t, a.h.App).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+		t.Fatal(err)
+	}
+	// A key of the store nobody registered, cut into its fields; the fields
+	// of "office" are not in the order of the alphabet.
+	const custom = "future_nested_v1"
+	if err := a.h.App.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"22:00"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	protection := `["entries","` + website + `"]`
+	onBoth(t, nodes, accesslock.StoreKey, "the protection did not reach both gateways", func(g *groupNode) bool { return locks(t, g.h.App).Lookup(website) != nil })
+	onBoth(t, nodes, custom, "the key did not reach both gateways", func(g *groupNode) bool { return sameJSON(kvOf(g, custom), kvOf(a, custom)) })
+	// The records of the entries nobody will change from here.
+	records := func(g *groupNode) string {
+		return "protection " + recordOf(g, accesslock.StoreKey, protection) + ", key of the sessions " + recordOf(g, accesslock.StoreKey, `["key"]`) +
+			", office " + recordOf(g, custom, `o["office"]`)
+	}
+	onBoth(t, nodes, accesslock.StoreKey, "the gateways do not hold the same records", func(g *groupNode) bool {
+		return records(g) == records(a) && !strings.Contains(records(g), "none")
+	})
+	before := records(a)
+
+	// Each gateway changes another entry of each value and so writes the
+	// value anew, and each takes the change of the other.
+	if _, err := locks(t, b.h.App).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.h.App.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"23:00"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	onBoth(t, nodes, accesslock.StoreKey, "the maintenance mode did not reach both gateways", func(g *groupNode) bool {
+		m := locks(t, g.h.App).MaintenanceOf(website)
+		return m != nil && m.Message == "back at noon"
+	})
+	if _, err := locks(t, a.h.App).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.h.App.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"21:00"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	onBoth(t, nodes, accesslock.StoreKey, "the new text of the maintenance mode did not reach both gateways", func(g *groupNode) bool {
+		m := locks(t, g.h.App).MaintenanceOf(website)
+		return m != nil && m.Message == "back at one"
+	})
+	onBoth(t, nodes, custom, "the change of the key did not reach both gateways", func(g *groupNode) bool { return sameJSON(kvOf(g, custom), kvOf(a, custom)) })
+	// Now, and after the rounds in which a gateway would publish again.
+	deadline := time.Now().Add(1500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		for _, g := range nodes {
+			if got := records(g); got != before {
+				t.Fatalf("%s holds new records of entries nobody changed:\nbefore: %s\nnow:    %s", g.name, before, got)
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}

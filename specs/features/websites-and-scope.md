@@ -53,5 +53,5 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 - **Implementation:** `gateway/internal/core/sites/`, `gateway/internal/feature/allowlist/impl/`, `gateway/internal/feature/behaviour/impl/{behaviour_engine/siteblocks,website_blocks}.go`, `gateway/internal/core/gate/gate.go`, `gateway/internal/feature/dynamic_routes/` (module `schild.dynamic_routes`), `gateway/internal/feature/cluster/impl/routes.go`
 - **Contracts:** `contract/websites/`, `contract/routes/`, `contracts/vectors/website-*`
-- **Tests:** `gateway/internal/core/gate/humancheck_test.go`, `gateway/internal/core/caddymodule` (`FuzzResolveFollowsCaddy`), `gateway/internal/feature/dynamic_routes/impl/*_test.go`, `gateway/internal/app/routes*_test.go`, `gateway/internal/app/cluster_*routes*_test.go`
+- **Tests:** `gateway/internal/core/gate/humancheck_test.go`, `gateway/internal/core/caddymodule` (`FuzzResolveFollowsCaddy`), `gateway/internal/feature/dynamic_routes/impl/*_test.go`, `gateway/internal/core/routes*_test.go`, `gateway/internal/core/cluster_*routes*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

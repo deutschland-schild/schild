@@ -23,7 +23,7 @@ const (
 var (
 	contractsPackage = "internal/core/modules"
 	gatePackage      = "internal/core/gate"
-	appPackage       = "internal/app"
+	corePackage      = "internal/core"
 	storePackage     = "internal/core/store"
 
 	// featurePackages import of each other the contract only.
@@ -130,7 +130,7 @@ func oneOf(list []string, pkg string) (string, bool) {
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
 func TestNamedPackagesExist(t *testing.T) {
-	named := slices.Concat([]string{contractsPackage, gatePackage, appPackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules)
+	named := slices.Concat([]string{contractsPackage, gatePackage, corePackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules)
 	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 // legacyManagementFeatureImports freezes pre-existing files during the
 // incremental migration to feature-owned Routes() mounts. The migration is
 // complete: a management API reaches features only through
-// their contracts, and consumer-side interfaces wired in internal/app. Keep this map
+// their contracts, and consumer-side interfaces wired in internal/core. Keep this map
 // empty; never add a new entry.
 var legacyManagementFeatureImports = map[string]bool{}
 
@@ -210,10 +210,10 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 
 			toContract := slices.Contains(contractPackages, target)
 
-			// Rule 2: a feature imports neither the app nor another feature, only its contract.
+			// Rule 2: a feature imports neither the gateway that runs it nor another feature, only its contract.
 			own, isFeature := oneOf(featurePackages, pkgRel)
 			other, toFeature := oneOf(featurePackages, target)
-			if _, toApp := oneOf([]string{appPackage}, target); isFeature && (toApp || toFeature && other != own && !toContract) {
+			if isFeature && (target == corePackage || toFeature && other != own && !toContract) {
 				t.Errorf("%s: %s must not import %s", path, own, target)
 			}
 
@@ -225,7 +225,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 
 			// Rule 2b: a contract knows no feature, not even its own API, so that
 			// a build with a contract has no implementation in it (RFC-0153).
-			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") || target == appPackage) {
+			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
 			}
 
@@ -292,8 +292,7 @@ func TestModuleImports(t *testing.T) {
 				if other, ok := oneOf(modulePackages, target); ok && other != own && pkgRel != "caddyplugin/standard" && !slices.Contains(contractPackages, target) {
 					t.Errorf("%s: %s is a module, a build can leave it out", path, target)
 				}
-				_, toApp := oneOf([]string{appPackage}, target)
-				if inModule && (toApp || strings.HasPrefix(target, "internal/feature/") && !strings.HasPrefix(target+"/", own+"/") && !slices.Contains(contractPackages, target)) {
+				if inModule && (target == corePackage || strings.HasPrefix(target, "internal/feature/") && !strings.HasPrefix(target+"/", own+"/") && !slices.Contains(contractPackages, target)) {
 					t.Errorf("%s: the module %s must not import %s", path, own, target)
 				}
 			}
@@ -311,13 +310,13 @@ func TestModuleImports(t *testing.T) {
 func TestNoInitInFeaturesOrApp(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
 		own, isModule := oneOf(modulePackages, pkgRel)
-		if _, ok := oneOf(featurePackages, pkgRel); !ok && !isModule && pkgRel != appPackage && pkgRel != contractsPackage || isModule && pkgRel == own+"/caddymodule" {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && !isModule && pkgRel != corePackage && pkgRel != contractsPackage || isModule && pkgRel == own+"/caddymodule" {
 			return
 		}
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if ok && fn.Recv == nil && fn.Name.Name == "init" {
-				t.Errorf("%s: init() is forbidden in %s; wire components explicitly in app.New", path, pkgRel)
+				t.Errorf("%s: init() is forbidden in %s; wire components explicitly in core.New", path, pkgRel)
 			}
 		}
 	})

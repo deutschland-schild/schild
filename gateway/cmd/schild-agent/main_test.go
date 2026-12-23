@@ -13,7 +13,7 @@ import (
 var forbidden = []string{
 	"github.com/caddyserver/",
 	"github.com/corazawaf/",
-	"github.com/deutschland-schild/schild/gateway/internal/app",
+	"github.com/deutschland-schild/schild/gateway/internal/core",
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine",

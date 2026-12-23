@@ -12,7 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -61,7 +61,7 @@ func cmdRules(args []string) error {
 		fs.Usage()
 		os.Exit(2)
 	}
-	cfg, _, err := app.LoadConfig(*cfgPath)
+	cfg, _, err := core.LoadConfig(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -69,9 +69,9 @@ func cmdRules(args []string) error {
 	defer cancel()
 	account := hostAccount(os.Getenv, currentUser)
 	if op == "reset" {
-		return resetCrowdsec(ctx, cfg.NodeName, app.DataDir(cfg, *data), account, os.Stdout)
+		return resetCrowdsec(ctx, cfg.NodeName, core.DataDir(cfg, *data), account, os.Stdout)
 	}
-	return syncRules(ctx, app.DataDir(cfg, *data), repo, account, os.Stdout)
+	return syncRules(ctx, core.DataDir(cfg, *data), repo, account, os.Stdout)
 }
 
 // syncRules asks the running gateway of the data directory dir to sync a

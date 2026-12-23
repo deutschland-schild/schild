@@ -8,7 +8,7 @@ import (
 
 // What the integration API needs from other features.
 //
-// TEMPORARY (RFC-0153, phase 4): internal/app does this for features that are
+// TEMPORARY (RFC-0153, phase 4): internal/core does this for features that are
 // no modules yet. When one becomes a module, it brings its part to the
 // integration API itself, and its types leave this file.
 

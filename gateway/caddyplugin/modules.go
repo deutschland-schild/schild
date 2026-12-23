@@ -9,7 +9,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
@@ -30,7 +30,7 @@ func (a *App) loadModules(ctx caddy.Context) error {
 	if err != nil {
 		return fmt.Errorf("schild: %w", err)
 	}
-	a.modules = app.LoadedModules{
+	a.modules = core.LoadedModules{
 		Factories:   map[string]modules.SchildServiceFactory{},
 		AtConfigEnd: func(f func() error) { a.atConfigEnd = append(a.atConfigEnd, f) },
 	}
@@ -61,7 +61,7 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 			return fmt.Errorf("%s is true, and the module %s is not loaded: "+loadIt+", or set %s to false", need.setting, need.module, need.setting)
 		}
 	}
-	if err := app.CheckClusterModule(cfg, loaded); err != nil {
+	if err := core.CheckClusterModule(cfg, loaded); err != nil {
 		return err
 	}
 	if cfg.Geo.Downloads() && loaded["schild.geo"] == nil {
@@ -70,13 +70,13 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 	if cfg.HostCheck != nil && loaded["schild.servercheck"] == nil {
 		return errors.New("host_check is set, and the module schild.servercheck is not loaded: " + loadIt + ", or take host_check out of schild.yaml")
 	}
-	if err := app.CheckRulesModule(cfg, loaded); err != nil {
+	if err := core.CheckRulesModule(cfg, loaded); err != nil {
 		return err
 	}
-	if err := app.CheckBehaviourModule(cfg, loaded); err != nil {
+	if err := core.CheckBehaviourModule(cfg, loaded); err != nil {
 		return err
 	}
-	return app.CheckDashboardModule(cfg, loaded)
+	return core.CheckDashboardModule(cfg, loaded)
 }
 
-const loadIt = app.LoadModule
+const loadIt = core.LoadModule

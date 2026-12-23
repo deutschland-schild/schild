@@ -1,8 +1,8 @@
 // Command splittest runs the tests of one package as several processes side
 // by side. It is for a package whose tests wait for real time and cannot all
-// run in parallel inside one process (internal/app: issue #57).
+// run in parallel inside one process (internal/core: issue #57).
 //
-//	go run ./internal/tools/splittest [-procs N] [-batch M] [-only sequential|parallel] [-pkg ./internal/app] [flags of go test]
+//	go run ./internal/tools/splittest [-procs N] [-batch M] [-only sequential|parallel] [-pkg ./internal/core] [flags of go test]
 //
 // The flags of go test are passed on: those of the build (-race, -tags) to
 // the one build of the test binary, the others (-short, -run, -v, -timeout)
@@ -13,7 +13,7 @@
 //   - The binary lists its tests (-test.list). That list is the only source
 //     of names: a test is run because the binary holds it, so a new test
 //     takes part without anybody doing anything.
-//   - A test whose function calls Parallel (t.Parallel, app.Parallel) is a
+//   - A test whose function calls Parallel (t.Parallel, core.Parallel) is a
 //     parallel test, every other one is sequential. This is read from the
 //     source of the package. A name the source does not explain counts as
 //     sequential, which is the safe side.
@@ -26,7 +26,7 @@
 //     start when the queue is empty, so a sequential test still never meets
 //     the parallel ones (see the package comment of apptest). The batches
 //     bound the memory: a process keeps memory of every test it ran, and
-//     one process for the 112 parallel tests of internal/app held 11 GiB
+//     one process for the 112 parallel tests of internal/core held 11 GiB
 //     under the race detector, on a runner with 16.
 //
 // With -only the tool runs one of the two kinds. The Makefile uses it: the

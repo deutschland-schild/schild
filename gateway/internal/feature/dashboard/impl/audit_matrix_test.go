@@ -22,8 +22,8 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
@@ -183,9 +183,9 @@ func (m *matrix) entries(t *testing.T, operation string, wants ...want) []auditt
 // setting that is set to what it is writes none. No secret is in the log.
 func TestAuditMatrixDashboard(t *testing.T) {
 	if keys.Release {
-		t.Skip("app servers with schild-agent need the test switch " + app.HostAgentsEnv + ", which release builds ignore")
+		t.Skip("app servers with schild-agent need the test switch " + core.HostAgentsEnv + ", which release builds ignore")
 	}
-	t.Setenv(app.HostAgentsEnv, "1")
+	t.Setenv(core.HostAgentsEnv, "1")
 	reports := t.TempDir()
 	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + reports + "\n  agents:\n    enabled: true\n    listen: \"0.0.0.0:8790\"\n" +
 		"behaviour:\n  presets: [wordpress]\n"})

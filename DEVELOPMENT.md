@@ -18,7 +18,7 @@ Installing a released gateway is described for users in [docs/gateway/00-install
 Most bug fixes and feature changes only need Go (or pnpm for the dashboard) — no Docker testlab:
 
 ```sh
-make gateway-unit              # fast Go unit tests across gateway/internal/... except internal/app (< 15 s)
+make gateway-unit              # fast Go unit tests across gateway/internal/... except internal/core (< 15 s)
 cd gateway && go test .        # architecture & quality guardrails (arch_test.go + quality_test.go: 0/0/0)
 make contracts-test            # verify 2,520+ Go <-> Python contract vectors
 cd dashboard && pnpm check     # dashboard typecheck, lint, unit tests, build
@@ -40,7 +40,7 @@ python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 | Libraries | `gateway/internal/lib/*` | Without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent` |
 | Host | `gateway/internal/host/*` | What runs outside the gateway: `hostagent`, `hostcheck`, `hostcli`, `hostsetup`, `nftfw`, `logcheck`, `failopen` |
 | Cluster | `gateway/internal/cluster` | Peers and signed changes in the background |
-| Wiring root | `gateway/internal/app` | Explicit composition (`App.New`), reload swaps, lifecycle loops, listeners |
+| Wiring root | `gateway/internal/core` | Explicit composition (`App.New`), reload swaps, lifecycle loops, listeners |
 
 Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
 

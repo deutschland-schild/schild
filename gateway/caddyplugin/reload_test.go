@@ -12,8 +12,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
@@ -288,21 +288,21 @@ func TestTmpdirStack(t *testing.T) {
 	cfgA := writeSiteAt(t, dirA, testport.Free(t), testport.Free(t), "")
 	cfgB := writeSiteAt(t, dirB, testport.Free(t), testport.Free(t), "")
 
-	a, err := app.New(t.Context(), app.Options{ConfigPath: cfgA, BodyTemp: true, Modules: modulesForTest(t)})
+	a, err := core.New(t.Context(), core.Options{ConfigPath: cfgA, BodyTemp: true, Modules: modulesForTest(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { a.Stop() })
-	dirAEnv := app.BodyTempDir(filepath.Join(dirA, "data"))
+	dirAEnv := core.BodyTempDir(filepath.Join(dirA, "data"))
 	if got := os.Getenv("TMPDIR"); got != dirAEnv {
 		t.Fatalf("TMPDIR after session A build = %q, want %q", got, dirAEnv)
 	}
-	b, err := app.New(t.Context(), app.Options{ConfigPath: cfgB, BodyTemp: true, Modules: modulesForTest(t)})
+	b, err := core.New(t.Context(), core.Options{ConfigPath: cfgB, BodyTemp: true, Modules: modulesForTest(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { b.Stop() })
-	dirBEnv := app.BodyTempDir(filepath.Join(dirB, "data"))
+	dirBEnv := core.BodyTempDir(filepath.Join(dirB, "data"))
 	if got := os.Getenv("TMPDIR"); got != dirBEnv {
 		t.Fatalf("TMPDIR after session B build = %q, want %q", got, dirBEnv)
 	}
@@ -322,8 +322,8 @@ func TestTmpdirStack(t *testing.T) {
 }
 
 // modulesForTest are the modules of a gateway without Caddy. They end with the test.
-func modulesForTest(t *testing.T) app.LoadedModules {
-	return app.LoadedModules{Factories: Modules(), AtConfigEnd: func(f func() error) {
+func modulesForTest(t *testing.T) core.LoadedModules {
+	return core.LoadedModules{Factories: Modules(), AtConfigEnd: func(f func() error) {
 		t.Cleanup(func() {
 			if err := f(); err != nil {
 				t.Error(err)

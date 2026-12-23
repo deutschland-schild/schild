@@ -16,8 +16,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
@@ -213,7 +213,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	waitNoSchildGoroutines(t, 60*time.Second)
 }
 
-func stopped(a *app.App) bool {
+func stopped(a *core.App) bool {
 	select {
 	case <-a.Stopped():
 		return true
@@ -223,9 +223,9 @@ func stopped(a *app.App) bool {
 }
 
 // sessionOfPool returns the gateway the pool holds under key, or nil.
-func sessionOfPool(t *testing.T, key string) *app.App {
+func sessionOfPool(t *testing.T, key string) *core.App {
 	t.Helper()
-	var s *app.App
+	var s *core.App
 	states.Range(func(k, v any) bool {
 		if k == key {
 			s = v.(*state).app

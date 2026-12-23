@@ -48,5 +48,5 @@ Enables hosters and agencies to embed per-website traffic reports, blocked event
 
 - **Implementation:** `gateway/internal/feature/integrationapi/`, `gateway/internal/feature/integrationapi/portal_api_keys/`, `gateway/cmd/schild/portal.go`, `gateway/internal/feature/integrationapi/caddymodule/` (Caddy module `schild.integrationapi`), `gateway/internal/feature/integrationapi/impl/agent_routes.go`
 - **Contracts:** `contract/integration/`, `contracts/api/integration.openapi.yaml`
-- **Tests:** `contract/integration/*_test.go`, `gateway/internal/app/` integration API isolation tests
+- **Tests:** `contract/integration/*_test.go`, `gateway/internal/core/` integration API isolation tests
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)
