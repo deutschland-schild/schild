@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -91,9 +92,13 @@ func (s *WAFService) HostCommands() []host_commands.Command {
 
 // syncRules is `schild rules sync` on the control path.
 func (s *WAFService) syncRules(ctx context.Context, req host_commands.Request) host_commands.Response {
+	repository, err := rules.ParseRepository(req.Repository)
+	if err != nil {
+		return host_commands.Response{Error: err.Error()}
+	}
 	o, _ := auditlog.OriginOf(ctx) // the command and the host account
-	before := s.ruleSetOf(req.Repository)
-	res, err := s.Sync(ctx, req.Repository)
+	before := s.ruleSetOf(repository)
+	res, err := s.Sync(ctx, repository)
 	if err != nil {
 		return host_commands.Response{Error: err.Error()}
 	}
@@ -105,8 +110,8 @@ func (s *WAFService) syncRules(ctx context.Context, req host_commands.Request) h
 	// A sync that built a new set is a change also when the set has the
 	// same name and as many rules as before: then the entry stands
 	// without a difference, where the log would leave it out otherwise.
-	e := auditlog.Entry{Action: "rule_repository.sync", Operation: o.Operation, Actor: o.Actor, Subject: req.Repository}
-	if after := s.ruleSetOf(req.Repository); !reflect.DeepEqual(before, after) {
+	e := auditlog.Entry{Action: "rule_repository.sync", Operation: o.Operation, Actor: o.Actor, Subject: repository.String()}
+	if after := s.ruleSetOf(repository); !reflect.DeepEqual(before, after) {
 		e.Before, e.After = before, after
 	}
 	return s.auditStands(ctx, resp, e)
@@ -114,20 +119,24 @@ func (s *WAFService) syncRules(ctx context.Context, req host_commands.Request) h
 
 // resetRules is `schild rules reset` on the control path.
 func (s *WAFService) resetRules(ctx context.Context, req host_commands.Request) host_commands.Response {
+	repository, err := rules.ParseRepository(req.Repository)
+	if err != nil {
+		return host_commands.Response{Error: err.Error()}
+	}
 	o, _ := auditlog.OriginOf(ctx) // the command and the host account
-	before := s.ruleSetOf(req.Repository)
-	if err := s.Reset(ctx, req.Repository); err != nil {
-		s.core.Log.Error("rule repository reset failed", "repository", req.Repository, "err", err)
+	before := s.ruleSetOf(repository)
+	if err := s.Reset(ctx, repository); err != nil {
+		s.core.Log.Error("rule repository reset failed", "repository", repository, "err", err)
 		return host_commands.Response{Error: "reset failed: " + err.Error()}
 	}
-	v, _ := s.Repository(req.Repository)
+	v, _ := s.Repository(repository)
 	resp := host_commands.Response{OK: true, RulesLoaded: v.Counts.Rules}
 	if v.Crowdsec != nil {
 		resp.SetSource = v.Crowdsec.SetSource
 	}
 	// The gateway ran the image's rules again and dropped the stored set:
 	// the command has its entry also when the image's rules ran before.
-	e := auditlog.Entry{Action: "rule_repository.reset", Operation: o.Operation, Actor: o.Actor, Subject: req.Repository}
+	e := auditlog.Entry{Action: "rule_repository.reset", Operation: o.Operation, Actor: o.Actor, Subject: repository.String()}
 	if after := v.AuditState(); !reflect.DeepEqual(before, after) {
 		e.Before, e.After = before, after
 	}

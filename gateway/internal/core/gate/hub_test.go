@@ -49,9 +49,11 @@ const hubAttack = "/vulnerable/one?cmd=pwn"
 
 // fakeRules are the repositories of a test: the facts of contract/rules per
 // repository; a repository not named blocks with origin release.
-type fakeRules struct{ in map[string]rules.Input }
+type fakeRules struct {
+	in map[rules.Repository]rules.Input
+}
 
-func (f *fakeRules) Effect(_, repository string, _ int, mode string, now time.Time) rules.Rule {
+func (f *fakeRules) Effect(_ string, repository rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	in, ok := f.in[repository]
 	if !ok {
 		in = rules.Input{State: rules.StateBlock, Origin: rules.OriginRelease}
@@ -75,12 +77,14 @@ func hubEnv(t *testing.T, mode string, h rules.Input) (*tenv, *fakeRules) {
 	}
 	e := newEnv(t, mode)
 	useEngine(e.g, inst)
-	f := &fakeRules{in: map[string]rules.Input{rules.RepoCrowdsec: h}}
+	f := &fakeRules{in: map[rules.Repository]rules.Input{rules.RepoCrowdsec: h}}
 	e.g.mods.Load().WAF.(*testWAF).repos = f
 	return e, f
 }
 
-func hubHit(state rules.State) rules.Input { return rules.Input{State: state, Origin: rules.OriginRelease} }
+func hubHit(state rules.State) rules.Input {
+	return rules.Input{State: state, Origin: rules.OriginRelease}
+}
 
 // The core promise of the default: detect never blocks, in any mode, with any
 // allowlist level, however often it matches.
@@ -108,7 +112,7 @@ func TestHubDetectNeverBlocks(t *testing.T) {
 				t.Fatal(err)
 			}
 			d := body.Data
-			if d.Score != 0 || len(d.Rules) != 1 || d.Rules[0].Repository != rules.RepoCrowdsec || d.Rules[0].Crowdsec == nil ||
+			if d.Score != 0 || len(d.Rules) != 1 || d.Rules[0].Repository != rules.RepoCrowdsec.String() || d.Rules[0].Crowdsec == nil ||
 				d.Rules[0].Crowdsec.Name != hubRuleName || d.Rules[0].Crowdsec.CVEs[0] != "CVE-2026-0001" {
 				t.Fatalf("event %+v", d)
 			}
@@ -302,7 +306,7 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 		})
 	}
 	ri := &reqInfo{analysis: &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}, start: time.Now(),
-		mods: &Modules{WAF: &testWAF{repos: &fakeRules{in: map[string]rules.Input{rules.RepoCRS: {State: rules.StateDetect, Origin: rules.OriginRelease}}}}}}
+		mods: &Modules{WAF: &testWAF{repos: &fakeRules{in: map[rules.Repository]rules.Input{rules.RepoCRS: {State: rules.StateDetect, Origin: rules.OriginRelease}}}}}}
 	g := &Gate{Exceptions: NewExceptions()}
 	g.applyRules(httptest.NewRequest("GET", "/", nil), ri, &Settings{Mode: decide.ModeAutoblock})
 	if got := wafRuleIDs(ri); len(got) != 0 || len(ri.hits) != 1 || ri.hits[0].Action != rules.ActionWouldBlock || ri.hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {

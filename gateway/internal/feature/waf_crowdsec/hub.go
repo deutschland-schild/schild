@@ -442,7 +442,7 @@ func (s *Source) reset(ctx context.Context, tell bool) error {
 		s.o.Log.Error("crowdsec hub: stored set not dropped, it may come back at the next restart", "err", err)
 	}
 	now := s.now()
-	ev := events.RepositoryUpdated{Repository: rules.RepoCrowdsec, Outcome: "reset", SetSource: crowdsec.SetNone}
+	ev := events.RepositoryUpdated{Repository: rules.RepoCrowdsec.String(), Outcome: "reset", SetSource: crowdsec.SetNone}
 	if !off {
 		s.setCurrent(l)
 		ev.SetSource, ev.IndexSHA256, ev.HubCommit, ev.RulesLoaded, ev.RulesSkipped = l.source, l.indexDigest, l.commit, len(l.rules), len(l.skipped)

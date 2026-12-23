@@ -60,7 +60,7 @@ var (
 	localChainRe = regexp.MustCompile(`[",]\s*chain\s*[,"']`)
 )
 
-func (l *localRepository) ID() string { return rules.RepoLocal }
+func (l *localRepository) ID() rules.Repository { return rules.RepoLocal }
 
 func (l *localRepository) dir() string { return l.registry.settings.inForce().Local.Dir }
 
@@ -183,7 +183,7 @@ func (l *localRepository) sync() (ruleset.SyncResult, error) {
 		reg.options.OnLocal(set.text)
 	}
 	added, removed := diffIDs(old.rules, set.rules)
-	reg.emitUpdated(now, events.RepositoryUpdated{Repository: rules.RepoLocal, Outcome: "reloaded", RulesLoaded: len(set.rules)}, added, nil, removed,
+	reg.emitUpdated(now, events.RepositoryUpdated{Repository: rules.RepoLocal.String(), Outcome: "reloaded", RulesLoaded: len(set.rules)}, added, nil, removed,
 		"local rules reloaded")
 	return ruleset.SyncResult{Rules: len(set.rules)}, nil
 }
@@ -204,7 +204,7 @@ func (l *localRepository) refuse(old localSet, e *ruleset.SyncError) error {
 		l.lastError = l.lastError[:512]
 	}
 	l.setLock.Unlock()
-	l.registry.emitUpdated(l.registry.now(), events.RepositoryUpdated{Repository: rules.RepoLocal, Outcome: "refused", Code: e.Code, RulesLoaded: len(old.rules)},
+	l.registry.emitUpdated(l.registry.now(), events.RepositoryUpdated{Repository: rules.RepoLocal.String(), Outcome: "refused", Code: e.Code, RulesLoaded: len(old.rules)},
 		nil, nil, nil, "local rules refused: "+e.Code)
 	return e
 }

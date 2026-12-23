@@ -33,15 +33,15 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	const key = core.RulesKey
-	base := apptest.Module[*impl.WAFService](a.h).State("crs")
+	base := apptest.Module[*impl.WAFService](a.h).State(rules.RepoCRS)
 	state := func(g *groupNode, s rules.State, reset bool) {
 		t.Helper()
-		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, "crs", s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
+		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, rules.RepoCRS, s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	runs := func(want rules.State) func(g *groupNode) bool {
-		return func(g *groupNode) bool { return apptest.Module[*impl.WAFService](g.h).State("crs") == want }
+		return func(g *groupNode) bool { return apptest.Module[*impl.WAFService](g.h).State(rules.RepoCRS) == want }
 	}
 	first, second := rules.StateDetect, rules.StateOff
 	if base == first {
@@ -87,14 +87,14 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	if !runs(base)(a) || !runs(base)(b) {
 		t.Error("the setting that was set back is set again")
 	}
-	for repository, g := range map[string]*groupNode{"crowdsec": a, "local": b} {
+	for repository, g := range map[rules.Repository]*groupNode{rules.RepoCrowdsec: a, rules.RepoLocal: b} {
 		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, repository, rules.StateOff, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	onBoth(t, nodes, key, "two states changed at the same moment are not both on both gateways", func(g *groupNode) bool {
 		w := apptest.Module[*impl.WAFService](g.h)
-		return w.State("crowdsec") == rules.StateOff && w.State("local") == rules.StateOff
+		return w.State(rules.RepoCrowdsec) == rules.StateOff && w.State(rules.RepoLocal) == rules.StateOff
 	})
 	sameStored(t, nodes, key, "at the end")
 }

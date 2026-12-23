@@ -60,11 +60,16 @@ Exit codes: 0 done, 1 error or refused, 2 usage.
 `
 
 func runRulesCommand(args []string) error {
-	if len(args) < 2 || !(args[0] == "sync" && (args[1] == rules.RepoLocal || args[1] == rules.RepoCrowdsec) || args[0] == "reset" && args[1] == rules.RepoCrowdsec) {
+	var op string
+	var repo rules.Repository
+	if len(args) >= 2 {
+		op = args[0]
+		repo, _ = rules.ParseRepository(args[1]) // none: neither of the two below
+	}
+	if !(op == "sync" && (repo == rules.RepoLocal || repo == rules.RepoCrowdsec) || op == "reset" && repo == rules.RepoCrowdsec) {
 		fmt.Fprint(os.Stderr, rulesUsage)
 		os.Exit(2)
 	}
-	op, repo := args[0], args[1]
 	fs := flag.NewFlagSet("rules "+op, flag.ExitOnError)
 	fs.Usage = func() {
 		fmt.Fprint(os.Stderr, rulesUsage)
@@ -91,8 +96,8 @@ func runRulesCommand(args []string) error {
 
 // syncRules asks the running gateway of the data directory dir to sync a
 // repository. The gateway writes the audit entry with account as the actor.
-func syncRules(ctx context.Context, dir, repo, account string, w io.Writer) error {
-	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpRulesSync, Repository: repo, HostUser: account})
+func syncRules(ctx context.Context, dir string, repo rules.Repository, account string, w io.Writer) error {
+	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpRulesSync, Repository: repo.String(), HostUser: account})
 	switch {
 	case errors.Is(err, host_commands.ErrUnavailable):
 		return errors.New("rules sync: schild does not answer on its control path; nothing was changed, a stopped gateway loads its rules at its next start")
@@ -115,7 +120,7 @@ func syncRules(ctx context.Context, dir, repo, account string, w io.Writer) erro
 // store while holding the gateway lock. With a running gateway that does not
 // answer it changes nothing. The audit entry names account as the actor.
 func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) error {
-	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpRulesReset, Repository: rules.RepoCrowdsec, HostUser: account})
+	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpRulesReset, Repository: rules.RepoCrowdsec.String(), HostUser: account})
 	switch {
 	case err == nil && resp.OK:
 		fmt.Fprintf(w, "crowdsec rules reset through the running schild: %d rules of set %s\n", resp.RulesLoaded, resp.SetSource)
@@ -158,7 +163,7 @@ func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) 
 		if err := st.Delete(ctx, crowdsec.StoreKey); err != nil {
 			return err
 		}
-		rec.Add(auditlog.Entry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: auditlog.CLI(account), Subject: rules.RepoCrowdsec,
+		rec.Add(auditlog.Entry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: auditlog.CLI(account), Subject: rules.RepoCrowdsec.String(),
 			Before: map[string]any{"set": crowdsec.SetStored}, After: map[string]any{"set": crowdsec.SetImage}})
 		return nil
 	})

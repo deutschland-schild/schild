@@ -18,7 +18,7 @@ type crowdsecRepository struct {
 	source   *waf_crowdsec.Source
 }
 
-func (c *crowdsecRepository) ID() string { return rules.RepoCrowdsec }
+func (c *crowdsecRepository) ID() rules.Repository { return rules.RepoCrowdsec }
 
 func (c *crowdsecRepository) Rules() []RepositoryRule {
 	list := c.source.Rules()

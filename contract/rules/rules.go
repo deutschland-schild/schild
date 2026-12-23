@@ -13,24 +13,9 @@ const Schema = "rule-effect"
 // MaxInputBytes of a rule-effect vector.
 const MaxInputBytes = 4 << 10
 
-// Repository ids, the same in schild.yaml, both APIs, events and the dashboard.
-const (
-	RepoCRS      = "crs"      // OWASP CRS, built into the binary
-	RepoCrowdsec = "crowdsec" // CrowdSec Hub virtual patches: image snapshot plus updates
-	RepoLocal    = "local"    // the operator's files in rules.d
-)
-
-// Repositories lists every repository in the order of the lists.
-var Repositories = []string{RepoCRS, RepoCrowdsec, RepoLocal}
-
-// KnownRepository reports whether id names a repository of this gateway.
-func KnownRepository(id string) bool {
-	return id == RepoCRS || id == RepoCrowdsec || id == RepoLocal
-}
-
 // DefaultState is the state of a repository that neither schild.yaml nor the
 // settings overlay set: crs and local block, crowdsec detects.
-func DefaultState(repository string) State {
+func DefaultState(repository Repository) State {
 	if repository == RepoCrowdsec {
 		return StateDetect
 	}
@@ -231,7 +216,7 @@ type Switch struct {
 // EffectiveState resolves the state of a repository: the settings overlay
 // wins over schild.yaml. overlayBy is ByDashboard
 // or ByAgent; "" counts as the dashboard.
-func EffectiveState(repository string, config, overlay State, overlayBy string) (State, string) {
+func EffectiveState(repository Repository, config, overlay State, overlayBy string) (State, string) {
 	switch {
 	case !overlay.IsZero() && overlayBy == ByAgent:
 		return overlay, ByAgent
@@ -248,7 +233,7 @@ func EffectiveState(repository string, config, overlay State, overlayBy string) 
 // set it, reset drops both. No password on any transition. A rebuild is
 // needed only when the rules load or unload (off against the others): detect
 // and block run the same instance.
-func ApplySwitch(repository string, config, overlay State, overlayBy string, requested State, actor string, reset bool) Switch {
+func ApplySwitch(repository Repository, config, overlay State, overlayBy string, requested State, actor string, reset bool) Switch {
 	before, _ := EffectiveState(repository, config, overlay, overlayBy)
 	if reset {
 		overlay, overlayBy = State{}, ""

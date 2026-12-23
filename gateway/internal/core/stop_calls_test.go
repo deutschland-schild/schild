@@ -15,6 +15,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
@@ -31,7 +32,7 @@ type heldRepos struct {
 	release chan struct{}
 }
 
-func (r *heldRepos) Reset(context.Context, string) error {
+func (r *heldRepos) Reset(context.Context, rules.Repository) error {
 	r.changed <- struct{}{}
 	<-r.release
 	return nil

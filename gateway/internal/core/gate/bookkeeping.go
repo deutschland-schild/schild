@@ -330,7 +330,7 @@ func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Tim
 			}
 			mr := events.MatchedRule{ID: m.ID, Repository: m.Source, Msg: trim(redact.Text(m.Msg), 512), Severity: m.Severity}
 			if m.Source == waf.SourceInternal {
-				mr.Repository = rules.RepoCRS // the engine's own rules (200000..200099)
+				mr.Repository = rules.RepoCRS.String() // the engine's own rules (200000..200099)
 			}
 			if m.Hub != nil {
 				mr.Crowdsec = &events.CrowdsecRuleRef{Name: m.Hub.Name, Version: m.Hub.Version, Label: m.Hub.Label, CVEs: m.Hub.CVEs}

@@ -57,11 +57,18 @@ func (s *DashboardService) listRuleRepositories(w http.ResponseWriter, _ *http.R
 	writeJSON(w, 200, s.RuleRepositories.Repositories())
 }
 
+// repositoryOf is the repository in the path of a request. One that does not exist is none,
+// which no lookup finds: the answer is the 404 of ruleset.ErrNotFound.
+func repositoryOf(r *http.Request) rules.Repository {
+	repository, _ := rules.ParseRepository(r.PathValue("repository"))
+	return repository
+}
+
 func (s *DashboardService) getRuleRepository(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
-	v, err := s.RuleRepositories.Repository(r.PathValue("repository"))
+	v, err := s.RuleRepositories.Repository(repositoryOf(r))
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -79,7 +86,7 @@ func (s *DashboardService) updateRuleRepository(w http.ResponseWriter, r *http.R
 		invalid(w, "Gib entweder einen Zustand an oder setz ihn zurück.", dashboard.FieldError{Pointer: "/state", Detail: "off, detect oder block"})
 		return
 	}
-	v, err := s.RuleRepositories.SetState(r.Context(), r.PathValue("repository"), state, reset, s.ruleChangeActor())
+	v, err := s.RuleRepositories.SetState(r.Context(), repositoryOf(r), state, reset, s.ruleChangeActor())
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -103,7 +110,7 @@ func (s *DashboardService) updateRuleRepositorySettings(w http.ResponseWriter, r
 		invalid(w, "Dieser Wert liegt außerhalb dessen, was Schild annimmt.", dashboard.FieldError{Pointer: "/" + field, Detail: detail})
 		return
 	}
-	v, err := s.RuleRepositories.SetCRSSettings(r.Context(), r.PathValue("repository"), set)
+	v, err := s.RuleRepositories.SetCRSSettings(r.Context(), repositoryOf(r), set)
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -115,7 +122,7 @@ func (s *DashboardService) syncRuleRepository(w http.ResponseWriter, r *http.Req
 	if s.reposOff(w) {
 		return
 	}
-	s.ruleFiles(w, r, "rule_repository.sync", "syncRuleRepository", func(ctx context.Context, id string) (bool, error) {
+	s.ruleFiles(w, r, "rule_repository.sync", "syncRuleRepository", func(ctx context.Context, id rules.Repository) (bool, error) {
 		res, err := s.RuleRepositories.Sync(ctx, id)
 		// The source holds what runs: nothing changed, no entry.
 		return !res.Unchanged, err
@@ -126,7 +133,7 @@ func (s *DashboardService) resetRuleRepository(w http.ResponseWriter, r *http.Re
 	if s.reposOff(w) {
 		return
 	}
-	s.ruleFiles(w, r, "rule_repository.reset", "resetRuleRepository", func(ctx context.Context, id string) (bool, error) {
+	s.ruleFiles(w, r, "rule_repository.reset", "resetRuleRepository", func(ctx context.Context, id rules.Repository) (bool, error) {
 		return true, s.RuleRepositories.Reset(ctx, id)
 	})
 }
@@ -134,8 +141,8 @@ func (s *DashboardService) resetRuleRepository(w http.ResponseWriter, r *http.Re
 // ruleFiles runs a change of the rules a repository loads (sync, reset).
 // The rules are files, not rows of schild.db: the entry is written after
 // the change and before the answer (contracts/audit.md section 4).
-func (s *DashboardService) ruleFiles(w http.ResponseWriter, r *http.Request, action, operation string, change func(ctx context.Context, id string) (changed bool, err error)) {
-	id := r.PathValue("repository")
+func (s *DashboardService) ruleFiles(w http.ResponseWriter, r *http.Request, action, operation string, change func(ctx context.Context, id rules.Repository) (changed bool, err error)) {
+	id := repositoryOf(r)
 	before, _ := s.RuleRepositories.Repository(id)
 	changed, err := change(r.Context(), id)
 	if err != nil {
@@ -151,7 +158,7 @@ func (s *DashboardService) ruleFiles(w http.ResponseWriter, r *http.Request, act
 		// A new set is a change also when it has the same name and as many
 		// rules as before: the entry then stands without a difference.
 		en := s.newAuditEntry(r, action, operation)
-		en.Subject, en.Before, en.After = id, before.AuditState(), after.AuditState()
+		en.Subject, en.Before, en.After = id.String(), before.AuditState(), after.AuditState()
 		if !s.auditEntryWritten(w, s.audit.Write(r.Context(), en)) {
 			return
 		}
@@ -161,7 +168,7 @@ func (s *DashboardService) ruleFiles(w http.ResponseWriter, r *http.Request, act
 
 func (s *DashboardService) listRules(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
-	repo := q.enum("repository", rules.Repositories...)
+	repo, _ := rules.ParseRepository(q.enum("repository", "crs", "crowdsec", "local")) // none: every one
 	status := q.enum("status", rules.Statuses...)
 	limit := q.limit()
 	if q.failed(w) || s.reposOff(w) {
@@ -179,7 +186,7 @@ func (s *DashboardService) getRule(w http.ResponseWriter, r *http.Request) {
 	if s.reposOff(w) {
 		return
 	}
-	d, err := s.RuleRepositories.Rule(r.PathValue("repository"), r.PathValue("rule"))
+	d, err := s.RuleRepositories.Rule(repositoryOf(r), r.PathValue("rule"))
 	if err != nil {
 		ruleProblem(w, err)
 		return
@@ -202,13 +209,13 @@ func (s *DashboardService) updateRule(w http.ResponseWriter, r *http.Request) {
 	}
 	// The registry stores the decision; its entry is written in the
 	// transaction of that write.
-	repo, rule := r.PathValue("repository"), r.PathValue("rule")
+	repo, rule := repositoryOf(r), r.PathValue("rule")
 	ctx := s.audit.OnChange(r.Context(), func(c store.Change, rec *auditlog.Rec) error {
-		if c.Key != store.RuleDecisionKey(repo, rule, store.DecisionDisabled) {
+		if c.Key != store.RuleDecisionKey(repo.String(), rule, store.DecisionDisabled) {
 			return nil
 		}
 		en := s.newAuditEntry(r, "rule.set", "updateRule")
-		en.Subject, en.Reason, en.IfChanged = repo+"/"+rule, p.Note, true
+		en.Subject, en.Reason, en.IfChanged = repo.String()+"/"+rule, p.Note, true
 		en.Before, en.After = map[string]any{"disabled": c.Old != nil}, map[string]any{"disabled": c.New != nil}
 		rec.Add(en)
 		return nil

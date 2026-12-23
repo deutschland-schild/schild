@@ -81,7 +81,7 @@ func TestRepositoriesList(t *testing.T) {
 	validate(t, "RuleRepositoryList", body)
 	var l dashboard.RuleRepositoryList
 	_ = json.Unmarshal(body, &l)
-	if len(l.Items) != 3 || l.Items[0].ID != "crs" || l.Items[1].ID != "crowdsec" || l.Items[2].ID != "local" {
+	if len(l.Items) != 3 || l.Items[0].ID != rules.RepoCRS || l.Items[1].ID != rules.RepoCrowdsec || l.Items[2].ID != rules.RepoLocal {
 		t.Fatalf("%+v", l)
 	}
 	if c := l.Items[0]; c.State != rules.StateBlock || c.CRS == nil || c.Counts.Rules < 200 || c.Effect != rules.EffectBlock {
@@ -186,7 +186,7 @@ func TestCrowdsecRulesAndDisabling(t *testing.T) {
 		t.Fatalf("%d rules", len(page.Items))
 	}
 	for _, it := range page.Items {
-		if it.Crowdsec == nil || it.Repository != "crowdsec" || it.Crowdsec.Licence != "MIT" || it.Origin != rules.OriginRelease {
+		if it.Crowdsec == nil || it.Repository != rules.RepoCrowdsec || it.Crowdsec.Licence != "MIT" || it.Origin != rules.OriginRelease {
 			t.Fatalf("%+v", it)
 		}
 	}
@@ -261,10 +261,10 @@ func TestCrowdsecBlockIncidentAndOverlaySurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := apptest.New(t, apptest.Options{Dir: dir})
-	if got := apptest.Module[*impl.WAFService](r).State("crowdsec"); got != rules.StateBlock {
+	if got := apptest.Module[*impl.WAFService](r).State(rules.RepoCrowdsec); got != rules.StateBlock {
 		t.Fatalf("overlay lost: %s", got)
 	}
-	if v, _ := apptest.Module[*impl.WAFService](r).Repository("crowdsec"); v.StateSource != rules.ByDashboard || !v.Differs {
+	if v, _ := apptest.Module[*impl.WAFService](r).Repository(rules.RepoCrowdsec); v.StateSource != rules.ByDashboard || !v.Differs {
 		t.Fatalf("%+v", v)
 	}
 }

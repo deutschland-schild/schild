@@ -104,7 +104,7 @@ func (s *ruleSettings) inForce() *settingsInForce {
 
 // states returns the state of a repository in the config and the one people chose, each
 // none without one.
-func (s *settingsInForce) states(repository string) (base, changed rules.State) {
+func (s *settingsInForce) states(repository rules.Repository) (base, changed rules.State) {
 	return s.base.State(repository), s.changes.State(repository)
 }
 
@@ -118,14 +118,14 @@ func (s *ruleSettings) owners(ctx context.Context) map[string]ruleset.Owner {
 }
 
 // setState stores the state owner chose, or takes the one people chose back with reset.
-func (s *ruleSettings) setState(ctx context.Context, repository string, state rules.State, reset bool, owner ruleset.Owner) error {
+func (s *ruleSettings) setState(ctx context.Context, repository rules.Repository, state rules.State, reset bool, owner ruleset.Owner) error {
 	if reset {
 		state = rules.State{}
 	}
 	return s.change(ctx, repository, func(c *config.WAFRuntimeConfig) { c.SetState(repository, state) }, func(ctx context.Context) error {
 		owners := s.owners(ctx)
-		if delete(owners, repository); !reset {
-			owners[repository] = owner
+		if delete(owners, repository.String()); !reset {
+			owners[repository.String()] = owner
 		}
 		raw, err := json.Marshal(owners)
 		if err != nil {
@@ -151,7 +151,7 @@ func (s *ruleSettings) setCRS(ctx context.Context, v ruleset.CRSSettings) error 
 // change is the one write of the settings, for the dashboard and the agent API alike. It
 // stores what edit makes of the changes so far, and what with stores, together with the
 // entry of the audit log. Then they are in force.
-func (s *ruleSettings) change(ctx context.Context, repository string, edit func(*config.WAFRuntimeConfig), with func(ctx context.Context) error) error {
+func (s *ruleSettings) change(ctx context.Context, repository rules.Repository, edit func(*config.WAFRuntimeConfig), with func(ctx context.Context) error) error {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
 	base, changes := s.base.Load(), *s.changes.Load()
@@ -160,7 +160,7 @@ func (s *ruleSettings) change(ctx context.Context, repository string, edit func(
 	if err := changes.Check(); err != nil {
 		return err
 	}
-	entry := auditlog.One("rule_repository.set", repository, "", auditState(before, repository), auditState(base.With(changes), repository))
+	entry := auditlog.One("rule_repository.set", repository.String(), "", auditState(before, repository), auditState(base.With(changes), repository))
 	if err := s.audit.Change(ctx, entry, func(ctx context.Context) error {
 		if err := s.put(ctx, changes); err != nil {
 			return err
@@ -202,7 +202,7 @@ func (r *RuleRegistry) TakeShared(ctx context.Context, old, shared []byte) (diff
 
 // auditState is what rule_repository.set records of a repository: its state and, for the
 // CRS, paranoia level and threshold, as they are in force.
-func auditState(c config.WAFConfig, repository string) map[string]any {
+func auditState(c config.WAFConfig, repository rules.Repository) map[string]any {
 	m := map[string]any{"state": c.State(repository).String()}
 	if repository == rules.RepoCRS {
 		m["paranoia_level"], m["inbound_anomaly_threshold"] = c.CRS.ParanoiaLevel, c.CRS.InboundAnomalyThreshold
@@ -246,7 +246,7 @@ func flatSettings(c config.WAFConfig) map[string]string {
 }
 
 // State is the state in force of a repository: what people chose counts before the config.
-func (r *RuleRegistry) State(repository string) rules.State {
+func (r *RuleRegistry) State(repository rules.Repository) rules.State {
 	return r.settings.inForce().State(repository)
 }
 

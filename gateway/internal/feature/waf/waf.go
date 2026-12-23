@@ -16,15 +16,15 @@ type WAF interface {
 	// Effect says what a matched rule does right now (contract/rules, ADR-0004):
 	// the one per-request lookup of every repository. For crs and local id is
 	// any rule of the repository, for crowdsec the base id.
-	Effect(website, repository string, id int, mode string, now time.Time) rules.Rule
+	Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule
 }
 
 // Rules is the module that inspects requests, as the app needs it.
 type Rules interface {
 	WAF
-	HasRule(repository, id string) bool
+	HasRule(repository rules.Repository, id string) bool
 	// State is the state in force of a repository: off, detect or block.
-	State(repository string) rules.State
+	State(repository rules.Repository) rules.State
 	// CRSSettings are the values in force of the OWASP CRS.
 	CRSSettings() ruleset.CRSSettings
 	// SettingsText names all settings in force: it is another text when one of them is

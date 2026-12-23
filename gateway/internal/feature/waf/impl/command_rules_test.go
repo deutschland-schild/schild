@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
@@ -45,36 +46,36 @@ func TestRulesSyncRunningGateway(t *testing.T) {
 	}
 	var out bytes.Buffer
 	write(`SecRule REQUEST_URI "@beginsWith /x" "id:1000001,phase:1,deny"` + "\n")
-	if err := impl.SyncRules(ctx, data, "local", "deploy", &out); err != nil {
+	if err := impl.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "local rules synced: 1 rules") {
 		t.Fatalf("%s", out.String())
 	}
 	out.Reset()
-	if err := impl.SyncRules(ctx, data, "local", "deploy", &out); err != nil {
+	if err := impl.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "unchanged") {
 		t.Fatalf("%s", out.String())
 	}
 	write(`SecRule REQUEST_URI "@nosuchoperator x" "id:1000002,deny"` + "\n")
-	err = impl.SyncRules(ctx, data, "local", "deploy", &out)
+	err = impl.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out)
 	if err == nil || !strings.Contains(err.Error(), "the running rules stay") {
 		t.Fatalf("%v", err)
 	}
 	write(`SecRule REQUEST_URI "@beginsWith /x" "id:942100,phase:1,deny"` + "\n")
-	err = impl.SyncRules(ctx, data, "local", "deploy", &out)
+	err = impl.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out)
 	if err == nil || !strings.Contains(err.Error(), "range of crs") {
 		t.Fatalf("a local rule in the range of crs: %v", err)
 	}
-	if err := impl.SyncRules(ctx, data, "crs", "deploy", &out); err == nil || !strings.Contains(err.Error(), "not supported") {
+	if err := impl.SyncRules(ctx, data, rules.RepoCRS, "deploy", &out); err == nil || !strings.Contains(err.Error(), "not supported") {
 		t.Fatalf("crs has no sync: %v", err)
 	}
 }
 
 func TestRulesSyncNoGateway(t *testing.T) {
-	err := impl.SyncRules(context.Background(), apptest.ShortDir(t), "local", "deploy", &bytes.Buffer{})
+	err := impl.SyncRules(context.Background(), apptest.ShortDir(t), rules.RepoLocal, "deploy", &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "next start") {
 		t.Fatalf("%v", err)
 	}
@@ -172,7 +173,7 @@ func TestAuditRulesCommands(t *testing.T) {
 	var out bytes.Buffer
 	write(`SecRule REQUEST_URI "@beginsWith /x" "id:1000001,phase:1,deny"` + "\n")
 	e := test_commands.NewAuditEntry(t, data, "rule_repository.sync", "cli:rules sync", func() {
-		if err := impl.SyncRules(ctx, data, "local", "deploy", &out); err != nil {
+		if err := impl.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -180,14 +181,14 @@ func TestAuditRulesCommands(t *testing.T) {
 		t.Fatalf("rules sync: %s", e.Raw)
 	}
 	test_commands.NoAuditEntry(t, data, "a sync that finds nothing new", func() {
-		if err := impl.SyncRules(ctx, data, "local", "deploy", &out); err != nil {
+		if err := impl.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
 	// Another rule, as many as before: a change, with an entry.
 	write(`SecRule REQUEST_URI "@beginsWith /y" "id:1000002,phase:1,deny"` + "\n")
 	e = test_commands.NewAuditEntry(t, data, "rule_repository.sync", "cli:rules sync", func() {
-		if err := impl.SyncRules(ctx, data, "local", "deploy", &out); err != nil {
+		if err := impl.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -196,7 +197,7 @@ func TestAuditRulesCommands(t *testing.T) {
 	}
 	write(`SecRule REQUEST_URI "@nosuchoperator x" "id:1000003,deny"` + "\n")
 	test_commands.NoAuditEntry(t, data, "a sync that does not build", func() {
-		if err := impl.SyncRules(ctx, data, "local", "deploy", &out); err == nil {
+		if err := impl.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err == nil {
 			t.Fatal("a broken rule file synced")
 		}
 	})

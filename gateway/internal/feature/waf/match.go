@@ -2,8 +2,6 @@ package waf
 
 import (
 	"strconv"
-
-	"github.com/deutschland-schild/schild/contract/rules"
 )
 
 // Match is one analysed rule match.
@@ -37,12 +35,12 @@ type HubRule struct {
 	Groups  []string // validated SecLang (contract/crowdsec, hub profile), one per group
 }
 
-// Match sources: the repositories, and internal for the built-in rules
+// Match sources: the names of the repositories (rules.Repository), and internal for the built-in rules
 // of the engine (200000..200099).
 const (
-	SourceCRS      = rules.RepoCRS
-	SourceLocal    = rules.RepoLocal
-	SourceCrowdsec = rules.RepoCrowdsec
+	SourceCRS      = "crs"
+	SourceLocal    = "local"
+	SourceCrowdsec = "crowdsec"
 	SourceInternal = "internal"
 )
 
