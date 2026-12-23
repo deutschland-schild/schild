@@ -6,16 +6,7 @@ import (
 	"time"
 )
 
-// What the gate and the modules that answer requests themselves know of each
-// other.
-
-// Guard is a module that can answer a request itself, before anything else
-// looks at it: the access lock with its login form and its pages.
-type Guard interface {
-	// Guard returns how the module answers r, or nil when r goes on. It may
-	// take from r what the website must not see.
-	Guard(r *http.Request, q GuardRequest) *GuardAnswer
-}
+// What the gate and the modules say to each other about a request.
 
 // GuardRequest is what the gate knows of a request at that point.
 type GuardRequest struct {
@@ -35,6 +26,18 @@ type GuardAnswer struct {
 	// request counts as blocked, and the gate takes care of the body.
 	Endpoint bool
 	// Write writes the answer and returns its status.
+	Write func(w http.ResponseWriter, r *http.Request) int
+}
+
+// Refusal is how a module stops a request. The gate does the rest: the body,
+// the log, the counters.
+type Refusal struct {
+	// Reason names the cause as a source of the decision:
+	// "behaviour:login_bruteforce", "ratelimit:contact".
+	Reason string
+	// Incident is the number on the page, "" for none.
+	Incident string
+	// Write writes the page and returns its status.
 	Write func(w http.ResponseWriter, r *http.Request) int
 }
 
