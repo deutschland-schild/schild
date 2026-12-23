@@ -5,10 +5,6 @@ import (
 	"encoding/json"
 	"sync"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 const (
@@ -45,15 +41,11 @@ func (s *MonitoringState) hostOS() func() *HostOS {
 func (s *MonitoringState) readHostOS() *HostOS {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	c := s.core.Load()
-	reports, ok, err := modules.Find[servercheck.HostReports](c.Services())
-	if err != nil {
-		ratelog.Error(c.Log, "server check", "err", err)
-	}
-	if !ok {
+	connected := s.connected.Load()
+	if connected == nil || connected.hostReports == nil {
 		return nil
 	}
-	_, report, ok, err := reports.LocalReportRaw(ctx)
+	_, report, ok, err := connected.hostReports.LocalReportRaw(ctx)
 	if err != nil || !ok {
 		return nil
 	}

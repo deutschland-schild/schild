@@ -6,14 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
-
-func coreWith(services ...modules.SchildService) modules.SchildCore {
-	return modules.SchildCore{Services: func() []modules.SchildService { return services }}
-}
 
 func TestServedRequest(t *testing.T) {
 	at := time.UnixMilli(1_797_000_000_123)
@@ -34,7 +29,7 @@ func TestServedRequest(t *testing.T) {
 // Without an observer, a request costs no allocation.
 func TestRequestWithoutObserverIsFree(t *testing.T) {
 	o := new(requestObservers)
-	o.use(coreWith())
+	o.use(nil)
 	e := reqring.RequestEntry{Host: "shop.example", NRules: 1}
 	if n := testing.AllocsPerRun(1000, func() { o.requestServed(e) }); n != 0 {
 		t.Errorf("%v allocations", n)
@@ -66,11 +61,11 @@ func TestReloadWaitsForARequestOnItsWay(t *testing.T) {
 	old := &testObserver{observes: true, busy: make(chan struct{}), finish: make(chan struct{})}
 	next, off := &testObserver{observes: true}, &testObserver{}
 	o := new(requestObservers)
-	o.use(coreWith(old))
+	o.use([]monitoring.RequestObserver{old})
 	given, replaced := make(chan struct{}), make(chan struct{})
 	go func() { o.requestServed(reqring.RequestEntry{}); close(given) }()
 	<-old.busy
-	go func() { o.use(coreWith(next, off)); close(replaced) }()
+	go func() { o.use([]monitoring.RequestObserver{next, off}); close(replaced) }()
 	select {
 	case <-replaced:
 		t.Error("the reload did not wait for the request")
