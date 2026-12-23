@@ -50,7 +50,7 @@ func (s *ClusterState) hubOfGroup() hubIndex {
 
 // startGroupHub shares the hub index with the group.
 func (s *ClusterState) startGroupHub(ctx context.Context) {
-	rules, _, _ := modules.Find[waf.Rules](s.core)
+	rules, _, _ := modules.Find[waf.Rules](s.core.Services())
 	if rules == nil {
 		return
 	}

@@ -144,7 +144,7 @@ func (m *BehaviourService) restoreBlocks(ctx context.Context) {
 	}
 	now := time.Now()
 	netClass := func(netip.Addr) string { return modules.UnknownGeo.NetClass }
-	if g, ok, _ := modules.Find[geo.Geo](m.core); ok { // the app refuses two
+	if g, ok, _ := modules.Find[geo.Geo](m.core.Services()); ok { // the app refuses two
 		netClass = func(ip netip.Addr) string { return g.Lookup(ip).NetClass }
 	}
 	// The net class of a row sets its ladder (7 days only for hosting); it

@@ -25,7 +25,7 @@ func (s *DashboardService) agentAPI() agentapi.HasSwitch {
 	if s.core.Services == nil {
 		return nil
 	}
-	m, _, _ := modules.Find[agentapi.HasSwitch](s.core) // two are refused with their config
+	m, _, _ := modules.Find[agentapi.HasSwitch](s.core.Services()) // two are refused with their config
 	return m
 }
 

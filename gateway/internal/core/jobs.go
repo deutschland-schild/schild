@@ -138,9 +138,9 @@ func (l *localJobs) Put(id string, at, expires time.Time) error {
 // single gateway and for a group alike. A reload cannot change which modules
 // run (checkSameModules), so the names stay; the module behind one does not.
 func (gw *Gateway) startJobs(ctx context.Context) {
-	for name := range gw.groupJobs() {
+	for name := range gw.modules.Load().groupJobs {
 		gw.oncePerPeriod(ctx, name,
-			func() jobs.Schedule { return gw.groupJobs()[name].Schedule() },
-			func(ctx context.Context, run *jobs.Run) error { return gw.groupJobs()[name].Run(ctx, run) })
+			func() jobs.Schedule { return gw.modules.Load().groupJobs[name].Schedule() },
+			func(ctx context.Context, run *jobs.Run) error { return gw.modules.Load().groupJobs[name].Run(ctx, run) })
 	}
 }

@@ -119,7 +119,7 @@ func (s *DashboardService) findModules() {
 			return // tests of a part
 		}
 		// Two of a kind are refused with their config.
-		if m, ok, _ := modules.Find[monitoring.Monitoring](s.core); ok {
+		if m, ok, _ := modules.Find[monitoring.Monitoring](s.core.Services()); ok {
 			// A nil *T in an interface is not nil, so each is looked at.
 			if n := m.Numbers(); n != nil {
 				s.monitor = n
@@ -128,9 +128,9 @@ func (s *DashboardService) findModules() {
 				s.requestRing = r
 			}
 		}
-		s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core)
-		s.bots, _, _ = modules.Find[bots.Bots](s.core)
-		s.geo, _, _ = modules.Find[geo.Geo](s.core)
+		s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core.Services())
+		s.bots, _, _ = modules.Find[bots.Bots](s.core.Services())
+		s.geo, _, _ = modules.Find[geo.Geo](s.core.Services())
 	})
 }
 

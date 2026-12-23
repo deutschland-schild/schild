@@ -42,7 +42,7 @@ func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *Crawlers
 // schild.bots may be made after this one. Until then CrawlersState has the catalogue of
 // the config before, which works the same.
 func (s *CrawlersService) Start() {
-	botCatalogue, found, err := modules.Find[bots.Bots](s.core)
+	botCatalogue, found, err := modules.Find[bots.Bots](s.core.Services())
 	if err != nil { // the gateway refuses such a config before it starts it
 		s.core.Log.Error("crawler policy", "err", err)
 	}

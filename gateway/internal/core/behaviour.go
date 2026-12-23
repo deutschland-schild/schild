@@ -11,12 +11,11 @@ import (
 // tellSettings hands the settings to the modules of set that prepare them.
 // Called with a.mu held, or before anything else runs.
 func (gw *Gateway) tellSettings(ctx context.Context, set *moduleSet, c *config.Site) {
-	take := modules.All[modules.TakesSettings](modules.SchildCore{Services: func() []modules.SchildService { return set.running }})
-	if len(take) == 0 {
+	if len(set.takeSettings) == 0 {
 		return
 	}
 	s := modules.Settings{Site: c, InstalledAt: gw.InstalledAt(ctx)}
-	for _, m := range take {
+	for _, m := range set.takeSettings {
 		m.UseSettings(ctx, s)
 	}
 }

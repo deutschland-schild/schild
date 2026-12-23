@@ -15,7 +15,7 @@ func (s *DashboardService) blocks() behaviour.Blocks {
 	if s.core.Services == nil {
 		return nil
 	}
-	b, _, _ := modules.Find[behaviour.Blocks](s.core) // two are refused with their config
+	b, _, _ := modules.Find[behaviour.Blocks](s.core.Services()) // two are refused with their config
 	return b
 }
 
@@ -23,7 +23,7 @@ func (s *DashboardService) rules() behaviour.Rules {
 	if s.core.Services == nil {
 		return nil
 	}
-	r, _, _ := modules.Find[behaviour.Rules](s.core)
+	r, _, _ := modules.Find[behaviour.Rules](s.core.Services())
 	return r
 }
 

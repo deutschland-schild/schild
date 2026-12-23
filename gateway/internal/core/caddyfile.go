@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -114,11 +113,8 @@ func (gw *Gateway) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress,
 			return nil, fmt.Errorf("ingress: %w. The running config stays", err)
 		}
 		// A route that was loaded a moment ago runs before routes.json has it.
-		module, ok, err := modules.Find[modules.ChangesCaddyfile](gw.core())
-		if err != nil {
-			return nil, err
-		}
-		ahead := ok && module.CaddyfileChanging() && additional != running.additional
+		module := gw.modules.Load().caddyfile
+		ahead := module != nil && module.CaddyfileChanging() && additional != running.additional
 		if additional != file.Additional || ahead {
 			return nil, errors.New("ingress: the routes changed since the command read them, run it again")
 		}

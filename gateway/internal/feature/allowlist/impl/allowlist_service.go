@@ -140,7 +140,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	}
 	s.loadedVersion.Store(version)
 	now := time.Now()
-	for _, m := range modules.All[behaviour.EndsBlocks](s.core) {
+	for _, m := range modules.All[behaviour.EndsBlocks](s.core.Services()) {
 		m.EndBlocksOf(func(ip netip.Addr) bool {
 			level, _ := s.Allowed(ip, "", now)
 			return level != ""

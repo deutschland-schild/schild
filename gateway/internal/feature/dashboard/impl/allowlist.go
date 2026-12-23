@@ -14,7 +14,7 @@ func (s *DashboardService) allowlist() allowlist.EditsAllowlist {
 	if s.core.Services == nil {
 		return nil
 	}
-	l, _, _ := modules.Find[allowlist.EditsAllowlist](s.core) // two are refused with their config
+	l, _, _ := modules.Find[allowlist.EditsAllowlist](s.core.Services()) // two are refused with their config
 	return l
 }
 

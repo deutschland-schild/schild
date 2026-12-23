@@ -136,7 +136,7 @@ func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 
 // use puts the modules of a config in place of those of the config before.
 func (s *MonitoringState) use(c modules.SchildCore) error {
-	bots, ok, err := modules.Find[bots.Bots](c)
+	bots, ok, err := modules.Find[bots.Bots](c.Services())
 	if err != nil {
 		return err
 	}

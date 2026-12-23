@@ -53,7 +53,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 		},
 		isReleased: c.ForAgentAPI.Released,
 		NetClass: func(ip netip.Addr) string {
-			if g, ok, _ := modules.Find[geo.Geo](c); ok {
+			if g, ok, _ := modules.Find[geo.Geo](c.Services()); ok {
 				return g.Lookup(ip).NetClass
 			}
 			return modules.UnknownGeo.NetClass
@@ -66,7 +66,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 
 // runningBlocks is the module schild.behaviour, nil in a build without it.
 func (s *AgentAPIService) runningBlocks() behaviour.Blocks {
-	b, _, _ := modules.Find[behaviour.Blocks](s.core) // two are refused with their config
+	b, _, _ := modules.Find[behaviour.Blocks](s.core.Services()) // two are refused with their config
 	return b
 }
 

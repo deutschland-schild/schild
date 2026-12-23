@@ -182,6 +182,7 @@ var askedOfAnyModule = map[string]string{
 	"SchildService":        "every module builds one",
 	"AnswersCalls":         "every module with a server of its own",
 	"ChangesCaddyfile":     "belongs to HasCaddyfile",
+	"ConnectsToOthers":     "any module may call others",
 	"EventLogObserver":     "any module may follow the event log",
 	"Guard":                "any module may answer a request itself, today only accesslock does",
 	"HasCaddyfile":         "any module may add websites, today only dynamic_routes does",

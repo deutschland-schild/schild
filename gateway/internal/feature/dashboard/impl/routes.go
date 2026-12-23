@@ -102,7 +102,7 @@ func (s *DashboardService) withSecurityHeaders(next http.Handler) http.Handler {
 
 // moduleRoutes adds the operations of the other modules (dashboard.ProvidesDashboardEndpoints).
 func (s *DashboardService) moduleRoutes(handle func(string, http.HandlerFunc)) {
-	for _, module := range modules.All[dashboard.ProvidesDashboardEndpoints](s.core) {
+	for _, module := range modules.All[dashboard.ProvidesDashboardEndpoints](s.core.Services()) {
 		for _, route := range module.DashboardEndpoints() {
 			h := s.moduleRoute(route)
 			if unsafeMethod(route.Method) {

@@ -15,7 +15,7 @@ import (
 // takeGroupRoute tells the module with the routes that another gateway wrote
 // one. A build without it keeps the record in cluster.db and hands it on.
 func (s *ClusterState) takeGroupRoute(rec *contract.Record) {
-	m, ok, err := modules.Find[group.TakesGroupRoutes](s.core)
+	m, ok, err := modules.Find[group.TakesGroupRoutes](s.core.Services())
 	if err != nil {
 		ratelog.Error(s.core.Log, "routes of the group", "err", err)
 	}

@@ -24,7 +24,7 @@ type requestObservers struct {
 // use puts the observers of a config in place of those of the config before.
 func (o *requestObservers) use(c modules.SchildCore) {
 	var observers []monitoring.RequestObserver
-	for _, observer := range modules.All[monitoring.RequestObserver](c) {
+	for _, observer := range modules.All[monitoring.RequestObserver](c.Services()) {
 		if observer.ObservesRequests() {
 			observers = append(observers, observer)
 		}

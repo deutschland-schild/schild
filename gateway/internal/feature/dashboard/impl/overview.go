@@ -72,7 +72,7 @@ type overviewRules struct {
 
 // wafRules is the module that inspects the requests, nil without it.
 func (s *DashboardService) wafRules() waf.Rules {
-	m, _, _ := modules.Find[waf.Rules](s.core) // two are refused with their config
+	m, _, _ := modules.Find[waf.Rules](s.core.Services()) // two are refused with their config
 	return m
 }
 
@@ -193,7 +193,7 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 
 // serversSummary is the Server card of the overview, nil for none.
 func (s *DashboardService) serversSummary(ctx context.Context) *servercheck.ServersSummary {
-	m, ok, err := modules.Find[servercheck.HasServers](s.core)
+	m, ok, err := modules.Find[servercheck.HasServers](s.core.Services())
 	if err != nil {
 		ratelog.Error(s.log, "server card", "err", err)
 	}

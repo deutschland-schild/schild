@@ -103,7 +103,7 @@ func (s *IntegrationAPIService) parseFilters(w http.ResponseWriter, r *http.Requ
 // monitoringNumbers is the history of every gateway of the group, nil without the module
 // schild.monitoring and while monitoring.enabled is false.
 func (s *IntegrationAPIService) monitoringNumbers() monitoring.NodeView {
-	m, ok, _ := modules.Find[monitoring.Monitoring](s.core) // two are refused with their config
+	m, ok, _ := modules.Find[monitoring.Monitoring](s.core.Services()) // two are refused with their config
 	if !ok {
 		return nil
 	}

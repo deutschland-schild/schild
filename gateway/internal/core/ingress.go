@@ -140,7 +140,7 @@ func (gw *Gateway) lockedAndGone(running ingressInForce, cur, next *sites.View, 
 // sorted.
 func (gw *Gateway) lockedWebsites() []string {
 	var ids []string
-	for _, m := range modules.All[modules.LocksWebsites](gw.core()) {
+	for _, m := range gw.modules.Load().locksWebsites {
 		ids = append(ids, m.LockedWebsites()...)
 	}
 	slices.Sort(ids)
@@ -151,7 +151,7 @@ func (gw *Gateway) lockedWebsites() []string {
 // called.
 func (gw *Gateway) holdLocks() (release func()) {
 	var held []func()
-	for _, m := range modules.All[modules.LocksWebsites](gw.core()) {
+	for _, m := range gw.modules.Load().locksWebsites {
 		held = append(held, m.HoldLocks())
 	}
 	return func() {
@@ -166,7 +166,7 @@ func (gw *Gateway) holdLocks() (release func()) {
 // a crawler rule: nothing refuses the change.
 func (gw *Gateway) settingsLeft(cur, next *sites.View) []string {
 	var out []string
-	with := modules.All[modules.HasWebsiteSettings](gw.core())
+	with := gw.modules.Load().hasWebsiteSettings
 	for _, w := range cur.Websites() {
 		if _, ok := next.Website(w.ID); ok {
 			continue
