@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"fmt"
@@ -20,12 +20,12 @@ import (
 // certificate storage. init writes schild.yaml and prints what the admin
 // still has to do; it never edits the Caddyfile and copies nothing itself.
 
-// caddySwapStorage is ingress.storage of the starter config: below
+// takeoverStorage is ingress.storage of the starter config: below
 // storage.path, the only directory schild.service may write to.
-const caddySwapStorage = "/var/lib/schild/caddy"
+const takeoverStorage = "/var/lib/schild/caddy"
 
-// caddySwapConfig is the file `schild init --caddyfile` writes.
-const caddySwapConfig = `# schild.yaml of the Schild Gateway, written by "schild init --caddyfile".
+// takeoverTemplate is the file `schild init --caddyfile` writes.
+const takeoverTemplate = `# schild.yaml of the Schild Gateway, written by "schild init --caddyfile".
 # schild is Caddy with the WAF module built in: it loads your Caddyfile, listens where the
 # Caddyfile says (usually ports 80 and 443) and passes requests on as the
 # Caddyfile says. Check both files with: schild ingress validate
@@ -86,8 +86,8 @@ var caddyStorageCandidates = []struct{ dir, what string }{
 	{"/root/.local/share/caddy", "a Caddy started by root"},
 }
 
-// caddyInit are the inputs of `schild init --caddyfile`.
-type caddyInit struct {
+// caddyTakeover are the inputs of `schild init --caddyfile`.
+type caddyTakeover struct {
 	Path      string // schild.yaml to write
 	Caddyfile string // the admin's Caddyfile
 	Storage   string // --caddy-storage ("" = detect)
@@ -98,13 +98,13 @@ type caddyInit struct {
 	Candidates []string
 }
 
-// caddySwapYAML renders the starter config for a Caddyfile and validates it
+// takeoverConfig renders the starter config for a Caddyfile and validates it
 // with the checks of `schild preflight`.
-func caddySwapYAML(caddyfile, nodeName string) ([]byte, *config.Site, error) {
+func takeoverConfig(caddyfile, nodeName string) ([]byte, *config.Site, error) {
 	if !nodeNameRe.MatchString(nodeName) {
 		return nil, nil, fmt.Errorf("--node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", nodeName)
 	}
-	b := fmt.Appendf(nil, caddySwapConfig, nodeName, caddyfile, caddySwapStorage)
+	b := fmt.Appendf(nil, takeoverTemplate, nodeName, caddyfile, takeoverStorage)
 	cfg, err := config.ParseSite(b)
 	if err != nil {
 		return nil, nil, fmt.Errorf("the starter config would not be valid: %w", err)
@@ -126,7 +126,7 @@ func caddySwapYAML(caddyfile, nodeName string) ([]byte, *config.Site, error) {
 // caddyStorage finds Caddy's storage: the flag, else the storage option of
 // the Caddyfile, else the first usual place that exists. what says where the
 // answer comes from; dir is "" when nothing was found.
-func caddyStorage(o caddyInit, adapted []byte) (dir, what string, err error) {
+func caddyStorage(o caddyTakeover, adapted []byte) (dir, what string, err error) {
 	isDir := func(p string) bool {
 		fi, err := os.Stat(p)
 		return err == nil && fi.IsDir()
@@ -157,7 +157,7 @@ func caddyStorage(o caddyInit, adapted []byte) (dir, what string, err error) {
 	return "", "", nil
 }
 
-func runInitCaddy(w io.Writer, o caddyInit) error {
+func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 	caddyfile, err := filepath.Abs(o.Caddyfile)
 	if err != nil {
 		return fmt.Errorf("init: --caddyfile %s: %w", o.Caddyfile, err)
@@ -165,7 +165,7 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 	if o.NodeName == "" {
 		o.NodeName = defaultNodeName(o.Hostname)
 	}
-	b, cfg, err := caddySwapYAML(caddyfile, o.NodeName)
+	b, cfg, err := takeoverConfig(caddyfile, o.NodeName)
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
@@ -198,10 +198,10 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 
 	fmt.Fprintln(w, "certificates")
 	if storage == "" {
-		fmt.Fprintf(w, "  No Caddy storage found. Name it with --caddy-storage DIR, or schild starts with an\n  empty storage in %s and obtains new certificates.\n", caddySwapStorage)
+		fmt.Fprintf(w, "  No Caddy storage found. Name it with --caddy-storage DIR, or schild starts with an\n  empty storage in %s and obtains new certificates.\n", takeoverStorage)
 	} else {
 		fmt.Fprintf(w, "  Caddy's storage: %s (%s)\n", storage, what)
-		fmt.Fprintf(w, "  schild works on a copy in %s: nothing is issued again, and Caddy's own\n  storage stays as it is for the way back. Copy it (\"schild\" is the user of schild.service):\n", caddySwapStorage)
+		fmt.Fprintf(w, "  schild works on a copy in %s: nothing is issued again, and Caddy's own\n  storage stays as it is for the way back. Copy it (\"schild\" is the user of schild.service):\n", takeoverStorage)
 		for _, c := range copyStorageCommands(storage) {
 			fmt.Fprintf(w, "    %s\n", c)
 		}
@@ -260,12 +260,12 @@ func logDirs(adapted []byte) []string {
 }
 
 // copyStorageCommands are the commands that copy Caddy's storage to
-// caddySwapStorage. "/." copies the content, so a second run refreshes the
+// takeoverStorage. "/." copies the content, so a second run refreshes the
 // copy instead of nesting it.
 func copyStorageCommands(from string) []string {
 	return []string{
-		"sudo mkdir -p " + caddySwapStorage,
-		"sudo cp -a " + command_line.ShellQuote(strings.TrimRight(from, "/")+"/.") + " " + caddySwapStorage + "/",
-		"sudo chown -R schild:schild " + caddySwapStorage,
+		"sudo mkdir -p " + takeoverStorage,
+		"sudo cp -a " + command_line.ShellQuote(strings.TrimRight(from, "/")+"/.") + " " + takeoverStorage + "/",
+		"sudo chown -R schild:schild " + takeoverStorage,
 	}
 }

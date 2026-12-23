@@ -39,6 +39,7 @@ var (
 		"internal/feature/geo",
 		"internal/feature/humancheck",
 		"internal/feature/servercheck",
+		"internal/feature/setup_wizard",
 	}
 	// hotPathPackages must reach neither the store nor the management APIs.
 	hotPathPackages = []string{
@@ -106,6 +107,7 @@ var (
 		"internal/feature/integrationapi",
 		"internal/feature/monitoring",
 		"internal/feature/servercheck",
+		"internal/feature/setup_wizard",
 		"internal/feature/waf",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
@@ -249,6 +251,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
+	"cmd/schild -> internal/feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
 	"internal/apptest -> internal/feature/bots/impl":                      "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
 	"internal/apptest -> internal/feature/geo/impl":                       "when the database for tests is a package of its own",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",

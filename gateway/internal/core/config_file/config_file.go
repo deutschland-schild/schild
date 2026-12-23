@@ -12,6 +12,18 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
+// Path is the schild.yaml every command uses: the flag, else $SCHILD_CONFIG, else
+// /etc/schild/schild.yaml.
+func Path(flagValue string, getenv func(string) string) string {
+	if flagValue != "" {
+		return flagValue
+	}
+	if p := getenv(config.SitePathEnv); p != "" {
+		return p
+	}
+	return config.SitePathDefault
+}
+
 // Load loads schild.yaml and returns the parsed config and its JSON map. Without a path
 // it is $SCHILD_CONFIG, else /etc/schild/schild.yaml.
 func Load(path string) (*config.Site, map[string]any, error) {
@@ -22,12 +34,7 @@ func Load(path string) (*config.Site, map[string]any, error) {
 // non-nil (nil: read the file). The oversize limit is the one
 // config.LoadSite applies.
 func Parse(path string, b []byte) (*config.Site, map[string]any, error) {
-	if path == "" {
-		path = os.Getenv(config.SitePathEnv)
-	}
-	if path == "" {
-		path = config.SitePathDefault
-	}
+	path = Path(path, os.Getenv)
 	if b == nil {
 		var err error
 		if b, err = os.ReadFile(path); err != nil {

@@ -32,6 +32,12 @@ var otherCaddyModules = map[string]string{
 	"cluster": "ClusterStorage", // caddy.storage.schild_cluster, the certificates of a group
 }
 
+// commandsOnly are features without a part in the running gateway: caddymodule registers
+// their commands, and there is no service.
+var commandsOnly = []string{
+	"setup_wizard",
+}
+
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
 // the list still lacks.
 func TestFeatureShape(t *testing.T) {
@@ -362,7 +368,13 @@ func (s *gatewaySource) featureProblems(name string) []string {
 			problems = append(problems, "no package comment in "+part)
 		}
 	}
-	problems = append(problems, s.factoryAndServiceProblems(name, folder)...)
+	if slices.Contains(commandsOnly, name) {
+		if !s.registersCommand(folder + "/caddymodule") {
+			problems = append(problems, "caddymodule registers no command")
+		}
+	} else {
+		problems = append(problems, s.factoryAndServiceProblems(name, folder)...)
+	}
 	for _, file := range s.code(folder, true) {
 		problems = append(problems, file.genericTypeNames()...)
 		problems = append(problems, file.orderProblems()...)
@@ -371,6 +383,17 @@ func (s *gatewaySource) featureProblems(name string) []string {
 		}
 	}
 	return problems
+}
+
+func (s *gatewaySource) registersCommand(folder string) (found bool) {
+	for _, file := range s.code(folder, false) {
+		ast.Inspect(file.syntax, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			found = found || ok && selectorText(call.Fun) == "command_line.Register"
+			return true
+		})
+	}
+	return found
 }
 
 func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string {
