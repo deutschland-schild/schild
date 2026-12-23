@@ -251,7 +251,6 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 var moduleImportsForNow = map[string]string{
 	"cmd/schild -> internal/feature/cluster/impl/mesh":                    "when the module brings the commands `schild cluster`",
 	"internal/apptest -> internal/feature/bots/impl":                      "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
-	"cmd/schild -> internal/feature/allowlist/impl":                       "when the module brings the commands `schild allow`",
 	"cmd/schild -> internal/feature/geo/impl":                             "when the module brings its lines of `schild preflight` and the command `schild geo-fixture`",
 	"internal/apptest -> internal/feature/geo/impl":                       "when the database for tests is a package of its own",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
