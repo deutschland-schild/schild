@@ -2,8 +2,10 @@ package caddyplugin
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"net"
 	"net/http"
@@ -43,7 +45,6 @@ func writeSite(t *testing.T, extra string) *testSite {
 node_name: plugin-test
 listen:
   proxy: %q
-  dashboard: %q
   metrics: %q
 upstream:
   url: "http://127.0.0.1:9"
@@ -54,16 +55,72 @@ storage:
 rules:
   crowdsec: {auto_update: false}
   local: {dir: %q}
-%s`, testport.Free(t), s.dash, s.metrics,
+%s`, testport.Free(t), s.metrics,
 		filepath.Join(dir, "data"), filepath.Join(dir, "rules.d"), extra)
 	if err := os.WriteFile(s.cfgPath, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	dashboardAt(t, s.cfgPath, s.dash)
 	return s
 }
 
-// siteConfig is a Caddy config with the schild.yaml at path. apps are more
-// apps of the config.
+// dashboardAt is the address of the dashboard in every config the tests make for the
+// schild.yaml at path. It lies in a file beside it, for tests that load the same site in
+// another process.
+func dashboardAt(t *testing.T, path, addr string) {
+	t.Helper()
+	if err := os.WriteFile(path+".dashboard.json", fmt.Appendf(nil, `{"listen": %q}`, addr), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// withDashboard is cfg with the settings of dashboardAt, if there are any. A config that
+// lists no modules lists all of the build then.
+func withDashboard(t *testing.T, cfg []byte, path string) []byte {
+	t.Helper()
+	settings, err := os.ReadFile(path + ".dashboard.json")
+	if errors.Is(err, fs.ErrNotExist) {
+		return cfg
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var whole, apps, app, list map[string]json.RawMessage
+	read := func(raw json.RawMessage, into *map[string]json.RawMessage) {
+		if len(raw) > 0 {
+			if err := json.Unmarshal(raw, into); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if *into == nil {
+			*into = map[string]json.RawMessage{}
+		}
+	}
+	write := func(v map[string]json.RawMessage) json.RawMessage {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	read(cfg, &whole)
+	read(whole["apps"], &apps)
+	read(apps["schild"], &app)
+	read(app["modules"], &list)
+	if app["modules"] == nil {
+		for id := range Modules() {
+			list[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
+		}
+	}
+	list["dashboard"] = settings
+	app["modules"] = write(list)
+	apps["schild"] = write(app)
+	whole["apps"] = write(apps)
+	return write(whole)
+}
+
+// siteConfig is a Caddy config with the schild.yaml at path and the dashboard at its
+// address (dashboardAt). apps are more apps of the config.
 func siteConfig(t *testing.T, path string, apps map[string]any) []byte {
 	t.Helper()
 	all := map[string]any{"schild": map[string]any{"config_file": path}}
@@ -78,7 +135,10 @@ func siteConfig(t *testing.T, path string, apps map[string]any) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return cfg
+	if apps["schild"] != nil {
+		return cfg // the test has an app schild of its own
+	}
+	return withDashboard(t, cfg, path)
 }
 
 // modulesOfTest lists every module of the build, as a config without a list has them. The

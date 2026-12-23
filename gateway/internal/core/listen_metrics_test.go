@@ -95,17 +95,13 @@ func TestListenMetrics(t *testing.T) {
 
 func TestValidateCaddySiteMetricsGuard(t *testing.T) {
 	t.Setenv(metricsAnyInterfaceEnv, "")
-	disabled := false
-	cfg := &config.Site{
-		Listen:    config.SiteListen{Metrics: "0.0.0.0:9101"},
-		Dashboard: config.Dashboard{Enabled: &disabled},
-	}
-	err := ValidateCaddySite(cfg)
+	cfg := &config.Site{Listen: config.SiteListen{Metrics: "0.0.0.0:9101"}}
+	err := ValidateCaddySite(cfg, nil)
 	if err == nil || !strings.Contains(err.Error(), metricsAnyInterfaceEnv+"=1") {
 		t.Fatalf("ValidateCaddySite err = %v, want %s=1 error", err, metricsAnyInterfaceEnv)
 	}
 	t.Setenv(metricsAnyInterfaceEnv, "1")
-	if err := ValidateCaddySite(cfg); err != nil {
+	if err := ValidateCaddySite(cfg, nil); err != nil {
 		t.Fatalf("ValidateCaddySite with env=1 err = %v, want nil", err)
 	}
 }

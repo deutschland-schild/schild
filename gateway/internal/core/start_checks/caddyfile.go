@@ -54,7 +54,7 @@ func membershipIn(path string) (*cluster.Membership, error) {
 // localChecks are the notes of `schild preflight` beyond the key check:
 // data dir, the lines of the modules and listen addresses (ADR-0014). The error is that of
 // modules whose settings in the config at configPath keep schild from starting.
-func localChecks(cfg *config.Site, configPath, dataDir string) (out []string, err error) {
+func localChecks(cfg *config.Site, configPath, dataDir string, listener dashboard.Listener) (out []string, err error) {
 	if fi, err := os.Stat(dataDir); err != nil || !fi.IsDir() {
 		out = append(out, fmt.Sprintf("note      data dir %s does not exist yet (created at start)", dataDir))
 	} else {
@@ -67,7 +67,10 @@ func localChecks(cfg *config.Site, configPath, dataDir string) (out []string, er
 			out, err = append(out, lines...), errors.Join(err, refused)
 		}
 	}
-	checkListeners := []struct{ name, addr string }{{"dashboard", cfg.Listen.Dashboard}, {"metrics", cfg.Listen.Metrics}}
+	checkListeners := []struct{ name, addr string }{{"metrics", cfg.Listen.Metrics}}
+	if listener.Address != "" { // "": a build without the dashboard
+		checkListeners = slices.Insert(checkListeners, 0, struct{ name, addr string }{"dashboard", listener.Address})
+	}
 	if cfg.Listen.Health != "" {
 		checkListeners = append(checkListeners, struct{ name, addr string }{"health", cfg.Listen.Health})
 	}
@@ -78,9 +81,9 @@ func localChecks(cfg *config.Site, configPath, dataDir string) (out []string, er
 			out = append(out, fmt.Sprintf("WARN      %s listen address %q is not host:port", l.name, l.addr))
 		case listenaddr.Loopback(l.addr):
 			out = append(out, fmt.Sprintf("ok        %s on %s (loopback; reach it with ssh -L)", l.name, l.addr))
-		case l.name == "dashboard" && *cfg.Dashboard.Enabled:
+		case l.name == "dashboard" && listener.Enabled:
 			msg := dashboard.ExposedMsg
-			if cfg.Dashboard.TLS.On() {
+			if listener.TLS() {
 				msg = dashboard.ExposedTLSMsg
 			}
 			out = append(out, fmt.Sprintf("WARN      dashboard on %s: %s", l.addr, msg))

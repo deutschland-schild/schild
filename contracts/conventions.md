@@ -67,7 +67,7 @@ Tag `:dev` locally; every measurement records image digests in `tests/results/<s
 | --- | --- | --- |
 | `schild` | 8080 | reverse proxy (HTTP; TLS terminates in front or via Caddy config) |
 | `schild` | 8081 | optional `listen.health` dedicated readiness listener (HTTP + PROXY protocol v1/v2, D112) |
-| `schild` | 8788 | client dashboard + `/api/v0` (loopback by default, or private/VPN with `dashboard.tls`, D114) |
+| `schild` | 8788 | client dashboard + `/api/v0` (loopback by default, or private/VPN with a certificate, D114) |
 | `schild` | 8789 | agent API `/agent/v0` (`listen` of the module `agentapi`, loopback by default, D103) |
 | `schild` | 8790 | integration API `/integration/v0` (`listen` of the module `integrationapi`, default when enabled) or `cluster.listen` / `servercheck.agents.listen` (explicitly configured; never share one port between active listeners) |
 | `schild` | 9101 | Prometheus `/metrics` |

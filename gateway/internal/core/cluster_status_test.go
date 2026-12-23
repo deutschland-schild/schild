@@ -18,13 +18,13 @@ import (
 func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	core.Parallel(t)
 	one := "node_name: web-1\nmode: autoblock\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	two := "cluster:\n  peers: [\"10.0.0.2:8790\", \"10.0.0.1:8790\"]\n  advertise: \"10.0.0.2:8790\"\n  enabled: true\n  listen: \"0.0.0.0:8790\"\nmode: autoblock\nnode_name: web-2\nlisten: {dashboard: \"10.0.0.2:8443\", metrics: \"10.0.0.2:9090\", health: \"10.0.0.2:8789\"}\n"
+	two := "cluster:\n  peers: [\"10.0.0.2:8790\", \"10.0.0.1:8790\"]\n  advertise: \"10.0.0.2:8790\"\n  enabled: true\n  listen: \"0.0.0.0:8790\"\nmode: autoblock\nnode_name: web-2\nlisten: {metrics: \"10.0.0.2:9090\", health: \"10.0.0.2:8789\"}\n"
 	v := clusterimpl.GroupConfigVersion([]byte(one), "rules")
 	if len(v) != 64 {
 		t.Fatalf("version %q", v)
 	}
 	if got := clusterimpl.GroupConfigVersion([]byte(two), "rules"); got != v {
-		t.Error("two nodes of one deployment (other name, listen, advertise, dashboard, metrics and health listeners, order of keys and peers) have different config versions")
+		t.Error("two nodes of one deployment (other name, listen, advertise, metrics and health listeners, order of keys and peers) have different config versions")
 	}
 	// listen.health is bound to the private address of each server.
 	h1 := "mode: autoblock\nlisten: {health: \"10.0.0.1:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
@@ -36,11 +36,9 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 		t.Error("a node with listen.health and one without have different config versions")
 	}
 	// Management, API and host-specific storage/cluster
-	// settings may legitimately differ between nodes (for example, dashboard or
-	// APIs enabled on one node only).
+	// settings may legitimately differ between nodes (for example, APIs
+	// enabled on one node only).
 	for name, same := range map[string]string{
-		"dashboard enabled on one node":                  "mode: autoblock\ndashboard: {enabled: true, allowed_hosts: [\"admin.example\"], session_ttl_minutes: 60}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"dashboard disabled on one node":                 "mode: autoblock\ndashboard: {enabled: false}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 		"cluster name_from_host and allow_public_listen": "mode: autoblock\ncluster:\n  enabled: true\n  name_from_host: true\n  allow_public_listen: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 		"storage.path": "mode: autoblock\nstorage: {path: \"/srv/schild\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {

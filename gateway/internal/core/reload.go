@@ -28,8 +28,6 @@ import (
 var liveKeys = []string{
 	"audit.keep_days",
 	"behaviour",
-	"dashboard",
-	"listen.dashboard",
 	"listen.proxy",
 	"mode",
 	"retention.max_size_mb",

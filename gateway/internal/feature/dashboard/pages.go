@@ -10,7 +10,7 @@ import (
 )
 
 // Pages are the answers of the dashboard that the agent API and the integration
-// API give too. They work with dashboard.enabled false as well.
+// API give too. They work while the dashboard is switched off as well.
 type Pages interface {
 	WebsiteList(now time.Time) websites.List
 	// WebsiteDetail is false for a website this gateway does not have.

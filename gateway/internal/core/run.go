@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -40,14 +41,15 @@ func (gw *Gateway) Start() error {
 		gw.opts.BeforeLoops(gw)
 	}
 	gw.Loops(ctx)
-	if code := gw.setupCode.FirstRunCode(); code != "" && *cfg.Dashboard.Enabled {
+	listener := gw.dashboardListener()
+	if code := gw.setupCode.FirstRunCode(); code != "" && listener.Enabled {
 		// One line, so `grep setup_code` on the log finds everything needed.
 		gw.log.Warn("FIRST START: the dashboard has no password yet. Open dashboard_url (from your own machine through ssh -L, see docs) and set one with setup_code. Show the code again: schild dashboard setup-code",
-			"setup_code", code, "dashboard_url", dashboard.URL(cfg.Listen.Dashboard, cfg.Dashboard.TLS.On()), "dashboard", cfg.Listen.Dashboard)
+			"setup_code", code, "dashboard_url", dashboard.URL(listener.Address, listener.TLS()), "dashboard", listener.Address)
 	}
 	if gw.setupCode.Pending() {
 		gw.log.Warn("dashboard: access was reset on the host. Set a new password with the one-time setup code shown by schild dashboard reset-password",
-			"dashboard", cfg.Listen.Dashboard)
+			"dashboard", listener.Address)
 	}
 	WarnMetricsExposed(gw.log, cfg)
 	if gw.opts.NoListeners {
@@ -145,12 +147,14 @@ func (gw *Gateway) Stopped() <-chan struct{} { return gw.run.done }
 // untouched. It checks what Start would refuse before binding anything:
 // enabled management listeners that would not open (dashboard names every
 // interface without dashboard.tls, invalid addresses), a dashboard TLS
-// certificate that does not load, and the same rules config.ParseSite leaves
-// to the runtime. A listener of the agent API or the integration API that
+// certificate that does not load or is of the test lab, a listener on the
+// address of the dashboard, and the same rules config.ParseSite leaves
+// to the runtime. loaded are the modules of the config, with their settings.
+// A listener of the agent API or the integration API that
 // does not open is an error in the log and never stops the gateway, so it is
 // none here. The body itself was already parsed and validated by
 // config.ParseSite in loadInstance.
-func ValidateCaddySite(cfg *config.Site) error {
+func ValidateCaddySite(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
 	if cfg == nil {
 		return errors.New("schild: empty config")
 	}
@@ -170,5 +174,10 @@ func ValidateCaddySite(cfg *config.Site) error {
 			return err
 		}
 	}
-	return dashboard.CheckListener(cfg)
+	for _, l := range dashboardListeners(loaded) {
+		if err := dashboard.CheckListener(l); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -3,7 +3,7 @@ id: FEAT-12
 title: Embedded Gateway Dashboard & Privacy Tools
 domain: platform
 status: live
-updated: 2026-12-19
+updated: 2026-12-23
 summary: Serves an embedded German Vue 3 SPA on its own local/TLS-1.3 listener with Argon2id auth, CSRF/Host hardening, website-first navigation, live SSE events, and GDPR Art. 15/17 IP tools.
 ---
 
@@ -29,13 +29,13 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `listen.dashboard`, `dashboard.allowed_hosts`, `dashboard.tls.{cert_file,key_file}`.
+- **Config:** the JSON of the Caddy module, `apps.schild.modules.dashboard`: `enabled` (default `true`), `listen` (default `127.0.0.1:8788`), `session_ttl_minutes` (5 to 1440, default 720), `allowed_hosts`, `tls.{cert_file,key_file}`. `schild.yaml` has none of them. A change needs a reload. A setting out of its limits refuses the config.
 - **CLI:** `schild dashboard setup-code`, `schild dashboard reset-password`.
 - **API & Contract:** [`contracts/api/client-dashboard.openapi.yaml`](../../contracts/api/client-dashboard.openapi.yaml) (`/api/v0`, cursor pagination, RFC 9457 problem details, SSE live stream).
 
 ## 4. Invariants & Acceptance Criteria
 
-- **AC-1:** Non-loopback dashboard binds without `dashboard.tls` are rejected at config validation; wildcard binds without TLS require `SCHILD_DASHBOARD_ANY_INTERFACE=1`.
+- **AC-1:** Non-loopback dashboard binds without `dashboard.tls` are rejected when Caddy loads or validates the config; wildcard binds without TLS require `SCHILD_DASHBOARD_ANY_INTERFACE=1`. No website, `listen.health`, `agent_api.listen` or `integration_api.listen` has the address of the dashboard: the adapter checks against the default address, and the load, a reload and `caddy validate` check against the real one.
 - **AC-2:** Every mutating `/api/v0` endpoint requires valid session + `X-CSRF-Token` + `Origin` check and is covered by `contracts/audit-actions.json`.
 - **AC-3:** Dashboard builds, typechecks, lints, unit tests, and Playwright mock E2E tests pass in CI (`cd dashboard && pnpm check && pnpm --filter @schild/client-dashboard test:e2e`).
 
@@ -46,7 +46,7 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.dashboard`: `gateway/internal/feature/dashboard/` (what other modules add, and the check of the address), `dashboard/impl/` (`DashboardService`; `login.go`, `sessions.go` and `host_check.go` decide who gets in, one more file for each subject of the API), `dashboard/webui/` (embedded UI), `dashboard/caddymodule/` (registration; a build without it starts only with `dashboard.enabled: false`), `gateway/internal/core/dashboard_access/` (setup code and reset, which work without the module), `gateway/internal/feature/dashboard/pages.go` (`Pages` for the agent API and the integration API), `gateway/internal/core/modules_dashboard.go` (check at the start), `dashboard/apps/client-dashboard/`, `dashboard/packages/{ui,app-kit}/`
+- **Implementation:** the module `schild.dashboard`: `gateway/internal/feature/dashboard/` (what other modules add, and the check of the address), `dashboard/impl/` (`DashboardService`; `login.go`, `sessions.go` and `host_check.go` decide who gets in, one more file for each subject of the API), `dashboard/webui/` (embedded UI), `dashboard/caddymodule/` (registration; a build without it has no dashboard), `dashboard/config/` (settings, defaults and checks), `gateway/internal/core/dashboard_access/` (setup code and reset, which work without the module), `gateway/internal/feature/dashboard/pages.go` (`Pages` for the agent API and the integration API), `gateway/internal/core/modules_dashboard.go` (where the dashboard listens, for the checks and the host commands), `dashboard/apps/client-dashboard/`, `dashboard/packages/{ui,app-kit}/`
 - **Contracts:** `contracts/api/client-dashboard.openapi.yaml`, `contract/apispec/`
 - **Tests:** `gateway/internal/feature/dashboard/impl/*_test.go`, `gateway/internal/core/dashboard_access/*_test.go`, `gateway/internal/core/{dashboard_module,dashboard_tls}_test.go`, `dashboard/` Vitest + Playwright E2E
 - **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

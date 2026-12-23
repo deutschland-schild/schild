@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
@@ -32,8 +33,8 @@ func (s *DashboardService) checkHost(next http.Handler) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = fmt.Fprintf(w, "schild dashboard: the host name %q is not allowed here.\n\n"+
-			"Open the dashboard with localhost or the IP address of this server, or add the name to %s in schild.yaml and run schild reload:\n\n"+
-			"dashboard:\n  allowed_hosts: [%q]\n", name, allowedHostsKey, name)
+			"Open the dashboard with localhost or the IP address of this server, or add the name to %s in the JSON config of Caddy (apps.schild.modules) and load it with schild reload --config FILE:\n\n"+
+			"\"dashboard\": {\"allowed_hosts\": [%q]}\n", name, allowedHostsKey, name)
 	})
 }
 
@@ -42,7 +43,7 @@ func (s *DashboardService) checkHost(next http.Handler) http.Handler {
 // address would otherwise be the same origin for the browser. Allowed are
 // localhost, every IP address (an address cannot be rebound: the browser's
 // origin is then the dashboard itself, also behind a port mapping), the host
-// of listen.dashboard and the names of dashboard.allowed_hosts. A request
+// of dashboard.listen and the names of dashboard.allowed_hosts. A request
 // without Host (HTTP/1.0, no browser) passes.
 func (s *DashboardService) hostAllowed(hostport string) bool {
 	host := hostName(hostport)
@@ -55,16 +56,7 @@ func (s *DashboardService) hostAllowed(hostport string) bool {
 	if s.listenAddress != "" && host == hostName(s.listenAddress) {
 		return true
 	}
-	if s.config != nil {
-		if c := s.config(); c != nil {
-			for _, h := range c.Dashboard.AllowedHosts {
-				if host == hostName(h) {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return slices.ContainsFunc(s.settings.AllowedHosts, func(allowed string) bool { return host == hostName(allowed) })
 }
 
 // hostName is the host of a Host header or listen address: without port,

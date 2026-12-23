@@ -9,7 +9,7 @@
 // Who gets in:
 //
 //   - accounts with a password. The first one needs the setup code from the server log
-//   - from the server itself only (127.0.0.1:8788), unless listen.dashboard says otherwise
+//   - from the server itself only (127.0.0.1:8788), unless its setting listen says otherwise
 //
 // It loads nothing from a third party and sends nothing to one.
 //

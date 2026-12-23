@@ -28,10 +28,10 @@ func getHost(t *testing.T, h *apptest.Harness, path, host string) (int, string) 
 }
 
 // TestDashboardHostCheck: the dashboard answers localhost, IP addresses, the
-// host of listen.dashboard and the names of dashboard.allowed_hosts. Any
+// host of dashboard.listen and the names of dashboard.allowed_hosts. Any
 // other name gets a 403 that names the config key (FEAT-12, DNS rebinding).
 func TestDashboardHostCheck(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "observe", Extra: "dashboard:\n  allowed_hosts: [\"Gateway.VPN.example\", schild-host]\n"})
+	h := apptest.New(t, apptest.Options{Mode: "observe", ModuleSettings: map[string]string{"dashboard": `{"allowed_hosts": ["Gateway.VPN.example", "schild-host"]}`}})
 	for _, host := range []string{
 		"localhost", "localhost:8788", "LOCALHOST:8788", "127.0.0.1:8788", "[::1]:8788", "10.8.0.1:8788", "192.0.2.7", "[2001:db8::1]:8788",
 		"gateway.vpn.example", "gateway.vpn.example:8788", "GATEWAY.vpn.example.:8788", "schild-host:8788",
@@ -77,7 +77,7 @@ func TestDashboardHostCheck(t *testing.T) {
 }
 
 // TestDashboardHostCheckDefault: without dashboard.allowed_hosts only
-// localhost, addresses and the host of listen.dashboard pass.
+// localhost, addresses and the host of dashboard.listen pass.
 func TestDashboardHostCheckDefault(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe"})
 	if code, _ := getHost(t, h, "/api/v0/auth/session", "gateway.vpn.example"); code != 403 {
@@ -88,7 +88,7 @@ func TestDashboardHostCheckDefault(t *testing.T) {
 	}
 	dashboard.SetListenAddress(dashboardOf(h), "dash.internal:8788")
 	if code, _ := getHost(t, h, "/api/v0/auth/session", "dash.internal:8788"); code != 200 {
-		t.Fatalf("the host of listen.dashboard: %d", code)
+		t.Fatalf("the host of dashboard.listen: %d", code)
 	}
 }
 

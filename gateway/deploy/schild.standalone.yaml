@@ -25,8 +25,7 @@ ingress:
   trusted_proxies: ["127.0.0.1/32", "::1/128"]
 
 listen:
-  # Loopback only; reach it with: ssh -L 8788:localhost:8788 <server>
-  dashboard: "127.0.0.1:8788"
+  # The dashboard is on 127.0.0.1:8788; reach it with: ssh -L 8788:localhost:8788 <server>
   metrics: "127.0.0.1:9101"
 
 storage:

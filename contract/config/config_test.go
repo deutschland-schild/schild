@@ -40,7 +40,7 @@ func TestSiteExampleProduction(t *testing.T) {
 	if s.Profile != "production" {
 		t.Fatal("defaults")
 	}
-	if s.WAF.EvalTimeoutMS != 1000 || s.WAF.RequestBodyLimitBytes != 13107200 || s.Listen.Dashboard != "127.0.0.1:8788" {
+	if s.WAF.EvalTimeoutMS != 1000 || s.WAF.RequestBodyLimitBytes != 13107200 {
 		t.Fatal("defaults not applied")
 	}
 }
@@ -53,7 +53,7 @@ func TestSiteExampleStandalone(t *testing.T) {
 	if !s.CaddyIngress() || s.Profile != "production" || s.Mode != "autoblock" {
 		t.Fatal("standalone ingress not recognised")
 	}
-	if s.Listen.Proxy != "" || !s.Upstream.IsZero() || s.Listen.Dashboard != "127.0.0.1:8788" {
+	if s.Listen.Proxy != "" || !s.Upstream.IsZero() {
 		t.Fatalf("plain proxy defaults applied with a Caddyfile: %+v %+v", s.Listen, s.Upstream)
 	}
 	if s.Ingress.CaddyStorage != "/data/caddy" || len(s.Ingress.UnprotectedSites) != 1 {
@@ -254,44 +254,5 @@ func TestWaitingPageDefault(t *testing.T) {
 	off := false
 	if (&WaitingPage{Enabled: &off}).On() || !(&WaitingPage{}).On() {
 		t.Fatal("WaitingPage.On")
-	}
-}
-
-func TestDashboardTLSConfig(t *testing.T) {
-	base := "config_version: 0\nnode_name: web-1\nupstream: {url: \"http://app:80\"}\n"
-	valid := []string{
-		base,
-		base + "listen: {dashboard: \"127.0.0.1:8788\"}\n",
-		base + "listen: {dashboard: \"[::1]:8788\"}\n",
-		base + "listen: {dashboard: \"localhost:8788\"}\n",
-		base + "listen: {dashboard: \"0.0.0.0:8788\"}\n",
-		base + "listen: {dashboard: \"[::]:8788\"}\n",
-		base + "listen: {dashboard: \"10.8.0.1:8788\"}\ndashboard:\n  tls:\n    cert_file: \"/etc/schild/dash.crt\"\n    key_file: \"/etc/schild/dash.key\"\n",
-		base + "listen: {dashboard: \"10.8.0.1:8788\"}\ndashboard:\n  enabled: false\n",
-	}
-	for _, y := range valid {
-		if _, err := ParseSite([]byte(y)); err != nil {
-			t.Errorf("valid config rejected: %v\n%s", err, y)
-		}
-	}
-	invalid := []struct {
-		name string
-		yaml string
-		code contract.Code
-		want string
-	}{
-		{"non-loopback without tls", base + "listen: {dashboard: \"10.8.0.1:8788\"}\n", contract.CodeConfig, "is not on loopback and needs dashboard.tls"},
-		{"cert without key", base + "dashboard:\n  tls:\n    cert_file: \"/etc/schild/dash.crt\"\n", contract.CodeConfig, "cert_file and key_file belong together"},
-		{"key without cert", base + "dashboard:\n  tls:\n    key_file: \"/etc/schild/dash.key\"\n", contract.CodeConfig, "cert_file and key_file belong together"},
-		{"unknown key under tls", base + "dashboard:\n  tls:\n    cert_file: \"/etc/schild/dash.crt\"\n    key_file: \"/etc/schild/dash.key\"\n    ca_file: \"/etc/schild/ca.crt\"\n", contract.CodeSchema, ""},
-	}
-	for _, c := range invalid {
-		_, err := ParseSite([]byte(c.yaml))
-		if contract.CodeOf(err) != c.code {
-			t.Errorf("%s: got err=%v (code %q), want code %q", c.name, err, contract.CodeOf(err), c.code)
-		}
-		if c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
-			t.Errorf("%s: got err=%v, want substring %q", c.name, err, c.want)
-		}
 	}
 }

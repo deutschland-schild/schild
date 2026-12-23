@@ -120,11 +120,10 @@ ssh -N -L 8788:127.0.0.1:8788 you@your-server
 
 The first visit asks for the one-time setup code and a password. The code is in the start log (`FIRST START`, field `setup_code`) and `schild dashboard setup-code` prints it again while no password is set. Lost the password: `schild dashboard reset-password`.
 
-Over a tunnel or an IP address nothing else is needed. Binding `listen.dashboard` to a specific non-loopback address (e.g. VPN) requires TLS 1.3 via `dashboard.tls` (`cert_file`, `key_file`, ADR-0007). Binding to `0.0.0.0` / `[::]` without `dashboard.tls` is refused unless `SCHILD_DASHBOARD_ANY_INTERFACE=1` is set (as in the Docker quickstart where `-p 127.0.0.1:8788:8788` restricts publishing to host loopback). If you open the dashboard under a DNS name (your own reverse proxy with TLS, a VPN name), list that name, otherwise schild answers 403 and names this key:
+Over a tunnel or an IP address nothing else is needed. The settings of the dashboard lie with its module in the JSON config of Caddy, `apps.schild.modules.dashboard`, not in `schild.yaml`. Binding `dashboard.listen` to a specific non-loopback address (e.g. VPN) requires TLS 1.3 via `dashboard.tls` (`cert_file`, `key_file`, ADR-0007). Binding to `0.0.0.0` / `[::]` without `dashboard.tls` is refused unless `SCHILD_DASHBOARD_ANY_INTERFACE=1` is set (for a container where `-p 127.0.0.1:8788:8788` restricts publishing to host loopback). If you open the dashboard under a DNS name (your own reverse proxy with TLS, a VPN name), list that name, otherwise schild answers 403 and names this key:
 
-```yaml
-dashboard:
-  allowed_hosts: ["schild.intern.example"]
+```json
+"dashboard": {"allowed_hosts": ["schild.intern.example"]}
 ```
 
 ### Allow yourself

@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	dashboardconfig "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -30,7 +31,7 @@ import (
 //   - Start serves the pages and the API on it
 //   - Stop ends that. Calls on their way get their answer
 //
-// With dashboard.enabled false it does not listen, and still answers what the agent API
+// Switched off (enabled false) it does not listen, and still answers what the agent API
 // and the integration API ask of it (dashboard.Pages).
 type DashboardService struct {
 	// dependencies
@@ -40,12 +41,14 @@ type DashboardService struct {
 	events *eventlog.Log
 	config func() *config.Site
 	log    *slog.Logger
+	// settings are those of this config; the zero value in tests of a part.
+	settings dashboardconfig.DashboardConfig
 	// audit takes the entry of a change in the transaction of that change
 	// (FEAT-16). Nil in tests of a part: the change happens without an entry.
 	audit     *auditlog.Log
 	sites     *sites.Registry
 	startedAt time.Time // of the gateway, not of this config
-	// listenAddress is listen.dashboard; its host passes the check of the host name
+	// listenAddress is settings.Listen; its host passes the check of the host name
 	// (FEAT-12).
 	listenAddress string
 	testClock     func() time.Time // nil: time.Now
@@ -89,14 +92,15 @@ type DashboardState struct {
 
 // NewDashboardService binds the address and serves nothing yet. A config that is refused
 // afterwards gives it back with Discard.
-func NewDashboardService(c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
-	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), store: c.Store, events: c.Events, config: c.Config, log: c.Log,
-		audit: c.Audit, sites: c.Sites, startedAt: c.Started, listenAddress: c.Config().Listen.Dashboard,
+func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
+	listener := ListenerOf(settings)
+	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), store: c.Store, events: c.Events, config: c.Config, log: c.Log, settings: settings,
+		audit: c.Audit, sites: c.Sites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
-	if *c.Config().Dashboard.Enabled && c.Listen != nil {
+	if listener.Enabled && c.Listen != nil {
 		var err error
-		if s.listener, err = listenDashboard(c.Listen, s.listenAddress, c.Config().Dashboard.TLS, c.Log); err != nil {
+		if s.listener, err = listenDashboard(c.Listen, listener, c.Log); err != nil {
 			return nil, err
 		}
 	}
@@ -146,12 +150,15 @@ func (s *DashboardService) now() time.Time {
 	return time.Now().UTC()
 }
 
+// Listener is what the settings of this config say, also while the dashboard is off.
+func (s *DashboardService) Listener() dashboard.Listener { return ListenerOf(s.settings) }
+
 func (s *DashboardService) Start() {
 	listener := s.listener
 	if listener == nil {
 		return
 	}
-	dashboard.WarnExposed(s.log, s.config())
+	dashboard.WarnExposed(s.log, s.Listener())
 	listener.server = &http.Server{Addr: s.listenAddress, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		err := listener.server.Serve(listener.bound)
@@ -199,5 +206,6 @@ func (*DashboardState) Destruct() error { return nil }
 var (
 	_ modules.SchildService = (*DashboardService)(nil)
 	_ dashboard.Pages       = (*DashboardService)(nil)
+	_ dashboard.HasListener = (*DashboardService)(nil)
 	_ modules.AnswersCalls  = (*DashboardService)(nil)
 )

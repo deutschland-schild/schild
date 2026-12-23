@@ -77,17 +77,14 @@ func TestPortOfAnotherProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	yaml := string(body)
-	_, rest, _ := strings.Cut(yaml, `dashboard: "`)
-	addr, _, _ := strings.Cut(rest, `"`)
-	taken := testport.Free(t)
+	addr, taken := s.dash, testport.Free(t)
 	anotherProcess(t, taken)
-	moved := strings.Replace(yaml, addr, taken, 1)
 
-	s.write(s.yaml, moved)
+	dashboardAt(t, s.yaml, taken)
 	if err := s.reload(); err == nil || !strings.Contains(err.Error(), "dashboard listener "+taken) || !strings.Contains(err.Error(), inUse) {
 		t.Fatalf("a start on the port of another process: %v", err)
 	}
-	s.write(s.yaml, yaml)
+	dashboardAt(t, s.yaml, addr)
 	s.start(s.dir)
 	for i := range 3 {
 		s.write(s.yaml, yaml+"waiting_page: {enabled: "+[]string{"false", "true"}[i%2]+"}\n")
@@ -95,7 +92,7 @@ func TestPortOfAnotherProcess(t *testing.T) {
 			t.Fatalf("reload %d with the same addresses: %v", i+1, err)
 		}
 	}
-	s.write(s.yaml, moved)
+	dashboardAt(t, s.yaml, taken)
 	if err := s.reload(); err == nil || !strings.Contains(err.Error(), inUse) {
 		t.Fatalf("a reload to the port of another process: %v", err)
 	}

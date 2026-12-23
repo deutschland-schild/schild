@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
@@ -76,8 +77,8 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	if cfg.ModeWarning() != "" || cfg.Profile != "production" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "" {
 		t.Fatalf("config: mode %q profile %q node %q upstream %q", cfg.LegacyMode, cfg.Profile, cfg.NodeName, cfg.Upstream.URL)
 	}
-	if !listenaddr.Loopback(cfg.Listen.Dashboard) {
-		t.Fatalf("dashboard not on loopback: %q", cfg.Listen.Dashboard)
+	if l, err := core.DashboardListenerInFile(o.Path); err != nil || !listenaddr.Loopback(l.Address) {
+		t.Fatalf("dashboard not on loopback: %q (%v)", l.Address, err)
 	}
 	if fi, err := os.Stat(o.Path); err != nil || fi.Mode().Perm() != 0o644 {
 		t.Fatalf("mode: %v (%v)", fi.Mode().Perm(), err)

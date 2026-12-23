@@ -42,7 +42,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"maps"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -121,6 +120,8 @@ type Options struct {
 	Rules string
 	// ModuleSettings is the JSON of modules by their name (apps.schild.modules), e.g.
 	// "export". A test with Listeners may change Harness.ModuleSettings before a Reload.
+	// The harness adds the address of the dashboard (Harness.DashAddr) unless the JSON of
+	// "dashboard" has a listen.
 	ModuleSettings map[string]string
 	// Listeners starts the gateway through Caddy, as the binary does, with
 	// real listeners (sites, dashboard, metrics) on free ports instead of
@@ -225,7 +226,7 @@ func New(t testing.TB, o Options) *Harness {
 		rulesYAML += fmt.Sprintf("  local: {dir: %q}\n", filepath.Join(h.Dir, "rules.d"))
 	}
 	o.Extra += rulesYAML
-	yaml := h.yaml(o, dashAddr, metricsAddr)
+	yaml := h.yaml(o, metricsAddr)
 	cfgPath := filepath.Join(h.Dir, "schild.yaml")
 	if err := os.WriteFile(cfgPath, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
@@ -255,7 +256,7 @@ func New(t testing.TB, o Options) *Harness {
 		}
 		delete(loaded, o.Without)
 		var forConfig core.LoadedModules
-		if forConfig, h.endModules, err = oneConfig(t, loaded, h.AllModuleSettings()); err == nil {
+		if forConfig, h.endModules, err = oneConfig(t, loaded, h.withDashboardAddress(h.AllModuleSettings())); err == nil {
 			gw, err = core.NewGateway(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
 		}
 	}
@@ -404,26 +405,6 @@ func Module[M any](h *Harness) M {
 	return none
 }
 
-func (h *Harness) setModuleSettings(o Options, geoDatabase string) {
-	h.ModuleSettings = map[string]string{}
-	maps.Copy(h.ModuleSettings, o.ModuleSettings)
-	h.ownSettings = map[string]string{
-		"geo":       fmt.Sprintf(`{"db_path": %q}`, geoDatabase),
-		"allowlist": `{"entries": [{"ip": "192.0.2.10", "label": "Testlab admin", "level": "no_block", "expires": "never"}]}`,
-	}
-	if h.AgentAddr != "" {
-		h.ownSettings["agentapi"] = fmt.Sprintf(`{"listen": %q}`, h.AgentAddr)
-	}
-}
-
-// AllModuleSettings are ModuleSettings and what the harness sets itself, for
-// LoadModulesWith.
-func (h *Harness) AllModuleSettings() map[string]string {
-	all := maps.Clone(h.ownSettings)
-	maps.Copy(all, h.ModuleSettings)
-	return all
-}
-
 // adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it. Such
 // a JSON goes through the adapter again, because settings can change the rest of the
 // config (config_file.ReadAdapterInput).
@@ -437,7 +418,7 @@ func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning
 		return nil, said, err
 	}
 	loaded := cfg["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)
-	for name, settings := range h.AllModuleSettings() {
+	for name, settings := range h.withDashboardAddress(h.AllModuleSettings()) {
 		loaded[name] = json.RawMessage(settings)
 	}
 	if b, err = json.Marshal(cfg); err != nil {
@@ -512,7 +493,7 @@ func (h *Harness) Reload() (warnings []string, err error) {
 }
 
 // yaml is schild.yaml: the plain proxy to the backend, or a Caddyfile.
-func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
+func (h *Harness) yaml(o Options, metricsAddr string) string {
 	t := h.T
 	var b strings.Builder
 	b.WriteString("config_version: 0\nnode_name: test-node\n")
@@ -537,9 +518,9 @@ func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 				t.Fatal(err)
 			}
 		}
-		fmt.Fprintf(&b, "listen:\n  dashboard: %q\n  metrics: %q\ningress:\n  caddyfile: %q\n  storage: %q\n", dashAddr, metricsAddr, cf, filepath.Join(h.Dir, "caddy"))
+		fmt.Fprintf(&b, "listen:\n  metrics: %q\ningress:\n  caddyfile: %q\n  storage: %q\n", metricsAddr, cf, filepath.Join(h.Dir, "caddy"))
 	} else {
-		fmt.Fprintf(&b, "listen:\n  proxy: %q\n  dashboard: %q\n  metrics: %q\nupstream:\n  url: %q\n", h.ProxyAddr, dashAddr, metricsAddr, h.Backend.URL)
+		fmt.Fprintf(&b, "listen:\n  proxy: %q\n  metrics: %q\nupstream:\n  url: %q\n", h.ProxyAddr, metricsAddr, h.Backend.URL)
 	}
 	fmt.Fprintf(&b, "waf:\n  eval_timeout_ms: 5000\nstorage:\n  path: %s\n%s",
 		filepath.Join(h.Dir, "data"), o.Extra)

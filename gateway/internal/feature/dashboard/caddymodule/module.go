@@ -1,15 +1,17 @@
 // Package caddymodule registers the module schild.dashboard with Caddy. A build
-// that does not import it has no dashboard, and starts only with dashboard.enabled
-// false in schild.yaml.
+// that does not import it has no dashboard.
 package caddymodule
 
 import (
 	"context"
 
 	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
@@ -22,19 +24,42 @@ func init() {
 // outlives a reload (impl.DashboardState says why).
 var dashboardStates = state_pool.New[*impl.DashboardState]()
 
-// DashboardServiceFactory is the Caddy module schild.dashboard. Caddy makes an empty
-// one for every config, and Build makes the DashboardService that runs.
-type DashboardServiceFactory struct{}
+// DashboardServiceFactory is the Caddy module schild.dashboard. Caddy makes one
+// for every config and fills in its settings, and Build makes the DashboardService that
+// runs.
+type DashboardServiceFactory struct {
+	// The settings: Caddy fills the fields from the JSON of the module, by their
+	// json tags. An unknown key is refused.
+	config.DashboardConfig
+}
 
 // CaddyModule gives the module its name in the config, schild.dashboard.
 func (*DashboardServiceFactory) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.dashboard", New: func() caddy.Module { return new(DashboardServiceFactory) }}
 }
 
+func (m *DashboardServiceFactory) Provision(caddy.Context) error {
+	m.SetDefaults()
+	return nil
+}
+
+func (m *DashboardServiceFactory) Validate() error { return m.Check() }
+
+// Listener is known before Build, so that a config with a website on the address is
+// refused before anything of it runs. Without Provision it is the default.
+func (m *DashboardServiceFactory) Listener() dashboard.Listener {
+	return impl.ListenerOf(m.DashboardConfig)
+}
+
+func (m *DashboardServiceFactory) OwnListener() modules.OwnListener {
+	l := m.Listener()
+	return modules.OwnListener{Setting: "dashboard.listen", Address: l.Address, Opens: l.Enabled}
+}
+
 // Build makes the dashboard of one config. It has its address from here on, and
 // serves it from Start on.
-func (*DashboardServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	s, err := impl.NewDashboardService(c, dashboardStates.Take(c, impl.NewDashboardState))
+func (m *DashboardServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	s, err := impl.NewDashboardService(m.DashboardConfig, c, dashboardStates.Take(c, impl.NewDashboardState))
 	if err != nil {
 		return nil, err // not s: a nil pointer is no nil interface
 	}
@@ -45,4 +70,10 @@ func (*DashboardServiceFactory) Build(_ context.Context, c modules.SchildCore) (
 	return s, nil
 }
 
-var _ modules.SchildServiceFactory = (*DashboardServiceFactory)(nil)
+var (
+	_ modules.SchildServiceFactory = (*DashboardServiceFactory)(nil)
+	_ dashboard.HasListener        = (*DashboardServiceFactory)(nil)
+	_ modules.HasOwnListener       = (*DashboardServiceFactory)(nil)
+	_ caddy.Provisioner            = (*DashboardServiceFactory)(nil)
+	_ caddy.Validator              = (*DashboardServiceFactory)(nil)
+)

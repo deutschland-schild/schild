@@ -55,7 +55,7 @@ services:
       # - /var/lib/schild/host-check:/var/lib/schild/host-check:ro
       # - /run/schild-check:/run/schild-check
     environment:
-      # Required because schild.yaml binds listen.dashboard to 0.0.0.0:8788
+      # Required when the module dashboard listens on 0.0.0.0:8788
       # inside the bridge container without TLS. Safe only as long as ports
       # above publishes 8788 on 127.0.0.1 of the host only (never with
       # network_mode: host or without 127.0.0.1:).

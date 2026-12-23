@@ -143,7 +143,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	port := testport.Free(t)
 	_, p, _ := net.SplitHostPort(port)
 	addr := "127.0.0.1:" + p
-	cfg := adaptedCaddyfile(t, caddyfileWithSchild(p, backend.URL, site.cfgPath))
+	cfg := withDashboard(t, adaptedCaddyfile(t, caddyfileWithSchild(p, backend.URL, site.cfgPath)), site.cfgPath)
 	key := site.dataDir()
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatalf("caddy.Load: %v", err)

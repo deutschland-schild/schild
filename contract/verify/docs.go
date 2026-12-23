@@ -3,9 +3,6 @@ package verify
 import (
 	"encoding/json"
 	"fmt"
-	"net"
-	"net/netip"
-	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
@@ -225,8 +222,8 @@ func checkSiteConfig(v map[string]any) error {
 			return contract.Errf(contract.CodeConfig, "%s", msg)
 		}
 	}
-	// v0.4 (MVP-21): the agent listener is never the dashboard, metrics or
-	// dedicated health listener (defaults count).
+	// v0.4 (MVP-21): the agent listener is never the metrics or dedicated
+	// health listener (defaults count).
 	str := func(m map[string]any, k, d string) string {
 		if x, ok := m[k].(string); ok {
 			return x
@@ -234,52 +231,15 @@ func checkSiteConfig(v map[string]any) error {
 		return d
 	}
 	l, _ := v["listen"].(map[string]any)
-	dash := str(l, "dashboard", "127.0.0.1:8788")
 	met := str(l, "metrics", "127.0.0.1:9101")
 	hl := str(l, "health", "")
 	if hl != "" {
 		proxy := str(l, "proxy", "")
-		if hl == dash || hl == met || (proxy != "" && hl == proxy) {
-			return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.dashboard, listen.metrics or listen.proxy", hl)
+		if hl == met || (proxy != "" && hl == proxy) {
+			return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.metrics or listen.proxy", hl)
 		}
-	}
-	// D114: dashboard.tls cert_file and key_file belong together; non-loopback
-	// listen.dashboard needs dashboard.tls (except unspecified 0.0.0.0 / [::]
-	// for containers, which the runtime checks).
-	if err := checkDashboardTLS(dash, v["dashboard"]); err != nil {
-		return err
 	}
 	return nil
-}
-
-func checkDashboardTLS(dash string, raw any) error {
-	d, _ := raw.(map[string]any)
-	enabled := true
-	if b, ok := d["enabled"].(bool); ok {
-		enabled = b
-	}
-	tlsObj, _ := d["tls"].(map[string]any)
-	cert, _ := tlsObj["cert_file"].(string)
-	key, _ := tlsObj["key_file"].(string)
-	if (cert == "") != (key == "") {
-		return contract.Errf(contract.CodeConfig, "dashboard.tls: cert_file and key_file belong together")
-	}
-	if !enabled || (cert != "" && key != "") {
-		return nil
-	}
-	host, _, err := net.SplitHostPort(dash)
-	if err == nil {
-		if host == "" || strings.EqualFold(host, "localhost") {
-			return nil
-		}
-		if ip, err := netip.ParseAddr(host); err == nil {
-			ip = ip.Unmap()
-			if ip.IsLoopback() || ip.IsUnspecified() {
-				return nil
-			}
-		}
-	}
-	return contract.Errf(contract.CodeConfig, "listen.dashboard %s is not on loopback and needs dashboard.tls (cert_file, key_file): dashboard sessions never travel in plain text", dash)
 }
 
 func checkLabConfig(v map[string]any) error {

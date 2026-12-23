@@ -703,31 +703,12 @@ def site_config(v):
     if conn_client > conn_net or ("max_open" in conns and conn_net > conns["max_open"]):
         raise Reject("config", "waf.connections limits do not nest")
     lis = v.get("listen", {})
-    dash = lis.get("dashboard", "127.0.0.1:8788")
     met = lis.get("metrics", "127.0.0.1:9101")
     hl = lis.get("health", "")
-    if hl and hl in (dash, met, lis.get("proxy", "")):
+    if hl and hl in (met, lis.get("proxy", "")):
         raise Reject("config", "listen.health shared")
-    d = v.get("dashboard", {})  # D114: dashboard.tls
-    dtls = d.get("tls", {})
-    cert, key = dtls.get("cert_file", ""), dtls.get("key_file", "")
-    if bool(cert) != bool(key):
-        raise Reject("config", "dashboard.tls: cert_file and key_file belong together")
-    if d.get("enabled", True) and not (cert and key):
-        host = dash.rsplit(":", 1)[0] if ":" in dash else ""
-        if host.startswith("[") and host.endswith("]"):
-            host = host[1:-1]
-        ok = host == "" or host.lower() == "localhost"
-        if not ok:
-            try:
-                ip = ipaddress.ip_address(host)
-                if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-                    ip = ip.ipv4_mapped
-                ok = ip.is_loopback or ip.is_unspecified
-            except ValueError:
-                ok = False
-        if not ok:
-            raise Reject("config", "listen.dashboard needs dashboard.tls")
+    if "agent_api" in v:  # v0.4 MVP-21: own loopback listener, never the metrics or health one
+        if al == met or (hl and al == hl):
 
 
 def lab_config(v):

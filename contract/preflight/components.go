@@ -17,9 +17,6 @@ func Site(cfg *config.Site) *Report {
 
 // Site adds the checks of schild.yaml to r.
 func (r *Report) Site(cfg *config.Site) {
-	if cfg.Dashboard.TLS.CertFile != "" {
-		r.ServingCert("dashboard.tls.cert_file", cfg.Dashboard.TLS.CertFile)
-	}
 	r.TrustAnchors()
 }
 

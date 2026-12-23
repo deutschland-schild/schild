@@ -6,7 +6,6 @@ profile: production
 node_name: site-dvwa
 listen:
   proxy: "0.0.0.0:8080"
-  dashboard: "0.0.0.0:8788"   # inside the container; published only via the gateway on 127.0.0.1
   metrics: "0.0.0.0:9101"
 upstream:
   url: "http://app-dvwa:80"

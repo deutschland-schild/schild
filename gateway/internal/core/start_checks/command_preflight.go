@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
@@ -36,7 +35,7 @@ func runPreflight(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := checkModules(*cfgPath); err != nil {
+	if err := checkModules(*cfgPath, cfg); err != nil {
 		return err
 	}
 	membership, err := membershipIn(*cfgPath)
@@ -44,9 +43,12 @@ func runPreflight(args []string) error {
 		return err
 	}
 	dir := config_file.DataDir(cfg, *data)
-	pf := preflight.Site(cfg)
+	listener, pf, err := checkKeys(*cfgPath, cfg)
+	if err != nil {
+		return err
+	}
 	printStoredSettings(dir, base)
-	notes, modulesErr := localChecks(cfg, *cfgPath, dir)
+	notes, modulesErr := localChecks(cfg, *cfgPath, dir, listener)
 	for _, n := range notes {
 		fmt.Printf("  %s\n", n)
 	}
