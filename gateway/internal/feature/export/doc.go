@@ -7,4 +7,6 @@
 //
 //   - OTLP (OpenTelemetry)
 //   - NATS (plain and JetStream)
+//
+// Reviewed by skurfuerst on 12/2026.
 package export
