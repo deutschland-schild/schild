@@ -29,14 +29,16 @@ import (
 //     waits, the cursors, what the others said last. Their loops go on, because a
 //     message that arrives in between has to find its handler.
 //
-// Nothing here belongs to one config. It asks the services that run now. The settings
+// Nothing here belongs to one config. It calls the modules of the config in force. The settings
 // are no exception: a reload that changes one is refused.
 type ClusterState struct {
 	// dependencies
 	core     modules.SchildCore
 	settings config.ClusterConfig
 	gateway  group.Gateway // empty before Open
-	node     *mesh.Node    // nil before Open
+	// connected are the modules of the config in force (ClusterService.TakeOver).
+	connected atomic.Pointer[connectedModules]
+	node      *mesh.Node // nil before Open
 
 	// background is what the handlers of the node work with until Stop.
 	background context.Context
@@ -144,7 +146,7 @@ func NewClusterState(core modules.SchildCore, settings config.ClusterConfig) *Cl
 // is taken, its key does not load, it belongs to no group) refuses the start, so no
 // gateway of a group runs alone while its readiness answer says 200.
 func (s *ClusterState) Open(gateway group.Gateway) error {
-	s.serve(gateway)
+	s.gateway = gateway
 	dir := mesh.Dir(s.core.DataDir)
 	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: s.settings.Listen, Log: s.core.Log, Peers: s.settings.Peers})
 	if errors.Is(err, mesh.ErrNoGroup) {
@@ -162,21 +164,15 @@ func (s *ClusterState) Open(gateway group.Gateway) error {
 	return nil
 }
 
-// serve has the group work for gateway. It outlives the config it was made for, so it
-// asks the services that run now.
-func (s *ClusterState) serve(gateway group.Gateway) {
-	s.gateway = gateway
-	s.core.Services = gateway.Running
-}
-
 // Start starts the node and its loops. Every handler of the node is registered before
 // the mesh runs, so no record or message that arrives at once misses its handler.
 func (s *ClusterState) Start() {
 	ctx, node := s.background, s.node
-	if m, _, _ := modules.Find[monitoring.Monitoring](s.core.Services()); m != nil {
+	s.requestsKeepHours = monitoring.SettingsWithoutModule().RequestsKeepHours
+	if m := s.connected.Load().monitoring; m != nil {
 		s.numbers, s.requests = m.Numbers(), m.Requests()
+		s.requestsKeepHours = m.Settings().RequestsKeepHours
 	}
-	s.requestsKeepHours = monitoring.SettingsOf(s.core).RequestsKeepHours
 	node.SetBlockCount(s.groupBlockCount)
 	s.running.Store(true)
 	if node.Removed() {
@@ -377,20 +373,8 @@ func (s *ClusterState) noteReadiness() {
 // once (see InService).
 const markInStep = "in_step"
 
-// groupBlocks and groupCounts are what the module schild.behaviour shares with
-// the group, nil in a build without it.
-func (s *ClusterState) groupBlocks() group.SharesBlocks {
-	b, _, _ := modules.Find[group.SharesBlocks](s.core.Services())
-	return b
-}
-
-func (s *ClusterState) groupCounts() group.SharesCounts {
-	c, _, _ := modules.Find[group.SharesCounts](s.core.Services())
-	return c
-}
-
 func (s *ClusterState) groupBlockCount() int {
-	if b := s.groupBlocks(); b != nil {
+	if b := s.connected.Load().blocks; b != nil {
 		return b.GroupBlockCount()
 	}
 	return 0
@@ -398,22 +382,22 @@ func (s *ClusterState) groupBlockCount() int {
 
 // joinGroupBlocks brings the blocks of clients in line with the records of the
 // group before the mesh runs, and has the node tell the module of new ones. A
-// reload makes the module anew, so each call asks for the one that runs.
+// reload makes the module anew, so each call takes the one in force.
 func (s *ClusterState) joinGroupBlocks() {
-	b := s.groupBlocks()
+	b := s.connected.Load().blocks
 	if b == nil {
 		return
 	}
 	node := s.node
-	node.Refuse(contract.ClassIncidentBlocks, func(rec *contract.Record) bool { return s.groupBlocks().RefuseBlock(rec) })
-	node.On(contract.ClassIncidentBlocks, func(rec *contract.Record) { s.groupBlocks().TakeBlock(rec) })
-	node.On(contract.ClassLifts, func(rec *contract.Record) { s.groupBlocks().TakeLift(rec) })
+	node.Refuse(contract.ClassIncidentBlocks, func(rec *contract.Record) bool { return s.connected.Load().blocks.RefuseBlock(rec) })
+	node.On(contract.ClassIncidentBlocks, func(rec *contract.Record) { s.connected.Load().blocks.TakeBlock(rec) })
+	node.On(contract.ClassLifts, func(rec *contract.Record) { s.connected.Load().blocks.TakeLift(rec) })
 	b.JoinGroup()
 }
 
 // tellCounts tells the other nodes what this one counted in the last second.
 func (s *ClusterState) tellCounts(ctx context.Context) {
-	c := s.groupCounts()
+	c := s.connected.Load().counts
 	if c == nil {
 		return
 	}
@@ -435,7 +419,7 @@ func (s *ClusterState) startCounts(ctx context.Context) {
 		s.warmDone.Store(true) // nothing is counted for the group, nothing to take
 		return
 	}
-	c := s.groupCounts()
+	c := s.connected.Load().counts
 	if c == nil { // no module that counts
 		s.warmDone.Store(true)
 		return
@@ -443,7 +427,7 @@ func (s *ClusterState) startCounts(ctx context.Context) {
 	c.ShareCounts()
 	s.startWarm(ctx)
 	s.node.OnTell(tellCounts, func(_ string, body []byte) {
-		s.groupCounts().TakeCounts(body) // a reload keeps the modules
+		s.connected.Load().counts.TakeCounts(body) // a reload keeps the modules
 	})
 	s.loop("cluster-counts", tick(time.Second, func() { s.tellCounts(ctx) }))
 }

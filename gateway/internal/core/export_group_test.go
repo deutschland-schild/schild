@@ -20,7 +20,13 @@ func (gw *Gateway) State() *clusterimpl.ClusterState {
 
 // StateAlone knows what a group would share of this gateway. It has no node.
 func (gw *Gateway) StateAlone() *clusterimpl.ClusterState {
-	return clusterimpl.NewClusterState(gw.core(), clusterconfig.ClusterConfig{}).ServeAlone(gw.forGroup())
+	state := clusterimpl.NewClusterState(gw.core(), clusterconfig.ClusterConfig{}).ServeAlone(gw.forGroup())
+	service := clusterimpl.NewClusterService(true, state)
+	if err := service.Connect(gw.modules.Load().running); err != nil {
+		panic(err) // the gateway runs with these modules
+	}
+	service.TakeOver()
+	return state
 }
 
 // AgeHumanCheckKeys sets when the keys of the browser check were rotated

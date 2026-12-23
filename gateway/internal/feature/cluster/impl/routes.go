@@ -6,8 +6,6 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/routes"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
@@ -15,11 +13,7 @@ import (
 // takeGroupRoute tells the module with the routes that another gateway wrote
 // one. A build without it keeps the record in cluster.db and hands it on.
 func (s *ClusterState) takeGroupRoute(rec *contract.Record) {
-	m, ok, err := modules.Find[group.TakesGroupRoutes](s.core.Services())
-	if err != nil {
-		ratelog.Error(s.core.Log, "routes of the group", "err", err)
-	}
-	if ok {
+	if m := s.connected.Load().routes; m != nil {
 		m.TakeGroupRoute(rec)
 	}
 }

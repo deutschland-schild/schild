@@ -90,7 +90,7 @@ func (s *ClusterState) startWarm(ctx context.Context) {
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
-		page, next, err := s.groupCounts().AllCounts(q.Cursor) // startCounts found it
+		page, next, err := s.connected.Load().counts.AllCounts(q.Cursor) // startCounts found it
 		if err != nil {
 			return nil, err
 		}
@@ -279,7 +279,7 @@ func (s *ClusterState) takeWarm(ctx context.Context, peer string, raise bool) er
 		}
 		cursor = ans.Next
 	}
-	if err := s.groupCounts().TakeAllCounts(states, raise, skip); err != nil {
+	if err := s.connected.Load().counts.TakeAllCounts(states, raise, skip); err != nil {
 		return err
 	}
 	s.warmFailed.Store(false)

@@ -41,7 +41,6 @@ func (gw *Gateway) startGroup() {
 // forGroup is TEMPORARY, see group.Gateway.
 func (gw *Gateway) forGroup() group.Gateway {
 	return group.Gateway{
-		Running:    func() []modules.SchildService { return gw.modules.Load().running },
 		Shares:     coreShares{gw},
 		Retired:    retiredSettings,
 		RetryRules: gw.retrySharedRules,

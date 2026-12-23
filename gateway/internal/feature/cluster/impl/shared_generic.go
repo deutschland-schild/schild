@@ -8,9 +8,7 @@ import (
 	"strings"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // Everything set at runtime is shared (initiator, 2026-11-22). The things
@@ -213,7 +211,7 @@ func (s *ClusterState) genericThing(id string) sharedThing {
 		if reload != nil {
 			reload(ctx, v)
 		}
-		for _, f := range modules.All[group.FollowsSharedKey](s.core.Services()) {
+		for _, f := range s.connected.Load().followSharedKey {
 			if f.SharedKey() == id {
 				f.FollowShared(ctx, v)
 			}

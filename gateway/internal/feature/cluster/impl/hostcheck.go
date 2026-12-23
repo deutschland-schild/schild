@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
@@ -87,8 +86,8 @@ func (h *hostCheckReplicator) serve(ctx context.Context) {
 // answer returns the raw local report when it exists and its digest is the
 // one asked for; the mesh question is then answered with the gzipped report.
 func (h *hostCheckReplicator) answer(ctx context.Context, digest string) ([]byte, bool) {
-	reports, ok := h.state.hostReports()
-	if !ok {
+	reports := h.state.connected.Load().hostReports
+	if reports == nil {
 		return nil, false
 	}
 	info, raw, ok, err := reports.LocalReportRaw(ctx)
@@ -132,8 +131,8 @@ func (h *hostCheckReplicator) announce(ctx context.Context) {
 // newerDigest reports whether digest names a report other than the one
 // already stored for the peer.
 func (h *hostCheckReplicator) newerDigest(ctx context.Context, from, digest string) bool {
-	reports, ok := h.state.hostReports()
-	if !ok {
+	reports := h.state.connected.Load().hostReports
+	if reports == nil {
 		return false
 	}
 	have, err := reports.PeerDigest(ctx, from)
@@ -181,8 +180,8 @@ func (h *hostCheckReplicator) pull(ctx context.Context, from, digest, hostname s
 	if name == "" {
 		name = hostname
 	}
-	reports, ok := h.state.hostReports()
-	if !ok {
+	reports := h.state.connected.Load().hostReports
+	if reports == nil {
 		return
 	}
 	if err := reports.UpsertPeerReport(ctx, from, name, digest, raw); err != nil {
@@ -226,8 +225,8 @@ func (h *hostCheckReplicator) loop(ctx context.Context) {
 // announceLocal tells the peers the digest of the local report when it
 // changed, or when the last announce is older than the announce window.
 func (h *hostCheckReplicator) announceLocal(ctx context.Context) {
-	reports, ok := h.state.hostReports()
-	if !ok {
+	reports := h.state.connected.Load().hostReports
+	if reports == nil {
 		return
 	}
 	info, _, ok, err := reports.LocalReportRaw(ctx)
@@ -247,8 +246,8 @@ func (h *hostCheckReplicator) announceLocal(ctx context.Context) {
 
 // dropRemoved drops the stored reports of peers that left the cluster.
 func (h *hostCheckReplicator) dropRemoved(ctx context.Context) {
-	reports, ok := h.state.hostReports()
-	if !ok {
+	reports := h.state.connected.Load().hostReports
+	if reports == nil {
 		return
 	}
 	st, err := h.node.Live()
@@ -260,14 +259,4 @@ func (h *hostCheckReplicator) dropRemoved(ctx context.Context) {
 			_ = reports.RemovePeer(ctx, m.ID)
 		}
 	}
-}
-
-// hostReports is the module with the reports of the server check now; ok is
-// false in a build without it.
-func (s *ClusterState) hostReports() (m servercheck.HostReports, ok bool) {
-	m, ok, err := modules.Find[servercheck.HostReports](s.core.Services())
-	if err != nil {
-		ratelog.Error(s.core.Log, "server check", "err", err)
-	}
-	return m, ok
 }

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -118,7 +117,7 @@ func (s *ClusterState) sharedThings() []sharedThing {
 // their id.
 func (s *ClusterState) sharedValues() []group.SharedValue {
 	out := s.gateway.Shares.SharedValues()
-	for _, m := range modules.All[group.HasSharedValues](s.core.Services()) {
+	for _, m := range s.connected.Load().sharedValues {
 		out = append(out, m.SharedValues()...)
 	}
 	return out
@@ -127,7 +126,7 @@ func (s *ClusterState) sharedValues() []group.SharedValue {
 // sharedTables: that of a module takes the place of the one the core lists.
 func (s *ClusterState) sharedTables() []group.SharedTable {
 	out := s.gateway.Shares.SharedTables()
-	for _, m := range modules.All[group.HasSharedTables](s.core.Services()) {
+	for _, m := range s.connected.Load().sharedTables {
 		for _, t := range m.SharedTables() {
 			out = append(slices.DeleteFunc(out, func(of group.SharedTable) bool { return of.Name == t.Name }), t)
 		}
@@ -412,7 +411,7 @@ func (s *ClusterState) publishErasure(ip netip.Addr, keepIncidents bool) uint64 
 	}
 	// The block records of the client leave the store of this node. The
 	// dashboard noted their lifts and forgot the client in the engine.
-	if b := s.groupBlocks(); b != nil {
+	if b := s.connected.Load().blocks; b != nil {
 		b.TakeErasure(ip, rec)
 	}
 	return rec.Seq
@@ -436,7 +435,7 @@ func (s *ClusterState) takeErasure(ctx context.Context, rec *contract.Record) {
 	// The blocks from before the erasure end with it, on this node and in
 	// its records; no lift is written for that, the node that erased wrote
 	// them. Before the store is touched: they end also when that fails.
-	if b := s.groupBlocks(); b != nil {
+	if b := s.connected.Load().blocks; b != nil {
 		b.TakeErasure(ip, rec)
 	}
 	s.gateway.Erase(ctx, ip, e)
