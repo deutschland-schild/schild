@@ -16,8 +16,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
@@ -46,7 +46,7 @@ type RuleRegistry struct {
 type RuleRegistryOptions struct {
 	Store    *store.Store
 	Composer *Composer
-	Settings modules.RuleSettings
+	Settings waf.RuleSettings
 	Events   *eventlog.Log
 	Log      *slog.Logger
 	Metrics  *metrics.Metrics

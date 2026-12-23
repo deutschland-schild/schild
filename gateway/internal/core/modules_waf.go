@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // What the gateway and the module schild.waf do for each other.
@@ -54,7 +55,7 @@ func (gw *Gateway) forWAF() modules.ForWAF {
 }
 
 // rules is the module that inspects the requests, nil in a build without it.
-func (gw *Gateway) rules() modules.Rules {
+func (gw *Gateway) rules() waf.Rules {
 	if set := gw.modules.Load(); set != nil {
 		return set.rules
 	}

@@ -20,7 +20,7 @@ type testWAF struct {
 	}
 }
 
-var _ modules.WAF = (*testWAF)(nil)
+var _ waf.WAF = (*testWAF)(nil)
 
 func (w *testWAF) Instance() waf.Instance {
 	if inst := w.Current(); inst != nil {
