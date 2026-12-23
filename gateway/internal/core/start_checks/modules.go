@@ -15,7 +15,7 @@ func checkModules(path string, cfg *config.Site) error {
 	if err != nil {
 		return err
 	}
-	loaded, err := caddymodule.LoadModules(settings)
+	loaded, err := caddymodule.LoadModules(caddymodule.WithAllModules(settings))
 	if err != nil {
 		return err
 	}

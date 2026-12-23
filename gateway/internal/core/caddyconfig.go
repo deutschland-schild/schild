@@ -28,10 +28,7 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err != nil {
 		return nil, nil, err
 	}
-	settings := input.Modules
-	if settings == nil {
-		settings = modulesOfBuild()
-	}
+	settings := caddymodule.WithAllModules(input.Modules)
 	loaded, err := caddymodule.LoadModules(settings)
 	if err != nil {
 		return nil, nil, err

@@ -23,17 +23,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
-// withoutModules writes the empty list by hand, as an operator who wants none does.
-func withoutModules(cfg []byte) []byte { return withModules(cfg, `{}`) }
-
 func withModules(cfg []byte, list string) []byte {
-	return bytes.Replace(cfg, []byte(`"config_file":`), []byte(`"modules":`+list+`,"config_file":`), 1)
+	return bytes.Replace(cfg, []byte(`"modules":{}`), []byte(`"modules":`+list), 1)
 }
 
 // TestCoreHasNoModules: the plugin without package standard registers no
-// module. It does not start with a rule repository on, as each is by default:
-// nothing would inspect the requests. The same holds for the behaviour rules
-// and the rate limits. With all of them off it serves the website without rules.
+// module. It serves the website, and nothing inspects the requests. Settings of a
+// module are refused.
 func TestCoreHasNoModules(t *testing.T) {
 	if n := len(caddyplugin.Modules()); n != 0 {
 		t.Fatalf("%d modules in the core", n)
@@ -47,30 +43,16 @@ func TestCoreHasNoModules(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	addr := testport.Free(t)
-	listed := false // the config has the list "modules": {}
 	load := func(site string) error {
 		cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 		if err != nil {
 			t.Fatal(err)
-		}
-		if listed {
-			cfg = withoutModules(cfg)
 		}
 		return caddy.Load(cfg, true)
 	}
 	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: %q}\n",
 		addr, testport.Free(t), backend.URL)
 	t.Cleanup(func() { _ = caddy.Stop() })
-	// The rules, the behaviour rules and the rate limits are on by default. Only a config
-	// that lists its modules runs without them.
-	if err := load(site); err == nil || !strings.Contains(err.Error(), "schild.waf") || !strings.Contains(err.Error(), "apps.schild.modules") {
-		t.Fatalf("%v, want an error that names the module and the list", err)
-	}
-	// Refused by the file alone, before anything is opened.
-	if left, _ := filepath.Glob(filepath.Join(dir, "*.db")); len(left) != 0 {
-		t.Fatalf("the refused start left %v", left)
-	}
-	listed = true
 	// A gateway that belongs to a group never runs alone: settings of a module that the
 	// build lacks are refused, by Caddy and by the adapter, which reads them first.
 	group := fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, testport.Free(t), filepath.Join(dir, "secret"))
@@ -103,31 +85,6 @@ func TestCoreHasNoModules(t *testing.T) {
 		if got := status(t, "http://"+addr+path); got != want {
 			t.Errorf("%s: %d, want %d", path, got, want)
 		}
-	}
-}
-
-// TestRoutesWithoutTheirModule: the start is refused when the data directory
-// holds websites that only the module schild.dynamic_routes serves.
-func TestRoutesWithoutTheirModule(t *testing.T) {
-	dir, err := os.MkdirTemp("", "sc")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	t.Setenv("SCHILD_DATA_DIR", dir)
-	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n",
-		testport.Free(t), testport.Free(t))
-	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg = withoutModules(cfg)
-	t.Cleanup(func() { _ = caddy.Stop() })
-	if err := caddy.Load(cfg, true); err == nil || !strings.Contains(err.Error(), "schild.dynamic_routes") || !strings.Contains(err.Error(), "shop.example") {
-		t.Fatalf("got %v, want a refusal that names the module and the website", err)
 	}
 }
 

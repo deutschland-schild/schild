@@ -21,7 +21,7 @@ const (
 	RuleStateByKey      = waf.RuleOwnersKey
 	RuleExceptionsKey   = ruleExceptionsKey
 	WebsiteAllowlistKey = allowlist.WebsiteAllowlistKey
-	WebsiteBlocksKey    = websiteBlocksKey
+	WebsiteBlocksKey    = "website_blocks_v1" // of schild.behaviour
 )
 
 // TakeRulesOfGroup is what the group does with changed settings of the rules, in a build

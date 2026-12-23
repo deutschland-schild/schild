@@ -2,16 +2,11 @@ package core
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -20,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -41,9 +35,6 @@ type LoadedModules struct {
 	// (apps.schild.modules). The core knows none of them. It puts them into every
 	// config it makes itself, or a website added while it runs would reset them.
 	Settings map[string]json.RawMessage
-	// Listed: the config lists its modules, so one that is missing was left out on
-	// purpose. Without a list all modules of the build run.
-	Listed bool
 	// AtConfigEnd is SchildCore.AtConfigEnd. Who loaded the modules knows when their
 	// config ends.
 	AtConfigEnd func(f func() error)
@@ -113,7 +104,10 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 // not work yet: useModules puts them to work.
 func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *config.Site) (*moduleSet, error) {
 	from := loaded.Factories
-	if err := gw.checkModules(ctx, loaded, next); err != nil {
+	if next == nil {
+		next = gw.Config()
+	}
+	if err := CheckModuleListeners(next, from); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), settings: loaded.Settings, atConfigEnd: loaded.AtConfigEnd}
@@ -128,12 +122,6 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	}
 	if err := set.connect(); err != nil {
 		return nil, err
-	}
-	if set.rules == nil {
-		gw.log.Warn("the Caddy config leaves out the module " + wafModule + ": no request is inspected for attacks")
-	}
-	if set.gate.Behaviour == nil {
-		gw.log.Warn("the Caddy config leaves out the module " + behaviourModule + ": no behaviour rule, no rate limit and no block of a client works")
 	}
 	return set, nil
 }
@@ -212,24 +200,6 @@ func (set *moduleSet) connect() (err error) {
 	return nil
 }
 
-// checkModules refuses a build that lacks a module somebody relies on: next, the
-// settings of the config (nil: those that run), or what is stored.
-func (gw *Gateway) checkModules(ctx context.Context, loaded LoadedModules, next *config.Site) error {
-	from := loaded.Factories
-	if next == nil {
-		next = gw.Config()
-	}
-	return cmp.Or(
-		gw.checkLockModule(ctx, from),
-		checkRoutesModule(gw.dataDir, from),
-		gw.checkRulesModule(ctx, loaded),
-		gw.checkBehaviourModule(ctx, loaded),
-		gw.checkAgentModule(ctx, from),
-		CheckModuleListeners(next, from),
-		gw.checkWebsiteBlocks(ctx, from),
-	)
-}
-
 // useModules puts set in place of the modules of the config before. Called as
 // tellSettings.
 func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
@@ -242,93 +212,6 @@ func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
 	}
 	gw.handover.Unlock()
 	gw.Gate.UseModules(set.gate)
-}
-
-// checkSameModules refuses a reload that changes which modules run.
-//
-// TEMPORARY: the group asks for the values of the modules once, at the start
-// (RFC-0153, phase 4).
-func (gw *Gateway) checkSameModules(from map[string]modules.SchildServiceFactory) error {
-	now, next := gw.modules.Load().ids, slices.Sorted(maps.Keys(from))
-	if slices.Equal(now, next) {
-		return nil
-	}
-	return fmt.Errorf("a reload cannot change which modules run yet (now %s, then %s): restart schild to apply it, or take the change back", strings.Join(now, ", "), strings.Join(next, ", "))
-}
-
-// The access locks in schild.db, as feature/accesslock stores them. The core
-// knows them by name, because a build without the module must not serve a
-// locked website.
-const (
-	locksKey    = "access_protections_v1"
-	locksModule = "schild.accesslock"
-)
-
-// checkLockModule refuses to start a gateway that has locks stored and no
-// module that enforces them (RFC-0153, AC-11).
-func (gw *Gateway) checkLockModule(ctx context.Context, from map[string]modules.SchildServiceFactory) error {
-	if from[locksModule] != nil {
-		return nil
-	}
-	raw, err := gw.Store.Get(ctx, locksKey)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("access locks: %w", err)
-	}
-	var st struct {
-		Entries     map[string]json.RawMessage `json:"entries"`
-		Maintenance map[string]json.RawMessage `json:"maintenance"`
-	}
-	if err := json.Unmarshal(raw, &st); err != nil {
-		return fmt.Errorf("access locks: %w", err)
-	}
-	locked := slices.AppendSeq(slices.Collect(maps.Keys(st.Entries)), maps.Keys(st.Maintenance))
-	if len(locked) == 0 {
-		return nil
-	}
-	slices.Sort(locked)
-	return fmt.Errorf("the access lock or the maintenance mode is on for %s, and the module %s is not loaded, so nothing would enforce it: build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules, or end the locks with a build that has the module (schild lock off WEBSITE)", strings.Join(slices.Compact(locked), ", "), locksModule)
-}
-
-// The routes in the data directory, as feature/dynamic_routes stores them. The
-// core knows the file by name for the same reason as the locks: without the
-// module their websites would be gone without a word.
-const (
-	routesFile   = "routes.json"
-	routesModule = "schild.dynamic_routes"
-)
-
-// checkRoutesModule refuses to start a gateway that has routes stored and no
-// module that serves them.
-func checkRoutesModule(dataDir string, from map[string]modules.SchildServiceFactory) error {
-	if from[routesModule] != nil {
-		return nil
-	}
-	path := filepath.Join(dataDir, routesFile)
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("routes: %w", err)
-	}
-	var rows []struct {
-		ID    string   `json:"id"`
-		Hosts []string `json:"hosts"`
-	}
-	if err := json.Unmarshal(raw, &rows); err != nil {
-		return fmt.Errorf("routes: %s: %w", path, err)
-	}
-	if len(rows) == 0 {
-		return nil
-	}
-	var names []string
-	for _, r := range rows {
-		names = append(names, fmt.Sprintf("%s (route %s)", strings.Join(r.Hosts, ", "), r.ID))
-	}
-	return fmt.Errorf("%s holds websites that were added while the gateway ran: %s. The module %s is not loaded, so nothing would serve them: build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules, or move the file away to run without these websites", path, strings.Join(names, "; "), routesModule)
 }
 
 func (s *moduleSet) start() {

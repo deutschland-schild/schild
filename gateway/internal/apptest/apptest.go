@@ -137,13 +137,11 @@ type Options struct {
 	// {port} by a free port (Harness.IngressAddr); listen.proxy and upstream
 	// are left out.
 	Caddyfile string
-	// CoreOnly runs the gateway with the modules it needs to start with the
-	// settings as they are by default, and no other (not with Listeners).
+	// CoreOnly runs the gateway as a small build with the modules of NeededModules only
+	// (not with Listeners).
 	CoreOnly bool
 	// Without leaves this module out of the build (not with Listeners).
 	Without string
-	// ListsModules: the config lists its modules, so Without is on purpose.
-	ListsModules bool
 	// BotsNow is the clock of the bot engine (age of the range snapshots);
 	// nil: a time inside the 30 days of the shipped snapshot, so tests of
 	// verification do not depend on the day they run.
@@ -249,7 +247,6 @@ func New(t testing.TB, o Options) *Harness {
 		delete(loaded, o.Without)
 		var forConfig core.LoadedModules
 		if forConfig, h.endModules, err = oneConfig(t, loaded, h.withDashboardAddress(h.AllModuleSettings())); err == nil {
-			forConfig.Listed = o.ListsModules
 			gw, err = core.NewGateway(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
 		}
 	}
@@ -321,8 +318,7 @@ func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 	})
 }
 
-// needed are the modules a gateway does not start without unless schild.yaml
-// switches off what they do.
+// needed are the modules that most tests of a small build use.
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
@@ -332,8 +328,7 @@ func needed() map[string]modules.SchildServiceFactory {
 	return only
 }
 
-// NeededModules is the smallest build that starts with the default settings, for a
-// test of a build without another module. more are the modules the test needs besides.
+// NeededModules is a small build, for a test of a build without another module. more are the modules the test needs besides.
 func NeededModules(t testing.TB, more ...string) core.LoadedModules {
 	factories := needed()
 	for _, id := range more {

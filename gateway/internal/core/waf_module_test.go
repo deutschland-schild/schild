@@ -24,36 +24,11 @@ const (
 	script = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
 )
 
-// TestRulesNeedTheModule: a build without schild.waf inspects nothing, so it starts only
-// when its config lists the modules and so leaves this one out on purpose.
-func TestRulesNeedTheModule(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Without: noWAF, NewFails: true})
-	if h.NewErr == nil || !strings.Contains(h.NewErr.Error(), "apps.schild.modules") || !strings.Contains(h.NewErr.Error(), noWAF) {
-		t.Errorf("%v, want an error that names the module and the list", h.NewErr)
-	}
-}
-
-// TestStoredRulesNeedTheModule: a repository switched on in the dashboard stops a later
-// build without the module, even when its config leaves the module out on purpose.
-func TestStoredRulesNeedTheModule(t *testing.T) {
-	h := apptest.New(t, apptest.Options{})
-	if _, err := apptest.Module[*impl.WAFService](h).SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.Stop(); err != nil {
-		t.Fatal(err)
-	}
-	again := apptest.New(t, apptest.Options{Dir: h.Dir, Without: noWAF, ListsModules: true, NewFails: true})
-	if again.NewErr == nil || !strings.Contains(again.NewErr.Error(), "(crs)") || !strings.Contains(again.NewErr.Error(), noWAF) {
-		t.Fatalf("%v, want an error that names crs and the module", again.NewErr)
-	}
-}
-
-// TestGatewayWithoutWAF: a gateway whose config leaves the module out runs. The pages and the commands say that there are no rules, and a
+// TestGatewayWithoutWAF: a build without the module runs. The pages and the commands say that there are no rules, and a
 // rule repository the group switches on stops the requests.
 func TestGatewayWithoutWAF(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noWAF, ListsModules: true})
+	h := apptest.New(t, apptest.Options{Without: noWAF})
 	h.Login()
 	status := func() int { return h.Visit("GET", script, "203.0.113.5", "", "").StatusCode }
 	if got := status(); got != http.StatusOK {

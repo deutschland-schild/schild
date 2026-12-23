@@ -65,21 +65,6 @@ func ModuleSettings(path, name string, settings any) error {
 	return nil
 }
 
-// RunsModule reports whether the config at path runs the module name, as far as the build
-// has it: a schild.yaml and a config of Caddy without a list run all modules.
-func RunsModule(path, name string) (bool, error) {
-	path = Path(path, os.Getenv)
-	if !isCaddyJSON(path) {
-		return true, nil
-	}
-	app, err := schildApp(path)
-	if err != nil {
-		return false, err
-	}
-	_, listed := app.Modules[name]
-	return listed || app.Modules == nil, nil
-}
-
 // ModulesJSON is the JSON of every module in the config of Caddy at path, by the name in
 // apps.schild.modules. A schild.yaml has none.
 func ModulesJSON(path string) (map[string]json.RawMessage, error) {

@@ -32,31 +32,6 @@ func TestCaddyJSON(t *testing.T) {
 	}
 }
 
-// Which modules run: those the config of Caddy lists, and all without a list.
-func TestRunsModule(t *testing.T) {
-	dir := t.TempDir()
-	for text, want := range map[string]bool{
-		`{"apps": {"schild": {}}}`:                              true,
-		`{"apps": {"schild": {"modules": {}}}}`:                 false,
-		`{"apps": {"schild": {"modules": {"waf": {}}}}}`:        false,
-		`{"apps": {"schild": {"modules": {"monitoring": {}}}}}`: true,
-	} {
-		path := filepath.Join(dir, "caddy.json")
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := RunsModule(path, "monitoring"); err != nil || got != want {
-			t.Errorf("%s: %v %v, want %v", text, got, err, want)
-		}
-	}
-	if got, err := RunsModule(filepath.Join(dir, "schild.yaml"), "monitoring"); err != nil || !got {
-		t.Errorf("schild.yaml: %v %v", got, err)
-	}
-	if _, err := RunsModule(filepath.Join(dir, "missing.json"), "monitoring"); err == nil {
-		t.Error("a config that cannot be read is no error")
-	}
-}
-
 func TestReadAdapterInput(t *testing.T) {
 	yaml := []byte("config_version: 0\nnode_name: web-1\n")
 	if in, err := ReadAdapterInput("/etc/schild/schild.yaml", yaml); err != nil || string(in.Site) != string(yaml) || in.Path != "/etc/schild/schild.yaml" || in.Modules != nil {

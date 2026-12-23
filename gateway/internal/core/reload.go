@@ -68,9 +68,6 @@ type SiteChange struct {
 // Discard nobody sets an access lock or a maintenance mode, so none is set for
 // a website the config takes away.
 func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, loaded LoadedModules) (*SiteChange, error) {
-	if err := gw.checkSameModules(loaded.Factories); err != nil {
-		return nil, err
-	}
 	c, err := gw.CheckSite(path, body)
 	if err != nil {
 		return nil, err

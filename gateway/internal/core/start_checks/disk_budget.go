@@ -60,9 +60,6 @@ func monitoringBounds(path string) (monitoring.StorageBounds, error) {
 	if !ok {
 		return none, nil // a build without the module
 	}
-	if runs, err := config_file.RunsModule(path, "monitoring"); err != nil || !runs {
-		return none, err
-	}
 	if err := config_file.ModuleSettings(path, "monitoring", m); err != nil {
 		return none, err
 	}

@@ -4,7 +4,6 @@ package core_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -43,64 +42,10 @@ func reload(t *testing.T, h *apptest.Harness, more string) {
 	}
 }
 
-// TestBehaviourNeedsTheModule: a build without schild.behaviour does not start, because the
-// rules and limits are on by default. A config that lists its modules can leave it out, but
-// not with a block for a website in schild.db, nor with a rule or a limit that somebody
-// switched on in the dashboard.
-func TestBehaviourNeedsTheModule(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Without: noBehaviour, NewFails: true})
-	if h.NewErr == nil || !strings.Contains(h.NewErr.Error(), noBehaviour) || !strings.Contains(h.NewErr.Error(), core.LoadModule) {
-		t.Errorf("%v, want an error that names the module and how to load it", h.NewErr)
-	}
-	limit := func(mode string) []config.RateLimit {
-		return []config.RateLimit{{ID: "form", Route: "/form", Limit: 5, Burst: 5, Per: "1m", Mode: mode}}
-	}
-	for _, c := range []struct {
-		scenario, limit, named string
-	}{
-		{config.BehaviourOff, config.BehaviourOff, ""},
-		{config.BehaviourObserve, config.BehaviourOff, "behaviour.scenarios.path_probing.mode"},
-		{config.BehaviourOff, config.BehaviourObserve, "behaviour.rate_limits form"},
-	} {
-		h := apptest.New(t, apptest.Options{})
-		if err := apptest.Module[behaviour.Rules](h).ChangeScenarios(t.Context(), map[string]string{config.ScenarioPathProbing: c.scenario}, nil, nil); err != nil {
-			t.Fatal(err)
-		}
-		if err := apptest.Module[behaviour.Rules](h).SetDashboardLimits(t.Context(), limit(c.limit)); err != nil {
-			t.Fatal(err)
-		}
-		if err := h.Stop(); err != nil {
-			t.Fatal(err)
-		}
-		again := apptest.New(t, apptest.Options{Dir: h.Dir, Without: noBehaviour, ListsModules: true, NewFails: c.named != ""})
-		if c.named != "" && (again.NewErr == nil || !strings.Contains(again.NewErr.Error(), "("+c.named+")") || !strings.Contains(again.NewErr.Error(), noBehaviour)) {
-			t.Errorf("%v, want an error that names %s and the module", again.NewErr, c.named)
-		}
-	}
-	for until, refused := range map[time.Duration]bool{time.Hour: true, -time.Hour: false} {
-		h := apptest.New(t, apptest.Options{})
-		raw, err := json.Marshal([]behaviour.WebsiteBlock{{Website: "shop", IP: "203.0.113.5", Until: time.Now().Add(until)}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := h.Gateway.Store.Put(t.Context(), "website_blocks_v1", raw); err != nil {
-			t.Fatal(err)
-		}
-		if err := h.Stop(); err != nil {
-			t.Fatal(err)
-		}
-		again := apptest.New(t, apptest.Options{Dir: h.Dir, Without: noBehaviour, ListsModules: true, NewFails: refused})
-		if refused && (!strings.Contains(again.NewErr.Error(), "shop") || !strings.Contains(again.NewErr.Error(), noBehaviour)) {
-			t.Errorf("%v, want an error that names the website and the module", again.NewErr)
-		}
-	}
-}
-
-// TestGatewayWithoutBehaviour: a config that leaves the module out of its list
-// serves the website, and nobody can switch on what nothing would apply.
+// TestGatewayWithoutBehaviour: a build without the module serves the website, and nobody can switch on what nothing would apply.
 func TestGatewayWithoutBehaviour(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noBehaviour, ListsModules: true})
+	h := apptest.New(t, apptest.Options{Without: noBehaviour})
 	h.Login()
 	if got := h.Visit("GET", "/", "203.0.113.5", "", "").StatusCode; got != http.StatusOK {
 		t.Fatalf("a request: %d", got)
