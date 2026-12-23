@@ -601,7 +601,7 @@ func TestEventStream(t *testing.T) {
 	t.Fatal("no replay")
 }
 
-// ADR-0004: the test profile observes on its own, whatever schild.yaml says.
+// ADR-0004: the test profile observes on its own, whatever the configuration says.
 func TestTestProfileStaysObserve(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock", Profile: "test"})
 	h.Login()

@@ -53,7 +53,7 @@ import (
 //     nobody compares.
 //   - blocks: the block records of the group this node holds that are not
 //     lifted and have not ended, as incident number. A node's own
-//     allowlist from schild.yaml may keep it from running a block the group
+//     allowlist from its configuration may keep it from running a block the group
 //     holds; that is per node by design and not hashed. At the same point
 //     two nodes hold the same block records, so this hash differs only
 //     together with the point.

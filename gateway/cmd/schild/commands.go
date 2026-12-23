@@ -22,7 +22,7 @@ Without --config every command reads $SCHILD_CONFIG, else /etc/schild/schild.yam
 
 Changes to schild.yaml and the Caddyfile take effect with "schild reload"; a setting only a start reads
 is refused by name and needs a restart. SIGHUP and "schild rules sync local" only load rules.d again.
-Settings changed in the dashboard apply at once, are stored in the data directory and win over schild.yaml.
+Settings changed in the dashboard apply at once, are stored in the data directory and win over the configuration.
 
 Environment: SCHILD_CONFIG, SCHILD_DATA_DIR, SCHILD_LOG_LEVEL, SCHILD_LOG_FORMAT (json|text),
 SCHILD_CADDY_LOG_LEVEL, SCHILD_GEO_TOKEN (token of geo.provider instead of geo.token_file),

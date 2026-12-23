@@ -380,7 +380,7 @@ func TestLocalRepository(t *testing.T) {
 
 // FEAT-02: paranoia level and blocking threshold of the CRS are set in the
 // dashboard, effective without a restart, and an empty body gives them back
-// to schild.yaml.
+// to the configuration.
 func TestCRSSettings(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
@@ -399,7 +399,7 @@ func TestCRSSettings(t *testing.T) {
 	}
 
 	// A threshold above the score of the request lets it through; the values
-	// of schild.yaml stay visible next to the ones that run.
+	// of the configuration stay visible next to the ones that run.
 	v := set(map[string]any{"inbound_anomaly_threshold": 100})
 	if c := v.CRS; c.InboundAnomalyThreshold != 100 || c.ConfigInboundAnomalyThreshold != 5 || c.ParanoiaLevel != 1 || v.State != rules.StateBlock {
 		t.Fatalf("threshold 100: %+v", v)
@@ -426,7 +426,7 @@ func TestCRSSettings(t *testing.T) {
 		t.Fatalf("the settings dropped the state: %+v", v)
 	}
 
-	// An empty body: schild.yaml and the defaults hold again.
+	// An empty body: the configuration and the defaults hold again.
 	v = set(map[string]any{})
 	if c := v.CRS; c.ParanoiaLevel != 1 || c.InboundAnomalyThreshold != 5 || v.Counts.Rules != before.Counts.Rules || v.State != rules.StateDetect {
 		t.Fatalf("reset: %+v", v)

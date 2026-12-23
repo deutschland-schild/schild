@@ -33,7 +33,7 @@ func hasReason(t *testing.T, h *apptest.Harness, code string) bool {
 }
 
 // TestDroppedSettingsAreVisible: settings stored by the dashboard that no
-// longer fit schild.yaml are not applied at start. The gateway starts with
+// longer fit the configuration are not applied at start. The gateway starts with
 // the file's values and says so: in the overview (reason
 // dashboard_settings_dropped), and to `schild status` and `schild
 // preflight` (core.DroppedSettings). Saving settings again ends it (FEAT-12).
@@ -62,7 +62,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if n := core.DroppedSettings(ctx, h.Gateway.Store, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes for an old mode: %v", n)
 	}
-	// What an older version stored, or what a changed schild.yaml no longer
+	// What an older version stored, or what a changed configuration no longer
 	// allows: here a retention outside the schema.
 	if err := h.Gateway.Store.Put(ctx, "retention_runtime_config_v1", []byte(`{"raw_ip_days":999}`)); err != nil {
 		t.Fatal(err)

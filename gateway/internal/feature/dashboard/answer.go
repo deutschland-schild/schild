@@ -44,7 +44,7 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 var titles = map[string]string{
 	"unauthenticated": "Not logged in", "csrf": "CSRF token missing or wrong", "forbidden": "Forbidden", "not_found": "Not found",
 	"conflict": "Conflict", "invalid": "Invalid input", "rate_limited": "Too many attempts", "internal": "Internal error",
-	"config_limit": "Set in schild.yaml",
+	"config_limit": "Set in the configuration",
 }
 
 // WriteProblem answers with a problem of the code.

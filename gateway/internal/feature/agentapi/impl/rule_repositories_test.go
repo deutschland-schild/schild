@@ -177,7 +177,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 	if c := a.calls(tok); len(c) != 2 || c[0].Op != contractapi.OpUpdateRuleRepository {
 		t.Fatalf("call log %+v", c)
 	}
-	// Back to schild.yaml; a token of this scope reads as agent:read does.
+	// Back to the configuration; a token of this scope reads as agent:read does.
 	if w := a.do("PATCH", "/agent/v0/rule-repositories/crowdsec", tok, "application/json", `{"reset_state":true}`); !strings.Contains(w.Body.String(), `"state_source":"default"`) {
 		t.Fatal(w.Body.String())
 	}
@@ -212,7 +212,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 }
 
 // A rule disabled through the agent API leaves the WAF at once; one disabled
-// in schild.yaml cannot be enabled here; only updates can be approved.
+// in the configuration cannot be enabled here; only updates can be approved.
 func TestAgentDisableRule(t *testing.T) {
 	h := apptest.New(t, apptest.Options{ModuleSettings: agentSettings(`"requests_per_minute": 600`),
 		Rules: "  crs: {disabled_rules: [\"942100\"]}\n"})

@@ -173,7 +173,7 @@ func matches(t *testing.T, inst *engine.Instance, path string, id int) bool {
 }
 
 // Disabling a crs or local rule rebuilds the WAF without it; a rule disabled
-// in schild.yaml cannot be enabled; repository detect and off.
+// in the configuration cannot be enabled; repository detect and off.
 func TestDisableCRSAndLocal(t *testing.T) {
 	e := newRegistry(t, wafconfig.WAFConfig{CRS: wafconfig.CRSConfig{DisabledRules: []string{"942100"}}})
 	ctx := context.Background()
@@ -193,7 +193,7 @@ func TestDisableCRSAndLocal(t *testing.T) {
 		t.Fatalf("enable: %v", err)
 	}
 	if _, err := e.reg.SetDisabled(ctx, rules.RepoCRS, "942100", false, "", dashboardActor); !errors.Is(err, ruleset.ErrConfigLimit) {
-		t.Fatalf("a rule disabled in schild.yaml: %v", err)
+		t.Fatalf("a rule disabled in the configuration: %v", err)
 	}
 	if d, _ := e.reg.Rule(rules.RepoCRS, "942100"); d.DisabledBy != rules.ByConfig || len(d.Decisions) != 1 || d.Decisions[0].By != rules.ByConfig {
 		t.Fatalf("%+v", d)

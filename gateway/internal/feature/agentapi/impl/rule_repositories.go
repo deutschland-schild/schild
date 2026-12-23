@@ -245,7 +245,7 @@ func writeRuleProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, ruleset.ErrNotSupported):
 		writeProblem(w, http.StatusConflict, "not_supported", "This repository has no such operation: crs has no sync, only crowdsec has a reset.")
 	case errors.Is(err, ruleset.ErrConfigLimit):
-		writeProblem(w, http.StatusConflict, "config_limit", "This rule is disabled in schild.yaml and can only be enabled there.")
+		writeProblem(w, http.StatusConflict, "config_limit", "This rule is disabled in the configuration (disabled_rules of the module waf) and can only be enabled there.")
 	case errors.Is(err, ruleset.ErrNoSnapshot):
 		writeProblem(w, http.StatusConflict, "no_snapshot", "This image ships no crowdsec rules to go back to.")
 	case errors.As(err, &se):

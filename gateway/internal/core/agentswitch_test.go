@@ -44,7 +44,7 @@ func agentState(t *testing.T, h *apptest.Harness, method string, body any, want 
 
 // TestAgentAPISwitch: the agent API is on by default and answers 401 without
 // a token; the dashboard closes and opens its listener without a restart, the
-// value survives a restart, and a reset gives the switch back to schild.yaml
+// value survives a restart, and a reset gives the switch back to the configuration
 // (FEAT-13, ADR-0007).
 func TestAgentAPISwitch(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
@@ -242,7 +242,7 @@ func TestPartOfTheAgentAPISwitchChangesNothing(t *testing.T) {
 		return strings.Contains(stored(), "updated_at") && strings.Contains(stored(), "user")
 	})
 	if st := agentState(t, b.h, "GET", nil, 200); !st.Enabled || st.Source != "config" {
-		t.Fatalf("web-2 holds a part of the switch without \"enabled\" and says %+v, want what schild.yaml says: enabled, source config", st)
+		t.Fatalf("web-2 holds a part of the switch without \"enabled\" and says %+v, want what the configuration says: enabled, source config", st)
 	}
 	hand("enabled", "false")
 	b.h.WaitFor("web-2 follows once it holds \"enabled\"", func() bool {

@@ -8,7 +8,7 @@ import (
 )
 
 // Health hints (HealthHintCode): fixed thresholds (contracts v0.4; whether
-// they become schild.yaml keys is open), levels info, notice, warning. A hint
+// they become settings is open), levels info, notice, warning. A hint
 // clears when its condition is gone for 5 min. Hints never change request
 // handling or the baseline protection state.
 

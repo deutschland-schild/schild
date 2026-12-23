@@ -30,7 +30,7 @@ var StatusCommand = command_line.Command{
 	Name: "status", Short: "Shows profile, backend, allowlist and health",
 	Long: `  schild status [--config FILE]
       show profile, backend, allowlist and health; says when settings
-      saved in the dashboard no longer fit schild.yaml`,
+      saved in the dashboard no longer fit the configuration`,
 	Run: runStatus,
 }
 
