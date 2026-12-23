@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"context"
@@ -17,6 +17,17 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/host/nftfw"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
+
+// FirewallCommand is `schild firewall`.
+var FirewallCommand = command_line.Command{
+	Name:  "firewall",
+	Short: "Keeps the address blocks in nftables",
+	Long: `  schild firewall run | status | off
+      CAP_NET_ADMIN on the host's network: keep schild's address blocks
+      in the nftables table "inet schild" (ports 80 and 443, kernel
+      timeouts), from the agent API (schild firewall -h)`,
+	Run: runFirewallCommand,
+}
 
 const firewallUsage = `schild firewall run [--api URL] [--token-file FILE]
 schild firewall status
@@ -42,7 +53,7 @@ given as $SCHILD_FIREWALL_TOKEN or in --token-file.
 status prints what the table holds, off removes the table at once.
 `
 
-func cmdFirewall(args []string) error {
+func runFirewallCommand(args []string) error {
 	if len(args) == 0 || (args[0] != "run" && args[0] != "status" && args[0] != "off") {
 		fmt.Fprint(os.Stderr, firewallUsage)
 		os.Exit(2)
@@ -64,16 +75,16 @@ func cmdFirewall(args []string) error {
 		if err := k.Remove(); err != nil {
 			return err
 		}
-		fmt.Printf("table %s removed: no block of schild is in the firewall any more\n", firewall.Table)
+		fmt.Fprintf(os.Stdout, "table %s removed: no block of schild is in the firewall any more\n", firewall.Table)
 		return nil
 	case "status":
 		held, err := k.Held()
 		if err != nil {
 			return fmt.Errorf("table %s: %w (is schild firewall run running?)", firewall.Table, err)
 		}
-		fmt.Printf("table %s holds %d clients (ports %s)\n", firewall.Table, len(held), firewall.Ports)
+		fmt.Fprintf(os.Stdout, "table %s holds %d clients (ports %s)\n", firewall.Table, len(held), firewall.Ports)
 		for _, h := range held {
-			fmt.Printf("  %-43s ends in %s\n", h.Client, h.Expires.Truncate(time.Second))
+			fmt.Fprintf(os.Stdout, "  %-43s ends in %s\n", h.Client, h.Expires.Truncate(time.Second))
 		}
 		return nil
 	}
