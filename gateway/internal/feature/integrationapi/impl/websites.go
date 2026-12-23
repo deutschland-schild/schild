@@ -8,8 +8,6 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // keyWebsite is one website of a portal key.
@@ -62,13 +60,12 @@ func (s *IntegrationAPIService) listWebsites(w http.ResponseWriter, r *http.Requ
 func (s *IntegrationAPIService) getWebsite(w http.ResponseWriter, r *http.Request) {
 	session := callerOf(r).session
 	now := s.now()
-	pages, ok, _ := modules.Find[dashboard.Pages](s.core.Services()) // two are refused with their config
-	if !ok {
+	if s.pages == nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "This gateway has no report on websites: it is built without the dashboard.")
 		return
 	}
 	// Only its label, hosts, protection and status leave this API.
-	d, ok := pages.WebsiteDetail(r.Context(), session.Website, now)
+	d, ok := s.pages.WebsiteDetail(r.Context(), session.Website, now)
 	if !ok {
 		writeProblem(w, http.StatusNotFound, "not_found", "The website of this session is gone.")
 		return

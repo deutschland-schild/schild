@@ -14,10 +14,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/for_agent_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
 )
 
@@ -26,8 +29,7 @@ const prefix = contract.Prefix
 // IntegrationAPIService is the integration API of one config:
 //
 //   - NewIntegrationAPIService opens nothing
-//   - Start opens the listener when the settings enable the API. The routes are made then,
-//     or with the first Handler, because the other modules are there only now
+//   - Start opens the listener when the settings enable the API
 //   - EndCalls and Stop let calls on their way get their answer
 //
 // Its endpoints in the agent API are there with the listener closed too.
@@ -47,11 +49,20 @@ type IntegrationAPIService struct {
 	// instantiated
 	portalKeys *portal_api_keys.Store
 
-	// instantiated by prepareRoutes, when every module of the config is there
+	// instantiated by prepareRoutes
 	prepareOnce         sync.Once
 	mux                 *http.ServeMux
 	operations          map[string]operation // pattern -> operation
 	gatewayPseudonymKey []byte
+
+	// Of other modules, from Connect. Each is nil in a build without the module.
+	blocks behaviour.WebsiteBlocks
+	pages  dashboard.Pages
+	// monitoringNumbers are the history of every gateway of the group, nil with
+	// monitoring.enabled false as well.
+	monitoringNumbers monitoring.NodeView
+	// endpoints are of the modules that add operations to this API.
+	endpoints []integrationapi.ProvidesIntegrationEndpoints
 
 	// state
 	*IntegrationAPIState
@@ -73,6 +84,20 @@ type listener struct {
 func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
 	return &IntegrationAPIService{settings: settings, core: core, store: core.Store, sites: core.Sites, auditLog: core.Audit, log: core.Log,
 		exceptions: core.Exceptions, portalKeys: portal_api_keys.NewStore(core.Store), IntegrationAPIState: state}
+}
+
+func (s *IntegrationAPIService) Connect(others modules.Others) error {
+	errs := make([]error, 3)
+	var counting monitoring.Monitoring
+	if counting, _, errs[0] = modules.Find[monitoring.Monitoring](others); counting != nil {
+		if n := counting.Numbers(); n != nil {
+			s.monitoringNumbers = n.Group()
+		}
+	}
+	s.blocks, _, errs[1] = modules.Find[behaviour.WebsiteBlocks](others)
+	s.pages, _, errs[2] = modules.Find[dashboard.Pages](others)
+	s.endpoints = modules.All[integrationapi.ProvidesIntegrationEndpoints](others)
+	return errors.Join(errs...)
 }
 
 // Start opens the listener when the settings enable the API. It has its own
@@ -153,7 +178,8 @@ func (s *IntegrationAPIService) Handler(addr string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.serveCall(w, r, addr) })
 }
 
-// prepareRoutes builds the route table on first use: the session, read, control and
+// prepareRoutes builds the route table on first use, so that a gateway that never serves
+// this API gets no key for its pseudonyms in schild.db: the session, read, control and
 // change routes of the OpenAPI document, each with what it needs to know
 // about its caller.
 func (s *IntegrationAPIService) prepareRoutes() {
@@ -185,6 +211,7 @@ func (s *IntegrationAPIService) now() time.Time {
 var (
 	_ modules.SchildService           = (*IntegrationAPIService)(nil)
 	_ modules.AnswersCalls            = (*IntegrationAPIService)(nil)
+	_ modules.ConnectsToOthers        = (*IntegrationAPIService)(nil)
 	_ integrationapi.PortalKeys       = (*IntegrationAPIService)(nil)
 	_ agentapi.ProvidesAgentEndpoints = (*IntegrationAPIService)(nil)
 )

@@ -9,7 +9,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
@@ -42,7 +41,7 @@ type ReleaseResult struct {
 }
 
 func (s *IntegrationAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
-	blocks := s.blocks()
+	blocks := s.blocks
 	if blocks == nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
@@ -56,7 +55,7 @@ func (s *IntegrationAPIService) listBlocks(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *IntegrationAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
-	blocks := s.blocks()
+	blocks := s.blocks
 	if blocks == nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
@@ -110,7 +109,7 @@ func (s *IntegrationAPIService) createBlock(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *IntegrationAPIService) removeBlock(w http.ResponseWriter, r *http.Request) {
-	blocks := s.blocks()
+	blocks := s.blocks
 	if blocks == nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
@@ -141,7 +140,7 @@ func (s *IntegrationAPIService) removeBlock(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *IntegrationAPIService) releaseBlock(w http.ResponseWriter, r *http.Request) {
-	blocks := s.blocks()
+	blocks := s.blocks
 	if blocks == nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "Blocks are not available on this gateway.")
 		return
@@ -176,13 +175,6 @@ func (s *IntegrationAPIService) releaseBlock(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	writeJSON(w, ReleaseResult{Incident: incident, Released: released})
-}
-
-// blocks are the blocks of the config that runs, nil in a build without the
-// module schild.behaviour.
-func (s *IntegrationAPIService) blocks() behaviour.WebsiteBlocks {
-	b, _, _ := modules.Find[behaviour.WebsiteBlocks](s.core.Services()) // two are refused with their config
-	return b
 }
 
 func (s *IntegrationAPIService) toBlockEntry(session *contract.Claims, b behaviour.WebsiteBlock) BlockEntry {

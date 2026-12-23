@@ -10,7 +10,6 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -100,22 +99,8 @@ func (s *IntegrationAPIService) parseFilters(w http.ResponseWriter, r *http.Requ
 	return fs, true
 }
 
-// monitoringNumbers is the history of every gateway of the group, nil without the module
-// schild.monitoring and while monitoring.enabled is false.
-func (s *IntegrationAPIService) monitoringNumbers() monitoring.NodeView {
-	m, ok, _ := modules.Find[monitoring.Monitoring](s.core.Services()) // two are refused with their config
-	if !ok {
-		return nil
-	}
-	n := m.Numbers()
-	if n == nil {
-		return nil
-	}
-	return n.Group()
-}
-
 func (s *IntegrationAPIService) refuseWithoutMonitoring(w http.ResponseWriter) bool {
-	if s.monitoringNumbers() == nil {
+	if s.monitoringNumbers == nil {
 		writeProblem(w, http.StatusConflict, "monitoring_off", "This gateway keeps no numbers (monitoring.enabled: false).")
 		return true
 	}
