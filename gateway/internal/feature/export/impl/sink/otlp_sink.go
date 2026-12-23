@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 )
 
@@ -76,7 +76,7 @@ type otlpAnyValue struct {
 }
 
 // NewOTLPSink reads the credentials from their files.
-func NewOTLPSink(cfg config.OTLPExport, gatewayNodeID string) (*OTLPSink, error) {
+func NewOTLPSink(cfg config.OTLPConfig, gatewayNodeID string) (*OTLPSink, error) {
 	s := &OTLPSink{
 		endpoint:      cfg.Endpoint,
 		gatewayNodeID: gatewayNodeID,

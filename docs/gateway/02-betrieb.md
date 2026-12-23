@@ -68,7 +68,7 @@ Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle und
 
 Ohne Neustart übernimmt Schild diese Schlüssel:
 
-- `mode`, `agent_api`, `allowlist`, `behaviour`, `bots`, `dashboard`, `export`, `geo`, `host_check`, `integration_api` und `waiting_page`
+- `mode`, `agent_api`, `allowlist`, `behaviour`, `bots`, `dashboard`, `geo`, `host_check`, `integration_api` und `waiting_page`
 - `listen.dashboard`, `listen.proxy`, `upstream.url` und `upstream.timeout_ms`
 - `audit.keep_days`, `retention.max_size_mb` und `retention.summaries_days`
 
@@ -671,9 +671,9 @@ Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der a
 | Index der CrowdSec-Hub-Regeln, stündlich | GitHub | `rules.crowdsec.auto_update: false` oder `rules.crowdsec.state: off` |
 | Adresslisten echter Crawler, täglich | die Betreiber der Crawler (Google, OpenAI …) | `bots.ranges_fetch: false` |
 | Geodaten, nur wenn du IPinfo oder MaxMind einrichtest | der jeweilige Anbieter | Anbieter nicht einrichten |
-| Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes OTLP-Ziel (z. B. VictoriaLogs, Loki) oder NATS | ab Werk aus (`export.otlp.enabled: false`, `export.nats.enabled: false`) |
+| Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes OTLP-Ziel (z. B. VictoriaLogs, Loki) oder NATS | ab Werk aus |
 
-Ohne aktivierten Export wird keine Besucheradresse übertragen. Schaltest du `export` ein, verlässt nur das den Server, was du unter `export.streams` und `export.ip_mode` freigibst (Standard: gekürzte Adressen auf `/24` bzw. `/48`). Deine lokalen Aufbewahrungsfristen und eine Löschung nach Art. 17 DSGVO im Dashboard erreichen bereits exportierte Kopien nicht.
+Ohne aktivierten Export wird keine Besucheradresse übertragen. Schaltest du `export` ein, verlässt nur das den Server, was du dort unter `streams` und `ip_mode` freigibst (Standard: gekürzte Adressen auf `/24` bzw. `/48`). Deine lokalen Aufbewahrungsfristen und eine Löschung nach Art. 17 DSGVO im Dashboard erreichen bereits exportierte Kopien nicht.
 
 **Offline- / Air-Gap-Betrieb:** Soll Schild gar keine Verbindungen nach draußen aufbauen, schalte beide Abrufe in `schild.yaml` ab:
 
@@ -731,40 +731,50 @@ Willst du Metriken in **VictoriaMetrics** sammeln, reicht ein lokaler `vmagent`,
 
 ## Ereignisse und Anfragen exportieren (OTLP und NATS)
 
-Wenn du bereits ein zentrales Log- oder Messaging-System betreibst, kann Schild die eigenen Ereignisse (WAF-Treffer, Sperren, Szenarien, Limits, Wellen) und auf Wunsch auch einzelne Anfragen direkt aus `schild.yaml` heraus dorthin streamen. Ab Werk ist der Export aus.
+Wenn du bereits ein zentrales Log- oder Messaging-System betreibst, kann Schild die eigenen Ereignisse (WAF-Treffer, Sperren, Szenarien, Limits, Wellen) und auf Wunsch auch einzelne Anfragen direkt dorthin streamen. Ab Werk ist der Export aus.
 
 Jedes Ziel arbeitet hinter einer eigenen, begrenzten Queue im Arbeitsspeicher. Ist dein Zielsystem langsam oder nicht erreichbar, bremst das weder die Prüfung von Anfragen noch die lokale Datenbank: Überzählige Einträge werden verworfen und in `schild_export_dropped_total` gezählt.
 
-```yaml
-export:
-  streams:
-    events: true                  # Sicherheitsereignisse (Standard: true)
-    requests: false               # einzelne Anfragen ohne Query/Cookies/Body (Standard: false)
-  ip_mode: truncated              # truncated (/24, /48), full oder none
-  queue_size: 8192
-  batch_size: 500
-  flush_interval_ms: 1000
+Eingestellt wird der Export im JSON von Caddy, nicht in `schild.yaml`. So gehst du vor:
 
-  otlp:
-    enabled: true
-    # Beispiel für VictoriaLogs; ebenso für Loki (/otlp/v1/logs) oder OTel Collector (/v1/logs)
-    endpoint: https://logs.example.internal/insert/opentelemetry/v1/logs
-    bearer_token_file: /etc/schild/otlp.token    # Datei mit Mode 0600 (oder basic_auth)
-    headers:                                     # optional, z. B. für Multi-Tenancy
-      AccountID: "0"
-    timeout_ms: 5000
-    resource_attributes:
-      deployment.environment: prod
+1. Erzeuge das JSON aus deiner `schild.yaml`: `schild adapt > /etc/schild/caddy.json`
+2. Trage deine Einstellungen unter `apps.schild.modules.export` ein.
+3. Prüfe die Datei mit `schild validate --config /etc/schild/caddy.json`.
+4. Starte Schild mit `schild run --config /etc/schild/caddy.json`. Auch `schild reload` braucht dann `--config /etc/schild/caddy.json`. Ein Reload ohne diese Angabe liest `schild.yaml` und schaltet den Export aus.
 
-  nats:
-    enabled: true
-    urls:
-      - tls://nats.example.internal:4222
-    subject_prefix: schild        # schild.events.<typ> und schild.requests
-    jetstream: false              # true für JetStream Publish
-    creds_file: /etc/schild/nats.creds           # oder nkey_file / token_file (Mode 0600)
-    timeout_ms: 5000
+Das JSON enthält eine Kopie deiner `schild.yaml`. Änderst du sie, erzeuge das JSON neu und trage den Export wieder ein.
+
+```json
+{
+  "streams": { "events": true, "requests": false },
+  "ip_mode": "truncated",
+  "queue_size": 8192,
+  "batch_size": 500,
+  "flush_interval_ms": 1000,
+  "otlp": {
+    "enabled": true,
+    "endpoint": "https://logs.example.internal/insert/opentelemetry/v1/logs",
+    "bearer_token_file": "/etc/schild/otlp.token",
+    "headers": { "AccountID": "0" },
+    "timeout_ms": 5000,
+    "resource_attributes": { "deployment.environment": "prod" }
+  },
+  "nats": {
+    "enabled": true,
+    "urls": ["tls://nats.example.internal:4222"],
+    "subject_prefix": "schild",
+    "jetstream": false,
+    "creds_file": "/etc/schild/nats.creds",
+    "timeout_ms": 5000
+  }
+}
 ```
+
+- `streams`: `events` sind Sicherheitsereignisse (Standard: an), `requests` einzelne Anfragen ohne Query, Cookies und Body (Standard: aus).
+- `ip_mode`: `truncated` (`/24`, `/48`), `full` oder `none`.
+- `endpoint`: Das Beispiel gilt für VictoriaLogs. Loki nimmt `/otlp/v1/logs`, der OTel Collector `/v1/logs`.
+- Zugangsdaten: bei OTLP `bearer_token_file` oder `basic_auth`, bei NATS `creds_file`, `nkey_file` oder `token_file`.
+- `jetstream`: `true` sendet über JetStream.
 
 Was du beim Betrieb beachten solltest:
 

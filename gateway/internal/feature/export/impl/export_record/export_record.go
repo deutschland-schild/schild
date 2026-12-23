@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
@@ -112,12 +112,12 @@ func NewFromRequest(gatewayNodeID, ipMode string, request monitoring.ServedReque
 
 // applyIPModeToText is applyIPMode for the event log, which stores addresses as text.
 func applyIPModeToText(address, ipMode string) string {
-	if address == "" || ipMode == config.ExportIPNone {
+	if address == "" || ipMode == config.IPNone {
 		return ""
 	}
 	parsed, err := netip.ParseAddr(strings.TrimSpace(address))
 	if err != nil {
-		if ipMode == config.ExportIPFull {
+		if ipMode == config.IPFull {
 			return address
 		}
 		return ""
@@ -131,11 +131,11 @@ func applyIPModeToText(address, ipMode string) string {
 //   - full: the address
 //   - none: ""
 func applyIPMode(address netip.Addr, ipMode string) string {
-	if !address.IsValid() || ipMode == config.ExportIPNone {
+	if !address.IsValid() || ipMode == config.IPNone {
 		return ""
 	}
 	address = address.Unmap()
-	if ipMode == config.ExportIPFull {
+	if ipMode == config.IPFull {
 		return address.String()
 	}
 	bits := 24

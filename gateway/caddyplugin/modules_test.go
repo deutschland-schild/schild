@@ -20,9 +20,7 @@ import (
 func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
 	for _, c := range []struct{ yaml, setting, module string }{
 		{"integration_api: {enabled: true}\n", "integration_api.enabled", "schild.integrationapi"},
-		{"export: {otlp: {enabled: true, endpoint: \"http://127.0.0.1:9/v1/logs\"}}\n", "export.otlp.enabled", "schild.export"},
 		{"bots: {verify: {fcrdns: true}}\n", "bots.verify.fcrdns", "schild.bots"},
-		{"export: {nats: {enabled: true, urls: [\"nats://127.0.0.1:9\"]}}\n", "export.nats.enabled", "schild.export"},
 		{"host_check: {}\n", "host_check", "schild.servercheck"},
 	} {
 		t.Run(c.setting, func(t *testing.T) {

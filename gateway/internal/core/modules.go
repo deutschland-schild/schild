@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -34,6 +35,10 @@ import (
 // LoadedModules are the modules Caddy loaded for one config.
 type LoadedModules struct {
 	Factories map[string]modules.SchildServiceFactory // by their ID in Caddy
+	// Settings are the JSON they were loaded from, by their name in it
+	// (apps.schild.modules). The core knows none of them. It puts them into every
+	// config it makes itself, or a website added while it runs would reset them.
+	Settings map[string]json.RawMessage
 	// AtConfigEnd is SchildCore.AtConfigEnd. Who loaded the modules knows when their
 	// config ends.
 	AtConfigEnd func(f func() error)
@@ -53,8 +58,15 @@ type moduleSet struct {
 	takeEvents []modules.EventLogObserver
 	// next are the settings of the config while it does not run yet.
 	next atomic.Pointer[config.Site]
+	// settings is LoadedModules.Settings.
+	settings map[string]json.RawMessage
 	// atConfigEnd is LoadedModules.AtConfigEnd.
 	atConfigEnd func(f func() error)
+}
+
+// sameSettings reports whether the modules of set have these settings.
+func (set *moduleSet) sameSettings(settings map[string]json.RawMessage) bool {
+	return maps.EqualFunc(set.settings, settings, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) })
 }
 
 // core is what the modules of this gateway get now.
@@ -86,7 +98,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if err := gw.checkModules(ctx, from, next); err != nil {
 		return nil, err
 	}
-	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), atConfigEnd: loaded.AtConfigEnd}
+	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), settings: loaded.Settings, atConfigEnd: loaded.AtConfigEnd}
 	set.next.Store(next)
 	core := gw.coreOf(set)
 	for _, id := range set.ids {

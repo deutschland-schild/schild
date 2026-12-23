@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -27,7 +27,7 @@ import (
 // It lives as long as its config. A reload makes a new one.
 type ExportService struct {
 	// dependencies
-	cfg           config.Export
+	cfg           config.ExportConfig
 	gatewayNodeID string
 	metrics       *metrics.Metrics
 	log           *slog.Logger
@@ -61,7 +61,7 @@ type exportSinkWorker struct {
 
 // NewExportService fails when a secret cannot be read. Without an enabled target the
 // ExportService does nothing.
-func NewExportService(cfg config.Export, gatewayNodeID string, m *metrics.Metrics, log *slog.Logger) (*ExportService, error) {
+func NewExportService(cfg config.ExportConfig, gatewayNodeID string, m *metrics.Metrics, log *slog.Logger) (*ExportService, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -85,17 +85,17 @@ func NewExportService(cfg config.Export, gatewayNodeID string, m *metrics.Metric
 
 // newExportServiceWithSinks is NewExportService for sinks that exist already, those
 // of a test for example.
-func newExportServiceWithSinks(cfg config.Export, gatewayNodeID string, m *metrics.Metrics, log *slog.Logger, sinks ...sink.ExportSink) *ExportService {
+func newExportServiceWithSinks(cfg config.ExportConfig, gatewayNodeID string, m *metrics.Metrics, log *slog.Logger, sinks ...sink.ExportSink) *ExportService {
 	if log == nil {
 		log = slog.Default()
 	}
 	queueSize := cfg.QueueSize
 	if queueSize <= 0 {
-		queueSize = config.DefaultExportQueueSize
+		queueSize = config.DefaultQueueSize
 	}
 	batchSize := cfg.BatchSize
 	if batchSize <= 0 {
-		batchSize = config.DefaultExportBatchSize
+		batchSize = config.DefaultBatchSize
 	}
 	e := &ExportService{
 		cfg:           cfg,

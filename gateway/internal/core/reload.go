@@ -33,7 +33,6 @@ var liveKeys = []string{
 	"behaviour",
 	"bots",
 	"dashboard",
-	"export",
 	"geo",
 	"host_check",
 	"integration_api",
@@ -93,6 +92,11 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 			// A reload may have changed the settings since the load made
 			// the config.
 			c.base = gw.settingsFile()
+		}
+		if c.routes && !gw.modules.Load().sameSettings(loaded.Settings) {
+			// The load would bring back the ones from before that change.
+			err = errors.New("ingress: the settings of the modules changed since the command read them, run it again")
+			break
 		}
 		c.next, err = gw.checkLoaded(gw.Config(), file)
 	case gw.opts.Caddyfile != nil:

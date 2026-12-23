@@ -16,9 +16,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
@@ -97,13 +97,13 @@ func TestOTLPSink(t *testing.T) {
 	defer srv.Close()
 
 	on := true
-	cfg := config.Export{
-		Streams:         config.ExportStreams{Events: &on, Requests: true},
-		IPMode:          config.ExportIPTruncated,
+	cfg := config.ExportConfig{
+		Streams:         config.StreamsConfig{Events: &on, Requests: true},
+		IPMode:          config.IPTruncated,
 		QueueSize:       64,
 		BatchSize:       10,
 		FlushIntervalMS: 100,
-		OTLP: config.OTLPExport{
+		OTLP: config.OTLPConfig{
 			Enabled:            true,
 			Endpoint:           srv.URL + "/insert/opentelemetry/v1/logs",
 			BearerTokenFile:    tokFile,
@@ -215,9 +215,9 @@ func (b *blockingSink) Close() error { return nil }
 
 func TestExporterNonBlockingOverflow(t *testing.T) {
 	on := true
-	cfg := config.Export{
-		Streams:         config.ExportStreams{Events: &on},
-		IPMode:          config.ExportIPNone,
+	cfg := config.ExportConfig{
+		Streams:         config.StreamsConfig{Events: &on},
+		IPMode:          config.IPNone,
 		QueueSize:       4,
 		BatchSize:       2,
 		FlushIntervalMS: 100,
@@ -259,13 +259,13 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	defer srv.Close()
 
 	on := true
-	cfg := config.Export{
-		Streams:         config.ExportStreams{Events: &on},
-		IPMode:          config.ExportIPNone,
+	cfg := config.ExportConfig{
+		Streams:         config.StreamsConfig{Events: &on},
+		IPMode:          config.IPNone,
 		QueueSize:       16,
 		BatchSize:       10,
 		FlushIntervalMS: 100,
-		OTLP: config.OTLPExport{
+		OTLP: config.OTLPConfig{
 			Enabled:   true,
 			Endpoint:  srv.URL + "/v1/logs",
 			TimeoutMS: 2000,
@@ -303,7 +303,7 @@ func (c *closingSink) Close() error { close(c.closed); return nil }
 func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	m := metrics.New()
 	slowSink := &closingSink{blockingSink: blockingSink{name: "slow", block: make(chan struct{})}, closed: make(chan struct{})}
-	d := newExportServiceWithSinks(config.Export{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, slowSink)
+	d := newExportServiceWithSinks(config.ExportConfig{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, slowSink)
 	d.Start()
 	for range 9 {
 		d.OnEventsStored([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
@@ -323,7 +323,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 
 // TestNoSinkDoesNothing: a config without a target takes nothing.
 func TestNoSinkDoesNothing(t *testing.T) {
-	d, err := NewExportService(config.Export{Streams: config.ExportStreams{Requests: true}}, "gw-1", metrics.New(), nil)
+	d, err := NewExportService(config.ExportConfig{Streams: config.StreamsConfig{Requests: true}}, "gw-1", metrics.New(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -115,6 +115,8 @@ feature/export/
   doc.go                     what it does, for a user of it; the contract, if others ask it something
   caddymodule/
     module.go                ExportServiceFactory: Caddy makes it, Build calls impl.NewExportService
+  config/
+    export_config.go         ExportConfig: the settings, SetDefaults and Check
   impl/
     doc.go                   how it works inside, with a picture
     export_service.go        ExportService: Start, Stop, and what it observes
@@ -124,10 +126,12 @@ feature/export/
 
 The life of a service:
 
-1. Caddy makes an empty `ExportServiceFactory` for every config, a reload included.
-2. `Build` reads the settings and refuses wrong ones with an error. It opens no connection and starts nothing: the config can still be refused.
+1. Caddy makes an `ExportServiceFactory` for every config, a reload included, and fills in its settings from `apps.schild.modules.export`. `Provision` sets the defaults, `Validate` refuses wrong values.
+2. `Build` makes the service and reads the files with secrets. It opens no connection and starts nothing: the config can still be refused.
 3. `Start` connects and starts the background work.
 4. `Stop` ends it within a fixed time, and sends or stores what is left.
+
+**Settings:** `config/` holds them as a struct with JSON tags, and the factory embeds it. It is a package of its own because `caddymodule`, `impl` and `sink` all use it; it imports none of them. Only `export` has its settings there so far. The other features still read their section of `schild.yaml` from `SchildCore.Config` and follow one by one.
 
 What a reload must not lose goes into a `StatePool` (section 9).
 

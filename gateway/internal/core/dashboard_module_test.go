@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -312,7 +313,8 @@ func TestReloadRefusedByTheDashboardAddress(t *testing.T) {
 
 	free := apptest.FreeAddr(t)
 	path, text := siteFile(t, h)
-	broken := strings.Replace(text, h.DashAddr, free, 1) + "export: {nats: {enabled: true, urls: [\"nats://127.0.0.1:9\"], creds_file: " + filepath.Join(h.Dir, "missing") + "}}\n"
+	broken := strings.Replace(text, h.DashAddr, free, 1)
+	h.ModuleSettings = map[string]string{"export": fmt.Sprintf(`{"nats": {"enabled": true, "urls": ["nats://127.0.0.1:9"], "creds_file": %q}}`, filepath.Join(h.Dir, "missing"))}
 	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
 		t.Fatal(err)
 	}
