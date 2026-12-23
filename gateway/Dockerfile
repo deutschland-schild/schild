@@ -40,9 +40,9 @@
 # Dashboard (8788) and metrics (9101) listen on 127.0.0.1 by default, so they
 # are not reachable from outside the container's network namespace. With
 # network_mode host that is the host's loopback (SSH tunnel). On a bridge
-# network set listen.dashboard to 0.0.0.0:8788 and publish it on loopback
-# only (-p 127.0.0.1:8788:8788), never on a public address; the quickstart in
-# deploy/quickstart does exactly that. The HEALTHCHECK
+# network set listen of the module dashboard (JSON config of Caddy) to
+# 0.0.0.0:8788 and publish it on loopback only (-p 127.0.0.1:8788:8788), never
+# on a public address. The HEALTHCHECK
 # asks http://127.0.0.1:9101/readyz; if you move listen.metrics, override it.
 # In ingress mode (ingress.caddyfile) also mount the Caddy storage and the log
 # directories the Caddyfile writes to.

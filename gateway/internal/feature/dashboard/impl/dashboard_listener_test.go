@@ -17,12 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-func writeListenTestCert(t *testing.T, dir string) config.DashboardTLS {
+func writeListenTestCert(t *testing.T, dir string) (certFile, keyFile string) {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -54,17 +53,17 @@ func writeListenTestCert(t *testing.T, dir string) config.DashboardTLS {
 	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return config.DashboardTLS{CertFile: certPath, KeyFile: keyPath}
+	return certPath, keyPath
 }
 
 func listenTCP(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }
 
-// TestListenDashboard verifies the runtime policy for listen.dashboard without
+// TestListenDashboard verifies the runtime policy for dashboard.listen without
 // depending on inContainer(): unspecified addresses without TLS require
 // SCHILD_DASHBOARD_ANY_INTERFACE=1 (and warn), unspecified with TLS opens
 // without the switch, and loopback always opens without the switch.
 func TestListenDashboard(t *testing.T) {
-	tlsCfg := writeListenTestCert(t, t.TempDir())
+	certFile, keyFile := writeListenTestCert(t, t.TempDir())
 	freePort := func() string {
 		t.Helper()
 		_, port, err := net.SplitHostPort(testport.Free(t))
@@ -77,7 +76,7 @@ func TestListenDashboard(t *testing.T) {
 	cases := []struct {
 		name     string
 		addr     func() string
-		tls      config.DashboardTLS
+		listener dashboard.Listener // without its address
 		env      string
 		wantErr  []string
 		wantWarn string
@@ -99,9 +98,9 @@ func TestListenDashboard(t *testing.T) {
 			wantWarn: dashboard.AnyInterfaceEnv + "=1",
 		},
 		{
-			name: "unspecified with TLS opens without switch",
-			addr: func() string { return "0.0.0.0:" + freePort() },
-			tls:  tlsCfg,
+			name:     "unspecified with TLS opens without switch",
+			addr:     func() string { return "0.0.0.0:" + freePort() },
+			listener: dashboard.Listener{CertFile: certFile, KeyFile: keyFile},
 		},
 		{
 			name: "loopback opens without switch",
@@ -113,12 +112,13 @@ func TestListenDashboard(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(dashboard.AnyInterfaceEnv, tc.env)
 			addr := tc.addr()
+			tc.listener.Address = addr
 			_, port, _ := net.SplitHostPort(addr)
 			var logBuf bytes.Buffer
 			log := slog.New(slog.NewTextHandler(&logBuf, nil))
 
 			if len(tc.wantErr) > 0 {
-				l, err := listenDashboard(listenTCP, addr, tc.tls, log)
+				l, err := listenDashboard(listenTCP, tc.listener, log)
 				if err == nil {
 					_ = l.bound.Close()
 					t.Fatalf("expected error, got nil")
@@ -131,7 +131,7 @@ func TestListenDashboard(t *testing.T) {
 				return
 			}
 
-			l, err := listenDashboard(listenTCP, addr, tc.tls, log)
+			l, err := listenDashboard(listenTCP, tc.listener, log)
 			if err != nil {
 				t.Fatal(err)
 			}

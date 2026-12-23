@@ -67,12 +67,6 @@ ingress:
 #   unprotected_sites: []        # sites that may reach a backend without schild
 #   trusted_proxies: []          # only with a CDN or load balancer in front
 #
-# listen:
-#   dashboard: "127.0.0.1:8788"  # this server only; reach it with ssh -L
-#
-# dashboard:
-#   allowed_hosts: []            # further host names of the dashboard
-#
 # storage:
 #   path: /var/lib/schild        # events, settings, metrics
 `

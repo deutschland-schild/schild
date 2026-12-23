@@ -30,7 +30,6 @@ func writeSiteAt(t *testing.T, dir, dash, metrics, extra string) string {
 node_name: plugin-test
 listen:
   proxy: "` + testport.Free(t) + `"
-  dashboard: "` + dash + `"
   metrics: "` + metrics + `"
 upstream:
   url: "http://127.0.0.1:9"
@@ -45,6 +44,7 @@ rules:
 	if err := os.WriteFile(p, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	dashboardAt(t, p, dash)
 	return p
 }
 

@@ -4,7 +4,9 @@ package caddyplugin
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,7 +37,7 @@ func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
 // The monitoring is on by default, and a Caddy config can leave its module out. Then
 // nothing is counted.
 func TestMonitoringWithoutTheModule(t *testing.T) {
-	s := writeSite(t, "dashboard: {enabled: false}\n")
+	s := writeSite(t, "")
 	cfg := siteConfig(t, s.cfgPath, map[string]any{"schild": map[string]any{"config_file": s.cfgPath, "modules": map[string]any{"waf": map[string]any{}, "behaviour": map[string]any{}, "agentapi": map[string]any{}}}})
 	t.Cleanup(func() { _ = caddy.Stop() })
 	if err := caddy.Load(cfg, true); err != nil {
@@ -108,7 +110,6 @@ func TestModulesOfTheConfig(t *testing.T) {
 	if err := load(`{}`); err == nil || !strings.Contains(err.Error(), "behaviour.scenarios.login_bruteforce.mode") || !strings.Contains(err.Error(), "schild.behaviour") {
 		t.Fatalf("no module that applies the behaviour rules, and they are on: %v", err)
 	}
-	off += "dashboard: {enabled: false}\n"
 	write(off + "behaviour:\n  preset_limits: off\n  scenarios: {login_bruteforce: {mode: off}, credential_stuffing: {mode: off}, path_probing: {mode: off}, aggressive_crawl: {mode: off}, waf_repeat: {mode: off}}\n" +
 		"  distributed: {detectors: {route_wave: {mode: off}, account_wave: {mode: off}, shape_wave: {mode: off}, fingerprint_cluster: {mode: off}, inconsistency: {mode: off}}}\n")
 	if err := load(`{}`); err != nil {
@@ -127,10 +128,33 @@ func TestModulesOfTheConfig(t *testing.T) {
 	if err := caddy.Stop(); err != nil {
 		t.Fatal(err)
 	}
+	// Loaded only: a start would open the default address of the dashboard.
+	raw, err := json.Marshal(map[string]any{"apps": map[string]any{"schild": map[string]any{"config_file": s.cfgPath}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var withoutList caddy.Config
+	if err := json.Unmarshal(raw, &withoutList); err != nil {
+		t.Fatal(err)
+	}
+	ctx, err := caddy.ProvisionContext(&withoutList)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := ctx.App("schild")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := slices.Sorted(maps.Keys(app.(*App).modules.Factories)), slices.Sorted(maps.Keys(Modules())); !slices.Equal(got, want) {
+		t.Fatalf("a config without a list loads %v, want the modules of the build %v", got, want)
+	}
+	if err := app.(*App).Cleanup(); err != nil {
+		t.Fatal(err)
+	}
 	if err := load(""); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(dashboardRoutes(running(s.dataDir()))); n == 0 {
-		t.Fatal("a config without a list does not run the modules of the build")
+		t.Fatal("a config with all modules of the build does not run them")
 	}
 }

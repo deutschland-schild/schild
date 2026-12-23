@@ -88,22 +88,11 @@ func reloadWith(t *testing.T, h *apptest.Harness, old, next string) error {
 	return err
 }
 
-// Without the module a gateway starts only with dashboard.enabled false.
-func TestDashboardOnWithoutTheModule(t *testing.T) {
-	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noDashboard, NewFails: true})
-	for _, want := range []string{"dashboard.enabled is true, which is the default", noDashboard, "set dashboard.enabled to false"} {
-		if !strings.Contains(h.NewErr.Error(), want) {
-			t.Errorf("%v does not name %q", h.NewErr, want)
-		}
-	}
-}
-
 // A build without the dashboard protects the websites. The commands on the host
 // work, and the two APIs answer without the pages that are the dashboard's.
 func TestGatewayWithoutTheDashboard(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noDashboard, Extra: "dashboard: {enabled: false}\n"})
+	h := apptest.New(t, apptest.Options{Without: noDashboard})
 	if resp := h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.9", "", ""); resp.StatusCode != http.StatusForbidden {
 		t.Errorf("attack: %d", resp.StatusCode)
 	}
@@ -146,7 +135,7 @@ func TestGatewayWithoutTheDashboard(t *testing.T) {
 // The status of a website is the dashboard's. A portal reads the rest without it.
 func TestIntegrationAPIWithoutTheDashboard(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noDashboard, Extra: "dashboard: {enabled: false}\n", ModuleSettings: integrationAPIOn("127.0.0.1:8792")})
+	h := apptest.New(t, apptest.Options{Without: noDashboard, ModuleSettings: integrationAPIOn("127.0.0.1:8792")})
 	server := httptest.NewUnstartedServer(nil)
 	server.Config.Handler = apptest.Module[*integrationapi.IntegrationAPIService](h).Handler(server.Listener.Addr().String())
 	server.Start()
@@ -161,10 +150,10 @@ func TestIntegrationAPIWithoutTheDashboard(t *testing.T) {
 	p.ok(integrationapi.OpGetReport, http.StatusOK, "GET", "/report?"+last5m(), session, nil)
 }
 
-// With dashboard.enabled false nobody listens, and the agent API still has the
+// Switched off, nobody listens, and the agent API still has the
 // pages of the dashboard.
 func TestDashboardOffKeepsItsPages(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: "dashboard: {enabled: false}\n"})
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"dashboard": `{"enabled": false}`}})
 	if code, _ := newDashClient(t).call("GET", h.DashAddr, "/auth/session", nil); code != 0 {
 		t.Errorf("the dashboard is off and answers %d", code)
 	}
@@ -175,7 +164,8 @@ func TestDashboardOffKeepsItsPages(t *testing.T) {
 		}
 	}
 	// A reload switches it on.
-	if err := reloadWith(t, h, "dashboard: {enabled: false}\n", ""); err != nil {
+	h.ModuleSettings = nil
+	if _, err := h.Reload(); err != nil {
 		t.Fatal(err)
 	}
 	if code, b := newDashClient(t).call("GET", h.DashAddr, "/auth/session", nil); code != http.StatusOK {
@@ -223,11 +213,11 @@ func TestReloadOfTheDashboard(t *testing.T) {
 	}
 
 	// The port and the allowed host names come with a reload.
-	if err := reloadWith(t, h, addr, moved); err != nil {
-		t.Fatal(err)
-	}
-	if err := reloadWith(t, h, "waiting_page: {enabled: false}\n", "dashboard: {allowed_hosts: [dash.example]}\n"); err != nil {
-		t.Fatal(err)
+	for _, settings := range []string{`{"listen": %q}`, `{"listen": %q, "allowed_hosts": ["dash.example"]}`} {
+		h.ModuleSettings = map[string]string{"dashboard": fmt.Sprintf(settings, moved)}
+		if _, err := h.Reload(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	browser.http.CloseIdleConnections()
 	if code, _ := browser.call("GET", addr, "/overview", nil); code != 0 {
@@ -306,18 +296,15 @@ func TestReloadRefusedByTheDashboardAddress(t *testing.T) {
 			t.Fatalf("the dashboard that ran: %d %s", code, b)
 		}
 	}
-	if err := reloadWith(t, h, h.DashAddr, taken.Addr().String()); err == nil || !strings.Contains(err.Error(), "dashboard listener "+taken.Addr().String()) {
+	h.ModuleSettings = map[string]string{"dashboard": fmt.Sprintf(`{"listen": %q}`, taken.Addr())}
+	if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), "dashboard listener "+taken.Addr().String()) {
 		t.Fatalf("a reload to an address in use: %v", err)
 	}
 	stillThere()
 
 	free := apptest.FreeAddr(t)
-	path, text := siteFile(t, h)
-	broken := strings.Replace(text, h.DashAddr, free, 1)
-	h.ModuleSettings = map[string]string{"export": fmt.Sprintf(`{"nats": {"enabled": true, "urls": ["nats://127.0.0.1:9"], "creds_file": %q}}`, filepath.Join(h.Dir, "missing"))}
-	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	h.ModuleSettings = map[string]string{"dashboard": fmt.Sprintf(`{"listen": %q}`, free),
+		"export": fmt.Sprintf(`{"nats": {"enabled": true, "urls": ["nats://127.0.0.1:9"], "creds_file": %q}}`, filepath.Join(h.Dir, "missing"))}
 	if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), "creds_file") {
 		t.Fatalf("a reload with a missing file: %v", err)
 	}

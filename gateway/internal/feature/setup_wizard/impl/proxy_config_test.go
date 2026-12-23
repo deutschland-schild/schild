@@ -10,7 +10,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule" // the module schild.dashboard
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
@@ -37,8 +39,8 @@ func TestInitWritesAValidConfig(t *testing.T) {
 	if cfg.ModeWarning() != "" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "http://127.0.0.1:3000" || cfg.CaddyIngress() {
 		t.Fatalf("config: mode %q node %q upstream %q", cfg.LegacyMode, cfg.NodeName, cfg.Upstream.URL)
 	}
-	if cfg.Listen.Dashboard != "127.0.0.1:8788" || !listenaddr.Loopback(cfg.Listen.Dashboard) {
-		t.Fatalf("dashboard not on loopback: %q", cfg.Listen.Dashboard)
+	if l, err := core.DashboardListenerInFile(path); err != nil || l.Address != "127.0.0.1:8788" || !listenaddr.Loopback(l.Address) {
+		t.Fatalf("dashboard not on loopback: %q (%v)", l.Address, err)
 	}
 	fi, err := os.Stat(path)
 	if err != nil || fi.Mode().Perm() != 0o644 {

@@ -153,7 +153,7 @@ func main() {
 	genSiteConfigRuleRepositories(g)
 	genEventsRuleRepositories(g)
 	// D76 (2026-11-10): Host check of the dashboard.
-	genSiteConfigDashboardAllowedHosts(g)
+	retireSiteConfigDashboardAllowedHosts(g)
 	// D84 (2026-11-12): rule exceptions from the dashboard.
 	genEventsDashboardRuleExceptions(g)
 	// D88 (2026-11-18): addresses blocked by hand in the dashboard.
@@ -175,8 +175,7 @@ func main() {
 	genWebsiteScope(g)
 	genWebsiteScopeSettings(g)
 	genWebsiteStatusCRS(g)
-	// D114 (2026-12-09): TLS on the dashboard listener.
-	genSiteConfigDashboardTLS(g)
+	retireSiteConfigDashboardTLS(g)
 	// D115: the identity of a rule exception.
 	genRuleException(g)
 	genEventsRuleExceptionKey(g)

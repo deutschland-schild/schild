@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 )
 
 // DashboardCommand is `schild dashboard`.
@@ -83,11 +84,19 @@ func runDashboardCommand(args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if args[0] == "setup-code" {
+		var settings config.DashboardConfig
+		if err := config_file.ModuleSettings(*cfgPath, "dashboard", &settings); err != nil {
+			return err
+		}
+		settings.SetDefaults()
+		if err := settings.Check(); err != nil {
+			return err
+		}
 		code, err := setupCode(ctx, config_file.DataDir(cfg, *data), command_line.Account())
 		if err != nil {
 			return err
 		}
-		printSetupCode(os.Stdout, code, cfg.Listen.Dashboard, cfg.Dashboard.TLS.On())
+		printSetupCode(os.Stdout, code, settings.Listen, settings.TLS.On())
 		return nil
 	}
 	r, err := resetPassword(ctx, cfg.NodeName, config_file.DataDir(cfg, *data), command_line.Account())

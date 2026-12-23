@@ -29,12 +29,10 @@ ingress:
   # issued again and Caddy's volume stays as it is for the way back.
   storage: /var/lib/schild/caddy
 
-listen:
-  # Inside a container the dashboard has to listen on all interfaces of the
-  # container, otherwise the published port reaches nothing. The quickstart
-  # publishes it on the host's 127.0.0.1 only. Keep it that way: never
-  # publish port 8788 on a public address.
-  dashboard: "0.0.0.0:8788"
+# The address of the dashboard is a setting of its module in the JSON config of
+# Caddy (apps.schild.modules.dashboard.listen), not of this file. With this file
+# alone the dashboard listens on the loopback of the container, and the port that
+# compose.yaml publishes reaches nothing (RFC-0153, open before a release).
 
 # The agent API (docs: "Agent-API einrichten") is on by default and answers
 # nothing without a token (schild token add). Its settings are not in this

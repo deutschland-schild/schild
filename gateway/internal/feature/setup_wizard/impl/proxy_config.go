@@ -48,16 +48,12 @@ listen:
   # machine reaches it; write "0.0.0.0:8080" only when the web server in
   # front runs on another machine, and close the port to everyone else.
   proxy: "127.0.0.1:8080"
-  # dashboard: "127.0.0.1:8788"  # this server only; reach it with ssh -L
 
 # The server check: schild shows the reports of "schild check" under "Server"
 # in the dashboard. The check runs on the host and reads only; set it up
 # once with: sudo schild check install   (docs: "Server-Check einrichten")
 
 # Defaults you may want to change (remove the "#" of a whole block):
-#
-# dashboard:
-#   allowed_hosts: []            # further host names of the dashboard
 #
 # storage:
 #   path: /var/lib/schild        # events, settings, metrics

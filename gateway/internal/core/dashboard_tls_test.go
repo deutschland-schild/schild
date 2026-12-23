@@ -74,8 +74,8 @@ func writeTestDashboardCert(t *testing.T, dir string) (certPath, keyPath string,
 func TestDashboardTLS(t *testing.T) {
 	dir := t.TempDir()
 	certPath, keyPath, pool := writeTestDashboardCert(t, dir)
-	extra := fmt.Sprintf("dashboard:\n  allowed_hosts: [\"dash.vpn.example\"]\n  tls:\n    cert_file: %q\n    key_file: %q\n", certPath, keyPath)
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: extra})
+	settings := fmt.Sprintf(`{"allowed_hosts": ["dash.vpn.example"], "tls": {"cert_file": %q, "key_file": %q}}`, certPath, keyPath)
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"dashboard": settings}})
 
 	tlsClient := &http.Client{
 		Timeout: 5 * time.Second,

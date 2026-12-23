@@ -6,7 +6,6 @@ profile: test
 node_name: dev
 listen:
   proxy: "127.0.0.1:8080"
-  dashboard: "127.0.0.1:8788"
   metrics: "127.0.0.1:9101"
 upstream:
   url: "http://127.0.0.1:8081"

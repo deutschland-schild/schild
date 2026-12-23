@@ -47,6 +47,10 @@ func runStatus(args []string) error {
 	if err != nil {
 		return err
 	}
+	listener, err := core.DashboardListenerInFile(*cfgPath)
+	if err != nil {
+		return err
+	}
 	st, dir, err := openStore(*cfgPath, *data)
 	if err != nil {
 		return err
@@ -77,15 +81,16 @@ func runStatus(args []string) error {
 		display     string
 		tlsCertFile string
 	}
-	dashTLS := cfg.Dashboard.TLS.On()
+	dashTLS := listener.TLS()
 	dashCert := ""
 	if dashTLS {
-		dashCert = cfg.Dashboard.TLS.CertFile
+		dashCert = listener.CertFile
 	}
-	statusListeners := []statusListener{
-		{name: "dashboard", addr: cfg.Listen.Dashboard, display: dashboard.URL(cfg.Listen.Dashboard, dashTLS), tlsCertFile: dashCert},
-		{name: "metrics", addr: cfg.Listen.Metrics, display: cfg.Listen.Metrics},
+	var statusListeners []statusListener
+	if listener.Address != "" { // "": a build without the dashboard
+		statusListeners = append(statusListeners, statusListener{name: "dashboard", addr: listener.Address, display: dashboard.URL(listener.Address, dashTLS), tlsCertFile: dashCert})
 	}
+	statusListeners = append(statusListeners, statusListener{name: "metrics", addr: cfg.Listen.Metrics, display: cfg.Listen.Metrics})
 	if cfg.Listen.Health != "" {
 		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.Listen.Health, display: cfg.Listen.Health})
 	}

@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"maps"
+	"net"
 	"net/netip"
 	"slices"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 )
 
 // Every listener schild opens for itself has an address of its own (ADR-0007): session
@@ -20,7 +22,6 @@ import (
 // listenersOfSite are those whose address lies in schild.yaml.
 func listenersOfSite(cfg *config.Site) []modules.OwnListener {
 	own := []modules.OwnListener{
-		{Setting: "listen.dashboard", Address: cfg.Listen.Dashboard, Opens: *cfg.Dashboard.Enabled},
 		{Setting: "listen.metrics", Address: cfg.Listen.Metrics, Opens: true},
 		{Setting: "listen.health", Address: cfg.Listen.Health, Opens: true},
 	}
@@ -55,8 +56,12 @@ func CheckModuleListeners(cfg *config.Site, loaded map[string]modules.SchildServ
 	return nil
 }
 
-// sameAddress also finds one IPv6 address that is written in two ways.
+// sameAddress also finds one IPv6 address that is written in two ways. With port 0 the
+// system picks a free port, so two of them are never the same.
 func sameAddress(a, b string) bool {
+	if _, port, err := net.SplitHostPort(a); err == nil && port == "0" {
+		return false
+	}
 	x, errA := netip.ParseAddrPort(a)
 	y, errB := netip.ParseAddrPort(b)
 	return a == b || errA == nil && errB == nil && x == y
@@ -71,6 +76,30 @@ func CheckWebsitesOfCaddy(http *caddyhttp.App, loaded map[string]modules.SchildS
 		return err
 	}
 	return checkNoWebsiteOn(listenersOfModules(loaded), cfgJSON)
+}
+
+// CheckSiteListeners refuses a website of the adapter on the address of a module. It makes
+// the sites from cfg and file (nil: no Caddyfile) once more, so that `schild validate`
+// sees it too, which starts nothing. The settings of the modules are the ones they have.
+func CheckSiteListeners(cfg *config.Site, dataDir string, file *Caddyfile, loaded map[string]modules.SchildServiceFactory) error {
+	var sites []byte
+	switch {
+	case !cfg.CaddyIngress():
+		site, err := upstreamSite(cfg, dataDir, membershipOf(loaded))
+		if err != nil {
+			return err
+		}
+		sites = site
+	case file != nil:
+		ing, err := operator_caddyfile.CheckText(cfg, dataDir, membershipOf(loaded), operator_caddyfile.WithAdditional([]byte(file.Text), file.Additional))
+		if err != nil {
+			return fmt.Errorf("ingress: %w", err)
+		}
+		sites = ing.JSON
+	default:
+		return nil // the operator wrote the sites, and schild does not know them
+	}
+	return checkNoWebsiteOn(listenersOfModules(loaded), sites)
 }
 
 // checkNoWebsiteOn refuses the Caddy config cfgJSON when it has a website on the address

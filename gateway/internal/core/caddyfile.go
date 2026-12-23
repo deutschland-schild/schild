@@ -152,7 +152,7 @@ func (gw *Gateway) FirstConfigRuns(ctx context.Context) {
 	cfg := gw.Config()
 	if gw.first == nil {
 		gw.log.Info("schild running", "profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
-			"dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics, "version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
+			"dashboard", gw.dashboardListener().Address, "metrics", cfg.Listen.Metrics, "version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
 		return
 	}
 	n := gw.first
@@ -176,7 +176,7 @@ func (gw *Gateway) logIngressRuns(cfg *config.Site, ing *caddymodule.Ingress) {
 		names = append(names, s.Name())
 	}
 	gw.log.Info("schild running as ingress", "profile", cfg.Profile, "caddyfile", cfg.Ingress.Caddyfile,
-		"storage", ing.StorageRoot, "sites", strings.Join(names, "; "), "dashboard", cfg.Listen.Dashboard, "metrics", cfg.Listen.Metrics,
+		"storage", ing.StorageRoot, "sites", strings.Join(names, "; "), "dashboard", gw.dashboardListener().Address, "metrics", cfg.Listen.Metrics,
 		"version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
 }
 

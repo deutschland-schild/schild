@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	dashboardconfig "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 )
 
 // Session is the answer of getSession, setupPassword and login.
@@ -46,12 +48,7 @@ func hashSessionToken(token string) string {
 
 // sessionTTL is dashboard.session_ttl_minutes, 12 h without it.
 func (s *DashboardService) sessionTTL() time.Duration {
-	if s.config != nil {
-		if c := s.config(); c != nil && c.Dashboard.SessionTTLMinutes > 0 {
-			return time.Duration(c.Dashboard.SessionTTLMinutes) * time.Minute
-		}
-	}
-	return 12 * time.Hour
+	return time.Duration(cmp.Or(s.settings.SessionTTLMinutes, dashboardconfig.DefaultSessionTTLMinutes)) * time.Minute
 }
 
 // sessionCookie returns the Set-Cookie header of the session for this

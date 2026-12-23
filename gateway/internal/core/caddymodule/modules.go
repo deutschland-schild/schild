@@ -47,7 +47,7 @@ func LoadModules(settings map[string]json.RawMessage) (map[string]modules.Schild
 		id := "schild." + name
 		m, err := LoadModule(id, own)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", id, err)
+			return nil, fmt.Errorf("apps.schild.modules.%s: %w", name, err)
 		}
 		loaded[id] = m
 	}

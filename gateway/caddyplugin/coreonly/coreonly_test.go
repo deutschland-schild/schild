@@ -30,8 +30,8 @@ const (
 
 // TestCoreHasNoModules: the plugin without package standard registers no
 // module. It does not start with a rule repository on, as each is by default:
-// nothing would inspect the requests. The same holds for the behaviour rules,
-// the rate limits and the dashboard. With all of them off it serves the website without rules.
+// nothing would inspect the requests. The same holds for the behaviour rules
+// and the rate limits. With all of them off it serves the website without rules.
 func TestCoreHasNoModules(t *testing.T) {
 	if n := len(caddyplugin.Modules()); n != 0 {
 		t.Fatalf("%d modules in the core", n)
@@ -52,8 +52,8 @@ func TestCoreHasNoModules(t *testing.T) {
 		}
 		return caddy.Load(cfg, true)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: %q}\n",
-		addr, testport.Free(t), testport.Free(t), backend.URL)
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: %q}\n",
+		addr, testport.Free(t), backend.URL)
 	t.Cleanup(func() { _ = caddy.Stop() })
 	for rules, on := range map[string]string{
 		"": "rules.crs.state, rules.crowdsec.state, rules.local.state",
@@ -81,11 +81,6 @@ func TestCoreHasNoModules(t *testing.T) {
 			t.Fatalf("%q: %v, want an error that names %s and the module", behaviour, err, on)
 		}
 	}
-	// The dashboard is on by default too.
-	if err := load(site + rulesOff + behaviourOff); err == nil || !strings.Contains(err.Error(), "dashboard.enabled") || !strings.Contains(err.Error(), "to false") || !strings.Contains(err.Error(), "schild.dashboard") {
-		t.Fatalf("%v, want an error that names dashboard.enabled, what to set and the module", err)
-	}
-	site += "dashboard: {enabled: false}\n"
 	// A gateway that belongs to a group never runs alone: settings of a module that the
 	// build lacks are refused, by Caddy and by the adapter, which reads them first.
 	group := fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, testport.Free(t), filepath.Join(dir, "secret"))
@@ -133,8 +128,8 @@ func TestRoutesWithoutTheirModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\ndashboard: {enabled: false}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff,
-		testport.Free(t), testport.Free(t), testport.Free(t))
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff,
+		testport.Free(t), testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {
 		t.Fatal(err)

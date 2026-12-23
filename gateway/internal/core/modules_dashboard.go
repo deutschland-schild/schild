@@ -2,26 +2,65 @@ package core
 
 import (
 	"context"
-	"errors"
 	"net/http"
+	"strings"
+
+	"github.com/caddyserver/caddy/v2"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // What the gateway does for the module schild.dashboard.
 
-const dashboardModule = "schild.dashboard"
-
-// CheckDashboardModule refuses settings with the dashboard on, which is the
-// default, in a build without its module.
-func CheckDashboardModule(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
-	if loaded[dashboardModule] != nil || !*cfg.Dashboard.Enabled {
-		return nil
+// dashboardListeners are the listeners of the dashboard in loaded: none in a build
+// without it.
+func dashboardListeners(loaded map[string]modules.SchildServiceFactory) (listeners []dashboard.Listener) {
+	for _, m := range loaded {
+		if m, ok := m.(dashboard.HasListener); ok {
+			listeners = append(listeners, m.Listener())
+		}
 	}
-	return errors.New("dashboard.enabled is true, which is the default, and the module " + dashboardModule + " is not loaded: " + LoadModule + ", or set dashboard.enabled to false")
+	return listeners
+}
+
+// DashboardListenerInFile is where the dashboard listens by the config at path, for a
+// command that runs next to the gateway. Settings the module refuses are an error. A
+// build without the dashboard has none: the address is empty.
+func DashboardListenerInFile(path string) (dashboard.Listener, error) {
+	for id, m := range caddymodule.Modules() {
+		has, ok := m.(dashboard.HasListener)
+		if !ok {
+			continue
+		}
+		if err := config_file.ModuleSettings(path, strings.TrimPrefix(id, "schild."), m); err != nil {
+			return dashboard.Listener{}, err
+		}
+		if m, ok := m.(caddy.Provisioner); ok {
+			if err := m.Provision(caddy.Context{}); err != nil {
+				return dashboard.Listener{}, err
+			}
+		}
+		if m, ok := m.(caddy.Validator); ok {
+			if err := m.Validate(); err != nil {
+				return dashboard.Listener{}, err
+			}
+		}
+		return has.Listener(), nil
+	}
+	return dashboard.Listener{}, nil
+}
+
+// dashboardListener is the one of the config that runs, switched off without the module.
+func (gw *Gateway) dashboardListener() dashboard.Listener {
+	if m, ok, _ := modules.Find[dashboard.HasListener](gw.core()); ok {
+		return m.Listener()
+	}
+	return dashboard.Listener{}
 }
 
 // forDashboard is TEMPORARY, see modules.ForDashboard.

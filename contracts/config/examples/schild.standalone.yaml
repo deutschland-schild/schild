@@ -9,8 +9,6 @@ ingress:
   storage: /data/caddy
   unprotected_sites:
     - static.example.net
-listen:
-  dashboard: "127.0.0.1:8788"
 
 # The rule repositories: OWASP CRS, CrowdSec Hub virtual patches, own rules.
 # Each has one state: off | detect | block. Nothing is sent to CrowdSec.

@@ -55,9 +55,6 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 	if err := core.CheckBehaviourModule(cfg, loaded); err != nil {
 		return err
 	}
-	if err := core.CheckDashboardModule(cfg, loaded); err != nil {
-		return err
-	}
 	return core.CheckModuleListeners(cfg, loaded)
 }
 

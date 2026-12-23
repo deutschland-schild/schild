@@ -8,11 +8,28 @@ import (
 	"net/netip"
 	"os"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
-// What the core and the commands know of listen.dashboard without the dashboard.
+// Listener is where the dashboard listens, for those that check addresses or open it.
+type Listener struct {
+	Enabled           bool // false: nobody listens on Address
+	Address           string
+	CertFile, KeyFile string
+}
+
+// TLS reports whether the listener has a certificate.
+func (l Listener) TLS() bool { return l.CertFile != "" && l.KeyFile != "" }
+
+// HasListener is the dashboard at work, and its factory before anything is built: the
+// core checks the address of a config that may still be refused.
+type HasListener interface {
+	Listener() Listener
+}
+
+// CertFileKey is the setting a refusal of the certificate names.
+const CertFileKey = "dashboard.tls.cert_file"
 
 // AnyInterfaceEnv allows plain HTTP on every interface (ADR-0007).
 const AnyInterfaceEnv = "SCHILD_DASHBOARD_ANY_INTERFACE"
@@ -20,7 +37,7 @@ const AnyInterfaceEnv = "SCHILD_DASHBOARD_ANY_INTERFACE"
 // ExposedMsg says what a plain-HTTP dashboard outside loopback means.
 // Actions there ask for no further password (FEAT-01), so the session and the way
 // to the port are all that stands in front of them.
-const ExposedMsg = "the dashboard is not on loopback: everybody who reaches this port can try to log in, and a logged-in session can use every action without a further password. Set listen.dashboard to 127.0.0.1 and reach it with ssh -L, or restrict the port to a VPN"
+const ExposedMsg = "the dashboard is not on loopback: everybody who reaches this port can try to log in, and a logged-in session can use every action without a further password. Set dashboard.listen to 127.0.0.1 and reach it with ssh -L, or restrict the port to a VPN"
 
 // ExposedTLSMsg is the startup warning when a non-loopback dashboard
 // serves TLS (ADR-0007): transport is encrypted, but anyone reaching the port can
@@ -28,41 +45,45 @@ const ExposedMsg = "the dashboard is not on loopback: everybody who reaches this
 const ExposedTLSMsg = "the dashboard is not on loopback (TLS active): everybody who reaches this port can try to log in, and a logged-in session can use every action without a further password. Restrict the port to a VPN"
 
 // CheckListenAddress refuses plain HTTP on every interface without the switch.
-func CheckListenAddress(addr string, tlsCfg config.DashboardTLS) error {
-	if !tlsCfg.On() && listenaddr.EveryInterface(addr) && os.Getenv(AnyInterfaceEnv) != "1" {
-		return fmt.Errorf("dashboard listener %s: listen.dashboard names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", addr, AnyInterfaceEnv)
+func CheckListenAddress(l Listener) error {
+	if !l.TLS() && listenaddr.EveryInterface(l.Address) && os.Getenv(AnyInterfaceEnv) != "1" {
+		return fmt.Errorf("dashboard listener %s: dashboard.listen names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", l.Address, AnyInterfaceEnv)
 	}
 	return nil
 }
 
 // CheckListener checks, without binding, what the dashboard would refuse when it
 // opens its listener.
-func CheckListener(cfg *config.Site) error {
-	if !*cfg.Dashboard.Enabled {
+func CheckListener(l Listener) error {
+	report := preflight.New("schild")
+	report.ServingCert(CertFileKey, l.CertFile)
+	if err := report.Err(); err != nil {
+		return err
+	}
+	if !l.Enabled {
 		return nil
 	}
-	addr := cfg.Listen.Dashboard
-	if _, _, err := net.SplitHostPort(addr); err != nil {
-		return fmt.Errorf("dashboard listener %q: %w", addr, err)
+	if _, _, err := net.SplitHostPort(l.Address); err != nil {
+		return fmt.Errorf("dashboard listener %q: %w", l.Address, err)
 	}
-	if !cfg.Dashboard.TLS.On() {
-		return CheckListenAddress(addr, cfg.Dashboard.TLS)
+	if !l.TLS() {
+		return CheckListenAddress(l)
 	}
-	if _, err := tls.LoadX509KeyPair(cfg.Dashboard.TLS.CertFile, cfg.Dashboard.TLS.KeyFile); err != nil {
-		return fmt.Errorf("dashboard listener %s: %w", addr, err)
+	if _, err := tls.LoadX509KeyPair(l.CertFile, l.KeyFile); err != nil {
+		return fmt.Errorf("dashboard listener %s: %w", l.Address, err)
 	}
 	return nil
 }
 
 // WarnExposed warns when the dashboard listens beyond loopback. No contract
 // forbids that (a VPN address is a fair choice), so the gateway starts and says so.
-func WarnExposed(log *slog.Logger, cfg *config.Site) {
-	if *cfg.Dashboard.Enabled && !listenaddr.Loopback(cfg.Listen.Dashboard) {
+func WarnExposed(log *slog.Logger, l Listener) {
+	if l.Enabled && !listenaddr.Loopback(l.Address) {
 		msg := ExposedMsg
-		if cfg.Dashboard.TLS.On() {
+		if l.TLS() {
 			msg = ExposedTLSMsg
 		}
-		log.Warn(msg, "listen", cfg.Listen.Dashboard)
+		log.Warn(msg, "listen", l.Address)
 	}
 }
 

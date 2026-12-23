@@ -54,13 +54,19 @@ func (a *App) check(path string) error {
 	if err != nil {
 		return err
 	}
-	if err := core.ValidateCaddySite(inst.site); err != nil {
+	if err := core.ValidateCaddySite(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	if err := checkModules(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	inst.dataDir = config_file.DataDir(inst.site, "")
+	// Without Site the operator wrote the sites, and schild does not know them.
+	if len(a.Site) > 0 {
+		if err := core.CheckSiteListeners(inst.site, inst.dataDir, a.Caddyfile, a.modules.Factories); err != nil {
+			return fmt.Errorf("schild: %s: %w", path, err)
+		}
+	}
 	if g := running(inst.dataDir); g == nil && a.Caddyfile != nil && a.Caddyfile.Replaces != "" {
 		err = errors.New("the gateway this Caddyfile was meant for does not run any more")
 	} else if g == nil {
