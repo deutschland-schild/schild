@@ -75,7 +75,7 @@ export function crsSettingsText(level: number, threshold: number): string {
   return `Stufe ${level}, sperrt ab ${threshold} Punkten`
 }
 
-/** The dashboard set a value that differs from schild.yaml. */
+/** The dashboard set a value that differs from the configuration. */
 export function crsSettingsChanged(c: NonNullable<RuleRepository['crs']>): { level: boolean, threshold: boolean } {
   return { level: c.paranoia_level !== c.config_paranoia_level, threshold: c.inbound_anomaly_threshold !== c.config_inbound_anomaly_threshold }
 }
@@ -115,7 +115,7 @@ export const REPOSITORY_EFFECT: Record<RuleEffect, { label: string, tone: Status
   off: { label: 'Aus', tone: 'neutral' },
 }
 
-/** Who set the switch, when it is not schild.yaml or the default. */
+/** Who set the switch, when it is not the configuration or the default. */
 export function ownerText(r: Pick<RuleRepository, 'state_source' | 'state_set_at' | 'state_set_by'>): string | null {
   const when = r.state_set_at ? `, ${formatRelative(r.state_set_at)}` : ''
   if (r.state_source === 'agent') return `Über Agent „${r.state_set_by?.label ?? 'ohne Namen'}“ gesetzt${when}.`
@@ -152,7 +152,7 @@ export const RULE_STATUS: Record<RuleStatus, { label: string, tone: StatusTone, 
 export const RULE_STATUS_ORDER: RuleStatus[] = ['settling', 'active', 'disabled']
 
 export const DISABLED_BY: Record<NonNullable<Rule['disabled_by']>, string> = {
-  config: 'in schild.yaml',
+  config: 'in der Konfiguration',
   dashboard: 'im Dashboard',
   agent: 'über einen Agenten',
 }
@@ -292,7 +292,7 @@ export function ruleFileName(r: Pick<Rule, 'id' | 'repository'>): string {
 
 /** A decision on a rule in one line: "Ausgeschaltet im Dashboard, vor 2 Stunden". */
 export function decisionText(d: RuleDecision): string {
-  const by = d.by === 'agent' ? `über Agent „${d.token?.label ?? 'ohne Namen'}“` : d.by === 'config' ? 'in schild.yaml' : 'im Dashboard'
+  const by = d.by === 'agent' ? `über Agent „${d.token?.label ?? 'ohne Namen'}“` : d.by === 'config' ? DISABLED_BY.config : 'im Dashboard'
   const when = d.at ? `, ${formatRelative(d.at)}` : ''
   return `Ausgeschaltet ${by}${when}`
 }

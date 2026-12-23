@@ -179,7 +179,7 @@ async function changePassword() {
 
 <template>
   <div>
-    <PageHeader title="Einstellungen" description="Was Schild auf diesem Server tut und wie es eingestellt ist. Alles hier steht auch in schild.yaml und wird mit denselben Regeln geprüft." />
+    <PageHeader title="Einstellungen" description="Was Schild auf diesem Server tut und wie es eingestellt ist. Alles hier steht auch in der Konfiguration und wird mit denselben Regeln geprüft." />
 
     <div class="space-y-6">
       <p v-if="o?.profile === 'test'" class="rounded-xl border border-status-warning/40 bg-status-warning-subtle p-3 text-sm" role="note">

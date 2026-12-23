@@ -166,7 +166,7 @@ export function explainLocation(location: string | undefined): string {
 
 /**
  * Score 0..100 of a request (events.schema.json): the CRS points scaled so that 40 is exactly the blocking
- * threshold (schild.yaml waf.crs.inbound_anomaly_threshold); a blocking own rule lifts it to
+ * threshold (waf.crs.inbound_anomaly_threshold); a blocking own rule lifts it to
  * at least 40. CrowdSec Hub rules add nothing. So "40" means "enough for a block", not "40 % dangerous".
  */
 export const SCORE_THRESHOLD = 40

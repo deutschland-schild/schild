@@ -453,7 +453,7 @@ Mehr dazu steht in der [Anleitung des Plugins](../../gateway/caddyplugin/README.
 
 ### Ein- und ausschalten
 
-Im Dashboard unter „Einstellungen“ steht die Karte „Agent-API“ mit dem Schalter, der Adresse und den Tokens. Der Schalter wirkt sofort, ohne Neustart, und gilt, bis du ihn mit „Wert aus schild.yaml einsetzen“ zurückgibst.
+Im Dashboard unter „Einstellungen“ steht die Karte „Agent-API“ mit dem Schalter, der Adresse und den Tokens. Der Schalter wirkt sofort, ohne Neustart, und gilt, bis du ihn mit „Wert aus der Konfiguration einsetzen“ zurückgibst.
 
 Willst du sie fest aus haben, trägst du das [beim Modul `agentapi`](#einstellungen-der-module) ein und lädst die Datei neu. Dann lässt sie sich auch im Dashboard nicht einschalten, nur wieder in der Datei:
 

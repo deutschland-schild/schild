@@ -480,7 +480,7 @@ export function hostHandlers(t: HostHandlerTools): HttpHandler[] {
       const h = state()
       const a = h.agents.find(x => x.id === params.id)
       if (!a) return problem(404, 'not_found', 'Agent nicht gefunden')
-      if (a.source === 'config') return problem(409, 'config_agent', 'Agent steht in schild.yaml')
+      if (a.source === 'config') return problem(409, 'config_agent', 'Agent steht in der Konfiguration')
       if (a.status === 'revoked') return problem(409, 'conflict', 'Schon zurückgezogen')
       a.status = 'revoked'
       a.revoked_at = iso(t.now())

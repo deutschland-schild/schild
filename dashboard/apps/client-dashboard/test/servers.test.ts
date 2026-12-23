@@ -306,10 +306,10 @@ describe('Server section', () => {
     expect(mock.state.hosts.agents.find(a => a.id === 'app-1')!.status).toBe('enrolled')
     await click(byTestId('confirm-submit'))
     await waitFor(() => mock.state.hosts.agents.find(a => a.id === 'app-1')!.status === 'revoked')
-    // Agents from schild.yaml cannot be revoked here.
+    // Agents from the configuration cannot be revoked here.
     const cfg = all('[data-testid="agent-row"]').find(r => r.getAttribute('data-agent') === 'app-2')!
     expect(cfg.querySelector('[data-testid="agent-revoke"]')).toBeNull()
-    expect(cfg.textContent).toContain('Steht in schild.yaml')
+    expect(cfg.textContent).toContain('Steht in der Konfiguration')
     wrapper.unmount()
   })
 

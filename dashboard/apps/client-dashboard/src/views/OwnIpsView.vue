@@ -172,7 +172,7 @@ const columns: ColumnDef<AllowlistEntry, unknown>[] = [
         ', ',
         h(RelativeTime, { value: row.original.created_at }),
       ]),
-      // An entry of schild.yaml is changed in that file: the log has config.apply for it, no entry of its own.
+      // An entry of the configuration is changed there, so the log has no entry of its own for it.
       row.original.source === 'config' ? null : h(LastChange, { entry: lastChange(row.original.id), filters: { subject: 'allowlist_entry', subject_id: row.original.id } }),
     ]),
   },
@@ -183,7 +183,7 @@ const columns: ColumnDef<AllowlistEntry, unknown>[] = [
     enableHiding: false,
     meta: { class: 'w-12 text-right' },
     cell: ({ row }) => row.original.source === 'config'
-      ? h('span', { class: 'text-xs text-muted-foreground', title: 'Steht in der Konfiguration. Dort ändern.' }, 'Config')
+      ? h('span', { class: 'text-xs text-muted-foreground', title: 'Steht in der Konfiguration (entries beim Modul allowlist). Dort ändern.' }, 'Config')
       : h(Button, { 'variant': 'ghost', 'size': 'icon-sm', 'aria-label': `${target(row.original)} entfernen`, 'data-testid': 'allow-delete', 'onClick': () => remove(row.original) }, () => h(Trash2, { 'aria-hidden': 'true' })),
   },
 ]

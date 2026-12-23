@@ -18,7 +18,7 @@ export const AGENT_API_COPY = {
   switchOffLabel: 'Agent-API ausschalten',
   offText: 'Die Agent-API ist aus. Schild nimmt keine Aufrufe von Agenten an, auch nicht mit Token.',
   notOpenText: 'Die Agent-API ist eingeschaltet, aber ihr Listener ist nicht offen. Der Port ist belegt, oder die Adresse ist außerhalb eines Containers nicht erlaubt.',
-  lockedText: 'Die Agent-API ist in schild.yaml ausgeschaltet (agent_api.enabled: false). Einschalten kannst du sie nur dort, danach startest du Schild neu.',
+  lockedText: 'Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agentapi). Einschalten kannst du sie nur dort, danach lädst du Schild neu.',
   withoutToken: 'Ohne Token lehnt Schild jeden Aufruf ab.',
   confirmTitle: 'Agent-API ausschalten?',
   confirmText: 'Der Firewall-Container holt seine Sperren über die Agent-API. Ist sie aus, kommen keine neuen Sperren mehr in der Firewall an. Die laufenden enden von selbst.',
@@ -33,12 +33,12 @@ export const AGENT_API_COPY = {
   tokensFailed: 'Die Tokens lassen sich gerade nicht laden.',
   neverUsed: 'noch nie benutzt',
   tokenAudit: 'was es geändert hat',
-  reset: 'Wert aus schild.yaml einsetzen',
+  reset: 'Wert aus der Konfiguration einsetzen',
   docs: 'Einrichtung in der Doku',
   docsNewTab: '(öffnet in neuem Tab)',
   savedOn: 'Agent-API eingeschaltet',
   savedOff: 'Agent-API ausgeschaltet',
-  savedReset: 'Agent-API: wieder wie in schild.yaml',
+  savedReset: 'Agent-API: wieder wie in der Konfiguration',
   failed: 'Umschalten hat nicht geklappt',
   loadFailed: 'Die Agent-API lässt sich gerade nicht laden',
 } as const
@@ -78,9 +78,9 @@ export function needsConfirm(s: Pick<AgentAPISwitch, 'enabled' | 'config_enabled
   return s.enabled && next === false && s.firewall_tokens > 0
 }
 
-/** "in schild.yaml steht an" for the line below a value set in the dashboard. */
+/** What the configuration says, for the line below a value set in the dashboard. */
 export function configText(configEnabled: boolean): string {
-  return `In schild.yaml steht ${configEnabled ? 'an' : 'aus'}.`
+  return `In der Konfiguration steht „${configEnabled ? AGENT_API_COPY.on : AGENT_API_COPY.off}“.`
 }
 
 export type TokenState = 'valid' | 'expired' | 'revoked'
