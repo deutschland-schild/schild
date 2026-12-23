@@ -72,7 +72,7 @@ exceptions:
 generated_by: { skill: schild-rules, commit: <git short sha> }
 ```
 
-Anything else (`mode`, `baseline_rules`, `ratings`, `remote_rules`, `geo`, `bots`, `host_check`, `under_attack`) is the operator's decision: mention suggestions in the summary, don't change them.
+Anything else (`baseline_rules`, `ratings`, `remote_rules`, `geo`, `bots`, `servercheck`, `under_attack`) is the operator's decision: mention suggestions in the summary, don't change them.
 
 ### 4. Prove it
 
