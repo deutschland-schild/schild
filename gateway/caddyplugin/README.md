@@ -104,6 +104,12 @@ of `schild.yaml` is part of the config, in the app `schild`.
 
 ## Host commands
 
+Each module brings its commands, so your Caddy has them as well: `caddy lock`,
+`caddy allow`, `caddy token` and so on (`caddy help` lists them). They read the
+schild.yaml of `--config`, else `$SCHILD_CONFIG`, else `/etc/schild/schild.yaml`.
+`init`, `preflight`, `ingress`, `status`, `health`, `front`, `logcheck` and
+`audit` are in the binary `schild` only.
+
 The host commands of `schild` (`schild lock`, `schild rules`, `schild
 dashboard …`) reach the gateway through Caddy's admin API, at
 `/schild/control`. Caddy serves that API without a password. On a network port
