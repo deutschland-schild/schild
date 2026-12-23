@@ -50,6 +50,19 @@ var commandsOnly = []string{
 	"setup_wizard",
 }
 
+// implStillHasComment are the features with a second package comment, in impl.
+//
+// TEMPORARY: the one doc.go at the top of a feature says everything. The test fails for a
+// feature that has only that one and is still listed, so the list only shrinks.
+var implStillHasComment = []string{
+	"accesslock", "agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "dynamic_routes",
+	"export", "geo", "humancheck", "integrationapi", "monitoring", "servercheck", "setup_wizard", "waf",
+}
+
+// forFolders are what a feature can add something to: the APIs, and the storage of the
+// core.
+var forFolders = []string{"for_agent_api", "for_dashboard_api", "for_integration_api", "for_storage"}
+
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
 // the list still lacks.
 func TestFeatureShape(t *testing.T) {
@@ -456,13 +469,12 @@ func (s *gatewaySource) featureProblems(name string) []string {
 	folder := "internal/feature/" + name
 	var problems []string
 	for _, part := range []string{folder, folder + "/impl", folder + "/caddymodule"} {
-		files := s.code(part, false)
-		if len(files) == 0 {
+		if len(s.code(part, false)) == 0 {
 			problems = append(problems, "there is no package "+part)
-		} else if !slices.ContainsFunc(files, func(f *sourceFile) bool { return f.syntax.Doc != nil }) {
-			problems = append(problems, "no package comment in "+part)
 		}
 	}
+	problems = append(problems, s.packageCommentProblems(name, folder)...)
+	problems = append(problems, s.forFolderProblems(folder)...)
 	if slices.Contains(commandsOnly, name) {
 		if !s.registersCommand(folder + "/caddymodule") {
 			problems = append(problems, "caddymodule registers no command")
@@ -487,6 +499,56 @@ func (s *gatewaySource) featureProblems(name string) []string {
 	for _, listed := range exportsMoreThanNeeded {
 		if strings.HasPrefix(listed, folder+"/") && tolerated[listed] == 0 {
 			problems = append(problems, listed+" exports nothing needlessly: take it off the list exportsMoreThanNeeded")
+		}
+	}
+	return problems
+}
+
+// packageCommentProblems: a feature has one package comment, in the doc.go at its top. That
+// of caddymodule only says under which name the module is registered.
+func (s *gatewaySource) packageCommentProblems(name, folder string) []string {
+	var problems []string
+	commented := func(part string) (files []string) {
+		for _, file := range s.code(part, false) {
+			if file.syntax.Doc != nil {
+				files = append(files, file.path)
+			}
+		}
+		return files
+	}
+	if files := commented(folder); !slices.Equal(files, []string{folder + "/doc.go"}) {
+		problems = append(problems, fmt.Sprintf("the package comment lies in %q, it has to be doc.go alone", files))
+	}
+	if len(commented(folder+"/caddymodule")) == 0 {
+		problems = append(problems, "no package comment in "+folder+"/caddymodule")
+	}
+	inImpl, listed := len(commented(folder+"/impl")) > 0, slices.Contains(implStillHasComment, name)
+	if inImpl && !listed {
+		problems = append(problems, "impl has a package comment, it belongs into the doc.go of the feature")
+	}
+	if !inImpl && listed {
+		problems = append(problems, "impl has no package comment any more: take it off the list implStillHasComment")
+	}
+	return problems
+}
+
+// forFolderProblems: what lies in for_<name> translates between the feature and another
+// one. It knows the interface of the feature, and no impl.
+func (s *gatewaySource) forFolderProblems(folder string) []string {
+	var problems []string
+	for _, file := range s.code(folder, true) {
+		part, _, _ := strings.Cut(strings.TrimPrefix(file.folder, folder+"/"), "/")
+		if !strings.HasPrefix(part, "for_") {
+			continue
+		}
+		if !slices.Contains(forFolders, part) {
+			problems = append(problems, fmt.Sprintf("%s: %s is none of %q", file.path, part, forFolders))
+		}
+		for _, spec := range file.syntax.Imports {
+			target, ours := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix+"internal/feature/")
+			if ours && slices.Contains(strings.Split(target, "/"), "impl") {
+				problems = append(problems, fmt.Sprintf("%s: %s must not import an impl, only the interface of its feature", file.position(spec), part))
+			}
 		}
 	}
 	return problems
