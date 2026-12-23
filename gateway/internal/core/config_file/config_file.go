@@ -3,10 +3,12 @@
 package config_file
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	contractroot "github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
@@ -25,9 +27,66 @@ func Path(flagValue string, getenv func(string) string) string {
 }
 
 // Load loads schild.yaml and returns the parsed config and its JSON map. Without a path
-// it is $SCHILD_CONFIG, else /etc/schild/schild.yaml.
+// it is $SCHILD_CONFIG, else /etc/schild/schild.yaml. A .json file is a config of Caddy,
+// which has the content of schild.yaml in apps.schild.site.
 func Load(path string) (*config.Site, map[string]any, error) {
-	return Parse(path, nil)
+	path = Path(path, os.Getenv)
+	if !isCaddyJSON(path) {
+		return Parse(path, nil)
+	}
+	app, err := schildApp(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(app.Site) == 0 {
+		return nil, nil, fmt.Errorf("%s: apps.schild.site is missing", path)
+	}
+	return Parse(path, app.Site)
+}
+
+// ModuleSettings fills settings from the JSON of the module name in the config of Caddy at
+// path (apps.schild.modules.<name>), for a command that runs next to the gateway. A
+// schild.yaml has no settings of modules: settings stays as it is. The caller sets the
+// defaults and checks the result, as the module does.
+func ModuleSettings(path, name string, settings any) error {
+	path = Path(path, os.Getenv)
+	if !isCaddyJSON(path) {
+		return nil
+	}
+	app, err := schildApp(path)
+	if err != nil || len(app.Modules[name]) == 0 {
+		return err
+	}
+	d := json.NewDecoder(bytes.NewReader(app.Modules[name]))
+	d.DisallowUnknownFields()
+	if err := d.Decode(settings); err != nil {
+		return fmt.Errorf("%s: apps.schild.modules.%s: %w", path, name, err)
+	}
+	return nil
+}
+
+func isCaddyJSON(path string) bool { return strings.EqualFold(filepath.Ext(path), ".json") }
+
+// schildAppJSON is what the commands read of the app schild.
+type schildAppJSON struct {
+	Site    json.RawMessage            `json:"site"`
+	Modules map[string]json.RawMessage `json:"modules"`
+}
+
+func schildApp(path string) (schildAppJSON, error) {
+	var file struct {
+		Apps struct {
+			Schild schildAppJSON `json:"schild"`
+		} `json:"apps"`
+	}
+	b, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(b, &file)
+	}
+	if err != nil {
+		return schildAppJSON{}, fmt.Errorf("%s: %w", path, err)
+	}
+	return file.Apps.Schild, nil
 }
 
 // Parse is Load with b in place of the file's text when b is

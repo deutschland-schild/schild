@@ -12,6 +12,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
@@ -323,7 +324,12 @@ func TestTmpdirStack(t *testing.T) {
 
 // modulesForTest are the modules of a gateway without Caddy. They end with the test.
 func modulesForTest(t *testing.T) core.LoadedModules {
-	return core.LoadedModules{Factories: Modules(), AtConfigEnd: func(f func() error) {
+	factories := Modules()
+	settings, err := module_settings.Fill(factories, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return core.LoadedModules{Factories: factories, Settings: settings, AtConfigEnd: func(f func() error) {
 		t.Cleanup(func() {
 			if err := f(); err != nil {
 				t.Error(err)
