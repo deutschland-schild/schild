@@ -66,6 +66,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
@@ -289,7 +290,7 @@ func New(t testing.TB, o Options) *Harness {
 }
 
 type runningDashboard interface {
-	modules.Pages
+	dashboard.Pages
 	Handler() http.Handler
 }
 

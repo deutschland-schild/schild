@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -133,7 +134,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if _, _, err = modules.Find[agentapi.HasSwitch](core); err != nil {
 		return nil, err
 	}
-	if _, _, err = modules.Find[modules.Pages](core); err != nil {
+	if _, _, err = modules.Find[dashboard.Pages](core); err != nil {
 		return nil, err
 	}
 	set.takeEvents = modules.All[modules.EventLogObserver](core)

@@ -31,7 +31,7 @@ import (
 //   - Stop ends that. Calls on their way get their answer
 //
 // With dashboard.enabled false it does not listen, and still answers what the agent API
-// and the integration API ask of it (modules.Pages).
+// and the integration API ask of it (dashboard.Pages).
 type DashboardService struct {
 	// dependencies
 	core modules.SchildCore
@@ -198,6 +198,6 @@ func (*DashboardState) Destruct() error { return nil }
 
 var (
 	_ modules.SchildService = (*DashboardService)(nil)
-	_ modules.Pages         = (*DashboardService)(nil)
+	_ dashboard.Pages       = (*DashboardService)(nil)
 	_ modules.AnswersCalls  = (*DashboardService)(nil)
 )
