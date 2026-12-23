@@ -143,7 +143,7 @@ func (s *IntegrationAPIService) sessionAllowed(w http.ResponseWriter, r *http.Re
 
 // withinSessionRate bounds the sessions one portal key opens in a minute.
 func (s *IntegrationAPIService) withinSessionRate(w http.ResponseWriter, caller *portalCaller) bool {
-	release, retry := s.callLimits.admit("open:"+caller.key.ID, s.cfg().SessionsPerMinute, 1<<30, s.now())
+	release, retry := s.callLimits.admit("open:"+caller.key.ID, s.settings.SessionsPerMinute, 1<<30, s.now())
 	if release == nil {
 		w.Header().Set("Retry-After", strconv.Itoa(retry))
 		writeProblem(w, http.StatusTooManyRequests, "rate_limited", "This portal key opened too many sessions in a minute.")

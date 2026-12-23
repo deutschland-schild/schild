@@ -163,6 +163,7 @@ var askedOfAnyModule = map[string]string{
 	"Guard":                "any module may answer a request itself, today only accesslock does",
 	"HasCaddyfile":         "any module may add websites, today only dynamic_routes does",
 	"HasGroupJobs":         "any module may have work for its group, today only humancheck does",
+	"HasOwnListener":       "agentapi and integrationapi",
 	"HasPreflightLines":    "any module may check its host, today only geo does",
 	"HasWebsiteSettings":   "crawlers and humancheck",
 	"LocksWebsites":        "any module may keep visitors out of a website, today only accesslock does",

@@ -24,19 +24,13 @@ import (
 func TestReloadMakesModulesAnew(t *testing.T) {
 	addr, moved := apptest.FreeAddr(t), apptest.FreeAddr(t)
 	section := func(addr string, writes int) string {
-		return fmt.Sprintf("integration_api: {enabled: true, listen: %q, writes_per_hour: %d}\n", addr, writes)
+		return fmt.Sprintf(`{"enabled": true, "listen": %q, "writes_per_hour": %d}`, addr, writes)
 	}
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites, Extra: section(addr, 1)})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites, ModuleSettings: map[string]string{"integrationapi": section(addr, 1)}})
 	path := filepath.Join(h.Dir, "schild.yaml")
-	reload := func(old, next string) {
+	reload := func(settings string) {
 		t.Helper()
-		b, err := os.ReadFile(path)
-		if err != nil || !strings.Contains(string(b), old) {
-			t.Fatalf("%v: the file has no %q", err, old)
-		}
-		if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, next, 1)), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		h.ModuleSettings["integrationapi"] = settings
 		if _, err := h.Reload(); err != nil {
 			t.Fatal(err)
 		}
@@ -50,7 +44,14 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 	p.ok("setMaintenance", 200, "PUT", "/maintenance", session, map[string]any{"enabled": true, "reason": "moving"})
 
 	before := locks(t, h.Gateway)
-	reload("agent_api:", "waiting_page: {enabled: false}\nagent_api:")
+	text, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(text, "waiting_page: {enabled: false}\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reload(section(addr, 1))
 	after := locks(t, h.Gateway)
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
@@ -71,14 +72,14 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 	}
 
 	// Its settings come with a reload, the port too.
-	reload(section(addr, 1), section(moved, 5))
+	reload(section(moved, 5))
 	p.base = "http://" + moved + contract.Prefix
 	p.ok("removeMaintenance", 204, "DELETE", "/access", session, nil)
 	if resp, err := http.Get("http://" + addr + contract.Prefix + "/openapi.json"); err == nil {
 		_ = resp.Body.Close()
 		t.Errorf("the old address still answers: %d", resp.StatusCode)
 	}
-	reload(section(moved, 5), "integration_api: {enabled: false}\n")
+	reload(`{"enabled": false}`)
 	if resp, err := http.Get(p.base + "/openapi.json"); err == nil {
 		_ = resp.Body.Close()
 		t.Errorf("the API answers after it was switched off: %d", resp.StatusCode)
@@ -98,7 +99,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 func TestReloadLetsCallsEnd(t *testing.T) {
 	addr := apptest.FreeAddr(t)
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites,
-		Extra: fmt.Sprintf("integration_api: {enabled: true, listen: %q}\n", addr)})
+		ModuleSettings: integrationAPIOn(addr)})
 	key, _ := addPortalKey(t, h, "portal-a", []string{"a.example"}, contract.CapTrafficRead)
 	// The body comes in two parts, the reload in between.
 	body, send := io.Pipe()

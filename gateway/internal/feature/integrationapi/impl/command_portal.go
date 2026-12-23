@@ -29,7 +29,7 @@ var PortalCommand = command_line.Command{
 	Short: "Manages the portal keys of the integration API",
 	Long: `  schild portal add (--website ID ... | --all-websites) --allow CAPABILITY ... --label TEXT [--expires 365d]
                   | list | revoke ID | website ID --website ID (--allow CAPABILITY ... | --default) | prune
-      portal keys of the integration API (integration_api in schild.yaml):
+      portal keys of the integration API (module integrationapi):
       the backend of a hoster's portal opens sessions for single websites;
       shown once, stored hashed`,
 	Run: runPortalCommand,

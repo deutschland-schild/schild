@@ -11,6 +11,8 @@ import (
 	"syscall"
 
 	"github.com/caddyserver/caddy/v2"
+	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
+
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -89,10 +91,32 @@ func (a *App) read(path string) (*instance, error) {
 // yet: another app of the config may still fail to start, and Caddy then
 // keeps the old config (loaded).
 func (a *App) Start() error {
-	if a.inst == nil || a.st != nil {
-		return nil // no site behind schild, or a reload
+	if a.inst == nil {
+		return nil // no site behind schild
+	}
+	if err := a.checkWebsites(); err != nil {
+		if a.st == nil {
+			close(a.gateway.Started) // as hold does after an error
+		}
+		return fmt.Errorf("schild: %s: %w", a.inst.path, err)
+	}
+	if a.st != nil {
+		return nil // a reload
 	}
 	return a.hold()
+}
+
+// checkWebsites refuses a config with a website on the listener of a module. Provision
+// is too early: the websites are provisioned after it, and need this app for that.
+func (a *App) checkWebsites() error {
+	app, err := a.ctx.AppIfConfigured("http")
+	if errors.Is(err, caddy.ErrNotConfigured) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return core.CheckWebsitesOfCaddy(app.(*caddyhttp.App), a.modules.Factories)
 }
 
 // hold takes the gateway of the data directory from the pool, which starts it

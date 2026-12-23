@@ -84,6 +84,7 @@ export const packageNotes: Record<string, string> = {
   'feature/humancheck/impl': 'Handles local browser verification for each website.',
   'feature/integrationapi': 'Contract for modules that add to the integration API.',
   'feature/integrationapi/caddymodule': 'Registers the integration API as a Caddy module.',
+  'feature/integrationapi/config': 'Holds the settings of the integration API with their defaults and checks.',
   'feature/integrationapi/impl': 'Handles website-scoped sessions for hosting portals.',
   'feature/integrationapi/portal_api_keys': 'Manages credentials used by portal integrations.',
   'feature/monitoring': 'Defines what others can ask the monitoring.',

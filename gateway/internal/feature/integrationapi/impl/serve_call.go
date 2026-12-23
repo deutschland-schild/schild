@@ -95,9 +95,9 @@ func (s *IntegrationAPIService) hostOK(host, addr string) bool {
 	if p == "" {
 		// Only a name of allowed_hosts may come without the port, behind
 		// nothing: the listener's own address always carries it.
-		return slices.Contains(s.cfg().AllowedHosts, h) && (port == "443" || port == "80")
+		return slices.Contains(s.settings.AllowedHosts, h) && (port == "443" || port == "80")
 	}
-	if slices.Contains(s.cfg().AllowedHosts, h) {
+	if slices.Contains(s.settings.AllowedHosts, h) {
 		return true
 	}
 	ip := net.ParseIP(h)
@@ -127,7 +127,7 @@ func (s *IntegrationAPIService) enterLimit(w http.ResponseWriter, r *http.Reques
 	if caller.session != nil {
 		limitKey = caller.session.ID
 	}
-	leave, retry := s.callLimits.admit(limitKey, s.cfg().RequestsPerMinute, s.cfg().MaxConcurrent, s.now())
+	leave, retry := s.callLimits.admit(limitKey, s.settings.RequestsPerMinute, s.settings.MaxConcurrent, s.now())
 	if leave != nil {
 		return leave, true
 	}

@@ -34,7 +34,6 @@ var liveKeys = []string{
 	"dashboard",
 	"geo",
 	"host_check",
-	"integration_api",
 	"listen.dashboard",
 	"listen.proxy",
 	"mode",

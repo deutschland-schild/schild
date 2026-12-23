@@ -49,6 +49,7 @@ type App struct {
 	modules core.LoadedModules
 	// atConfigEnd gives back what the modules took for this config. Cleanup runs it.
 	atConfigEnd []func() error
+	ctx         caddy.Context
 	log         *slog.Logger
 	inst        *instance // nil until it is checked
 	st          *state    // the running gateway, given back in Cleanup
@@ -68,7 +69,7 @@ func (*App) CaddyModule() caddy.ModuleInfo {
 // runs it, with or without a site behind schild. Otherwise the directives
 // name it (Acquire).
 func (a *App) Provision(ctx caddy.Context) error {
-	a.log = ctx.Slogger()
+	a.ctx, a.log = ctx, ctx.Slogger()
 	a.gateway.Started = make(chan struct{})
 	if err := a.loadModules(ctx); err != nil {
 		return err

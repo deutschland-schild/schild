@@ -11,9 +11,9 @@ info:
 
     ## Access
 
-    The API has its own listener (schild.yaml `integration_api.listen`, default 127.0.0.1:8790), off until
-    `integration_api.enabled: true`. It listens on loopback or on a private address; on a private address
-    it needs `integration_api.tls`. It is never reachable through the public web ports.
+    The API has its own listener (setting `listen` of the module `integrationapi`, default 127.0.0.1:8790),
+    off until `enabled` is true there. It listens on loopback or on a private address; on a private address
+    it needs `tls`. It is never reachable through the public web ports.
 
     The operator creates a portal key on the gateway host. It is shown once:
     `schild portal add --website shop.example --allow traffic:read --allow events:read --label portal`.

@@ -15,7 +15,7 @@ Enables hosters and agencies to embed per-website traffic reports, blocked event
 
 ## 2. Behavior & Rules
 
-- **Listener & transport:** Disabled by default (`integration_api.enabled: false`). Default bind `127.0.0.1:8790`; private IP binds require TLS and `allowed_hosts`. Refuses any request carrying a browser `Origin` header or unmatched `Host` (`403 forbidden`).
+- **Listener & transport:** Disabled by default (`enabled: false`). Default bind `127.0.0.1:8790`; private IP binds require TLS and `allowed_hosts`. Refuses any request carrying a browser `Origin` header or unmatched `Host` (`403 forbidden`).
 - **Two-tier auth (`spk1_` → `sst1_`):**
   - **Portal keys (`spk1_`):** Created on the host (`schild portal add`, max 64 keys/gateway, SHA-256 stored, cluster-replicated) naming allowed websites (or `--all-websites`) and capabilities.
   - **Short sessions (`sst1_`):** Minted by the portal backend (`POST /integration/v0/sessions`) for **exactly one website**, carrying an opaque portal `actor` ID, explicit capability subset, and TTL (`60..3600 s`, default `900 s`). Valid across every node of a cluster; immediately invalidated on `DELETE /session`, key revocation, or capability removal.
@@ -29,7 +29,7 @@ Enables hosters and agencies to embed per-website traffic reports, blocked event
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `integration_api.{enabled,listen,allowed_hosts,tls,requests_per_minute,max_concurrent,max_concurrent_total,sessions_per_minute,writes_per_hour,gateway_writes_per_hour}`.
+- **Config (Caddy's JSON, `apps.schild.modules.integrationapi`, not `schild.yaml`):** `enabled`, `listen`, `allowed_hosts`, `tls`, `requests_per_minute`, `max_concurrent`, `max_concurrent_total`, `sessions_per_minute`, `writes_per_hour`, `gateway_writes_per_hour`. A config whose `listen` is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
 - **CLI:** `schild portal add|list|revoke|website|prune|data-from`.
 - **API & Contract:** [`contracts/api/integration.openapi.yaml`](../../contracts/api/integration.openapi.yaml) (`GET /integration/v0/openapi.json`, `contract/integration/`).
 
