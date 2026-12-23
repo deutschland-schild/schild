@@ -1,14 +1,14 @@
-package impl
+package for_dashboard_api
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
-// API types of the client dashboard API v0.3 (contracts/api/
-// client-dashboard.openapi.yaml, schemas HostSummary ... Enrolment). The
-// dashboard package serves them unchanged.
+// The types of the client dashboard API v0.3 (contracts/api/client-dashboard.openapi.yaml,
+// schemas HostSummary to Enrolment), each with the function that fills it.
 
 // HostSummary is one host in the list.
 type HostSummary struct {
@@ -126,4 +126,65 @@ type Enrolment struct {
 	GatewayName string  `json:"gateway_name"`
 	GatewayPin  string  `json:"gateway_pin"`
 	Command     string  `json:"command"`
+}
+
+func hostSummaryOf(h servercheck.Host) HostSummary {
+	interval := int(h.Interval / time.Minute)
+	view := HostSummary{ID: h.ID, Hostname: h.Hostname, Role: h.Role, Status: h.Status, Silent: h.Silent,
+		LastReportAt: formatTimeOrNil(h.LastReportAt), ReceivedAt: formatTimeOrNil(h.ReceivedAt), IntervalMinutes: &interval,
+		Counts: h.Counts, Accepted: h.Accepted, Unreadable: h.Unreadable}
+	if h.Role == "agent" {
+		view.AgentID = &h.ID
+	}
+	if h.System != nil {
+		view.OS, view.DurationMS = &HostOS{Name: h.System.Name, EOL: h.System.EOL}, &h.System.DurationMS
+	}
+	return view
+}
+
+func hostDetailOf(d *servercheck.HostDetail) HostDetail {
+	view := HostDetail{Host: hostSummaryOf(d.Host), Report: d.Report, History: []HostReportRef{}, Accepted: []AcceptedFinding{}}
+	for _, r := range d.History {
+		view.History = append(view.History, HostReportRef{ReportID: r.ReportID, StartedAt: formatTime(r.StartedAt), ReceivedAt: formatTime(r.ReceivedAt), Counts: r.Counts})
+	}
+	if r := d.LastRejected; r != nil {
+		view.LastRejected = &Rejected{At: formatTime(r.At), Code: r.Code, Detail: r.Detail}
+	}
+	for _, f := range d.Accepted {
+		view.Accepted = append(view.Accepted, AcceptedFinding{ID: f.ID, Subject: textOrNil(f.Subject), Severity: f.Severity, Note: textOrNil(f.Note),
+			AcceptedAt: formatTime(f.AcceptedAt), Active: f.Active})
+	}
+	for _, a := range d.Annotations {
+		view.Annotations = append(view.Annotations, FindingAnnotation{ID: a.ID, Subject: a.Subject, Title: textOrNil(a.Title),
+			Explanation: textOrNil(a.Explanation), FixVerified: a.FixVerified})
+	}
+	return view
+}
+
+func agentOf(a servercheck.Agent) Agent {
+	return Agent{ID: a.ID, Hostname: a.Hostname, Label: textOrNil(a.Label), KeyID: a.KeyID, Fingerprint: a.Fingerprint, Status: a.Status, Source: a.Source,
+		CreatedAt: formatTime(a.CreatedAt), ConfirmedAt: formatTimeOrNil(a.ConfirmedAt), RevokedAt: formatTimeOrNil(a.RevokedAt),
+		LastReportAt: formatTimeOrNil(a.LastReportAt), Silent: a.Silent}
+}
+
+func enrolmentOf(e *servercheck.Enrolment) Enrolment {
+	return Enrolment{Code: e.Code, ExpiresAt: formatTime(e.ExpiresAt), Label: textOrNil(e.Label), GatewayURL: e.GatewayURL,
+		GatewayName: e.GatewayName, GatewayPin: e.GatewayPin, Command: e.Command}
+}
+
+func formatTime(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
+
+func formatTimeOrNil(t time.Time) *string {
+	if t.IsZero() {
+		return nil
+	}
+	s := formatTime(t)
+	return &s
+}
+
+func textOrNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

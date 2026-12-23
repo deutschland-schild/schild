@@ -79,7 +79,7 @@ func TestIngestFixConfig(t *testing.T) {
 			t.Errorf("fix_config not stored: %+v", f.FixConfig)
 		}
 		an := d.Annotations[i]
-		if an.Title == nil || *an.Title != "Große Logdatei ohne Rotation" {
+		if an.Title != "Große Logdatei ohne Rotation" {
 			t.Errorf("annotation %+v", an)
 		}
 	}

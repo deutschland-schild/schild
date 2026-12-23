@@ -94,8 +94,6 @@ type storedReport struct {
 
 const agentColumns = "id, hostname, label, keyid, public_key, fingerprint, status, source, created_ms, confirmed_ms, revoked_ms, note"
 
-var errNotFound = errors.New("hosts: not found")
-
 func (m *HostInventory) storedAgents(ctx context.Context) ([]*storedAgent, error) {
 	rows, err := m.db.QueryContext(ctx, "SELECT "+agentColumns+" FROM host_agents ORDER BY hostname, id")
 	if err != nil {
@@ -116,7 +114,7 @@ func (m *HostInventory) storedAgents(ctx context.Context) ([]*storedAgent, error
 func (m *HostInventory) storedAgentBy(ctx context.Context, where string, arg any) (*storedAgent, error) {
 	a, err := scanAgent(m.db.QueryRowContext(ctx, "SELECT "+agentColumns+" FROM host_agents WHERE "+where+" = ?", arg))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, errNotFound
+		return nil, servercheck.ErrNotFound
 	}
 	return a, err
 }
@@ -167,9 +165,9 @@ func (m *HostInventory) dropOldReports(ctx context.Context, hostID string, keep 
 	return err
 }
 
-func (m *HostInventory) lastRejected(ctx context.Context, hostID string) (*Rejected, error) {
+func (m *HostInventory) lastRejected(ctx context.Context, hostID string) (*servercheck.RejectedReport, error) {
 	var at int64
-	var r Rejected
+	var r servercheck.RejectedReport
 	err := m.db.QueryRowContext(ctx, "SELECT at_ms, code, detail FROM host_rejects WHERE host_id = ?", hostID).Scan(&at, &r.Code, &r.Detail)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -177,7 +175,7 @@ func (m *HostInventory) lastRejected(ctx context.Context, hostID string) (*Rejec
 	if err != nil {
 		return nil, err
 	}
-	r.At = formatTime(fromMillis(at))
+	r.At = fromMillis(at)
 	return &r, nil
 }
 
@@ -220,11 +218,3 @@ func fromMillis(v int64) time.Time {
 }
 
 func formatTime(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
-
-func formatTimeOrNil(t time.Time) *string {
-	if t.IsZero() {
-		return nil
-	}
-	s := formatTime(t)
-	return &s
-}

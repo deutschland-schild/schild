@@ -29,6 +29,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
@@ -241,7 +242,7 @@ func setup(t *testing.T, confirm bool) *e2e {
 	e.srv.TLS = agentTLSConfig(g.certificate)
 	e.srv.StartTLS()
 	t.Cleanup(e.srv.Close)
-	en, err := g.newEnrolment(context.Background(), "Nextcloud", 0, "gw-1.example:8788")
+	en, err := g.NewEnrolment(context.Background(), "Nextcloud", 0, "gw-1.example:8788")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,14 +264,14 @@ func setup(t *testing.T, confirm bool) *e2e {
 		t.Fatal("enrol must print the fingerprint")
 	}
 	as, _ := g.Agents(context.Background(), "pending")
-	if len(as) != 1 || as[0].Fingerprint != st.Fingerprint || as[0].Label == nil || *as[0].Label != "Nextcloud" {
+	if len(as) != 1 || as[0].Fingerprint != st.Fingerprint || as[0].Label != "Nextcloud" {
 		t.Fatalf("%+v", as)
 	}
 	if confirm {
-		if _, err := g.confirmPendingAgent(context.Background(), as[0].ID, "sha256:"+strings.Repeat("0", 64), ""); err != errFingerprintMismatch {
+		if _, err := g.ConfirmAgent(context.Background(), as[0].ID, "sha256:"+strings.Repeat("0", 64), ""); err != servercheck.ErrFingerprintMismatch {
 			t.Fatalf("wrong fingerprint: %v", err)
 		}
-		if _, err := g.confirmPendingAgent(context.Background(), as[0].ID, strings.ToUpper(st.Fingerprint[:7])+st.Fingerprint[7:], ""); err != nil {
+		if _, err := g.ConfirmAgent(context.Background(), as[0].ID, strings.ToUpper(st.Fingerprint[:7])+st.Fingerprint[7:], ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -296,7 +297,7 @@ func TestEnrolDeliverReplayRevoke(t *testing.T) {
 	if err != nil || ack.Status != "accepted" {
 		t.Fatalf("%+v %v", ack, err)
 	}
-	hs, _ := e.g.allHosts(ctx)
+	hs, _ := e.g.Hosts(ctx)
 	if len(hs) != 2 || hs[0].ID != localHostID || hs[1].Hostname != "db-1.example" || hs[1].Status != "findings" || hs[1].Counts.High == 0 {
 		t.Fatalf("%+v", hs)
 	}
@@ -333,10 +334,10 @@ func TestEnrolDeliverReplayRevoke(t *testing.T) {
 		t.Fatalf("unknown key: %s", code)
 	}
 	// Revoke: valid signature, answered with revoked; shown at the host.
-	if _, err := e.g.revokeStoredAgent(ctx, hs[1].ID, "VM decommissioned"); err != nil {
+	if _, err := e.g.RevokeAgent(ctx, hs[1].ID, "VM decommissioned"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.g.revokeStoredAgent(ctx, hs[1].ID, ""); err != errConflict {
+	if _, err := e.g.RevokeAgent(ctx, hs[1].ID, ""); err != servercheck.ErrAgentChanged {
 		t.Fatalf("revoke twice: %v", err)
 	}
 	ack, err = e.agent.Deliver(ctx, r)
@@ -403,7 +404,7 @@ func TestEnrolmentCodeOnce(t *testing.T) {
 	srv.TLS = agentTLSConfig(g.certificate)
 	srv.StartTLS()
 	defer srv.Close()
-	en, _ := g.newEnrolment(context.Background(), "", 5, "127.0.0.1:8788")
+	en, _ := g.NewEnrolment(context.Background(), "", 5, "127.0.0.1:8788")
 	if en.GatewayURL != "https://gw-1:8790" {
 		t.Fatalf("loopback dashboard host falls back to node_name: %s", en.GatewayURL)
 	}
@@ -421,7 +422,7 @@ func TestEnrolmentCodeOnce(t *testing.T) {
 	}
 	// Wrong pin: the agent refuses the gateway before sending anything.
 	o.Dir, o.Pin = t.TempDir(), "sha256:"+strings.Repeat("1", 64)
-	en2, _ := g.newEnrolment(context.Background(), "", 5, "")
+	en2, _ := g.NewEnrolment(context.Background(), "", 5, "")
 	o.Code = en2.Code
 	if _, err := host_agent.Enrol(context.Background(), o); err == nil || !strings.Contains(err.Error(), "pin") {
 		t.Fatalf("wrong pin: %v", err)
@@ -497,7 +498,7 @@ func TestConfigAgents(t *testing.T) {
 		if x.KeyID == c.KeyID && x.Status != "revoked" {
 			t.Fatal("revoked in config")
 		}
-		if _, err := g.revokeStoredAgent(context.Background(), x.ID, ""); err != errAgentOfConfig {
+		if _, err := g.RevokeAgent(context.Background(), x.ID, ""); err != servercheck.ErrAgentOfConfig {
 			t.Fatalf("config agent revoked in dashboard: %v", err)
 		}
 	}
@@ -515,10 +516,10 @@ func TestLocalReportsAndCheck(t *testing.T) {
 	g := newGW(t, "gw-1", now, 30)
 	ctx := context.Background()
 	// No way to run the check from the dashboard: 503 path.
-	if _, err := g.requestLocalCheck(ctx); err != errCheckUnavailable {
+	if _, err := g.RequestLocalCheck(ctx); err != servercheck.ErrCheckUnavailable {
 		t.Fatal(err)
 	}
-	hs, _ := g.allHosts(ctx)
+	hs, _ := g.Hosts(ctx)
 	if hs[0].ID != localHostID || hs[0].Status != "waiting" {
 		t.Fatalf("%+v", hs[0])
 	}
@@ -542,18 +543,18 @@ func TestLocalReportsAndCheck(t *testing.T) {
 	}
 	// Trigger file.
 	g.checkTriggerFile = filepath.Join(t.TempDir(), "check-request")
-	run, err := g.requestLocalCheck(ctx)
+	run, err := g.RequestLocalCheck(ctx)
 	if err != nil || run.State != "queued" {
 		t.Fatal(err)
 	}
-	if _, err := g.requestLocalCheck(ctx); err != errCheckRunning {
+	if _, err := g.RequestLocalCheck(ctx); err != servercheck.ErrCheckRunning {
 		t.Fatalf("second request: %v", err)
 	}
 	// In-process (schild on the host): runs the fixture and imports it.
 	g.checkTriggerFile, g.checkInProcess = "", true
 	g.localCheckState = ""
 	g.checkEnv = &host_check.FixtureEnv{Dir: "../host_check/testdata/hosts/ubuntu2404", Time: now.Add(time.Minute)}
-	if run, err = g.requestLocalCheck(ctx); err != nil || run.State != "running" {
+	if run, err = g.RequestLocalCheck(ctx); err != nil || run.State != "running" {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -596,7 +597,7 @@ func TestConcurrentIngest(t *testing.T) {
 			if st, _, _ := g.verifyAndStoreReport(context.Background(), raws[i%4]); st == "accepted" {
 				accepted.Add(1)
 			}
-			_, _ = g.allHosts(context.Background())
+			_, _ = g.Hosts(context.Background())
 			_, _, _ = g.overviewSummary(context.Background())
 		}(i)
 	}
@@ -617,7 +618,7 @@ func TestAgentsDisabled(t *testing.T) {
 	if st, _, _ := g.verifyAndStoreReport(context.Background(), raw); st != "rejected" {
 		t.Fatal(st)
 	}
-	if _, err := g.newEnrolment(context.Background(), "", 0, ""); err != errAgentsDisabled {
+	if _, err := g.NewEnrolment(context.Background(), "", 0, ""); err != servercheck.ErrAgentsDisabled {
 		t.Fatal(err)
 	}
 }
@@ -696,7 +697,7 @@ func TestEnrolmentURLFromHostHeader(t *testing.T) {
 			t.Errorf("%q: %s, want %s", host, got, want)
 		}
 	}
-	en, err := g.newEnrolment(context.Background(), "", 5, "x$(reboot):8788")
+	en, err := g.NewEnrolment(context.Background(), "", 5, "x$(reboot):8788")
 	if err != nil || strings.Contains(en.Command, "$(") {
 		t.Fatalf("command: %v %+v", err, en)
 	}
