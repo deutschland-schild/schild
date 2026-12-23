@@ -150,7 +150,7 @@ func TestInvalidStoredRules(t *testing.T) {
 		t.Errorf("state %q, dropped %v", s, again.Gateway.SettingsDropped())
 	}
 	notes := func() []string {
-		return core.DroppedSettings(t.Context(), again.Gateway.Store, map[string]any{}, filepath.Join(h.Dir, "schild.yaml"))
+		return core.DroppedSettings(t.Context(), again.Gateway.Store, filepath.Join(h.Dir, "schild.yaml"))
 	}
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)

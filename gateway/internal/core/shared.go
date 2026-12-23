@@ -23,7 +23,6 @@ const agentPseudonymKey = "agent_pseudonym_key_v1"
 // SharedValues are the settings the dashboard changes and the rule exceptions.
 func (c coreShares) SharedValues() []group.SharedValue {
 	return append(c.gw.rulesWithoutModule(), []group.SharedValue{
-		{Key: overlayKey, Depth: 8, Take: c.gw.takeStoredSettings},
 		{Key: retention.StoreKey, Depth: 1, Take: c.gw.takeRetention},
 		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: c.gw.takeRuleExceptions},
 
@@ -103,35 +102,6 @@ func (gw *Gateway) retrySharedRules(ctx context.Context) {
 	if !gw.ruleRetry.IsZero() && !time.Now().Before(gw.ruleRetry) {
 		gw.reloadSharedRules(ctx)
 	}
-}
-
-// takeStoredSettings stores the settings overlay of another node and applies
-// it, validated with this node's schild.yaml as at the start. A value that
-// does not fit this node's file is not stored: the node keeps its settings
-// and says so.
-func (gw *Gateway) takeStoredSettings(ctx context.Context, old, v []byte) error {
-	ov := map[string]any{}
-	if len(v) > 0 {
-		if err := json.Unmarshal(v, &ov); err != nil {
-			return err
-		}
-	}
-	gw.mu.Lock()
-	next, err := gw.merged(ov)
-	if err != nil {
-		gw.mu.Unlock()
-		return fmt.Errorf("settings of the group do not fit the schild.yaml of this node (config drift): %w", err)
-	}
-	if err := gw.Store.Swap(ctx, overlayKey, old, v); err != nil {
-		gw.mu.Unlock()
-		return err
-	}
-	prev := gw.Config()
-	gw.overlay = ov
-	gw.cfg.Store(next)
-	gw.applyRuntime(ctx, prev, next)
-	gw.mu.Unlock()
-	return nil
 }
 
 // takeRuleExceptions builds the rules with the grants of the group, then

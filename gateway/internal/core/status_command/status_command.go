@@ -39,7 +39,7 @@ func runStatus(args []string) error {
 	cfgPath := fs.String("config", "", "schild.yaml")
 	data := fs.String("data", "", "data directory")
 	_ = fs.Parse(args)
-	cfg, base, err := config_file.Load(*cfgPath)
+	cfg, _, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func runStatus(args []string) error {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	dropped := core.DroppedSettings(ctx, st, base, *cfgPath)
+	dropped := core.DroppedSettings(ctx, st, *cfgPath)
 	fmt.Println(buildinfo.String())
 	if cfg.Profile == "test" {
 		fmt.Printf("profile:         test (nothing is blocked)\n")

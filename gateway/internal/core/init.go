@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -50,21 +49,6 @@ func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Sit
 	gw.useRuntimeRetention(cfg)
 	if _, err := gw.Store.Get(ctx, installedAtKey); err != nil {
 		_ = gw.Store.Put(ctx, installedAtKey, []byte(time.Now().UTC().Format(time.RFC3339)))
-	}
-	// Settings changed in the dashboard are kept in an overlay in the data
-	// directory (schild.yaml is often mounted read-only) and validated with
-	// the same contract validator as the file.
-	if raw, err := gw.Store.Get(ctx, overlayKey); err == nil {
-		var ov map[string]any
-		if json.Unmarshal(raw, &ov) == nil {
-			if merged, err := gw.merged(ov); err == nil {
-				cfg = merged
-				gw.overlay = ov
-			} else {
-				gw.log.Warn(droppedOverlayMsg, "err", err)
-				gw.droppedOverlay.Store(true)
-			}
-		}
 	}
 	return cfg, nil
 }

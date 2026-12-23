@@ -82,7 +82,6 @@ type Gateway struct {
 	mu      sync.Mutex
 	cfg     atomic.Pointer[config.Site]
 	base    map[string]any
-	overlay map[string]any
 	dataDir string
 
 	Store *store.Store
@@ -106,16 +105,13 @@ type Gateway struct {
 
 	// setupCode is there before the dashboard has a password, also in a build
 	// without it: `schild dashboard` works on it.
-	setupCode *dashboard_access.SetupCodeState
-	// droppedOverlay: what the dashboard stored did not fit
-	// schild.yaml at start and is not applied (stored.go).
-	droppedOverlay atomic.Bool
-	mirror         *eventlog.NDJSONMirror
-	sumFlushMu     sync.Mutex
-	sumRetry       map[store.SummaryKey]int
-	sumMu          sync.Mutex
-	summaries      map[store.SummaryKey]int
-	started        time.Time
+	setupCode  *dashboard_access.SetupCodeState
+	mirror     *eventlog.NDJSONMirror
+	sumFlushMu sync.Mutex
+	sumRetry   map[store.SummaryKey]int
+	sumMu      sync.Mutex
+	summaries  map[store.SummaryKey]int
+	started    time.Time
 	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
 	Monitor monitoring.Numbers
 	// Requests is the request ring (FEAT-11); nil when off.
@@ -164,6 +160,8 @@ type Gateway struct {
 }
 
 const (
+	// overlayKey held all settings of the dashboard before the retention and the modules
+	// had keys of their own. They take over what it holds at their first start.
 	overlayKey     = "settings_overlay_v1"
 	installedAtKey = "installed_at_v1"
 )
@@ -187,7 +185,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {

@@ -57,7 +57,7 @@ const (
 )
 
 // retiredSettings are things of class settings this build does not share.
-var retiredSettings = map[string]bool{ruleExceptionsV2Key: true}
+var retiredSettings = map[string]bool{ruleExceptionsV2Key: true, overlayKey: true}
 
 // exceptionNumbers are the SecRule ids this gateway gave the rules it
 // generates for its exceptions: one of ExceptionIDMin..ExceptionIDMax per
