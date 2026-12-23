@@ -21,7 +21,7 @@
 //   - RequestObserver: get each request that was served
 //   - StorageBounds: how much the monitoring may store. The disk budget asks the module,
 //     and its factory (PlansStorage) before a gateway runs
-//   - SettingsOf: whether it is on, and how long it keeps what
+//   - Settings: whether it is on, and how long it keeps what
 //
 // # Implementation idea
 //

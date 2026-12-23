@@ -1,7 +1,6 @@
 package monitoring
 
 import (
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -33,14 +32,6 @@ type Keep struct {
 	TenSecondsHours int `json:"ten_seconds_hours"`
 	MinuteHours     int `json:"minute_hours"`
 	TenMinuteDays   int `json:"ten_minute_days"`
-}
-
-// SettingsOf are the settings of the monitoring of c.
-func SettingsOf(c modules.SchildCore) Settings {
-	if m, ok, _ := modules.Find[Monitoring](c.Services()); ok { // two are refused with their config
-		return m.Settings()
-	}
-	return SettingsWithoutModule()
 }
 
 // SettingsWithoutModule are those of a monitoring that is switched off and otherwise not

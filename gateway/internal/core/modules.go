@@ -98,7 +98,6 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 		Started:   gw.started, Loop: gw.moduleLoop,
 		Listen:      gw.opts.Listen,
 		AtConfigEnd: set.atConfigEnd,
-		Services:    func() []modules.SchildService { return set.running },
 		Config: func() *config.Site {
 			if next := set.next.Load(); next != nil {
 				return next

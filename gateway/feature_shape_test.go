@@ -330,6 +330,30 @@ func TestCoreImportsNoFeature(t *testing.T) {
 	}
 }
 
+// TestModulesAreLookedUpOnlyAtTheStart: a service finds the other modules in Connect and
+// keeps them in fields, so that no request and no call searches for one. The core does it
+// where it makes the modules.
+func TestModulesAreLookedUpOnlyAtTheStart(t *testing.T) {
+	for _, file := range parseGateway(t).files {
+		if file.isTest || file.path == "internal/core/modules.go" {
+			continue
+		}
+		for _, declaration := range file.syntax.Decls {
+			if function, ok := declaration.(*ast.FuncDecl); ok && function.Recv != nil && function.Name.Name == "Connect" {
+				continue
+			}
+			ast.Inspect(declaration, func(node ast.Node) bool {
+				if selector, ok := node.(*ast.SelectorExpr); ok {
+					if name := selectorText(selector); name == "modules.Find" || name == "modules.All" {
+						t.Errorf("%s: %s outside of Connect (CODING_GUIDELINES.md, section 8)", file.position(node), name)
+					}
+				}
+				return true
+			})
+		}
+	}
+}
+
 // contractsNamedIn are the names of internal/core/modules in file.
 func contractsNamedIn(file *sourceFile) (names []string) {
 	ast.Inspect(file.syntax, func(node ast.Node) bool {

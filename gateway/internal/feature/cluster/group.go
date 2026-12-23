@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
 // Joiner is the module before anything is built, with the settings of its config.
@@ -95,27 +93,6 @@ type Group interface {
 	// Close closes the store of the group. The behaviour, the audit log and the
 	// monitoring have ended before.
 	Close()
-}
-
-// Of is the group of the gateway core belongs to, nil without cluster.enabled and in a
-// build without the module. Call it when it is needed, not in Build, as modules.Find.
-func Of(core modules.SchildCore) Group {
-	m, ok, err := modules.Find[HasGroup](core.Services())
-	if err != nil {
-		ratelog.Error(core.Log, "cluster", "err", err)
-	}
-	if !ok {
-		return nil
-	}
-	return m.Group()
-}
-
-// RecordsOf are the records of that group, nil without one.
-func RecordsOf(core modules.SchildCore) GroupRecords {
-	if group := Of(core); group != nil {
-		return group.Records()
-	}
-	return nil
 }
 
 // Files are the certificates of the group, for the storage of Caddy.

@@ -41,7 +41,7 @@ func testCore(t *testing.T) modules.SchildCore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Services: func() []modules.SchildService { return nil },
+	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(),
 		Loop: func(_ string, f func(context.Context)) func() {
 			ctx, cancel := context.WithCancel(context.Background())
 			var wg sync.WaitGroup
