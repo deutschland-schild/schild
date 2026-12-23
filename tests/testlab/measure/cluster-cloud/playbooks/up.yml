@@ -16,6 +16,14 @@
         that: [lab_gateways | int >= 2, lab_gateways | int <= 16, lab_load_clients | int >= 1]
         quiet: true
 
+    - name: The version reads the settings of the modules from Caddy's JSON
+      ansible.builtin.assert:
+        that: schild_dev_binary | length > 0 or schild_version is version('0.1.0-alpha.17', '>', version_type='semver')
+        fail_msg: >-
+          schild {{ schild_version }} reads the settings of the modules from schild.yaml, this lab writes them into caddy.json.
+          Set SCHILD_LAB_VERSION to a release after 0.1.0-alpha.17, or SCHILD_LAB_DEV_BINARY to a linux binary of a newer commit.
+        quiet: true
+
     # ---------------------------------------------------------------- preflight
     - name: Read every server of the project
       hetzner.hcloud.server_info:

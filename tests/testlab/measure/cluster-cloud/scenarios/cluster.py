@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Turns the cluster of the lab off or on again, for the comparison step of c20. TEST ONLY.
 
-    cluster.py off    `cluster.enabled: false` in /etc/schild/schild.yaml of every gateway, then a restart
-    cluster.py on     `cluster.enabled: true` again, then a restart
+    cluster.py off    `enabled: false` for the module cluster in /etc/schild/caddy.json of every gateway, then a restart
+    cluster.py on     `enabled: true` again, then a restart
 
 Nothing else in the file changes. With the cluster off every gateway serves alone: it shares no block, no limit
 and no login. The balancer still spreads over all of them. `off` is for a measurement straight to the gateways
@@ -19,9 +19,15 @@ if MODE not in ("off", "on"):
     raise SystemExit("cluster.py off | on")
 R = Results("cluster-" + MODE)
 WANT = "false" if MODE == "off" else "true"
-# the key `enabled` of the block `cluster:` only, whatever follows in the block
-EDIT = ("sed -i '/^cluster:/,/^[^ ]/ s/^\\( *enabled:\\) .*/\\1 %s/' /etc/schild/schild.yaml && "
-        "sed -n '/^cluster:/,/^[^ ]/p' /etc/schild/schild.yaml | grep -c 'enabled: %s' && systemctl restart schild; systemctl is-active schild" % (WANT, WANT))
+EDIT = """python3 - <<'E' && systemctl restart schild; systemctl is-active schild
+import json
+path = "/etc/schild/caddy.json"
+config = json.load(open(path))
+config["apps"]["schild"]["modules"]["cluster"]["enabled"] = %s
+with open(path, "w") as f:
+    json.dump(config, f, indent=4)
+print("written")
+E""" % (MODE == "on")
 
 
 def ready(g):
@@ -35,8 +41,8 @@ def ready(g):
 
 def main():
     out = each(GATEWAYS, lambda g: ssh(g["ip"], EDIT, 60)[1].split())
-    R.check("cl.01", "cluster.enabled: %s written on every gateway (one line changed) and schild restarted" % WANT,
-            all(x == ["1", "active"] for x in out), {"per_gateway": out})
+    R.check("cl.01", "cluster.enabled: %s written on every gateway and schild restarted" % WANT,
+            all(x == ["written", "active"] for x in out), {"per_gateway": out})
     end, h, w = now() + 180, [], []
     while now() < end:
         h = each(GATEWAYS, ready)
