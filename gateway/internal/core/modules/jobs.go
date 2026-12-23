@@ -6,9 +6,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 )
 
-// What the group of gateways (ADR-0010) and the modules that share a value or
-// a job with it know of each other.
-
 // HasGroupJobs is a module with work that is done once per period: by one
 // gateway for its whole group, or by a gateway that has no group for itself.
 type HasGroupJobs interface {

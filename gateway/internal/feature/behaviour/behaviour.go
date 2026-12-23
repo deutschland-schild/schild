@@ -8,7 +8,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// Behaviour is the module as the gate asks it.
+// Behaviour is the module as the gate asks it, three times in a request: before the
+// WAF, when the body is read, and when the request is over. What the module has to
+// remember between these lies in the WatchedRequest, not in the gate.
 type Behaviour interface {
 	// Check looks for a block of the client and takes the request into the rate
 	// limits. Without a Refusal the request goes on, and the module wants to

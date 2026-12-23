@@ -1,8 +1,8 @@
 package modules
 
-import "github.com/deutschland-schild/schild/gateway/internal/core/store"
-
-// What the event log and the modules that follow it know of each other.
+import (
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+)
 
 // EventLogObserver is a service that gets the events this gateway writes, never those
 // of the other gateways of a group.

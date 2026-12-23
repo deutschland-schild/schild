@@ -1,0 +1,198 @@
+package modules
+
+import (
+	"context"
+	"net/http"
+	"net/netip"
+	"time"
+
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
+	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
+)
+
+// What the core still does for single features, because the job has no place of its
+// own yet: the rule exceptions, the changes of the settings, the released clients, the
+// incidents and the state of the gate. TEMPORARY (RFC-0153, phase 4): each struct
+// leaves this file with its job.
+
+// ForWAF is what the app does for the module schild.waf. TEMPORARY: until the
+// settings, the rule exceptions and the counters have a place of their own.
+type ForWAF struct {
+	Settings waf.RuleSettings
+	// Exceptions are the rule exceptions in force as SecLang (ADR-0006).
+	Exceptions func() (string, error)
+	// Mode is the mode the gate runs in.
+	Mode func() string
+	// Hits are the rule hits of the last 24 h by rule id and the requests of
+	// that window.
+	Hits func(now time.Time) (map[string]int64, int64)
+	// Websites are the ids of the websites schild serves.
+	Websites func() []string
+	// OnLocal is called with the text of rules.d after it changed.
+	OnLocal func(text string)
+	// ReloadShared calls Rules.ReloadShared, and again when the rules did not
+	// build.
+	ReloadShared func(ctx context.Context)
+	Now          func() time.Time
+}
+
+// ForBehaviour is what the gate does for the module. TEMPORARY: until the
+// incidents and the releases are a part of the core of their own.
+type ForBehaviour struct {
+	Released ReleasedClients
+	// Incident stores an incident in the background.
+	Incident func(*store.Incident)
+}
+
+// ForMonitoring is what the monitoring reads of the gate and the store. TEMPORARY:
+// until the evaluation slots and the size limit of schild.db belong to modules.
+type ForMonitoring struct {
+	// EvalSlots are the WAF evaluations that run and how many may.
+	EvalSlots func() (used, most int64)
+	// StoreCapUnreachable: schild.db stays above retention.max_size_mb although
+	// everything that may go is gone.
+	StoreCapUnreachable func() bool
+}
+
+// ForAgentAPI is what the app does for the agent API in place of features that
+// are no modules yet: the rule exceptions and the settings of the gate. TEMPORARY (RFC-0153, phase 4), as ForIntegrationAPI.
+type ForAgentAPI struct {
+	// Mode is the mode the gate runs in.
+	Mode func() string
+	// EvalLimits are the WAF evaluations at once and how long one waits for its
+	// turn.
+	EvalLimits func() (maxConcurrent int, queueWait time.Duration)
+	// ConfigVersion is the hash of schild.yaml and rules.d as loaded.
+	ConfigVersion func() string
+	// OwnAddresses returns the test for clients nobody may block: true when the
+	// key shares an address with the allowlist, a trusted proxy or this host. It
+	// reads the addresses of this host once, so ask one test for many keys.
+	OwnAddresses func() func(client netip.Prefix) bool
+	// Released: the operator released this client with an exception that runs.
+	Released func(client netip.Addr) bool
+	// FlushIncidents stores the incidents that ForBehaviour.Incident queued, until
+	// ctx ends.
+	FlushIncidents func(ctx context.Context)
+	Exceptions     AgentExceptions
+}
+
+// AgentExceptions are the rule exceptions (ADR-0006) as a token of the agent API
+// reads and changes them.
+type AgentExceptions struct {
+	List   func(ctx context.Context) []contractapi.RuleException
+	Create func(ctx context.Context, req contractapi.ExceptionRequest, tokenID, label string) (contractapi.RuleException, error)
+	// Remove reports false for an unknown key or a rule the exception does
+	// not hold. With rules it takes only those out (ADR-0006).
+	Remove func(ctx context.Context, key string, rules []string, reason, tokenID, label string) (bool, error)
+}
+
+// ForIntegrationAPI is that part of Core.
+type ForIntegrationAPI struct {
+	Exceptions *ExceptionDeps
+}
+
+// ExceptionDeps are the rule exceptions, implemented by the app. Every call
+// names the website of the session; the app answers and changes nothing of
+// another website.
+type ExceptionDeps struct {
+	// List returns the exceptions of one website.
+	List func(ctx context.Context, website string) []contractapi.RuleException
+	// Create sets an exception as the portal key. It refuses with
+	// integration.CodeExceptionCap when the website holds
+	// integration.MaxExceptionsPerWebsite set through the integration API.
+	Create func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error)
+	// Remove takes out of an exception of the website the rules that were
+	// set through the integration API. found is false for an unknown key and for a key
+	// of another website; own is false for an exception that holds no such
+	// rule.
+	Remove func(ctx context.Context, website, key string, reason, keyID, label string) (found, own bool, err error)
+}
+
+// ErrExceptionRefused wraps the reason of a refused exception; the code is the
+// problem code of the answer.
+type ErrExceptionRefused struct {
+	Code   string
+	Status int
+	Detail string
+}
+
+func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
+
+// ForDashboard is what the app does for the dashboard in place of features that
+// are no modules yet: the settings, the rule exceptions, the gate. TEMPORARY
+// (RFC-0153, phase 4), as ForAgentAPI.
+type ForDashboard struct {
+	// SetupCode is the code the first password needs. `schild dashboard` has it
+	// too, also in a build without the dashboard.
+	SetupCode *dashboard_access.SetupCodeState
+
+	// Of the gate: whether it is in service, its mode, who sent a request, the
+	// clients the operator released, and what it counted since the start.
+	Ready       func() bool
+	Mode        func() string
+	ClientOf    func(r *http.Request) clientip.Result
+	Releases    EditsReleasedClients
+	Requests24h *stats.Rolling
+	Latency     *stats.Latency
+	// OwnAddress: nobody blocks this address (FEAT-10).
+	OwnAddress func(ip netip.Addr) bool
+
+	// ProxiesTooBroad: ingress.trusted_proxies is too broad, forwarding
+	// headers are ignored (trusted_proxies_too_broad, FEAT-01).
+	ProxiesTooBroad bool
+	// ProxyMissing: a proxy in front is not trusted (trusted_proxies_missing,
+	// FEAT-01).
+	ProxyMissing func(time.Time) bool
+	// SettingsDropped: settings stored by the dashboard did not fit
+	// schild.yaml at start and are not applied (dashboard_settings_dropped,
+	// FEAT-12).
+	SettingsDropped func() bool
+
+	// The settings the dashboard changes, each on top of schild.yaml.
+	Apply              func(ctx context.Context, p SettingsPatch) (*config.Site, error)
+	ApplyBehaviour     func(ctx context.Context, scenarios map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) (*config.Site, error)
+	ApplyDistributed   func(ctx context.Context, detectors map[string]string, thresholds map[string]config.DetectorThresholds) (*config.Site, error)
+	SetDashboardLimits func(ctx context.Context, limits []config.RateLimit) (*config.Site, error)
+	DashboardLimits    func() []config.RateLimit
+	InstalledAt        func(ctx context.Context) time.Time
+
+	// The rule exceptions (ADR-0006). A refusal is an *ErrExceptionRefused.
+	Exceptions      func(ctx context.Context) []contractapi.RuleException
+	CreateException func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error)
+	// RemoveException with rules takes only those out.
+	RemoveException func(ctx context.Context, key string, rules []string) (bool, error)
+}
+
+// SettingsPatch is a partial update of the settings (updateSettings).
+type SettingsPatch struct {
+	Retention *RetentionPatch `json:"retention,omitempty"`
+}
+
+// RetentionPatch changes retention.
+type RetentionPatch struct {
+	RawIPDays     *int `json:"raw_ip_days,omitempty"`
+	EventsDays    *int `json:"events_days,omitempty"`
+	SummariesDays *int `json:"summaries_days,omitempty"`
+}
+
+// ReleasedClients are the clients the operator released for a time.
+type ReleasedClients interface {
+	// Has: ip is released from source ("behaviour", "ratelimit:contact").
+	Has(ip netip.Addr, source string, now time.Time) bool
+	// Any: at least one client is.
+	Any() bool
+}
+
+// EditsReleasedClients are the released clients for those who change them in
+// schild.db.
+type EditsReleasedClients interface {
+	ReleasedClients
+	Add(ip netip.Addr, sources []string, until time.Time)
+	// Load replaces them all.
+	Load([]store.Exception)
+}
