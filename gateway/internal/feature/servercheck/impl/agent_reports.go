@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // reportLane is the request budget a report is charged to: the address's
@@ -256,7 +256,7 @@ func (m *HostInventory) insertReport(ctx context.Context, hostID string, r *hc.R
 // insertReportTx stores a report; the same report_id twice (a retry after a
 // lost ack, re-signed with a new nonce) is stored once.
 func (m *HostInventory) insertReportTx(ctx context.Context, tx *sql.Tx, hostID string, r *hc.Report, body []byte, received time.Time) error {
-	c := hostcheck.Count(r)
+	c := host_check.Count(r)
 	started, err := msg.ParseTime(r.Run.StartedAt)
 	if err != nil {
 		return err

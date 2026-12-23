@@ -4,7 +4,7 @@
 //
 // It is the only part of the server check that writes outside the report
 // directory, and it only runs when an admin calls it by name. The check
-// itself (internal/host/hostcheck) stays read only and never imports this package.
+// itself (internal/feature/servercheck/host_check) stays read only and never imports this package.
 //
 // Two modes, by who reads the reports:
 //

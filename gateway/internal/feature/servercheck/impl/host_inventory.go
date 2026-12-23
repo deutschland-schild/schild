@@ -15,7 +15,7 @@ import (
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // HostInventory is what this gateway knows of servers: their agents, their reports and the
@@ -39,7 +39,7 @@ type HostInventory struct {
 	// (SCHILD_AGENT_URL); default https://<dashboard host or node_name>:<port>.
 	agentURLOverride string
 	// checkEnv is what an in-process check looks at (tests inject a fixture).
-	checkEnv     hostcheck.Env
+	checkEnv     host_check.Env
 	checkVersion string
 
 	// instantiated
@@ -101,7 +101,7 @@ func newHostInventory(o hostInventoryOptions) *HostInventory {
 		u = NewServerCheckState(DefaultLimits)
 	}
 	return &HostInventory{ServerCheckState: u, db: o.DB, settings: o.Settings, site: o.Site, log: log.With("part", "hosts"), clock: o.Now,
-		skippedFiles: map[string]bool{}, checkEnv: hostcheck.OSEnv{}}
+		skippedFiles: map[string]bool{}, checkEnv: host_check.OSEnv{}}
 }
 
 func (m *HostInventory) now() time.Time {

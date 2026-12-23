@@ -42,7 +42,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // DefaultDir holds the agent key and state (outside any checkout).
@@ -321,7 +321,7 @@ type Agent struct {
 	State    *State
 	Signer   dsse.Signer
 	Client   *Client
-	Env      hostcheck.Env
+	Env      host_check.Env
 	Apps     []string
 	Version  string
 	Interval time.Duration
@@ -362,7 +362,7 @@ func New(dir string, log *slog.Logger) (*Agent, error) {
 	if st.IntervalMinutes > 0 {
 		iv = time.Duration(st.IntervalMinutes) * time.Minute
 	}
-	return &Agent{State: st, Signer: signer, Client: cl, Env: hostcheck.OSEnv{}, Apps: st.Apps, Interval: iv, Log: log}, nil
+	return &Agent{State: st, Signer: signer, Client: cl, Env: host_check.OSEnv{}, Apps: st.Apps, Interval: iv, Log: log}, nil
 }
 
 // warnKeyMode warns when other users can read or change the agent key:
@@ -393,9 +393,9 @@ func (a *Agent) Check(ctx context.Context) (*hc.Report, error) {
 	a.mu.Lock()
 	prev := a.last
 	a.mu.Unlock()
-	r := hostcheck.Run(ctx, a.Env, hostcheck.Options{Role: hc.RoleAgent, AgentKeyID: a.State.KeyID, Hostname: a.State.Hostname,
+	r := host_check.Run(ctx, a.Env, host_check.Options{Role: hc.RoleAgent, AgentKeyID: a.State.KeyID, Hostname: a.State.Hostname,
 		SchildVersion: a.Version, Apps: a.Apps, Previous: prev})
-	if _, err := hostcheck.Marshal(r); err != nil {
+	if _, err := host_check.Marshal(r); err != nil {
 		// Value-free: contract errors quote the offending value.
 		return nil, fmt.Errorf("own host report fails the contract (%s), not sent", contract.SafeDetail(err))
 	}

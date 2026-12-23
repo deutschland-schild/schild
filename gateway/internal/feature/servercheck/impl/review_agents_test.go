@@ -30,15 +30,15 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/testkeys"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // reviewReport returns a valid agent report payload for signer at now.
 func reviewReport(t *testing.T, now time.Time, keyid, gateway, nonce string) hc.AgentReport {
 	t.Helper()
-	r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: now},
-		hostcheck.Options{Role: hc.RoleAgent, AgentKeyID: keyid, SchildVersion: "review"})
-	if _, err := hostcheck.Marshal(r); err != nil {
+	r := host_check.Run(context.Background(), &host_check.FixtureEnv{Dir: "../host_check/testdata/hosts/debian12", Time: now},
+		host_check.Options{Role: hc.RoleAgent, AgentKeyID: keyid, SchildVersion: "review"})
+	if _, err := host_check.Marshal(r); err != nil {
 		t.Fatal(err)
 	}
 	return hc.AgentReport{Schema: hc.SchemaAgentReport, Gateway: gateway, IssuedAt: msg.FormatTime(now), Nonce: nonce, Report: *r}

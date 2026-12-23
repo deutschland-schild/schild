@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // Accepted findings (FEAT-16). An admin marks an open finding of a host as
@@ -77,7 +77,7 @@ func (m *HostInventory) storedAcceptances(ctx context.Context, hostID string) ([
 // acceptanceCovers reports whether an acceptance at severity accepted covers a
 // finding of severity now: the same or lower, never higher.
 func acceptanceCovers(accepted, now string) bool {
-	return hostcheck.SeverityRank(now) <= hostcheck.SeverityRank(accepted)
+	return host_check.SeverityRank(now) <= host_check.SeverityRank(accepted)
 }
 
 // countWithoutAccepted counts the open findings of a report without the accepted

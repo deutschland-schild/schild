@@ -32,8 +32,8 @@ import (
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
 // The audit log as the dashboard API writes and serves it (FEAT-16,
@@ -717,12 +717,12 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("acceptHostFinding", func(t *testing.T) {
-		r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: time.Now().UTC().Add(-time.Hour)}, hostcheck.Options{Role: hc.RoleGateway})
-		b, err := hostcheck.Marshal(r)
+		r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/debian12", Time: time.Now().UTC().Add(-time.Hour)}, host_check.Options{Role: hc.RoleGateway})
+		b, err := host_check.Marshal(r)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := hostcheck.WriteReport(reports, r, b, 30); err != nil {
+		if _, err := host_check.WriteReport(reports, r, b, 30); err != nil {
 			t.Fatal(err)
 		}
 		if err := serverCheck(h).ImportLocalReports(ctx); err != nil {

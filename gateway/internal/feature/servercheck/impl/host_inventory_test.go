@@ -31,7 +31,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 const exampleConfig = "../../../../../contracts/config/examples/schild.t0.yaml"
@@ -222,8 +222,8 @@ type e2e struct {
 	served atomic.Int64
 }
 
-func fixtureEnv(now time.Time) *hostcheck.FixtureEnv {
-	return &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/rocky9", Time: now}
+func fixtureEnv(now time.Time) *host_check.FixtureEnv {
+	return &host_check.FixtureEnv{Dir: "../host_check/testdata/hosts/rocky9", Time: now}
 }
 
 // setup: gateway with a TLS listener, a dashboard code, `schild-agent
@@ -453,8 +453,8 @@ func TestRetentionAndSilent(t *testing.T) {
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	signer := testkeys.Signer("agent-a")
 	for i := 0; i < 5; i++ {
-		r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian11", Time: g.now()},
-			hostcheck.Options{Role: hc.RoleAgent, AgentKeyID: signer.KeyID()})
+		r := host_check.Run(context.Background(), &host_check.FixtureEnv{Dir: "../host_check/testdata/hosts/debian11", Time: g.now()},
+			host_check.Options{Role: hc.RoleAgent, AgentKeyID: signer.KeyID()})
 		p := hc.AgentReport{Schema: hc.SchemaAgentReport, Gateway: "gw-1", IssuedAt: msg.FormatTime(g.now()), Nonce: strings.Repeat(string("0123456789"[i]), 32), Report: *r}
 		b, _ := json.Marshal(p)
 		env, _ := dsse.Sign(contract.KindAgentReport.PayloadType(), b, signer)
@@ -524,9 +524,9 @@ func TestLocalReportsAndCheck(t *testing.T) {
 	}
 	// schild check writes into the directory; the gateway imports it.
 	dir := g.settings.ReportDir
-	r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: now}, hostcheck.Options{Role: hc.RoleGateway})
-	b, _ := hostcheck.Marshal(r)
-	if _, err := hostcheck.WriteReport(dir, r, b, 30); err != nil {
+	r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../host_check/testdata/hosts/debian12", Time: now}, host_check.Options{Role: hc.RoleGateway})
+	b, _ := host_check.Marshal(r)
+	if _, err := host_check.WriteReport(dir, r, b, 30); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(filepath.Join(dir, "2026-10-27T11:00:00Z-00000000-0000-4000-8000-000000000000.json"), []byte(`{"env":"PATH=/x"}`), 0o640)
@@ -552,7 +552,7 @@ func TestLocalReportsAndCheck(t *testing.T) {
 	// In-process (schild on the host): runs the fixture and imports it.
 	g.checkTriggerFile, g.checkInProcess = "", true
 	g.localCheckState = ""
-	g.checkEnv = &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/ubuntu2404", Time: now.Add(time.Minute)}
+	g.checkEnv = &host_check.FixtureEnv{Dir: "../host_check/testdata/hosts/ubuntu2404", Time: now.Add(time.Minute)}
 	if run, err = g.requestLocalCheck(ctx); err != nil || run.State != "running" {
 		t.Fatal(err)
 	}
@@ -575,8 +575,8 @@ func TestConcurrentIngest(t *testing.T) {
 	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-b", "enrolled")
 	signer := testkeys.Signer("agent-b")
-	r := hostcheck.Run(context.Background(), &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/alma9", Time: now},
-		hostcheck.Options{Role: hc.RoleAgent, AgentKeyID: signer.KeyID()})
+	r := host_check.Run(context.Background(), &host_check.FixtureEnv{Dir: "../host_check/testdata/hosts/alma9", Time: now},
+		host_check.Options{Role: hc.RoleAgent, AgentKeyID: signer.KeyID()})
 	var raws [][]byte
 	for i := 0; i < 4; i++ {
 		rr := *r
@@ -712,13 +712,13 @@ func TestLocalReportsOfTheSameSecond(t *testing.T) {
 	for _, firstID := range []string{"ffffffff-ffff-4fff-bfff-ffffffffffff", "00000000-0000-4000-8000-000000000000"} {
 		g := newGW(t, "gw-1", now, 30)
 		write := func(id string) {
-			r := hostcheck.Run(ctx, &hostcheck.FixtureEnv{Dir: "../../../host/hostcheck/testdata/hosts/debian12", Time: now}, hostcheck.Options{Role: hc.RoleGateway})
+			r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../host_check/testdata/hosts/debian12", Time: now}, host_check.Options{Role: hc.RoleGateway})
 			r.ReportID = id
-			b, err := hostcheck.Marshal(r)
+			b, err := host_check.Marshal(r)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := hostcheck.WriteReport(g.settings.ReportDir, r, b, 30); err != nil {
+			if _, err := host_check.WriteReport(g.settings.ReportDir, r, b, 30); err != nil {
 				t.Fatal(err)
 			}
 			if err := g.ImportLocalReports(ctx); err != nil {

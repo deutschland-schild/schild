@@ -3,7 +3,7 @@
 // `schild-agent` binary on app VMs (check, enrol, init, run, once, status).
 //
 // It must not import the proxy (Caddy, Coraza, the WAF, the dashboard):
-// schild-agent links only this package, internal/host/hostcheck,
+// schild-agent links only this package, internal/feature/servercheck/host_check,
 // internal/feature/servercheck/host_agent and the contract module. cmd/schild-agent's test
 // fails when a proxy package shows up in its dependencies.
 package host_cli
@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -67,7 +67,7 @@ func SettingsOfSchildYAML(path string) (GatewaySettings, error) {
 func Check(prog string, args []string, settings func(path string) (GatewaySettings, error)) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	cfgPath := fs.String("config", "", "config of the gateway: its Caddyfile, and in a Caddy JSON report_dir and keep_reports of the module servercheck (optional; default $SCHILD_CONFIG or /etc/schild/schild.yaml when it exists)")
-	dir := fs.String("dir", "", "report directory (default servercheck.report_dir or "+hostcheck.DefaultReportDir+")")
+	dir := fs.String("dir", "", "report directory (default servercheck.report_dir or "+host_check.DefaultReportDir+")")
 	keep := fs.Int("keep", 0, "reports to keep in the directory (default servercheck.keep_reports or 30)")
 	asJSON := fs.Bool("json", false, "print the report to stdout instead of writing a file")
 	failOn := fs.String("fail-on", "", "exit 3 when an open finding has this severity or higher (low, medium, high, critical)")
@@ -83,10 +83,10 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 		return ExitCheckUsage
 	}
 	if *privileges {
-		hostcheck.PrintPrivileges(os.Stdout)
+		host_check.PrintPrivileges(os.Stdout)
 		return ExitCheckOK
 	}
-	if *failOn != "" && hostcheck.SeverityRank(*failOn) < 1 {
+	if *failOn != "" && host_check.SeverityRank(*failOn) < 1 {
 		fmt.Fprintln(os.Stderr, prog+": --fail-on low|medium|high|critical")
 		return ExitCheckUsage
 	}
@@ -95,7 +95,7 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 	if *trigger != "" {
 		_ = os.Remove(*trigger)
 	}
-	reportDir, keepN, caddy := hostcheck.DefaultReportDir, 30, ""
+	reportDir, keepN, caddy := host_check.DefaultReportDir, 30, ""
 	path := *cfgPath
 	if path == "" {
 		path = os.Getenv("SCHILD_CONFIG")
@@ -133,9 +133,9 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	// The newest kept report gives logs.large_file its growth per day.
-	r := hostcheck.Run(ctx, hostcheck.OSEnv{}, hostcheck.Options{Role: hc.RoleGateway, Hostname: *hostname, SchildVersion: buildinfo.Version, Apps: apps, CertGlobs: certs,
-		Previous: hostcheck.Latest(reportDir), Caddyfile: caddy})
-	b, err := hostcheck.Marshal(r)
+	r := host_check.Run(ctx, host_check.OSEnv{}, host_check.Options{Role: hc.RoleGateway, Hostname: *hostname, SchildVersion: buildinfo.Version, Apps: apps, CertGlobs: certs,
+		Previous: host_check.Latest(reportDir), Caddyfile: caddy})
+	b, err := host_check.Marshal(r)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, prog+":", err)
 		return ExitCheckInvalid
@@ -143,16 +143,16 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 	if *asJSON {
 		_, _ = os.Stdout.Write(append(b, '\n'))
 	} else {
-		p, err := hostcheck.WriteReport(reportDir, r, b, keepN)
+		p, err := host_check.WriteReport(reportDir, r, b, keepN)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, prog+":", err)
 			return ExitCheckError
 		}
-		c := hostcheck.Count(r)
+		c := host_check.Count(r)
 		fmt.Fprintf(os.Stderr, prog+": %s (critical %d, high %d, medium %d, low %d, not readable %d)\n", p, c.Critical, c.High, c.Medium, c.Low, c.Unreadable)
 	}
 	if *failOn != "" {
-		if m := hostcheck.MaxSeverity(r); m != "" && hostcheck.SeverityRank(m) >= hostcheck.SeverityRank(*failOn) {
+		if m := host_check.MaxSeverity(r); m != "" && host_check.SeverityRank(m) >= host_check.SeverityRank(*failOn) {
 			return ExitCheckFailOn
 		}
 	}

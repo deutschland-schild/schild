@@ -1,4 +1,4 @@
-package hostcheck
+package host_check
 
 import (
 	"regexp"

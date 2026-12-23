@@ -18,7 +18,7 @@ dist
 *.test
 *.out
 # ...but the recorded command outputs of the host check fixtures are test data
-!gateway/internal/hostcheck/testdata/hosts/*/cmd/*.out
+!gateway/internal/feature/servercheck/host_check/testdata/hosts/*/cmd/*.out
 coverage.*
 
 # Python helper venv for the contract cross-check
