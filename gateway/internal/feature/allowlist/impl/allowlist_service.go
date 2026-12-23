@@ -30,6 +30,8 @@ type AllowlistService struct {
 	// dependencies
 	cfg  config.AllowlistConfig
 	core modules.SchildCore
+	// endsBlocks are of Connect: the allowlist wins over their blocks.
+	endsBlocks []behaviour.EndsBlocks
 	// isFirstConfig: no config ran before this one, so the state was just loaded and
 	// no name is resolved.
 	isFirstConfig bool
@@ -58,6 +60,11 @@ func LoadAllowlistState(ctx context.Context, cfg config.AllowlistConfig, core mo
 	state := NewAllowlistState()
 	state.useConfig(cfg)
 	return state, NewAllowlistService(cfg, core, state, true).Reload(ctx)
+}
+
+func (s *AllowlistService) Connect(others modules.Others) error {
+	s.endsBlocks = modules.All[behaviour.EndsBlocks](others)
+	return nil
 }
 
 func (s *AllowlistService) Start() {
@@ -140,7 +147,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	}
 	s.loadedVersion.Store(version)
 	now := time.Now()
-	for _, m := range modules.All[behaviour.EndsBlocks](s.core.Services()) {
+	for _, m := range s.endsBlocks {
 		m.EndBlocksOf(func(ip netip.Addr) bool {
 			level, _ := s.Allowed(ip, "", now)
 			return level != ""
@@ -225,6 +232,7 @@ func callEvery(ctx context.Context, interval time.Duration, f func()) {
 
 var (
 	_ modules.SchildService                       = (*AllowlistService)(nil)
+	_ modules.ConnectsToOthers                    = (*AllowlistService)(nil)
 	_ allowlist.EditsAllowlist                    = (*AllowlistService)(nil)
 	_ allowlist.OperatorEntries                   = (*AllowlistService)(nil)
 	_ allowlist.WebsiteEntries                    = (*AllowlistService)(nil)
