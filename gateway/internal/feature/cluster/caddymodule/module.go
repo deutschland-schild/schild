@@ -6,8 +6,8 @@ import (
 	"log/slog"
 
 	"github.com/caddyserver/caddy/v2"
-
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -16,6 +16,7 @@ import (
 
 func init() {
 	caddy.RegisterModule(new(ClusterServiceFactory))
+	command_line.Register(impl.ClusterCommand)
 }
 
 var clusterStates = state_pool.New[*impl.ClusterState]()
