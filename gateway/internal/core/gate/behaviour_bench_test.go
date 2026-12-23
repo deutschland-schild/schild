@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -33,13 +32,13 @@ func BenchmarkGateBehaviour(b *testing.B) {
 		name, method, path, body string
 		set                      config.Behaviour
 		blocked                  bool
-		site                     []modules.WebsiteBlock
+		site                     []behaviour.WebsiteBlock
 		status                   int
 	}{
 		{name: "passes", method: "GET", path: "/blog/hello-world/?page=2", set: set, status: 200},
 		{name: "login", method: "POST", path: "/wp-login.php", body: "log=admin&pwd=x", set: set, status: 200},
 		{name: "blocked", method: "GET", path: "/", set: set, blocked: true, status: 403},
-		{name: "website_block", method: "GET", path: "/", set: set, site: []modules.WebsiteBlock{{ID: "wb-1", Website: "shop.example", IP: ip}}, status: 403},
+		{name: "website_block", method: "GET", path: "/", set: set, site: []behaviour.WebsiteBlock{{ID: "wb-1", Website: "shop.example", IP: ip}}, status: 403},
 		{name: "rate_limited", method: "GET", path: "/", set: limited, status: 429},
 	} {
 		b.Run(bm.name, func(b *testing.B) {

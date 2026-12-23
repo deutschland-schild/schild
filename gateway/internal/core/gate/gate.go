@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -472,7 +473,7 @@ func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo
 	if ri.watched == nil {
 		return true
 	}
-	found := modules.Inspection{Rules: wafRuleIDs(ri), Params: ri.params}
+	found := behaviour.Inspection{Rules: wafRuleIDs(ri), Params: ri.params}
 	if waf.HasBody(r) {
 		found.Body = ev.tx.RequestBodyReader
 	}

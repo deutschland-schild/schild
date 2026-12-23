@@ -95,7 +95,7 @@ func (s *IntegrationAPIService) createBlock(w http.ResponseWriter, r *http.Reque
 	}
 	caller := callerOf(r)
 	ctx := integrationapi.WithReason(r.Context(), req.Reason)
-	blk, err := blocks.AddWebsiteBlock(ctx, modules.WebsiteBlock{Website: caller.session.Website, IP: req.IP, CIDR: req.CIDR, Reason: req.Reason,
+	blk, err := blocks.AddWebsiteBlock(ctx, behaviour.WebsiteBlock{Website: caller.session.Website, IP: req.IP, CIDR: req.CIDR, Reason: req.Reason,
 		TokenID: caller.key.ID, TokenLabel: caller.key.Label, Actor: caller.session.Actor}, time.Duration(req.DurationS)*time.Second)
 	if err != nil {
 		if errors.Is(err, behaviour.ErrTooManyBlocks) {
@@ -185,7 +185,7 @@ func (s *IntegrationAPIService) blocks() behaviour.WebsiteBlocks {
 	return b
 }
 
-func (s *IntegrationAPIService) toBlockEntry(session *contract.Claims, b modules.WebsiteBlock) BlockEntry {
+func (s *IntegrationAPIService) toBlockEntry(session *contract.Claims, b behaviour.WebsiteBlock) BlockEntry {
 	ipStr := b.IP
 	cidrOut := ""
 	if ipStr == "" && b.CIDR != "" {

@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -103,7 +104,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if set.gate.Allowlist, _, err = modules.Find[modules.Allowlist](core); err != nil {
 		return nil, err
 	}
-	if set.gate.Behaviour, _, err = modules.Find[modules.Behaviour](core); err != nil {
+	if set.gate.Behaviour, _, err = modules.Find[behaviour.Behaviour](core); err != nil {
 		return nil, err
 	}
 	if set.bots, _, err = modules.Find[modules.Bots](core); err != nil {

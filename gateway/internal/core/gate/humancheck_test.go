@@ -117,7 +117,7 @@ func TestHumanCheckMoments(t *testing.T) {
 	}
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourObserve}}
 	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}),
-		modules.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: blocked})
+		behaviour.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: blocked})
 
 	var asked []modules.HumanCheckRequest
 	check := humanCheckFunc(func(_ *http.Request, q modules.HumanCheckRequest) *modules.GuardAnswer {
@@ -190,7 +190,7 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	alsoUse(e.g, Modules{Allowlist: al})
 
 	// Website-scoped manual block on siteIPFree should be beaten by its website own IP.
-	useBehaviour(e.g, beh, modules.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: siteIPFree.String()})
+	useBehaviour(e.g, beh, behaviour.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: siteIPFree.String()})
 
 	// Operator manual blocks on both opIP and siteIP.
 	now := time.Now()

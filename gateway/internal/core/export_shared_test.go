@@ -7,8 +7,8 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // The keys of the store behind shared things, and the calls of the dashboard
@@ -42,13 +42,13 @@ func (gw *Gateway) RemoveRuleException(ctx context.Context, key string, rules []
 }
 
 // WebsiteBlocks is the list of the blocks set by hand for a website.
-func (gw *Gateway) WebsiteBlocks(ctx context.Context, website string) []modules.WebsiteBlock {
+func (gw *Gateway) WebsiteBlocks(ctx context.Context, website string) []behaviour.WebsiteBlock {
 	return gw.behaviour().BlocksOfWebsite(ctx, website)
 }
 
 // AddWebsiteBlock is createBlock of the integration API.
-func (gw *Gateway) AddWebsiteBlock(ctx context.Context, website, ip, reason string, d time.Duration) (modules.WebsiteBlock, error) {
-	return gw.behaviour().AddWebsiteBlock(ctx, modules.WebsiteBlock{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
+func (gw *Gateway) AddWebsiteBlock(ctx context.Context, website, ip, reason string, d time.Duration) (behaviour.WebsiteBlock, error) {
+	return gw.behaviour().AddWebsiteBlock(ctx, behaviour.WebsiteBlock{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
 }
 
 // RemoveWebsiteBlock is deleteBlock of the integration API.

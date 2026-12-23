@@ -18,10 +18,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -120,7 +120,7 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	}
 	ruleIDs := g.countRules(ri, now)
 	if ri.watched != nil && !ri.stopped {
-		end := modules.RequestEnd{Time: now, Forwarded: ri.forwarded, Rules: wafRuleIDs(ri)}
+		end := behaviour.RequestEnd{Time: now, Forwarded: ri.forwarded, Rules: wafRuleIDs(ri)}
 		if ri.forwarded {
 			end.Status, end.Header = ri.status, ri.sw.Header()
 		}
