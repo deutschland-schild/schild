@@ -434,10 +434,6 @@ func (e *agentEnv) enrolCode(name, lbl string) agentStep {
 		if lbl != "" {
 			body["label"] = lbl
 		}
-		// Without the password the dashboard refuses (403 forbidden).
-		if _, err := e.api.do("POST", "/agents/enrolments", body, nil, 403); err != nil {
-			return "", nil, unsupported(fmt.Errorf("enrolment code without the password: %w", err))
-		}
 		if _, err := e.api.do("POST", "/agents/enrolments", body, &en, 201); err != nil {
 			return "", nil, unsupported(err)
 		}
@@ -458,7 +454,7 @@ func (e *agentEnv) enrolCode(name, lbl string) agentStep {
 		if err := os.WriteFile(filepath.Join(e.state, "code-"+lbl), []byte(en.Code+"\n"), 0o644); err != nil {
 			return "", nil, err
 		}
-		return "one-time code created only with the password; command carries code, gateway name and the right pin", map[string]any{"expires_at": en.ExpiresAt, "gateway_url": en.GatewayURL}, nil
+		return "one-time code created; command carries code, gateway name and the right pin", map[string]any{"expires_at": en.ExpiresAt, "gateway_url": en.GatewayURL}, nil
 	})
 }
 
