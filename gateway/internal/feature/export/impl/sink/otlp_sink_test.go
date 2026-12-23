@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 )
 
@@ -26,7 +26,7 @@ func TestOTLPSinkRefusesRedirect(t *testing.T) {
 	}))
 	defer redirector.Close()
 
-	sink, err := NewOTLPSink(config.OTLPExport{
+	sink, err := NewOTLPSink(config.OTLPConfig{
 		Enabled:   true,
 		Endpoint:  redirector.URL + "/v1/logs",
 		Headers:   map[string]string{"X-Api-Key": "super-secret"},

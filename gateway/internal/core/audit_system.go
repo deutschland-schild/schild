@@ -37,6 +37,9 @@ const (
 // digest per key, kept in schild.db; the key of the digests is drawn per
 // log, so a digest says nothing outside of it. The Caddyfile has its entry
 // when Caddy runs it (auditCaddyConfig).
+//
+// TODO: the settings that modules have in Caddy's JSON are missing here, so a new
+// target of the export leaves no entry.
 func (gw *Gateway) auditConfigApplied(ctx context.Context, cfg *config.Site) {
 	if err := gw.auditSource(ctx, configSourceYAML, flattenConfig(gw.base), auditlog.Origin{Actor: auditlog.Config()}); err != nil {
 		gw.log.Error("audit log: the applied configuration is not recorded", "source", configSourceYAML, "err", err)

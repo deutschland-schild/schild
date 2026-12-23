@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -79,7 +77,7 @@ func (l *logTarget) count(id string) int {
 func exportTo(l *logTarget) string {
 	// The interval is longer than the test: a record arrives because the queue
 	// is sent at the end of its instance.
-	return fmt.Sprintf("export: {streams: {requests: true}, flush_interval_ms: 60000, otlp: {enabled: true, endpoint: %q}}\n", l.URL+"/v1/logs")
+	return fmt.Sprintf(`{"streams": {"requests": true}, "flush_interval_ms": 60000, "otlp": {"enabled": true, "endpoint": %q}}`, l.URL+"/v1/logs")
 }
 
 func emit(gw *core.Gateway) string {
@@ -91,17 +89,10 @@ func emit(gw *core.Gateway) string {
 // reload runs, and the last ones arrive when the gateway ends.
 func TestReloadSwapsTheExport(t *testing.T) {
 	first, second := newLogTarget(t), newLogTarget(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: exportTo(first)})
-	path := filepath.Join(h.Dir, "schild.yaml")
-	reload := func(old, next string) {
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"export": exportTo(first)}})
+	reload := func(settings string) {
 		t.Helper()
-		b, err := os.ReadFile(path)
-		if err != nil || !strings.Contains(string(b), old) {
-			t.Fatalf("%v: the file has no %q", err, old)
-		}
-		if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, next, 1)), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		h.ModuleSettings["export"] = settings
 		if _, err := h.Reload(); err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +125,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 			h.Visit("GET", p, "198.51.100.7", "", "")
 		}
 	}()
-	reload(exportTo(first), exportTo(second))
+	reload(exportTo(second))
 	time.Sleep(50 * time.Millisecond)
 	close(stop)
 	<-done
@@ -148,7 +139,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 		}
 	}
 	// Off, and nothing goes out. The target before gets what it has queued.
-	reload(exportTo(second), "export: {otlp: {enabled: false}}\n")
+	reload(`{"otlp": {"enabled": false}}`)
 	// It sends that after the reload has returned.
 	for end := time.Now().Add(5 * time.Second); second.count(after)*second.count("/after") == 0 && time.Now().Before(end); {
 		time.Sleep(5 * time.Millisecond)
@@ -166,7 +157,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 	}
 	off := emit(h.Gateway)
 	h.Gateway.Events.Flush(t.Context())
-	reload("export: {otlp: {enabled: false}}\n", exportTo(second))
+	reload(exportTo(second))
 	// Written when the gateway already stops.
 	last := emit(h.Gateway)
 	if err := h.Stop(); err != nil {
@@ -181,16 +172,8 @@ func TestReloadSwapsTheExport(t *testing.T) {
 // cannot work.
 func TestReloadRefusesABrokenExport(t *testing.T) {
 	target := newLogTarget(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: exportTo(target)})
-	path := filepath.Join(h.Dir, "schild.yaml")
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	broken := strings.Replace(string(b), "otlp: {enabled: true,", "otlp: {enabled: true, bearer_token_file: /nowhere/token,", 1)
-	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"export": exportTo(target)}})
+	h.ModuleSettings["export"] = strings.Replace(exportTo(target), `"enabled": true,`, `"enabled": true, "bearer_token_file": "/nowhere/token",`, 1)
 	if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), "bearer_token_file") {
 		t.Fatalf("reload: %v, want an error that names bearer_token_file", err)
 	}
@@ -200,5 +183,28 @@ func TestReloadRefusesABrokenExport(t *testing.T) {
 	}
 	if target.count(id) != 1 {
 		t.Errorf("an event after the refused reload arrived %d times", target.count(id))
+	}
+}
+
+// TestARouteKeepsTheExport: the gateway makes a config itself when a website is added
+// over the integration API. The modules keep their settings in it.
+func TestARouteKeepsTheExport(t *testing.T) {
+	target := newLogTarget(t)
+	b := startReloadBench(t, groupCaddyfile)
+	b.ModuleSettings = map[string]string{"export": exportTo(target)}
+	if _, err := b.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"first", "second"} { // the second starts from a config of the gateway
+		if err := b.Gateway.PutRoute(t.Context(), benchRoute(b, id)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := emit(b.Gateway)
+	if err := b.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if target.count(id) != 1 {
+		t.Errorf("an event after a website was added arrived %d times, want 1", target.count(id))
 	}
 }

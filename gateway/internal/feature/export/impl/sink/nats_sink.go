@@ -11,8 +11,8 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 )
 
@@ -26,7 +26,7 @@ import (
 // connect again.
 type NATSSink struct {
 	// dependencies
-	cfg config.NATSExport
+	cfg config.NATSConfig
 	log *slog.Logger
 
 	// instantiated
@@ -40,7 +40,7 @@ type NATSSink struct {
 }
 
 // NewNATSSink reads the credentials from their files. It does not connect.
-func NewNATSSink(cfg config.NATSExport, gatewayNodeID string, log *slog.Logger) (*NATSSink, error) {
+func NewNATSSink(cfg config.NATSConfig, gatewayNodeID string, log *slog.Logger) (*NATSSink, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -125,7 +125,7 @@ func (s *NATSSink) ensureConnected() error {
 func (s *NATSSink) subject(record export_record.ExportRecord) string {
 	prefix := s.cfg.SubjectPrefix
 	if prefix == "" {
-		prefix = config.DefaultNATSSubjectPrefix
+		prefix = config.DefaultSubjectPrefix
 	}
 	if record.Stream == export_record.StreamRequest {
 		return prefix + ".requests"

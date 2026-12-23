@@ -94,6 +94,8 @@ type Harness struct {
 	endModules  func() // of core.NewGateway, without Listeners
 	cancel      context.CancelFunc
 	Password    string
+	// ModuleSettings are those of Options for the next Reload.
+	ModuleSettings map[string]string
 	// SetupCode is the one of the first start, "" with a password or a reset.
 	SetupCode string
 	// NewErr is the error of core.NewGateway with Options.NewFails.
@@ -112,6 +114,10 @@ type Options struct {
 	// and crowdsec.auto_update false unless they name local or crowdsec;
 	// {rules.d} stands for <dir>/rules.d.
 	Rules string
+	// ModuleSettings is the JSON of modules by their name (apps.schild.modules), e.g.
+	// "export". Only with Listeners: without them no Caddy loads the modules. The
+	// test may change Harness.ModuleSettings before a Reload.
+	ModuleSettings map[string]string
 	// Listeners starts the gateway through Caddy, as the binary does, with
 	// real listeners (sites, dashboard, metrics) on free ports instead of
 	// in-process handlers.
@@ -382,6 +388,24 @@ func Module[M any](h *Harness) M {
 	return none
 }
 
+// adapt makes the Caddy config of the schild.yaml and puts ModuleSettings into it.
+func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning, error) {
+	b, said, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	if err != nil || len(h.ModuleSettings) == 0 {
+		return b, said, err
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		return nil, said, err
+	}
+	loaded := cfg["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)
+	for name, settings := range h.ModuleSettings {
+		loaded[name] = json.RawMessage(settings)
+	}
+	b, err = json.Marshal(cfg)
+	return b, said, err
+}
+
 // startCaddy starts the gateway as `schild run` does: the config of the
 // adapter, loaded by Caddy, which starts the module schild. It returns when
 // all of it runs. Caddy stops when ctx ends or the process gets SIGTERM, the
@@ -406,7 +430,8 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 	}
 	term := make(chan os.Signal, 1)
 	signal.Notify(term, syscall.SIGTERM)
-	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	h.ModuleSettings = o.ModuleSettings
+	cfg, _, err := h.adapt(path, body)
 	if err == nil {
 		err = caddy.Load(cfg, true)
 	}
@@ -437,7 +462,7 @@ func (h *Harness) Reload() (warnings []string, err error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, said, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
+	cfg, said, err := h.adapt(path, body)
 	for _, w := range said {
 		warnings = append(warnings, w.Message)
 	}

@@ -46,7 +46,7 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err != nil {
 		return nil, warnings, err
 	}
-	if cfgJSON, err = withSchild(m, path, base, dataDir, file); err != nil {
+	if cfgJSON, err = withSchild(m, path, base, dataDir, file, modulesOfBuild()); err != nil {
 		return nil, warnings, err
 	}
 	if err := checkOwnListeners(cfg, cfgJSON); err != nil {

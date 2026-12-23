@@ -474,6 +474,8 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [ ] `behaviour`: its routes out of the dashboard (`behaviour.Rules`), and its settings out of `internal/app`
 - [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
 - [ ] Before a release: `config_sha256` after a reload (list "TODO", "Bug this RFC brought")
+- [x] `export`: its settings lie in Caddy's JSON (`apps.schild.modules.export`), no longer in `schild.yaml`. The other modules follow one by one
+- [ ] Before a release: a change of the settings of a module leaves an entry in the audit log (`auditConfigApplied`), and `schild.yaml` or what follows it has a place for them that `schild reload` reads
 - [ ] LATER: B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
 - [x] `monitoring`: `schild.monitoring`. Without it the gateway starts only with `monitoring.enabled: false`
 - [x] `agentapi` and `dashboard`: `schild.agentapi`, `schild.dashboard`. Without them the gateway starts only while they are switched off

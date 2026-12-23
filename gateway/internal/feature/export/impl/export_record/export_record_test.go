@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -14,12 +14,12 @@ func TestApplyIPMode(t *testing.T) {
 	cases := []struct {
 		raw, mode, want string
 	}{
-		{"203.0.113.42", config.ExportIPTruncated, "203.0.113.0/24"},
-		{"2001:db8:1:2:3::4", config.ExportIPTruncated, "2001:db8:1::/48"},
-		{"::ffff:203.0.113.42", config.ExportIPTruncated, "203.0.113.0/24"},
-		{"203.0.113.42", config.ExportIPFull, "203.0.113.42"},
-		{"203.0.113.42", config.ExportIPNone, ""},
-		{"", config.ExportIPFull, ""},
+		{"203.0.113.42", config.IPTruncated, "203.0.113.0/24"},
+		{"2001:db8:1:2:3::4", config.IPTruncated, "2001:db8:1::/48"},
+		{"::ffff:203.0.113.42", config.IPTruncated, "203.0.113.0/24"},
+		{"203.0.113.42", config.IPFull, "203.0.113.42"},
+		{"203.0.113.42", config.IPNone, ""},
+		{"", config.IPFull, ""},
 	}
 	for _, tc := range cases {
 		if got := applyIPModeToText(tc.raw, tc.mode); got != tc.want {
@@ -41,7 +41,7 @@ func TestNewFromRequestRedactsPathAndNormalizesHost(t *testing.T) {
 		Status:  200,
 		Client:  netip.MustParseAddr("203.0.113.42"),
 	}
-	rec := NewFromRequest("gw-1", config.ExportIPTruncated, e)
+	rec := NewFromRequest("gw-1", config.IPTruncated, e)
 	if rec.Host != "shop.example.com" {
 		t.Errorf("Host = %q, want %q", rec.Host, "shop.example.com")
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/caddyserver/caddy/v2"
@@ -26,12 +27,14 @@ func (a *App) loadModules(ctx caddy.Context) error {
 			a.ModulesRaw[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
 		}
 	}
+	settings := maps.Clone(a.ModulesRaw) // LoadModule empties the field
 	loaded, err := ctx.LoadModule(a, "ModulesRaw")
 	if err != nil {
 		return fmt.Errorf("schild: %w", err)
 	}
 	a.modules = core.LoadedModules{
 		Factories:   map[string]modules.SchildServiceFactory{},
+		Settings:    settings,
 		AtConfigEnd: func(f func() error) { a.atConfigEnd = append(a.atConfigEnd, f) },
 	}
 	for name, guest := range loaded.(map[string]any) {
@@ -51,8 +54,6 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 		on              bool
 		setting, module string
 	}{
-		{cfg.Export.OTLP.Enabled, "export.otlp.enabled", "schild.export"},
-		{cfg.Export.NATS.Enabled, "export.nats.enabled", "schild.export"},
 		{cfg.Bots.FCrDNSOn(), "bots.verify.fcrdns", "schild.bots"},
 		{cfg.IntegrationAPI.Enabled, "integration_api.enabled", "schild.integrationapi"},
 		{cfg.Monitoring.On(), "monitoring.enabled", "schild.monitoring"},

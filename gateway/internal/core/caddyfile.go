@@ -182,17 +182,27 @@ func (gw *Gateway) loadThroughCaddy(n *nextIngress, replaces string) error {
 	if err := json.Unmarshal(n.ing.JSON, &m); err != nil {
 		return err
 	}
-	cfgJSON, err := withSchild(m, gw.opts.ConfigPath, gw.settingsFile(), gw.dataDir, n.caddyfile(replaces))
+	cfgJSON, err := withSchild(m, gw.opts.ConfigPath, gw.settingsFile(), gw.dataDir, n.caddyfile(replaces), gw.modules.Load().settings)
 	if err != nil {
 		return err
 	}
 	return gw.opts.Load(cfgJSON)
 }
 
+// modulesOfBuild lists every module of the build, each with its defaults.
+func modulesOfBuild() map[string]json.RawMessage {
+	all := map[string]json.RawMessage{}
+	for id := range caddymodule.Modules() {
+		all[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
+	}
+	return all
+}
+
 // withSchild adds to the Caddy config m of the sites what makes it a config of
 // schild: the app schild, and the admin API on a socket that only the user of
-// schild opens. file is nil without a Caddyfile.
-func withSchild(m map[string]any, path string, base map[string]any, dataDir string, file *Caddyfile) ([]byte, error) {
+// schild opens. file is nil without a Caddyfile. settings are the modules to run, each
+// with its JSON.
+func withSchild(m map[string]any, path string, base map[string]any, dataDir string, file *Caddyfile, settings map[string]json.RawMessage) ([]byte, error) {
 	m["admin"] = map[string]any{
 		"listen": "unix/" + host_commands.SocketPath(dataDir) + "|0600",
 		// The files of the operator are the configuration. A stored copy
@@ -204,7 +214,7 @@ func withSchild(m map[string]any, path string, base map[string]any, dataDir stri
 		apps = map[string]any{}
 		m["apps"] = apps
 	}
-	schild := map[string]any{"config_file": path, "site": base}
+	schild := map[string]any{"config_file": path, "site": base, "modules": settings}
 	if file != nil {
 		schild["caddyfile"] = file
 	}

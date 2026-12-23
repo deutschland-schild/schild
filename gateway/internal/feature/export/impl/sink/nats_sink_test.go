@@ -3,7 +3,7 @@ package sink
 import (
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 )
 
 func TestShortEventType(t *testing.T) {
@@ -23,7 +23,7 @@ func TestShortEventType(t *testing.T) {
 
 func TestNATSSinkStartsWhenBrokerDown(t *testing.T) {
 	// An unreachable NATS broker must never prevent Schild from starting.
-	cfg := config.NATSExport{
+	cfg := config.NATSConfig{
 		Enabled:       true,
 		URLs:          []string{"nats://127.0.0.1:1"},
 		SubjectPrefix: "schild",
