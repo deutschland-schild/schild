@@ -1,4 +1,4 @@
-package hostsetup
+package host_setup
 
 import (
 	"bytes"
@@ -42,7 +42,7 @@ func read(t *testing.T, in *Installer, path string) string {
 
 // The embedded units are the ones documented in docs/ops/systemd.
 func TestEmbeddedUnitsMatchDocs(t *testing.T) {
-	docs := filepath.Join("..", "..", "..", "docs", "ops", "systemd")
+	docs := filepath.Join("..", "..", "..", "..", "..", "docs", "ops", "systemd")
 	if _, err := os.Stat(docs); err != nil {
 		t.Skip("docs/ops/systemd not in this tree")
 	}

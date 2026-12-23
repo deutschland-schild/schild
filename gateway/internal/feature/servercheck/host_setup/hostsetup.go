@@ -1,4 +1,4 @@
-// Package hostsetup is `schild check install` and `schild check uninstall`
+// Package host_setup is `schild check install` and `schild check uninstall`
 // (FEAT-16): it sets up the server check as systemd units on the host,
 // from the unit files embedded in the binary.
 //
@@ -13,7 +13,7 @@
 //   - service: schild runs as schild.service with the user schild. The
 //     reports get that group, and a drop-in lets the service write the
 //     request file of "Jetzt prüfen".
-package hostsetup
+package host_setup
 
 import (
 	"bufio"

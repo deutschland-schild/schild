@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostsetup"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_setup"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -34,7 +34,7 @@ var CheckCommand = command_line.Command{
 // units; the check itself stays read only (FEAT-16).
 func runCheckCommand(args []string) error {
 	if len(args) > 0 && (args[0] == "install" || args[0] == "uninstall") {
-		os.Exit(hostsetup.Main(args[0], args[1:], buildinfo.Version))
+		os.Exit(host_setup.Main(args[0], args[1:], buildinfo.Version))
 	}
 	os.Exit(host_cli.Check("schild check", args, gatewaySettings))
 	return nil
