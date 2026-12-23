@@ -2279,7 +2279,7 @@ components:
           properties:
             source: { type: string }
             built_at: { $ref: "#/components/schemas/Timestamp" }
-            provider: { type: string, enum: [dbip, ipinfo, maxmind], description: "schild.yaml geo.provider." }
+            provider: { type: string, enum: [dbip, ipinfo, maxmind], description: "Setting provider of the module geo." }
             databases: { type: array, maxItems: 4, items: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$" }, description: "Databases in use (downloading providers)." }
             optional_fields: { type: array, maxItems: 6, uniqueItems: true, items: { type: string, enum: [is_vpn, is_proxy, is_tor, is_hosting, is_mobile, carrier] }, description: "Paid-tier fields the database provides." }
             refreshed_at: { $ref: "#/components/schemas/NullableTimestamp", description: "Last successful download." }

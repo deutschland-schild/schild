@@ -31,7 +31,6 @@ var liveKeys = []string{
 	"audit.keep_days",
 	"behaviour",
 	"dashboard",
-	"geo",
 	"host_check",
 	"listen.dashboard",
 	"listen.proxy",

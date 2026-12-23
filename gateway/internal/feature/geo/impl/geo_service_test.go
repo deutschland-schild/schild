@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/database_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
 )
@@ -35,7 +35,7 @@ type reloads struct {
 	shared *GeoState
 	srv    *httptest.Server
 	logs   *logBuf
-	cfg    config.Geo
+	cfg    config.GeoConfig
 }
 
 func newReloads(t *testing.T, answer http.HandlerFunc) *reloads {
@@ -47,11 +47,11 @@ func newReloads(t *testing.T, answer http.HandlerFunc) *reloads {
 	if err := os.WriteFile(token, []byte(testIPInfoToken), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r.cfg = config.Geo{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: cgeo.IPInfo, TokenFile: token, Database: []string{"ipinfo_lite"}, RefreshHours: 24}
+	r.cfg = config.GeoConfig{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: cgeo.IPInfo, TokenFile: token, Database: []string{"ipinfo_lite"}, RefreshHours: 24}
 	return r
 }
 
-func (r *reloads) load(cfg config.Geo) *GeoService {
+func (r *reloads) load(cfg config.GeoConfig) *GeoService {
 	s := NewGeoService(cfg, r.shared, slog.New(slog.NewTextHandler(r.logs, nil)))
 	if s.updater != nil {
 		s.updater.baseURL, s.updater.client = r.srv.URL, r.srv.Client()
@@ -166,7 +166,7 @@ func TestFailureEndsWithItsProvider(t *testing.T) {
 	before := r.load(r.cfg)
 	before.Start()
 	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == geo.DownloadErrorTokenRejected })
-	after := r.load(config.Geo{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP})
+	after := r.load(config.GeoConfig{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP})
 	after.Start()
 	before.Stop()
 	if src := after.SourceInfo(); src.LastError != "" || !src.LastErrorAt.IsZero() {
@@ -205,7 +205,7 @@ func TestMissingDatabaseIsNotedOnce(t *testing.T) {
 	if _, ok := FindDatabaseFile(r.cfg.DBPath); ok {
 		t.Skip("a bundled geo database is installed on this machine")
 	}
-	r.cfg = config.Geo{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP}
+	r.cfg = config.GeoConfig{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP}
 	const missing, broken = "no geo database at", "geo database not loaded"
 	reload := func(what string, wantMissing, wantBroken int) {
 		t.Helper()

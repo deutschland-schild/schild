@@ -166,7 +166,7 @@ services:
     environment: *schildenv              # mode observe, profile test
     volumes:
       - ./config/t1/api:/etc/schild:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./secrets/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
 
@@ -175,7 +175,7 @@ services:
     environment: *schildenv              # mode autoblock, profile production
     volumes:
       - ./config/t1/shop:/etc/schild:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./secrets/geo:/var/lib/schild/geo:ro
       - data-shop:/var/lib/schild
       - export-shop:/var/lib/schild/export
 
@@ -291,17 +291,17 @@ services:
   schild-wp:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/wp:/etc/schild:ro", "./secrets/geo:/usr/share/schild/geo-fixture:ro"]
+    volumes: ["./config/t1/wp:/etc/schild:ro", "./secrets/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   schild-dvwa:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/dvwa:/etc/schild:ro", "./secrets/geo:/usr/share/schild/geo-fixture:ro"]
+    volumes: ["./config/t1/dvwa:/etc/schild:ro", "./secrets/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   schild-juice:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/juice:/etc/schild:ro", "./secrets/geo:/usr/share/schild/geo-fixture:ro"]
+    volumes: ["./config/t1/juice:/etc/schild:ro", "./secrets/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   stripper-wp:
     <<: *stripper

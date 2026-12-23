@@ -9,9 +9,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
 )
 
 // GeoService is the geo database of one config:
@@ -23,7 +23,7 @@ type GeoService struct {
 	*GeoDatabase
 
 	// dependencies
-	cfg   config.Geo
+	cfg   config.GeoConfig
 	state *GeoState
 	log   *slog.Logger
 
@@ -43,7 +43,7 @@ type GeoState struct {
 	// downloading has room for one: two updaters never write into a directory at once.
 	downloading chan struct{}
 	// settings are those of the last updater. Only who is downloading touches them.
-	settings config.Geo
+	settings config.GeoConfig
 	// lastFailure is nil when the last download worked.
 	lastFailure atomic.Pointer[failedDownload]
 
@@ -53,7 +53,7 @@ type GeoState struct {
 
 const restartCrashedLoopAfter = time.Minute
 
-func NewGeoService(cfg config.Geo, state *GeoState, log *slog.Logger) *GeoService {
+func NewGeoService(cfg config.GeoConfig, state *GeoState, log *slog.Logger) *GeoService {
 	s := &GeoService{cfg: cfg, state: state, log: log}
 	s.GeoDatabase, s.updater, s.openError = openConfiguredDatabase(cfg, log)
 	if s.updater != nil {

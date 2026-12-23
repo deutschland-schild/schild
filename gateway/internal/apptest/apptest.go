@@ -42,6 +42,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -97,6 +98,9 @@ type Harness struct {
 	Password    string
 	// ModuleSettings are those of Options for the next Reload.
 	ModuleSettings map[string]string
+	// ownSettings is what the harness itself sets, for modules that are not in
+	// ModuleSettings.
+	ownSettings map[string]string
 	// SetupCode is the one of the first start, "" with a password or a reset.
 	SetupCode string
 	// NewErr is the error of core.NewGateway with Options.NewFails.
@@ -206,9 +210,11 @@ func New(t testing.TB, o Options) *Harness {
 		_, _ = io.Copy(io.Discard, r.Body)
 		_, _ = io.WriteString(w, "app ok")
 	}))
-	if err := geo.WriteFixture(filepath.Join(h.Dir, "geo", "geo.mmdb")); err != nil {
+	geoDatabase := filepath.Join(h.Dir, "geo", "geo.mmdb")
+	if err := geo.WriteFixture(geoDatabase); err != nil {
 		t.Fatal(err)
 	}
+	h.setModuleSettings(o, geoDatabase)
 	// Tests never reach the real hub; a test that wants updates sets its own
 	// crowdsec section in Rules. rules.d lies in the test's directory.
 	rulesYAML := "\nrules:\n" + strings.ReplaceAll(o.Rules, "{rules.d}", strconv.Quote(filepath.Join(h.Dir, "rules.d")))
@@ -249,7 +255,7 @@ func New(t testing.TB, o Options) *Harness {
 		}
 		delete(loaded, o.Without)
 		var forConfig core.LoadedModules
-		if forConfig, h.endModules, err = oneConfig(t, loaded, o.ModuleSettings); err == nil {
+		if forConfig, h.endModules, err = oneConfig(t, loaded, h.AllModuleSettings()); err == nil {
 			gw, err = core.NewGateway(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
 		}
 	}
@@ -398,11 +404,29 @@ func Module[M any](h *Harness) M {
 	return none
 }
 
-// adapt makes the Caddy config of the schild.yaml and puts ModuleSettings into it, and
-// AgentAddr unless they have settings of the agent API.
+func (h *Harness) setModuleSettings(o Options, geoDatabase string) {
+	h.ModuleSettings = map[string]string{}
+	maps.Copy(h.ModuleSettings, o.ModuleSettings)
+	h.ownSettings = map[string]string{
+		"geo": fmt.Sprintf(`{"db_path": %q}`, geoDatabase),
+	}
+	if h.AgentAddr != "" {
+		h.ownSettings["agentapi"] = fmt.Sprintf(`{"listen": %q}`, h.AgentAddr)
+	}
+}
+
+// AllModuleSettings are ModuleSettings and what the harness sets itself, for
+// LoadModulesWith.
+func (h *Harness) AllModuleSettings() map[string]string {
+	all := maps.Clone(h.ownSettings)
+	maps.Copy(all, h.ModuleSettings)
+	return all
+}
+
+// adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it.
 func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning, error) {
 	b, said, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
-	if err != nil || len(h.ModuleSettings) == 0 && h.AgentAddr == "" {
+	if err != nil {
 		return b, said, err
 	}
 	var cfg map[string]any
@@ -410,10 +434,7 @@ func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning
 		return nil, said, err
 	}
 	loaded := cfg["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)
-	if h.AgentAddr != "" {
-		loaded["agentapi"] = map[string]string{"listen": h.AgentAddr}
-	}
-	for name, settings := range h.ModuleSettings {
+	for name, settings := range h.AllModuleSettings() {
 		loaded[name] = json.RawMessage(settings)
 	}
 	b, err = json.Marshal(cfg)
@@ -444,7 +465,6 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 	}
 	term := make(chan os.Signal, 1)
 	signal.Notify(term, syscall.SIGTERM)
-	h.ModuleSettings = o.ModuleSettings
 	cfg, _, err := h.adapt(path, body)
 	if err == nil {
 		err = caddy.Load(cfg, true)
@@ -516,8 +536,8 @@ func (h *Harness) yaml(o Options, dashAddr, metricsAddr string) string {
 	} else {
 		fmt.Fprintf(&b, "listen:\n  proxy: %q\n  dashboard: %q\n  metrics: %q\nupstream:\n  url: %q\n", h.ProxyAddr, dashAddr, metricsAddr, h.Backend.URL)
 	}
-	fmt.Fprintf(&b, "waf:\n  eval_timeout_ms: 5000\ngeo:\n  db_path: %s\nstorage:\n  path: %s\nallowlist:\n  - { ip: 192.0.2.10, label: \"Testlab admin\", level: no_block, expires: never }\n%s",
-		filepath.Join(h.Dir, "geo", "geo.mmdb"), filepath.Join(h.Dir, "data"), o.Extra)
+	fmt.Fprintf(&b, "waf:\n  eval_timeout_ms: 5000\nstorage:\n  path: %s\nallowlist:\n  - { ip: 192.0.2.10, label: \"Testlab admin\", level: no_block, expires: never }\n%s",
+		filepath.Join(h.Dir, "data"), o.Extra)
 	return b.String()
 }
 

@@ -45,7 +45,7 @@ func TestReloadOfSettings(t *testing.T) {
 
 	next := strings.Replace(text, "ip: 192.0.2.10,", "ip: 192.0.2.77,", 1) +
 		"behaviour: {rate_limits: [{id: shop-search, route: /suche, limit: 5, per: 1m, mode: observe}]}\nwaiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
-	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(next), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(next), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestReloadOfSettings(t *testing.T) {
 	if h.Gateway.Store != store || h.Gateway.Gate != gate || h.Gateway.Engine().EngineState != counters {
 		t.Error("the reload built new state")
 	}
-	back, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	back, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
 	if err != nil {
 		t.Fatal(err)
 	}

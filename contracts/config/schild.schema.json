@@ -121,21 +121,6 @@
         "raw_body_limit_bytes": { "description": "v0.5 (D41): size limit of a raw body, one that is neither text nor multipart (body-limits.md section 3), in every mode: 413 raw_body_too_large. No media type exempts a body from inspection, ever. request_body_limit_bytes still applies when it is lower. Raise it only for an application that takes raw uploads, after checking its access logs; declared upload routes come later.", "type": "integer", "minimum": 1024, "maximum": 134217728, "default": 131072 }
       }
     },
-    "geo": {
-      "x-scope": "gateway",
-      "description": "Country and ASN of client addresses, always looked up locally. v0.5 (MVP-22, D35): with provider ipinfo or maxmind the gateway downloads that provider's database with the operator's own token (bring your own key) from the provider's fixed download host, checks size, format and sample lookups, swaps it in atomically and keeps the last good database on any failure. No visitor address is ever sent to a provider; the database is not redistributed by the project. The token comes from token_file or the environment variable SCHILD_GEO_TOKEN (for maxmind \"<account id>:<licence key>\"), never from this file; it is never logged and never returned by any API. The download is the only outbound connection of this section, off unless a provider other than dbip is set, and works with network.enabled false.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "db_path": { "description": "The bundled DB-IP Lite database (provider dbip).", "$ref": "#/$defs/path", "default": "/var/lib/schild/geo/geo.mmdb" },
-        "provider": { "description": "dbip: the bundled DB-IP Lite country and ASN database (default, no download). ipinfo: IPinfo database with the operator's token. maxmind: MaxMind GeoLite2 or a paid GeoIP2 licence of the operator. Paid-tier fields (VPN, proxy, Tor, hosting, mobile carrier) are used only when the database provides them.", "type": "string", "enum": ["dbip", "ipinfo", "maxmind"], "default": "dbip" },
-        "token_file": { "description": "File with the token (one line; mode 0600 recommended, preflight warns otherwise). Only with ipinfo or maxmind.", "$ref": "#/$defs/path" },
-        "database": { "description": "Databases of the provider to download and merge (the first that has a field wins). Defaults: ipinfo [ipinfo_lite]; maxmind [GeoLite2-Country, GeoLite2-ASN]. Paid examples: ipinfo_plus; GeoIP2-Country, GeoIP2-ISP, GeoIP2-Anonymous-IP, GeoIP2-Connection-Type. Only with ipinfo or maxmind.", "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$" } },
-        "refresh_hours": { "description": "Download interval. Only with ipinfo or maxmind.", "type": "integer", "minimum": 1, "maximum": 168, "default": 24 }
-      },
-      "if": { "properties": { "provider": { "enum": ["ipinfo", "maxmind"] } }, "required": ["provider"] },
-      "else": { "not": { "anyOf": [{ "required": ["token_file"] }, { "required": ["database"] }, { "required": ["refresh_hours"] }] } }
-    },
     "storage": {
       "x-scope": "gateway",
       "type": "object",

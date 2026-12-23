@@ -21,7 +21,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
 // testSite is one schild.yaml for tests plus its directories.
@@ -39,9 +38,6 @@ func (s *testSite) dataDir() string { return filepath.Join(s.dir, "data") }
 func writeSite(t *testing.T, extra string) *testSite {
 	t.Helper()
 	dir := t.TempDir()
-	if err := geo.WriteFixture(filepath.Join(dir, "geo", "geo.mmdb")); err != nil {
-		t.Fatal(err)
-	}
 	s := &testSite{dir: dir, cfgPath: filepath.Join(dir, "schild.yaml"), dash: testport.Free(t), metrics: testport.Free(t)}
 	yaml := fmt.Sprintf(`config_version: 0
 node_name: plugin-test
@@ -53,15 +49,13 @@ upstream:
   url: "http://127.0.0.1:9"
 waf:
   eval_timeout_ms: 5000
-geo:
-  db_path: %s
 storage:
   path: %s
 rules:
   crowdsec: {auto_update: false}
   local: {dir: %q}
 %s`, testport.Free(t), s.dash, s.metrics,
-		filepath.Join(dir, "geo", "geo.mmdb"), filepath.Join(dir, "data"), filepath.Join(dir, "rules.d"), extra)
+		filepath.Join(dir, "data"), filepath.Join(dir, "rules.d"), extra)
 	if err := os.WriteFile(s.cfgPath, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}

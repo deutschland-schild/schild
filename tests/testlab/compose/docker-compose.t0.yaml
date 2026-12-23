@@ -147,7 +147,7 @@ services:
       SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
     volumes:
       - ./config/t0/api:/etc/schild:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./secrets/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
     networks: [sites]                      # D72: no federation, the gateway talks to no lab or relay
@@ -209,7 +209,7 @@ services:
       SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
     volumes:
       - ./config/t0/api-t12:/etc/schild:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./secrets/geo:/var/lib/schild/geo:ro
       - data-api-t12:/var/lib/schild
       - export-api-t12:/var/lib/schild/export
     depends_on: { front-api: { condition: service_started } }

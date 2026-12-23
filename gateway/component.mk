@@ -69,9 +69,12 @@ gateway-coraza: ## Coraza conformance of all valid SecLang vectors
 GATEWAY_DEV_DIR := /tmp/schild-dev
 gateway-run: ## run schild locally (proxy :8080 -> 127.0.0.1:8081, dashboard 127.0.0.1:8788), test profile
 	mkdir -p $(GATEWAY_DEV_DIR)/geo $(GATEWAY_DEV_DIR)/rules.d
+	mkdir -p -m 700 $(GATEWAY_DEV_DIR)/data
 	cp gateway/deploy/rules.d/*.conf $(GATEWAY_DEV_DIR)/rules.d/
 	cd gateway && $(GO) run ./cmd/schild geo-fixture -out $(GATEWAY_DEV_DIR)/geo/geo.mmdb
-	cd gateway && SCHILD_LOG_FORMAT=text $(GO) run ./cmd/schild run --config deploy/dev.schild.yaml
+	cd gateway && $(GO) run ./cmd/schild adapt --config deploy/dev.schild.yaml > $(GATEWAY_DEV_DIR)/adapted.json
+	python3 -c 'import json, sys; cfg, modules = (json.load(open(p)) for p in sys.argv[1:]); cfg["apps"]["schild"]["modules"].update(modules); print(json.dumps(cfg))' $(GATEWAY_DEV_DIR)/adapted.json gateway/deploy/dev.modules.json > $(GATEWAY_DEV_DIR)/caddy.json
+	cd gateway && SCHILD_LOG_FORMAT=text $(GO) run ./cmd/schild run --config $(GATEWAY_DEV_DIR)/caddy.json
 
 gateway-agent: ## bin/schild-agent only (GOOS/GOARCH as usual, e.g. GOOS=linux GOARCH=arm64)
 	@mkdir -p $(BIN_DIR)

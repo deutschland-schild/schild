@@ -4528,7 +4528,7 @@
         "uniqueItems": true
        },
        "provider": {
-        "description": "schild.yaml geo.provider.",
+        "description": "Setting provider of the module geo.",
         "enum": [
          "dbip",
          "ipinfo",

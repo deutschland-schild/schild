@@ -45,7 +45,6 @@ type Site struct {
 	Upstream    Upstream    `json:"upstream"`
 	Ingress     Ingress     `json:"ingress"`
 	WAF         WAF         `json:"waf"`
-	Geo         Geo         `json:"geo"`
 	Storage     Storage     `json:"storage"`
 	Retention   Retention   `json:"retention"`
 	Dashboard   Dashboard   `json:"dashboard"`
@@ -309,46 +308,6 @@ type WAFBody struct {
 	MaxLargeInFlight int `json:"max_large_in_flight,omitempty"`
 }
 
-// Geo is the local geo lookup. v0.5 (MVP-22, D35): with Provider ipinfo or
-// maxmind the gateway downloads the provider's database with the operator's
-// own token (from TokenFile or $SCHILD_GEO_TOKEN, never from schild.yaml).
-type Geo struct {
-	DBPath       string   `json:"db_path"`
-	Provider     string   `json:"provider,omitempty"`
-	TokenFile    string   `json:"token_file,omitempty"`
-	Database     []string `json:"database,omitempty"`
-	RefreshHours int      `json:"refresh_hours,omitempty"`
-}
-
-// Geo providers and defaults (v0.5).
-const (
-	GeoDBIP             = "dbip"
-	GeoIPInfo           = "ipinfo"
-	GeoMaxMind          = "maxmind"
-	GeoTokenEnv         = "SCHILD_GEO_TOKEN"
-	DefaultGeoRefreshHr = 24
-)
-
-// GeoDefaultDatabases per downloading provider.
-var GeoDefaultDatabases = map[string][]string{
-	GeoIPInfo:  {"ipinfo_lite"},
-	GeoMaxMind: {"GeoLite2-Country", "GeoLite2-ASN"},
-}
-
-// Downloads reports whether the gateway downloads a database (BYOK).
-func (g *Geo) Downloads() bool { return g.Provider == GeoIPInfo || g.Provider == GeoMaxMind }
-
-func (g *Geo) defaults() {
-	orStr(&g.DBPath, "/var/lib/schild/geo/geo.mmdb")
-	orStr(&g.Provider, GeoDBIP)
-	if g.Downloads() {
-		orInt(&g.RefreshHours, DefaultGeoRefreshHr)
-		if len(g.Database) == 0 {
-			g.Database = append([]string(nil), GeoDefaultDatabases[g.Provider]...)
-		}
-	}
-}
-
 type Storage struct {
 	Path string `json:"path"`
 }
@@ -463,7 +422,6 @@ func (s *Site) defaults() {
 	if s.WAF.RawBodyLimitBytes == 0 {
 		s.WAF.RawBodyLimitBytes = bodylimit.DefaultRawLimitBytes
 	}
-	s.Geo.defaults()
 	orStr(&s.Storage.Path, "/var/lib/schild")
 	orInt(&s.Retention.RawIPDays, 14)
 	orInt(&s.Retention.EventsDays, 14)

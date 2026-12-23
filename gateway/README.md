@@ -168,7 +168,7 @@ make gateway-run                                   # schild on 127.0.0.1:8080 in
 make gateway-image                                 # image schild:dev (dev build) with TEST ONLY geo data, no download
 ```
 
-`make gateway-run` uses [deploy/dev.schild.yaml](deploy/dev.schild.yaml) (test profile: nothing is blocked). Run `make ui` first (needs Node.js and pnpm), otherwise the dashboard of `go run` and `make build` is a placeholder page. The image needs no `make ui`: [Dockerfile](Dockerfile) builds the dashboard itself. A plain `docker build -f gateway/Dockerfile .` is a release build with real geo data; `make gateway-image` asks for a dev build with the geo fixture.
+`make gateway-run` uses [deploy/dev.schild.yaml](deploy/dev.schild.yaml) and the settings of modules in [deploy/dev.modules.json](deploy/dev.modules.json) (test profile: nothing is blocked). Run `make ui` first (needs Node.js and pnpm), otherwise the dashboard of `go run` and `make build` is a placeholder page. The image needs no `make ui`: [Dockerfile](Dockerfile) builds the dashboard itself. A plain `docker build -f gateway/Dockerfile .` is a release build with real geo data; `make gateway-image` asks for a dev build with the geo fixture.
 
 Other setups: schild as the ingress with TLS ([deploy/schild.standalone.yaml](deploy/schild.standalone.yaml), see [As the ingress](#as-the-ingress)), or behind a fail-open front proxy ([nginx](deploy/nginx-front.conf), [Caddy](deploy/Caddyfile.front)). Run the container locked down as in the quickstart compose file.
 
@@ -342,6 +342,8 @@ Spec FEAT-06. Contracts v0.4 extended: `behaviour.distributed`, events `schild.d
 ## Geo data
 
 `make images` bakes the TEST ONLY geo fixture into the image by default (`GATEWAY_GEO=fixture`, no download; the test lab also mounts it via `geo.db_path`). With `GATEWAY_GEO=dbip`: DB-IP Lite country + ASN (CC BY 4.0, "IP Geolocation by DB-IP", <https://db-ip.com>), downloaded at image build time, pinned to one month and checked by sha256 (`GEO_MONTH`, `GEO_COUNTRY_SHA256`, `GEO_ASN_SHA256` in the Dockerfile; `make gateway-geo-pin GEO_MONTH=YYYY-MM` prints new values). This is the default of a plain `docker build` and of the published image, shipped in `/usr/share/schild/geo/` with `ATTRIBUTION.txt` and `SHA256SUMS`. `geo.db_path` (default `/var/lib/schild/geo/geo.mmdb`) wins when present; the image directory is the fallback. The files are re-read hourly when they change. Net class: DB-IP Lite has none; a coarse heuristic from the AS organisation (`hosting`, `education`, ...), otherwise `unknown`. Signing the geo data and shipping it with rule updates is open (contracts open point 3).
+
+The settings of the geo lookup lie in Caddy's JSON at `apps.schild.modules.geo`, not in `schild.yaml`; `geo.` stands for that place here.
 
 Own provider (FEAT-11): with `geo.provider: ipinfo` or `maxmind` schild downloads that provider's database every `geo.refresh_hours` (default 24) with your own token (`geo.token_file`, mode 0600, or `SCHILD_GEO_TOKEN`; never in `schild.yaml`, never logged) from the provider's fixed host, checks size, format and sample lookups and swaps it in; on any failure the last good database stays. It is the only outbound connection of the geo section. No visitor address is sent; lookups stay local. The project does not redistribute these databases, so their licence and attribution terms are between you and the provider.
 

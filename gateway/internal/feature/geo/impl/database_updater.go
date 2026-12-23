@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
@@ -100,7 +100,7 @@ var errCapExceeded = errors.New("too large")
 
 // openConfiguredDatabase opens the database cfg names. The databaseUpdater is nil when
 // the provider does not download.
-func openConfiguredDatabase(cfg config.Geo, log *slog.Logger) (*GeoDatabase, *databaseUpdater, error) {
+func openConfiguredDatabase(cfg config.GeoConfig, log *slog.Logger) (*GeoDatabase, *databaseUpdater, error) {
 	if !cfg.Downloads() {
 		database, err := OpenGeoDatabase(cfg.DBPath)
 		return database, nil, err
@@ -121,7 +121,7 @@ func openConfiguredDatabase(cfg config.Geo, log *slog.Logger) (*GeoDatabase, *da
 
 // downloadDirectory is a directory for each provider next to geo.db_path, by default
 // /var/lib/schild/geo/<provider>.
-func downloadDirectory(cfg config.Geo) string {
+func downloadDirectory(cfg config.GeoConfig) string {
 	return filepath.Join(filepath.Dir(cfg.DBPath), cfg.Provider)
 }
 
@@ -330,14 +330,14 @@ func (u *databaseUpdater) readToken() (string, *downloadError) {
 		}
 		raw = string(b)
 	} else if u.getenv != nil {
-		raw = u.getenv(config.GeoTokenEnv)
+		raw = u.getenv(config.TokenEnv)
 	}
 	if i := strings.IndexAny(raw, "\r\n"); i >= 0 {
 		raw = raw[:i]
 	}
 	token := strings.TrimSpace(raw)
 	if token == "" {
-		return "", newDownloadError(geo.DownloadErrorTokenMissing, "no token in token_file or "+config.GeoTokenEnv)
+		return "", newDownloadError(geo.DownloadErrorTokenMissing, "no token in token_file or "+config.TokenEnv)
 	}
 	switch u.provider {
 	case cgeo.MaxMind:

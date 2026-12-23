@@ -22,7 +22,6 @@ rules:
 waf:
   request_body_limit_bytes: 13107200
   eval_timeout_ms: 1000
-geo: { db_path: /usr/share/schild/geo-fixture/geo.mmdb }   # schild geo-fixture (TEST ONLY)
 storage: { path: /var/lib/schild }
 retention:
   raw_ip_days: 7

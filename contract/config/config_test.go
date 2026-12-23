@@ -242,22 +242,6 @@ func TestRetentionAndEvalDefaults(t *testing.T) {
 	}
 }
 
-// v0.5 (MVP-22): geo defaults.
-func TestGeoDefaults(t *testing.T) {
-	s, err := LoadSite(examples + "schild.production.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.Geo.Provider != GeoDBIP || s.Geo.Downloads() || s.Geo.RefreshHours != 0 || s.Geo.Database != nil {
-		t.Fatalf("geo defaults: %+v", s.Geo)
-	}
-	g := Geo{Provider: GeoMaxMind}
-	g.defaults()
-	if !g.Downloads() || g.RefreshHours != 24 || len(g.Database) != 2 {
-		t.Fatalf("maxmind defaults: %+v", g)
-	}
-}
-
 // TestWaitingPageDefault: D37, the waiting page is on unless switched off.
 func TestWaitingPageDefault(t *testing.T) {
 	s, err := LoadSite(examples + "schild.production.yaml")

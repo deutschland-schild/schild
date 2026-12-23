@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
-// Providers (schild.yaml geo.provider).
+// Providers (provider of the module schild.geo).
 const (
 	DBIP    = "dbip"    // bundled DB-IP Lite country + ASN (default)
 	IPInfo  = "ipinfo"  // operator's own IPinfo token

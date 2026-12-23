@@ -34,22 +34,6 @@ func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
 	}
 }
 
-// So is a schild.yaml that has a geo database downloaded.
-func TestGeoProviderWithoutTheModule(t *testing.T) {
-	s := writeSite(t, "")
-	b, err := os.ReadFile(s.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := strings.Replace(string(b), "\ngeo:\n", "\ngeo:\n  provider: ipinfo\n", 1)
-	if err := os.WriteFile(s.cfgPath, []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := provisionSite(t, s.cfgPath); err == nil || !strings.Contains(err.Error(), "geo.provider is ipinfo") || !strings.Contains(err.Error(), "schild.geo") {
-		t.Fatalf("provision: %v, want an error that names the setting and the module", err)
-	}
-}
-
 // The monitoring is on by default, and a Caddy config can leave its module out. Then
 // nothing is counted.
 func TestMonitoringWithoutTheModule(t *testing.T) {

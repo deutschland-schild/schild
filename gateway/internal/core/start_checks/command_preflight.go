@@ -1,6 +1,7 @@
 package start_checks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -41,16 +42,17 @@ func runPreflight(args []string) error {
 	dir := config_file.DataDir(cfg, *data)
 	pf := preflight.Site(cfg)
 	printStoredSettings(dir, base)
+	notes, modulesErr := localChecks(cfg, *cfgPath, dir)
+	for _, n := range notes {
+		fmt.Printf("  %s\n", n)
+	}
 	ingressErr := checkCaddyfile(cfg, dir, true)
 	budgetErr := checkDiskBudget(*cfgPath, cfg, dir, true)
 	pf.Print(os.Stdout)
 	if err := pf.Err(); err != nil {
 		return err
 	}
-	if ingressErr != nil {
-		return ingressErr
-	}
-	return budgetErr
+	return cmp.Or(modulesErr, ingressErr, budgetErr)
 }
 
 // printStoredSettings is the preflight line about settings the dashboard
