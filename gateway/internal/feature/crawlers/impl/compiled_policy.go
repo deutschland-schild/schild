@@ -5,8 +5,8 @@ import (
 	"sync/atomic"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 )
 
 // CompiledPolicy is the policy of one website, made for the gate: the check of a request
@@ -125,4 +125,4 @@ func (p *CompiledPolicy) add(bot uint16, outcome int) {
 	p.counts.ofBot[bot][outcome].Add(1)
 }
 
-var _ modules.CrawlerPolicy = (*CompiledPolicy)(nil)
+var _ crawlers.CrawlerPolicy = (*CompiledPolicy)(nil)

@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 )
 
 // CrawlersState has the policies in force and counts what they did. It outlives a reload:
@@ -134,7 +135,7 @@ func (c *CrawlersState) StoredPolicyOf(website string) *StoredPolicy {
 
 // CrawlerPolicy returns the policy the gate checks a request against, nil when the
 // website blocks no crawler.
-func (c *CrawlersState) CrawlerPolicy(website string) modules.CrawlerPolicy {
+func (c *CrawlersState) CrawlerPolicy(website string) crawlers.CrawlerPolicy {
 	if policy := c.CompiledPolicyOf(website); policy != nil {
 		return policy
 	}
@@ -280,4 +281,4 @@ func (s *PersistentCrawlersState) clone() *PersistentCrawlersState {
 	return copied
 }
 
-var _ modules.CrawlerControl = (*CrawlersState)(nil)
+var _ crawlers.CrawlerControl = (*CrawlersState)(nil)

@@ -12,11 +12,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
@@ -259,7 +259,7 @@ func TestCrawlerHotPathNoAlloc(t *testing.T) {
 	a := netip.MustParseAddr(otherIP)
 	for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 		known.MatchUA(ua) // fill the UA cache
-		var asked modules.CrawlerControl = c
+		var asked crawlers_contract.CrawlerControl = c
 		n := testing.AllocsPerRun(200, func() {
 			t := asked.CrawlerPolicy("shop.example")
 			id, _ := known.MatchUA(ua)
