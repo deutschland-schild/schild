@@ -5,7 +5,7 @@ import (
 	"context"
 
 	"github.com/caddyserver/caddy/v2"
-
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -13,6 +13,7 @@ import (
 
 func init() {
 	caddy.RegisterModule(new(AllowlistServiceFactory))
+	command_line.Register(impl.AllowCommand)
 }
 
 var allowlistStates = state_pool.New[*impl.AllowlistState]()

@@ -51,10 +51,6 @@ var hostCommands = []command_line.Command{
       that reaches a backend; then, as the current user: data directory,
       certificate storage, Caddy provisioning, log files and sockets of
       the Caddyfile (--adapt-only: the Caddyfile only); exit 1 on REFUSE`, Run: cmdIngress},
-	{Name: "allow", Short: "Shows and changes the local allowlist", Long: `  schild allow IP|CIDR|HOST [--ttl 24h|7d|30d|never] [--label TEXT] [--level no_block|bypass_waf]
-  schild allow --mine [--ttl ...] [--label TEXT] allow the address of the current SSH session (SSH_CONNECTION)
-  schild allow list | rm ID
-      show or remove local allowlist entries`, Run: cmdAllow},
 	{Name: "token", Short: "Manages the tokens of the agent API", Long: `  schild token add [--scope SCOPE] [--expires 90d] [--label TEXT] | list | revoke ID | log [ID]
       agent API tokens (agent_api in schild.yaml); shown once, stored hashed;
       SCOPE: ` + contractapi.ScopeList() + `; write scopes need --label`, Run: cmdToken},

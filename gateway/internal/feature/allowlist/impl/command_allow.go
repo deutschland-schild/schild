@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"context"
@@ -15,10 +15,20 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
-func cmdAllow(args []string) error {
+// AllowCommand is `schild allow`.
+var AllowCommand = command_line.Command{
+	Name:  "allow",
+	Short: "Shows and changes the local allowlist",
+	Long: `  schild allow IP|CIDR|HOST [--ttl 24h|7d|30d|never] [--label TEXT] [--level no_block|bypass_waf]
+  schild allow --mine [--ttl ...] [--label TEXT] allow the address of the current SSH session (SSH_CONNECTION)
+  schild allow list | rm ID
+      show or remove local allowlist entries`,
+	Run: runAllowCommand,
+}
+
+func runAllowCommand(args []string) error {
 	fs := flag.NewFlagSet("allow", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "schild.yaml")
 	data := fs.String("data", "", "data directory")
@@ -62,7 +72,7 @@ func cmdAllow(args []string) error {
 	case "rm":
 		return removeFromAllowlist(ctx, st, al, pos)
 	}
-	return addToAllowlist(ctx, st, al, target, allowlist.RequestedAllowlistEntry{Label: *label, Level: *level, TTL: *ttl})
+	return addToAllowlist(ctx, st, al, target, RequestedAllowlistEntry{Label: *label, Level: *level, TTL: *ttl})
 }
 
 func listAllowlist(ctx context.Context, st *store.Store) error {
@@ -100,7 +110,7 @@ func removeFromAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log,
 	})
 }
 
-func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, target string, in allowlist.RequestedAllowlistEntry) error {
+func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, target string, in RequestedAllowlistEntry) error {
 	switch {
 	case strings.Contains(target, "/"):
 		in.CIDR = target
@@ -115,7 +125,7 @@ func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, targ
 			in.Label = in.Label[:64]
 		}
 	}
-	e, errs := allowlist.ValidateAllowlistEntry(in, time.Now().UTC())
+	e, errs := ValidateAllowlistEntry(in, time.Now().UTC())
 	if len(errs) > 0 {
 		for k, v := range errs {
 			fmt.Fprintf(os.Stderr, "  %s: %s\n", k, v)
@@ -132,7 +142,7 @@ func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, targ
 	}); err != nil {
 		return err
 	}
-	fmt.Printf("allowed %s (%s) until %s, id %s - a running schild picks it up within a few seconds\n", target, e.Level, e.Expires, e.ID)
+	fmt.Fprintf(os.Stdout, "allowed %s (%s) until %s, id %s - a running schild picks it up within a few seconds\n", target, e.Level, e.Expires, e.ID)
 	return nil
 }
 

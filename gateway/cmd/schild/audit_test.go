@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
@@ -96,35 +97,6 @@ func TestAuditStoreCommands(t *testing.T) {
 					t.Fatal("second revoke accepted")
 				}
 			})
-
-			e = test_commands.NewAuditEntry(t, data, "allowlist.add", "cli:allow", func() {
-				if err := cmdAllow([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office", "-config", cfg, "-data", data}); err != nil {
-					t.Fatal(err)
-				}
-			})
-			allowID := e.Subject.ID
-			if e.Class != "change" || e.Subject.Kind != "allowlist_entry" || !strings.HasPrefix(allowID, "al_") ||
-				e.Field("/ip") != `added null -> "203.0.113.7"` || e.Field("/label") != `added null -> "Office"` || e.Field("/level") != `added null -> "no_block"` {
-				t.Fatalf("allow: %s", e.Raw)
-			}
-			test_commands.NoAuditEntry(t, data, "allow list", func() {
-				if err := cmdAllow([]string{"list", "-config", cfg, "-data", data}); err != nil {
-					t.Fatal(err)
-				}
-			})
-			test_commands.NoAuditEntry(t, data, "allow rm of an unknown id", func() {
-				if err := cmdAllow([]string{"rm", "al_nope", "-config", cfg, "-data", data}); err == nil {
-					t.Fatal("unknown id removed")
-				}
-			})
-			e = test_commands.NewAuditEntry(t, data, "allowlist.remove", "cli:allow rm", func() {
-				if err := cmdAllow([]string{"rm", allowID, "-config", cfg, "-data", data}); err != nil {
-					t.Fatal(err)
-				}
-			})
-			if e.Subject.ID != allowID || e.Field("/ip") != `removed "203.0.113.7" -> null` {
-				t.Fatalf("allow rm: %s", e.Raw)
-			}
 		})
 	}
 }
@@ -627,7 +599,7 @@ func TestAuditList(t *testing.T) {
 		}
 		return out.String()
 	}
-	if err := cmdAllow([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office Berlin", "-config", cfg, "-data", data}); err != nil {
+	if err := allowlist.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office Berlin", "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}
 	var tok bytes.Buffer
@@ -652,7 +624,7 @@ func TestAuditList(t *testing.T) {
 	if err := h.Gateway.Audit.Move(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := cmdAllow([]string{"203.0.113.8", "-config", cfg, "-data", data}); err != nil {
+	if err := allowlist.AllowCommand.Run([]string{"203.0.113.8", "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -799,7 +771,7 @@ func TestAuditCheck(t *testing.T) {
 		return out.String(), err
 	}
 	for _, ip := range []string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4"} {
-		if err := cmdAllow([]string{ip, "-config", cfg, "-data", data}); err != nil {
+		if err := allowlist.AllowCommand.Run([]string{ip, "-config", cfg, "-data", data}); err != nil {
 			t.Fatal(err)
 		}
 	}

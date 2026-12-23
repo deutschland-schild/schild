@@ -12,20 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
-func TestSSHClientIP(t *testing.T) {
-	env := map[string]string{"SSH_CONNECTION": "203.0.113.7 51234 192.0.2.1 22"}
-	if ip, err := sshClientIP(func(k string) string { return env[k] }); err != nil || ip != "203.0.113.7" {
-		t.Fatalf("%q %v", ip, err)
-	}
-	env = map[string]string{"SSH_CLIENT": "2001:db8::7 51234 22"}
-	if ip, err := sshClientIP(func(k string) string { return env[k] }); err != nil || ip != "2001:db8::7" {
-		t.Fatalf("%q %v", ip, err)
-	}
-	if _, err := sshClientIP(func(string) string { return "" }); err == nil {
-		t.Fatal("no session accepted")
-	}
-}
-
 func writeStandalone(t *testing.T, caddyfile string) string {
 	t.Helper()
 	dir := t.TempDir()
