@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 )
 
@@ -80,18 +79,3 @@ func one(action, subject, website string, before, after any) func(o auditlog.Ori
 }
 
 func asMap(v any) map[string]any { return auditlog.AsMap(v) }
-
-// repoConfigState is what rule_repository.set records of a repository: its
-// state and, for the CRS, paranoia level and threshold, as they are in
-// force.
-func repoConfigState(c *config.Site, repository string) map[string]any {
-	switch repository {
-	case rules.RepoCRS:
-		return map[string]any{"state": c.Rules.CRS.State, "paranoia_level": c.Rules.CRS.ParanoiaLevel, "inbound_anomaly_threshold": c.Rules.CRS.InboundAnomalyThreshold}
-	case rules.RepoCrowdsec:
-		return map[string]any{"state": c.Rules.Crowdsec.State}
-	case rules.RepoLocal:
-		return map[string]any{"state": c.Rules.Local.State}
-	}
-	return map[string]any{}
-}

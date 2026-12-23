@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -233,10 +232,7 @@ func wafRules(rs []crowdsec.SetRule) []waf.HubRule {
 func (s *Source) Summary(state string) Summary {
 	cfg := s.cfg()
 	now := s.now()
-	info := Info{SetSource: crowdsec.SetNone, AutoUpdate: *cfg.AutoUpdate, IntervalS: cfg.IntervalS, Pin: cfg.Pin, Skipped: []crowdsec.SkippedRule{}}
-	if cfg.SettlingS != nil {
-		info.SettlingS = *cfg.SettlingS
-	}
+	info := Info{SetSource: crowdsec.SetNone, AutoUpdate: cfg.AutoUpdate, IntervalS: cfg.IntervalS, Pin: cfg.Pin, SettlingS: cfg.SettlingS, Skipped: []crowdsec.SkippedRule{}}
 	fillSnapshotInfo(&info, s.img, now)
 	var sum Summary
 	s.mu.Lock()
@@ -288,7 +284,7 @@ func fillStatusInfo(info *Info, sum *Summary, st persisted) {
 }
 
 // updateState is the state of the update the repository shows.
-func updateState(cfg config.CrowdsecRules, hubCommit string, st persisted) string {
+func updateState(cfg waf.CrowdsecSettings, hubCommit string, st persisted) string {
 	switch {
 	case cfg.State == crowdsec.StateOff:
 		return "off"
@@ -296,7 +292,7 @@ func updateState(cfg config.CrowdsecRules, hubCommit string, st persisted) strin
 		return "pinned"
 	case cfg.Pin != "":
 		return "pin_pending"
-	case !*cfg.AutoUpdate:
+	case !cfg.AutoUpdate:
 		return "updates_off"
 	case st.Failing && st.Refusal != nil && (st.Refusal.Code == crowdsec.RefuseFetchFailed || st.Refusal.Code == crowdsec.RefuseFetchStatus):
 		return "unreachable"

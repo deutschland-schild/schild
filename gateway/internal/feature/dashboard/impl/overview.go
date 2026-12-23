@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -68,14 +69,19 @@ type overviewRules struct {
 	CRSVersion string `json:"crs_version"`
 }
 
+// wafRules is the module that inspects the requests, nil without it.
+func (s *DashboardService) wafRules() waf.Rules {
+	m, _, _ := modules.Find[waf.Rules](s.core) // two are refused with their config
+	return m
+}
+
 // reasons are the codes of what is wrong with the baseline protection now.
 func (s *DashboardService) reasons(now time.Time) []string {
 	var out []string
 	if !s.Ready() {
 		out = append(out, "waf_down")
 	}
-	c := s.config()
-	switch c.Rules.CRS.State {
+	switch state, _ := waf.CRSInForce(s.wafRules()); state {
 	case "off":
 		out = append(out, "crs_off")
 	case "detect":

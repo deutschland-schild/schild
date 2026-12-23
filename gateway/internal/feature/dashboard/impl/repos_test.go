@@ -262,7 +262,7 @@ func TestCrowdsecBlockIncidentAndOverlaySurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := apptest.New(t, apptest.Options{Dir: dir})
-	if got := r.Gateway.Config().Rules.Crowdsec.State; got != rules.StateBlock {
+	if got := apptest.Module[*impl.WAFService](r).State("crowdsec"); got != rules.StateBlock {
 		t.Fatalf("overlay lost: %s", got)
 	}
 	if v, _ := apptest.Module[*impl.WAFService](r).Repository("crowdsec"); v.StateSource != rules.ByDashboard || !v.Differs {

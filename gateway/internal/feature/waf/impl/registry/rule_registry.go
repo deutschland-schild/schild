@@ -11,13 +11,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
@@ -31,6 +32,7 @@ type RuleRegistry struct {
 	options RuleRegistryOptions
 
 	// instantiated
+	settings     *ruleSettings
 	crs          *crsRepository
 	crowdsec     *crowdsecRepository
 	local        *localRepository
@@ -46,11 +48,16 @@ type RuleRegistry struct {
 type RuleRegistryOptions struct {
 	Store    *store.Store
 	Composer *Composer
-	Settings waf.RuleSettings
-	Events   *eventlog.Log
-	Log      *slog.Logger
-	Metrics  *metrics.Metrics
-	Now      func() time.Time
+	Config   config.WAFConfig // with its defaults
+	// Site is the content of schild.yaml, with the states single websites set.
+	Site  func() *contractconfig.Site
+	Audit *auditlog.Log
+	// SettingsChanged is called after people here or in the group changed a setting.
+	SettingsChanged func(ctx context.Context)
+	Events          *eventlog.Log
+	Log             *slog.Logger
+	Metrics         *metrics.Metrics
+	Now             func() time.Time
 	// Mode is the gateway mode of the rule lists.
 	Mode func() string
 	// Hits are the rule hits of the last 24 h by rule id and the requests
@@ -62,7 +69,7 @@ type RuleRegistryOptions struct {
 	Websites func() []string
 	// OnLocal is called with the text of rules.d after a sync changed it.
 	OnLocal func(text string)
-	// Hub are the options of the crowdsec source; Store, Config, Events,
+	// Hub are the options of the crowdsec source; Store, Settings, Events,
 	// Log, Now, Builder and Decisions are set here.
 	Hub waf_crowdsec.Options
 }
@@ -80,9 +87,13 @@ func NewRuleRegistry(ctx context.Context, o RuleRegistryOptions) (*RuleRegistry,
 		o.Log = slog.Default()
 	}
 	if o.Mode == nil {
-		o.Mode = func() string { return o.Settings.Config().Mode }
+		o.Mode = func() string { return o.Site().Mode }
 	}
-	r := &RuleRegistry{options: o, decisions: map[string]map[string]store.RuleDecision{}}
+	settings, err := loadRuleSettings(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	r := &RuleRegistry{options: o, settings: settings, decisions: map[string]map[string]store.RuleDecision{}}
 	ds, err := o.Store.RuleDecisions(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("rule decisions: %w", err)
@@ -98,7 +109,7 @@ func NewRuleRegistry(ctx context.Context, o RuleRegistryOptions) (*RuleRegistry,
 		return nil, err
 	}
 	ho := o.Hub
-	ho.Store, ho.Config, ho.Events, ho.Log, ho.Now = o.Store, o.Settings.Config, o.Events, o.Log, o.Now
+	ho.Store, ho.Settings, ho.Events, ho.Log, ho.Now = o.Store, r.crowdsecSettings, o.Events, o.Log, o.Now
 	ho.Builder, ho.Decisions = o.Composer.HubBuilder(), crowdsecDecisions{r}
 	r.crowdsec = &crowdsecRepository{registry: r, source: waf_crowdsec.New(ho)}
 	r.repositories = []Repository{r.crs, r.crowdsec, r.local}
@@ -108,7 +119,6 @@ func NewRuleRegistry(ctx context.Context, o RuleRegistryOptions) (*RuleRegistry,
 // Hub is the source of the repository crowdsec.
 func (r *RuleRegistry) Hub() *waf_crowdsec.Source { return r.crowdsec.source }
 
-func (r *RuleRegistry) cfg() *config.Site        { return r.options.Settings.Config() }
 func (r *RuleRegistry) now() time.Time           { return r.options.Now().UTC().Truncate(time.Second) }
 func (r *RuleRegistry) log() *slog.Logger        { return r.options.Log }
 func decisionKey(repository, rule string) string { return repository + "\x00" + rule }
@@ -121,16 +131,13 @@ func (r *RuleRegistry) repository(id string) Repository {
 	return nil
 }
 
-// state is off, detect or block: the overlay counts before schild.yaml.
-func (r *RuleRegistry) state(repository string) string { return r.cfg().Rules.State(repository) }
-
 // Prepare puts crs and local into the first build and chooses the crowdsec
 // set; Start builds. A start never fails because of crowdsec.
 func (r *RuleRegistry) Prepare(ctx context.Context) {
 	r.options.Composer.changeFirstConfig(func(cfg *engine.Config) {
-		r.crs.Apply(cfg, r.state(rules.RepoCRS), r.removeIDs(rules.RepoCRS, nil))
+		r.crs.Apply(cfg, r.State(rules.RepoCRS), r.removeIDs(rules.RepoCRS, nil))
 		set := r.local.current()
-		r.local.Apply(cfg, r.state(rules.RepoLocal), r.removeIDs(rules.RepoLocal, r.local.idsOf(set)))
+		r.local.Apply(cfg, r.State(rules.RepoLocal), r.removeIDs(rules.RepoLocal, r.local.idsOf(set)))
 	})
 	r.crowdsec.source.Prepare(ctx)
 }
@@ -188,9 +195,9 @@ func (c crowdsecDecisions) Disabled(rule string) (string, bool) {
 	return c.registry.disabledBy(rules.RepoCrowdsec, rule)
 }
 
-// configDisabled are the disabled_rules of schild.yaml.
+// configDisabled are the disabled_rules of the config.
 func (r *RuleRegistry) configDisabled(repository string) map[string]bool {
-	list := r.cfg().Rules.Disabled(repository)
+	list := r.settings.inForce().Disabled(repository)
 	m := make(map[string]bool, len(list))
 	for _, x := range list {
 		m[x] = true
@@ -213,7 +220,7 @@ func (r *RuleRegistry) removeIDs(repository string, present map[int]bool) []int 
 	return out
 }
 
-// configDisabledIDs are the disabled rules of schild.yaml as SecRule ids, the
+// configDisabledIDs are the disabled rules of the config as SecRule ids, the
 // entries that are not ids left out.
 func (r *RuleRegistry) configDisabledIDs(repository string) map[int]bool {
 	set := map[int]bool{}
@@ -279,7 +286,7 @@ func (r *RuleRegistry) Effect(website, repository string, id int, mode string, n
 	default:
 		return rules.Rule{Status: rules.StatusActive, Effect: rules.EffectDetect}
 	}
-	in.Mode, in.State, in.Now = mode, r.cfg().RuleState(website, repository), now.Unix()
+	in.Mode, in.State, in.Now = mode, r.options.Site().RuleState(website, repository, r.State(repository)), now.Unix()
 	return rules.Compute(in)
 }
 
@@ -287,7 +294,7 @@ func (r *RuleRegistry) Effect(website, repository string, id int, mode string, n
 
 func (r *RuleRegistry) rule(repository string, e RepositoryRule, mode string, now time.Time, hits map[string]int64, total int64) ruleset.Rule {
 	in := r.facts(repository, e)
-	in.Mode, in.State, in.Now = mode, r.state(repository), now.Unix()
+	in.Mode, in.State, in.Now = mode, r.State(repository), now.Unix()
 	c := rules.Compute(in)
 	return ruleset.Rule{Repository: repository, ID: e.ID, Name: e.Name, Msg: e.Msg, Version: e.Version, Origin: in.Origin, Status: c.Status, Effect: c.Effect,
 		LimitedBy: c.LimitedBy, DisabledBy: c.DisabledBy, Hits24h: hits[e.ID], MatchShare24h: matchShare(hits[e.ID], total), ParanoiaLevel: e.Paranoia,
@@ -327,7 +334,8 @@ func (r *RuleRegistry) view(repo Repository, mode string, now time.Time) ruleset
 // repositoryHeader is the state and the effective state of a repository, the
 // part of the view that comes before the repository describes itself.
 func (r *RuleRegistry) repositoryHeader(id, mode string) (string, ruleset.RepositoryView) {
-	base, overlay, owner := r.options.Settings.RuleState(id)
+	base, overlay := r.settings.inForce().states(id)
+	owner := r.settings.owners(context.Background())[id]
 	st, src := rules.EffectiveState(id, base, overlay, owner.By)
 	sw := rules.ApplySwitch(id, base, overlay, owner.By, "", owner.By, false)
 	cs := base
@@ -364,7 +372,7 @@ func (r *RuleRegistry) websiteStates(repository, mode string) []ruleset.WebsiteS
 	if r.options.Websites == nil {
 		return nil
 	}
-	cfg := r.cfg()
+	cfg := r.options.Site()
 	if len(cfg.Websites) == 0 {
 		return nil
 	}
@@ -380,7 +388,7 @@ func (r *RuleRegistry) websiteStates(repository, mode string) []ruleset.WebsiteS
 		if own == "" {
 			continue
 		}
-		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(cfg.RuleState(id, repository), mode).Effect})
+		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(cfg.RuleState(id, repository, r.State(repository)), mode).Effect})
 	}
 	return out
 }
@@ -483,14 +491,14 @@ func (r *RuleRegistry) Rule(repository, id string) (ruleset.RuleDetail, error) {
 		if x.By == rules.ByAgent {
 			dec.Token = &ruleset.TokenRef{TokenID: x.TokenID, Label: x.TokenLabel}
 		}
-		if len(d.Decisions) == 0 { // schild.yaml decides
+		if len(d.Decisions) == 0 { // the config decides
 			d.Decisions = append(d.Decisions, dec)
 		}
 	}
 	return d, nil
 }
 
-// decisionByConfig says whether schild.yaml disables the rule: crowdsec names
+// decisionByConfig says whether the config disables the rule: crowdsec names
 // its rules there by name, crs and local by id.
 func (r *RuleRegistry) decisionByConfig(repository, id, name string) bool {
 	disabled := r.configDisabled(repository)

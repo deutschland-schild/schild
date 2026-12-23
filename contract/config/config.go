@@ -47,7 +47,6 @@ type Site struct {
 	WaitingPage WaitingPage `json:"waiting_page"` // v0.5 (D37, MVP-23 step 1)
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
-	Rules    Rules              `json:"rules"` // v0.6 (D73)
 	Audit    Audit              `json:"audit"` // MVP-36, D108
 }
 
@@ -89,62 +88,12 @@ func (a Audit) Days() int64 {
 	return AuditKeepDefault
 }
 
-// Rules are the rule repositories (D73, contract/rules).
-type Rules struct {
-	CRS      CRS           `json:"crs"`
-	Crowdsec CrowdsecRules `json:"crowdsec"`
-	Local    LocalRules    `json:"local"`
-}
-
-// Defaults of rules.crs, also what the dashboard falls back to (D101).
+// Defaults of the CRS, also what the agent API and the dashboard show without the module
+// that inspects the requests (D101).
 const (
 	DefaultParanoiaLevel           = 1
 	DefaultInboundAnomalyThreshold = 5
 )
-
-// CRS is the OWASP CRS repository.
-type CRS struct {
-	State                   string `json:"state"`
-	ParanoiaLevel           int    `json:"paranoia_level"`
-	InboundAnomalyThreshold int    `json:"inbound_anomaly_threshold"`
-	// LivewireException (D52): built-in exception for /livewire/update, default on.
-	LivewireException *bool    `json:"livewire_exception"`
-	DisabledRules     []string `json:"disabled_rules"`
-}
-
-// CrowdsecRules is the CrowdSec Hub repository (contract/crowdsec,
-// contracts/crowdsec-hub.md).
-type CrowdsecRules struct {
-	State         string   `json:"state"`
-	AutoUpdate    *bool    `json:"auto_update"`
-	IntervalS     int      `json:"interval_s"`
-	Pin           string   `json:"pin"`
-	DisabledRules []string `json:"disabled_rules"`
-	SettlingS     *int     `json:"settling_s"`
-}
-
-// LocalRules is the repository of the operator's files.
-type LocalRules struct {
-	State         string   `json:"state"`
-	Dir           string   `json:"dir"`
-	DisabledRules []string `json:"disabled_rules"`
-}
-
-// LocalRulesDirDefault is the default of rules.local.dir.
-const LocalRulesDirDefault = "/etc/schild/rules.d"
-
-// State returns the state of a repository from schild.yaml with defaults.
-func (r *Rules) State(repository string) string {
-	switch repository {
-	case "crs":
-		return r.CRS.State
-	case "crowdsec":
-		return r.Crowdsec.State
-	case "local":
-		return r.Local.State
-	}
-	return ""
-}
 
 // Website is what schild.yaml sets for one website (D110, MVP-34,
 // contracts/website-scope.md section 3). A key it leaves open is the one of
@@ -179,33 +128,19 @@ func (r *WebsiteRules) State(repository string) string {
 }
 
 // RuleState is the state of a rule repository on a website: the state the
-// website sets, else the one of the gateway. website "" is a request without
-// a website. A repository the gateway has off is off on every website: the
+// website sets, else gateway, the one of the gateway. website "" is a request
+// without a website. A repository the gateway has off is off on every website: the
 // one WAF instance does not load its rules.
-func (s *Site) RuleState(website, repository string) string {
-	state := s.Rules.State(repository)
-	if state == "off" || website == "" {
-		return state
+func (s *Site) RuleState(website, repository, gateway string) string {
+	if gateway == "off" || website == "" {
+		return gateway
 	}
 	if w, ok := s.Websites[website]; ok {
 		if own := w.Rules.State(repository); own != "" {
 			return own
 		}
 	}
-	return state
-}
-
-// Disabled returns the disabled_rules of a repository.
-func (r *Rules) Disabled(repository string) []string {
-	switch repository {
-	case "crs":
-		return r.CRS.DisabledRules
-	case "crowdsec":
-		return r.Crowdsec.DisabledRules
-	case "local":
-		return r.Local.DisabledRules
-	}
-	return nil
+	return gateway
 }
 
 // WaitingPage is the v0.5 (D37, MVP-23 step 1) switch of the waiting page
@@ -364,28 +299,6 @@ func (s *Site) defaults() {
 	if s.WaitingPage.Enabled == nil {
 		s.WaitingPage.Enabled = boolp(true) // D37: default on (decided by the initiator 2026-10-29)
 	}
-	s.Rules.defaults()
-}
-
-// defaults of the rule repositories (D73): crs and local block, crowdsec
-// detects, also in automatic blocking mode.
-func (r *Rules) defaults() {
-	orStr(&r.CRS.State, "block")
-	orInt(&r.CRS.ParanoiaLevel, DefaultParanoiaLevel)
-	orInt(&r.CRS.InboundAnomalyThreshold, DefaultInboundAnomalyThreshold)
-	if r.CRS.LivewireException == nil {
-		r.CRS.LivewireException = boolp(true)
-	}
-	orStr(&r.Crowdsec.State, "detect")
-	if r.Crowdsec.AutoUpdate == nil {
-		r.Crowdsec.AutoUpdate = boolp(true)
-	}
-	orInt(&r.Crowdsec.IntervalS, 3600)
-	if r.Crowdsec.SettlingS == nil {
-		r.Crowdsec.SettlingS = intp(86400)
-	}
-	orStr(&r.Local.State, "block")
-	orStr(&r.Local.Dir, LocalRulesDirDefault)
 }
 
 // ParseSite parses schild.yaml bytes.
@@ -407,7 +320,7 @@ func ParseSiteJSON(j []byte) (*Site, error) {
 	if err := jsonx.Decode(v, &s); err != nil {
 		return nil, contract.Errf(contract.CodeSchema, "%v", err)
 	}
-	s.dropMode() // before the defaults: an old mode observe fills only what rules leaves open
+	s.dropMode()
 	s.defaults()
 	if err := s.check(); err != nil {
 		return nil, err
@@ -422,22 +335,20 @@ const (
 )
 
 // dropMode turns the old protection mode into what it means now (D89). The
-// test profile observes: nothing blocks. An old mode observe sets the rule
-// repositories that rules leaves open to detect, so a gateway that only
-// watched does not start to block after an update; autoblock and review mean
-// nothing any more.
+// test profile observes: nothing blocks. autoblock and review mean nothing any
+// more, and observe is OnlyDetects.
 func (s *Site) dropMode() {
 	s.LegacyMode = s.Mode
-	if s.LegacyMode == ModeObserve && s.Profile != "test" {
-		orStr(&s.Rules.CRS.State, "detect")
-		orStr(&s.Rules.Crowdsec.State, "detect")
-		orStr(&s.Rules.Local.State, "detect")
-	}
 	s.Mode = ModeAutoblock
 	if s.Profile == "test" {
 		s.Mode = ModeObserve
 	}
 }
+
+// OnlyDetects reports the old mode observe in schild.yaml: the rule repositories whose
+// state nobody set detect, so a gateway that only watched does not start to block after
+// an update.
+func (s *Site) OnlyDetects() bool { return s.LegacyMode == ModeObserve && s.Profile != "test" }
 
 // ModeWarning says what happened to an old mode in schild.yaml, "" when
 // there was none (D89).
@@ -445,8 +356,8 @@ func (s *Site) ModeWarning() string {
 	switch {
 	case s.LegacyMode == "":
 		return ""
-	case s.LegacyMode == ModeObserve && s.Profile != "test":
-		return "schild.yaml: mode is gone (D89); mode observe now sets every rule repository that rules does not set to detect. Remove mode and set rules.<repository>.state instead"
+	case s.OnlyDetects():
+		return "schild.yaml: mode is gone (D89); mode observe now sets every rule repository without a state of its own to detect. Remove mode and set apps.schild.modules.waf.<repository>.state in the config of Caddy instead"
 	}
 	return "schild.yaml: mode is gone (D89) and ignored; every rule repository, scenario and limit has its own switch. Remove the line mode"
 }

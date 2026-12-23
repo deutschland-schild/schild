@@ -198,11 +198,12 @@ func (gw *Gateway) loadThroughCaddy(n *nextIngress, replaces string) error {
 // build without a protection that is on by default: a list would say that somebody left it
 // out on purpose (LoadedModules.Listed).
 func modulesOfBuild() map[string]json.RawMessage {
-	if CheckBehaviourModule(LoadedModules{Factories: caddymodule.Modules()}) != nil {
+	build := LoadedModules{Factories: caddymodule.Modules()}
+	if CheckRulesModule(build) != nil || CheckBehaviourModule(build) != nil {
 		return nil
 	}
 	all := map[string]json.RawMessage{}
-	for id := range caddymodule.Modules() {
+	for id := range build.Factories {
 		all[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
 	}
 	return all

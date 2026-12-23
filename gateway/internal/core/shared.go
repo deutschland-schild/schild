@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"reflect"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -21,19 +20,17 @@ type coreShares struct{ gw *Gateway }
 // agentPseudonymKey is the key behind the pseudonyms of clients in the agent API.
 const agentPseudonymKey = "agent_pseudonym_key_v1"
 
-// SharedValues are the settings the dashboard changes, who changed them, and the
-// rule exceptions.
+// SharedValues are the settings the dashboard changes and the rule exceptions.
 func (c coreShares) SharedValues() []group.SharedValue {
-	return []group.SharedValue{
+	return append(c.gw.rulesWithoutModule(), []group.SharedValue{
 		{Key: overlayKey, Depth: 8, Take: c.gw.takeStoredSettings},
 		{Key: retention.StoreKey, Depth: 1, Take: c.gw.takeRetention},
-		{Key: ownersKey, Depth: 1},
 		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: c.gw.takeRuleExceptions},
 
 		// The agent API reads this key at its first call: a node that served agents
 		// before it joined names clients its own way until its next start.
 		{Key: agentPseudonymKey, Whole: true},
-	}
+	}...)
 }
 
 // SharedTables are the tables of schild.db that a group has in common.
@@ -134,11 +131,6 @@ func (gw *Gateway) takeStoredSettings(ctx context.Context, old, v []byte) error 
 	gw.cfg.Store(next)
 	gw.applyRuntime(ctx, prev, next)
 	gw.mu.Unlock()
-	// States and CRS settings of the rule repositories need the rules
-	// built again; the registry takes its own lock, so after ours.
-	if !reflect.DeepEqual(prev.Rules, next.Rules) {
-		gw.reloadSharedRules(ctx)
-	}
 	return nil
 }
 

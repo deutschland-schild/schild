@@ -155,9 +155,9 @@ func genRuleEffect(g *gen) {
 	inv("agent-write-no-operation", "The check names the operation.", map[string]any{"op": "agent_write", "scope": "rules:write"})
 }
 
-// genSiteConfigRuleRepositories writes the schild.yaml vectors of the rules block (D73):
-// one block for the three repositories replaces waf.crs, crowdsec_hub and
-// SCHILD_LOCAL_RULES; the old keys are refused, no aliases.
+// genSiteConfigRuleRepositories writes the schild.yaml vectors of the rule repositories:
+// their settings lie with the module schild.waf, so rules, waf.crs and crowdsec_hub are
+// refused, no aliases.
 func genSiteConfigRuleRepositories(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
@@ -170,28 +170,13 @@ func genSiteConfigRuleRepositories(g *gen) {
 		}
 		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
 	}
-	rulesOf := func(v map[string]any) func(map[string]any) { return func(x map[string]any) { x["rules"] = v } }
-	add(true, "rules-full", "D73: every key of the three repositories.", rulesOf(map[string]any{
-		"crs":      map[string]any{"state": "block", "paranoia_level": 2, "inbound_anomaly_threshold": 7, "livewire_exception": true, "disabled_rules": []any{"942100", "920350"}},
-		"crowdsec": map[string]any{"state": "block", "auto_update": true, "interval_s": 3600, "settling_s": 0, "disabled_rules": []any{"crowdsecurity/vpatch-CVE-2026-1207"}},
-		"local":    map[string]any{"state": "detect", "dir": "/srv/schild/rules.d", "disabled_rules": []any{"10001"}},
-	}))
-	add(true, "rules-empty", "D73: an empty block keeps the defaults: crs and local block, crowdsec detects.", rulesOf(map[string]any{}))
-	add(true, "rules-crs-detect", "D73: the CRS can only detect: matches logged, never a block.", rulesOf(map[string]any{"crs": map[string]any{"state": "detect"}}))
-	add(true, "rules-crs-off", "D73: the CRS can be switched off.", rulesOf(map[string]any{"crs": map[string]any{"state": "off"}}))
-	add(true, "rules-local-off", "D73: local off: rules.d is not read.", rulesOf(map[string]any{"local": map[string]any{"state": "off"}}))
 	add(false, "rules-old-crowdsec-hub", "D73: crowdsec_hub is gone, no alias.", func(x map[string]any) { x["crowdsec_hub"] = map[string]any{"state": "detect"} })
 	add(false, "rules-old-waf-crs", "D73: waf.crs is gone, no alias; waf keeps the engine limits.", func(x map[string]any) {
 		x["waf"] = map[string]any{"crs": map[string]any{"paranoia_level": 1}}
 	})
-	add(false, "rules-crs-enabled", "D73: the state replaces enabled.", rulesOf(map[string]any{"crs": map[string]any{"enabled": true}}))
-	add(false, "rules-unknown-repository", "D73: three repositories in this version; the network comes with its own decision.", rulesOf(map[string]any{"network": map[string]any{"state": "block"}}))
-	add(false, "rules-bad-state", "D73: three states only.", rulesOf(map[string]any{"local": map[string]any{"state": "on"}}))
-	add(false, "rules-crs-disabled-not-crs", "D73: crs disabled_rules are CRS ids (900000 to 999999).", rulesOf(map[string]any{"crs": map[string]any{"disabled_rules": []any{"10001"}}}))
-	add(false, "rules-crs-disabled-number", "D73: rule ids are strings.", rulesOf(map[string]any{"crs": map[string]any{"disabled_rules": []any{942100}}}))
-	add(false, "rules-local-relative-dir", "D73: the directory is an absolute path.", rulesOf(map[string]any{"local": map[string]any{"dir": "rules.d"}}))
-	add(false, "rules-local-duplicate", "D73: no duplicates.", rulesOf(map[string]any{"local": map[string]any{"disabled_rules": []any{"10001", "10001"}}}))
-	add(false, "rules-local-crowdsec-key", "D73: repository keys stay with their repository.", rulesOf(map[string]any{"local": map[string]any{"auto_update": false}}))
+	add(false, "rules-with-the-module", "The settings of the rule repositories lie with the module schild.waf (apps.schild.modules.waf).", func(x map[string]any) {
+		x["rules"] = map[string]any{"crs": map[string]any{"state": "detect"}}
+	})
 }
 
 // genEventsRuleRepositories writes the event vectors of the rule events (D73).

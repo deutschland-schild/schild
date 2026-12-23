@@ -26,7 +26,7 @@ func TestGroupRetriesRuleActivation(t *testing.T) {
 	if _, err := apptest.Module[*impl.WAFService](a.h).SetState(t.Context(), "crs", "off", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	b.h.WaitFor("settings arrived", func() bool { return target.Config().Rules.CRS.State == "off" })
+	b.h.WaitFor("settings arrived", func() bool { return apptest.Module[*impl.WAFService](b.h).State("crs") == "off" })
 	if !target.SharedRuleRetry(false) || !apptest.Module[*impl.WAFService](b.h).Composer.Config().CRS || testutil.ToFloat64(target.Metrics.BaselineProtection) != 1 {
 		t.Fatal("expected a pending retry with the previous rules still active")
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -25,6 +26,7 @@ func writeSiteAt(t *testing.T, dir, dash, metrics, extra string) string {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv(crowdsec.TestURLEnv, "http://127.0.0.1:9") // tests never reach the real hub
 	p := filepath.Join(dir, "schild.yaml")
 	yaml := `config_version: 0
 node_name: plugin-test
@@ -37,9 +39,6 @@ waf:
   eval_timeout_ms: 5000
 storage:
   path: ` + filepath.Join(dir, "data") + `
-rules:
-  crowdsec: {auto_update: false}
-  local: {dir: "` + filepath.Join(dir, "rules.d") + `"}
 ` + extra
 	if err := os.WriteFile(p, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)

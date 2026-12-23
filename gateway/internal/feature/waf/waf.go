@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // WAF inspects requests. The gate asks it for every one.
@@ -22,6 +23,16 @@ type WAF interface {
 type Rules interface {
 	WAF
 	HasRule(repository, id string) bool
+	// State is the state in force of a repository: off, detect or block.
+	State(repository string) string
+	// CRSSettings are the values in force of the OWASP CRS.
+	CRSSettings() ruleset.CRSSettings
+	// SettingsText names all settings in force: it is another text when one of them is
+	// another one.
+	SettingsText() string
+	// SettingsDropped: changes in schild.db cannot be used and are not applied, and
+	// nobody has changed a setting since.
+	SettingsDropped() bool
 	// LocalText is the text of the running rules of rules.d.
 	LocalText() string
 	// ReloadLocal reads rules.d again, after SIGHUP.

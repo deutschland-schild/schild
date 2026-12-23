@@ -152,6 +152,9 @@ type Gateway struct {
 	// ruleRetry is when the rules are built again that did not build with what the
 	// group sent (reloadSharedRules). Only the sync of the group touches it.
 	ruleRetry time.Time
+	// rulesOn: people switched a rule repository on, in a build without the module that
+	// has them (modules_waf.go).
+	rulesOn atomic.Bool
 	// drainCh is closed by Drain.
 	drainCh   chan struct{}
 	drainOnce sync.Once

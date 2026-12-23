@@ -107,6 +107,7 @@ export const packageNotes: Record<string, string> = {
   'feature/setup_wizard/caddymodule': 'Registers the command schild init.',
   'feature/setup_wizard/impl': 'Writes the first schild.yaml of a server and prints the next steps.',
   'feature/waf': 'Contract for the web application firewall: how the gate runs a request through the rules.',
+  'feature/waf/config': 'Holds the settings of the web application firewall with their defaults and checks, and what people change of them at run time.',
   'feature/waf/caddymodule': 'Registers the web application firewall as a Caddy module.',
   'feature/waf/impl': 'Inspects requests with the configured rule repositories and keeps the rules through a reload.',
   'feature/waf/impl/engine': 'Builds Coraza firewall instances from the rules.',

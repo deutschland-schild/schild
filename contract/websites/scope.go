@@ -53,9 +53,23 @@ func configSchema() (map[string]any, error) {
 			configLoadErr = fmt.Errorf("websites: schema %s is not embedded", schema.ConfigSite)
 			return
 		}
-		configLoadErr = json.Unmarshal(b, &configDoc)
+		if configLoadErr = json.Unmarshal(b, &configDoc); configLoadErr == nil {
+			addModuleSettings(configDoc)
+		}
 	})
 	return configDoc, configLoadErr
+}
+
+// addModuleSettings adds the settings that lie with a module (x-modules) as sections. A
+// website holds them under the same paths as before they moved.
+func addModuleSettings(doc map[string]any) {
+	modules, _ := doc["x-modules"].(map[string]any)
+	props, _ := doc["properties"].(map[string]any)
+	for name, section := range modules {
+		if node, ok := section.(map[string]any); ok {
+			props[name] = node
+		}
+	}
 }
 
 // deref follows a reference into $defs of the same file. A reference to
@@ -130,8 +144,8 @@ func settingIn(doc map[string]any, path string) (Setting, bool) {
 }
 
 // SettingOf returns the scope and kind of a key of schild.yaml, named by its
-// keys joined with a dot (rules.crs.state). ok is false for a key schild.yaml
-// does not have.
+// keys joined with a dot (rules.crs.state). ok is false for a key that neither
+// schild.yaml nor a module has.
 func SettingOf(path string) (Setting, bool) {
 	doc, err := configSchema()
 	if err != nil {

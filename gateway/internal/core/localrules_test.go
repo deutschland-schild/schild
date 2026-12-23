@@ -141,7 +141,7 @@ func TestReloadMovesWhatDependsOnTheSet(t *testing.T) {
 	if err := r.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: path, Modules: apptest.NeededModules(t), NoListeners: true})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: path, Modules: apptest.LoadModulesWith(t, apptest.NeededModules(t).Factories, map[string]string{"waf": r.h.AllModuleSettings()["waf"]}), NoListeners: true})
 	if err != nil {
 		t.Fatal(err)
 	}

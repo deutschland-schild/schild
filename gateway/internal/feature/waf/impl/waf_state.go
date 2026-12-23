@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -45,9 +46,8 @@ type WAFState struct {
 // LoadWAFState reads the repositories and compiles the first rules. It fails when the
 // rules of rules.d do not compile: a gateway without them would let requests pass that
 // the operator blocks.
-func LoadWAFState(ctx context.Context, c modules.SchildCore) (*WAFState, error) {
-	cfg := c.Config()
-	base := engine.Config{BodyLimit: int64(cfg.WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
+func LoadWAFState(ctx context.Context, settings config.WAFConfig, c modules.SchildCore) (*WAFState, error) {
+	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
 	var err error
 	if base.Exceptions, err = c.ForWAF.Exceptions(); err != nil {
 		return nil, err
@@ -55,7 +55,7 @@ func LoadWAFState(ctx context.Context, c modules.SchildCore) (*WAFState, error) 
 	s := &WAFState{Engine: &engine.Engine{}, core: c}
 	s.Composer = registry.NewComposer(s.Engine, base, c.Log, c.Metrics)
 	start := time.Now()
-	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: c.Store, Composer: s.Composer, Settings: c.ForWAF.Settings, Events: c.Events, Log: c.Log, Metrics: c.Metrics,
+	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: c.Store, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: c.Events, Log: c.Log, Metrics: c.Metrics,
 		Now: c.ForWAF.Now, Mode: c.ForWAF.Mode, Hits: c.ForWAF.Hits, CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: c.ForWAF.Websites})
 	if err != nil {
 		return nil, err
@@ -64,10 +64,10 @@ func LoadWAFState(ctx context.Context, c modules.SchildCore) (*WAFState, error) 
 	if err := s.RuleRegistry.Start(); err != nil {
 		return nil, fmt.Errorf("build WAF: %w", err)
 	}
-	c.Log.Info("WAF ready", "crs", cfg.Rules.CRS.State, "crs_version", buildinfo.CRSVersion, "crowdsec", cfg.Rules.Crowdsec.State,
-		"local", cfg.Rules.Local.State, "local_rules", s.LocalRules(), "build", time.Since(start).Round(time.Millisecond))
+	c.Log.Info("WAF ready", "crs", s.State(rules.RepoCRS), "crs_version", buildinfo.CRSVersion, "crowdsec", s.State(rules.RepoCrowdsec),
+		"local", s.State(rules.RepoLocal), "local_rules", s.LocalRules(), "build", time.Since(start).Round(time.Millisecond))
 	c.Metrics.BaselineProtection.Set(0)
-	if cfg.Rules.CRS.State != rules.StateOff {
+	if s.State(rules.RepoCRS) != rules.StateOff {
 		c.Metrics.BaselineProtection.Set(1)
 	}
 	s.RuleRegistry.Hub().AroundCheck(func(ctx context.Context, check func()) {

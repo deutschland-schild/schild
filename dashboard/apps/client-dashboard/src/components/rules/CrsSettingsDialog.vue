@@ -7,7 +7,7 @@ import { ruleError, useUpdateRuleRepositorySettings } from '@/api/rules'
 import { CRS_LEVELS, CRS_SINGLE_HIT, crsSettingsText } from '@/lib/rules'
 
 /**
- * Paranoia level and blocking threshold of the CRS (D101). A value equal to the one of schild.yaml is not
+ * Paranoia level and blocking threshold of the CRS (D101). A value equal to the one of the config is not
  * sent, so the file keeps deciding it; saving both as they stand there removes what the dashboard set.
  */
 const props = defineProps<{ repo: RuleRepository }>()
@@ -57,7 +57,7 @@ async function submit() {
   try {
     const r = await update.mutateAsync({ id: props.repo.id, body })
     open.value = false
-    toast.success(atConfig.value ? 'OWASP CRS: wieder wie in schild.yaml' : 'OWASP CRS: Werte geändert', { description: r.crs ? `${crsSettingsText(r.crs.paranoia_level, r.crs.inbound_anomaly_threshold)}.` : undefined })
+    toast.success(atConfig.value ? 'OWASP CRS: wieder wie in der Konfiguration' : 'OWASP CRS: Werte geändert', { description: r.crs ? `${crsSettingsText(r.crs.paranoia_level, r.crs.inbound_anomaly_threshold)}.` : undefined })
   }
   catch (err) {
     server.value = fieldErrors(err)
@@ -117,10 +117,10 @@ async function submit() {
 
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted p-3 text-sm">
           <p data-testid="crs-settings-config">
-            <span class="font-medium">In schild.yaml:</span> {{ crsSettingsText(config.level, config.threshold) }}
+            <span class="font-medium">In der Konfiguration:</span> {{ crsSettingsText(config.level, config.threshold) }}
           </p>
           <Button v-if="!atConfig" type="button" variant="outline" size="sm" data-testid="crs-settings-reset" @click="fillConfig">
-            Werte aus schild.yaml einsetzen
+            Werte aus der Konfiguration einsetzen
           </Button>
         </div>
 

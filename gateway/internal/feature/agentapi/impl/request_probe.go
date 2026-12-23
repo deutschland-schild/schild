@@ -13,7 +13,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -49,13 +48,9 @@ var sampleHeaders = map[string]string{
 
 func (s *AgentAPIService) probeDependencies() *probeDependencies {
 	c := s.core
-	rulesOf := func() waf.Rules {
-		m, _, _ := modules.Find[waf.Rules](c) // two are refused with their config
-		return m
-	}
 	return &probeDependencies{mode: c.ForAgentAPI.Mode,
 		waf: func() waf.Instance {
-			if m := rulesOf(); m != nil {
+			if m := s.rules(); m != nil {
 				return m.Instance()
 			}
 			return nil
@@ -65,7 +60,7 @@ func (s *AgentAPIService) probeDependencies() *probeDependencies {
 			return w.Hosts, ok
 		},
 		effect: func(website, repository string, id int) rules.Rule {
-			return rulesOf().Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
+			return s.rules().Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
 		}}
 }
 

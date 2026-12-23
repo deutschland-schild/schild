@@ -23,10 +23,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
-const (
-	rulesOff = "rules: {crs: {state: off}, crowdsec: {state: off}, local: {state: off}}\n"
-)
-
 // withoutModules writes the empty list by hand, as an operator who wants none does.
 func withoutModules(cfg []byte) []byte { return withModules(cfg, `{}`) }
 
@@ -65,23 +61,14 @@ func TestCoreHasNoModules(t *testing.T) {
 	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: %q}\n",
 		addr, testport.Free(t), backend.URL)
 	t.Cleanup(func() { _ = caddy.Stop() })
-	for rules, on := range map[string]string{
-		"": "rules.crs.state, rules.crowdsec.state, rules.local.state",
-		"rules: {crs: {state: detect}, crowdsec: {state: off}, local: {state: off}}\n": "rules.crs.state",
-		"rules: {crs: {state: off}, crowdsec: {state: off}}\n":                         "rules.local.state",
-	} {
-		if err := load(site + rules); err == nil || !strings.Contains(err.Error(), "("+on+")") || !strings.Contains(err.Error(), "schild.waf") {
-			t.Fatalf("%q: %v, want an error that names %s and the module", rules, err, on)
-		}
-		// Refused by the file alone, before anything is opened.
-		if left, _ := filepath.Glob(filepath.Join(dir, "*.db")); len(left) != 0 {
-			t.Fatalf("the refused start left %v", left)
-		}
-	}
-	// The behaviour rules and rate limits are on by default as well. Only a config that
-	// lists its modules runs without them.
-	if err := load(site + rulesOff); err == nil || !strings.Contains(err.Error(), "schild.behaviour") || !strings.Contains(err.Error(), "apps.schild.modules") {
+	// The rules, the behaviour rules and the rate limits are on by default. Only a config
+	// that lists its modules runs without them.
+	if err := load(site); err == nil || !strings.Contains(err.Error(), "schild.waf") || !strings.Contains(err.Error(), "apps.schild.modules") {
 		t.Fatalf("%v, want an error that names the module and the list", err)
+	}
+	// Refused by the file alone, before anything is opened.
+	if left, _ := filepath.Glob(filepath.Join(dir, "*.db")); len(left) != 0 {
+		t.Fatalf("the refused start left %v", left)
 	}
 	listed = true
 	// A gateway that belongs to a group never runs alone: settings of a module that the
@@ -102,14 +89,14 @@ func TestCoreHasNoModules(t *testing.T) {
 			t.Fatalf("the adapter: %v, want an error that names the module", err)
 		}
 	}
-	refusesGroup(site + rulesOff)
+	refusesGroup(site)
 	// With a Caddyfile the storage of its certificates is of the module as well.
 	caddyfile := filepath.Join(dir, "Caddyfile")
 	if err := os.WriteFile(caddyfile, []byte("{\n\tauto_https off\n}\nhttp://a.example.test:8080 {\n\tschild\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	refusesGroup(strings.NewReplacer("proxy: "+strconv.Quote(addr)+", ", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site) + rulesOff)
-	if err := load(site + rulesOff); err != nil {
+	refusesGroup(strings.NewReplacer("proxy: "+strconv.Quote(addr)+", ", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site))
+	if err := load(site); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]int{"/hello": 200, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E": 200} {
@@ -131,7 +118,7 @@ func TestRoutesWithoutTheirModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff,
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n",
 		testport.Free(t), testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {

@@ -131,7 +131,7 @@ func TestAgentRuleWritesNeedTheirScope(t *testing.T) {
 			t.Fatalf("%s: call log %+v", scope, c)
 		}
 	}
-	if st := a.h.Gateway.Config().Rules.Crowdsec.State; st != rules.StateDetect {
+	if st := apptest.Module[*impl.WAFService](a.h).State("crowdsec"); st != rules.StateDetect {
 		t.Fatalf("changed by a token without the scope: %s", st)
 	}
 	if d, _ := apptest.Module[*impl.WAFService](a.h).Rule("crs", "942100"); d.Status != rules.StatusActive {
@@ -336,7 +336,7 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 			t.Errorf("%s %s: %d", c[0], c[1], w.Code)
 		}
 	}
-	if st := a.h.Gateway.Config().Rules.Crowdsec.State; st != rules.StateDetect {
+	if st := apptest.Module[*impl.WAFService](a.h).State("crowdsec"); st != rules.StateDetect {
 		t.Fatalf("changed: %s", st)
 	}
 }

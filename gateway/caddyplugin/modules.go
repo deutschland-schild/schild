@@ -52,7 +52,7 @@ func (a *App) loadModules(ctx caddy.Context) error {
 // loaded, and a module with a listener on the address of another.
 func checkModules(cfg *config.Site, all core.LoadedModules) error {
 	loaded := all.Factories
-	if err := core.CheckRulesModule(cfg, loaded); err != nil {
+	if err := core.CheckRulesModule(all); err != nil {
 		return err
 	}
 	if err := core.CheckBehaviourModule(all); err != nil {

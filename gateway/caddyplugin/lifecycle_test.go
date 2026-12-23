@@ -19,6 +19,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
@@ -40,6 +41,7 @@ func (s *testSite) dataDir() string { return filepath.Join(s.dir, "data") }
 func writeSite(t *testing.T, extra string) *testSite {
 	t.Helper()
 	dir := t.TempDir()
+	t.Setenv(crowdsec.TestURLEnv, "http://127.0.0.1:9") // tests never reach the real hub
 	s := &testSite{dir: dir, cfgPath: filepath.Join(dir, "schild.yaml"), dash: testport.Free(t), metrics: testport.Free(t)}
 	yaml := fmt.Sprintf(`config_version: 0
 node_name: plugin-test
@@ -52,11 +54,8 @@ waf:
   eval_timeout_ms: 5000
 storage:
   path: %s
-rules:
-  crowdsec: {auto_update: false}
-  local: {dir: %q}
 %s`, testport.Free(t), s.metrics,
-		filepath.Join(dir, "data"), filepath.Join(dir, "rules.d"), extra)
+		filepath.Join(dir, "data"), extra)
 	if err := os.WriteFile(s.cfgPath, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}

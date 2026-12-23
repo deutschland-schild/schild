@@ -152,6 +152,9 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if _, _, err = modules.Find[dashboard.Pages](core); err != nil {
 		return nil, err
 	}
+	if set.rules == nil {
+		gw.log.Warn("the Caddy config leaves out the module " + wafModule + ": no request is inspected for attacks")
+	}
 	if set.gate.Behaviour == nil {
 		gw.log.Warn("the Caddy config leaves out the module " + behaviourModule + ": no behaviour rule, no rate limit and no block of a client works")
 	}
@@ -169,7 +172,7 @@ func (gw *Gateway) checkModules(ctx context.Context, loaded LoadedModules, next 
 	return cmp.Or(
 		gw.checkLockModule(ctx, from),
 		checkRoutesModule(gw.dataDir, from),
-		CheckRulesModule(next, from),
+		gw.checkRulesModule(ctx, loaded),
 		gw.checkBehaviourModule(ctx, loaded),
 		gw.checkAgentModule(ctx, from),
 		CheckModuleListeners(next, from),

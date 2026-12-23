@@ -13,6 +13,13 @@ func (h *Harness) setModuleSettings(o Options, geoDatabase string) {
 		"geo":       fmt.Sprintf(`{"db_path": %q}`, geoDatabase),
 		"allowlist": `{"entries": [{"ip": "192.0.2.10", "label": "Testlab admin", "level": "no_block", "expires": "never"}]}`,
 	}
+	if o.Without != "schild.waf" {
+		rules, err := o.rulesJSON(h.Dir)
+		if err != nil {
+			h.T.Fatal(err)
+		}
+		h.ownSettings["waf"] = rules
+	}
 	if h.AgentAddr != "" {
 		h.ownSettings["agentapi"] = fmt.Sprintf(`{"listen": %q}`, h.AgentAddr)
 	}

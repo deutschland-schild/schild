@@ -67,7 +67,7 @@ async function setState(state: RuleRepositoryState) {
 async function restoreConfig() {
   try {
     const r = await update.mutateAsync({ id: props.repo.id, body: { reset_state: true } })
-    toast.success(`${name.value}: wieder wie in schild.yaml`, { description: `Der Schalter steht auf „${REPOSITORY_STATES[r.state].label}“.` })
+    toast.success(`${name.value}: wieder wie in der Konfiguration`, { description: `Der Schalter steht auf „${REPOSITORY_STATES[r.state].label}“.` })
   }
   catch (err) {
     toast.error('Das hat nicht geklappt', { description: ruleError(err) })
@@ -137,9 +137,9 @@ async function doReset() {
       </div>
 
       <div v-if="owner || repo.differs" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="repository-owner">
-        <span>{{ owner }}<template v-if="repo.differs"> In schild.yaml steht „{{ REPOSITORY_STATES[repo.config_state].label }}“.</template></span>
+        <span>{{ owner }}<template v-if="repo.differs"> In der Konfiguration steht „{{ REPOSITORY_STATES[repo.config_state].label }}“.</template></span>
         <Button v-if="repo.differs" size="xs" variant="outline" :disabled="update.isPending.value" data-testid="repository-restore" @click="restoreConfig">
-          Wert aus schild.yaml wiederherstellen
+          Wert aus der Konfiguration wiederherstellen
         </Button>
       </div>
 
@@ -150,7 +150,7 @@ async function doReset() {
         <span>{{ crsThresholdHint }}</span>
       </p>
 
-      <!-- OWASP CRS: the values of rules.crs, from schild.yaml or set here (D101) -->
+      <!-- OWASP CRS: the values of the config or set here (D101) -->
       <section v-if="crs" class="border-t pt-4" data-testid="repository-crs">
         <dl class="grid grid-cols-[minmax(0,7.5rem)_1fr] gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,11rem)_1fr]">
           <dt class="text-muted-foreground">
@@ -158,7 +158,7 @@ async function doReset() {
           </dt>
           <dd data-testid="crs-level">
             Stufe {{ crs.paranoia_level }} von 4<template v-if="crsChanged.level">
-              (angepasst, in schild.yaml: {{ crs.config_paranoia_level }})
+              (angepasst, in der Konfiguration: {{ crs.config_paranoia_level }})
             </template>
           </dd>
           <dt class="text-muted-foreground">
@@ -166,7 +166,7 @@ async function doReset() {
           </dt>
           <dd data-testid="crs-threshold">
             {{ crs.inbound_anomaly_threshold }} Punkten<template v-if="crsChanged.threshold">
-              (angepasst, in schild.yaml: {{ crs.config_inbound_anomaly_threshold }})
+              (angepasst, in der Konfiguration: {{ crs.config_inbound_anomaly_threshold }})
             </template>
           </dd>
           <dt class="text-muted-foreground">
@@ -183,7 +183,7 @@ async function doReset() {
           Strenge und Schwelle anpassen
         </Button>
         <p class="mt-2 text-xs text-muted-foreground">
-          Strenge und Schwelle stellst du hier ein oder in schild.yaml unter rules.crs. Was du hier einstellst, gilt vor der Datei. Die Regeln kommen mit Schild und ändern sich mit einem neuen Image.
+          Strenge und Schwelle stellst du hier ein oder im JSON von Caddy unter apps.schild.modules.waf.crs. Was du hier einstellst, gilt vor der Konfiguration. Die Regeln kommen mit Schild und ändern sich mit einem neuen Image.
         </p>
         <CrsSettingsDialog v-model:open="crsDialog" :repo="repo" />
       </section>

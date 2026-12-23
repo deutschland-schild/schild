@@ -63,7 +63,7 @@ function downloadText() {
 }
 const hub = computed(() => r.value?.crowdsec)
 const links = computed(() => r.value?.repository === 'crs' ? ruleLinks(r.value.id) : [])
-/** Disabled in schild.yaml: only there can it change (409 config_limit). */
+/** Disabled in the config: only there can it change (409 config_limit). */
 const configLocked = computed(() => r.value?.disabled_by === 'config')
 const runs = computed(() => r.value?.status !== 'disabled')
 /** An update that still settles: it only detects until its waiting time ends. */
@@ -172,7 +172,7 @@ async function enable() {
           <span>
             <span class="block font-semibold">Regel eingeschaltet</span>
             <span class="block text-xs text-muted-foreground">
-              <template v-if="configLocked">In schild.yaml ausgeschaltet (rules.{{ r.repository }}.disabled_rules). Einschalten kannst du sie nur dort.</template>
+              <template v-if="configLocked">In der Konfiguration ausgeschaltet (apps.schild.modules.waf.{{ r.repository }}.disabled_rules). Einschalten kannst du sie nur dort.</template>
               <template v-else-if="runs">Ausschalten wirkt sofort und nur auf diesem Server.</template>
               <template v-else>Ausgeschaltet. Einschalten lässt sie wieder wirken.</template>
             </span>

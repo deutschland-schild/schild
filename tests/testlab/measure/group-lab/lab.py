@@ -601,9 +601,8 @@ class Node(VM):
             "  db_path: /opt/geo.mmdb",               # TEST ONLY geo fixture of the documentation ranges
             "storage:",
             "  path: %s" % self.DATA,
-            # no call leaves the lab (docs/gateway/02-betrieb.md); the VMs have no route out anyway
-            "rules:",
-            "  crowdsec: { state: off }",
+            # no call leaves the lab (docs/gateway/02-betrieb.md); the VMs have no route out anyway.
+            # start switches the crowdsec rules off
             "bots:",
             "  ranges_fetch: false",
         ]
@@ -657,10 +656,14 @@ class Node(VM):
         self.delay_clear()
 
     def start(self):
-        run = "run --config %s" % self.CFG
+        # the crowdsec rules are a setting of a module, which a schild.yaml cannot say
+        adapted = self.CFG + ".json"
+        run = "run --config %s" % adapted
         # an earlier build (run.sh, OLD_REV) may still know `run -config` only
         if self.binary != "schild" and "--adapter" not in self.run("%s run --help 2>&1" % self.binary)[1]:
             run = "run -config %s" % self.CFG
+        else:
+            self.run("""%s adapt --config %s | sed 's/"waf":{}/"waf":{"crowdsec":{"state":"off"}}/' > %s""" % (self.binary, self.CFG, adapted))
         self.started_at = now()
         # The dashboard listens on every interface of the VM without TLS: the
         # driver in the client VM calls it over the host-only test network.

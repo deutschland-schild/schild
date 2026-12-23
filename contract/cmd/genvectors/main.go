@@ -134,7 +134,6 @@ func main() {
 	genEventsIncidentExport(g)
 	genWaitingRequestLimits(g)
 	genOpenConnectionLimits(g)
-	genSiteConfigLivewireException(g)
 	genEventsAgentRuleExceptions(g)
 	// D56 (2026-11-02, MVP-14 step 1): the access lock.
 	genAccessGate(g)

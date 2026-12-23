@@ -19,6 +19,8 @@ Every property of `config-schild` carries `x-scope`: `gateway` or `website`. A p
 
 A key of scope `website` has one of three kinds. **Value:** one value, and section 3 says which holds; a list such as `behaviour.presets` is one value, so a website has its own list or the list of the gateway. **Union:** the three `disabled_rules`; the list of a website adds to the list of the gateway, because a rule the gateway leaves out is in no WAF instance. **Items:** `behaviour.rate_limits`; every item names its website itself, and they are not below `websites.<website id>`. Own IPs are such items too. They are no key of `schild.yaml`: those of the config lie with the module `allowlist` of Caddy's JSON (RFC-0153).
 
+The settings of the rule repositories are those of the Caddy module `schild.waf` (`apps.schild.modules.waf`). The keys below keep the prefix `rules.` for them, and the annotation `x-modules` of the schema has their scopes.
+
 | Scope `website` | Key |
 | --- | --- |
 | Detect only | `detect_only` (new, section 4) |

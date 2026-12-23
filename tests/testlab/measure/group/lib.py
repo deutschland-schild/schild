@@ -38,6 +38,17 @@ def summary(values, digits=2):
             "p99": round(pct(values, 99), digits), "max": round(max(values), digits), "min": round(min(values), digits)}
 
 
+def caddy_json(binary, cfg, dir):
+    """The config of Caddy for the schild.yaml cfg, with the crowdsec rules off: they are a setting of a module,
+    which a schild.yaml cannot say."""
+    config = json.loads(subprocess.run([binary, "adapt", "--config", cfg], cwd=dir, check=True, capture_output=True).stdout)
+    config["apps"]["schild"]["modules"]["waf"] = {"crowdsec": {"state": "off"}}
+    out = os.path.join(dir, "caddy.json")
+    with open(out, "w") as f:
+        json.dump(config, f)
+    return out
+
+
 class Conn:
     """One keep-alive connection to a proxy port; get() answers the status, 0 for a failed request."""
 
@@ -198,9 +209,8 @@ class Node:
             "agent_api:",
             "  enabled: true",
             '  listen: "127.0.0.1:%d"' % self.agent,
-            # no call leaves the machine (docs/gateway/02-betrieb.md, "Welche Daten wo bleiben")
-            "rules:",
-            "  crowdsec: { state: off }",
+            # no call leaves the machine (docs/gateway/02-betrieb.md, "Welche Daten wo bleiben");
+            # caddy_json switches the crowdsec rules off
             "bots:",
             "  ranges_fetch: false",
         ]
@@ -218,7 +228,7 @@ class Node:
 
     def start(self):
         self.started_at = now()
-        self.proc = subprocess.Popen([self.lab.bin, "run", "--config", self.cfg], stdout=open(self.log, "ab"),
+        self.proc = subprocess.Popen([self.lab.bin, "run", "--config", caddy_json(self.lab.bin, self.cfg, self.dir)], stdout=open(self.log, "ab"),
                                      stderr=subprocess.STDOUT, cwd=self.dir)
         self.lab.procs.append(self.proc)
         return self

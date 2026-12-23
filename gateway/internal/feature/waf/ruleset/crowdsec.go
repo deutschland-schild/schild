@@ -61,7 +61,7 @@ type IndexInfo struct {
 	// Digest is the SHA-256 of the index, in hex.
 	Digest string `json:"digest"`
 	ETag   string `json:"etag,omitempty"`
-	// Pin is rules.crowdsec.pin of the node that downloaded it; only nodes
+	// Pin is crowdsec.pin in the settings of the node that downloaded it; only nodes
 	// with the same pin take it.
 	Pin string `json:"pin,omitempty"`
 	// FetchedAt is when the index was downloaded from the hub (RFC 3339).

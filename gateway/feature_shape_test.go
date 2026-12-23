@@ -267,7 +267,6 @@ var coreStillImports = map[string][]string{
 	"internal/core":                    {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "monitoring", "waf"},
 	"internal/core/caddymodule":        {"cluster"},
 	"internal/core/diskbudget":         {"monitoring"},
-	"internal/core/modules":            {"waf"},
 	"internal/core/operator_caddyfile": {"cluster"},
 	"internal/core/start_checks":       {"cluster", "dashboard", "monitoring"},
 	"internal/core/status_command":     {"allowlist", "dashboard"},

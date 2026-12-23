@@ -27,12 +27,8 @@ config_version: 0
 
 # Every rule repository has its own switch: off, detect (record only) or
 # block. By default the OWASP CRS and your own rules block, CrowdSec rules
-# only detect. For a careful start with a sensitive application, let the
-# CRS only detect for a few days and switch it to block in the dashboard:
-#
-# rules:
-#   crs:
-#     state: detect
+# only detect. For a careful start with a sensitive application, switch the
+# CRS to detect in the dashboard ("Regeln") for a few days, then to block.
 
 # The name of this gateway in the dashboard and in the logs
 # (lowercase letters, digits and "-"). In quotes, so that a name of

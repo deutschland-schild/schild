@@ -113,8 +113,8 @@ func genClusterRecord(g *gen) func() {
 		return rec(b, class, cluster.EntryID(thing, key), seq, h(42*time.Minute), deleted, expires, data)
 	}
 	gone := cluster.TimeText(Now.Add(30 * 24 * time.Hour))
-	taken("settings-entry", "One setting of the overlay is one record: its key names the path.",
-		in(roster, entry(cluster.ClassSettings, "settings_overlay_v1", `["rules","crs","state"]`, 3, false, "", cluster.NewValue(`["rules","crs","state"]`, []byte(`"detect"`), "web-2")), nil), nil)
+	taken("settings-entry", "One changed setting is one record: its key names the path.",
+		in(roster, entry(cluster.ClassSettings, "waf_runtime_config_v1", `["crs","state"]`, 3, false, "", cluster.NewValue(`["crs","state"]`, []byte(`"detect"`), "web-2")), nil), nil)
 	taken("access-allowlist-row", "One row of the allowlist is one record.",
 		in(roster, entry(cluster.ClassAccess, "allowlist", `["al_1"]`, 4, false, "", cluster.NewValue(`["al_1"]`, []byte(`["al_1","203.0.113.7"]`), "web-2")), nil), nil)
 	taken("logins-row-removed", "A removed entry is a tombstone with its key, no value and an end.",

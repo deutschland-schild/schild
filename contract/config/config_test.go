@@ -75,35 +75,14 @@ func TestNetworkKeysRefused(t *testing.T) {
 	}
 }
 
-// D73: crs and local block, crowdsec detects; the old keys are refused.
-func TestRulesDefaults(t *testing.T) {
-	s, err := LoadSite(examples + "schild.production.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := s.Rules.Crowdsec
-	if h.State != "detect" || !*h.AutoUpdate || h.IntervalS != 3600 || *h.SettlingS != 86400 || h.Pin != "" || len(h.DisabledRules) != 0 {
-		t.Fatalf("crowdsec defaults: %+v", h)
-	}
-	c := s.Rules.CRS
-	if c.State != "block" || c.ParanoiaLevel != 1 || c.InboundAnomalyThreshold != 5 || !*c.LivewireException {
-		t.Fatalf("crs defaults: %+v", c)
-	}
-	if s.Rules.Local.State != "block" || s.Rules.Local.Dir != LocalRulesDirDefault {
-		t.Fatalf("local defaults: %+v", s.Rules.Local)
-	}
-	s, err = LoadSite(examples + "schild.standalone.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.Rules.Crowdsec.State != "detect" {
-		t.Fatalf("standalone: state %q", s.Rules.Crowdsec.State)
-	}
+// D73: the old keys of the rule repositories are refused, and so is their section: it
+// lies with the module.
+func TestRulesOldKeys(t *testing.T) {
 	base, err := os.ReadFile(examples + "schild.standalone.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []string{"crowdsec_hub: {state: block}\n", "waf: {crs: {paranoia_level: 2}}\n"} {
+	for _, old := range []string{"crowdsec_hub: {state: block}\n", "rules: {crs: {state: block}}\n", "waf: {crs: {paranoia_level: 2}}\n"} {
 		if _, err := ParseSite(append(append([]byte{}, base...), old...)); contract.CodeOf(err) != contract.CodeSchema {
 			t.Errorf("%q: want schema error, got %v", old, err)
 		}
@@ -153,31 +132,31 @@ func TestLabExample(t *testing.T) {
 }
 
 // D89: the mode is gone. The test profile observes whatever schild.yaml says,
-// an old mode observe sets the repositories rules leaves open to detect, and
+// an old mode observe has the repositories without a state of their own detect, and
 // every old mode is named in a warning.
 func TestModeIsGone(t *testing.T) {
 	for _, c := range []struct {
-		profile, mode, want, crs, crowdsec string
-		warn                               bool
+		profile, mode, want string
+		onlyDetects, warn   bool
 	}{
-		{"production", "", ModeAutoblock, "", "", false},
-		{"production", "autoblock", ModeAutoblock, "", "", true},
-		{"production", "review", ModeAutoblock, "", "", true},
-		{"production", "observe", ModeAutoblock, "detect", "detect", true},
-		{"test", "autoblock", ModeObserve, "", "", true},
-		{"test", "", ModeObserve, "", "", false},
+		{"production", "", ModeAutoblock, false, false},
+		{"production", "autoblock", ModeAutoblock, false, true},
+		{"production", "review", ModeAutoblock, false, true},
+		{"production", "observe", ModeAutoblock, true, true},
+		{"test", "autoblock", ModeObserve, false, true},
+		{"test", "", ModeObserve, false, false},
 	} {
 		s := &Site{Profile: c.profile, Mode: c.mode, Upstream: Upstream{URL: "http://app:80"}}
 		s.dropMode()
-		if s.Mode != c.want || s.Rules.CRS.State != c.crs || s.Rules.Crowdsec.State != c.crowdsec || (s.ModeWarning() != "") != c.warn {
-			t.Fatalf("%+v: mode %s, crs %q, crowdsec %q, warning %q", c, s.Mode, s.Rules.CRS.State, s.Rules.Crowdsec.State, s.ModeWarning())
+		if s.Mode != c.want || s.OnlyDetects() != c.onlyDetects || (s.ModeWarning() != "") != c.warn {
+			t.Fatalf("%+v: mode %s, only detects %v, warning %q", c, s.Mode, s.OnlyDetects(), s.ModeWarning())
 		}
 	}
-	s, err := ParseSite([]byte("config_version: 0\nmode: observe\nnode_name: web-1\nupstream:\n  url: http://app:80\nrules:\n  crs:\n    state: block\n"))
-	if err != nil || s.Rules.CRS.State != "block" || s.Rules.Local.State != "detect" || s.Rules.Crowdsec.State != "detect" || s.Mode != ModeAutoblock {
-		t.Fatalf("a state set in rules stays, the others detect: %v %+v", err, s)
+	s, err := ParseSite([]byte("config_version: 0\nmode: observe\nnode_name: web-1\nupstream:\n  url: http://app:80\n"))
+	if err != nil || !s.OnlyDetects() || s.Mode != ModeAutoblock {
+		t.Fatalf("an old mode observe: %v %+v", err, s)
 	}
-	if s, err := ParseSite([]byte("config_version: 0\nnode_name: web-1\nupstream:\n  url: http://app:80\n")); err != nil || s.Rules.CRS.State != "block" || s.ModeWarning() != "" {
+	if s, err := ParseSite([]byte("config_version: 0\nnode_name: web-1\nupstream:\n  url: http://app:80\n")); err != nil || s.OnlyDetects() || s.ModeWarning() != "" {
 		t.Fatalf("without mode the defaults hold: %v %+v", err, s)
 	}
 }

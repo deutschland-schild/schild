@@ -126,7 +126,6 @@ func genSiteConfig(g *gen) {
 	m["mode"] = "review"
 	m["listen"] = map[string]any{"proxy": ":8080", "metrics": "127.0.0.1:9101"}
 	m["ingress"] = map[string]any{"trusted_proxies": []string{"127.0.0.1/32", "::1/128"}, "client_ip_headers": []string{"X-Forwarded-For"}}
-	m["rules"] = map[string]any{"crs": map[string]any{"state": "block", "paranoia_level": 1, "inbound_anomaly_threshold": 5}}
 	m["waf"] = map[string]any{"request_body_limit_bytes": 13107200, "eval_timeout_ms": 1000}
 	m["storage"] = map[string]any{"path": "/var/lib/schild"}
 	m["retention"] = map[string]any{"raw_ip_days": 7, "events_days": 14, "max_size_mb": 100, "summaries_days": 90}
