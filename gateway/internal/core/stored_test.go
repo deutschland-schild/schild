@@ -69,7 +69,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	}
 	// What an older version stored, or what a changed schild.yaml no longer
 	// allows: here a retention outside the schema.
-	if err := h.Gateway.Store.Put(ctx, "settings_overlay_v1", []byte(`{"retention":{"raw_ip_days":999}}`)); err != nil {
+	if err := h.Gateway.Store.Put(ctx, "retention_runtime_config_v1", []byte(`{"raw_ip_days":999}`)); err != nil {
 		t.Fatal(err)
 	}
 	notes := core.DroppedSettings(ctx, h.Gateway.Store, base)

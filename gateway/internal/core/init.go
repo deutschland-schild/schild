@@ -46,6 +46,8 @@ func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Sit
 	if err != nil {
 		return nil, fmt.Errorf("open store in %s: %w", gw.dataDir, err)
 	}
+	gw.retentionRuntime = retention.LoadRuntimeConfig(ctx, gw.Store, gw.log)
+	gw.useRuntimeRetention(cfg)
 	// Rate limits created in the dashboard (FEAT-05).
 	if raw, err := gw.Store.Get(ctx, dashLimitsKey); err == nil {
 		var ls []config.RateLimit
