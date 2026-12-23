@@ -13,7 +13,7 @@ func (gw *Gateway) forMonitoring() modules.ForMonitoring {
 		EvalSlots: func() (used, most int64) {
 			return gw.Gate.EvalStats().InFlight, int64(gw.Gate.EvalLimits().MaxConcurrent)
 		},
-		StoreCapUnreachable: gw.capUnreachable.Load}
+		StoreCapUnreachable: gw.Retention.SizeCapUnreachable}
 }
 
 // showMonitoring gives the numbers to those that are no modules yet. Called once:

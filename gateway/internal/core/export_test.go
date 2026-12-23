@@ -39,9 +39,6 @@ func (gw *Gateway) MonitorImpl() *monitoringimpl.Monitor { return gw.Monitor.(*m
 
 func (gw *Gateway) Ring() *request_ring.RequestRing { return gw.Requests.(*request_ring.RequestRing) }
 
-// SetCapUnreachable says whether schild.db stays above its limit.
-func (gw *Gateway) SetCapUnreachable(is bool) { gw.capUnreachable.Store(is) }
-
 // behaviour is the module schild.behaviour of the config that runs.
 func (gw *Gateway) behaviour() *impl.BehaviourService {
 	m, _, _ := modules.Find[*impl.BehaviourService](gw.core())

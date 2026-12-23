@@ -1477,7 +1477,7 @@ func TestAuditSurvival(t *testing.T) {
 	if res.Total() == 0 || events() >= had {
 		t.Fatalf("the size cap deleted nothing (%d events before, %d after, %+v): the test does not show what it should", had, events(), res)
 	}
-	h.Gateway.Retention(ctx)
+	h.Gateway.Retention.RunOnce(ctx)
 	check := func(what string, l *audittest.Log, hh *apptest.Harness) {
 		t.Helper()
 		after := l.All("")

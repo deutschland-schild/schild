@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
@@ -88,6 +89,8 @@ type Gateway struct {
 	// Audit is the audit log (FEAT-16): every change with who made it.
 	Audit       *auditlog.Log
 	auditStream io.Writer
+	// Retention deletes old data.
+	Retention *retention.Retention
 	// Rule exceptions of agents (ADR-0006), exceptionsMu around changes.
 	// grants is what the store holds, exceptions the same read as
 	// exceptions with the SecRule ids of this gateway (exceptionNums).
@@ -129,11 +132,6 @@ type Gateway struct {
 	Sites *sites.Registry
 	// budget is the last disk budget check (ADR-0011).
 	budget atomic.Pointer[diskbudget.Figures]
-	// capUnreachable: the last size-cap pass could not reach the cap
-	// (hint store_cap_unreachable, ADR-0011); capWarnedAt rate-limits its log
-	// line to one per hour.
-	capUnreachable atomic.Bool
-	capWarnedAt    time.Time
 	// proxiesTooBroad: forwarding headers are ignored (G5, FEAT-01).
 	proxiesTooBroad bool
 	// Conns bounds the open connections of the ingress (ADR-0003).
@@ -299,72 +297,6 @@ func (gw *Gateway) summariesDropped(s map[store.SummaryKey]int) {
 		n += c
 	}
 	gw.Metrics.SummaryCountsDropped.Add(float64(n))
-}
-
-// Retention applies the retention settings once: age retention, the
-// bounded tables and one size-cap pass (ADR-0011).
-func (gw *Gateway) Retention(ctx context.Context) {
-	c := gw.Config().Retention
-	res, err := gw.Store.ApplyRetention(ctx, time.Now().UTC(), store.Retention{RawIPDays: c.RawIPDays, EventsDays: c.EventsDays, MaxSizeMB: c.MaxSizeMB, SummariesDays: c.SummariesDays,
-		Expired: gw.allowExpired}, store.TruncateBody)
-	if err != nil {
-		gw.log.Error("retention", "err", err)
-		return
-	}
-	calls := 0
-	if res.Cap != nil {
-		calls = res.Cap.Calls
-		gw.noteCap(res.Cap, time.Now())
-	}
-	gw.retainAudit(ctx)
-	gw.auditTokensExpired(ctx)
-	if res.Truncated+res.Deleted+res.DeletedSize+calls+res.KeptBlocks+res.Allow > 0 {
-		gw.log.Info("retention applied", "ip_truncated", res.Truncated, "deleted_age", res.Deleted, "deleted_size", res.DeletedSize, "agent_calls_trimmed", calls,
-			"kept_blocks_ended", res.KeptBlocks, "allowlist_expired", res.Allow)
-	}
-}
-
-// noteCap keeps the outcome of a size-cap pass for the hint
-// store_cap_unreachable and logs at most one warning per hour while the cap
-// cannot be reached.
-func (gw *Gateway) noteCap(r *store.CapResult, now time.Time) {
-	gw.capUnreachable.Store(r.Unreachable)
-	if r.Unreachable && now.Sub(gw.capWarnedAt) >= time.Hour {
-		gw.capWarnedAt = now
-		gw.log.Warn("schild.db stays above retention.max_size_mb: every value class is at its floor of newest rows (store_cap_unreachable)",
-			"used_bytes", r.UsedAfter, "cap_bytes", r.CapBytes)
-	}
-}
-
-// retentionLoop runs Retention (age retention, bounded tables, size cap)
-// at start and every 10 minutes, and a size-cap pass alone as soon as the
-// writers wrote a tenth of the cap (storage.CheckDue, ADR-0011).
-func (gw *Gateway) retentionLoop(ctx context.Context) {
-	sched := store.NewCapScheduler(gw.Store)
-	check := func() {
-		now := time.Now()
-		maxMB := gw.Config().Retention.MaxSizeMB
-		if !sched.Due(now, maxMB) {
-			return
-		}
-		full := sched.Full(now)
-		sched.Ran(now)
-		if full {
-			gw.Retention(ctx)
-			return
-		}
-		res, err := gw.Store.SizeCap(ctx, maxMB)
-		if err != nil {
-			gw.log.Error("size cap", "err", err)
-			return
-		}
-		gw.noteCap(res, time.Now())
-		if n := res.Total(); n > 0 {
-			gw.log.Info("size cap applied", "deleted_size", n-res.Calls, "agent_calls_trimmed", res.Calls, "used_bytes", res.UsedAfter, "cap_bytes", res.CapBytes)
-		}
-	}
-	check()
-	every(ctx, time.Second, check)
 }
 
 // Loops starts the background goroutines (no listeners).
