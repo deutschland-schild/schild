@@ -1,4 +1,6 @@
-package main
+// Package status_command is `schild status`, for a person, and `schild health`, for the health
+// check of a container. Both ask a running gateway over its own listeners.
+package status_command
 
 import (
 	"context"
@@ -14,13 +16,23 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
-func cmdStatus(args []string) error {
+// StatusCommand is `schild status`.
+var StatusCommand = command_line.Command{
+	Name: "status", Short: "Shows profile, backend, allowlist and health",
+	Long: `  schild status [--config FILE]
+      show profile, backend, allowlist and health; says when settings
+      saved in the dashboard no longer fit schild.yaml`,
+	Run: runStatus,
+}
+
+func runStatus(args []string) error {
 	fs := flag.NewFlagSet("status", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "schild.yaml")
 	data := fs.String("data", "", "data directory")
@@ -175,22 +187,6 @@ func readyURLWithScheme(addr string, tlsOn bool) string {
 		host = "::1"
 	}
 	return scheme + net.JoinHostPort(host, port) + "/readyz"
-}
-
-func cmdHealth(args []string) error {
-	fs := flag.NewFlagSet("health", flag.ExitOnError)
-	url := fs.String("url", "http://127.0.0.1:9101/readyz", "readiness URL")
-	_ = fs.Parse(args)
-	c := &http.Client{Timeout: 3 * time.Second}
-	resp, err := c.Get(*url)
-	if err != nil {
-		return err
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("not ready: %s", resp.Status)
-	}
-	return nil
 }
 
 func openStore(cfgPath, data string) (*store.Store, string, error) {

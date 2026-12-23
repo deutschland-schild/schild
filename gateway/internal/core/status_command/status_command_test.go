@@ -1,4 +1,4 @@
-package main
+package status_command
 
 import (
 	"crypto/ecdsa"
