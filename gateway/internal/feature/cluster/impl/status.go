@@ -16,7 +16,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/firewall"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -46,7 +46,7 @@ type nodeVersions struct {
 	Version string `json:"version"`
 	// Vitals: how the node is doing right now, for the page of the group.
 	// Absent from a node of an older build.
-	Vitals *modules.GroupVitals `json:"vitals,omitempty"`
+	Vitals *group.GroupVitals `json:"vitals,omitempty"`
 	// Now is the clock of the node when it sent this, so the others see
 	// how far the clocks are apart. Absent from a node of an older build.
 	Now string `json:"now,omitempty"`
@@ -256,8 +256,8 @@ func (s *ClusterState) ownVersions() nodeVersions {
 // ownVitals is how this node is doing right now: whether the balancer may
 // send it traffic, and the numbers of the last minute. Read from the
 // monitor of this node; nothing of it is stored or decided on.
-func (s *ClusterState) ownVitals(now time.Time) *modules.GroupVitals {
-	v := &modules.GroupVitals{At: stamp(now), Service: "not_ready", StartedAt: stamp(s.core.Started)}
+func (s *ClusterState) ownVitals(now time.Time) *group.GroupVitals {
+	v := &group.GroupVitals{At: stamp(now), Service: "not_ready", StartedAt: stamp(s.core.Started)}
 	switch {
 	case s.draining.Load():
 		v.Service = "draining"
@@ -286,11 +286,11 @@ func (s *ClusterState) ownVitals(now time.Time) *modules.GroupVitals {
 // cleanVitals bounds what another node said of itself: a value outside its
 // range is dropped, the time is the one of this node. Nil for a word that
 // names no known service state.
-func cleanVitals(v *modules.GroupVitals, now time.Time) *modules.GroupVitals {
+func cleanVitals(v *group.GroupVitals, now time.Time) *group.GroupVitals {
 	if v == nil || (v.Service != "ready" && v.Service != "draining" && v.Service != "not_ready") {
 		return nil
 	}
-	out := modules.GroupVitals{At: stamp(now), Service: v.Service}
+	out := group.GroupVitals{At: stamp(now), Service: v.Service}
 	if t, err := time.Parse(time.RFC3339, v.StartedAt); err == nil && !t.After(now.Add(time.Minute)) {
 		out.StartedAt = stamp(t)
 	}
@@ -314,19 +314,19 @@ func cleanVitals(v *modules.GroupVitals, now time.Time) *modules.GroupVitals {
 
 // Status is what the dashboard shows of the mode this gateway runs in
 // (getGroupStatus). A gateway without cluster.enabled never comes here.
-func (s *ClusterState) Status() modules.GroupStatus {
+func (s *ClusterState) Status() group.GroupStatus {
 	now := time.Now()
 	node := s.node
 	if !s.running.Load() { // only before Start
-		return modules.GroupStatus{Mode: "single", State: "no_group", GeneratedAt: stamp(now)}
+		return group.GroupStatus{Mode: "single", State: "no_group", GeneratedAt: stamp(now)}
 	}
 	st, err := node.Live()
 	if err != nil {
 		s.core.Log.Warn("cluster: status not read", "err", err)
 		st = nil
 	}
-	out := modules.GroupStatus{Mode: "group", GeneratedAt: stamp(now), Group: node.Group(),
-		Node: &modules.GroupNode{ID: node.ID(), Name: node.Name(), Role: contract.RoleGateway}}
+	out := group.GroupStatus{Mode: "group", GeneratedAt: stamp(now), Group: node.Group(),
+		Node: &group.GroupNode{ID: node.ID(), Name: node.Name(), Role: contract.RoleGateway}}
 	if st == nil {
 		out.State = "interrupted"
 		return out
@@ -344,10 +344,10 @@ func (s *ClusterState) Status() modules.GroupStatus {
 // last, bounded to what the dashboard shows. others counts every member but
 // this node, reached those it reaches (in step). differing names the gateways
 // whose configuration differs from that of this node.
-func (s *ClusterState) groupMemberRows(st *mesh.Status, own nodeVersions, told map[string]toldVersions, now time.Time) (members []modules.GroupMember, others, reached int, differing []string) {
-	gateways, removed := []modules.GroupMember{}, []modules.GroupMember{}
+func (s *ClusterState) groupMemberRows(st *mesh.Status, own nodeVersions, told map[string]toldVersions, now time.Time) (members []group.GroupMember, others, reached int, differing []string) {
+	gateways, removed := []group.GroupMember{}, []group.GroupMember{}
 	for _, m := range st.Members {
-		row := modules.GroupMember{ID: m.ID, Name: m.Member.Name, Role: m.Member.Role, Address: m.Member.Address,
+		row := group.GroupMember{ID: m.ID, Name: m.Member.Name, Role: m.Member.Role, Address: m.Member.Address,
 			LastOut: stampPtr(m.OutOK), LastIn: stampPtr(m.InOK)}
 		switch {
 		case m.Removed:
@@ -379,15 +379,15 @@ func (s *ClusterState) groupMemberRows(st *mesh.Status, own nodeVersions, told m
 		gateways = append(gateways, row)
 	}
 	members = append(gateways, removed...)
-	if len(members) > modules.MaxGroupMembers {
-		members = members[:modules.MaxGroupMembers]
+	if len(members) > group.MaxGroupMembers {
+		members = members[:group.MaxGroupMembers]
 	}
 	return members, others, reached, differing
 }
 
 // fillMemberTold fills what another gateway told this node of itself into the
 // row of a member. True says its configuration differs from that of this node.
-func (s *ClusterState) fillMemberTold(row *modules.GroupMember, id string, own nodeVersions, told map[string]toldVersions, now time.Time) bool {
+func (s *ClusterState) fillMemberTold(row *group.GroupMember, id string, own nodeVersions, told map[string]toldVersions, now time.Time) bool {
 	v, ok := told[id]
 	if !ok {
 		row.Config = "unknown"
@@ -435,10 +435,10 @@ func (s *ClusterState) groupState(node *mesh.Node, others, reached int, now time
 
 // fillGroupShared adds what the group holds in common, how far the records
 // of the others have come, and the hint on a configuration that differs.
-func (s *ClusterState) fillGroupShared(out *modules.GroupStatus, st *mesh.Status, own nodeVersions, differing []string) {
-	out.Shared = &modules.GroupShared{Blocks: s.groupBlockCount(), Settings: st.Records[contract.ClassSettings], Access: st.Records[contract.ClassAccess],
+func (s *ClusterState) fillGroupShared(out *group.GroupStatus, st *mesh.Status, own nodeVersions, differing []string) {
+	out.Shared = &group.GroupShared{Blocks: s.groupBlockCount(), Settings: st.Records[contract.ClassSettings], Access: st.Records[contract.ClassAccess],
 		Logins: st.Records[contract.ClassLogins]}
-	out.Counters = &modules.GroupCounters{Taken: st.Counters["applied"], Refused: st.Counters["rejected"], Deferred: st.Counters["deferred"], Unread: st.Counters["unread"]}
+	out.Counters = &group.GroupCounters{Taken: st.Counters["applied"], Refused: st.Counters["rejected"], Deferred: st.Counters["deferred"], Unread: st.Counters["unread"]}
 	out.Replaced = &st.Replaced
 	if len(own.Config) < 12 {
 		return
@@ -450,7 +450,7 @@ func (s *ClusterState) fillGroupShared(out *modules.GroupStatus, st *mesh.Status
 	if len(differing) > clusterMaxGateways {
 		differing = differing[:clusterMaxGateways]
 	}
-	out.Config = &modules.GroupConfig{Version: own.Config[:12], Differing: differing}
+	out.Config = &group.GroupConfig{Version: own.Config[:12], Differing: differing}
 }
 
 // toldSnapshot copies what the others told this node.
@@ -466,12 +466,12 @@ func (s *ClusterState) toldSnapshot() map[string]toldVersions {
 
 // Erased tells the group that an address was erased here, waits a
 // moment for the gateways to say they hold the erasure and names them.
-func (s *ClusterState) Erased(ctx context.Context, ip netip.Addr, keepIncidents bool) *modules.ErasureNodes {
+func (s *ClusterState) Erased(ctx context.Context, ip netip.Addr, keepIncidents bool) *group.ErasureNodes {
 	node := s.node
 	if !s.running.Load() {
 		return nil
 	}
-	out := &modules.ErasureNodes{Reached: []string{node.Name()}, Open: []string{}}
+	out := &group.ErasureNodes{Reached: []string{node.Name()}, Open: []string{}}
 	seq := s.publishErasure(ip, keepIncidents)
 	if seq == 0 {
 		// Not handed over (the log says so): no other node holds it.

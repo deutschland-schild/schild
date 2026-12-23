@@ -11,8 +11,8 @@ import (
 	"sort"
 
 	"github.com/deutschland-schild/schild/contract/routes"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 func (m *DynamicRoutesState) routesPath() string {
@@ -115,7 +115,7 @@ func (m *DynamicRoutesState) applyRouteCancelsLocked() {
 // forgetRouteCancelsLocked removes the notes of cluster.db once both files
 // are written without the routes they name: from then on the files say
 // what the notes said.
-func (m *DynamicRoutesState) forgetRouteCancelsLocked(node modules.GroupRoutes) {
+func (m *DynamicRoutesState) forgetRouteCancelsLocked(node cluster.GroupRoutes) {
 	if len(m.cancelled) == 0 || m.fileStale || m.handoverStale || m.handoverErr != nil {
 		return
 	}
@@ -369,7 +369,7 @@ func (m *DynamicRoutesState) cancelRouteHandoverLocked(old routes.Route) error {
 	case err == nil:
 		m.cancelled[old.ID] = note
 		return nil
-	case errors.Is(err, modules.ErrHeld):
+	case errors.Is(err, cluster.ErrHeld):
 		// The record came in and is not put in yet: the look does that.
 		m.stale = true
 		return &routeError{Code: RouteNotStored, Err: fmt.Errorf("the group wrote a record of route %q while the call ran, nothing was changed. The gateway takes the route of the group now: look at it and call again", old.ID)}

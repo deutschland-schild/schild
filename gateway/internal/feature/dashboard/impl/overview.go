@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -92,8 +93,8 @@ func (s *DashboardService) reasons(now time.Time) []string {
 	if s.SettingsDropped() {
 		out = append(out, "dashboard_settings_dropped")
 	}
-	if s.ClusterReasons != nil {
-		out = append(out, s.ClusterReasons()...)
+	if group := cluster.Of(s.core); group != nil {
+		out = append(out, group.Reasons()...)
 	}
 	return out
 }

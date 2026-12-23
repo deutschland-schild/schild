@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/netip"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
@@ -27,7 +26,7 @@ func CheckDashboardModule(cfg *config.Site, loaded map[string]modules.SchildServ
 
 // forDashboard is TEMPORARY, see modules.ForDashboard.
 func (a *App) forDashboard() modules.ForDashboard {
-	d := modules.ForDashboard{
+	return modules.ForDashboard{
 		SetupCode: a.setupCode,
 
 		Ready:       a.Gate.Ready,
@@ -57,19 +56,4 @@ func (a *App) forDashboard() modules.ForDashboard {
 			return a.removeRuleException(ctx, key, rules, "", "", "")
 		},
 	}
-	if a.Config().Cluster.Enabled {
-		// Without cluster.enabled the dashboard answers "single" by itself.
-		d.Group = func() modules.GroupStatus { return a.Group().Status() }
-		d.ClusterReasons = func() []string { return a.Group().Reasons() }
-		d.Erased = func(ctx context.Context, ip netip.Addr, keepIncidents bool) *modules.ErasureNodes {
-			return a.Group().Erased(ctx, ip, keepIncidents)
-		}
-		d.MemberName = func() string {
-			if r := a.groupRecords(); r != nil {
-				return r.Name()
-			}
-			return ""
-		}
-	}
-	return d
 }

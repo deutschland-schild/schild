@@ -54,7 +54,7 @@ func (a *App) core() modules.SchildCore { return a.coreOf(a.modules.Load()) }
 
 func (a *App) coreOf(set *moduleSet) modules.SchildCore {
 	return modules.SchildCore{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, BotsNow: a.opts.BotsNow,
-		InGroup: a.groupNodeID != "", GroupRoutes: a.groupRoutes, GroupRecords: a.groupRecords, GroupHashKey: a.groupHashKey,
+		InGroup: a.groupNodeID != "", GroupHashKey: a.groupHashKey,
 		Caddyfile: runningCaddyfile{a},
 		Started:   a.started, Loop: a.moduleLoop,
 		Listen:      a.opts.Listen,

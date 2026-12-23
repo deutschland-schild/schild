@@ -7,10 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/app"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
@@ -76,10 +75,10 @@ func TestVitalsOfAnotherNodeAreBounded(t *testing.T) {
 	app.Parallel(t)
 	now := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	f := func(v float64) *float64 { return &v }
-	if clusterimpl.CleanVitals(nil, now) != nil || clusterimpl.CleanVitals(&modules.GroupVitals{Service: "fine"}, now) != nil {
+	if clusterimpl.CleanVitals(nil, now) != nil || clusterimpl.CleanVitals(&group.GroupVitals{Service: "fine"}, now) != nil {
 		t.Fatal("vitals without a known service state were kept")
 	}
-	got := clusterimpl.CleanVitals(&modules.GroupVitals{At: "1999-01-01T00:00:00Z", Service: "draining", StartedAt: "2030-01-01T00:00:00Z", RequestsPerS: -4,
+	got := clusterimpl.CleanVitals(&group.GroupVitals{At: "1999-01-01T00:00:00Z", Service: "draining", StartedAt: "2030-01-01T00:00:00Z", RequestsPerS: -4,
 		StoppedShare: f(1.5), LatencyP95MS: f(-1), CPUUsage: f(0.4), MemoryUsedRatio: f(-0.1), DiskUsedRatio: f(1)}, now)
 	if got == nil {
 		t.Fatal("vitals dropped")

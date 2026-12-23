@@ -4,8 +4,6 @@ package impl_test
 
 import (
 	"fmt"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -15,6 +13,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
@@ -29,8 +29,8 @@ func TestGroupStatusOfASingleGateway(t *testing.T) {
 	if got := strings.TrimSpace(string(b)); got != `{"mode":"single"}` {
 		t.Errorf("single gateway: %s", got)
 	}
-	if dashboardOf(h).Group != nil || dashboardOf(h).Erased != nil {
-		t.Error("a single gateway carries hooks of the group")
+	if h.App.Group() != nil {
+		t.Error("a single gateway has a group")
 	}
 	// No block names a node, no erasure names nodes.
 	engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr("203.0.113.7"), By: behaviour.BlockByHand, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")
@@ -66,21 +66,21 @@ func (m *member) start(t *testing.T) {
 // status asks the dashboard API on web-1, the node the test signed in to
 // (the group shares its logins, a second login would replace the first),
 // and the app itself on web-2.
-func (m *member) status(t *testing.T) modules.GroupStatus {
+func (m *member) status(t *testing.T) cluster.GroupStatus {
 	t.Helper()
 	if m.name != "web-1" {
 		return m.h.App.Group().Status()
 	}
-	return decode[modules.GroupStatus](t, expect(t, m.h, "GET", "/group", nil, 200, "GroupStatus"))
+	return decode[cluster.GroupStatus](t, expect(t, m.h, "GET", "/group", nil, 200, "GroupStatus"))
 }
 
-func of(st modules.GroupStatus, name string) modules.GroupMember {
+func of(st cluster.GroupStatus, name string) cluster.GroupMember {
 	for _, m := range st.Members {
 		if m.Name == name {
 			return m
 		}
 	}
-	return modules.GroupMember{}
+	return cluster.GroupMember{}
 }
 
 func groupPair(t *testing.T) (a, b *member) {

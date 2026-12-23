@@ -11,6 +11,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
@@ -119,10 +120,9 @@ func contains(l []string, x string) bool {
 // serverState is this gateway for the status rules and runs_on.
 func (s *DashboardService) serverState(now time.Time) (websites.Server, websites.ServerHealth) {
 	node := s.config().NodeName
-	if s.MemberName != nil {
-		if n := s.MemberName(); n != "" {
-			node = n
-		}
+	// The nodes of a group often have the same node_name.
+	if member := cluster.RecordsOf(s.core); member != nil {
+		node = member.Name()
 	}
 	state := "ok"
 	if !s.Ready() {

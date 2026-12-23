@@ -226,7 +226,7 @@ func (s *ClusterState) Destruct() error {
 	return nil
 }
 
-func (s *ClusterState) Records() modules.GroupRecords {
+func (s *ClusterState) Records() group.GroupRecords {
 	if !s.running.Load() {
 		return nil
 	}

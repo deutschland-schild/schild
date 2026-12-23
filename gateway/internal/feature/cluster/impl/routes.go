@@ -25,7 +25,7 @@ func (s *ClusterState) takeGroupRoute(rec *contract.Record) {
 }
 
 // Routes are the records of the class routes.
-func (s *ClusterState) Routes() modules.GroupRoutes {
+func (s *ClusterState) Routes() group.GroupRoutes {
 	if !s.running.Load() {
 		return nil
 	}
@@ -84,9 +84,9 @@ func (g groupRoutes) Keep(id string, route []byte) error {
 // held is err as the contract names it.
 func held(err error) error {
 	if errors.Is(err, mesh.ErrHeld) {
-		return modules.ErrHeld
+		return group.ErrHeld
 	}
 	return err
 }
 
-var _ modules.GroupRoutes = groupRoutes{}
+var _ group.GroupRoutes = groupRoutes{}

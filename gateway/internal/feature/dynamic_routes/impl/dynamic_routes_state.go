@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // The routes of this gateway: what holds, and what settles a doubt.
@@ -54,7 +55,7 @@ import (
 //     the gateway runs without a group. They are no changes made by a
 //     call. Once the gateway is in step, each is written only when the
 //     group holds no record of its id, a tombstone included, in one step
-//     with that look (modules.GroupRoutes.PublishNew). A record of the group for
+//     with that look (cluster.GroupRoutes.PublishNew). A record of the group for
 //     the id, a tombstone included, ends the handover of that route: the
 //     group's stands, and what this gateway held is kept in cluster.db
 //     (table replaced). A route that is neither on that list nor named by a
@@ -66,7 +67,7 @@ import (
 //     A route removed by a call while it is still on that list has no
 //     record, and gets none: a tombstone would remove the route another
 //     gateway may have set with the same id. Its removal is a note in
-//     cluster.db (modules.GroupRoutes.CancelNew), written only when the store
+//     cluster.db (cluster.GroupRoutes.CancelNew), written only when the store
 //     holds no record of the id, in one step with that look. The call
 //     answers once the note is stored. While the note is there the store
 //     writes no handover of the id, and a start takes the route off the
@@ -74,7 +75,7 @@ import (
 //     both files are written without the route.
 //
 //  5. A gateway that was away longer than a removal is remembered drops its
-//     records of the class at its start (modules.GroupRoutes.Stale). When a member
+//     records of the class at its start (cluster.GroupRoutes.Stale). When a member
 //     that is in step brought it in step, it takes the routes of the group
 //     whole and hands nothing over. When every gateway was away as long,
 //     they come in step as a new group, and each hands over what it holds.
@@ -338,7 +339,12 @@ func (m *DynamicRoutesState) RouteConflicts() []RouteConflict {
 }
 
 // group is the routes of the group, nil on a gateway that has none.
-func (m *DynamicRoutesState) group() modules.GroupRoutes { return m.core.GroupRoutes() }
+func (m *DynamicRoutesState) group() cluster.GroupRoutes {
+	if group := cluster.Of(m.core); group != nil {
+		return group.Routes()
+	}
+	return nil
+}
 
 // routesOfGroup reports whether this gateway has a group: its routes are
 // then the routes of the group, and a change is a record.

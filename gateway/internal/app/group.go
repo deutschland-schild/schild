@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
@@ -25,14 +24,7 @@ func (a *App) Group() group.Group {
 	if a.modules.Load() == nil {
 		return nil
 	}
-	m, _, err := modules.Find[group.HasGroup](a.core())
-	if err != nil {
-		ratelog.Error(a.log, "cluster", "err", err)
-	}
-	if m == nil {
-		return nil
-	}
-	return m.Group()
+	return group.Of(a.core())
 }
 
 // startGroup comes before the other services: they find its records.
@@ -44,21 +36,6 @@ func (a *App) startGroup() {
 	a.Gate.InService = func() bool { return a.Group().InService() }
 	a.Gate.Leaving = a.Draining
 	g.Start()
-}
-
-// groupRecords and groupRoutes are modules.SchildCore.GroupRecords and GroupRoutes.
-func (a *App) groupRecords() modules.GroupRecords {
-	if g := a.Group(); g != nil {
-		return g.Records()
-	}
-	return nil
-}
-
-func (a *App) groupRoutes() modules.GroupRoutes {
-	if g := a.Group(); g != nil {
-		return g.Routes()
-	}
-	return nil
 }
 
 // forGroup is TEMPORARY, see group.Gateway.
