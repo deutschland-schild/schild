@@ -25,92 +25,44 @@ const (
 	// websiteBlocksKey is the key of the blocks for one website in schild.db, as
 	// the module stores them. The core knows it for the same reason as the locks.
 	websiteBlocksKey = "website_blocks_v1"
+	// behaviourChangesKey and behaviourLimitsKey have what people changed in the
+	// settings of the module, known here for the same reason.
+	behaviourChangesKey = "behaviour_runtime_config_v1"
+	behaviourLimitsKey  = "behaviour_rate_limits_v1"
 )
 
-// behaviourPart is the key of the module in the settings overlay. Only the module knows
-// what lies below it.
-const behaviourPart = "behaviour"
-
-var errNoBehaviour = errors.New("the module " + behaviourModule + " is not loaded, so nothing would apply behaviour rules or rate limits: " + LoadModule)
-
-// storedBehaviour is what people changed in the settings of the module. Called with gw.mu
-// held, or before anything else runs.
-func (gw *Gateway) storedBehaviour() behaviour.StoredSettings {
-	return storedBehaviourOf(gw.overlay, gw.dashLimits)
+// behaviour is the module of the config as the core asks it for its settings, nil without
+// it.
+func (set *moduleSet) behaviour() behaviour.KeepsSettings {
+	m, _ := set.gate.Behaviour.(behaviour.KeepsSettings)
+	return m
 }
 
-func storedBehaviourOf(ov map[string]any, dash []config.RateLimit) behaviour.StoredSettings {
-	stored := behaviour.StoredSettings{RateLimits: dash}
-	if change, ok := ov[behaviourPart]; ok {
-		stored.Change, _ = json.Marshal(change) // it was JSON before
+// behaviourInForce are the settings the module applies, nil without it.
+func (gw *Gateway) behaviourInForce() *behaviour.SettingsInForce {
+	set := gw.modules.Load()
+	if set == nil || set.behaviour() == nil {
+		return nil
 	}
-	return stored
+	s := set.behaviour().Settings()
+	return &s
 }
 
-// behaviour is the module as the core asks it for its settings, nil without it.
-func (l LoadedModules) behaviour() behaviour.MergesSettings {
-	m, _ := l.Factories[behaviourModule].(behaviour.MergesSettings)
-	return m
-}
-
-func (set *moduleSet) behaviour() behaviour.MergesSettings {
-	m, _ := set.gate.Behaviour.(behaviour.MergesSettings)
-	return m
-}
-
-// behaviourOfFile is the module with its settings in the config at path, for a command that
-// runs next to the gateway; nil in a build without it.
-func behaviourOfFile(path string) (behaviour.MergesSettings, error) {
-	m := LoadedModules{Factories: caddymodule.Modules()}.behaviour()
+// droppedOfBehaviour asks the module, with its settings in the config at path, for a command
+// that runs next to the gateway. A build without it has nothing to say.
+func droppedOfBehaviour(ctx context.Context, st *store.Store, path string) ([]string, error) {
+	m, _ := caddymodule.Modules()[behaviourModule].(behaviour.ReadsStoredSettings)
 	if m == nil {
 		return nil, nil
 	}
 	if err := config_file.ModuleSettings(path, strings.TrimPrefix(behaviourModule, "schild."), m); err != nil {
 		return nil, err
 	}
-	return m, nil
-}
-
-// checkStored asks m whether stored fits its settings. Without the module nothing says so.
-func checkStored(m behaviour.MergesSettings, stored behaviour.StoredSettings) error {
-	if m == nil {
-		return nil
-	}
-	_, err := m.MergeSettings(stored)
-	return err
-}
-
-// checkBehaviourChange refuses a change that does not fit the settings of the module, or that
-// switches something on without it.
-func (gw *Gateway) checkBehaviourChange(stored behaviour.StoredSettings) error {
-	set := gw.modules.Load()
-	if set == nil {
-		// The start: a build without the module is refused by checkModules, not here,
-		// where the stored settings would only be left out.
-		return checkStored(gw.opts.Modules.behaviour(), stored)
-	}
-	if m := set.behaviour(); m != nil {
-		return checkStored(m, stored)
-	}
-	return checkNothingSwitchedOn(stored)
-}
-
-// behaviourInForce are the settings the module applies, nil without it. Called as
-// storedBehaviour.
-func (gw *Gateway) behaviourInForce() *behaviour.SettingsInForce {
-	set := gw.modules.Load()
-	if set == nil || set.behaviour() == nil {
-		return nil
-	}
-	s, err := set.behaviour().MergeSettings(gw.storedBehaviour())
-	if err != nil {
-		return nil // not possible: every change was checked before it was stored
-	}
-	return &s
+	return m.DroppedSettings(ctx, st), nil
 }
 
 // switchedOn names what people changed to another mode than off.
-func switchedOn(stored behaviour.StoredSettings) (settings []string) {
+func switchedOn(changes []byte, limits []config.RateLimit) (settings []string) {
 	add := func(setting, mode string) {
 		if mode != "" && mode != config.BehaviourOff { // off is the same word for a detector
 			settings = append(settings, setting)
@@ -126,7 +78,7 @@ func switchedOn(stored behaviour.StoredSettings) (settings []string) {
 			Detectors map[string]withMode `json:"detectors"`
 		} `json:"distributed"`
 	}
-	if len(stored.Change) > 0 && json.Unmarshal(stored.Change, &change) != nil {
+	if len(changes) > 0 && json.Unmarshal(changes, &change) != nil {
 		return []string{"behaviour"} // not readable, so nobody can say that it is off
 	}
 	for id, s := range change.Scenarios {
@@ -135,7 +87,7 @@ func switchedOn(stored behaviour.StoredSettings) (settings []string) {
 	for id, mode := range change.PresetLimitModes {
 		add("behaviour.preset_limit_modes."+id, mode)
 	}
-	for _, l := range stored.RateLimits {
+	for _, l := range limits {
 		add("behaviour.rate_limits "+l.ID, cmp.Or(l.Mode, config.BehaviourObserve))
 	}
 	for id, d := range change.Distributed.Detectors {
@@ -143,16 +95,6 @@ func switchedOn(stored behaviour.StoredSettings) (settings []string) {
 	}
 	slices.Sort(settings)
 	return settings
-}
-
-// checkNothingSwitchedOn refuses rules or rate limits that people switched on, for a config
-// without the module that applies them.
-func checkNothingSwitchedOn(stored behaviour.StoredSettings) error {
-	on := switchedOn(stored)
-	if len(on) == 0 {
-		return nil
-	}
-	return errors.New("behaviour rules or rate limits were switched on in the dashboard (" + strings.Join(on, ", ") + "), and the module " + behaviourModule + " is not loaded, so nothing would apply them: " + LoadModule + ", or set these to off with a build that has the module")
 }
 
 // CheckBehaviourModule refuses to run without the module by mistake: its rules and rate limits
@@ -166,13 +108,36 @@ func CheckBehaviourModule(loaded LoadedModules) error {
 
 // checkBehaviourModule also looks at what is stored: people switched it on, so leaving the
 // module out of the list does not switch it off.
-func (gw *Gateway) checkBehaviourModule(loaded LoadedModules) error {
+func (gw *Gateway) checkBehaviourModule(ctx context.Context, loaded LoadedModules) error {
 	if err := CheckBehaviourModule(loaded); err != nil || loaded.Factories[behaviourModule] != nil {
 		return err
 	}
-	gw.mu.Lock()
-	defer gw.mu.Unlock()
-	return checkNothingSwitchedOn(gw.storedBehaviour())
+	changes, err := gw.Store.Get(ctx, behaviourChangesKey)
+	if errors.Is(err, store.ErrNotFound) {
+		// Of a version before the module kept them; it takes them over at its first start.
+		var overlay struct {
+			Behaviour json.RawMessage `json:"behaviour"`
+		}
+		if changes, err = gw.Store.Get(ctx, overlayKey); err == nil {
+			err = json.Unmarshal(changes, &overlay)
+		}
+		changes = overlay.Behaviour
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("behaviour settings: %w", err)
+	}
+	var limits []config.RateLimit
+	raw, err := gw.Store.Get(ctx, behaviourLimitsKey)
+	if err == nil {
+		err = json.Unmarshal(raw, &limits)
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("rate limits of the dashboard: %w", err)
+	}
+	if on := switchedOn(changes, limits); len(on) > 0 {
+		return errors.New("behaviour rules or rate limits were switched on in the dashboard (" + strings.Join(on, ", ") + "), and the module " + behaviourModule + " is not loaded, so nothing would apply them: " + LoadModule + ", or set these to off with a build that has the module")
+	}
+	return nil
 }
 
 // checkWebsiteBlocks refuses to start a gateway that has blocks for a website

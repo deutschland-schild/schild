@@ -193,7 +193,7 @@ func TestBehaviourSettingsChangedDuringAReload(t *testing.T) {
 				t.Fatal(err)
 			}
 			change := func() {
-				if _, err := s.app.ApplyBehaviour(t.Context(), map[string]string{config.ScenarioPathProbing: config.BehaviourOff}, nil, nil); err != nil {
+				if err := behaviourOf(t, s).ChangeScenarios(t.Context(), map[string]string{config.ScenarioPathProbing: config.BehaviourOff}, nil, nil); err != nil {
 					t.Error(err)
 				}
 			}

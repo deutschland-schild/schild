@@ -16,10 +16,8 @@ import (
 // and the dashboard (baseline reason dashboard_settings_dropped) say it
 // until the settings are saved again or schild.yaml fits again.
 const (
-	droppedOverlayMsg = "settings saved in the dashboard no longer fit schild.yaml and are NOT applied (rule states, behaviour detectors): schild.yaml counts. " +
+	droppedOverlayMsg = "settings saved in the dashboard no longer fit schild.yaml and are NOT applied (rule states): schild.yaml counts. " +
 		"Check the settings in the dashboard and save them again, or correct schild.yaml and restart"
-	droppedLimitsMsg = "rate limits created in the dashboard no longer fit schild.yaml and are NOT applied. " +
-		"Create them again in the dashboard, or correct schild.yaml and restart"
 )
 
 // mergeConfig merges the settings overlay into the config of the file and
@@ -29,9 +27,10 @@ func mergeConfig(base, ov map[string]any) (*config.Site, error) {
 	// ADR-0004: a mode the dashboard saved before means nothing any more.
 	ov = cloneMap(ov)
 	delete(ov, "mode")
-	// Left by a version before retention.StoreKey.
+	// Left by an older version, before retention.StoreKey and before the module
+	// schild.behaviour took its part over.
 	delete(ov, "retention")
-	delete(ov, behaviourPart) // the module has the settings this belongs to
+	delete(ov, "behaviour")
 	b, err := json.Marshal(deepMerge(base, ov))
 	if err != nil {
 		return nil, err
@@ -44,26 +43,14 @@ func mergeConfig(base, ov map[string]any) (*config.Site, error) {
 // the validation error. base is the config of the file at path (LoadConfig). The
 // rate limits come first, then the overlay, then the retention.
 func DroppedSettings(ctx context.Context, st *store.Store, base map[string]any, path string) []string {
-	var out []string
-	behaviours, err := behaviourOfFile(path)
+	out, err := droppedOfBehaviour(ctx, st, path)
 	if err != nil {
 		out = append(out, err.Error())
-	}
-	var dash []config.RateLimit
-	if raw, err := st.Get(ctx, dashLimitsKey); err == nil && json.Unmarshal(raw, &dash) == nil && len(dash) > 0 {
-		if err := checkStored(behaviours, storedBehaviourOf(nil, dash)); err != nil {
-			out = append(out, fmt.Sprintf("%s (%v)", droppedLimitsMsg, err))
-			dash = nil
-		}
 	}
 	if raw, err := st.Get(ctx, overlayKey); err == nil {
 		var ov map[string]any
 		if json.Unmarshal(raw, &ov) == nil {
-			_, err := mergeConfig(base, ov)
-			if err == nil {
-				err = checkStored(behaviours, storedBehaviourOf(ov, dash))
-			}
-			if err != nil {
+			if _, err := mergeConfig(base, ov); err != nil {
 				out = append(out, fmt.Sprintf("%s (%v)", droppedOverlayMsg, err))
 			}
 		}
@@ -74,8 +61,8 @@ func DroppedSettings(ctx context.Context, st *store.Store, base map[string]any, 
 	return out
 }
 
-// SettingsDropped reports whether settings stored by the dashboard were not
+// SettingsDropped reports whether settings of schild.yaml stored by the dashboard were not
 // applied at start and have not been saved again since.
 func (gw *Gateway) SettingsDropped() bool {
-	return gw.droppedOverlay.Load() || gw.droppedLimits.Load() || gw.retentionRuntime.NotApplied()
+	return gw.droppedOverlay.Load() || gw.retentionRuntime.NotApplied()
 }

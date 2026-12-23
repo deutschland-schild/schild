@@ -90,7 +90,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			return gw.Config()
 		},
 		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
-		ForBehaviour: modules.ForBehaviour{Released: gw.Gate.Exceptions, Incident: gw.Gate.QueueIncident}, ForMonitoring: gw.forMonitoring(),
+		ForBehaviour: modules.ForBehaviour{Released: gw.Gate.Exceptions, Incident: gw.Gate.QueueIncident, SettingsChanged: gw.noteChangedSettings}, ForMonitoring: gw.forMonitoring(),
 		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 
@@ -170,7 +170,7 @@ func (gw *Gateway) checkModules(ctx context.Context, loaded LoadedModules, next 
 		gw.checkLockModule(ctx, from),
 		checkRoutesModule(gw.dataDir, from),
 		CheckRulesModule(next, from),
-		gw.checkBehaviourModule(loaded),
+		gw.checkBehaviourModule(ctx, loaded),
 		gw.checkAgentModule(ctx, from),
 		CheckModuleListeners(next, from),
 		gw.checkWebsiteBlocks(ctx, from),

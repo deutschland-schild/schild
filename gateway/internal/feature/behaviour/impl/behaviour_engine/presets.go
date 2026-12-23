@@ -323,7 +323,7 @@ type presetLimit struct {
 	Label  string
 	config.RateLimit
 	Query string // required query parameter "k" or "k=v" (presets only)
-	// Recommended is the mode of the limit when schild.yaml sets none (FEAT-05).
+	// Recommended is the mode of the limit when the config sets none (FEAT-05).
 	Recommended string
 }
 

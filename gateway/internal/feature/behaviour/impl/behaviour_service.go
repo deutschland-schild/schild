@@ -18,7 +18,8 @@ import (
 // BehaviourService is the behaviour rules, rate limits and blocks of one config, on
 // the state all configs of the gateway share:
 //
-//   - NewBehaviourService changes nothing in the state: the config can still be refused
+//   - NewBehaviourService changes nothing in the state: the config can still be refused.
+//     Only the first one reads from schild.db what people changed in the settings
 //   - UseSettings puts the settings in force and, once per start of the gateway,
 //     brings back the blocks kept in schild.db
 //   - Start writes blocks to schild.db and shares them with the group in the background
@@ -37,6 +38,8 @@ type BehaviourService struct {
 	stopLoops []func()
 	// settings are config with what people changed: those in force.
 	settings atomic.Pointer[config.BehaviourConfig]
+	// site is what the core said last (UseSettings). Under runtime.mu.
+	site modules.Settings
 }
 
 const (
@@ -46,36 +49,50 @@ const (
 	roundEvery = 250 * time.Millisecond
 )
 
-func NewBehaviourService(cfg config.BehaviourConfig, core modules.SchildCore, s *BehaviourState) *BehaviourService {
-	m := &BehaviourService{BehaviourState: s, core: core, config: cfg, Checker: &requests.Checker{
-		Engine:        behaviour_engine.NewEngine(s.engine, engineConfig(&cfg, modules.Settings{Site: core.Config()})),
+// NewBehaviourService returns an error when what people changed does not fit cfg. For the first
+// config of the gateway it leaves that out instead, so that the gateway starts.
+func NewBehaviourService(ctx context.Context, cfg config.BehaviourConfig, core modules.SchildCore, s *BehaviourState) (*BehaviourService, error) {
+	m := &BehaviourService{BehaviourState: s, core: core, config: cfg, site: modules.Settings{Site: core.Config()}}
+	m.loadRuntimeSettings(ctx)
+	s.runtime.mu.Lock()
+	defer s.runtime.mu.Unlock()
+	settings, err := m.effective(s.runtime.change)
+	if err != nil {
+		return nil, err
+	}
+	m.settings.Store(&settings)
+	m.Checker = &requests.Checker{
+		Engine:        behaviour_engine.NewEngine(s.engine, m.engineConfig()),
 		WebsiteBlocks: s.websites.PersistentWebsiteBlocksState,
 		Released:      core.ForBehaviour.Released,
-	}}
-	m.settings.Store(&cfg)
-	return m
+	}
+	return m, nil
 }
 
-func engineConfig(settings *config.BehaviourConfig, s modules.Settings) behaviour_engine.Config {
+// engineConfig is called with runtime.mu held.
+func (m *BehaviourService) engineConfig() behaviour_engine.Config {
 	dash := map[string]bool{}
-	for _, l := range s.DashboardLimits {
+	for _, l := range m.runtime.change.RateLimits {
 		dash[l.ID] = true
 	}
-	return behaviour_engine.Config{Behaviour: *settings, Dashboard: dash, GatewayObserve: s.Mode == contractconfig.ModeObserve, InstalledAt: s.InstalledAt}
+	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.site.Mode == contractconfig.ModeObserve, InstalledAt: m.site.InstalledAt}
 }
 
 // UseSettings also brings back the kept blocks, the first time: they need the
 // modules schild.geo and schild.allowlist, which NewBehaviourService cannot ask yet.
 func (m *BehaviourService) UseSettings(ctx context.Context, s modules.Settings) {
-	settings, err := effectiveSettings(m.config, behaviour.StoredSettings{Change: s.BehaviourChange, RateLimits: s.DashboardLimits})
-	if err != nil {
-		// The core asked MergeSettings before. The settings in force stay, so no
-		// protection ends.
-		m.core.Log.Error("the changed behaviour settings do not fit and are not applied", "err", err)
-		settings = *m.settings.Load()
+	m.runtime.mu.Lock()
+	m.site = s
+	if settings, err := m.effective(m.runtime.change); err == nil {
+		m.settings.Store(&settings)
+	} else {
+		// A change came between CheckSettings and here. This config goes on with the
+		// changes from before it, so no protection ends.
+		m.core.Log.Error("a change of the behaviour settings is not applied", "err", err)
 	}
-	m.settings.Store(&settings)
-	m.Engine.SetConfig(engineConfig(&settings, s))
+	m.runtime.inForce = m
+	m.Engine.SetConfig(m.engineConfig())
+	m.runtime.mu.Unlock()
 	m.restore.Do(func() { m.restoreBlocks(ctx) })
 }
 
@@ -114,15 +131,14 @@ func every(d time.Duration, f func()) func(context.Context) {
 }
 
 var (
-	_ modules.SchildService    = (*BehaviourService)(nil)
-	_ behaviour.Behaviour      = (*BehaviourService)(nil)
-	_ modules.TakesSettings    = (*BehaviourService)(nil)
-	_ behaviour.Blocks         = (*BehaviourService)(nil)
-	_ behaviour.EndsBlocks     = (*BehaviourService)(nil)
-	_ behaviour.WebsiteBlocks  = (*BehaviourService)(nil)
-	_ behaviour.Rules          = (*BehaviourService)(nil)
-	_ behaviour.MergesSettings = (*BehaviourService)(nil)
-	_ cluster.SharesBlocks     = (*BehaviourService)(nil)
-	_ cluster.SharesCounts     = (*BehaviourService)(nil)
-	_ cluster.HasSharedValues  = (*BehaviourService)(nil)
+	_ modules.SchildService   = (*BehaviourService)(nil)
+	_ behaviour.Behaviour     = (*BehaviourService)(nil)
+	_ modules.TakesSettings   = (*BehaviourService)(nil)
+	_ behaviour.Blocks        = (*BehaviourService)(nil)
+	_ behaviour.EndsBlocks    = (*BehaviourService)(nil)
+	_ behaviour.WebsiteBlocks = (*BehaviourService)(nil)
+	_ behaviour.Rules         = (*BehaviourService)(nil)
+	_ cluster.SharesBlocks    = (*BehaviourService)(nil)
+	_ cluster.SharesCounts    = (*BehaviourService)(nil)
+	_ cluster.HasSharedValues = (*BehaviourService)(nil)
 )

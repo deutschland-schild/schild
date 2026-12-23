@@ -11,15 +11,14 @@ import (
 )
 
 // BehaviourRuntimeConfig is what people change while the gateway runs, in the dashboard or
-// over the API. The core stores it in schild.db and a group shares it. What is not set
+// over the API. The module stores it in schild.db and a group shares it. What is not set
 // keeps the value of BehaviourConfig.
 //
-// The json tags are the format of the part behaviour of settings_overlay_v1. An older or
-// newer gateway of the group reads it too, so they do not change.
+// The json tags are the format in schild.db (behaviour_runtime_config_v1).
 type BehaviourRuntimeConfig struct {
 	PresetLimitModes map[string]string         `json:"preset_limit_modes,omitempty"`
 	Scenarios        map[string]ScenarioChange `json:"scenarios,omitempty"`
-	Distributed      DistributedChange         `json:"distributed"`
+	Distributed      DistributedChange         `json:"distributed,omitzero"`
 	// RateLimits come after those of BehaviourConfig and replace none. They are stored
 	// on their own (behaviour_rate_limits_v1).
 	RateLimits []config.RateLimit `json:"-"`
@@ -28,7 +27,7 @@ type BehaviourRuntimeConfig struct {
 // ScenarioChange is the change of one scenario.
 type ScenarioChange struct {
 	Mode       *string          `json:"mode,omitempty"`
-	Thresholds ThresholdsChange `json:"thresholds"`
+	Thresholds ThresholdsChange `json:"thresholds,omitzero"`
 }
 
 // ThresholdsChange are pointers, because a stored 0 is an error and not "not set".
@@ -48,7 +47,7 @@ type DistributedChange struct {
 // DetectorChange is the change of one detector.
 type DetectorChange struct {
 	Mode       *string                  `json:"mode,omitempty"`
-	Thresholds DetectorThresholdsChange `json:"thresholds"`
+	Thresholds DetectorThresholdsChange `json:"thresholds,omitzero"`
 }
 
 // DetectorThresholdsChange is ThresholdsChange for a detector.
@@ -71,6 +70,75 @@ func ReadRuntimeConfig(stored json.RawMessage, limits []config.RateLimit) (Behav
 	}
 	change.RateLimits = slices.Clone(limits)
 	return change, nil
+}
+
+// Clone returns a copy that can be changed on its own.
+func (c *BehaviourRuntimeConfig) Clone() BehaviourRuntimeConfig {
+	return BehaviourRuntimeConfig{PresetLimitModes: maps.Clone(c.PresetLimitModes), Scenarios: maps.Clone(c.Scenarios),
+		Distributed: DistributedChange{Detectors: maps.Clone(c.Distributed.Detectors)}, RateLimits: slices.Clone(c.RateLimits)}
+}
+
+// ChangeScenarios sets modes and thresholds by the id of the scenario, and modes of preset
+// limits by theirs. New thresholds replace all of the scenario: a zero field is not set.
+func (c *BehaviourRuntimeConfig) ChangeScenarios(modes map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) error {
+	for id, mode := range modes {
+		if err := changeIn(&c.Scenarios, id, config.ScenarioIDs, "scenario", func(s *ScenarioChange) { s.Mode = &mode }); err != nil {
+			return err
+		}
+	}
+	for id, t := range thresholds {
+		change := ThresholdsChange{Count: ifSet(t.Count), WindowS: ifSet(t.WindowS), SlowCount: ifSet(t.SlowCount), SlowWindowS: ifSet(t.SlowWindowS), BaselineFactor: ifSet(t.BaselineFactor)}
+		if err := changeIn(&c.Scenarios, id, config.ScenarioIDs, "scenario", func(s *ScenarioChange) { s.Thresholds = change }); err != nil {
+			return err
+		}
+	}
+	if len(presetLimitModes) > 0 && c.PresetLimitModes == nil {
+		c.PresetLimitModes = map[string]string{}
+	}
+	maps.Copy(c.PresetLimitModes, presetLimitModes)
+	return nil
+}
+
+// ChangeDetectors is ChangeScenarios for the detectors.
+func (c *BehaviourRuntimeConfig) ChangeDetectors(modes map[string]string, thresholds map[string]config.DetectorThresholds) error {
+	for id, mode := range modes {
+		if err := changeIn(&c.Distributed.Detectors, id, config.DetectorIDs, "detector", func(d *DetectorChange) { d.Mode = &mode }); err != nil {
+			return err
+		}
+	}
+	for id, t := range thresholds {
+		change := DetectorThresholdsChange{Count: ifSet(t.Count), WindowS: ifSet(t.WindowS), Factor: ifSet(t.Factor)}
+		if err := changeIn(&c.Distributed.Detectors, id, config.DetectorIDs, "detector", func(d *DetectorChange) { d.Thresholds = change }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// changeIn changes the entry id of changes. An entry that says nothing any more goes.
+func changeIn[T comparable](changes *map[string]T, id string, known []string, kind string, change func(*T)) error {
+	if !slices.Contains(known, id) {
+		return fmt.Errorf("unknown %s %q", kind, id)
+	}
+	entry := (*changes)[id]
+	change(&entry)
+	var nothing T
+	if entry == nothing {
+		delete(*changes, id)
+		return nil
+	}
+	if *changes == nil {
+		*changes = map[string]T{}
+	}
+	(*changes)[id] = entry
+	return nil
+}
+
+func ifSet[T int | float64](v T) *T {
+	if v == 0 {
+		return nil
+	}
+	return &v
 }
 
 // Check refuses what fits no BehaviourConfig. EffectiveSettings checks the rest, such as an

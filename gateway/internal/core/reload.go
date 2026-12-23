@@ -79,12 +79,6 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 	if err := gw.checkSameGroup(loaded.Factories); err != nil {
 		return nil, err
 	}
-	gw.mu.Lock()
-	err = checkStored(loaded.behaviour(), gw.storedBehaviour())
-	gw.mu.Unlock()
-	if err != nil {
-		return nil, fmt.Errorf("apps.schild.modules.behaviour does not fit the settings made in the dashboard: %w", err)
-	}
 	c.unlock = gw.holdLocks()
 	switch {
 	case file != nil:
@@ -182,8 +176,10 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	}
 	if c.modules != nil {
 		// The dashboard may have changed them since CheckLoad.
-		if err := checkStored(c.modules.behaviour(), gw.storedBehaviour()); err != nil {
-			return err
+		if m := c.modules.behaviour(); m != nil {
+			if err := m.CheckSettings(); err != nil {
+				return err
+			}
 		}
 	}
 	gw.useRuntimeRetention(next)

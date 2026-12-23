@@ -16,7 +16,6 @@ import (
 // cluster_shared_*_test.go.
 const (
 	OverlayKey          = overlayKey
-	DashLimitsKey       = dashLimitsKey
 	RuleStateByKey      = ownersKey
 	RuleExceptionsKey   = ruleExceptionsKey
 	WebsiteAllowlistKey = allowlist.WebsiteAllowlistKey

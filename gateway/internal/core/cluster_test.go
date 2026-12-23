@@ -327,7 +327,7 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	if b.h.Gateway.Engine().Mode("path_probing") == mode {
 		mode = "block"
 	}
-	if _, err := a.h.Gateway.ApplyBehaviour(ctx, map[string]string{"path_probing": mode}, nil, nil); err != nil {
+	if err := apptest.Module[behaviour.Rules](a.h).ChangeScenarios(ctx, map[string]string{"path_probing": mode}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.Gateway.Engine().Mode("path_probing") == mode })

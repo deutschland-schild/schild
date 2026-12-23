@@ -25,8 +25,7 @@ const agentPseudonymKey = "agent_pseudonym_key_v1"
 // rule exceptions.
 func (c coreShares) SharedValues() []group.SharedValue {
 	return []group.SharedValue{
-		{Key: dashLimitsKey, ListID: "id", Take: c.gw.takeStoredSettings(dashLimitsKey)},
-		{Key: overlayKey, Depth: 8, Take: c.gw.takeStoredSettings(overlayKey)},
+		{Key: overlayKey, Depth: 8, Take: c.gw.takeStoredSettings},
 		{Key: retention.StoreKey, Depth: 1, Take: c.gw.takeRetention},
 		{Key: ownersKey, Depth: 1},
 		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: c.gw.takeRuleExceptions},
@@ -109,53 +108,38 @@ func (gw *Gateway) retrySharedRules(ctx context.Context) {
 	}
 }
 
-// takeStoredSettings stores the settings overlay or the dashboard's rate
-// limits of another node and applies both, validated with this node's
-// schild.yaml as at the start. A value that does not fit this node's file
-// is not stored: the node keeps its settings and says so.
-func (gw *Gateway) takeStoredSettings(id string) func(ctx context.Context, old, v []byte) error {
-	return func(ctx context.Context, old, v []byte) error {
-		gw.mu.Lock()
-		ov, dash := gw.overlay, gw.dashLimits
-		switch id {
-		case overlayKey:
-			ov = map[string]any{}
-			if len(v) > 0 {
-				if err := json.Unmarshal(v, &ov); err != nil {
-					gw.mu.Unlock()
-					return err
-				}
-			}
-		case dashLimitsKey:
-			dash = nil
-			if len(v) > 0 {
-				if err := json.Unmarshal(v, &dash); err != nil {
-					gw.mu.Unlock()
-					return err
-				}
-			}
-		}
-		next, err := gw.mergedWith(ov, dash)
-		if err != nil {
-			gw.mu.Unlock()
-			return fmt.Errorf("settings of the group do not fit the schild.yaml of this node (config drift): %w", err)
-		}
-		if err := gw.Store.Swap(ctx, id, old, v); err != nil {
-			gw.mu.Unlock()
+// takeStoredSettings stores the settings overlay of another node and applies
+// it, validated with this node's schild.yaml as at the start. A value that
+// does not fit this node's file is not stored: the node keeps its settings
+// and says so.
+func (gw *Gateway) takeStoredSettings(ctx context.Context, old, v []byte) error {
+	ov := map[string]any{}
+	if len(v) > 0 {
+		if err := json.Unmarshal(v, &ov); err != nil {
 			return err
 		}
-		prev := gw.Config()
-		gw.overlay, gw.dashLimits = ov, dash
-		gw.cfg.Store(next)
-		gw.applyRuntime(ctx, prev, next)
-		gw.mu.Unlock()
-		// States and CRS settings of the rule repositories need the rules
-		// built again; the registry takes its own lock, so after ours.
-		if !reflect.DeepEqual(prev.Rules, next.Rules) {
-			gw.reloadSharedRules(ctx)
-		}
-		return nil
 	}
+	gw.mu.Lock()
+	next, err := gw.merged(ov)
+	if err != nil {
+		gw.mu.Unlock()
+		return fmt.Errorf("settings of the group do not fit the schild.yaml of this node (config drift): %w", err)
+	}
+	if err := gw.Store.Swap(ctx, overlayKey, old, v); err != nil {
+		gw.mu.Unlock()
+		return err
+	}
+	prev := gw.Config()
+	gw.overlay = ov
+	gw.cfg.Store(next)
+	gw.applyRuntime(ctx, prev, next)
+	gw.mu.Unlock()
+	// States and CRS settings of the rule repositories need the rules
+	// built again; the registry takes its own lock, so after ours.
+	if !reflect.DeepEqual(prev.Rules, next.Rules) {
+		gw.reloadSharedRules(ctx)
+	}
+	return nil
 }
 
 // takeRuleExceptions builds the rules with the grants of the group, then

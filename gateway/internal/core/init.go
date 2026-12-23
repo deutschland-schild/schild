@@ -29,8 +29,8 @@ import (
 // phases after it read.
 
 // openStore prepares the data directory, opens the store and returns the
-// configuration with the stored dashboard rate limits and settings overlay
-// applied. It also records the installation time when it is missing.
+// configuration with the stored settings overlay applied. It also records the
+// installation time when it is missing.
 func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Site, error) {
 	if gw.opts.BodyTemp {
 		n, err := PrepareBodyTemp(gw.dataDir)
@@ -48,22 +48,6 @@ func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Sit
 	}
 	gw.retentionRuntime = retention.LoadRuntimeConfig(ctx, gw.Store, gw.log)
 	gw.useRuntimeRetention(cfg)
-	// Rate limits created in the dashboard (FEAT-05).
-	if raw, err := gw.Store.Get(ctx, dashLimitsKey); err == nil {
-		var ls []config.RateLimit
-		if json.Unmarshal(raw, &ls) == nil {
-			gw.dashLimits = ls
-		}
-	}
-	if len(gw.dashLimits) > 0 {
-		if merged, err := gw.merged(map[string]any{}); err == nil {
-			cfg = merged
-		} else {
-			gw.log.Warn(droppedLimitsMsg, "err", err)
-			gw.dashLimits = nil
-			gw.droppedLimits.Store(true)
-		}
-	}
 	if _, err := gw.Store.Get(ctx, installedAtKey); err != nil {
 		_ = gw.Store.Put(ctx, installedAtKey, []byte(time.Now().UTC().Format(time.RFC3339)))
 	}

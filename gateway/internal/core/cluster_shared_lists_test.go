@@ -13,8 +13,10 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // The rule exceptions (rule_exceptions_v3): the first one of a group, a
@@ -68,6 +70,37 @@ func TestGroupSharesRuleExceptions(t *testing.T) {
 	sameStored(t, nodes, key, "at the end")
 }
 
+// What people change in the settings of the behaviour rules
+// (behaviour_runtime_config_v1): two that change different fields of one scenario
+// on two gateways at the same moment both keep their change, and a threshold set
+// back to the config is set back on both.
+func TestGroupSharesBehaviourSettings(t *testing.T) {
+	core.Parallel(t)
+	a, b := pair(t)
+	nodes := []*groupNode{a, b}
+	inService(t, nodes...)
+	const key = "behaviour_runtime_config_v1"
+	change := func(g *groupNode, modes map[string]string, thresholds map[string]config.Thresholds) {
+		t.Helper()
+		if err := apptest.Module[behaviour.Rules](g.h).ChangeScenarios(t.Context(), modes, thresholds, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holds := func(mode string, count int) func(g *groupNode) bool {
+		return func(g *groupNode) bool {
+			s := g.h.BehaviourSettings().Scenarios.PathProbing
+			return s.Mode == mode && s.Thresholds.Count == count
+		}
+	}
+	change(a, map[string]string{config.ScenarioPathProbing: "observe"}, nil)
+	change(b, nil, map[string]config.Thresholds{config.ScenarioPathProbing: {Count: 44}})
+	onBoth(t, nodes, key, "the mode and the threshold are not both on both gateways", holds("observe", 44))
+	change(b, nil, map[string]config.Thresholds{config.ScenarioPathProbing: {}})
+	onBoth(t, nodes, key, "the threshold was not set back on both gateways", holds("observe", 0))
+	staysOnBoth(t, nodes, key, "the threshold came back", holds("observe", 0))
+	sameStored(t, nodes, key, "at the end")
+}
+
 // The rate limits of the dashboard (behaviour_rate_limits_v1): the first
 // one, one more on the other gateway at the same moment, a change, and the
 // removal down to the last one.
@@ -77,7 +110,7 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	const key = core.DashLimitsKey
+	const key = dashboardLimitsKey
 	limit := func(id string, n int) config.RateLimit {
 		return config.RateLimit{ID: id, Route: "/api/" + id + "/*", Methods: []string{"POST"}, Limit: n, Per: "1m", Burst: n + 2, Mode: "observe"}
 	}
@@ -85,7 +118,8 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	// list it holds, with one limit added, changed or left out.
 	set := func(g *groupNode, change func(list []config.RateLimit) []config.RateLimit) {
 		t.Helper()
-		if _, err := g.h.Gateway.SetDashboardLimits(ctx, change(g.h.Gateway.DashboardLimits())); err != nil {
+		rules := apptest.Module[behaviour.Rules](g.h)
+		if err := rules.SetDashboardLimits(ctx, change(rules.DashboardLimits())); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,7 +143,7 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	holds := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
 			var out []string
-			for _, l := range g.h.Gateway.DashboardLimits() {
+			for _, l := range apptest.Module[behaviour.Rules](g.h).DashboardLimits() {
 				out = append(out, fmt.Sprintf("%s=%d", l.ID, l.Limit))
 			}
 			sort.Strings(out)

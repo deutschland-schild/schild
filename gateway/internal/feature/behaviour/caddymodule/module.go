@@ -43,20 +43,19 @@ func (m *BehaviourServiceFactory) Provision(caddy.Context) error {
 
 func (m *BehaviourServiceFactory) Validate() error { return m.Check() }
 
-// MergeSettings is asked before Build, and by commands of the host that never build it. It
-// needs no Provision.
-func (m *BehaviourServiceFactory) MergeSettings(stored behaviour.StoredSettings) (behaviour.SettingsInForce, error) {
-	return impl.MergeSettings(m.BehaviourConfig, stored)
+// DroppedSettings is asked by commands of the host, which never build the module.
+func (m *BehaviourServiceFactory) DroppedSettings(ctx context.Context, st behaviour.StoredValues) []string {
+	return impl.DroppedSettings(ctx, st, m.BehaviourConfig)
 }
 
 // Build takes over the blocks and counters of the config before.
 func (m *BehaviourServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewBehaviourService(m.BehaviourConfig, c, behaviourStates.Take(c, func() *impl.BehaviourState { return impl.NewBehaviourState(ctx, c) })), nil
+	return impl.NewBehaviourService(ctx, m.BehaviourConfig, c, behaviourStates.Take(c, func() *impl.BehaviourState { return impl.NewBehaviourState(ctx, c) }))
 }
 
 var (
-	_ modules.SchildServiceFactory = (*BehaviourServiceFactory)(nil)
-	_ caddy.Provisioner            = (*BehaviourServiceFactory)(nil)
-	_ caddy.Validator              = (*BehaviourServiceFactory)(nil)
-	_ behaviour.MergesSettings     = (*BehaviourServiceFactory)(nil)
+	_ modules.SchildServiceFactory  = (*BehaviourServiceFactory)(nil)
+	_ caddy.Provisioner             = (*BehaviourServiceFactory)(nil)
+	_ caddy.Validator               = (*BehaviourServiceFactory)(nil)
+	_ behaviour.ReadsStoredSettings = (*BehaviourServiceFactory)(nil)
 )
