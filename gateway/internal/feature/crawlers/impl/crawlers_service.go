@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
@@ -47,7 +48,7 @@ func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *Crawlers
 // schild.bots may be made after this one. Until then CrawlersState has the catalogue of
 // the config before, which works the same.
 func (s *CrawlersService) Start() {
-	botCatalogue, found, err := modules.Find[modules.Bots](s.core)
+	botCatalogue, found, err := modules.Find[bots.Bots](s.core)
 	if err != nil { // the gateway refuses such a config before it starts it
 		s.core.Log.Error("crawler policy", "err", err)
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -39,7 +40,7 @@ type moduleSet struct {
 	ids     []string
 	running []modules.SchildService
 	gate    gate.Modules // those the gate asks
-	bots    modules.Bots // the bot catalogue, nil without its module
+	bots    bots.Bots    // the bot catalogue, nil without its module
 	rules   waf.Rules    // schild.waf, nil without it
 	// monitoring is schild.monitoring, nil without it.
 	monitoring modules.Monitoring
@@ -107,7 +108,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if set.gate.Behaviour, _, err = modules.Find[behaviour.Behaviour](core); err != nil {
 		return nil, err
 	}
-	if set.bots, _, err = modules.Find[modules.Bots](core); err != nil {
+	if set.bots, _, err = modules.Find[bots.Bots](core); err != nil {
 		return nil, err
 	}
 	set.gate.Bots = set.bots

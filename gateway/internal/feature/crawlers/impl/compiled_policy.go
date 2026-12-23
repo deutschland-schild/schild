@@ -6,6 +6,7 @@ import (
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // CompiledPolicy is the policy of one website, made for the gate: the check of a request
@@ -15,7 +16,7 @@ type CompiledPolicy struct {
 	ruleOfBot           []uint8 // by bot id: ruleNone, ruleBot or ruleCategory
 	blocksImpersonators bool
 	hasPublishedRanges  []bool // by bot id: only a bot with ranges can be impersonated
-	botCatalogue        modules.BotMatcher
+	botCatalogue        bots.BotMatcher
 
 	// state
 	counts *outcomeCounts
@@ -59,7 +60,7 @@ var ruleSources = [...][]string{
 }
 
 // compilePolicy returns nil when the policy blocks nothing.
-func compilePolicy(policy cc.Policy, botCatalogue modules.Bots) *CompiledPolicy {
+func compilePolicy(policy cc.Policy, botCatalogue bots.Bots) *CompiledPolicy {
 	if !policy.Blocks() {
 		return nil
 	}
@@ -110,7 +111,7 @@ func (p *CompiledPolicy) BlockingRule(bot uint16, client netip.Addr) uint8 {
 	if p == nil || bot == 0 || int(bot) >= len(p.ruleOfBot) {
 		return ruleNone
 	}
-	if p.blocksImpersonators && p.hasPublishedRanges[bot] && p.botCatalogue.Verify(bot, client) == modules.BotMismatch {
+	if p.blocksImpersonators && p.hasPublishedRanges[bot] && p.botCatalogue.Verify(bot, client) == bots.BotMismatch {
 		return ruleImpersonator
 	}
 	return p.ruleOfBot[bot]

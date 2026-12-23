@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -56,7 +57,7 @@ type DashboardService struct {
 	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
 	requestRing      reqring.Requests         // nil answers 409 requests_off
 	RuleRepositories ruleset.RuleRepositories // nil answers 404
-	bots             modules.Bots
+	bots             bots.Bots
 	geo              modules.Geo
 	// GeoOf looks up an address for createBlock (FEAT-10): the net class of a
 	// shared one needs a confirmation.
@@ -123,7 +124,7 @@ func (s *DashboardService) findModules() {
 			}
 		}
 		s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core)
-		s.bots, _, _ = modules.Find[modules.Bots](s.core)
+		s.bots, _, _ = modules.Find[bots.Bots](s.core)
 		s.geo, _, _ = modules.Find[modules.Geo](s.core)
 	})
 }

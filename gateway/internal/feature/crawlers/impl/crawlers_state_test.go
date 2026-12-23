@@ -10,7 +10,7 @@ import (
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	"github.com/deutschland-schild/schild/contract/config"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	bots_contract "github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 )
 
@@ -189,7 +189,7 @@ func TestCountsCarryOver(t *testing.T) {
 
 // other is a catalogue with the bots of the build in the reverse order, so every
 // id is another one.
-func other(t *testing.T) modules.Bots {
+func other(t *testing.T) bots_contract.Bots {
 	t.Helper()
 	c := *engine(t).Catalogue()
 	c.Bots = slices.Clone(c.Bots)
@@ -220,7 +220,7 @@ func TestUseBots(t *testing.T) {
 	}
 	without()
 	ids := map[uint16]bool{}
-	for _, b := range []modules.Bots{engine(t), other(t)} {
+	for _, b := range []bots_contract.Bots{engine(t), other(t)} {
 		c.useBotCatalogue(nil)
 		without()
 		if unknown := c.useBotCatalogue(b); !slices.Equal(unknown, []string{"gone-bot"}) {

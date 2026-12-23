@@ -4,13 +4,13 @@ import (
 	"net/netip"
 
 	"github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
 // BotCatalogue is what the monitoring asks the bot catalogue for each request.
 type BotCatalogue interface {
-	modules.BotMatcher
+	bots.BotMatcher
 	Settings() requests.VerificationSettings
 }
 

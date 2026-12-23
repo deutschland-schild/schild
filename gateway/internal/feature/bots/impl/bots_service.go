@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
 // BotsService is the bot catalogue of one config, and the robots.txt of its websites:
@@ -125,5 +126,5 @@ func (s *BotsService) RobotsDisallowed(website string, bot uint16, path string) 
 
 var (
 	_ modules.SchildService = (*BotsService)(nil)
-	_ modules.Bots          = (*BotsService)(nil)
+	_ bots.Bots             = (*BotsService)(nil)
 )

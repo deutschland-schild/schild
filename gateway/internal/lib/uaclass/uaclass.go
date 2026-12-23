@@ -15,7 +15,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-// Matcher is the bot catalogue (modules.BotMatcher).
+// Matcher is the bot catalogue (bots_contract.BotMatcher).
 type Matcher interface {
 	MatchUA(userAgent string) (id uint16, category int)
 }

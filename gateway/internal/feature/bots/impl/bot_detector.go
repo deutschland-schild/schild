@@ -52,7 +52,7 @@ type BotDetector struct {
 }
 
 // The results of Verify: 0 is "not a bot", the others are 1 + the index into contract/bots
-// Verifications, as modules.BotVerified and so on.
+// Verifications, as bots_contract.BotVerified and so on.
 const (
 	VerificationNone uint8 = iota
 	VerificationVerified

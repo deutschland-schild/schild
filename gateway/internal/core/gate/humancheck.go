@@ -5,6 +5,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -69,5 +70,5 @@ func (g *Gate) goodBot(r *http.Request, ri *reqInfo) bool {
 		return false
 	}
 	id, cat := known.MatchUA(ua)
-	return id != 0 && known.Verify(id, ip) == modules.BotVerified && isGoodBotCategory(uint8(cat))
+	return id != 0 && known.Verify(id, ip) == bots.BotVerified && isGoodBotCategory(uint8(cat))
 }

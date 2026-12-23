@@ -1,14 +1,11 @@
-package modules
+package bots
 
 import (
 	"net/netip"
 
-	"github.com/deutschland-schild/schild/contract/bots"
+	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	"github.com/deutschland-schild/schild/contract/requests"
 )
-
-// What the bot catalogue and those that ask it know of each other: the gate,
-// crawler control, the monitoring and the pages about bots.
 
 // Bots is the module with the bot catalogue. A bot has a small number as its id
 // in memory. It comes from the catalogue: keep none longer than the Bots that
@@ -51,7 +48,7 @@ type BotDirectory interface {
 	BotName(id uint16) string
 	// Bot returns the entry of an id, nil for an unknown one. The ids are
 	// 1 to NumBots.
-	Bot(id uint16) *bots.Bot
+	Bot(id uint16) *contractbots.Bot
 	NumBots() int
 	CatalogueVersion() string
 	// Ranges are the published address ranges in use, Settings the switches.
