@@ -12,6 +12,7 @@ import (
 	bots_contract "github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 )
 
 var clock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
@@ -38,7 +39,7 @@ func control(t testing.TB, p cc.Policy) (*CrawlersState, *CompiledPolicy) {
 	t.Helper()
 	c := NewCrawlersState(engine(t), clock)
 	st := NewPersistentCrawlersState()
-	st.Entries["shop.example"] = &StoredPolicy{Policy: p}
+	st.Entries["shop.example"] = &crawlers.StoredPolicy{Policy: p}
 	c.ReplacePolicies(st)
 	return c, c.CompiledPolicyOf("shop.example")
 }
@@ -69,7 +70,7 @@ func TestTableMatchesContract(t *testing.T) {
 		}
 		c := NewCrawlersState(e, clock)
 		st := NewPersistentCrawlersState()
-		st.Entries["w"] = &StoredPolicy{Policy: p}
+		st.Entries["w"] = &crawlers.StoredPolicy{Policy: p}
 		c.ReplacePolicies(st)
 		tb := c.CompiledPolicyOf("w")
 		if (tb != nil) != p.Blocks() {
@@ -136,7 +137,7 @@ func TestNoTableWithoutBlock(t *testing.T) {
 func TestUnknownBotsSkipped(t *testing.T) {
 	c := NewCrawlersState(engine(t), clock)
 	st := NewPersistentCrawlersState()
-	st.Entries["w"] = &StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Bots: map[string]string{"gone-bot": cc.Allow}}}
+	st.Entries["w"] = &crawlers.StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Bots: map[string]string{"gone-bot": cc.Allow}}}
 	if unk := c.ReplacePolicies(st); len(unk) != 1 || unk[0] != "gone-bot" {
 		t.Fatalf("unknown %v", unk)
 	}
@@ -148,7 +149,7 @@ func TestUnknownBotsSkipped(t *testing.T) {
 	if _, ok := c.StoredPolicyOf("w").Policy.Bots["gone-bot"]; ok {
 		t.Fatal("unknown id still in force")
 	}
-	if err := c.StoredPolicyOf("w").Policy.Check(c.isKnownBot); err != nil {
+	if err := c.StoredPolicyOf("w").Policy.Check(c.IsKnownBot); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := st.Entries["w"].Policy.Bots["gone-bot"]; !ok {
@@ -170,7 +171,7 @@ func TestCountsCarryOver(t *testing.T) {
 	tb.add(0, 7) // ignored
 	st := c.CurrentPolicies().clone()
 	st.Entries["shop.example"].Policy.Impersonators = cc.Block
-	st.Entries["blog.example"] = &StoredPolicy{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block}}}
+	st.Entries["blog.example"] = &crawlers.StoredPolicy{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block}}}
 	c.ReplacePolicies(st)
 	c.CompiledPolicyOf("shop.example").add(id, outcomeBlocked)
 	c.CompiledPolicyOf("blog.example").add(id, outcomeBlocked)
@@ -208,10 +209,10 @@ func TestUseBots(t *testing.T) {
 	a := netip.MustParseAddr("203.0.113.50")
 	c := NewCrawlersState(nil, clock)
 	st := NewPersistentCrawlersState()
-	st.Entries["w"] = &StoredPolicy{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block, "gone-bot": cc.Block}}}
+	st.Entries["w"] = &crawlers.StoredPolicy{Policy: cc.Policy{Bots: map[string]string{"gptbot": cc.Block, "gone-bot": cc.Block}}}
 	without := func() {
 		t.Helper()
-		if unknown := c.ReplacePolicies(st); unknown != nil || c.CompiledPolicyOf("w") != nil || c.isKnownBot("gptbot") {
+		if unknown := c.ReplacePolicies(st); unknown != nil || c.CompiledPolicyOf("w") != nil || c.IsKnownBot("gptbot") {
 			t.Errorf("without a catalogue: unknown %v, table %v", unknown, c.CompiledPolicyOf("w"))
 		}
 		if p := c.StoredPolicyOf("w").Policy; len(p.Bots) != 2 {
@@ -244,7 +245,7 @@ func TestUseBots(t *testing.T) {
 
 func TestStateClone(t *testing.T) {
 	st := NewPersistentCrawlersState()
-	st.Entries["w"] = &StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}}}
+	st.Entries["w"] = &crawlers.StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}}}
 	c := st.clone()
 	c.Entries["w"].Policy.Categories["seo_tool"] = cc.Block
 	if len(st.Entries["w"].Policy.Categories) != 1 {

@@ -17,6 +17,7 @@ import (
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
@@ -42,7 +43,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 
 	set := func(g *groupNode, website string) {
 		t.Helper()
-		if _, err := policies(t, g.h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+		if _, err := policies(t, g.h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := locks(t, g.h.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
@@ -140,7 +141,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	if _, err := locks(t, a.h.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := policies(t, a.h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := policies(t, a.h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A key of the store nobody registered, cut into its fields; the fields

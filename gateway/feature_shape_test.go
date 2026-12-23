@@ -55,7 +55,7 @@ var commandsOnly = []string{
 // TEMPORARY: the one doc.go at the top of a feature says everything. The test fails for a
 // feature that has only that one and is still listed, so the list only shrinks.
 var implStillHasComment = []string{
-	"agentapi", "behaviour", "bots", "cluster", "crawlers", "dashboard",
+	"agentapi", "behaviour", "bots", "cluster", "dashboard",
 	"export", "geo", "humancheck", "integrationapi", "monitoring", "servercheck", "setup_wizard", "waf",
 }
 

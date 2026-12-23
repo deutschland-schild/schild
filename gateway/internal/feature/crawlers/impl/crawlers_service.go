@@ -3,7 +3,6 @@ package impl
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
 	"time"
@@ -14,8 +13,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_agent_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // CrawlersService is the crawler control of one config:
@@ -29,16 +33,6 @@ type CrawlersService struct {
 	*CrawlersState
 	core modules.SchildCore
 }
-
-// PolicyChange is who changes a policy and why. Preset is the preset it came from, "" for none.
-type PolicyChange struct {
-	Preset                           string
-	Actor, User, TokenID, TokenLabel string
-	Reason                           string
-}
-
-// errUnknownWebsite: this gateway has no such website.
-var errUnknownWebsite = errors.New("unknown website")
 
 func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *CrawlersService {
 	return &CrawlersService{CrawlersState: state, core: core}
@@ -63,20 +57,24 @@ func (s *CrawlersService) Start() {
 // Stop has nothing to end: nothing runs by itself.
 func (s *CrawlersService) Stop() {}
 
+func (s *CrawlersService) DashboardEndpoints() []dashboard.Endpoint {
+	return for_dashboard_api.Endpoints(s, s.core.Log)
+}
+
+func (s *CrawlersService) AgentEndpoints() []agentapi.Endpoint {
+	return for_agent_api.Endpoints(s, s.core.Sites)
+}
+
 // HasSettings reports whether a website has a policy that a reload could leave
 // behind. One that blocks nothing does not count: nobody would miss it.
 func (s *CrawlersService) HasSettings(website string) bool { return s.CompiledPolicyOf(website) != nil }
 
-// SetPolicy changes the policy of a website. next gets the stored policy and returns the
-// new one, which is in force before SetPolicy returns. A validation error is a
-// *cc.FieldError; its Field "website" means that not every request of the website runs
-// through schild.
-func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next func(current cc.Policy) (cc.Policy, error), change PolicyChange) (*StoredPolicy, error) {
+func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next func(current cc.Policy) (cc.Policy, error), change crawlers.PolicyChange) (*crawlers.StoredPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
 	known, ok := s.core.Sites.View().Website(website)
 	if !ok {
-		return nil, errUnknownWebsite
+		return nil, crawlers.ErrUnknownWebsite
 	}
 	if known.Protection != websites.Protected {
 		return nil, &cc.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
@@ -90,13 +88,13 @@ func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next fu
 	if err != nil {
 		return nil, err
 	}
-	if err := policy.Check(s.isKnownBot); err != nil {
+	if err := policy.Check(s.IsKnownBot); err != nil {
 		return nil, err
 	}
 	policy = policy.Normalize()
 	now := time.Now().UTC()
 	changed := current.clone()
-	stored := &StoredPolicy{Policy: policy, UpdatedAt: now, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel}
+	stored := &crawlers.StoredPolicy{Policy: policy, UpdatedAt: now, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel}
 	changed.Entries[website] = stored
 	if err := s.store(ctx, changed, website, old, policy, change); err != nil {
 		return nil, fmt.Errorf("crawler policy not stored: %w", err)
@@ -112,7 +110,7 @@ func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next fu
 
 // store writes policies, in which the one of website went from old to policy, with its
 // audit entry crawlers.set: the policy as the API shows it, and the preset it came from.
-func (s *CrawlersService) store(ctx context.Context, policies *PersistentCrawlersState, website string, old, policy cc.Policy, change PolicyChange) error {
+func (s *CrawlersService) store(ctx context.Context, policies *PersistentCrawlersState, website string, old, policy cc.Policy, change crawlers.PolicyChange) error {
 	value, err := json.Marshal(policies)
 	if err != nil {
 		return err
@@ -146,7 +144,7 @@ func (s *CrawlersService) takeShared(ctx context.Context, old, shared []byte) er
 		}
 	}
 	if policies.Entries == nil {
-		policies.Entries = map[string]*StoredPolicy{}
+		policies.Entries = map[string]*crawlers.StoredPolicy{}
 	}
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
@@ -158,7 +156,10 @@ func (s *CrawlersService) takeShared(ctx context.Context, old, shared []byte) er
 }
 
 var (
-	_ modules.SchildService      = (*CrawlersService)(nil)
-	_ modules.HasWebsiteSettings = (*CrawlersService)(nil)
-	_ cluster.HasSharedValues    = (*CrawlersService)(nil)
+	_ modules.SchildService                = (*CrawlersService)(nil)
+	_ modules.HasWebsiteSettings           = (*CrawlersService)(nil)
+	_ crawlers.CrawlerPolicies             = (*CrawlersService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints = (*CrawlersService)(nil)
+	_ agentapi.ProvidesAgentEndpoints      = (*CrawlersService)(nil)
+	_ cluster.HasSharedValues              = (*CrawlersService)(nil)
 )
