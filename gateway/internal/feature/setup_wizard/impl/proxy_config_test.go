@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"bytes"
@@ -24,7 +24,7 @@ func host(name string) func() (string, error) {
 func TestInitWritesAValidConfig(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "etc", "schild", "schild.yaml")
 	var out bytes.Buffer
-	if err := runInit(&out, path, "http://127.0.0.1:3000", "", false, host("Web-1.example.net")); err != nil {
+	if err := writeProxyConfig(&out, path, "http://127.0.0.1:3000", "", false, host("Web-1.example.net")); err != nil {
 		t.Fatal(err)
 	}
 	cfg, _, err := config_file.Load(path)
@@ -69,14 +69,14 @@ func TestInitKeepsAnExistingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	err := runInit(&out, path, initUpstream, "gw", false, host("x"))
+	err := writeProxyConfig(&out, path, defaultUpstream, "gw", false, host("x"))
 	if err == nil || !strings.Contains(err.Error(), "-force") {
 		t.Fatalf("existing file: %v", err)
 	}
 	if b, _ := os.ReadFile(path); string(b) != "mine\n" || out.Len() != 0 {
 		t.Fatalf("file touched or output written: %q %q", b, out.String())
 	}
-	if err := runInit(&out, path, initUpstream, "gw", true, host("x")); err != nil {
+	if err := writeProxyConfig(&out, path, defaultUpstream, "gw", true, host("x")); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := config.LoadSite(path)
@@ -99,7 +99,7 @@ func TestInitDoesNotFollowADanglingLink(t *testing.T) {
 	if err := os.Symlink(target, path); err != nil {
 		t.Skip(err)
 	}
-	if err := runInit(&bytes.Buffer{}, path, initUpstream, "gw", false, host("x")); err == nil {
+	if err := writeProxyConfig(&bytes.Buffer{}, path, defaultUpstream, "gw", false, host("x")); err == nil {
 		t.Fatal("wrote through a symlink")
 	}
 	if _, err := os.Stat(target); !errors.Is(err, os.ErrNotExist) {
@@ -114,13 +114,13 @@ func TestInitRefusesBadInput(t *testing.T) {
 		"no scheme":       {"127.0.0.1:3000", "gw"},
 		"other scheme":    {"ftp://app", "gw"},
 		"yaml in the url": {"http://app\"\nmode: autoblock", "gw"},
-		"upper case node": {initUpstream, "Web"},
-		"yaml in node":    {initUpstream, "gw\nmode: autoblock"},
-		"long node":       {initUpstream, strings.Repeat("a", 64)},
+		"upper case node": {defaultUpstream, "Web"},
+		"yaml in node":    {defaultUpstream, "gw\nmode: autoblock"},
+		"long node":       {defaultUpstream, strings.Repeat("a", 64)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "schild.yaml")
-			if err := runInit(&bytes.Buffer{}, path, c.upstream, c.node, false, host("x")); err == nil {
+			if err := writeProxyConfig(&bytes.Buffer{}, path, c.upstream, c.node, false, host("x")); err == nil {
 				t.Fatal("accepted")
 			}
 			if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
@@ -131,12 +131,12 @@ func TestInitRefusesBadInput(t *testing.T) {
 }
 
 func TestInitDefaults(t *testing.T) {
-	for in, want := range map[string]string{"web-1": "web-1", "Web-1.example.net": "web-1", "my_host": initNodeName, "": initNodeName, "-x": initNodeName} {
+	for in, want := range map[string]string{"web-1": "web-1", "Web-1.example.net": "web-1", "my_host": fallbackNodeName, "": fallbackNodeName, "-x": fallbackNodeName} {
 		if got := defaultNodeName(host(in)); got != want {
 			t.Errorf("node name of host %q: %q, want %q", in, got, want)
 		}
 	}
-	if got := defaultNodeName(func() (string, error) { return "", errors.New("no name") }); got != initNodeName {
+	if got := defaultNodeName(func() (string, error) { return "", errors.New("no name") }); got != fallbackNodeName {
 		t.Errorf("without a host name: %q", got)
 	}
 	env := func(v string) func(string) string {
@@ -148,13 +148,13 @@ func TestInitDefaults(t *testing.T) {
 		}
 	}
 	// The same order as `schild run` (config_file.Load).
-	if got := configPath("", env("")); got != config.SitePathDefault {
+	if got := config_file.Path("", env("")); got != config.SitePathDefault {
 		t.Errorf("default path %q", got)
 	}
-	if got := configPath("", env("/srv/schild.yaml")); got != "/srv/schild.yaml" {
+	if got := config_file.Path("", env("/srv/schild.yaml")); got != "/srv/schild.yaml" {
 		t.Errorf("path from the environment %q", got)
 	}
-	if got := configPath("/x/schild.yaml", env("/srv/schild.yaml")); got != "/x/schild.yaml" {
+	if got := config_file.Path("/x/schild.yaml", env("/srv/schild.yaml")); got != "/x/schild.yaml" {
 		t.Errorf("path from the flag %q", got)
 	}
 }
@@ -164,7 +164,7 @@ func TestInitDefaults(t *testing.T) {
 // is still a valid node name: the starter config holds it in quotes.
 func TestInitNodeNameThatYAMLReadsAsNoText(t *testing.T) {
 	for _, name := range []string{"845393217012", "12e345678901", "0x1f", "1e5", "on", "off", "yes", "no", "true", "false", "null", "0777", "1-2"} {
-		b, err := initConfig("http://127.0.0.1:3000", name)
+		b, err := proxyConfig("http://127.0.0.1:3000", name)
 		if err != nil {
 			t.Errorf("init with node name %q: %v", name, err)
 			continue
@@ -177,7 +177,7 @@ func TestInitNodeNameThatYAMLReadsAsNoText(t *testing.T) {
 		if cfg.NodeName != name {
 			t.Errorf("node name %q is read as %q", name, cfg.NodeName)
 		}
-		b, cfg, err = caddySwapYAML("/etc/caddy/Caddyfile", name)
+		b, cfg, err = takeoverConfig("/etc/caddy/Caddyfile", name)
 		if err != nil {
 			t.Errorf("init -caddyfile with node name %q: %v", name, err)
 			continue

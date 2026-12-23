@@ -1,6 +1,6 @@
 //go:build unix
 
-package main
+package impl
 
 import (
 	"bytes"
@@ -51,7 +51,7 @@ func TestInitCaddyReadableUnderTightUmask(t *testing.T) {
 
 	o := swapInput(t, swapCaddyfileDone)
 	o.Path = filepath.Join(filepath.Dir(o.Caddyfile), "etc", "schild", "schild.yaml")
-	if err := runInitCaddy(&bytes.Buffer{}, o); err != nil {
+	if err := takeOverCaddy(&bytes.Buffer{}, o); err != nil {
 		t.Fatal(err)
 	}
 	for p, want := range map[string]os.FileMode{filepath.Dir(filepath.Dir(o.Path)): 0o755, filepath.Dir(o.Path): 0o755, o.Path: 0o644} {

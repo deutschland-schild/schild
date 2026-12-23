@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/spf13/pflag"
 )
 
@@ -21,9 +22,9 @@ func missingFlags(args []string, getenv func(string) string) []string {
 	file, adapter := configFlags(args)
 	switch ext := strings.ToLower(filepath.Ext(file)); {
 	case file == "" && adapter == "":
-		return []string{"--config", configPath("", getenv), "--adapter", "schild"}
+		return []string{"--config", config_file.Path("", getenv), "--adapter", "schild"}
 	case file == "" && adapter == "schild":
-		return []string{"--config", configPath("", getenv)}
+		return []string{"--config", config_file.Path("", getenv)}
 	case adapter == "" && (ext == ".yaml" || ext == ".yml"):
 		return []string{"--adapter", "schild"}
 	}

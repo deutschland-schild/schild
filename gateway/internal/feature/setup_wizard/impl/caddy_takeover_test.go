@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"bytes"
@@ -20,14 +20,14 @@ const (
 
 // swapInput writes a Caddyfile and returns the inputs of
 // `schild init -caddyfile` for it, with no storage candidates.
-func swapInput(t *testing.T, caddyfile string) caddyInit {
+func swapInput(t *testing.T, caddyfile string) caddyTakeover {
 	t.Helper()
 	dir := t.TempDir()
 	cf := filepath.Join(dir, "Caddyfile")
 	if err := os.WriteFile(cf, []byte(caddyfile), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return caddyInit{Path: filepath.Join(dir, "etc", "schild.yaml"), Caddyfile: cf, Hostname: host("Web-1.example.net"), Candidates: []string{}}
+	return caddyTakeover{Path: filepath.Join(dir, "etc", "schild.yaml"), Caddyfile: cf, Hostname: host("Web-1.example.net"), Candidates: []string{}}
 }
 
 // TestInitFlagConflict: the Caddy swap and the proxy behind a web server
@@ -47,7 +47,7 @@ func TestInitFlagConflict(t *testing.T) {
 		for _, f := range c.set {
 			set[f] = true
 		}
-		err := initFlagConflict(set)
+		err := flagConflict(set)
 		if (c.want == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), c.want)) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
@@ -60,7 +60,7 @@ func TestInitFlagConflict(t *testing.T) {
 func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	o := swapInput(t, swapCaddyfileBare)
 	var out bytes.Buffer
-	if err := runInitCaddy(&out, o); err != nil {
+	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
 	cfg, _, err := config_file.Load(o.Path)
@@ -70,7 +70,7 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	if err := preflight.Site(cfg).Err(); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
-	if !cfg.CaddyIngress() || cfg.Ingress.Caddyfile != o.Caddyfile || cfg.Ingress.CaddyStorage != caddySwapStorage {
+	if !cfg.CaddyIngress() || cfg.Ingress.Caddyfile != o.Caddyfile || cfg.Ingress.CaddyStorage != takeoverStorage {
 		t.Fatalf("ingress: %+v", cfg.Ingress)
 	}
 	if cfg.ModeWarning() != "" || cfg.Profile != "production" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "" {
@@ -92,7 +92,7 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 func TestInitCaddyOutput(t *testing.T) {
 	o := swapInput(t, swapCaddyfileBare)
 	var out bytes.Buffer
-	if err := runInitCaddy(&out, o); err != nil {
+	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
 	got := out.String()
@@ -125,7 +125,7 @@ func TestInitCaddyOutput(t *testing.T) {
 	// not offered again when only one site lacks the import.
 	o = swapInput(t, swapCaddyfileDone)
 	out.Reset()
-	if err := runInitCaddy(&out, o); err != nil {
+	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
 	got = out.String()
@@ -135,7 +135,7 @@ func TestInitCaddyOutput(t *testing.T) {
 	}
 	o = swapInput(t, swapCaddyfileDone+"\nb.example.de {\n\treverse_proxy 127.0.0.1:3001\n}\n")
 	out.Reset()
-	if err := runInitCaddy(&out, o); err != nil {
+	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
 	got = out.String()
@@ -155,19 +155,19 @@ func TestInitCaddyStorage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run := func(caddyfile string, change func(*caddyInit)) string {
+	run := func(caddyfile string, change func(*caddyTakeover)) string {
 		t.Helper()
 		o := swapInput(t, caddyfile)
 		o.Candidates = []string{first, second}
 		change(&o)
 		var out bytes.Buffer
-		if err := runInitCaddy(&out, o); err != nil {
+		if err := takeOverCaddy(&out, o); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
 	}
 	// first does not exist: the second candidate is taken and named.
-	got := run(swapCaddyfileDone, func(*caddyInit) {})
+	got := run(swapCaddyfileDone, func(*caddyTakeover) {})
 	for _, want := range []string{
 		"Caddy's storage: " + second + " (found)",
 		"    sudo mkdir -p /var/lib/schild/caddy\n    sudo cp -a " + second + "/. /var/lib/schild/caddy/\n    sudo chown -R schild:schild /var/lib/schild/caddy\n",
@@ -181,16 +181,16 @@ func TestInitCaddyStorage(t *testing.T) {
 	if err := os.Mkdir(first, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if got := run(swapCaddyfileDone, func(*caddyInit) {}); !strings.Contains(got, "Caddy's storage: "+first+" (found)") {
+	if got := run(swapCaddyfileDone, func(*caddyTakeover) {}); !strings.Contains(got, "Caddy's storage: "+first+" (found)") {
 		t.Errorf("order of the candidates:\n%s", got)
 	}
 	// The storage option of the Caddyfile wins over the usual places.
 	own := "{\n\tstorage file_system /srv/caddy-storage\n}\n" + swapCaddyfileDone
-	if got := run(own, func(*caddyInit) {}); !strings.Contains(got, "Caddy's storage: /srv/caddy-storage (the storage option of the Caddyfile)") {
+	if got := run(own, func(*caddyTakeover) {}); !strings.Contains(got, "Caddy's storage: /srv/caddy-storage (the storage option of the Caddyfile)") {
 		t.Errorf("storage of the Caddyfile:\n%s", got)
 	}
 	// The flag wins over both; a name with a space is quoted for the shell.
-	got = run(own, func(o *caddyInit) { o.Storage = flagDir })
+	got = run(own, func(o *caddyTakeover) { o.Storage = flagDir })
 	if !strings.Contains(got, "Caddy's storage: "+flagDir+" (--caddy-storage)") || !strings.Contains(got, "sudo cp -a '"+flagDir+"/.' /var/lib/schild/caddy/") {
 		t.Errorf("--caddy-storage:\n%s", got)
 	}
@@ -201,23 +201,23 @@ func TestInitCaddyStorage(t *testing.T) {
 func TestInitCaddyRefuses(t *testing.T) {
 	for name, c := range map[string]struct {
 		caddyfile string
-		change    func(*caddyInit)
+		change    func(*caddyTakeover)
 		want      string
 	}{
-		"missing Caddyfile":   {swapCaddyfileDone, func(o *caddyInit) { o.Caddyfile += ".nope" }, "no such file"},
-		"broken Caddyfile":    {"a.example.de {\n\tno_such_directive\n}\n", func(*caddyInit) {}, "no_such_directive"},
-		"storage not a dir":   {swapCaddyfileDone, func(o *caddyInit) { o.Storage = o.Caddyfile }, "not a directory"},
-		"storage missing":     {swapCaddyfileDone, func(o *caddyInit) { o.Storage = o.Caddyfile + ".d" }, "not a directory"},
-		"upper case node":     {swapCaddyfileDone, func(o *caddyInit) { o.NodeName = "Web" }, "-node-name"},
-		"yaml in node":        {swapCaddyfileDone, func(o *caddyInit) { o.NodeName = "gw\nmode: autoblock" }, "-node-name"},
-		"yaml in the file":    {swapCaddyfileDone, func(o *caddyInit) { o.Caddyfile += "\"\nmode: autoblock\n#" }, ""},
-		"newline in the file": {swapCaddyfileDone, func(o *caddyInit) { o.Caddyfile += "\nx" }, ""},
+		"missing Caddyfile":   {swapCaddyfileDone, func(o *caddyTakeover) { o.Caddyfile += ".nope" }, "no such file"},
+		"broken Caddyfile":    {"a.example.de {\n\tno_such_directive\n}\n", func(*caddyTakeover) {}, "no_such_directive"},
+		"storage not a dir":   {swapCaddyfileDone, func(o *caddyTakeover) { o.Storage = o.Caddyfile }, "not a directory"},
+		"storage missing":     {swapCaddyfileDone, func(o *caddyTakeover) { o.Storage = o.Caddyfile + ".d" }, "not a directory"},
+		"upper case node":     {swapCaddyfileDone, func(o *caddyTakeover) { o.NodeName = "Web" }, "-node-name"},
+		"yaml in node":        {swapCaddyfileDone, func(o *caddyTakeover) { o.NodeName = "gw\nmode: autoblock" }, "-node-name"},
+		"yaml in the file":    {swapCaddyfileDone, func(o *caddyTakeover) { o.Caddyfile += "\"\nmode: autoblock\n#" }, ""},
+		"newline in the file": {swapCaddyfileDone, func(o *caddyTakeover) { o.Caddyfile += "\nx" }, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := swapInput(t, c.caddyfile)
 			c.change(&o)
 			var out bytes.Buffer
-			err := runInitCaddy(&out, o)
+			err := takeOverCaddy(&out, o)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("error %v, want %q", err, c.want)
 			}
@@ -235,14 +235,14 @@ func TestInitCaddyRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := runInitCaddy(&out, o); err == nil || !strings.Contains(err.Error(), "-force") {
+	if err := takeOverCaddy(&out, o); err == nil || !strings.Contains(err.Error(), "-force") {
 		t.Fatalf("existing file: %v", err)
 	}
 	if b, _ := os.ReadFile(o.Path); string(b) != "mine\n" || out.Len() != 0 {
 		t.Fatalf("file touched or output written: %q %q", b, out.String())
 	}
 	o.Force = true
-	if err := runInitCaddy(&out, o); err != nil {
+	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
 	if cfg, _, err := config_file.Load(o.Path); err != nil || !cfg.CaddyIngress() {
@@ -255,7 +255,7 @@ func TestInitCaddyRefuses(t *testing.T) {
 // writes (same Caddyfile path and storage), and its compose file on the
 // same storage path.
 func TestCaddyQuickstart(t *testing.T) {
-	b, err := os.ReadFile("../../deploy/quickstart/caddy/schild.yaml")
+	b, err := os.ReadFile("../../../../deploy/quickstart/caddy/schild.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if err := os.WriteFile(cf, []byte(swapCaddyfileDone), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), "caddyfile: /etc/caddy/Caddyfile\n") || !strings.Contains(string(b), "storage: "+caddySwapStorage+"\n") {
+	if !strings.Contains(string(b), "caddyfile: /etc/caddy/Caddyfile\n") || !strings.Contains(string(b), "storage: "+takeoverStorage+"\n") {
 		t.Fatal("quickstart config: Caddyfile path or storage differ from schild init --caddyfile")
 	}
 	p := filepath.Join(dir, "schild.yaml")
@@ -286,7 +286,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if len(ing.Check.Sites) != 1 {
 		t.Fatalf("quickstart check: %+v", ing.Check)
 	}
-	c, err := os.ReadFile("../../deploy/quickstart/caddy/compose.yaml")
+	c, err := os.ReadFile("../../../../deploy/quickstart/caddy/compose.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestInitCaddyLogDirectories(t *testing.T) {
 	caddyfile := "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\tlog {\n\t\toutput file " + filepath.Join(logs, "new", "a.log") + "\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n"
 	o := swapInput(t, caddyfile)
 	var b bytes.Buffer
-	if err := runInitCaddy(&b, o); err != nil {
+	if err := takeOverCaddy(&b, o); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(logs, "new")

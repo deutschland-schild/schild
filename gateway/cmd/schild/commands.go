@@ -5,6 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/start_checks"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/setup_wizard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 )
 
@@ -29,15 +30,6 @@ SCHILD_HOST_AGENTS=1, SCHILD_EVENTS_NDJSON_DIR, SCHILD_CROWDSEC_HUB_URL.`
 
 // hostCommands are the commands schild adds to those of Caddy.
 var hostCommands = []command_line.Command{
-	{Name: "init", Short: "Writes a starter schild.yaml", Long: `  schild init --caddyfile FILE [--caddy-storage DIR] [--config FILE] [--node-name NAME] [--force]
-      take the place of a Caddy: write a starter schild.yaml that loads
-      your Caddyfile, list the sites that still need
-      "import schild" and the commands that copy Caddy's certificates;
-      the Caddyfile itself is never changed (schild init -h)
-  schild init [--upstream URL] [--config FILE] [--node-name NAME] [--force]
-      behind another web server: write a starter schild.yaml for a proxy
-      in front of one application; both forms check the
-      file like schild preflight and keep an existing one unless --force`, Run: cmdInit},
 	start_checks.PreflightCommand,
 	start_checks.IngressCommand,
 	{Name: "status", Short: "Shows profile, backend, allowlist and health", Long: `  schild status [--config FILE]
