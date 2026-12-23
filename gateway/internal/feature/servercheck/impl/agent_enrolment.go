@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // codeAlphabet is the contract's code alphabet (no I, O, 0, 1).
@@ -27,12 +28,12 @@ const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 // dnsNameRe is a host name as the enrolment command may carry it.
 var dnsNameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?$`)
 
-// newEnrolment stores a new one-time code (only its hash) and returns the command for the
+// NewEnrolment stores a new one-time code (only its hash) and returns the command for the
 // app VM. requestHost is the dashboard's Host header, used for the gateway URL unless
 // SCHILD_AGENT_URL is set.
-func (m *HostInventory) newEnrolment(ctx context.Context, label string, ttlMinutes int, requestHost string) (*Enrolment, error) {
+func (m *HostInventory) NewEnrolment(ctx context.Context, label string, ttlMinutes int, requestHost string) (*servercheck.Enrolment, error) {
 	if !m.agentsEnabled() {
-		return nil, errAgentsDisabled
+		return nil, servercheck.ErrAgentsDisabled
 	}
 	if ttlMinutes <= 0 {
 		ttlMinutes = m.settings.Agents.EnrolmentCodeMinutes
@@ -50,12 +51,8 @@ func (m *HostInventory) newEnrolment(ctx context.Context, label string, ttlMinut
 		return nil, err
 	}
 	u := m.agentURL(requestHost)
-	e := &Enrolment{Code: code, ExpiresAt: formatTime(exp), GatewayURL: u, GatewayName: m.site.NodeName, GatewayPin: m.certificatePin,
-		Command: "sudo schild-agent enrol --gateway " + u + " --gateway-name " + m.site.NodeName + " --pin " + m.certificatePin + " --code " + code}
-	if label != "" {
-		e.Label = &label
-	}
-	return e, nil
+	return &servercheck.Enrolment{Code: code, Label: label, ExpiresAt: exp, GatewayURL: u, GatewayName: m.site.NodeName, GatewayPin: m.certificatePin,
+		Command: "sudo schild-agent enrol --gateway " + u + " --gateway-name " + m.site.NodeName + " --pin " + m.certificatePin + " --code " + code}, nil
 }
 
 // newEnrolmentCode returns a one-time code XXXX-XXXX-XXXX-XXXX (80 bits).

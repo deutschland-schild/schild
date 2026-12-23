@@ -6,10 +6,12 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -59,6 +61,28 @@ func (s *ServerCheckService) Connect(others modules.Others) error {
 		s.group = with.Group()
 	}
 	return err
+}
+
+// DashboardEndpoints are the operations of the Server section.
+func (s *ServerCheckService) DashboardEndpoints() []dashboard.Endpoint {
+	return for_dashboard_api.Endpoints(s, s.core.Audit, s.core.Log)
+}
+
+// ServersSummary is the server card on the overview of the dashboard, nil for none.
+func (s *ServerCheckService) ServersSummary(ctx context.Context) *servercheck.ServersSummary {
+	if !s.Available() {
+		return nil
+	}
+	sum, reported, err := s.overviewSummary(ctx)
+	if err != nil {
+		ratelog.Warn(s.core.Log, "server card", "err", err)
+		return nil
+	}
+	// Until the check is set up on the host there is nothing to sum up.
+	if !reported && sum.Silent == 0 && (sum.PendingAgents == nil || *sum.PendingAgents == 0) {
+		return nil
+	}
+	return sum
 }
 
 // Start takes over the agents of the config, reads the reports of this server
@@ -151,5 +175,6 @@ var (
 	_ servercheck.HostReports              = (*ServerCheckService)(nil)
 	_ cluster.HasSharedValues              = (*ServerCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*ServerCheckService)(nil)
+	_ servercheck.CheckedHosts             = (*ServerCheckService)(nil)
 	_ servercheck.HasServers               = (*ServerCheckService)(nil)
 )

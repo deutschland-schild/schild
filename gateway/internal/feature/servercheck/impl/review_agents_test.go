@@ -233,13 +233,13 @@ func TestReviewRevokedStaysOut(t *testing.T) {
 	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
-	if _, err := g.revokeStoredAgent(context.Background(), id, ""); err != nil {
+	if _, err := g.RevokeAgent(context.Background(), id, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, got := serve(t, g, "/v0/agent/report", "10.66.5.1", signAs(t, contract.KindAgentReport.PayloadType(), reviewReport(t, now, a.KeyID(), "gw-1", nonceN(1)), a)); got != "rejected:revoked" {
 		t.Fatal(got)
 	}
-	en, err := g.newEnrolment(context.Background(), "", 30, "")
+	en, err := g.NewEnrolment(context.Background(), "", 30, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestReviewRevokedStaysOut(t *testing.T) {
 func TestReviewEnrolmentCodeRace(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	g := newGW(t, "gw-1", now, 30)
-	en, err := g.newEnrolment(context.Background(), "", 30, "")
+	en, err := g.NewEnrolment(context.Background(), "", 30, "")
 	if err != nil {
 		t.Fatal(err)
 	}

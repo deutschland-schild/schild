@@ -10,6 +10,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
@@ -123,32 +124,32 @@ func (m *HostInventory) importRound(ctx context.Context) {
 	m.expireNonces(ctx)
 }
 
-// requestLocalCheck asks for a check of the gateway host ("Jetzt prüfen").
-func (m *HostInventory) requestLocalCheck(ctx context.Context) (*LocalCheckRun, error) {
+// RequestLocalCheck asks for a check of the gateway host ("Jetzt prüfen").
+func (m *HostInventory) RequestLocalCheck(ctx context.Context) (*servercheck.LocalCheck, error) {
 	m.localCheckLock.Lock()
 	defer m.localCheckLock.Unlock()
 	now := m.now()
 	if m.localCheckState != "" && now.Sub(m.localCheckRequestedAt) < 15*time.Minute {
-		return nil, errCheckRunning
+		return nil, servercheck.ErrCheckRunning
 	}
 	switch {
 	case m.checkInProcess:
 		m.localCheckRequestedAt, m.localCheckState = now, "running"
 		go m.runLocalCheckInProcess()
-		return &LocalCheckRun{RequestedAt: formatTime(now), State: "running"}, nil
+		return &servercheck.LocalCheck{RequestedAt: now, State: "running"}, nil
 	case m.checkTriggerFile != "":
 		if st, err := os.Stat(m.checkTriggerFile); err == nil && now.Sub(st.ModTime()) < 15*time.Minute {
 			m.localCheckRequestedAt, m.localCheckState = st.ModTime().UTC(), "queued"
-			return nil, errCheckRunning
+			return nil, servercheck.ErrCheckRunning
 		}
 		if err := os.WriteFile(m.checkTriggerFile, []byte(formatTime(now)+"\n"), 0o640); err != nil {
 			m.log.Warn("local check trigger file not written", "file", m.checkTriggerFile, "err", err)
-			return nil, errCheckUnavailable
+			return nil, servercheck.ErrCheckUnavailable
 		}
 		m.localCheckRequestedAt, m.localCheckState = now, "queued"
-		return &LocalCheckRun{RequestedAt: formatTime(now), State: "queued"}, nil
+		return &servercheck.LocalCheck{RequestedAt: now, State: "queued"}, nil
 	}
-	return nil, errCheckUnavailable
+	return nil, servercheck.ErrCheckUnavailable
 }
 
 func (m *HostInventory) runLocalCheckInProcess() {

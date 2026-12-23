@@ -424,7 +424,7 @@ func TestAgentFindingsAnnotated(t *testing.T) {
 	verified := 0
 	for i, an := range d.Annotations {
 		f := p.Report.Findings[i]
-		if an.ID != f.ID || an.Title == nil || an.Explanation == nil {
+		if an.ID != f.ID || an.Title == "" || an.Explanation == "" {
 			t.Fatalf("annotation %d: %+v", i, an)
 		}
 		if i == forged && an.FixVerified {

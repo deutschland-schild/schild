@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/keys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 )
 
@@ -165,17 +166,17 @@ func (m *HostInventory) agentTrust(ctx context.Context) (*keys.TrustStore, map[s
 	return ts, revoked, nil
 }
 
-// confirmPendingAgent enrols a pending agent after the admin compared fingerprints.
-func (m *HostInventory) confirmPendingAgent(ctx context.Context, id, fingerprint, label string) (*Agent, error) {
+// ConfirmAgent enrols a pending agent after the admin compared fingerprints.
+func (m *HostInventory) ConfirmAgent(ctx context.Context, id, fingerprint, label string) (*servercheck.Agent, error) {
 	a, err := m.storedAgentBy(ctx, "id", id)
 	if err != nil {
 		return nil, err
 	}
 	if a.Status != "pending" {
-		return nil, errConflict
+		return nil, servercheck.ErrAgentChanged
 	}
 	if !strings.EqualFold(strings.TrimSpace(fingerprint), a.Fingerprint) {
-		return nil, errFingerprintMismatch
+		return nil, servercheck.ErrFingerprintMismatch
 	}
 	if label == "" {
 		label = a.Label
@@ -185,24 +186,24 @@ func (m *HostInventory) confirmPendingAgent(ctx context.Context, id, fingerprint
 		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, errConflict
+		return nil, servercheck.ErrAgentChanged
 	}
 	m.log.Info("agent confirmed", "agent", id, "keyid", a.KeyID)
 	return m.agentByID(ctx, id)
 }
 
-// revokeStoredAgent puts an agent's key on the revocation list (also rejects a pending
+// RevokeAgent puts an agent's key on the revocation list (also rejects a pending
 // one). Agents from the config are revoked there.
-func (m *HostInventory) revokeStoredAgent(ctx context.Context, id, note string) (*Agent, error) {
+func (m *HostInventory) RevokeAgent(ctx context.Context, id, note string) (*servercheck.Agent, error) {
 	a, err := m.storedAgentBy(ctx, "id", id)
 	if err != nil {
 		return nil, err
 	}
 	if a.Source == "config" {
-		return nil, errAgentOfConfig
+		return nil, servercheck.ErrAgentOfConfig
 	}
 	if a.Status == "revoked" {
-		return nil, errConflict
+		return nil, servercheck.ErrAgentChanged
 	}
 	if _, err := m.db.ExecContext(ctx, "UPDATE host_agents SET status = 'revoked', revoked_ms = ?, note = ? WHERE id = ?", toMillis(m.now()), note, id); err != nil {
 		return nil, err

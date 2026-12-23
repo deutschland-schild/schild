@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 )
 
@@ -135,11 +136,11 @@ func TestLocalCheckOutlivesAReload(t *testing.T) {
 	old, next := NewServerCheckService(t.Context(), settings, core, u), NewServerCheckService(t.Context(), settings, core, u)
 	old.checkTriggerFile = filepath.Join(t.TempDir(), "check-request")
 	next.checkInProcess = true
-	if _, err := old.requestLocalCheck(t.Context()); err != nil {
+	if _, err := old.RequestLocalCheck(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := next.requestLocalCheck(t.Context()); err != errCheckRunning {
-		t.Fatalf("a second check: %v, want %v", err, errCheckRunning)
+	if _, err := next.RequestLocalCheck(t.Context()); err != servercheck.ErrCheckRunning {
+		t.Fatalf("a second check: %v, want %v", err, servercheck.ErrCheckRunning)
 	}
 }
 
