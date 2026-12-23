@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -23,11 +24,16 @@ const (
 
 // mergeConfig merges the settings overlay into the config of the file,
 // appends the dashboard rate limits to behaviour.rate_limits and validates
-// the result like schild.yaml.
+// the result like schild.yaml. The part of the retention has a type and a check
+// of its own.
 func mergeConfig(base, ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
 	// ADR-0004: a mode the dashboard saved before means nothing any more.
 	ov = cloneMap(ov)
 	delete(ov, "mode")
+	retentionRuntime, err := retention.TakeRuntimeConfig(ov)
+	if err != nil {
+		return nil, err
+	}
 	m := cloneMap(deepMerge(base, ov))
 	if len(dash) > 0 {
 		beh := sub(m, "behaviour")
@@ -44,7 +50,12 @@ func mergeConfig(base, ov map[string]any, dash []config.RateLimit) (*config.Site
 	if err != nil {
 		return nil, err
 	}
-	return config.ParseSiteJSON(b)
+	next, err := config.ParseSiteJSON(b)
+	if err != nil {
+		return nil, err
+	}
+	next.Retention = config.Retention(retention.EffectiveConfig(retention.RetentionConfig(next.Retention), retentionRuntime))
+	return next, nil
 }
 
 // DroppedSettings checks, without a running gateway, what New would not

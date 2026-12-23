@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
@@ -79,7 +80,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	// entry of web-2.
 	days := 11
 	call := auditlog.WithOrigin(context.Background(), auditlog.Origin{Operation: "dashboard:updateSettings", Actor: auditlog.Dashboard("admin", "0a1b2c3d")})
-	if _, err := b.h.Gateway.Apply(call, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: &days}}); err != nil {
+	if _, err := b.h.Gateway.Apply(call, modules.SettingsPatch{Retention: &retention.RetentionRuntimeConfig{EventsDays: &days}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range nodes {

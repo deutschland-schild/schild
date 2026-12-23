@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -170,14 +171,7 @@ type ForDashboard struct {
 
 // SettingsPatch is a partial update of the settings (updateSettings).
 type SettingsPatch struct {
-	Retention *RetentionPatch `json:"retention,omitempty"`
-}
-
-// RetentionPatch changes retention.
-type RetentionPatch struct {
-	RawIPDays     *int `json:"raw_ip_days,omitempty"`
-	EventsDays    *int `json:"events_days,omitempty"`
-	SummariesDays *int `json:"summaries_days,omitempty"`
+	Retention *retention.RetentionRuntimeConfig `json:"retention,omitempty"`
 }
 
 // ReleasedClients are the clients the operator released for a time.

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"io"
 	"net"
@@ -769,7 +770,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 		}
 	}
 	days := func(g *groupNode, events, summaries *int) {
-		if _, err := g.h.Gateway.Apply(ctx, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: events, SummariesDays: summaries}}); err != nil {
+		if _, err := g.h.Gateway.Apply(ctx, modules.SettingsPatch{Retention: &retention.RetentionRuntimeConfig{EventsDays: events, SummariesDays: summaries}}); err != nil {
 			t.Fatal(err)
 		}
 	}

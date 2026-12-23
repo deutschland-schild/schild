@@ -74,17 +74,8 @@ func (gw *Gateway) Apply(ctx context.Context, p modules.SettingsPatch) (*config.
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	ov := cloneMap(gw.overlay)
-	if r := p.Retention; r != nil {
-		m := sub(ov, "retention")
-		if r.RawIPDays != nil {
-			m["raw_ip_days"] = *r.RawIPDays
-		}
-		if r.EventsDays != nil {
-			m["events_days"] = *r.EventsDays
-		}
-		if r.SummariesDays != nil {
-			m["summaries_days"] = *r.SummariesDays
-		}
+	if p.Retention != nil {
+		p.Retention.PutInto(ov)
 	}
 	next, err := gw.merged(ov)
 	if err != nil {
