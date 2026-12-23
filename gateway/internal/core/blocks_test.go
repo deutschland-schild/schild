@@ -63,7 +63,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	h2 := apptest.New(t, apptest.Options{Dir: dir})
 	h2.Login()
 	for ip, want := range map[string]bool{"203.0.113.50": true, "203.0.113.51": false, "203.0.113.52": true, "203.0.113.53": false, "203.0.113.54": false, "198.51.100.60": false} {
-		bi, ok := h2.App.Engine().ActiveBlock(mustAddr(ip))
+		bi, ok := h2.Gateway.Engine().ActiveBlock(mustAddr(ip))
 		if ok != want || (ok && (!bi.Persisted || bi.Duration != 7*24*time.Hour || bi.NetClass != "hosting")) {
 			t.Fatalf("%s after restart: %v %+v", ip, ok, bi)
 		}
@@ -71,7 +71,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	if r := h2.Visit("GET", "/", "203.0.113.50", "", ""); r.StatusCode != 403 {
 		t.Fatalf("restored block not enforced: %d", r.StatusCode)
 	}
-	rows, _ := h2.App.Store.ListBlocks(context.Background())
+	rows, _ := h2.Gateway.Store.ListBlocks(context.Background())
 	if len(rows) != 2 {
 		t.Fatalf("ended or wrong rows not deleted at start: %+v", rows)
 	}
@@ -91,8 +91,8 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("delete: %d %s", code, b)
 	}
-	h2.App.FlushBlocks()
-	if _, ok := h2.App.Engine().ActiveBlock(mustAddr("203.0.113.50")); ok {
+	h2.Gateway.FlushBlocks()
+	if _, ok := h2.Gateway.Engine().ActiveBlock(mustAddr("203.0.113.50")); ok {
 		t.Fatal("block survived the Art. 17 deletion")
 	}
 	// The allowlist wins: adding the address ends the block and the row.
@@ -101,11 +101,11 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 		t.Fatalf("allow: %d %s", code, b)
 	}
 	h2.WaitFor("allowlisted block ended", func() bool {
-		_, ok := h2.App.Engine().ActiveBlock(mustAddr("203.0.113.52"))
+		_, ok := h2.Gateway.Engine().ActiveBlock(mustAddr("203.0.113.52"))
 		return !ok
 	})
-	h2.App.FlushBlocks()
-	if rows, _ := h2.App.Store.ListBlocks(context.Background()); len(rows) != 0 {
+	h2.Gateway.FlushBlocks()
+	if rows, _ := h2.Gateway.Store.ListBlocks(context.Background()); len(rows) != 0 {
 		t.Fatalf("rows left: %+v", rows)
 	}
 }
@@ -181,10 +181,10 @@ func TestBlockEndAfterRestartAndRelease(t *testing.T) {
 		t.Fatalf("allow: %d %s", code, b)
 	}
 	h2.WaitFor("allowlisted block ended", func() bool {
-		_, ok := h2.App.Engine().ActiveBlock(mustAddr("203.0.113.62"))
+		_, ok := h2.Gateway.Engine().ActiveBlock(mustAddr("203.0.113.62"))
 		return !ok
 	})
-	h2.App.FlushBlocks()
+	h2.Gateway.FlushBlocks()
 	if in := get("K7QM-4XA3"); in.Status != "unblocked" || in.UnblockedAt == nil || !ended(in) {
 		t.Fatalf("released block: %+v until %s", in, in.Block.Until)
 	}

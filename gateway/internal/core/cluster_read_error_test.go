@@ -23,7 +23,7 @@ func TestAnEntryWhoseRecordIsNotReadWaits(t *testing.T) {
 	inService(t, a, b)
 	nodes := []*groupNode{a, b}
 	const key, entry, value = "read_error_v1", `o["a"]`, `{"a":3}`
-	if err := a.h.App.Store.Put(context.Background(), key, []byte(value)); err != nil {
+	if err := a.h.Gateway.Store.Put(context.Background(), key, []byte(value)); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the value is not on both gateways", func(g *groupNode) bool { return kvOf(g, key) == value })
@@ -61,7 +61,7 @@ func TestEntriesWinOverAPlainValueThroughTheSync(t *testing.T) {
 	}
 	put := func(v string) {
 		t.Helper()
-		if err := a.h.App.Store.Put(ctx, key, []byte(v)); err != nil {
+		if err := a.h.Gateway.Store.Put(ctx, key, []byte(v)); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -20,9 +20,9 @@ func ruleStateOf(m map[string]any, repository string) string {
 	return v
 }
 
-func (a *App) owners(ctx context.Context) map[string]ruleset.Owner {
+func (gw *Gateway) owners(ctx context.Context) map[string]ruleset.Owner {
 	o := map[string]ruleset.Owner{}
-	if raw, err := a.Store.Get(ctx, ownersKey); err == nil {
+	if raw, err := gw.Store.Get(ctx, ownersKey); err == nil {
 		_ = json.Unmarshal(raw, &o)
 	}
 	return o
@@ -30,21 +30,21 @@ func (a *App) owners(ctx context.Context) map[string]ruleset.Owner {
 
 // RuleState returns the state of a repository in schild.yaml, the overlay
 // value and who set it (ruleset.Settings).
-func (a *App) RuleState(repository string) (base, overlay string, owner ruleset.Owner) {
-	a.mu.Lock()
-	base, overlay = ruleStateOf(a.base, repository), ruleStateOf(a.overlay, repository)
-	a.mu.Unlock()
-	return base, overlay, a.owners(context.Background())[repository]
+func (gw *Gateway) RuleState(repository string) (base, overlay string, owner ruleset.Owner) {
+	gw.mu.Lock()
+	base, overlay = ruleStateOf(gw.base, repository), ruleStateOf(gw.overlay, repository)
+	gw.mu.Unlock()
+	return base, overlay, gw.owners(context.Background())[repository]
 }
 
 // SetRuleState is the one write of a repository state into the settings
 // overlay, for the dashboard and the agent API alike (ruleset.Settings): it
 // sets the value or drops it with reset, validates the result like
 // schild.yaml, records who did it and makes it effective at once.
-func (a *App) SetRuleState(ctx context.Context, repository, state string, reset bool, owner ruleset.Owner) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	ov := cloneMap(a.overlay)
+func (gw *Gateway) SetRuleState(ctx context.Context, repository, state string, reset bool, owner ruleset.Owner) error {
+	gw.mu.Lock()
+	defer gw.mu.Unlock()
+	ov := cloneMap(gw.overlay)
 	if reset {
 		if sec, ok := ov["rules"].(map[string]any); ok {
 			if repo, ok := sec[repository].(map[string]any); ok {
@@ -60,7 +60,7 @@ func (a *App) SetRuleState(ctx context.Context, repository, state string, reset 
 	} else {
 		sub(sub(ov, "rules"), repository)["state"] = state
 	}
-	next, err := a.merged(ov)
+	next, err := gw.merged(ov)
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func (a *App) SetRuleState(ctx context.Context, repository, state string, reset 
 	if err != nil {
 		return err
 	}
-	owners := a.owners(ctx)
+	owners := gw.owners(ctx)
 	if reset {
 		delete(owners, repository)
 	} else {
@@ -78,22 +78,22 @@ func (a *App) SetRuleState(ctx context.Context, repository, state string, reset 
 	if err != nil {
 		return err
 	}
-	prev := a.Config()
-	if err := a.writeAudited(ctx, one("rule_repository.set", repository, "", repoConfigState(prev, repository), repoConfigState(next, repository)),
+	prev := gw.Config()
+	if err := gw.writeAudited(ctx, one("rule_repository.set", repository, "", repoConfigState(prev, repository), repoConfigState(next, repository)),
 		func(ctx context.Context) error {
-			if err := a.Store.Put(ctx, overlayKey, b); err != nil {
+			if err := gw.Store.Put(ctx, overlayKey, b); err != nil {
 				return err
 			}
-			return a.Store.Put(ctx, ownersKey, ob)
+			return gw.Store.Put(ctx, ownersKey, ob)
 		}); err != nil {
 		return err
 	}
-	a.overlay = ov
-	a.droppedOverlay.Store(false)
-	a.cfg.Store(next)
-	a.logConfigChange(ctx, time.Now().UTC(), next.Mode, next)
+	gw.overlay = ov
+	gw.droppedOverlay.Store(false)
+	gw.cfg.Store(next)
+	gw.logConfigChange(ctx, time.Now().UTC(), next.Mode, next)
 	if repository == rules.RepoCRS {
-		a.Metrics.BaselineProtection.Set(boolf(next.Rules.CRS.State != rules.StateOff))
+		gw.Metrics.BaselineProtection.Set(boolf(next.Rules.CRS.State != rules.StateOff))
 	}
 	return nil
 }
@@ -121,10 +121,10 @@ func crsNumber(m map[string]any, key string) int {
 
 // CRSSettings returns the paranoia level and the blocking threshold of
 // schild.yaml, zero where the file leaves one open (ruleset.Settings).
-func (a *App) CRSSettings() ruleset.CRSSettings {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return ruleset.CRSSettings{ParanoiaLevel: crsNumber(a.base, "paranoia_level"), InboundAnomalyThreshold: crsNumber(a.base, "inbound_anomaly_threshold")}
+func (gw *Gateway) CRSSettings() ruleset.CRSSettings {
+	gw.mu.Lock()
+	defer gw.mu.Unlock()
+	return ruleset.CRSSettings{ParanoiaLevel: crsNumber(gw.base, "paranoia_level"), InboundAnomalyThreshold: crsNumber(gw.base, "inbound_anomaly_threshold")}
 }
 
 // SetCRSSettings replaces the overlay values of rules.crs set in the
@@ -132,10 +132,10 @@ func (a *App) CRSSettings() ruleset.CRSSettings {
 // or the built-in default holds again. The result is validated like
 // schild.yaml and effective at once; the repository state in the overlay
 // stays.
-func (a *App) SetCRSSettings(ctx context.Context, s ruleset.CRSSettings) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	ov := cloneMap(a.overlay)
+func (gw *Gateway) SetCRSSettings(ctx context.Context, s ruleset.CRSSettings) error {
+	gw.mu.Lock()
+	defer gw.mu.Unlock()
+	ov := cloneMap(gw.overlay)
 	sec := sub(ov, "rules")
 	crs := sub(sec, rules.RepoCRS)
 	for key, v := range map[string]int{"paranoia_level": s.ParanoiaLevel, "inbound_anomaly_threshold": s.InboundAnomalyThreshold} {
@@ -151,7 +151,7 @@ func (a *App) SetCRSSettings(ctx context.Context, s ruleset.CRSSettings) error {
 	if len(sec) == 0 {
 		delete(ov, "rules")
 	}
-	next, err := a.merged(ov)
+	next, err := gw.merged(ov)
 	if err != nil {
 		return err
 	}
@@ -159,13 +159,13 @@ func (a *App) SetCRSSettings(ctx context.Context, s ruleset.CRSSettings) error {
 	if err != nil {
 		return err
 	}
-	if err := a.putAudited(ctx, overlayKey, b, one("rule_repository.set", rules.RepoCRS, "",
-		repoConfigState(a.Config(), rules.RepoCRS), repoConfigState(next, rules.RepoCRS))); err != nil {
+	if err := gw.putAudited(ctx, overlayKey, b, one("rule_repository.set", rules.RepoCRS, "",
+		repoConfigState(gw.Config(), rules.RepoCRS), repoConfigState(next, rules.RepoCRS))); err != nil {
 		return err
 	}
-	a.overlay = ov
-	a.droppedOverlay.Store(false)
-	a.cfg.Store(next)
-	a.logConfigChange(ctx, time.Now().UTC(), next.Mode, next)
+	gw.overlay = ov
+	gw.droppedOverlay.Store(false)
+	gw.cfg.Store(next)
+	gw.logConfigChange(ctx, time.Now().UTC(), next.Mode, next)
 	return nil
 }

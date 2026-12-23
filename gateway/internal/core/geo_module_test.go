@@ -65,14 +65,14 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 			t.Fatalf("attack: %d", code)
 		}
 		h.Flush()
-		return blockedFrom(t, h.App.Store)
+		return blockedFrom(t, h.Gateway.Store)
 	}
 	if got := attack(); got != "ZZ" {
 		t.Fatalf("country of 127.0.0.1 %q, want none", got)
 	}
-	before := core.RunningModule[*geo.GeoService](t, h.App)
+	before := core.RunningModule[*geo.GeoService](t, h.Gateway)
 	hosting := mustAddr("203.0.113.5")
-	if got := core.RunningModule[*dashboard.DashboardService](t, h.App).GeoOf(hosting); got.NetClass != "hosting" || core.NetClass(h.App, hosting) != "hosting" {
+	if got := core.RunningModule[*dashboard.DashboardService](t, h.Gateway).GeoOf(hosting); got.NetClass != "hosting" || core.NetClass(h.Gateway, hosting) != "hosting" {
 		t.Fatalf("geo of %s: %+v", hosting, got)
 	}
 
@@ -100,16 +100,16 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 		t.Errorf("country after the reload %q, want FR", got)
 	}
 	local := mustAddr("127.0.0.1")
-	if got := core.RunningModule[*dashboard.DashboardService](t, h.App).GeoOf(local); got.Country != "FR" || got.ASN != 64499 || core.NetClass(h.App, local) != "mobile" || core.NetClass(h.App, hosting) != "unknown" {
+	if got := core.RunningModule[*dashboard.DashboardService](t, h.Gateway).GeoOf(local); got.Country != "FR" || got.ASN != 64499 || core.NetClass(h.Gateway, local) != "mobile" || core.NetClass(h.Gateway, hosting) != "unknown" {
 		t.Errorf("the app asks the old database: %+v", got)
 	}
 	if got := apptest.Module[*agentapi.AgentAPIService](h).Blocks.NetClass(local); got != "mobile" {
 		t.Errorf("net class of the agent API %q", got)
 	}
 	// Many people share a mobile address, so it may open more connections.
-	perClient := h.App.Config().WAF.Connections.MaxPerClient
-	ln := h.App.Conns.Listen(&connsFrom{ip: net.IPv4(127, 9, 9, 9), left: perClient + 1}, false)
-	opened := h.App.Conns.Open()
+	perClient := h.Gateway.Config().WAF.Connections.MaxPerClient
+	ln := h.Gateway.Conns.Listen(&connsFrom{ip: net.IPv4(127, 9, 9, 9), left: perClient + 1}, false)
+	opened := h.Gateway.Conns.Open()
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -117,7 +117,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 		}
 		defer c.Close()
 	}
-	if got := h.App.Conns.Open() - opened; got != perClient+1 {
+	if got := h.Gateway.Conns.Open() - opened; got != perClient+1 {
 		t.Errorf("%d connections of a mobile address, want %d", got, perClient+1)
 	}
 	// A request that began before the reload still holds the old instance.
@@ -128,7 +128,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if err := os.Remove(other); err != nil {
 		t.Fatal(err)
 	}
-	if ov := core.RunningModule[*dashboard.DashboardService](t, h.App).Overview(t.Context()); ov.GeoDB == nil || ov.GeoDB.Source == "" {
+	if ov := core.RunningModule[*dashboard.DashboardService](t, h.Gateway).Overview(t.Context()); ov.GeoDB == nil || ov.GeoDB.Source == "" {
 		t.Fatalf("overview: %+v", ov.GeoDB)
 	}
 	if _, err := h.Reload(); err != nil {
@@ -137,7 +137,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if _, bundled := geo.FindDatabaseFile(other); bundled {
 		t.Skip("a bundled geo database is installed on this machine")
 	}
-	if ov := core.RunningModule[*dashboard.DashboardService](t, h.App).Overview(t.Context()); ov.GeoDB != nil {
+	if ov := core.RunningModule[*dashboard.DashboardService](t, h.Gateway).Overview(t.Context()); ov.GeoDB != nil {
 		t.Errorf("overview without a database: %+v", ov.GeoDB)
 	}
 }
@@ -149,29 +149,29 @@ func TestGatewayWithoutGeo(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := core.New(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t), NoListeners: true})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t), NoListeners: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Stop()
-	if err := a.Start(); err != nil {
+	defer gw.Stop()
+	if err := gw.Start(); err != nil {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", nil)
 	r.RemoteAddr = "203.0.113.5:1234"
-	a.Gate.Handler(http.NotFoundHandler()).ServeHTTP(w, r)
+	gw.Gate.Handler(http.NotFoundHandler()).ServeHTTP(w, r)
 	if w.Code != http.StatusForbidden {
 		t.Errorf("attack: %d", w.Code)
 	}
-	a.Events.Flush(t.Context())
-	if got := blockedFrom(t, a.Store); got != "ZZ" {
+	gw.Events.Flush(t.Context())
+	if got := blockedFrom(t, gw.Store); got != "ZZ" {
 		t.Errorf("country %q, want ZZ", got)
 	}
-	if got := core.RunningModule[*dashboard.DashboardService](t, a).GeoOf(mustAddr("203.0.113.5")); got.Country != "ZZ" || got.NetClass != "unknown" || core.NetClass(a, mustAddr("203.0.113.5")) != "unknown" {
+	if got := core.RunningModule[*dashboard.DashboardService](t, gw).GeoOf(mustAddr("203.0.113.5")); got.Country != "ZZ" || got.NetClass != "unknown" || core.NetClass(gw, mustAddr("203.0.113.5")) != "unknown" {
 		t.Errorf("geo of an address: %+v", got)
 	}
-	ov := core.RunningModule[*dashboard.DashboardService](t, a).Overview(t.Context())
+	ov := core.RunningModule[*dashboard.DashboardService](t, gw).Overview(t.Context())
 	var codes []string
 	for _, reason := range ov.Baseline.Reasons {
 		codes = append(codes, reason.Code)

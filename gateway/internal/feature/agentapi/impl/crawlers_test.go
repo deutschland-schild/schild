@@ -26,7 +26,7 @@ const crawlersPath = "/agent/v0/crawlers"
 func crawlerAgent(t *testing.T) *apptestAgent {
 	t.Helper()
 	a := blockAgent(t, "autoblock", "")
-	a.h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	return a
 }
 
@@ -52,7 +52,7 @@ const uaGPTBot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible;
 func storedPolicies(t *testing.T, a *apptestAgent) *crawlers.PersistentCrawlersState {
 	t.Helper()
 	st := crawlers.NewPersistentCrawlersState()
-	raw, err := a.h.App.Store.Get(t.Context(), crawlers.StoreKey)
+	raw, err := a.h.Gateway.Store.Get(t.Context(), crawlers.StoreKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return st
 	}
@@ -122,11 +122,11 @@ func TestAgentCrawlersScope(t *testing.T) {
 	}
 	// History: the event with token and reason, and the call log.
 	a.h.Flush()
-	rows, _, err := a.h.App.Store.ListEvents(t.Context(), store.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
+	rows, _, err := a.h.Gateway.Store.ListEvents(t.Context(), store.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("events: %d %v", len(rows), err)
 	}
-	ev, err := a.h.App.Store.GetEvent(t.Context(), rows[0].ID)
+	ev, err := a.h.Gateway.Store.GetEvent(t.Context(), rows[0].ID)
 	if err != nil || !strings.Contains(string(ev.Body), `"token_label":"Site-Agent"`) || !strings.Contains(string(ev.Body), `"reason":"The operator wants no AI training crawlers."`) ||
 		!strings.Contains(string(ev.Body), `"preset":"block_ai_training"`) {
 		t.Fatalf("event: %s %v", ev.Body, err)

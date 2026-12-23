@@ -46,13 +46,13 @@ func TestOwnCaddyfileAndAccessLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = caddy.Stop() }()
-	a := sessionOfPool(t, site.dataDir())
-	website := a.Sites.View().Websites()[0].ID
+	gw := sessionOfPool(t, site.dataDir())
+	website := gw.Sites.View().Websites()[0].ID
 
 	set := make(chan struct{})
 	early := false
 	err := loadWith(t, cfg, func() {
-		go func() { lockWebsite(t, a, website); close(set) }()
+		go func() { lockWebsite(t, gw, website); close(set) }()
 		select {
 		case <-set:
 			early = true
@@ -69,7 +69,7 @@ func TestOwnCaddyfileAndAccessLock(t *testing.T) {
 	if err := caddy.Load(cfg, true); err == nil || !strings.Contains(err.Error(), "access lock") || !strings.Contains(err.Error(), website) {
 		t.Fatalf("a reload with the access lock on: %v", err)
 	}
-	if err := unlockWebsite(t.Context(), a, website); err != nil {
+	if err := unlockWebsite(t.Context(), gw, website); err != nil {
 		t.Fatal(err)
 	}
 	if err := caddy.Load(cfg, true); err != nil {
@@ -100,13 +100,13 @@ func TestProxyModeReloadsWithAccessLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = caddy.Stop() }()
-	a := sessionOfPool(t, dir)
-	lockWebsite(t, a, a.Sites.View().Websites()[0].ID)
+	gw := sessionOfPool(t, dir)
+	lockWebsite(t, gw, gw.Sites.View().Websites()[0].ID)
 	yaml += "waiting_page: {enabled: false}\n"
 	if err := load(); err != nil {
 		t.Fatalf("a reload in proxy mode with an access lock: %v", err)
 	}
-	if a.Config().WaitingPage.On() {
+	if gw.Config().WaitingPage.On() {
 		t.Fatal("the reload did not take the change over")
 	}
 	waitTCP(t, addr, 10*time.Second)

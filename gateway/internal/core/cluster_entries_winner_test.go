@@ -32,7 +32,7 @@ func TestNoteOfARecordThatLostIsNotApplied(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	const key = "future_winner_v1"
-	if err := b.h.App.Store.Put(ctx, key, []byte(`{"mode":"won"}`)); err != nil {
+	if err := b.h.Gateway.Store.Put(ctx, key, []byte(`{"mode":"won"}`)); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 holds the value web-2 set", func() bool { return sameJSON(kvOf(a, key), `{"mode":"won"}`) })
@@ -70,7 +70,7 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 	ctx := context.Background()
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	const keys, fields = 6, 60
 	value := func(name string) []byte {
@@ -89,7 +89,7 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				if err := g.h.App.Store.Put(ctx, key, value(g.name)); err != nil {
+				if err := g.h.Gateway.Store.Put(ctx, key, value(g.name)); err != nil {
 					t.Error(err)
 				}
 			}()
@@ -147,7 +147,7 @@ func TestChangeWhileAValueOfTheGroupIsWrittenLeaves(t *testing.T) {
 	ctx := context.Background()
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	const key = "future_meanwhile_v1"
 	var once sync.Once
@@ -155,12 +155,12 @@ func TestChangeWhileAValueOfTheGroupIsWrittenLeaves(t *testing.T) {
 	// reads the value back.
 	stateOf(a.h).OnSharedKey(key, func(ctx context.Context, v []byte) {
 		once.Do(func() {
-			if err := a.h.App.Store.Put(ctx, key, []byte(`{"mode":"meanwhile"}`)); err != nil {
+			if err := a.h.Gateway.Store.Put(ctx, key, []byte(`{"mode":"meanwhile"}`)); err != nil {
 				t.Error(err)
 			}
 		})
 	})
-	if err := b.h.App.Store.Put(ctx, key, []byte(`{"mode":"group"}`)); err != nil {
+	if err := b.h.Gateway.Store.Put(ctx, key, []byte(`{"mode":"group"}`)); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range []*groupNode{b, a} {
@@ -184,7 +184,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	a, b := pair(t)
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	hand := func(entry, value string) {
 		t.Helper()
@@ -193,7 +193,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	st := *humanCheck(t, a.h.App).Current()
+	st := *humanCheck(t, a.h.Gateway).Current()
 	js := func(v any) string {
 		raw, err := json.Marshal(v)
 		if err != nil {
@@ -202,7 +202,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 		return string(raw)
 	}
 	hand(`["prefix"]`, js(st.Prefix))
-	b.h.WaitFor("web-2 took the first of the keys", func() bool { return humanCheck(t, b.h.App).Current().Prefix == st.Prefix })
+	b.h.WaitFor("web-2 took the first of the keys", func() bool { return humanCheck(t, b.h.Gateway).Current().Prefix == st.Prefix })
 	// Several looks of the loop later the rest of web-2 is still its own.
 	time.Sleep(1500 * time.Millisecond)
 	for _, entry := range []string{`["challenge_key"]`, `["clearance_key"]`, `["keys_rotated_at"]`} {
@@ -214,7 +214,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	hand(`["clearance_key"]`, js(st.ClearanceKey))
 	hand(`["keys_rotated_at"]`, js(st.KeysRotatedAt))
 	b.h.WaitFor("web-2 runs the keys of web-1", func() bool {
-		x := humanCheck(t, b.h.App).Current()
+		x := humanCheck(t, b.h.Gateway).Current()
 		return string(x.ChallengeKey) == string(st.ChallengeKey) && string(x.ClearanceKey) == string(st.ClearanceKey)
 	})
 	// The map of the policies is empty on a new node and an entry of its
@@ -280,13 +280,13 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 	}
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	// Every node ends with the same keys.
 	nodes[0].h.WaitFor("the three nodes run the same keys", func() bool {
-		x := humanCheck(t, nodes[0].h.App).Current()
+		x := humanCheck(t, nodes[0].h.Gateway).Current()
 		for _, g := range nodes[1:] {
-			y := humanCheck(t, g.h.App).Current()
+			y := humanCheck(t, g.h.Gateway).Current()
 			if x == nil || y == nil || string(x.ClearanceKey) != string(y.ClearanceKey) || string(x.ChallengeKey) != string(y.ChallengeKey) || x.Prefix != y.Prefix {
 				return false
 			}

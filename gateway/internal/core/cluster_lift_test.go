@@ -45,7 +45,7 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 	}
 	for _, g := range nodes {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	const n = 120
 	rng := rand.New(rand.NewSource(27))
@@ -113,12 +113,12 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 	for _, g := range nodes {
 		g := g
 		g.h.WaitFor(g.name+" ended every block and holds no live block record", func() bool {
-			return len(g.h.App.Engine().RunningBlocks()) == 0 && len(liveBlocks(t, g)) == 0
+			return len(g.h.Gateway.Engine().RunningBlocks()) == 0 && len(liveBlocks(t, g)) == 0
 		})
 	}
 	time.Sleep(2 * time.Second)
 	for _, g := range nodes {
-		if run := g.h.App.Engine().RunningBlocks(); len(run) != 0 {
+		if run := g.h.Gateway.Engine().RunningBlocks(); len(run) != 0 {
 			t.Errorf("%s still lists %d of %d lifted blocks, first %s (incident %s)", g.name, len(run), n, run[0].Key.Addr(), run[0].Incident)
 		}
 		if live := liveBlocks(t, g); len(live) != 0 {
@@ -141,7 +141,7 @@ func TestBlockRunsWhateverTheStatusOfItsIncident(t *testing.T) {
 	a.block(ip, incident, 15*time.Minute)
 	b.h.WaitFor("web-2 holds the block", func() bool { return b.blocked(ip) == incident })
 	b.h.WaitFor("web-2 holds the incident of the block, as unblocked", func() bool {
-		return b.h.App.Store.MarkUnblocked(context.Background(), incident, time.Now(), "") == nil
+		return b.h.Gateway.Store.MarkUnblocked(context.Background(), incident, time.Now(), "") == nil
 	})
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestReleaseBeforeTheRecordCameKeepsTheBlockFromRunning(t *testing.T) {
 	inService(t, a, b)
 	const ip, incident = "203.0.113.231", "K7QM-SXXN"
 	// web-1 decides the block and has not written its record yet.
-	a.h.App.SetGroupBlocksMax(0)
+	a.h.Gateway.SetGroupBlocksMax(0)
 	a.block(ip, incident, 15*time.Minute)
 	time.Sleep(600 * time.Millisecond)
 	if ids := liveBlocks(t, b); len(ids) != 0 || b.blocked(ip) != "" {

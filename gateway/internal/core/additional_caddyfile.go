@@ -40,31 +40,31 @@ func caddyfileModule(build map[string]modules.SchildServiceFactory) (modules.Has
 }
 
 // runningCaddyfile lets the module with the added websites see and replace its part
-// of the Caddyfile that runs, and nothing else of the App.
-type runningCaddyfile struct{ a *App }
+// of the Caddyfile that runs, and nothing else of the Gateway.
+type runningCaddyfile struct{ gw *Gateway }
 
 func (r runningCaddyfile) Additional() (text string, ok bool) {
-	running := r.a.ingress.now()
+	running := r.gw.ingress.now()
 	return running.additional, running.json != nil
 }
 
 func (r runningCaddyfile) LoadAdditional(additional string) (loaded bool, err error) {
-	a := r.a
-	cfg := a.Config()
+	gw := r.gw
+	cfg := gw.Config()
 	// A reload holds the access lock until it is done, so the load starts from what
 	// runs. The module schild holds it for its own check: it is
 	// given back before Caddy loads, and a config that came in between makes
 	// this load fail (Caddyfile.Replaces).
-	unlock := a.holdLocks()
+	unlock := gw.holdLocks()
 	defer unlock()
-	running := a.ingress.now()
-	if running.json == nil || a.Draining() {
+	running := gw.ingress.now()
+	if running.json == nil || gw.Draining() {
 		return false, errors.New("this gateway is starting or stopping")
 	}
 	if additional == running.additional {
 		return false, nil
 	}
-	n, err := readCaddyfile(cfg, a.dataDir, a.Sites.View(), running.text, additional)
+	n, err := readCaddyfile(cfg, gw.dataDir, gw.Sites.View(), running.text, additional)
 	if err != nil {
 		return false, err
 	}
@@ -73,7 +73,7 @@ func (r runningCaddyfile) LoadAdditional(additional string) (loaded bool, err er
 		return false, err
 	}
 	unlock()
-	if err := a.loadThroughCaddy(n, running.sha); err != nil {
+	if err := gw.loadThroughCaddy(n, running.sha); err != nil {
 		return false, fmt.Errorf("load the routes: %w", err)
 	}
 	return true, nil

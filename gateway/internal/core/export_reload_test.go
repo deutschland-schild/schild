@@ -82,8 +82,8 @@ func exportTo(l *logTarget) string {
 	return fmt.Sprintf("export: {streams: {requests: true}, flush_interval_ms: 60000, otlp: {enabled: true, endpoint: %q}}\n", l.URL+"/v1/logs")
 }
 
-func emit(a *core.App) string {
-	return a.Events.Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, eventlog.Index{})
+func emit(gw *core.Gateway) string {
+	return gw.Events.Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, eventlog.Index{})
 }
 
 // TestReloadSwapsTheExport (RFC-0153): a reload sends events and requests to the
@@ -113,8 +113,8 @@ func TestReloadSwapsTheExport(t *testing.T) {
 		}
 	}
 
-	before := emit(h.App)
-	h.App.Events.Flush(t.Context())
+	before := emit(h.Gateway)
+	h.Gateway.Events.Flush(t.Context())
 	visit("/before")
 
 	// Events and requests all the time while the target changes.
@@ -129,8 +129,8 @@ func TestReloadSwapsTheExport(t *testing.T) {
 			default:
 			}
 			p := fmt.Sprintf("/during/%d", i)
-			during = append(during, emit(h.App), p)
-			h.App.Events.Flush(t.Context())
+			during = append(during, emit(h.Gateway), p)
+			h.Gateway.Events.Flush(t.Context())
 			h.Visit("GET", p, "198.51.100.7", "", "")
 		}
 	}()
@@ -138,8 +138,8 @@ func TestReloadSwapsTheExport(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	close(stop)
 	<-done
-	after := emit(h.App)
-	h.App.Events.Flush(t.Context())
+	after := emit(h.Gateway)
+	h.Gateway.Events.Flush(t.Context())
 	visit("/after")
 
 	for _, id := range []string{before, "/before"} {
@@ -164,11 +164,11 @@ func TestReloadSwapsTheExport(t *testing.T) {
 			t.Errorf("%s arrived %d times", id, n)
 		}
 	}
-	off := emit(h.App)
-	h.App.Events.Flush(t.Context())
+	off := emit(h.Gateway)
+	h.Gateway.Events.Flush(t.Context())
 	reload("export: {otlp: {enabled: false}}\n", exportTo(second))
 	// Written when the gateway already stops.
-	last := emit(h.App)
+	last := emit(h.Gateway)
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestReloadRefusesABrokenExport(t *testing.T) {
 	if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), "bearer_token_file") {
 		t.Fatalf("reload: %v, want an error that names bearer_token_file", err)
 	}
-	id := emit(h.App)
+	id := emit(h.Gateway)
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}

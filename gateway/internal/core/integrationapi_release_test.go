@@ -34,15 +34,15 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	block := func(n int, incident, ip, by, reason string, sources ...string) {
 		t.Helper()
 		event := fmt.Sprintf("11111111-2222-4333-8444-%012d", n)
-		if err := h.App.Store.InsertEvents(ctx, []*store.EventRow{{ID: event, Time: now, Type: "request.blocked", IP: ip, Host: "a.example", Path: "/",
+		if err := h.Gateway.Store.InsertEvents(ctx, []*store.EventRow{{ID: event, Time: now, Type: "request.blocked", IP: ip, Host: "a.example", Path: "/",
 			Status: 403, Outcome: "blocked", Incident: incident, Body: []byte("{}"), Site: "a.example"}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := h.App.Store.InsertIncident(ctx, &store.Incident{Incident: incident, EventID: event, Time: now, IP: ip, Status: "blocked", Reason: reason,
+		if err := h.Gateway.Store.InsertIncident(ctx, &store.Incident{Incident: incident, EventID: event, Time: now, IP: ip, Status: "blocked", Reason: reason,
 			Sources: sources, Site: "a.example"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, created := h.App.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting",
+		if _, created := h.Gateway.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting",
 			Duration: 15 * time.Minute, EventID: event, Time: time.Now()}, incident); !created {
 			t.Fatalf("block of %s not set", ip)
 		}
@@ -58,7 +58,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	}
 	lifts := func() string {
 		t.Helper()
-		items, _, err := h.App.Audit.List(ctx, auditlog.Filter{Way: "integration"}, "", 50)
+		items, _, err := h.Gateway.Audit.List(ctx, auditlog.Filter{Way: "integration"}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +79,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 		if release(manual) {
 			t.Errorf("%s: a block set by hand or by an agent was released", manual)
 		}
-		if !h.App.Engine().IncidentRunning(manual) {
+		if !h.Gateway.Engine().IncidentRunning(manual) {
 			t.Errorf("%s: the block does not run any more", manual)
 		}
 	}
@@ -90,14 +90,14 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	if !release("K7QM-2D43") {
 		t.Error("the automatic block was not released")
 	}
-	if h.App.Engine().IncidentRunning("K7QM-2D43") {
+	if h.Gateway.Engine().IncidentRunning("K7QM-2D43") {
 		t.Error("the automatic block still runs")
 	}
 	if l := lifts(); !strings.Contains(l, "K7QM-2D43") || !strings.Contains(l, "customer asked") || strings.Contains(l, "K7QM-2D41") || strings.Contains(l, "K7QM-2D42") {
 		t.Errorf("audit entry of the release: %s", l)
 	}
 	h.WaitFor("the incident of the released block reads unblocked", func() bool {
-		in, err := h.App.Store.GetIncident(ctx, "K7QM-2D43")
+		in, err := h.Gateway.Store.GetIncident(ctx, "K7QM-2D43")
 		return err == nil && in.Status == "unblocked" && in.AllowlistEntry == ""
 	})
 	// A second release finds no running block and changes nothing.

@@ -89,8 +89,8 @@ func sameListeners(running, next []byte) error {
 
 // checkLocked refuses a config that takes a website with an access lock or a
 // maintenance mode out of how it is served. Called with the access lock held.
-func (a *App) checkLocked(running ingressInForce, next *sites.View, nextJSON []byte) error {
-	gone, err := a.lockedAndGone(running, a.Sites.View(), next, nextJSON)
+func (gw *Gateway) checkLocked(running ingressInForce, next *sites.View, nextJSON []byte) error {
+	gone, err := gw.lockedAndGone(running, gw.Sites.View(), next, nextJSON)
 	if err != nil {
 		return err
 	}
@@ -109,9 +109,9 @@ func (a *App) checkLocked(running ingressInForce, next *sites.View, nextJSON []b
 // is (caddymodule.RoutesServing). Comparing the Caddyfile block by block missed
 // a way out in every review: the order Caddy gives the blocks, a path, a
 // port, a branch without schild, the errors of a block.
-func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJSON []byte) ([]string, error) {
+func (gw *Gateway) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJSON []byte) ([]string, error) {
 	var out []string
-	for _, id := range a.lockedWebsites() {
+	for _, id := range gw.lockedWebsites() {
 		old, ok := cur.Website(id)
 		if !ok {
 			continue // was not in force before either
@@ -145,9 +145,9 @@ func (a *App) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJ
 
 // lockedWebsites lists the ids with an access lock or a maintenance mode,
 // sorted.
-func (a *App) lockedWebsites() []string {
+func (gw *Gateway) lockedWebsites() []string {
 	var ids []string
-	for _, m := range modules.All[modules.LocksWebsites](a.core()) {
+	for _, m := range modules.All[modules.LocksWebsites](gw.core()) {
 		ids = append(ids, m.LockedWebsites()...)
 	}
 	slices.Sort(ids)
@@ -156,9 +156,9 @@ func (a *App) lockedWebsites() []string {
 
 // holdLocks keeps the locks of the websites as they are until release is
 // called.
-func (a *App) holdLocks() (release func()) {
+func (gw *Gateway) holdLocks() (release func()) {
 	var held []func()
-	for _, m := range modules.All[modules.LocksWebsites](a.core()) {
+	for _, m := range modules.All[modules.LocksWebsites](gw.core()) {
 		held = append(held, m.HoldLocks())
 	}
 	return func() {
@@ -171,9 +171,9 @@ func (a *App) holdLocks() (release func()) {
 // settingsLeft names the websites of cur that next no longer has and that
 // have settings that follow the name of the website, such as a browser check or
 // a crawler rule: nothing refuses the change.
-func (a *App) settingsLeft(cur, next *sites.View) []string {
+func (gw *Gateway) settingsLeft(cur, next *sites.View) []string {
 	var out []string
-	with := modules.All[modules.HasWebsiteSettings](a.core())
+	with := modules.All[modules.HasWebsiteSettings](gw.core())
 	for _, w := range cur.Websites() {
 		if _, ok := next.Website(w.ID); ok {
 			continue

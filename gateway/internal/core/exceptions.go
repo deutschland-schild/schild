@@ -266,9 +266,9 @@ func readExceptionGrants(raw []byte) (grants []contractapi.ExceptionGrant, dropp
 // loadRuleExceptions reads the stored exceptions at start and returns their
 // text. A gateway that starts with this build for the first time takes over
 // the exceptions of rule_exceptions_v2.
-func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
+func (gw *Gateway) loadRuleExceptions(ctx context.Context) (string, error) {
 	get := func(key string) ([]byte, error) {
-		raw, err := a.Store.Get(ctx, key)
+		raw, err := gw.Store.Get(ctx, key)
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, nil
 		}
@@ -283,7 +283,7 @@ func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
 		if err := json.Unmarshal(rawNums, &nums); err != nil {
 			// The numbers are given anew. The exceptions of v2 are in the
 			// grants already when this row was ever written.
-			a.log.Warn("rule exceptions: the numbers of the generated rules were not read, they are given anew", "err", err)
+			gw.log.Warn("rule exceptions: the numbers of the generated rules were not read, they are given anew", "err", err)
 			nums = exceptionNumbers{TookV2: true}
 		}
 	}
@@ -296,7 +296,7 @@ func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("rule exceptions: %w", err)
 	}
 	if dropped > 0 {
-		a.log.Warn("rule exceptions: stored entries that are no grant of a rule exception are not in force", "entries", dropped)
+		gw.log.Warn("rule exceptions: stored entries that are no grant of a rule exception are not in force", "entries", dropped)
 	}
 	before, took, hadV2 := len(grants), false, false
 	if !nums.TookV2 {
@@ -310,7 +310,7 @@ func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
 		}
 		took, hadV2 = true, len(bytes.TrimSpace(rawV2)) > 0
 		if len(rawV2) > 0 {
-			a.log.Info("rule exceptions: took over the exceptions of the earlier format; they are addressed by their key now", "rules", len(grants)-before, "skipped", skipped)
+			gw.log.Info("rule exceptions: took over the exceptions of the earlier format; they are addressed by their key now", "rules", len(grants)-before, "skipped", skipped)
 		}
 	}
 	view, next, err := nums.numbered(grants)
@@ -321,7 +321,7 @@ func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
 	if took && (hadV2 || len(grants) > before) {
 		raw, err := json.Marshal(grants)
 		if err == nil {
-			err = a.Store.Put(ctx, ruleExceptionsKey, raw)
+			err = gw.Store.Put(ctx, ruleExceptionsKey, raw)
 		}
 		if err != nil {
 			return "", fmt.Errorf("rule exceptions: %w", err)
@@ -330,15 +330,15 @@ func (a *App) loadRuleExceptions(ctx context.Context) (string, error) {
 	// The grants are stored first: a start that ends between the two writes
 	// takes the exceptions of v2 over again, into grants that hold them.
 	if !next.same(nums) || took {
-		if err := a.putExceptionNumbers(ctx, next); err != nil {
+		if err := gw.putExceptionNumbers(ctx, next); err != nil {
 			return "", fmt.Errorf("rule exceptions: %w", err)
 		}
 	}
-	a.grants, a.exceptions, a.exceptionNums = grants, view, next
+	gw.grants, gw.exceptions, gw.exceptionNums = grants, view, next
 	return renderRuleExceptions(view)
 }
 
-func (a *App) putExceptionNumbers(ctx context.Context, n exceptionNumbers) error {
+func (gw *Gateway) putExceptionNumbers(ctx context.Context, n exceptionNumbers) error {
 	if n.Numbers == nil {
 		n.Numbers = map[string]int{}
 	}
@@ -346,26 +346,26 @@ func (a *App) putExceptionNumbers(ctx context.Context, n exceptionNumbers) error
 	if err != nil {
 		return err
 	}
-	return a.Store.Put(ctx, exceptionNumbersKey, raw)
+	return gw.Store.Put(ctx, exceptionNumbersKey, raw)
 }
 
 // keepExceptionNumbers stores the numbers in force again after a change of
 // the grants was refused: the numbers go to the store before the grants, and
 // an exception that stands keeps its number over a restart (ADR-0006). It runs
 // under exceptionsMu.
-func (a *App) keepExceptionNumbers(ctx context.Context, wrote bool) {
+func (gw *Gateway) keepExceptionNumbers(ctx context.Context, wrote bool) {
 	if !wrote {
 		return
 	}
-	if err := a.putExceptionNumbers(ctx, a.exceptionNums); err != nil {
-		a.log.Error("rule exceptions: the numbers of a refused change stay stored; an exception may have another number after a restart", "err", err)
+	if err := gw.putExceptionNumbers(ctx, gw.exceptionNums); err != nil {
+		gw.log.Error("rule exceptions: the numbers of a refused change stay stored; an exception may have another number after a restart", "err", err)
 	}
 }
 
-func (a *App) listRuleExceptions(context.Context) []contractapi.RuleException {
-	a.exceptionsMu.Lock()
-	defer a.exceptionsMu.Unlock()
-	return append([]contractapi.RuleException{}, a.exceptions...)
+func (gw *Gateway) listRuleExceptions(context.Context) []contractapi.RuleException {
+	gw.exceptionsMu.Lock()
+	defer gw.exceptionsMu.Unlock()
+	return append([]contractapi.RuleException{}, gw.exceptions...)
 }
 
 // exceptionOf returns the exception of a key among xs.
@@ -379,8 +379,8 @@ func exceptionOf(xs []contractapi.RuleException, key string) (contractapi.RuleEx
 
 // applyRuleExceptions swaps the WAF, then stores. It runs under exceptionsMu. A
 // build that fails leaves the running rules, a store that fails takes the swap back.
-func (a *App) applyRuleExceptions(ctx context.Context, next []contractapi.ExceptionGrant, entries func(o auditlog.Origin) []auditlog.Entry) error {
-	view, nums, err := a.exceptionNums.numbered(next)
+func (gw *Gateway) applyRuleExceptions(ctx context.Context, next []contractapi.ExceptionGrant, entries func(o auditlog.Origin) []auditlog.Entry) error {
+	view, nums, err := gw.exceptionNums.numbered(next)
 	var text string
 	if err == nil {
 		text, err = renderRuleExceptions(view)
@@ -388,8 +388,8 @@ func (a *App) applyRuleExceptions(ctx context.Context, next []contractapi.Except
 	if err != nil {
 		return &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionRefused, Status: http.StatusConflict, Detail: err.Error()}
 	}
-	if err := a.buildExceptions(text); err != nil {
-		a.log.Error("rule exception refused, the running rules stay", "err", err)
+	if err := gw.buildExceptions(text); err != nil {
+		gw.log.Error("rule exception refused, the running rules stay", "err", err)
 		return &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionRefused, Status: http.StatusConflict, Detail: "The rules did not build, the running rules stay. An id in rules.d may overlap 1900000 to 1999999."}
 	}
 	if next == nil {
@@ -397,24 +397,24 @@ func (a *App) applyRuleExceptions(ctx context.Context, next []contractapi.Except
 	}
 	raw, err := json.Marshal(next)
 	wrote := false
-	if err == nil && !nums.same(a.exceptionNums) {
+	if err == nil && !nums.same(gw.exceptionNums) {
 		wrote = true
 		// The numbers first: a number the grants do not use is given up at
 		// the next change, a grant without a number would get another one
 		// at the next start.
-		err = a.putExceptionNumbers(ctx, nums)
+		err = gw.putExceptionNumbers(ctx, nums)
 	}
 	if err == nil {
-		err = a.putAudited(ctx, ruleExceptionsKey, raw, entries)
+		err = gw.putAudited(ctx, ruleExceptionsKey, raw, entries)
 	}
 	if err != nil {
-		a.keepExceptionNumbers(ctx, wrote)
-		if old, rerr := renderRuleExceptions(a.exceptions); rerr == nil {
-			_ = a.buildExceptions(old)
+		gw.keepExceptionNumbers(ctx, wrote)
+		if old, rerr := renderRuleExceptions(gw.exceptions); rerr == nil {
+			_ = gw.buildExceptions(old)
 		}
 		return err
 	}
-	a.grants, a.exceptions, a.exceptionNums = next, view, nums
+	gw.grants, gw.exceptions, gw.exceptionNums = next, view, nums
 	return nil
 }
 
@@ -453,8 +453,8 @@ func exceptionActor(tokenID string) string {
 	return contractapi.SetByAgent
 }
 
-func (a *App) createRuleException(ctx context.Context, req contractapi.ExceptionRequest, tokenID, label string) (contractapi.RuleException, error) {
-	return a.createRuleExceptionBy(ctx, req, exceptionActor(tokenID), tokenID, label)
+func (gw *Gateway) createRuleException(ctx context.Context, req contractapi.ExceptionRequest, tokenID, label string) (contractapi.RuleException, error) {
+	return gw.createRuleExceptionBy(ctx, req, exceptionActor(tokenID), tokenID, label)
 }
 
 // createRuleExceptionBy sets an exception for an actor: agent with its
@@ -466,8 +466,8 @@ func (a *App) createRuleException(ctx context.Context, req contractapi.Exception
 // with the reason and author of this request; a request that names nothing
 // new is answered with the exception as it stands and sets nothing. So the
 // same request sent twice, to one gateway or to two, ends as one exception.
-func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.ExceptionRequest, actor, tokenID, label string) (contractapi.RuleException, error) {
-	w, ok := a.Sites.View().Website(req.Website)
+func (gw *Gateway) createRuleExceptionBy(ctx context.Context, req contractapi.ExceptionRequest, actor, tokenID, label string) (contractapi.RuleException, error) {
+	w, ok := gw.Sites.View().Website(req.Website)
 	if !ok {
 		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: "not_found", Status: http.StatusNotFound, Detail: "No website with this id, see schild_websites."}
 	}
@@ -475,16 +475,16 @@ func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.Excepti
 		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeWebsiteNoHosts, Status: http.StatusConflict, Detail: "This website has no hosts, an exception would hold for every website of the gateway."}
 	}
 	for _, id := range req.Rules {
-		if a.rules() == nil || !a.rules().HasRule(req.Repository, id) {
+		if gw.rules() == nil || !gw.rules().HasRule(req.Repository, id) {
 			return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeUnknownRule, Status: http.StatusBadRequest,
 				Detail: fmt.Sprintf("Rule %s of repository %s does not run on this gateway, see listAgentRules.", id, req.Repository)}
 		}
 	}
 	key := contractapi.ExceptionKey(w.ID, req.Path, req.Target, req.Repository)
-	a.exceptionsMu.Lock()
-	defer a.exceptionsMu.Unlock()
+	gw.exceptionsMu.Lock()
+	defer gw.exceptionsMu.Unlock()
 	now := time.Now().UTC()
-	held, stands := exceptionOf(a.exceptions, key)
+	held, stands := exceptionOf(gw.exceptions, key)
 	var add []string
 	for _, r := range slices.Sorted(slices.Values(req.Rules)) {
 		if !slices.Contains(held.Rules, r) && !slices.Contains(add, r) {
@@ -492,12 +492,12 @@ func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.Excepti
 		}
 	}
 	if len(add) == 0 {
-		return a.exceptionFor(actor, held), nil
+		return gw.exceptionFor(actor, held), nil
 	}
 	if actor == contractapi.SetByIntegration {
 		// The exceptions of the website this API set a rule of.
 		own := map[string]bool{}
-		for _, g := range a.grants {
+		for _, g := range gw.grants {
 			if g.Website == w.ID && g.SetBy == actor {
 				own[g.Key] = true
 			}
@@ -507,36 +507,36 @@ func (a *App) createRuleExceptionBy(ctx context.Context, req contractapi.Excepti
 				Detail: fmt.Sprintf("This website holds %d exceptions set through this API. Remove one first.", integration.MaxExceptionsPerWebsite)}
 		}
 	}
-	if !stands && len(a.exceptions) >= contractapi.MaxExceptions {
+	if !stands && len(gw.exceptions) >= contractapi.MaxExceptions {
 		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionCap, Status: http.StatusConflict, Detail: fmt.Sprintf("This gateway keeps at most %d exceptions.", contractapi.MaxExceptions)}
 	}
-	if len(a.grants)+len(add) > contractapi.MaxExceptionGrants {
+	if len(gw.grants)+len(add) > contractapi.MaxExceptionGrants {
 		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeExceptionCap, Status: http.StatusConflict,
-			Detail: fmt.Sprintf("The exceptions of this gateway hold %d rules, and all of them together hold at most %d.", len(a.grants), contractapi.MaxExceptionGrants)}
+			Detail: fmt.Sprintf("The exceptions of this gateway hold %d rules, and all of them together hold at most %d.", len(gw.grants), contractapi.MaxExceptionGrants)}
 	}
-	next := slices.Clone(a.grants)
+	next := slices.Clone(gw.grants)
 	for _, r := range add {
 		next = append(next, contractapi.ExceptionGrant{Key: key, Rule: r, Website: w.ID, Hosts: w.Hosts, Path: req.Path, Target: req.Target, Repository: req.Repository,
 			Reason: req.Reason, SetBy: actor, TokenID: tokenID, TokenLabel: label, Created: now.Format(time.RFC3339)})
 	}
 	after, _ := exceptionOf(contractapi.ExceptionsOf(next), key)
-	if err := a.applyRuleExceptions(ctx, next, exceptionEntry("rule_exception.set", key, w.ID, req.Reason, held, after, stands, true)); err != nil {
+	if err := gw.applyRuleExceptions(ctx, next, exceptionEntry("rule_exception.set", key, w.ID, req.Reason, held, after, stands, true)); err != nil {
 		return contractapi.RuleException{}, err
 	}
-	x, _ := exceptionOf(a.exceptions, key)
+	x, _ := exceptionOf(gw.exceptions, key)
 	set := x
 	set.Rules = add
-	a.emitRuleException(events.RuleExceptionSet, now, set, req.Reason, actor, tokenID, label, "rule exception set")
-	return a.exceptionFor(actor, x), nil
+	gw.emitRuleException(events.RuleExceptionSet, now, set, req.Reason, actor, tokenID, label, "rule exception set")
+	return gw.exceptionFor(actor, x), nil
 }
 
 // exceptionFor is an exception as an actor reads it. A portal reads the
 // reason, author and time of what was set through its API when the
 // exception holds such a rule (portalException); everyone else reads those
 // of the oldest rule.
-func (a *App) exceptionFor(actor string, x contractapi.RuleException) contractapi.RuleException {
+func (gw *Gateway) exceptionFor(actor string, x contractapi.RuleException) contractapi.RuleException {
 	if actor == contractapi.SetByIntegration {
-		return a.portalException(x)
+		return gw.portalException(x)
 	}
 	return x
 }
@@ -545,9 +545,9 @@ func (a *App) exceptionFor(actor string, x contractapi.RuleException) contractap
 // a rule of it was set through that API, the reason, author, token and time
 // are those of the oldest such rule: the exception reads as set by a portal
 // and removePortalException takes those rules out. Runs under exceptionsMu.
-func (a *App) portalException(x contractapi.RuleException) contractapi.RuleException {
+func (gw *Gateway) portalException(x contractapi.RuleException) contractapi.RuleException {
 	var own []contractapi.ExceptionGrant
-	for _, g := range a.grants {
+	for _, g := range gw.grants {
 		if g.Key == x.Key && g.SetBy == contractapi.SetByIntegration {
 			own = append(own, g)
 		}
@@ -566,10 +566,10 @@ func (a *App) portalException(x contractapi.RuleException) contractapi.RuleExcep
 // those out: the exception stands with the others, under its key. Taking
 // out every rule removes it. False for an unknown key or a rule the
 // exception does not hold.
-func (a *App) removeRuleException(ctx context.Context, key string, rules []string, reason, tokenID, label string) (bool, error) {
-	a.exceptionsMu.Lock()
-	defer a.exceptionsMu.Unlock()
-	x, ok := exceptionOf(a.exceptions, key)
+func (gw *Gateway) removeRuleException(ctx context.Context, key string, rules []string, reason, tokenID, label string) (bool, error) {
+	gw.exceptionsMu.Lock()
+	defer gw.exceptionsMu.Unlock()
+	x, ok := exceptionOf(gw.exceptions, key)
 	if !ok {
 		return false, nil
 	}
@@ -578,7 +578,7 @@ func (a *App) removeRuleException(ctx context.Context, key string, rules []strin
 			return false, nil
 		}
 	}
-	return a.removeGrantsLocked(ctx, x, func(g contractapi.ExceptionGrant) bool { return len(rules) == 0 || slices.Contains(rules, g.Rule) },
+	return gw.removeGrantsLocked(ctx, x, func(g contractapi.ExceptionGrant) bool { return len(rules) == 0 || slices.Contains(rules, g.Rule) },
 		reason, exceptionActor(tokenID), tokenID, label)
 }
 
@@ -588,27 +588,27 @@ func (a *App) removeRuleException(ctx context.Context, key string, rules []strin
 // them. found is false for an unknown key and for an exception of another
 // website: a portal cannot tell the two apart. own is false for an
 // exception that holds no rule set through the API.
-func (a *App) removePortalException(ctx context.Context, website, key, reason, keyID, label string) (found, own bool, err error) {
-	a.exceptionsMu.Lock()
-	defer a.exceptionsMu.Unlock()
-	x, ok := exceptionOf(a.exceptions, key)
+func (gw *Gateway) removePortalException(ctx context.Context, website, key, reason, keyID, label string) (found, own bool, err error) {
+	gw.exceptionsMu.Lock()
+	defer gw.exceptionsMu.Unlock()
+	x, ok := exceptionOf(gw.exceptions, key)
 	if !ok || x.Website != website {
 		return false, false, nil
 	}
-	ok, err = a.removeGrantsLocked(ctx, x, func(g contractapi.ExceptionGrant) bool { return g.SetBy == contractapi.SetByIntegration },
+	ok, err = gw.removeGrantsLocked(ctx, x, func(g contractapi.ExceptionGrant) bool { return g.SetBy == contractapi.SetByIntegration },
 		reason, contractapi.SetByIntegration, keyID, label)
 	return true, ok, err
 }
 
 // portalExceptions are the exceptions of one website, as a portal reads
 // them (portalException).
-func (a *App) portalExceptions(_ context.Context, website string) []contractapi.RuleException {
-	a.exceptionsMu.Lock()
-	defer a.exceptionsMu.Unlock()
+func (gw *Gateway) portalExceptions(_ context.Context, website string) []contractapi.RuleException {
+	gw.exceptionsMu.Lock()
+	defer gw.exceptionsMu.Unlock()
 	var out []contractapi.RuleException
-	for _, x := range a.exceptions {
+	for _, x := range gw.exceptions {
 		if x.Website == website {
-			out = append(out, a.portalException(x))
+			out = append(out, gw.portalException(x))
 		}
 	}
 	return out
@@ -616,11 +616,11 @@ func (a *App) portalExceptions(_ context.Context, website string) []contractapi.
 
 // removeGrantsLocked takes the grants of an exception that pick names out.
 // False when it names none.
-func (a *App) removeGrantsLocked(ctx context.Context, x contractapi.RuleException, pick func(g contractapi.ExceptionGrant) bool, reason, actor, tokenID, label string) (bool, error) {
+func (gw *Gateway) removeGrantsLocked(ctx context.Context, x contractapi.RuleException, pick func(g contractapi.ExceptionGrant) bool, reason, actor, tokenID, label string) (bool, error) {
 	var next []contractapi.ExceptionGrant
 	gone := x
 	gone.Rules = nil
-	for _, g := range a.grants {
+	for _, g := range gw.grants {
 		if g.Key == x.Key && pick(g) {
 			gone.Rules = append(gone.Rules, g.Rule)
 			continue
@@ -632,7 +632,7 @@ func (a *App) removeGrantsLocked(ctx context.Context, x contractapi.RuleExceptio
 	}
 	slices.Sort(gone.Rules)
 	after, stands := exceptionOf(contractapi.ExceptionsOf(next), x.Key)
-	if err := a.applyRuleExceptions(ctx, next, exceptionEntry("rule_exception.remove", x.Key, x.Website, reason, x, after, true, stands)); err != nil {
+	if err := gw.applyRuleExceptions(ctx, next, exceptionEntry("rule_exception.remove", x.Key, x.Website, reason, x, after, true, stands)); err != nil {
 		return false, err
 	}
 	// An exception holds more rules than one request and one event name:
@@ -640,12 +640,12 @@ func (a *App) removeGrantsLocked(ctx context.Context, x contractapi.RuleExceptio
 	now := time.Now().UTC()
 	for part := range slices.Chunk(gone.Rules, contractapi.MaxExceptionRules) {
 		gone.Rules = part
-		a.emitRuleException(events.RuleExceptionRemoved, now, gone, reason, actor, tokenID, label, "rule exception removed")
+		gw.emitRuleException(events.RuleExceptionRemoved, now, gone, reason, actor, tokenID, label, "rule exception removed")
 	}
 	return true, nil
 }
 
-func (a *App) emitRuleException(typ string, t time.Time, x contractapi.RuleException, reason, actor, tokenID, label, summary string) {
-	a.Events.EmitWithID(msg.NewID(), typ, t, events.RuleExceptionChange{ID: x.RuleNumber, Key: x.Key, Website: x.Website, Path: x.Path, Target: x.Target, Repository: x.Repository, Rules: x.Rules,
+func (gw *Gateway) emitRuleException(typ string, t time.Time, x contractapi.RuleException, reason, actor, tokenID, label, summary string) {
+	gw.Events.EmitWithID(msg.NewID(), typ, t, events.RuleExceptionChange{ID: x.RuleNumber, Key: x.Key, Website: x.Website, Path: x.Path, Target: x.Target, Repository: x.Repository, Rules: x.Rules,
 		Actor: actor, TokenID: tokenID, TokenLabel: label, Reason: reason}, eventlog.Index{Summary: summary})
 }

@@ -135,7 +135,7 @@ func idsOf(g *groupNode, key string) string {
 // read that fails ends the test.
 func tableOf(g *groupNode, table string) string {
 	g.h.T.Helper()
-	b, err := g.h.App.Store.DumpShared(context.Background(), table)
+	b, err := g.h.Gateway.Store.DumpShared(context.Background(), table)
 	if err != nil {
 		g.h.T.Fatalf("%s does not read the table %s: %v", g.name, table, err)
 	}

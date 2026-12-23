@@ -21,7 +21,7 @@ import (
 // success and the new website was not served.)
 func TestReloadReadsTheCaddyfileAfterARouteWasSet(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
-	if err := b.App.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
+	if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
 		t.Fatal(err)
 	}
 	b.write(groupCaddyfile + sentSite)
@@ -39,7 +39,7 @@ func TestReloadReadsTheCaddyfileAfterARouteWasSet(t *testing.T) {
 // Caddyfile is loaded again and again, and every answer is the route's.
 func TestReloadHasNoGapForARoute(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
-	if err := b.App.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
+	if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -85,10 +85,10 @@ func TestARouteOpensNoOtherPort(t *testing.T) {
 	other := apptest.FreeAddr(t)
 	r := benchRoute(b, "extra")
 	r.Hosts = []string{"extra.example:" + strings.TrimPrefix(other, "127.0.0.1:")}
-	if err := b.App.PutRoute(context.Background(), r); err == nil || !strings.Contains(err.Error(), "the listen addresses change") {
+	if err := b.Gateway.PutRoute(context.Background(), r); err == nil || !strings.Contains(err.Error(), "the listen addresses change") {
 		t.Fatalf("got %v", err)
 	}
-	if _, held, _ := b.App.GetRoute("extra"); held {
+	if _, held, _ := b.Gateway.GetRoute("extra"); held {
 		t.Fatal("the refused route is held")
 	}
 	if c, err := net.Dial("tcp", other); err == nil {

@@ -33,10 +33,10 @@ const uaGooglebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.
 var noGoogle = netip.MustParseAddr("203.0.113.50")
 
 // lastRequest is the newest request of a client in the request ring.
-func lastRequest(t *testing.T, a *core.App, client netip.Addr) cr.Record {
+func lastRequest(t *testing.T, gw *core.Gateway, client netip.Addr) cr.Record {
 	t.Helper()
-	a.Ring().Flush()
-	got, err := a.Requests.ByIP(t.Context(), client, 1, time.Now())
+	gw.Ring().Flush()
+	got, err := gw.Requests.ByIP(t.Context(), client, 1, time.Now())
 	if err != nil || len(got) != 1 {
 		t.Fatalf("%d requests of %s: %v", len(got), client, err)
 	}
@@ -50,8 +50,8 @@ func TestReloadOfBots(t *testing.T) {
 	const on, off = "bots: {ranges_fetch: false}\n", "bots: {ranges_fetch: false, verify: {ranges: false}}\n"
 	h := apptest.New(t, apptest.Options{Listeners: true, Extra: on})
 	h.Login()
-	website := h.App.Sites.View().Websites()[0].ID
-	if _, err := policies(t, h.App).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+	website := h.Gateway.Sites.View().Websites()[0].ID
+	if _, err := policies(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A client that says it is Googlebot: an impersonator by the address ranges,
@@ -62,11 +62,11 @@ func TestReloadOfBots(t *testing.T) {
 		if ranges {
 			status, verdict = http.StatusForbidden, reqring.VerificationMismatch
 		}
-		s := core.RunningModule[*bots.BotsService](t, h.App)
-		if h.App.GateBots() != s {
+		s := core.RunningModule[*bots.BotsService](t, h.Gateway)
+		if h.Gateway.GateBots() != s {
 			t.Errorf("%s: the gate asks another catalogue", when)
 		}
-		if got := h.App.MonitorImpl().BotVerification(); got != ranges {
+		if got := h.Gateway.MonitorImpl().BotVerification(); got != ranges {
 			t.Errorf("%s: bot verification %v", when, got)
 		}
 		req, _ := http.NewRequest("GET", h.Proxy.URL+"/", nil)
@@ -80,7 +80,7 @@ func TestReloadOfBots(t *testing.T) {
 		if resp.StatusCode != status {
 			t.Errorf("%s: crawler control answers %d, want %d", when, resp.StatusCode, status)
 		}
-		if got := lastRequest(t, h.App, noGoogle).Verification; got != contractbots.Verifications[verdict-1] {
+		if got := lastRequest(t, h.Gateway, noGoogle).Verification; got != contractbots.Verifications[verdict-1] {
 			t.Errorf("%s: the monitoring says %q, want %q", when, got, contractbots.Verifications[verdict-1])
 		}
 		now := time.Now().UTC()
@@ -119,11 +119,11 @@ func TestReloadOfBots(t *testing.T) {
 func TestRobotsOfBots(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, Extra: "bots: {ranges_fetch: false}\n"})
 	h.Login()
-	website := h.App.Sites.View().Websites()[0].ID
+	website := h.Gateway.Sites.View().Websites()[0].ID
 	h.Backend.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "User-agent: GPTBot\nDisallow: /private\n")
 	})
-	r := core.RunningModule[*bots.BotsService](t, h.App).Robots()
+	r := core.RunningModule[*bots.BotsService](t, h.Gateway).Robots()
 	r.ReplaceWebsites([]bots.ObservedWebsite{{ID: website}})
 	r.Refresh(t.Context())
 
@@ -169,40 +169,40 @@ func TestRobotsOfBots(t *testing.T) {
 // visitor, and the pages have an empty catalogue.
 func TestGatewayWithoutBots(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	website := h.App.Sites.View().Websites()[0].ID
-	blockTraining(t, policies(t, h.App), website)
+	website := h.Gateway.Sites.View().Websites()[0].ID
+	blockTraining(t, policies(t, h.Gateway), website)
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	mods := caddyplugin.Modules()
 	delete(mods, "schild.bots")
-	a, err := core.New(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: apptest.LoadModules(t, mods)})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: apptest.LoadModules(t, mods)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Stop()
-	if err := a.Start(); err != nil {
+	defer gw.Stop()
+	if err := gw.Start(); err != nil {
 		t.Fatal(err)
 	}
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("User-Agent", uaGPTBot)
-	a.Gate.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
+	gw.Gate.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
 	if w.Code != 200 || w.Body.String() != "app ok" {
 		t.Errorf("GPTBot: %d %s", w.Code, w.Body)
 	}
-	if got := lastRequest(t, a, netip.MustParseAddr("192.0.2.1")); got.Bot != "" || got.Verification != "" {
+	if got := lastRequest(t, gw, netip.MustParseAddr("192.0.2.1")); got.Bot != "" || got.Verification != "" {
 		t.Errorf("the monitoring knows a bot: %+v", got)
 	}
-	if a.MonitorImpl().BotVerification() {
+	if gw.MonitorImpl().BotVerification() {
 		t.Error("the monitoring says that bots are verified")
 	}
-	if e := policies(t, a).StoredPolicyOf(website); e == nil || e.Policy.Categories["ai_training"] != cc.Block {
+	if e := policies(t, gw).StoredPolicyOf(website); e == nil || e.Policy.Categories["ai_training"] != cc.Block {
 		t.Errorf("the stored policy: %+v", e)
 	}
 	tok, now := contractapi.NewToken(), time.Now().UTC()
-	if err := a.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
+	if err := gw.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
 		Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestGatewayWithoutBots(t *testing.T) {
 		r.Host = agentListen
 		r.Header.Set("Authorization", "Bearer "+tok)
 		w := httptest.NewRecorder()
-		agentAPIOf(t, a).Handler(agentListen).ServeHTTP(w, r)
+		agentAPIOf(t, gw).Handler(agentListen).ServeHTTP(w, r)
 		if b := strings.ReplaceAll(w.Body.String(), " ", ""); w.Code != 200 || !strings.Contains(b, want) {
 			t.Errorf("%s: %d %s, want %s", path, w.Code, w.Body, want)
 		}

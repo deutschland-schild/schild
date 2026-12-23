@@ -17,8 +17,8 @@ import (
 )
 
 // ConfigHash is the config version the agent API shows (tests).
-func (a *App) ConfigHash() string {
-	if p := a.configHash.Load(); p != nil {
+func (gw *Gateway) ConfigHash() string {
+	if p := gw.configHash.Load(); p != nil {
 		return *p
 	}
 	return ""
@@ -33,45 +33,45 @@ func OneGroupHashKey() func() {
 }
 
 // MonitorImpl and Ring are the monitoring behind Monitor and Requests.
-func (a *App) MonitorImpl() *monitoringimpl.Monitor { return a.Monitor.(*monitoringimpl.Monitor) }
+func (gw *Gateway) MonitorImpl() *monitoringimpl.Monitor { return gw.Monitor.(*monitoringimpl.Monitor) }
 
-func (a *App) Ring() *request_ring.RequestRing { return a.Requests.(*request_ring.RequestRing) }
+func (gw *Gateway) Ring() *request_ring.RequestRing { return gw.Requests.(*request_ring.RequestRing) }
 
 // SetCapUnreachable says whether schild.db stays above its limit.
-func (a *App) SetCapUnreachable(is bool) { a.capUnreachable.Store(is) }
+func (gw *Gateway) SetCapUnreachable(is bool) { gw.capUnreachable.Store(is) }
 
 // behaviour is the module schild.behaviour of the config that runs.
-func (a *App) behaviour() *impl.BehaviourService {
-	m, _, _ := modules.Find[*impl.BehaviourService](a.core())
+func (gw *Gateway) behaviour() *impl.BehaviourService {
+	m, _, _ := modules.Find[*impl.BehaviourService](gw.core())
 	return m
 }
 
 // Engine is the engine of that module.
-func (a *App) Engine() *behaviour_engine.Engine { return a.behaviour().Engine }
+func (gw *Gateway) Engine() *behaviour_engine.Engine { return gw.behaviour().Engine }
 
-// appOf is the gateway a module got c from.
-func appOf(c modules.SchildCore) *App { return c.Caddyfile.(runningCaddyfile).a }
+// gatewayOf is the gateway a module got c from.
+func gatewayOf(c modules.SchildCore) *Gateway { return c.Caddyfile.(runningCaddyfile).gw }
 
 // SetTestBlockRuns sets what runs right after a block of a record started on
 // a node, and returns how to take it back.
-func SetTestBlockRuns(f func(a *App, incident string)) (undo func()) {
-	g := func(c modules.SchildCore, incident string) { f(appOf(c), incident) }
+func SetTestBlockRuns(f func(gw *Gateway, incident string)) (undo func()) {
+	g := func(c modules.SchildCore, incident string) { f(gatewayOf(c), incident) }
 	impl.TestBlockRuns.Store(&g)
 	return func() { impl.TestBlockRuns.Store(nil) }
 }
 
 // SetTestLiftWrite makes f run before a node writes a lift to its group; an
 // error of f is the error of the write.
-func SetTestLiftWrite(f func(a *App, incident string) error) (undo func()) {
-	g := func(c modules.SchildCore, incident string) error { return f(appOf(c), incident) }
+func SetTestLiftWrite(f func(gw *Gateway, incident string) error) (undo func()) {
+	g := func(c modules.SchildCore, incident string) error { return f(gatewayOf(c), incident) }
 	impl.TestLiftWrite.Store(&g)
 	return func() { impl.TestLiftWrite.Store(nil) }
 }
 
 // SetTestClientBlocks makes f run while a node releases or erases an
 // address, after it read the blocks of the client and before it acts.
-func SetTestClientBlocks(f func(a *App, done bool)) (undo func()) {
-	g := func(c modules.SchildCore, done bool) { f(appOf(c), done) }
+func SetTestClientBlocks(f func(gw *Gateway, done bool)) (undo func()) {
+	g := func(c modules.SchildCore, done bool) { f(gatewayOf(c), done) }
 	impl.TestClientBlocks.Store(&g)
 	return func() { impl.TestClientBlocks.Store(nil) }
 }
@@ -110,8 +110,8 @@ var (
 
 // IngressInForce is what this gateway runs: the config, the Caddyfile and the
 // config behind it.
-func (a *App) IngressInForce() (cfgJSON, text []byte, additional string) {
-	n := a.ingress.now()
+func (gw *Gateway) IngressInForce() (cfgJSON, text []byte, additional string) {
+	n := gw.ingress.now()
 	return n.json, n.text, n.additional
 }
 

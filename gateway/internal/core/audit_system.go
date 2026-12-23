@@ -37,9 +37,9 @@ const (
 // digest per key, kept in schild.db; the key of the digests is drawn per
 // log, so a digest says nothing outside of it. The Caddyfile has its entry
 // when Caddy runs it (auditCaddyConfig).
-func (a *App) auditConfigApplied(ctx context.Context, cfg *config.Site) {
-	if err := a.auditSource(ctx, configSourceYAML, flattenConfig(a.base), auditlog.Origin{Actor: auditlog.Config()}); err != nil {
-		a.log.Error("audit log: the applied configuration is not recorded", "source", configSourceYAML, "err", err)
+func (gw *Gateway) auditConfigApplied(ctx context.Context, cfg *config.Site) {
+	if err := gw.auditSource(ctx, configSourceYAML, flattenConfig(gw.base), auditlog.Origin{Actor: auditlog.Config()}); err != nil {
+		gw.log.Error("audit log: the applied configuration is not recorded", "source", configSourceYAML, "err", err)
 	}
 }
 
@@ -49,11 +49,11 @@ func (a *App) auditConfigApplied(ctx context.Context, cfg *config.Site) {
 // nothing, a changed import does. Without an operation in by it is the start
 // (config:caddyfile); a reload hands over its command and the host account
 // (FEAT-01).
-func (a *App) auditCaddyConfig(ctx context.Context, cfgJSON []byte, by auditlog.Origin) error {
+func (gw *Gateway) auditCaddyConfig(ctx context.Context, cfgJSON []byte, by auditlog.Origin) error {
 	if by.Operation == "" {
 		by.Actor = auditlog.Config()
 	}
-	return a.auditSource(ctx, configSourceCaddyfile, map[string][]byte{"/": cfgJSON}, by)
+	return gw.auditSource(ctx, configSourceCaddyfile, map[string][]byte{"/": cfgJSON}, by)
 }
 
 // flattenConfig turns a configuration into its keys, each a JSON pointer,
@@ -78,12 +78,12 @@ func flattenConfig(m map[string]any) map[string][]byte {
 // auditSource writes config.apply of one source when it differs from what
 // this node recorded last. Without an operation in by it is the source
 // itself (config:schild_yaml, config:caddyfile).
-func (a *App) auditSource(ctx context.Context, source string, keys map[string][]byte, by auditlog.Origin) error {
-	if a.Audit == nil {
+func (gw *Gateway) auditSource(ctx context.Context, source string, keys map[string][]byte, by auditlog.Origin) error {
+	if gw.Audit == nil {
 		return nil
 	}
-	return a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		keyHex, err := a.Store.AuditState(ctx, store.AuditConfigKey)
+	return gw.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		keyHex, err := gw.Store.AuditState(ctx, store.AuditConfigKey)
 		if err != nil {
 			return err
 		}
@@ -91,7 +91,7 @@ func (a *App) auditSource(ctx context.Context, source string, keys map[string][]
 			var k [32]byte
 			_, _ = rand.Read(k[:])
 			keyHex = hex.EncodeToString(k[:])
-			if err := a.Store.SetAuditState(ctx, store.AuditConfigKey, keyHex); err != nil {
+			if err := gw.Store.SetAuditState(ctx, store.AuditConfigKey, keyHex); err != nil {
 				return err
 			}
 		}
@@ -116,7 +116,7 @@ func (a *App) auditSource(ctx context.Context, source string, keys map[string][]
 			all = append(all, []byte(k), keys[k])
 		}
 		now[configDigestKey] = digest(all...)
-		old, err := a.Store.AuditConfig(ctx, source)
+		old, err := gw.Store.AuditConfig(ctx, source)
 		if err != nil {
 			return err
 		}
@@ -163,30 +163,30 @@ func (a *App) auditSource(ctx context.Context, source string, keys map[string][]
 			operation = "config:" + source
 		}
 		rec.Add(auditlog.Entry{Action: "config.apply", Operation: operation, Actor: by.Actor, Subject: source, Before: before, After: after})
-		return a.Store.SetAuditConfig(ctx, source, now)
+		return gw.Store.SetAuditConfig(ctx, source, now)
 	})
 }
 
 // allowExpired writes allowlist.remove for the own IPs whose time is over,
 // in the transaction that removes them (store.Retention.Expired).
-func (a *App) allowExpired(ctx context.Context, gone []store.AllowEntry) error {
+func (gw *Gateway) allowExpired(ctx context.Context, gone []store.AllowEntry) error {
 	var entries []auditlog.Entry
 	for i := range gone {
 		entries = append(entries, auditlog.Entry{Action: "allowlist.remove", Operation: "system:expiry", Actor: auditlog.System(),
 			Subject: gone[i].ID, Before: gone[i].AuditState()})
 	}
-	return a.Audit.Write(ctx, entries...)
+	return gw.Audit.Write(ctx, entries...)
 }
 
 // auditTokensExpired writes token.expire for every agent token whose time
 // is over, once: a token is looked up long after it ended. In a group the
 // tokens are shared; the node that sees the end first writes the entry, and
 // a node that holds that entry writes none.
-func (a *App) auditTokensExpired(ctx context.Context) {
-	if a.Audit == nil {
+func (gw *Gateway) auditTokensExpired(ctx context.Context) {
+	if gw.Audit == nil {
 		return
 	}
-	tokens, err := a.Store.ListAgentTokens(ctx)
+	tokens, err := gw.Store.ListAgentTokens(ctx)
 	if err != nil {
 		return
 	}
@@ -196,22 +196,22 @@ func (a *App) auditTokensExpired(ctx context.Context) {
 			continue
 		}
 		mark := "token_expired:" + t.ID
-		if v, err := a.Store.AuditState(ctx, mark); err != nil || v != "" {
+		if v, err := gw.Store.AuditState(ctx, mark); err != nil || v != "" {
 			continue
 		}
-		have, _, err := a.Audit.List(ctx, auditlog.Filter{Action: "token.expire", Subject: "token", SubjectID: t.ID}, "", 1)
+		have, _, err := gw.Audit.List(ctx, auditlog.Filter{Action: "token.expire", Subject: "token", SubjectID: t.ID}, "", 1)
 		if err != nil {
 			continue
 		}
-		err = a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		err = gw.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 			if len(have) == 0 {
 				rec.Add(auditlog.Entry{Action: "token.expire", Operation: "system:expiry", Actor: auditlog.System(), Subject: t.ID, Time: t.Expires,
 					Before: map[string]any{"scope": t.Scope, "label": t.Label, "expires": t.Expires.UTC().Format(time.RFC3339)}})
 			}
-			return a.Store.SetAuditState(ctx, mark, "1")
+			return gw.Store.SetAuditState(ctx, mark, "1")
 		})
 		if err != nil {
-			a.log.Warn("audit log: the end of a token is not recorded", "token", t.ID, "err", err)
+			gw.log.Warn("audit log: the end of a token is not recorded", "token", t.ID, "err", err)
 		}
 	}
 }

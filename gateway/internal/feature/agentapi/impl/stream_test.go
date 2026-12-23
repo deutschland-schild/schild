@@ -55,7 +55,7 @@ func TestStreamEndsWithToken(t *testing.T) {
 		t.Fatal("stream ended before the revocation")
 	case <-time.After(300 * time.Millisecond):
 	}
-	if err := a.h.App.Store.RevokeAgentToken(context.Background(), contractapi.TokenID(a.token), time.Now()); err != nil {
+	if err := a.h.Gateway.Store.RevokeAgentToken(context.Background(), contractapi.TokenID(a.token), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	select {

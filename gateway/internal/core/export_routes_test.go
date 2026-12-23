@@ -336,8 +336,8 @@ func FakeRouteLoads(dataDir string) *RouteLoads {
 // The routes of a gateway, as the module that runs now has them
 // (feature/dynamic_routes). A gateway without it fails the call.
 
-func (a *App) dynamicRoutes() (*dynamic_routes.DynamicRoutesService, error) {
-	for _, m := range a.modules.Load().running {
+func (gw *Gateway) dynamicRoutes() (*dynamic_routes.DynamicRoutesService, error) {
+	for _, m := range gw.modules.Load().running {
 		if m, ok := m.(*dynamic_routes.DynamicRoutesService); ok {
 			return m, nil
 		}
@@ -345,32 +345,32 @@ func (a *App) dynamicRoutes() (*dynamic_routes.DynamicRoutesService, error) {
 	return nil, errors.New("the gateway runs no module schild.dynamic_routes")
 }
 
-func (a *App) PutRoute(ctx context.Context, r routes.Route) error {
-	m, err := a.dynamicRoutes()
+func (gw *Gateway) PutRoute(ctx context.Context, r routes.Route) error {
+	m, err := gw.dynamicRoutes()
 	if err != nil {
 		return err
 	}
 	return m.PutRoute(ctx, r)
 }
 
-func (a *App) DeleteRoute(ctx context.Context, id string) error {
-	m, err := a.dynamicRoutes()
+func (gw *Gateway) DeleteRoute(ctx context.Context, id string) error {
+	m, err := gw.dynamicRoutes()
 	if err != nil {
 		return err
 	}
 	return m.DeleteRoute(ctx, id)
 }
 
-func (a *App) ListRoutes() ([]routes.Route, error) {
-	m, err := a.dynamicRoutes()
+func (gw *Gateway) ListRoutes() ([]routes.Route, error) {
+	m, err := gw.dynamicRoutes()
 	if err != nil {
 		return nil, err
 	}
 	return m.ListRoutes()
 }
 
-func (a *App) GetRoute(id string) (routes.Route, bool, error) {
-	m, err := a.dynamicRoutes()
+func (gw *Gateway) GetRoute(id string) (routes.Route, bool, error) {
+	m, err := gw.dynamicRoutes()
 	if err != nil {
 		return routes.Route{}, false, err
 	}
@@ -378,8 +378,8 @@ func (a *App) GetRoute(id string) (routes.Route, bool, error) {
 }
 
 // RouteConflicts are the routes that are held and not loaded.
-func (a *App) RouteConflicts() []dynamic_routes.RouteConflict {
-	m, err := a.dynamicRoutes()
+func (gw *Gateway) RouteConflicts() []dynamic_routes.RouteConflict {
+	m, err := gw.dynamicRoutes()
 	if err != nil {
 		panic(err)
 	}
@@ -387,8 +387,8 @@ func (a *App) RouteConflicts() []dynamic_routes.RouteConflict {
 }
 
 // SyncRoutes runs the look of the routes now.
-func (a *App) SyncRoutes() {
-	m, err := a.dynamicRoutes()
+func (gw *Gateway) SyncRoutes() {
+	m, err := gw.dynamicRoutes()
 	if err != nil {
 		panic(err)
 	}

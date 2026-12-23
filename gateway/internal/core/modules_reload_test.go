@@ -49,9 +49,9 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 	session := p.session(key, "a.example", "u-anna", contract.CapAccessWrite)
 	p.ok("setMaintenance", 200, "PUT", "/maintenance", session, map[string]any{"enabled": true, "reason": "moving"})
 
-	before := locks(t, h.App)
+	before := locks(t, h.Gateway)
 	reload("agent_api:", "waiting_page: {enabled: false}\nagent_api:")
-	after := locks(t, h.App)
+	after := locks(t, h.Gateway)
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
 	}
@@ -84,7 +84,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		t.Errorf("the API answers after it was switched off: %d", resp.StatusCode)
 	}
 	// The commands and the gate ask the instance that runs.
-	if r := h.App.Control(t.Context(), host_commands.Request{Op: host_commands.OpAccessList}); !r.OK || len(r.Access) == 0 {
+	if r := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpAccessList}); !r.OK || len(r.Access) == 0 {
 		t.Errorf("schild lock status after the reloads: %+v", r)
 	}
 	_, port, _ := strings.Cut(h.IngressAddr, ":")

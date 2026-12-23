@@ -33,7 +33,7 @@ func TestLockSpec(t *testing.T) {
 // FEAT-09: schild lock on, status and off through the running gateway.
 func TestLockRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	data := filepath.Dir(h.App.Store.Path())
+	data := filepath.Dir(h.Gateway.Store.Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestLockRunningGateway(t *testing.T) {
 	defer release()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	controltest.Serve(t, data, h.App.Control)
+	controltest.Serve(t, data, h.Gateway.Control)
 	var out bytes.Buffer
 	set := lockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
 	set.Password = "korrekt-pferd"

@@ -48,9 +48,9 @@ func loadConfig(path string, b []byte) (*config.Site, map[string]any, error) {
 }
 
 // DataDirFor resolves the data directory of the schild.yaml at path with b as
-// its text (nil: read the file), without building an App: it is core.DataDir
+// its text (nil: read the file), without building a Gateway: it is core.DataDir
 // (SCHILD_DATA_DIR, else storage.path) over the parsed config. The Caddy
-// plugin uses it to claim TMPDIR before core.New and to key its pool.
+// plugin uses it to claim TMPDIR before core.NewGateway and to key its pool.
 func DataDirFor(path string, b []byte, override string) string {
 	return dataDirFor(path, b, override, os.ReadFile)
 }

@@ -24,35 +24,35 @@ const (
 )
 
 // RuleExceptions is listRuleExceptions of the dashboard.
-func (a *App) RuleExceptions() []contractapi.RuleException {
-	a.exceptionsMu.Lock()
-	defer a.exceptionsMu.Unlock()
-	return append([]contractapi.RuleException(nil), a.exceptions...)
+func (gw *Gateway) RuleExceptions() []contractapi.RuleException {
+	gw.exceptionsMu.Lock()
+	defer gw.exceptionsMu.Unlock()
+	return append([]contractapi.RuleException(nil), gw.exceptions...)
 }
 
 // CreateRuleException is createRuleException of the dashboard.
-func (a *App) CreateRuleException(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
-	return a.createRuleException(ctx, req, "", "")
+func (gw *Gateway) CreateRuleException(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
+	return gw.createRuleException(ctx, req, "", "")
 }
 
 // RemoveRuleException is removeRuleException of the dashboard; with rules
 // it takes only those out (removeRuleExceptionRule).
-func (a *App) RemoveRuleException(ctx context.Context, key string, rules []string) (bool, error) {
-	return a.removeRuleException(ctx, key, rules, "test", "", "")
+func (gw *Gateway) RemoveRuleException(ctx context.Context, key string, rules []string) (bool, error) {
+	return gw.removeRuleException(ctx, key, rules, "test", "", "")
 }
 
 // WebsiteBlocks is the list of the blocks set by hand for a website.
-func (a *App) WebsiteBlocks(ctx context.Context, website string) []modules.WebsiteBlock {
-	return a.behaviour().BlocksOfWebsite(ctx, website)
+func (gw *Gateway) WebsiteBlocks(ctx context.Context, website string) []modules.WebsiteBlock {
+	return gw.behaviour().BlocksOfWebsite(ctx, website)
 }
 
 // AddWebsiteBlock is createBlock of the integration API.
-func (a *App) AddWebsiteBlock(ctx context.Context, website, ip, reason string, d time.Duration) (modules.WebsiteBlock, error) {
-	return a.behaviour().AddWebsiteBlock(ctx, modules.WebsiteBlock{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
+func (gw *Gateway) AddWebsiteBlock(ctx context.Context, website, ip, reason string, d time.Duration) (modules.WebsiteBlock, error) {
+	return gw.behaviour().AddWebsiteBlock(ctx, modules.WebsiteBlock{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
 }
 
 // RemoveWebsiteBlock is deleteBlock of the integration API.
-func (a *App) RemoveWebsiteBlock(ctx context.Context, website, id string) (found bool, err error) {
-	found, _, err = a.behaviour().RemoveWebsiteBlock(ctx, website, id)
+func (gw *Gateway) RemoveWebsiteBlock(ctx context.Context, website, id string) (found bool, err error) {
+	found, _, err = gw.behaviour().RemoveWebsiteBlock(ctx, website, id)
 	return found, err
 }

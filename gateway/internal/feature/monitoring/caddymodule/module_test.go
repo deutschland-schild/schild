@@ -41,7 +41,7 @@ const visitor = "203.0.113.77"
 // it ends after the reload, and each one counts once.
 func TestCountingOutlivesAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
-	st := h.App.Store
+	st := h.Gateway.Store
 	reached, release := make(chan struct{}), make(chan struct{})
 	h.Backend.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/slow" {
@@ -107,10 +107,10 @@ func TestCountingOutlivesAReload(t *testing.T) {
 func TestWhatTheGatewayHandsOver(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	for _, when := range []string{"after the start", "after a reload"} {
-		m := h.App.Monitor.(*impl.Monitor)
+		m := h.Gateway.Monitor.(*impl.Monitor)
 		now := time.Now()
 		m.Sample(now)
-		s, limits, retention := m.Snapshot(now).Schild, h.App.Gate.EvalLimits(), h.App.Config().Retention
+		s, limits, retention := m.Snapshot(now).Schild, h.Gateway.Gate.EvalLimits(), h.Gateway.Config().Retention
 		if s.EvalSlotsMax != int64(limits.MaxConcurrent) || s.EventQueueCapacity < 2 || s.StoreBytes == 0 || s.StoreMaxBytes != int64(retention.MaxSizeMB)<<20 {
 			t.Errorf("%s: %+v", when, s)
 		}
@@ -134,7 +134,7 @@ func TestWhatTheGatewayHandsOver(t *testing.T) {
 // cannot start closes nothing of the one that runs.
 func TestFailedReloadLeavesTheCounting(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
-	st := h.App.Store
+	st := h.Gateway.Store
 	module, loops := apptest.Module[*impl.MonitoringService](h), startedLoops(h)
 	aTick(t, module.Numbers())
 	busy, err := net.Listen("tcp", "127.0.0.1:0")

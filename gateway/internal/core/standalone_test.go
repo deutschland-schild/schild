@@ -98,13 +98,13 @@ func TestStandaloneIngressRun(t *testing.T) {
 	}
 	h.Flush()
 	// The client address is the TCP peer: schild terminates the connection.
-	rows, _, err := h.App.Store.ListEvents(context.Background(), store.EventFilter{Outcome: "blocked"}, 0, 10)
+	rows, _, err := h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Outcome: "blocked"}, 0, 10)
 	if err != nil || len(rows) != 1 || rows[0].IP != "127.0.0.1" || !strings.HasPrefix(rows[0].Host, "www.shop.example") {
 		t.Fatalf("blocked event: %v %+v", err, rows)
 	}
 	// v0.5 (FEAT-04): the websites come from the Caddyfile site blocks; the
 	// event of www.shop.example belongs to the website shop.example.
-	v := h.App.Sites.View()
+	v := h.Gateway.Sites.View()
 	if v.Err != nil || v.Source != "caddyfile" || len(v.Websites()) != 2 || v.Websites()[0].ID != "shop.example" || v.Websites()[1].ID != "api.example" ||
 		len(v.Websites()[0].Hosts) != 2 {
 		t.Fatalf("websites: %v %+v", v.Err, v.Websites())
@@ -112,7 +112,7 @@ func TestStandaloneIngressRun(t *testing.T) {
 	if rows[0].Site != "shop.example" {
 		t.Fatalf("site of the blocked event: %q", rows[0].Site)
 	}
-	if in, err := h.App.Store.GetIncident(context.Background(), rows[0].Incident); err != nil || in.Site != "shop.example" {
+	if in, err := h.Gateway.Store.GetIncident(context.Background(), rows[0].Incident); err != nil || in.Site != "shop.example" {
 		t.Fatalf("incident site: %v %+v", err, in)
 	}
 	// ingress.storage is the storage of the running config. Asked from
@@ -164,7 +164,7 @@ http://open.example:{port} {
 `})
 	pw := "korrekt-pferd-batterie"
 	for _, w := range []string{"secret.example", "_.kunden.example"} {
-		if _, err := locks(t, h.App).SetAccess(context.Background(), w, accesslock.AccessLockChange{
+		if _, err := locks(t, h.Gateway).SetAccess(context.Background(), w, accesslock.AccessLockChange{
 			Protection: access.Protection{Website: w, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 			t.Fatalf("lock %s: %v", w, err)
 		}
@@ -213,7 +213,7 @@ func rawStatus(t *testing.T, addr, host, path string) int {
 // TestIngressFor checks the helper used by `schild ingress validate`.
 func TestIngressFor(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Caddyfile: ingressCaddyfile, Extra: "", Mode: "observe"})
-	ing, err := core.IngressFor(h.App.Config(), filepath.Join(h.Dir, "data"))
+	ing, err := core.IngressFor(h.Gateway.Config(), filepath.Join(h.Dir, "data"))
 	if err != nil {
 		t.Fatal(err)
 	}

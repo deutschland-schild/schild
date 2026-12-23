@@ -10,7 +10,7 @@ import (
 )
 
 // locks are the access locks of a gateway.
-func locks(t testing.TB, a *core.App) *accesslock.AccessLockService {
+func locks(t testing.TB, gw *core.Gateway) *accesslock.AccessLockService {
 	t.Helper()
-	return core.RunningModule[*accesslock.AccessLockService](t, a)
+	return core.RunningModule[*accesslock.AccessLockService](t, gw)
 }

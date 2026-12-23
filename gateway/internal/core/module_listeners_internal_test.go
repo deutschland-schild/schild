@@ -27,12 +27,12 @@ func (l *slowListener) OnEventsStored([]*store.EventRow) {
 // it has the batch it is being given, so the batch is not lost.
 func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	old := &slowListener{busy: make(chan struct{}), finish: make(chan struct{})}
-	a := &App{Gate: new(gate.Gate)}
-	a.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
+	gw := &Gateway{Gate: new(gate.Gate)}
+	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	given, replaced := make(chan struct{}), make(chan struct{})
-	go func() { a.eventsWritten(nil); close(given) }()
+	go func() { gw.eventsWritten(nil); close(given) }()
 	<-old.busy
-	go func() { a.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
+	go func() { gw.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
 	select {
 	case <-replaced:
 		t.Error("the reload did not wait for the batch")
@@ -44,7 +44,7 @@ func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	close(old.finish)
 	<-given
 	<-replaced
-	if !a.waitLoops(5*time.Second) || !old.stopped.Load() {
+	if !gw.waitLoops(5*time.Second) || !old.stopped.Load() {
 		t.Error("the old module still runs")
 	}
 }
@@ -62,20 +62,20 @@ func (*slowSender) OnEventsStored([]*store.EventRow) {}
 // reload. The end of the gateway waits for what is still being sent.
 func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	old := &slowSender{finish: make(chan struct{})}
-	a := &App{Gate: new(gate.Gate)}
-	a.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
+	gw := &Gateway{Gate: new(gate.Gate)}
+	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	replaced := make(chan struct{})
-	go func() { a.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
+	go func() { gw.replaceModules(t.Context(), new(moduleSet)); close(replaced) }()
 	select {
 	case <-replaced:
 	case <-time.After(5 * time.Second):
 		t.Error("the reload waits for the old module")
 	}
-	if a.waitLoops(50 * time.Millisecond) {
+	if gw.waitLoops(50 * time.Millisecond) {
 		t.Error("the gateway would end while the old module still sends")
 	}
 	close(old.finish)
-	if !a.waitLoops(5 * time.Second) {
+	if !gw.waitLoops(5 * time.Second) {
 		t.Error("the old module does not end")
 	}
 }

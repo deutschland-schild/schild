@@ -151,7 +151,7 @@ func TestRequestsTag(t *testing.T) {
 	expect(t, h, "GET", "/monitoring/series?metric=traffic.requests&"+rng+"&filter=path:/kontakt&filter=method:POST", nil, 200, "SeriesResult")
 
 	// Privacy: no replayed address, /24 or /64 in any ring file.
-	h.App.Requests.(*request_ring.RequestRing).Flush()
+	h.Gateway.Requests.(*request_ring.RequestRing).Flush()
 	dir := filepath.Join(h.Dir, "data", reqring.Dir)
 	files, _ := filepath.Glob(filepath.Join(dir, "*"))
 	if len(files) == 0 {

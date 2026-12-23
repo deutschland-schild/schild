@@ -108,15 +108,15 @@ func TestGatewayWithoutTheDashboard(t *testing.T) {
 	}
 	h.Flush()
 
-	code := h.App.Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "op"})
+	code := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "op"})
 	if !code.OK || code.SetupCode == "" {
 		t.Errorf("schild dashboard setup-code: %+v", code)
 	}
-	reset := h.App.Control(t.Context(), host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: "op"})
+	reset := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: "op"})
 	if !reset.OK || reset.SetupCode == "" || reset.SetupCode == code.SetupCode {
 		t.Errorf("schild dashboard reset-password: %+v", reset)
 	}
-	if again := h.App.Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "op"}); again.OK {
+	if again := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "op"}); again.OK {
 		t.Errorf("the code of the start is still valid after a reset: %+v", again)
 	}
 
@@ -126,7 +126,7 @@ func TestGatewayWithoutTheDashboard(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodGet, "http://"+addr+"/agent/v0"+path, nil)
 		req.Header.Set("Authorization", "Bearer "+addAgentToken(t, h, contractapi.ScopeAgentRead))
 		w := httptest.NewRecorder()
-		agentAPIOf(t, h.App).Handler(addr).ServeHTTP(w, req)
+		agentAPIOf(t, h.Gateway).Handler(addr).ServeHTTP(w, req)
 		return w.Code, w.Body.String()
 	}
 	if code, b := agent("/status"); code != http.StatusOK || !strings.Contains(b, `"overview":null`) || !strings.Contains(b, `"config_sha256"`) {
@@ -151,7 +151,7 @@ func TestIntegrationAPIWithoutTheDashboard(t *testing.T) {
 	server.Start()
 	defer server.Close()
 	p := &portal{t: t, base: server.URL + integration.Prefix, called: map[string]bool{}}
-	website := h.App.Sites.View().Websites()[0].ID
+	website := h.Gateway.Sites.View().Websites()[0].ID
 	key, _ := addPortalKey(t, h, "portal-a", []string{website}, integration.CapTrafficRead)
 	session := p.session(key, website, "u-anna", integration.CapTrafficRead)
 	if b := p.ok(integrationapi.OpGetWebsite, http.StatusNotFound, "GET", "/website", session, nil); !strings.Contains(b, "built without the dashboard") {

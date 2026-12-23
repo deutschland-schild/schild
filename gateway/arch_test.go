@@ -316,7 +316,7 @@ func TestNoInitInFeaturesOrApp(t *testing.T) {
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if ok && fn.Recv == nil && fn.Name.Name == "init" {
-				t.Errorf("%s: init() is forbidden in %s; wire components explicitly in core.New", path, pkgRel)
+				t.Errorf("%s: init() is forbidden in %s; wire components explicitly in core.NewGateway", path, pkgRel)
 			}
 		}
 	})

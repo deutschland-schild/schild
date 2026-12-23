@@ -22,71 +22,71 @@ import (
 // contracts/audit.md section 4). A change in schild.db and its entry are one
 // transaction; a change outside of it (the rules that run, the drain) has
 // its entry written before the answer.
-func (a *App) Control(ctx context.Context, req host_commands.Request) host_commands.Response {
+func (gw *Gateway) Control(ctx context.Context, req host_commands.Request) host_commands.Response {
 	actor := auditlog.CLI(req.HostUser)
 	switch req.Op {
 	case host_commands.OpResetDashboard:
-		return a.controlResetDashboard(ctx, req.HostUser)
+		return gw.controlResetDashboard(ctx, req.HostUser)
 	case host_commands.OpSetupCode:
-		return a.controlSetupCode(ctx, actor)
+		return gw.controlSetupCode(ctx, actor)
 	case host_commands.OpDrain:
-		return a.controlDrain(ctx, actor)
+		return gw.controlDrain(ctx, actor)
 	default:
-		return a.moduleCommand(ctx, req, actor)
+		return gw.moduleCommand(ctx, req, actor)
 	}
 }
 
 // controlResetDashboard is `schild dashboard reset-password` on the control
 // path.
-func (a *App) controlResetDashboard(ctx context.Context, hostUser string) host_commands.Response {
-	code, res, err := a.resetDashboard(ctx, hostUser)
+func (gw *Gateway) controlResetDashboard(ctx context.Context, hostUser string) host_commands.Response {
+	code, res, err := gw.resetDashboard(ctx, hostUser)
 	if err != nil {
-		a.log.Error("dashboard access reset failed", "err", err)
+		gw.log.Error("dashboard access reset failed", "err", err)
 		return host_commands.Response{Error: "reset failed: " + err.Error()}
 	}
 	return host_commands.Response{OK: true, SetupCode: code, UsersRemoved: res.UsersRemoved, SessionsEnded: res.SessionsEnded}
 }
 
 // controlSetupCode hands the first-run setup code to the host command only.
-func (a *App) controlSetupCode(ctx context.Context, actor auditlog.Actor) host_commands.Response {
+func (gw *Gateway) controlSetupCode(ctx context.Context, actor auditlog.Actor) host_commands.Response {
 	// The same code as in the start log, for the host command only. It
 	// gives nothing a reader of the log or `reset-password` would not get.
-	if a.Store.HasUsers(ctx) {
+	if gw.Store.HasUsers(ctx) {
 		return host_commands.Response{Error: "a dashboard password is already set, so there is no setup code. Lost the password? schild dashboard reset-password"}
 	}
-	code := a.setupCode.FirstRunCode()
+	code := gw.setupCode.FirstRunCode()
 	if code == "" {
 		return host_commands.Response{Error: "the dashboard access was reset: the setup code was shown once by schild dashboard reset-password and schild keeps only its hash. Run schild dashboard reset-password again for a new code"}
 	}
 	// Who saw the code is noted before it leaves; the entry never holds
 	// it. Without the entry the code is not shown.
-	if err := a.Audit.Write(ctx, auditlog.Entry{Action: "password.setup_code_shown", Operation: "cli:dashboard setup-code", Actor: actor}); err != nil {
-		a.log.Error("setup code not shown: audit entry not written", "err", err)
+	if err := gw.Audit.Write(ctx, auditlog.Entry{Action: "password.setup_code_shown", Operation: "cli:dashboard setup-code", Actor: actor}); err != nil {
+		gw.log.Error("setup code not shown: audit entry not written", "err", err)
 		return host_commands.Response{Error: "the setup code is not shown, because the audit entry could not be written: " + err.Error()}
 	}
 	return host_commands.Response{OK: true, SetupCode: code}
 }
 
 // controlDrain is `schild cluster drain` on the control path.
-func (a *App) controlDrain(ctx context.Context, actor auditlog.Actor) host_commands.Response {
-	node := group.RecordsOf(a.core())
+func (gw *Gateway) controlDrain(ctx context.Context, actor auditlog.Actor) host_commands.Response {
+	node := group.RecordsOf(gw.core())
 	if node == nil {
 		return host_commands.Response{Error: "this gateway is no node of a group; stop it with systemctl stop schild"}
 	}
 	// The drain cannot fail and cannot be taken back, so its entry is
 	// written first: without the entry the node stays in traffic.
-	if err := a.Audit.Write(ctx, auditlog.Entry{Action: "cluster.drain", Operation: "cli:cluster drain", Actor: actor, Subject: node.ID()}); err != nil {
-		a.log.Error("drain refused: audit entry not written", "err", err)
+	if err := gw.Audit.Write(ctx, auditlog.Entry{Action: "cluster.drain", Operation: "cli:cluster drain", Actor: actor, Subject: node.ID()}); err != nil {
+		gw.log.Error("drain refused: audit entry not written", "err", err)
 		return host_commands.Response{Error: "the node stays in traffic, because the audit entry could not be written: " + err.Error()}
 	}
-	a.Drain()
+	gw.Drain()
 	return host_commands.Response{OK: true}
 }
 
 // moduleCommand answers a command of a module. The module writes the audit
 // entry in the transaction of its change, from the origin in the context.
-func (a *App) moduleCommand(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
-	for _, m := range modules.All[host_commands.HasCommands](a.core()) {
+func (gw *Gateway) moduleCommand(ctx context.Context, req host_commands.Request, actor auditlog.Actor) host_commands.Response {
+	for _, m := range modules.All[host_commands.HasCommands](gw.core()) {
 		for _, c := range m.HostCommands() {
 			if c.Op != req.Op {
 				continue
@@ -121,15 +121,15 @@ func ResetAuditEntry(account string, res store.AccessReset) auditlog.Entry {
 //
 // Only the store is called inside the transaction; what takes the lock of
 // the dashboard's setup code follows after it (store.InTx).
-func (a *App) resetDashboard(ctx context.Context, account string) (string, store.AccessReset, error) {
+func (gw *Gateway) resetDashboard(ctx context.Context, account string) (string, store.AccessReset, error) {
 	var (
 		code string
 		row  *store.EventRow
 		res  store.AccessReset
 	)
-	err := a.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := gw.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		var err error
-		code, row, res, err = dashboard_access.ResetAccess(ctx, a.Store, a.Config().NodeName, dashboard_access.ViaControlPath, account, time.Now().UTC())
+		code, row, res, err = dashboard_access.ResetAccess(ctx, gw.Store, gw.Config().NodeName, dashboard_access.ViaControlPath, account, time.Now().UTC())
 		if err != nil {
 			return err
 		}
@@ -139,13 +139,13 @@ func (a *App) resetDashboard(ctx context.Context, account string) (string, store
 	if err != nil {
 		return "", res, err
 	}
-	if !a.setupCode.LoadPending(ctx) {
+	if !gw.setupCode.LoadPending(ctx) {
 		return "", res, errors.New("the users and sessions are removed, but the new setup code could not be read back from the store; restart schild and use the code this command printed, or run it again")
 	}
-	if a.Events != nil && row != nil {
-		a.Events.Bus().Notify()
+	if gw.Events != nil && row != nil {
+		gw.Events.Bus().Notify()
 	}
-	a.log.Warn("dashboard access reset on the host: users and sessions removed, first-run setup needs the code shown to the host command",
+	gw.log.Warn("dashboard access reset on the host: users and sessions removed, first-run setup needs the code shown to the host command",
 		"users_removed", res.UsersRemoved, "sessions_ended", res.SessionsEnded)
 	return code, res, nil
 }

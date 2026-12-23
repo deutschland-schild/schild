@@ -213,9 +213,9 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	waitNoSchildGoroutines(t, 60*time.Second)
 }
 
-func stopped(a *core.App) bool {
+func stopped(gw *core.Gateway) bool {
 	select {
-	case <-a.Stopped():
+	case <-gw.Stopped():
 		return true
 	default:
 		return false
@@ -223,9 +223,9 @@ func stopped(a *core.App) bool {
 }
 
 // sessionOfPool returns the gateway the pool holds under key, or nil.
-func sessionOfPool(t *testing.T, key string) *core.App {
+func sessionOfPool(t *testing.T, key string) *core.Gateway {
 	t.Helper()
-	var s *core.App
+	var s *core.Gateway
 	states.Range(func(k, v any) bool {
 		if k == key {
 			s = v.(*state).app

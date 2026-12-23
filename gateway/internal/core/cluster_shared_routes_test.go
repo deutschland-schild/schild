@@ -43,19 +43,19 @@ func TestGroupSharesRoutes(t *testing.T) {
 	}
 	put := func(r routes.Route) {
 		t.Helper()
-		if err := a.h.App.PutRoute(ctx, r); err != nil {
+		if err := a.h.Gateway.PutRoute(ctx, r); err != nil {
 			t.Fatalf("put %s: %v", r.ID, err)
 		}
 	}
 	del := func(id string) {
 		t.Helper()
-		if err := a.h.App.DeleteRoute(ctx, id); err != nil {
+		if err := a.h.Gateway.DeleteRoute(ctx, id); err != nil {
 			t.Fatalf("delete %s: %v", id, err)
 		}
 	}
 	// held: the routes of a gateway, as "id>upstream".
 	held := func(g *groupNode) string {
-		list, err := g.h.App.ListRoutes()
+		list, err := g.h.Gateway.ListRoutes()
 		if err != nil {
 			return "unreadable: " + err.Error()
 		}

@@ -30,7 +30,7 @@ func TestGroupSharesRuleExceptions(t *testing.T) {
 	const key = core.RuleExceptionsKey
 	rulesOf := func(g *groupNode) string {
 		var out []string
-		for _, x := range g.h.App.RuleExceptions() {
+		for _, x := range g.h.Gateway.RuleExceptions() {
 			out = append(out, fmt.Sprintf("%s:%s:%s", x.Key, x.Path, strings.Join(x.Rules, "+")))
 		}
 		sort.Strings(out)
@@ -40,25 +40,25 @@ func TestGroupSharesRuleExceptions(t *testing.T) {
 		return func(g *groupNode) bool { return rulesOf(g) == want }
 	}
 
-	x, err := a.h.App.CreateRuleException(ctx, contractapi.ExceptionRequest{Website: "a.example", Path: "/admin", Target: "ARGS:html", Repository: "crs", Rules: []string{"941100", "941160"}, Reason: "editor"})
+	x, err := a.h.Gateway.CreateRuleException(ctx, contractapi.ExceptionRequest{Website: "a.example", Path: "/admin", Target: "ARGS:html", Repository: "crs", Rules: []string{"941100", "941160"}, Reason: "editor"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the first rule exception did not reach both gateways", holds(fmt.Sprintf("%s:/admin:941100+941160", x.Key)))
 
-	if ok, err := b.h.App.RemoveRuleException(ctx, x.Key, []string{"941160"}); err != nil || !ok {
+	if ok, err := b.h.Gateway.RemoveRuleException(ctx, x.Key, []string{"941160"}); err != nil || !ok {
 		t.Fatalf("take a rule out: %v %v", ok, err)
 	}
 	onBoth(t, nodes, key, "the change of the rule exception did not reach both gateways", holds(fmt.Sprintf("%s:/admin:941100", x.Key)))
 	sameStored(t, nodes, key, "after a change")
 
-	if ok, err := a.h.App.RemoveRuleException(ctx, x.Key, nil); err != nil || !ok {
+	if ok, err := a.h.Gateway.RemoveRuleException(ctx, x.Key, nil); err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
 	onBoth(t, nodes, key, "the removal of the last rule exception did not reach both gateways", holds(""))
 	sameStored(t, nodes, key, "after the removal of the last exception")
 
-	y, err := b.h.App.CreateRuleException(ctx, contractapi.ExceptionRequest{Website: "b.example", Path: "/cms", Target: "ARGS:body", Repository: "crs", Rules: []string{"941100"}, Reason: "editor"})
+	y, err := b.h.Gateway.CreateRuleException(ctx, contractapi.ExceptionRequest{Website: "b.example", Path: "/cms", Target: "ARGS:body", Repository: "crs", Rules: []string{"941100"}, Reason: "editor"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	// list it holds, with one limit added, changed or left out.
 	set := func(g *groupNode, change func(list []config.RateLimit) []config.RateLimit) {
 		t.Helper()
-		if _, err := g.h.App.SetDashboardLimits(ctx, change(g.h.App.DashboardLimits())); err != nil {
+		if _, err := g.h.Gateway.SetDashboardLimits(ctx, change(g.h.Gateway.DashboardLimits())); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,7 +109,7 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	holds := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
 			var out []string
-			for _, l := range g.h.App.DashboardLimits() {
+			for _, l := range g.h.Gateway.DashboardLimits() {
 				out = append(out, fmt.Sprintf("%s=%d", l.ID, l.Limit))
 			}
 			sort.Strings(out)
@@ -159,7 +159,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.App.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
 	ids := func(key, want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool { return idsOf(g, key) == want }
 	}
@@ -170,7 +170,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 
 	// Own addresses.
 	own := func(g *groupNode) *allowlist.AllowlistService {
-		return core.RunningModule[*allowlist.AllowlistService](t, g.h.App)
+		return core.RunningModule[*allowlist.AllowlistService](t, g.h.Gateway)
 	}
 	passes := func(g *groupNode, ip string) bool {
 		lvl, _, _ := own(g).MatchFor(netip.MustParseAddr(ip), website, time.Now())
@@ -211,7 +211,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	const blockKey = core.WebsiteBlocksKey
 	block := func(g *groupNode, ip string) string {
 		t.Helper()
-		blk, err := g.h.App.AddWebsiteBlock(ctx, website, ip, "abuse", time.Hour)
+		blk, err := g.h.Gateway.AddWebsiteBlock(ctx, website, ip, "abuse", time.Hour)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +220,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	listed := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
 			var got []string
-			for _, blk := range g.h.App.WebsiteBlocks(ctx, website) {
+			for _, blk := range g.h.Gateway.WebsiteBlocks(ctx, website) {
 				got = append(got, blk.ID)
 			}
 			return sorted(got...) == want
@@ -231,12 +231,12 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	x, y = block(a, "203.0.113.91"), block(b, "203.0.113.92")
 	onBoth(t, nodes, blockKey, "two blocks set at the same moment are not both on both gateways", listed(sorted(first, x, y)))
 	for _, id := range []string{first, y} {
-		if ok, err := a.h.App.RemoveWebsiteBlock(ctx, website, id); err != nil || !ok {
+		if ok, err := a.h.Gateway.RemoveWebsiteBlock(ctx, website, id); err != nil || !ok {
 			t.Fatalf("remove %s: %v %v", id, ok, err)
 		}
 	}
 	onBoth(t, nodes, blockKey, "the removal of two blocks did not reach both gateways", listed(x))
-	if ok, err := b.h.App.RemoveWebsiteBlock(ctx, website, x); err != nil || !ok {
+	if ok, err := b.h.Gateway.RemoveWebsiteBlock(ctx, website, x); err != nil || !ok {
 		t.Fatalf("remove %s: %v %v", x, ok, err)
 	}
 	onBoth(t, nodes, blockKey, "the removal of the last block did not reach both gateways", listed(""))

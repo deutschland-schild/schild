@@ -29,20 +29,20 @@ func deepMerge(dst, src map[string]any) map[string]any {
 	return out
 }
 
-func (a *App) merged(ov map[string]any) (*config.Site, error) {
-	return a.mergedWith(ov, a.dashLimits)
+func (gw *Gateway) merged(ov map[string]any) (*config.Site, error) {
+	return gw.mergedWith(ov, gw.dashLimits)
 }
 
 // mergedWith merges the overlay and appends the dashboard rate limits to
 // behaviour.rate_limits, then validates everything like schild.yaml. A build
 // without the module schild.behaviour refuses what would need it, whether a
 // person here or another gateway of the group sets it.
-func (a *App) mergedWith(ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
-	next, err := mergeConfig(a.base, ov, dash)
+func (gw *Gateway) mergedWith(ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
+	next, err := mergeConfig(gw.base, ov, dash)
 	if err != nil {
 		return nil, err
 	}
-	if set := a.modules.Load(); set != nil {
+	if set := gw.modules.Load(); set != nil {
 		if err := checkBehaviour(next, set.gate.Behaviour != nil); err != nil {
 			return nil, err
 		}
@@ -70,10 +70,10 @@ func sub(m map[string]any, k string) map[string]any {
 }
 
 // Apply validates and applies a settings patch from the dashboard.
-func (a *App) Apply(ctx context.Context, p modules.SettingsPatch) (*config.Site, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	ov := cloneMap(a.overlay)
+func (gw *Gateway) Apply(ctx context.Context, p modules.SettingsPatch) (*config.Site, error) {
+	gw.mu.Lock()
+	defer gw.mu.Unlock()
+	ov := cloneMap(gw.overlay)
 	if r := p.Retention; r != nil {
 		m := sub(ov, "retention")
 		if r.RawIPDays != nil {
@@ -86,34 +86,34 @@ func (a *App) Apply(ctx context.Context, p modules.SettingsPatch) (*config.Site,
 			m["summaries_days"] = *r.SummariesDays
 		}
 	}
-	next, err := a.merged(ov)
+	next, err := gw.merged(ov)
 	if err != nil {
 		return nil, err
 	}
 	b, _ := json.Marshal(ov)
-	prev := a.Config()
-	if err := a.putAudited(ctx, overlayKey, b, one("settings.set", "retention", "",
+	prev := gw.Config()
+	if err := gw.putAudited(ctx, overlayKey, b, one("settings.set", "retention", "",
 		map[string]any{"retention": prev.Retention}, map[string]any{"retention": next.Retention})); err != nil {
 		return nil, err
 	}
-	a.overlay = ov
-	a.droppedOverlay.Store(false)
-	a.cfg.Store(next)
-	a.applyRuntime(ctx, prev, next)
-	a.log.Info("settings changed in the dashboard")
+	gw.overlay = ov
+	gw.droppedOverlay.Store(false)
+	gw.cfg.Store(next)
+	gw.applyRuntime(ctx, prev, next)
+	gw.log.Info("settings changed in the dashboard")
 	return next, nil
 }
 
-func (a *App) applyRuntime(ctx context.Context, prev, next *config.Site) {
-	s := a.Gate.Settings()
+func (gw *Gateway) applyRuntime(ctx context.Context, prev, next *config.Site) {
+	s := gw.Gate.Settings()
 	s.Mode = next.Mode
-	a.Gate.SetSettings(s)
-	a.Gate.SetWaitingPage(next.WaitingPage.On())
-	a.tellSettings(ctx, a.modules.Load(), next)
-	if err := a.applyComponents(ctx, next); err != nil {
-		a.log.Warn("apply component config", "err", err)
+	gw.Gate.SetSettings(s)
+	gw.Gate.SetWaitingPage(next.WaitingPage.On())
+	gw.tellSettings(ctx, gw.modules.Load(), next)
+	if err := gw.applyComponents(ctx, next); err != nil {
+		gw.log.Warn("apply component config", "err", err)
 	}
-	a.logConfigChange(ctx, time.Now().UTC(), prev.Mode, next)
+	gw.logConfigChange(ctx, time.Now().UTC(), prev.Mode, next)
 }
 
 // evalLimits reads the WAF evaluation slots:

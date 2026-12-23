@@ -45,18 +45,18 @@ func (s *stubComponent) Cleanup() error {
 }
 
 func TestComponentLifecycleOrder(t *testing.T) {
-	a := &App{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	gw := &Gateway{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	var applied, cleaned []string
 	started1 := make(chan struct{})
 	started2 := make(chan struct{})
 
 	c1 := &stubComponent{name: "first", applied: &applied, cleaned: &cleaned, stopAfter: started1}
 	c2 := &stubComponent{name: "second", applied: &applied, cleaned: &cleaned, stopAfter: started2}
-	a.registerComponent(c1)
-	a.registerComponent(c2)
+	gw.registerComponent(c1)
+	gw.registerComponent(c2)
 
 	ctx, cancel := context.WithCancel(context.Background())
-	a.startComponents(ctx)
+	gw.startComponents(ctx)
 
 	select {
 	case <-started1:
@@ -69,7 +69,7 @@ func TestComponentLifecycleOrder(t *testing.T) {
 		t.Fatal("second component did not start")
 	}
 
-	if err := a.applyComponents(ctx, &config.Site{}); err != nil {
+	if err := gw.applyComponents(ctx, &config.Site{}); err != nil {
 		t.Fatalf("applyComponents: %v", err)
 	}
 	if !slices.Equal(applied, []string{"first", "second"}) {
@@ -77,25 +77,25 @@ func TestComponentLifecycleOrder(t *testing.T) {
 	}
 
 	cancel()
-	if !a.waitLoops(2 * time.Second) {
+	if !gw.waitLoops(2 * time.Second) {
 		t.Fatal("component loops did not stop after cancel")
 	}
 
-	a.cleanupComponents()
+	gw.cleanupComponents()
 	if !slices.Equal(cleaned, []string{"second", "first"}) {
 		t.Fatalf("cleanup order: want reverse [second first], got %v", cleaned)
 	}
 }
 
 func TestApplyComponentsStopsOnError(t *testing.T) {
-	a := &App{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	gw := &Gateway{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	var applied []string
 	wantErr := errors.New("boom")
 
-	a.registerComponent(&stubComponent{name: "a", applied: &applied, applyErr: wantErr})
-	a.registerComponent(&stubComponent{name: "b", applied: &applied})
+	gw.registerComponent(&stubComponent{name: "a", applied: &applied, applyErr: wantErr})
+	gw.registerComponent(&stubComponent{name: "b", applied: &applied})
 
-	err := a.applyComponents(context.Background(), &config.Site{})
+	err := gw.applyComponents(context.Background(), &config.Site{})
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("want %v, got %v", wantErr, err)
 	}

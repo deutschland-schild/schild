@@ -21,7 +21,7 @@ func TestTrustedProxiesTooBroad(t *testing.T) {
 	if !found {
 		t.Fatalf("reasons: %+v", ov.Baseline.Reasons)
 	}
-	if got := h.App.Gate.Settings().Resolver.TooBroad(); len(got) != 1 {
+	if got := h.Gateway.Gate.Settings().Resolver.TooBroad(); len(got) != 1 {
 		t.Fatalf("too broad: %v", got)
 	}
 }

@@ -21,7 +21,7 @@ storage: { path: %s }
 `
 
 // Release builds refuse the test profile (E5, ADR-0012). Test keys are refused by
-// the preflight before core.New runs (contract/preflight, the agent keys of
+// the preflight before core.NewGateway runs (contract/preflight, the agent keys of
 // host_check); the gateway holds no other key (FEAT-17).
 func TestReleaseRefusesTestProfile(t *testing.T) {
 	dir := t.TempDir()
@@ -29,7 +29,7 @@ func TestReleaseRefusesTestProfile(t *testing.T) {
 	if err := os.WriteFile(p, []byte(strings.Replace(releaseYAML, "%s", filepath.Join(dir, "data"), 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := core.New(context.Background(), core.Options{ConfigPath: p, NoListeners: true}); err == nil || !strings.Contains(err.Error(), "test") {
+	if _, err := core.NewGateway(context.Background(), core.Options{ConfigPath: p, NoListeners: true}); err == nil || !strings.Contains(err.Error(), "test") {
 		t.Fatalf("test profile accepted in a release build: %v", err)
 	}
 }

@@ -26,12 +26,12 @@ func TestRemovalOfTheLastPolicyWaitsForTheRecordOfTheMap(t *testing.T) {
 	inService(t, a, b)
 	ctx := context.Background()
 	const entries = `["entries"]`
-	website := a.h.App.Sites.View().Websites()[0].ID
-	if _, err := humanCheck(t, a.h.App).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	if _, err := humanCheck(t, a.h.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, humancheck.StoreKey, "the policy is not on both gateways", func(g *groupNode) bool {
-		e := humanCheck(t, g.h.App).Lookup(website)
+		e := humanCheck(t, g.h.Gateway).Lookup(website)
 		return e != nil && e.Policy.Mode == hc.ModeAlways
 	})
 	// Both gateways said that the map is no entry of its own any more.
@@ -48,12 +48,12 @@ func TestRemovalOfTheLastPolicyWaitsForTheRecordOfTheMap(t *testing.T) {
 		v, _ := stateOf(b.h).SharedEntryRecord(humancheck.StoreKey, entries)
 		return v == "{}" && stateOf(b.h).SharedWork("settings/"+humancheck.StoreKey) == 0
 	})
-	if e := humanCheck(t, b.h.App).Lookup(website); e == nil {
+	if e := humanCheck(t, b.h.Gateway).Lookup(website); e == nil {
 		t.Fatalf("the empty map replaced the policy of web-2: %s", humanCheckOf(t, b, website))
 	}
 
 	failed := stateOf(b.h).FailEntryLookups("settings/"+humancheck.StoreKey, entries, 1)
-	if err := humanCheck(t, a.h.App).RemovePolicy(ctx, website); err != nil {
+	if err := humanCheck(t, a.h.Gateway).RemovePolicy(ctx, website); err != nil {
 		t.Fatal(err)
 	}
 	sameStored(t, nodes, humancheck.StoreKey, "after the removal of the last policy")
@@ -61,7 +61,7 @@ func TestRemovalOfTheLastPolicyWaitsForTheRecordOfTheMap(t *testing.T) {
 		t.Fatalf("the lookup of the record of the map failed %d times, not once: the test did not reach the round it is about", n)
 	}
 	for _, g := range nodes {
-		if e := humanCheck(t, g.h.App).Lookup(website); e != nil {
+		if e := humanCheck(t, g.h.Gateway).Lookup(website); e != nil {
 			t.Errorf("%s still runs the policy: %s", g.name, humanCheckOf(t, g, website))
 		}
 	}

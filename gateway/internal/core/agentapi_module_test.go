@@ -162,7 +162,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 	}
 	// Every call is in the log, whichever instance took it.
 	h.WaitFor("the call log", func() bool {
-		calls, err := h.App.Store.ListAgentCalls(t.Context(), contractapi.TokenID(tok), 50)
+		calls, err := h.Gateway.Store.ListAgentCalls(t.Context(), contractapi.TokenID(tok), 50)
 		n := 0
 		for _, c := range calls {
 			n += max(c.Count, 1)
@@ -246,9 +246,9 @@ func TestReloadEndsWaitingAgentCalls(t *testing.T) {
 }
 
 // agentAPIOf is the agent API of a gateway without a harness.
-func agentAPIOf(t *testing.T, a *core.App) *agentapi.AgentAPIService {
+func agentAPIOf(t *testing.T, gw *core.Gateway) *agentapi.AgentAPIService {
 	t.Helper()
-	for _, m := range a.RunningModules() {
+	for _, m := range gw.RunningModules() {
 		if s, ok := m.(*agentapi.AgentAPIService); ok {
 			return s
 		}
@@ -260,7 +260,7 @@ func agentAPIOf(t *testing.T, a *core.App) *agentapi.AgentAPIService {
 func addAgentToken(t *testing.T, h *apptest.Harness, scope string) string {
 	t.Helper()
 	tok, now := contractapi.NewToken(), time.Now().UTC()
-	if err := h.App.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
+	if err := h.Gateway.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
 		Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}

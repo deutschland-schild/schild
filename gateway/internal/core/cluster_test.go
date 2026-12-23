@@ -42,8 +42,8 @@ type groupNode struct {
 	mode string
 	// extra: more YAML of this node's schild.yaml.
 	extra string
-	// beforeLoops runs on the app of the next start before its loops run.
-	beforeLoops func(a *core.App)
+	// beforeLoops runs on the gateway of the next start before its loops run.
+	beforeLoops func(gw *core.Gateway)
 }
 
 func (g *groupNode) clusterDir() string { return mesh.Dir(filepath.Join(g.dir, "data")) }
@@ -99,11 +99,11 @@ func newGroup(t *testing.T, names ...string) []*groupNode {
 }
 
 func (g *groupNode) block(ip, incident string, d time.Duration) {
-	g.h.App.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: d, Time: time.Now()}, incident)
+	g.h.Gateway.Engine().SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: d, Time: time.Now()}, incident)
 }
 
 func (g *groupNode) blocked(ip string) string {
-	bi, ok := g.h.App.Engine().ActiveBlock(netip.MustParseAddr(ip))
+	bi, ok := g.h.Gateway.Engine().ActiveBlock(netip.MustParseAddr(ip))
 	if !ok {
 		return ""
 	}
@@ -294,7 +294,7 @@ func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 }
 
 func allowed(g *groupNode, ip string) bool {
-	lvl, _ := core.RunningModule[*allowlist.AllowlistService](g.h.T, g.h.App).Match(netip.MustParseAddr(ip), time.Now())
+	lvl, _ := core.RunningModule[*allowlist.AllowlistService](g.h.T, g.h.Gateway).Match(netip.MustParseAddr(ip), time.Now())
 	return lvl != ""
 }
 
@@ -305,34 +305,34 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 
 	// A scenario mode set in the dashboard of web-1 holds on web-2.
 	mode := "observe"
-	if b.h.App.Engine().Mode("path_probing") == mode {
+	if b.h.Gateway.Engine().Mode("path_probing") == mode {
 		mode = "block"
 	}
-	if _, err := a.h.App.ApplyBehaviour(ctx, map[string]string{"path_probing": mode}, nil, nil); err != nil {
+	if _, err := a.h.Gateway.ApplyBehaviour(ctx, map[string]string{"path_probing": mode}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.App.Engine().Mode("path_probing") == mode })
+	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.Gateway.Engine().Mode("path_probing") == mode })
 
 	// The CRS set to detect on web-2 detects on web-1.
 	if _, err := apptest.Module[*impl.WAFService](b.h).SetState(ctx, "crs", "detect", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return a.h.App.Config().Rules.CRS.State == "detect" })
+	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return a.h.Gateway.Config().Rules.CRS.State == "detect" })
 	// And the change of web-1 before stands on both: the later value holds
 	// the earlier one.
-	if a.h.App.Engine().Mode("path_probing") != mode || b.h.App.Engine().Mode("path_probing") != mode {
+	if a.h.Gateway.Engine().Mode("path_probing") != mode || b.h.Gateway.Engine().Mode("path_probing") != mode {
 		t.Error("the second change took the first one back")
 	}
 
 	// An own address added on web-1 passes on web-2.
-	if err := a.h.App.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.77", Label: "office", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := a.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.77", Label: "office", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 allows the address web-1 allowed", func() bool { return allowed(b, "198.51.100.77") })
 
 	// The first password is set on web-1; web-2 knows the user and the session.
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.App.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
 	b.h.Client, b.h.CSRF = a.h.Client, a.h.CSRF
 	b.h.WaitFor("the session of web-1 holds on web-2", func() bool {
 		req, _ := http.NewRequest("GET", b.h.Dash.URL+"/api/v0/overview", nil)
@@ -353,7 +353,7 @@ func TestGroupErasesAnAddressOnEveryNode(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	const ip = "203.0.113.120"
-	if err := b.h.App.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.88", Label: "stays", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := b.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.88", Label: "stays", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 took the allowlist", func() bool { return allowed(a, "198.51.100.88") })
@@ -407,12 +407,12 @@ func TestJoiningNodeAddsWhatItHoldsToTheGroup(t *testing.T) {
 	a, b := nodes[0], nodes[1]
 	ctx := context.Background()
 	a.start(t)
-	if err := a.h.App.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.1", Label: "of the group", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := a.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.1", Label: "of the group", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	// web-2 ran alone before, with an allowlist of its own.
 	solo := apptest.New(t, apptest.Options{Dir: b.dir})
-	if err := solo.App.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.2", Label: "of web-2 alone", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := solo.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.2", Label: "of web-2 alone", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := solo.Stop(); err != nil {
@@ -437,7 +437,7 @@ func mustURL(s string) *url.URL {
 
 func eventsOf(t *testing.T, g *groupNode, ip string) int {
 	t.Helper()
-	rows, err := g.h.App.Store.EventsByIP(context.Background(), ip, 50)
+	rows, err := g.h.Gateway.Store.EventsByIP(context.Background(), ip, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -482,7 +482,7 @@ func TestGroupNodeDrains(t *testing.T) {
 	if closes() {
 		t.Fatal("an answer of a node in service asks to close the connection")
 	}
-	h.App.Drain()
+	h.Gateway.Drain()
 	h.WaitFor("the readiness answer turns to 503", func() bool { return ready() == 503 })
 	// During the delay every answer asks the client to close: a client
 	// that keeps its connection open leaves before the node stops.
@@ -620,11 +620,11 @@ const attack = "/?q=<script>alert(document.cookie)</script>"
 
 func requestsOf(t *testing.T, g *groupNode, ip string) int {
 	t.Helper()
-	if g.h.App.Requests == nil {
+	if g.h.Gateway.Requests == nil {
 		t.Fatal("no request ring")
 	}
-	g.h.App.Ring().Flush()
-	recs, err := g.h.App.Requests.ByIP(context.Background(), netip.MustParseAddr(ip), 50, time.Now())
+	g.h.Gateway.Ring().Flush()
+	recs, err := g.h.Gateway.Requests.ByIP(context.Background(), netip.MustParseAddr(ip), 50, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -643,7 +643,7 @@ func TestGroupSharesEventsIncidentsAndRequests(t *testing.T) {
 	}
 	a.h.Visit("GET", "/impressum", ip, "", "")
 	a.h.Flush()
-	rows, err := a.h.App.Store.EventsByIP(ctx, ip, 50)
+	rows, err := a.h.Gateway.Store.EventsByIP(ctx, ip, 50)
 	if err != nil || len(rows) == 0 {
 		t.Fatalf("web-1 holds no event of its own request: %v", err)
 	}
@@ -658,7 +658,7 @@ func TestGroupSharesEventsIncidentsAndRequests(t *testing.T) {
 	}
 	b.h.WaitFor("web-2 holds the events of web-1", func() bool { return eventsOf(t, b, ip) == len(rows) })
 	b.h.WaitFor("web-2 holds the incident of web-1", func() bool {
-		in, err := b.h.App.Store.GetIncident(ctx, incident)
+		in, err := b.h.Gateway.Store.GetIncident(ctx, incident)
 		return err == nil && in != nil && in.IP == ip
 	})
 	b.h.WaitFor("web-2 holds the requests web-1 served", func() bool { return requestsOf(t, b, ip) >= 2 })
@@ -729,10 +729,10 @@ func TestGroupKeepsBothOfTwoChangesToOneList(t *testing.T) {
 	ctx := context.Background()
 	for i := 0; i < 10; i++ {
 		x, y := fmt.Sprintf("198.51.101.%d", i+1), fmt.Sprintf("198.51.102.%d", i+1)
-		if err := a.h.App.Store.AddAllow(ctx, &store.AllowEntry{IP: x, Label: "a", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := a.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: x, Label: "a", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := b.h.App.Store.AddAllow(ctx, &store.AllowEntry{IP: y, Label: "b", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := b.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: y, Label: "b", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -758,18 +758,18 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user", func() bool { return b.h.App.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
 	// The sessions as the browsers keep them: a restart makes a new harness.
 	sessions := map[string][]*http.Cookie{}
 	keep := func(g *groupNode) { sessions[g.name] = g.h.Client.Jar.Cookies(mustURL(g.h.Dash.URL)) }
 	keep(a)
 	add := func(g *groupNode, ip string) {
-		if err := g.h.App.Store.AddAllow(ctx, &store.AllowEntry{IP: ip, Label: g.name, Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := g.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: ip, Label: g.name, Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	days := func(g *groupNode, events, summaries *int) {
-		if _, err := g.h.App.Apply(ctx, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: events, SummariesDays: summaries}}); err != nil {
+		if _, err := g.h.Gateway.Apply(ctx, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: events, SummariesDays: summaries}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -793,7 +793,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 	for _, g := range []*groupNode{a, b} {
 		g.h.WaitFor(g.name+" allows the addresses of both sides", func() bool { return allowed(g, "203.0.113.53") && allowed(g, "203.0.113.54") })
 		g.h.WaitFor(g.name+" holds the settings of both sides", func() bool {
-			r := g.h.App.Config().Retention
+			r := g.h.Gateway.Config().Retention
 			return r.EventsDays == 11 && r.SummariesDays == 200
 		})
 	}
@@ -840,9 +840,9 @@ func TestFreshGroupKeepsAWriteMadeRightAfterStart(t *testing.T) {
 	a.h.Login()
 	start(b)
 	ctx := context.Background()
-	b.h.WaitFor("web-2 knows the user set on web-1", func() bool { return b.h.App.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user set on web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
 	time.Sleep(2 * time.Second)
-	if !a.h.App.Store.HasUsers(ctx) || !b.h.App.Store.HasUsers(ctx) {
+	if !a.h.Gateway.Store.HasUsers(ctx) || !b.h.Gateway.Store.HasUsers(ctx) {
 		t.Fatal("the first password is gone")
 	}
 	if code, body := a.h.API("GET", "/overview", nil); code != 200 {
@@ -864,9 +864,9 @@ func TestJoiningNodeWithNothingDoesNotEmptyTheGroup(t *testing.T) {
 	a.h.Login()
 	b.start(t)
 	ctx := context.Background()
-	b.h.WaitFor("web-2 took the users of the group", func() bool { return b.h.App.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 took the users of the group", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
 	time.Sleep(1500 * time.Millisecond) // a round of both nodes
-	if !a.h.App.Store.HasUsers(ctx) {
+	if !a.h.Gateway.Store.HasUsers(ctx) {
 		t.Fatal("web-1 lost its users to the empty table of the node that joined")
 	}
 	if code, body := a.h.API("GET", "/overview", nil); code != 200 {
@@ -1042,7 +1042,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	// the time web-1 set was replaced by the group's, and web-2 never saw
 	// it (the test then waited a minute for nothing: issue #57).
 	b.h.WaitFor("both nodes run the browser check of the group, every field of it", func() bool {
-		x, y := humanCheck(t, a.h.App).Current(), humanCheck(t, b.h.App).Current()
+		x, y := humanCheck(t, a.h.Gateway).Current(), humanCheck(t, b.h.Gateway).Current()
 		if x == nil || y == nil {
 			return false
 		}
@@ -1050,15 +1050,15 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 		ys, yerr := json.Marshal(y)
 		return xerr == nil && yerr == nil && string(xs) == string(ys)
 	})
-	key := string(humanCheck(t, a.h.App).Current().ClearanceKey)
+	key := string(humanCheck(t, a.h.Gateway).Current().ClearanceKey)
 	// The keys age two days on both nodes; the background task is paused,
 	// so only a startup rotation could change them.
 	old := time.Now().UTC().Add(-48 * time.Hour)
-	if err := a.h.App.AgeHumanCheckKeys(context.Background(), old); err != nil {
+	if err := a.h.Gateway.AgeHumanCheckKeys(context.Background(), old); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the aged keys", func() bool {
-		st := humanCheck(t, b.h.App).Current()
+		st := humanCheck(t, b.h.Gateway).Current()
 		return st.KeysRotatedAt.Equal(old)
 	})
 	if err := b.h.Stop(); err != nil {
@@ -1066,7 +1066,7 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	}
 	b.start(t)
 	// At its start web-2 runs the keys it held, never keys it made itself.
-	if got := string(humanCheck(t, b.h.App).Current().ClearanceKey); got != key {
+	if got := string(humanCheck(t, b.h.Gateway).Current().ClearanceKey); got != key {
 		t.Fatal("web-2 rotated the keys at its start, on its own")
 	}
 	// Now enable the task so the group rotates them once: both nodes end
@@ -1074,12 +1074,12 @@ func TestGroupNodeDoesNotRotateBrowserCheckKeysAtItsStart(t *testing.T) {
 	core.SetHumanCheckKeysLook(time.Second)
 	for _, g := range []*groupNode{a, b} {
 		g.h.WaitFor(g.name+" runs the keys the group rotated", func() bool {
-			st := humanCheck(t, g.h.App).Current()
+			st := humanCheck(t, g.h.Gateway).Current()
 			return string(st.ClearanceKey) != key && string(st.PrevClearanceKey) == key
 		})
 	}
 	b.h.WaitFor("both nodes run the same new keys", func() bool {
-		return string(humanCheck(t, a.h.App).Current().ClearanceKey) == string(humanCheck(t, b.h.App).Current().ClearanceKey)
+		return string(humanCheck(t, a.h.Gateway).Current().ClearanceKey) == string(humanCheck(t, b.h.Gateway).Current().ClearanceKey)
 	})
 }
 
@@ -1125,7 +1125,7 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	a.block("203.0.113.180", "S-BEFORE", 15*time.Minute)
 	b.h.WaitFor("web-2 holds the block of the old group", func() bool { return b.blocked("203.0.113.180") == "S-BEFORE" })
 
-	b.h.WaitFor("web-2 is in service in the old group", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service in the old group", func() bool { return b.h.Gateway.Group().InService() })
 	// web-2 goes first. It is alone in the new group and keeps what it held.
 	renew(b)
 	if g := nodeOf(b.h).Group(); g == oldGroup {
@@ -1133,7 +1133,7 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	}
 	// It was in step with the old group and carries that along: alone in
 	// the new one it serves after the wait, like a node that finds nobody.
-	b.h.WaitFor("web-2 serves alone in the new group", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 serves alone in the new group", func() bool { return b.h.Gateway.Group().InService() })
 	if got := b.blocked("203.0.113.180"); got != "S-BEFORE" {
 		t.Fatalf("web-2 lost the block of the old group over the change: %q", got)
 	}
@@ -1192,8 +1192,8 @@ func TestUnblockOnAnotherNodeInTheMomentTheBlockStarts(t *testing.T) {
 		body string
 	}
 	answers := make(chan answer, 1)
-	defer core.SetTestBlockRuns(func(x *core.App, in string) {
-		if x != b.h.App || in != incident {
+	defer core.SetTestBlockRuns(func(x *core.Gateway, in string) {
+		if x != b.h.Gateway || in != incident {
 			return
 		}
 		code, body := b.h.API("POST", "/incidents/"+incident+"/unblock", map[string]any{})

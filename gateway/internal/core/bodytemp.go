@@ -81,9 +81,9 @@ func spoolBytes(dir string) int64 {
 }
 
 // spoolLoop keeps schild_body_spool_bytes current.
-func (a *App) spoolLoop(ctx context.Context) {
-	dir := BodyTempDir(a.dataDir)
-	scan := func() { a.Metrics.BodySpoolBytes.Set(float64(spoolBytes(dir))) }
+func (gw *Gateway) spoolLoop(ctx context.Context) {
+	dir := BodyTempDir(gw.dataDir)
+	scan := func() { gw.Metrics.BodySpoolBytes.Set(float64(spoolBytes(dir))) }
 	scan()
 	every(ctx, spoolScanEvery, scan)
 }

@@ -192,7 +192,7 @@ func TestMixedVersionRollbackKeepsAnUnsentEdit(t *testing.T) {
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a, b)
-	if err := a.h.App.Store.Put(ctx, key, []byte(start)); err != nil {
+	if err := a.h.Gateway.Store.Put(ctx, key, []byte(start)); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the value", func() bool { return kvOf(b, key) != "" })
@@ -201,7 +201,7 @@ func TestMixedVersionRollbackKeepsAnUnsentEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	solo := apptest.New(t, apptest.Options{Dir: a.dir})
-	if err := solo.App.Store.Put(ctx, key, []byte(edit)); err != nil {
+	if err := solo.Gateway.Store.Put(ctx, key, []byte(edit)); err != nil {
 		t.Fatal(err)
 	}
 	if err := solo.Stop(); err != nil {
@@ -249,8 +249,8 @@ func TestMixedVersionFirstPolicyHoldsAfterTheLastUpgrade(t *testing.T) {
 	p.wait("ready")
 	a.start(t)
 	inService(t, a)
-	website := a.h.App.Sites.View().Websites()[0].ID
-	if _, err := humanCheck(t, a.h.App).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	if _, err := humanCheck(t, a.h.Gateway).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	p.tell("policy")
@@ -260,12 +260,12 @@ func TestMixedVersionFirstPolicyHoldsAfterTheLastUpgrade(t *testing.T) {
 	b.start(t)
 	inService(t, a, b)
 	onBoth(t, nodes, humancheck.StoreKey, "after the last upgrade the gateways do not both run the policy", func(g *groupNode) bool {
-		e := humanCheck(t, g.h.App).Lookup(website)
+		e := humanCheck(t, g.h.Gateway).Lookup(website)
 		return e != nil && e.Policy.Mode == hc.ModeAlways
 	})
 	sameStored(t, nodes, humancheck.StoreKey, "after the last upgrade")
 	staysOnBoth(t, nodes, humancheck.StoreKey, "both gateways ran the policy after the last upgrade", func(g *groupNode) bool {
-		e := humanCheck(t, g.h.App).Lookup(website)
+		e := humanCheck(t, g.h.Gateway).Lookup(website)
 		return e != nil && e.Policy.Mode == hc.ModeAlways
 	})
 	p.finish()

@@ -184,7 +184,7 @@ func TestAgentAPISwitchHoldsOnEveryNodeOfAGroup(t *testing.T) {
 	// (The test went on at that point and waited a minute for nothing:
 	// issue #57.) So web-2 holds every field of the switch of web-1 first.
 	stored := func(g *groupNode) map[string]any {
-		raw, err := g.h.App.Store.Get(context.Background(), "agent_api_v1")
+		raw, err := g.h.Gateway.Store.Get(context.Background(), "agent_api_v1")
 		if err != nil {
 			return nil
 		}
@@ -216,7 +216,7 @@ func TestPartOfTheAgentAPISwitchChangesNothing(t *testing.T) {
 	b.h.Login()
 	for _, g := range []*groupNode{a, b} {
 		g := g
-		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.App.Group().InService() })
+		g.h.WaitFor(g.name+" is in step", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	hand := func(field, value string) {
 		t.Helper()
@@ -227,7 +227,7 @@ func TestPartOfTheAgentAPISwitchChangesNothing(t *testing.T) {
 		}
 	}
 	stored := func() string {
-		raw, _ := b.h.App.Store.Get(context.Background(), "agent_api_v1")
+		raw, _ := b.h.Gateway.Store.Get(context.Background(), "agent_api_v1")
 		return string(raw)
 	}
 	hand("updated_at", `"2026-12-21T10:00:00Z"`)

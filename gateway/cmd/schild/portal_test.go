@@ -23,7 +23,7 @@ import (
 func TestPortalCLI(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	cfg := filepath.Join(h.Dir, "schild.yaml")
-	data := filepath.Dir(h.App.Store.Path())
+	data := filepath.Dir(h.Gateway.Store.Path())
 	now := time.Now()
 	run := func(args ...string) (string, error) {
 		var out bytes.Buffer
@@ -53,11 +53,11 @@ func TestPortalCLI(t *testing.T) {
 		t.Fatalf("add: %s", out)
 	}
 	ctx := context.Background()
-	raw, err := h.App.Store.Get(ctx, portal_api_keys.StoreKey)
+	raw, err := h.Gateway.Store.Get(ctx, portal_api_keys.StoreKey)
 	if err != nil || bytes.Contains(raw, []byte(secret)) || bytes.Contains(raw, []byte(secret[5:])) {
 		t.Fatalf("the store holds the key: %v", err)
 	}
-	keys := portal_api_keys.NewStore(h.App.Store)
+	keys := portal_api_keys.NewStore(h.Gateway.Store)
 	k, err := keys.ByHash(ctx, contract.HashKey(secret))
 	if err != nil || !k.Active(now) || !k.Covers("blog.example") || k.Covers("other.example") || len(k.Rights("shop.example")) != 3 || k.Rights("other.example") != nil {
 		t.Fatalf("stored key: %+v %v", k, err)
@@ -113,7 +113,7 @@ func TestPortalCLI(t *testing.T) {
 	// host (auditlog.ForStore) reads the outbox alone, and the gateway moves
 	// the entries out of it every ten seconds: read that way, the entries
 	// of the first steps were gone when the move ran during the test.
-	items, _, err := h.App.Audit.List(ctx, auditlog.Filter{}, "", 100)
+	items, _, err := h.Gateway.Audit.List(ctx, auditlog.Filter{}, "", 100)
 	if err != nil {
 		t.Fatal(err)
 	}

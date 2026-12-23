@@ -21,23 +21,23 @@ import (
 // blocks in ingress mode, upstream.site_hosts in proxy mode. A Caddyfile
 // that cannot be read gives the one website "default" (the adapter
 // refuses it anyway).
-func (a *App) websitesView(cfg *config.Site) *sites.View {
+func (gw *Gateway) websitesView(cfg *config.Site) *sites.View {
 	var v *sites.View
-	if a.first != nil {
-		v = a.first.view
+	if gw.first != nil {
+		v = gw.first.view
 	} else {
-		v = deriveWebsites(cfg, a.dataDir, nil)
+		v = deriveWebsites(cfg, gw.dataDir, nil)
 	}
 	if !cfg.CaddyIngress() {
 		return v
 	}
 	switch {
 	case notDerived(v):
-		a.log.Warn("websites not derived from the Caddyfile, counting everything as one website", "err", v.Err)
+		gw.log.Warn("websites not derived from the Caddyfile, counting everything as one website", "err", v.Err)
 	case v.Err != nil:
-		a.log.Warn("a Caddyfile block is no website (dropped), the other websites stay", "err", v.Err, "count", len(v.Websites()))
+		gw.log.Warn("a Caddyfile block is no website (dropped), the other websites stay", "err", v.Err, "count", len(v.Websites()))
 	default:
-		a.log.Info("websites", "count", len(v.Websites()), "tracked", v.Tracked(), "other", v.Untracked())
+		gw.log.Info("websites", "count", len(v.Websites()), "tracked", v.Tracked(), "other", v.Untracked())
 	}
 	return v
 }
@@ -59,9 +59,9 @@ func websiteSettingsLeft(cfg *config.Site, v *sites.View) []string {
 }
 
 // protectedWebsites are the ids of the websites whose requests schild sees.
-func (a *App) protectedWebsites() []string {
+func (gw *Gateway) protectedWebsites() []string {
 	var ids []string
-	for _, w := range a.Sites.View().Websites() {
+	for _, w := range gw.Sites.View().Websites() {
 		if w.Protection != websites.Unprotected {
 			ids = append(ids, w.ID)
 		}
@@ -113,7 +113,7 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, body [
 }
 
 // WebsiteCount is the number of websites of cfg (the metrics.db bound of
-// the disk budget grows with it; preflight runs before the app exists).
+// the disk budget grows with it; preflight runs before the gateway exists).
 func WebsiteCount(cfg *config.Site, dataDir string) int {
 	return len(deriveWebsites(cfg, dataDir, nil).Websites())
 }
@@ -127,9 +127,9 @@ func configSHA(c *config.Site) string {
 
 // logConfigChange appends to the configuration change log when the hash
 // or the mode differs from the last entry (start and dashboard changes).
-func (a *App) logConfigChange(ctx context.Context, at time.Time, prevMode string, c *config.Site) {
+func (gw *Gateway) logConfigChange(ctx context.Context, at time.Time, prevMode string, c *config.Site) {
 	sha := configSHA(c)
-	last, err := a.Store.LastConfigChange(ctx)
+	last, err := gw.Store.LastConfigChange(ctx)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return
 	}
@@ -141,7 +141,7 @@ func (a *App) logConfigChange(ctx context.Context, at time.Time, prevMode string
 			prevMode = last.ModeTo
 		}
 	}
-	if err := a.Store.AddConfigChange(ctx, store.ConfigChange{Time: at, ModeFrom: prevMode, ModeTo: c.Mode, SHA256: sha}); err != nil {
-		a.log.Warn("configuration change log", "err", err)
+	if err := gw.Store.AddConfigChange(ctx, store.ConfigChange{Time: at, ModeFrom: prevMode, ModeTo: c.Mode, SHA256: sha}); err != nil {
+		gw.log.Warn("configuration change log", "err", err)
 	}
 }

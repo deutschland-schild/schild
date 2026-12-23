@@ -19,7 +19,7 @@ import (
 // not compare as equal.
 func kvOf(g *groupNode, key string) string {
 	g.h.T.Helper()
-	v, err := g.h.App.Store.Get(context.Background(), key)
+	v, err := g.h.Gateway.Store.Get(context.Background(), key)
 	if errors.Is(err, store.ErrNotFound) {
 		return ""
 	}
@@ -57,7 +57,7 @@ func TestAKeyNobodyRegisteredIsSharedInAGroup(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	put := func(g *groupNode, key, v string) {
-		if err := g.h.App.Store.Put(ctx, key, []byte(v)); err != nil {
+		if err := g.h.Gateway.Store.Put(ctx, key, []byte(v)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,7 +109,7 @@ func TestAKeyNobodyRegisteredIsSharedInAGroup(t *testing.T) {
 	a.h.WaitFor("the entry removed on web-2 is gone on web-1", func() bool { return ids(a) == "mail-2 ntfy-1 " })
 
 	// A key removed on one node is removed on the other.
-	if err := a.h.App.Store.Delete(ctx, "future_feature_v1"); err != nil {
+	if err := a.h.Gateway.Store.Delete(ctx, "future_feature_v1"); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("the key removed on web-1 is gone on web-2", func() bool { return kvOf(b, "future_feature_v1") == "" })

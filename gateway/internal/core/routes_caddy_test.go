@@ -55,24 +55,24 @@ const sentSite = "\nhttp://sent.example:{port} {\n\tschild\n\treverse_proxy {bac
 func TestRouteCallThatIsNotStoredRunsNothing(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
 	ctx := context.Background()
-	if err := b.App.PutRoute(ctx, benchRoute(b, "first")); err != nil {
+	if err := b.Gateway.PutRoute(ctx, benchRoute(b, "first")); err != nil {
 		t.Fatal(err)
 	}
 	unblock := blockRoutesFile(t, b.data())
-	if err := b.App.PutRoute(ctx, benchRoute(b, "extra")); core.RouteCode(err) != core.RouteNotStored {
+	if err := b.Gateway.PutRoute(ctx, benchRoute(b, "extra")); core.RouteCode(err) != core.RouteNotStored {
 		t.Fatalf("a route whose file is not written: %v, want a refusal with the code %s", err, core.RouteNotStored)
 	}
-	if _, held, _ := b.App.GetRoute("extra"); held || b.served("extra.example") {
+	if _, held, _ := b.Gateway.GetRoute("extra"); held || b.served("extra.example") {
 		t.Fatalf("the refused route is held: %v, served: %v; want neither", held, b.served("extra.example"))
 	}
-	if err := b.App.DeleteRoute(ctx, "first"); core.RouteCode(err) != core.RouteNotStored {
+	if err := b.Gateway.DeleteRoute(ctx, "first"); core.RouteCode(err) != core.RouteNotStored {
 		t.Fatalf("a removal whose file is not written: %v, want a refusal with the code %s", err, core.RouteNotStored)
 	}
-	if _, held, _ := b.App.GetRoute("first"); !held || !b.served("first.example") {
+	if _, held, _ := b.Gateway.GetRoute("first"); !held || !b.served("first.example") {
 		t.Fatalf("the route whose removal was refused is held: %v, served: %v; want both", held, b.served("first.example"))
 	}
 	unblock()
-	if err := b.App.DeleteRoute(ctx, "first"); err != nil || b.served("first.example") {
+	if err := b.Gateway.DeleteRoute(ctx, "first"); err != nil || b.served("first.example") {
 		t.Fatalf("the removal once the file can be written: %v, still served: %v", err, b.served("first.example"))
 	}
 }
@@ -100,25 +100,25 @@ func TestRouteCallWithoutARecordRunsNothing(t *testing.T) {
 		_, body := getHost(t, "http://"+a.h.IngressAddr+"/", host)
 		return body == "app ok"
 	}
-	if err := a.h.App.PutRoute(ctx, testRoute("first", a.h.Backend.URL)); err != nil || !served("first.example") {
+	if err := a.h.Gateway.PutRoute(ctx, testRoute("first", a.h.Backend.URL)); err != nil || !served("first.example") {
 		t.Fatalf("a route: %v, served: %v", err, served("first.example"))
 	}
-	b.h.WaitFor("web-2 holds the route", func() bool { _, ok, _ := b.h.App.GetRoute("first"); return ok })
+	b.h.WaitFor("web-2 holds the route", func() bool { _, ok, _ := b.h.Gateway.GetRoute("first"); return ok })
 
 	loads.FailPublish(2)
-	if err := a.h.App.PutRoute(ctx, testRoute("extra", a.h.Backend.URL)); core.RouteCode(err) != core.RouteNotStored {
+	if err := a.h.Gateway.PutRoute(ctx, testRoute("extra", a.h.Backend.URL)); core.RouteCode(err) != core.RouteNotStored {
 		t.Fatalf("a route whose record is not written: %v, want a refusal with the code %s", err, core.RouteNotStored)
 	}
-	if _, held, _ := a.h.App.GetRoute("extra"); held || served("extra.example") {
+	if _, held, _ := a.h.Gateway.GetRoute("extra"); held || served("extra.example") {
 		t.Fatalf("the refused route is held: %v, served: %v; want neither", held, served("extra.example"))
 	}
-	if err := a.h.App.DeleteRoute(ctx, "first"); core.RouteCode(err) != core.RouteNotStored {
+	if err := a.h.Gateway.DeleteRoute(ctx, "first"); core.RouteCode(err) != core.RouteNotStored {
 		t.Fatalf("a removal whose record is not written: %v, want a refusal with the code %s", err, core.RouteNotStored)
 	}
-	if _, held, _ := a.h.App.GetRoute("first"); !held || !served("first.example") {
+	if _, held, _ := a.h.Gateway.GetRoute("first"); !held || !served("first.example") {
 		t.Fatalf("the route whose removal was refused is held: %v, served: %v; want both", held, served("first.example"))
 	}
-	if list, err := b.h.App.ListRoutes(); err != nil || len(list) != 1 {
+	if list, err := b.h.Gateway.ListRoutes(); err != nil || len(list) != 1 {
 		got := len(list)
 		t.Fatalf("web-2 holds %d routes after two refused calls on web-1, want 1", got)
 	}
@@ -135,7 +135,7 @@ func TestRoutesAreSetBehindTheCaddyfileInForce(t *testing.T) {
 		t.Fatal("the new website is not served")
 	}
 	for _, id := range []string{"extra", "more"} {
-		if err := b.App.PutRoute(ctx, benchRoute(b, id)); err != nil {
+		if err := b.Gateway.PutRoute(ctx, benchRoute(b, id)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -144,7 +144,7 @@ func TestRoutesAreSetBehindTheCaddyfileInForce(t *testing.T) {
 	}
 	unchanged := func(when string, routes int) {
 		t.Helper()
-		_, text, additional := b.App.IngressInForce()
+		_, text, additional := b.Gateway.IngressInForce()
 		if string(text) != file || strings.Count(additional, "# schild-route: ") != routes {
 			t.Fatalf("%s: runs\n%s\nand behind it\n%s", when, text, additional)
 		}
@@ -157,7 +157,7 @@ func TestRoutesAreSetBehindTheCaddyfileInForce(t *testing.T) {
 	}
 	unchanged("with two routes", 2)
 	for _, id := range []string{"extra", "more"} {
-		if err := b.App.DeleteRoute(ctx, id); err != nil {
+		if err := b.Gateway.DeleteRoute(ctx, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -171,7 +171,7 @@ func TestRoutesAreSetBehindTheCaddyfileInForce(t *testing.T) {
 // the routes along: no look has to load them again.
 func TestRoutesRunWithAnotherCaddyfile(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
-	if err := b.App.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil || !b.served("extra.example") {
+	if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil || !b.served("extra.example") {
 		t.Fatalf("a route: %v, served: %v", err, b.served("extra.example"))
 	}
 	b.load(groupCaddyfile + sentSite)
@@ -220,7 +220,7 @@ func writeRoutes(t *testing.T, dir string, all ...routes.Route) {
 func TestARouteDoesNotLoadAChangedCaddyfile(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
 	b.write(groupCaddyfile + sentSite)
-	if err := b.App.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
+	if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
 		t.Fatal(err)
 	}
 	if b.served("sent.example") || !b.served("extra.example") || !b.served("shop.example") {
@@ -236,7 +236,7 @@ func TestTextThatLooksLikeARouteStaysInTheCaddyfile(t *testing.T) {
 	ctx := context.Background()
 	b.load(groupCaddyfile + "\n# schild-route: mine\n" + strings.TrimPrefix(sentSite, "\n"))
 	for _, id := range []string{"extra", "more"} {
-		if err := b.App.PutRoute(ctx, benchRoute(b, id)); err != nil {
+		if err := b.Gateway.PutRoute(ctx, benchRoute(b, id)); err != nil {
 			t.Fatal(err)
 		}
 		if !b.served("sent.example") || !b.served(id+".example") {
@@ -244,7 +244,7 @@ func TestTextThatLooksLikeARouteStaysInTheCaddyfile(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"extra", "more"} {
-		if err := b.App.DeleteRoute(ctx, id); err != nil {
+		if err := b.Gateway.DeleteRoute(ctx, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -259,13 +259,13 @@ func TestTextThatLooksLikeARouteStaysInTheCaddyfile(t *testing.T) {
 func TestRouteLoadKeepsACaddyfileLoadedMeanwhile(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
 	ctx := context.Background()
-	if err := b.App.PutRoute(ctx, benchRoute(b, "first")); err != nil {
+	if err := b.Gateway.PutRoute(ctx, benchRoute(b, "first")); err != nil {
 		t.Fatal(err)
 	}
 	var once sync.Once
 	restore := core.BeforeRouteSwap(b.data(), func() { once.Do(func() { b.load(groupCaddyfile + sentSite) }) })
 	defer restore()
-	err := b.App.PutRoute(ctx, benchRoute(b, "extra"))
+	err := b.Gateway.PutRoute(ctx, benchRoute(b, "extra"))
 	restore()
 	if err != nil {
 		t.Fatalf("the route: %v", err)
@@ -279,7 +279,7 @@ func TestRouteLoadKeepsACaddyfileLoadedMeanwhile(t *testing.T) {
 		}
 	}
 	all("after the call")
-	b.App.SyncRoutes()
+	b.Gateway.SyncRoutes()
 	all("after the next look")
 }
 
@@ -301,7 +301,7 @@ func TestStartRemovesAKeptCaddyfileThatHoldsNothingElse(t *testing.T) {
 			if _, err := os.Stat(core.SentCaddyfilePath(b.data())); !os.IsNotExist(err) {
 				t.Errorf("the kept Caddyfile is still there: %v", err)
 			}
-			if err := b.App.PutRoute(context.Background(), testRoute("extra", "http://127.0.0.1:1")); err != nil {
+			if err := b.Gateway.PutRoute(context.Background(), testRoute("extra", "http://127.0.0.1:1")); err != nil {
 				t.Fatal(err)
 			}
 			for _, id := range []string{"kept", "extra"} {
@@ -347,7 +347,7 @@ func TestKeptCaddyfileLeavesOtherFiles(t *testing.T) {
 		}
 	}
 	for range 2 { // the second time there is nothing to do
-		if err := core.DropSentCaddyfile(b.App.Config(), data, slog.Default()); err != nil {
+		if err := core.DropSentCaddyfile(b.Gateway.Config(), data, slog.Default()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -362,7 +362,7 @@ func TestKeptCaddyfileLeavesOtherFiles(t *testing.T) {
 // A reload would take them away, so it is refused.
 func TestReloadWithUnreadableRoutesIsRefused(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
-	if err := b.App.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
+	if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(b.data(), "routes.json"), []byte("[{"), 0o600); err != nil {

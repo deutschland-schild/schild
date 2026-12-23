@@ -19,7 +19,7 @@ import (
 // stop of the gateway ends both.
 func TestRulesOutliveAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
-	st := h.App.Store
+	st := h.Gateway.Store
 	module := apptest.Module[*impl.WAFService](h)
 	var loops []string
 	h.WaitFor("the updates of the hub", func() bool { loops = hubLoops(); return len(loops) > 0 }) // the goroutine has its first turn after the start

@@ -19,7 +19,7 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 
-	codeB := b.h.App.SetupCode()
+	codeB := b.h.Gateway.SetupCode()
 	if codeB == "" {
 		t.Fatal("web-2 started without a first-run setup code")
 	}
@@ -27,20 +27,20 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	// Set up the dashboard password on web-1 and wait until web-2 takes the user.
 	a.h.Login()
 	b.h.WaitFor("web-2 received logins from cluster", func() bool {
-		return b.h.App.Store.HasUsers(ctx)
+		return b.h.Gateway.Store.HasUsers(ctx)
 	})
 
 	// Reset dashboard access on web-1; web-2 receives the user removal.
 	reset := host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: "operator"}
-	if resp := a.h.App.Control(ctx, reset); !resp.OK {
+	if resp := a.h.Gateway.Control(ctx, reset); !resp.OK {
 		t.Fatalf("reset on web-1: %s", resp.Error)
 	}
 	b.h.WaitFor("web-2 cleared users after reset on web-1", func() bool {
-		return !b.h.App.Store.HasUsers(ctx)
+		return !b.h.Gateway.Store.HasUsers(ctx)
 	})
 
 	// web-2's old startup setup code must no longer work.
-	if resp := b.h.App.Control(ctx, host_commands.Request{Op: host_commands.OpSetupCode}); resp.OK {
+	if resp := b.h.Gateway.Control(ctx, host_commands.Request{Op: host_commands.OpSetupCode}); resp.OK {
 		t.Fatalf("web-2 control still returns a first-run setup code: %q", resp.SetupCode)
 	}
 	code, body := b.h.API("POST", "/auth/setup", map[string]string{
@@ -52,7 +52,7 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	}
 
 	// A local reset on web-2 itself must still work with its fresh reset code.
-	resp := b.h.App.Control(ctx, reset)
+	resp := b.h.Gateway.Control(ctx, reset)
 	if !resp.OK {
 		t.Fatalf("reset on web-2: %s", resp.Error)
 	}

@@ -15,18 +15,18 @@ var loopRestart = time.Minute
 // rule updates, geo downloads and retention read data from outside, and none
 // of them may take the proxy down, nor stop for good without a trace. Run
 // waits for every loop before it closes the stores.
-func (a *App) goLoop(ctx context.Context, name string, f func(context.Context)) {
-	a.startLoop(ctx, name, f)
+func (gw *Gateway) goLoop(ctx context.Context, name string, f func(context.Context)) {
+	gw.startLoop(ctx, name, f)
 }
 
 // startLoop is goLoop with a channel that is closed when the loop has ended.
-func (a *App) startLoop(ctx context.Context, name string, f func(context.Context)) (ended <-chan struct{}) {
+func (gw *Gateway) startLoop(ctx context.Context, name string, f func(context.Context)) (ended <-chan struct{}) {
 	done := make(chan struct{})
-	a.loops.Add(1)
+	gw.loops.Add(1)
 	go func() {
-		defer a.loops.Done()
+		defer gw.loops.Done()
 		defer close(done)
-		for a.runLoop(ctx, name, f) {
+		for gw.runLoop(ctx, name, f) {
 			select {
 			case <-ctx.Done():
 				return
@@ -38,9 +38,9 @@ func (a *App) startLoop(ctx context.Context, name string, f func(context.Context
 }
 
 // moduleLoop is modules.SchildCore.Loop.
-func (a *App) moduleLoop(name string, f func(context.Context)) (stop func()) {
-	ctx, cancel := context.WithCancel(a.loopsCtx)
-	ended := a.startLoop(ctx, name, f)
+func (gw *Gateway) moduleLoop(name string, f func(context.Context)) (stop func()) {
+	ctx, cancel := context.WithCancel(gw.loopsCtx)
+	ended := gw.startLoop(ctx, name, f)
 	return func() {
 		cancel()
 		<-ended
@@ -48,11 +48,11 @@ func (a *App) moduleLoop(name string, f func(context.Context)) (stop func()) {
 }
 
 // runLoop runs f once and reports whether it panicked.
-func (a *App) runLoop(ctx context.Context, name string, f func(context.Context)) (panicked bool) {
+func (gw *Gateway) runLoop(ctx context.Context, name string, f func(context.Context)) (panicked bool) {
 	defer func() {
 		if p := recover(); p != nil {
 			panicked = true
-			a.log.Error("background loop crashed, starts again in a minute (request handling is not affected)",
+			gw.log.Error("background loop crashed, starts again in a minute (request handling is not affected)",
 				"loop", name, "panic", p, "stack", string(debug.Stack()))
 		}
 	}()
@@ -62,10 +62,10 @@ func (a *App) runLoop(ctx context.Context, name string, f func(context.Context))
 
 // waitLoops waits until every loop of goLoop returned, at most d; it reports
 // whether they all did.
-func (a *App) waitLoops(d time.Duration) bool {
+func (gw *Gateway) waitLoops(d time.Duration) bool {
 	done := make(chan struct{})
 	go func() {
-		a.loops.Wait()
+		gw.loops.Wait()
 		close(done)
 	}()
 	select {

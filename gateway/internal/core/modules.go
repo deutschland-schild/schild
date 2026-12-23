@@ -50,37 +50,37 @@ type moduleSet struct {
 }
 
 // core is what the modules of this gateway get now.
-func (a *App) core() modules.SchildCore { return a.coreOf(a.modules.Load()) }
+func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
-func (a *App) coreOf(set *moduleSet) modules.SchildCore {
-	return modules.SchildCore{Store: a.Store, Audit: a.Audit, Events: a.Events, Sites: a.Sites, Metrics: a.Metrics, DataDir: a.dataDir, Log: a.log, BotsNow: a.opts.BotsNow,
-		InGroup: a.groupNodeID != "", GroupHashKey: a.groupHashKey,
-		Caddyfile: runningCaddyfile{a},
-		Started:   a.started, Loop: a.moduleLoop,
-		Listen:      a.opts.Listen,
+func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
+	return modules.SchildCore{Store: gw.Store, Audit: gw.Audit, Events: gw.Events, Sites: gw.Sites, Metrics: gw.Metrics, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
+		InGroup: gw.groupNodeID != "", GroupHashKey: gw.groupHashKey,
+		Caddyfile: runningCaddyfile{gw},
+		Started:   gw.started, Loop: gw.moduleLoop,
+		Listen:      gw.opts.Listen,
 		AtConfigEnd: set.atConfigEnd,
 		Services:    func() []modules.SchildService { return set.running },
 		Config: func() *config.Site {
 			if next := set.next.Load(); next != nil {
 				return next
 			}
-			return a.Config()
+			return gw.Config()
 		},
-		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF(),
-		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}, ForMonitoring: a.forMonitoring(),
-		ForAgentAPI: a.forAgentAPI(), ForDashboard: a.forDashboard}
+		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
+		ForBehaviour: modules.ForBehaviour{Released: gw.Gate.Exceptions, Incident: gw.Gate.QueueIncident}, ForMonitoring: gw.forMonitoring(),
+		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 
 // makeModules makes the modules of a config with the settings next. They do
 // not work yet: useModules puts them to work.
-func (a *App) makeModules(ctx context.Context, loaded LoadedModules, next *config.Site) (*moduleSet, error) {
+func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *config.Site) (*moduleSet, error) {
 	from := loaded.Factories
-	if err := a.checkModules(ctx, from, next); err != nil {
+	if err := gw.checkModules(ctx, from, next); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), atConfigEnd: loaded.AtConfigEnd}
 	set.next.Store(next)
-	core := a.coreOf(set)
+	core := gw.coreOf(set)
 	for _, id := range set.ids {
 		m, err := from[id].Build(ctx, core)
 		if err != nil {
@@ -135,38 +135,38 @@ func (a *App) makeModules(ctx context.Context, loaded LoadedModules, next *confi
 
 // checkModules refuses a build that lacks a module somebody relies on: next, the
 // settings of the config (nil: those that run), or what is stored.
-func (a *App) checkModules(ctx context.Context, from map[string]modules.SchildServiceFactory, next *config.Site) error {
+func (gw *Gateway) checkModules(ctx context.Context, from map[string]modules.SchildServiceFactory, next *config.Site) error {
 	if next == nil {
-		next = a.Config()
+		next = gw.Config()
 	}
 	return cmp.Or(
-		a.checkLockModule(ctx, from),
-		checkRoutesModule(a.dataDir, from),
+		gw.checkLockModule(ctx, from),
+		checkRoutesModule(gw.dataDir, from),
 		CheckRulesModule(next, from),
 		CheckBehaviourModule(next, from),
-		a.checkAgentModule(ctx, next, from),
+		gw.checkAgentModule(ctx, next, from),
 		CheckDashboardModule(next, from),
-		a.checkWebsiteBlocks(ctx, from),
+		gw.checkWebsiteBlocks(ctx, from),
 	)
 }
 
 // useModules puts set in place of the modules of the config before. Called as
 // tellSettings.
-func (a *App) useModules(ctx context.Context, set *moduleSet) {
-	a.tellSettings(ctx, set, a.Config())
+func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
+	gw.tellSettings(ctx, set, gw.Config())
 	set.next.Store(nil)
-	a.handover.Lock()
-	a.modules.Store(set)
-	a.handover.Unlock()
-	a.Gate.UseModules(set.gate)
+	gw.handover.Lock()
+	gw.modules.Store(set)
+	gw.handover.Unlock()
+	gw.Gate.UseModules(set.gate)
 }
 
 // checkSameModules refuses a reload that changes which modules run.
 //
 // TEMPORARY: the group asks for the values of the modules once, at the start
 // (RFC-0153, phase 4).
-func (a *App) checkSameModules(from map[string]modules.SchildServiceFactory) error {
-	now, next := a.modules.Load().ids, slices.Sorted(maps.Keys(from))
+func (gw *Gateway) checkSameModules(from map[string]modules.SchildServiceFactory) error {
+	now, next := gw.modules.Load().ids, slices.Sorted(maps.Keys(from))
 	if slices.Equal(now, next) {
 		return nil
 	}
@@ -174,9 +174,9 @@ func (a *App) checkSameModules(from map[string]modules.SchildServiceFactory) err
 }
 
 // groupJobs are the jobs of the modules that run now, by their name.
-func (a *App) groupJobs() map[string]modules.GroupJob {
+func (gw *Gateway) groupJobs() map[string]modules.GroupJob {
 	out := map[string]modules.GroupJob{}
-	for _, m := range modules.All[modules.HasGroupJobs](a.core()) {
+	for _, m := range modules.All[modules.HasGroupJobs](gw.core()) {
 		for _, j := range m.GroupJobs() {
 			out[j.Name] = j
 		}
@@ -194,11 +194,11 @@ const (
 
 // checkLockModule refuses to start a gateway that has locks stored and no
 // module that enforces them (RFC-0153, AC-11).
-func (a *App) checkLockModule(ctx context.Context, from map[string]modules.SchildServiceFactory) error {
+func (gw *Gateway) checkLockModule(ctx context.Context, from map[string]modules.SchildServiceFactory) error {
 	if from[locksModule] != nil {
 		return nil
 	}
-	raw, err := a.Store.Get(ctx, locksKey)
+	raw, err := gw.Store.Get(ctx, locksKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil
 	}
@@ -317,13 +317,13 @@ func listens(m modules.SchildService) bool {
 	return events || requests
 }
 
-// forIntegrationAPI is what the app does for the integration API in place of
+// forIntegrationAPI is what the gateway does for the integration API in place of
 // features that are no modules yet. TEMPORARY, see modules.ForIntegrationAPI.
-func (a *App) forIntegrationAPI() modules.ForIntegrationAPI {
+func (gw *Gateway) forIntegrationAPI() modules.ForIntegrationAPI {
 	return modules.ForIntegrationAPI{
-		Exceptions: &modules.ExceptionDeps{List: a.portalExceptions,
+		Exceptions: &modules.ExceptionDeps{List: gw.portalExceptions,
 			Create: func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error) {
-				return a.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)
+				return gw.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)
 			},
-			Remove: a.removePortalException}}
+			Remove: gw.removePortalException}}
 }

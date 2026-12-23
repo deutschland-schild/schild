@@ -262,7 +262,7 @@ func TestCrowdsecBlockIncidentAndOverlaySurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := apptest.New(t, apptest.Options{Dir: dir})
-	if got := r.App.Config().Rules.Crowdsec.State; got != rules.StateBlock {
+	if got := r.Gateway.Config().Rules.Crowdsec.State; got != rules.StateBlock {
 		t.Fatalf("overlay lost: %s", got)
 	}
 	if v, _ := apptest.Module[*impl.WAFService](r).Repository("crowdsec"); v.StateSource != rules.ByDashboard || !v.Differs {
@@ -312,7 +312,7 @@ func TestCrowdsecResetToTheImage(t *testing.T) {
 	h.Login()
 	ctx := context.Background()
 	before := repo(t, h, "crowdsec")
-	if err := h.App.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	if err := h.Gateway.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	code, b := h.API("POST", "/rule-repositories/crowdsec/reset", nil)
@@ -325,7 +325,7 @@ func TestCrowdsecResetToTheImage(t *testing.T) {
 	if v.Crowdsec.SetSource != crowdsec.SetImage || v.State != before.State || v.Counts.Rules != before.Counts.Rules {
 		t.Fatalf("%+v", v)
 	}
-	if _, err := h.App.Store.Get(ctx, crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
+	if _, err := h.Gateway.Store.Get(ctx, crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("stored set still there: %v", err)
 	}
 }

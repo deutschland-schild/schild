@@ -40,7 +40,7 @@ func (a *apptestAgent) token(scope, label string) string {
 	a.t.Helper()
 	tok := contractapi.NewToken()
 	now := time.Now().UTC()
-	if err := a.h.App.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope, Label: label,
+	if err := a.h.Gateway.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope, Label: label,
 		Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		a.t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func (a *apptestAgent) do(method, path, tok, ctype, body string, hdr ...string) 
 func (a *apptestAgent) calls(tok string) []store.AgentCall {
 	a.t.Helper()
 	serverOf(a.h).Flush(context.Background())
-	c, err := a.h.App.Store.ListAgentCalls(context.Background(), contractapi.TokenID(tok), 50)
+	c, err := a.h.Gateway.Store.ListAgentCalls(context.Background(), contractapi.TokenID(tok), 50)
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestAgentRuleWritesNeedTheirScope(t *testing.T) {
 			t.Fatalf("%s: call log %+v", scope, c)
 		}
 	}
-	if st := a.h.App.Config().Rules.Crowdsec.State; st != rules.StateDetect {
+	if st := a.h.Gateway.Config().Rules.Crowdsec.State; st != rules.StateDetect {
 		t.Fatalf("changed by a token without the scope: %s", st)
 	}
 	if d, _ := apptest.Module[*impl.WAFService](a.h).Rule("crs", "942100"); d.Status != rules.StatusActive {
@@ -155,7 +155,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 	a.h.Flush()
-	rows, _, err := a.h.App.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10)
+	rows, _, err := a.h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%v %d", err, len(rows))
 	}
@@ -171,7 +171,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		t.Fatalf("%d", w.Code)
 	}
 	a.h.Flush()
-	if rows, _, _ := a.h.App.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10); len(rows) != 1 {
+	if rows, _, _ := a.h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10); len(rows) != 1 {
 		t.Fatalf("%d history rows", len(rows))
 	}
 	if c := a.calls(tok); len(c) != 2 || c[0].Op != contractapi.OpUpdateRuleRepository {
@@ -249,7 +249,7 @@ func TestAgentDisableRule(t *testing.T) {
 		t.Fatal("the disabled rule still runs")
 	}
 	a.h.Flush()
-	rows, _, _ := a.h.App.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleDisabled}, 0, 10)
+	rows, _, _ := a.h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleDisabled}, 0, 10)
 	if len(rows) != 1 || !strings.Contains(string(rows[0].Body), `"token_label":"Coding-Agent"`) {
 		t.Fatalf("%d events", len(rows))
 	}
@@ -272,7 +272,7 @@ func TestAgentDisableRule(t *testing.T) {
 // An exception names a repository: crs and crowdsec rules, never local.
 func TestAgentExceptionRepositories(t *testing.T) {
 	a := hubAgent(t)
-	a.h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	tok := a.token(contractapi.ScopeExceptionsWrite, "Coding-Agent")
 	cs := apptest.Module[*impl.WAFService](a.h).Rules(ruleset.Filter{Repository: "crowdsec"})
 	if len(cs) == 0 {
@@ -336,7 +336,7 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 			t.Errorf("%s %s: %d", c[0], c[1], w.Code)
 		}
 	}
-	if st := a.h.App.Config().Rules.Crowdsec.State; st != rules.StateDetect {
+	if st := a.h.Gateway.Config().Rules.Crowdsec.State; st != rules.StateDetect {
 		t.Fatalf("changed: %s", st)
 	}
 }
@@ -345,7 +345,7 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 // for the others under its key; naming every rule left removes it.
 func TestAgentExceptionRulesTakenOut(t *testing.T) {
 	a := hubAgent(t)
-	a.h.App.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	tok := a.token(contractapi.ScopeExceptionsWrite, "Coding-Agent")
 	b, _ := json.Marshal(contractapi.ExceptionRequest{Website: "shop.example", Path: "/search", Target: "ARGS:q", Repository: "crs", Rules: []string{"942100", "941100", "932235"}, Reason: "search"})
 	w := a.do("POST", "/agent/v0/exceptions", tok, "application/json", string(b))
@@ -377,7 +377,7 @@ func TestAgentExceptionRulesTakenOut(t *testing.T) {
 		t.Fatalf("every rule left out: %d %s", w.Code, w.Body)
 	}
 	a.h.Flush()
-	rows, _, _ := a.h.App.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
+	rows, _, _ := a.h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
 	var got []string
 	for _, r := range rows {
 		var e struct {

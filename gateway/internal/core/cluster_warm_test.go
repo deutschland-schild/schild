@@ -20,7 +20,7 @@ import (
 func loginsOf(g *groupNode, client string) float64 {
 	for cur := 0; cur >= 0; {
 		var page *behaviour_engine.Warm
-		page, cur = g.h.App.Engine().WarmPage(cur)
+		page, cur = g.h.Gateway.Engine().WarmPage(cur)
 		for _, c := range page.Clients {
 			if c.Client == client {
 				return c.LoginFast
@@ -41,13 +41,13 @@ func TestRestartedNodeHoldsTheCountsOfTheGroupWhenItIsReady(t *testing.T) {
 	const client = "198.51.100.90/32"
 	// As if four failed logins had reached web-1 (the engine's own tests
 	// cover how they are counted).
-	a.h.App.Engine().ApplyWarm(&behaviour_engine.Warm{Clients: []behaviour_engine.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}}}, false, nil)
+	a.h.Gateway.Engine().ApplyWarm(&behaviour_engine.Warm{Clients: []behaviour_engine.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}}}, false, nil)
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	b.start(t)
 	stateOf(b.h).SetFirstSyncWait(60 * time.Second)
-	b.h.WaitFor("web-2 is in service again", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service again", func() bool { return b.h.Gateway.Group().InService() })
 	if !stateOf(b.h).WarmDone() || stateOf(b.h).WarmFailed() {
 		t.Fatalf("web-2 is ready, handover done %v, failed %v", stateOf(b.h).WarmDone(), stateOf(b.h).WarmFailed())
 	}
@@ -59,7 +59,7 @@ func TestRestartedNodeHoldsTheCountsOfTheGroupWhenItIsReady(t *testing.T) {
 	if got := loginsOf(b, client); got < 3.9 || got > 4.1 {
 		t.Errorf("after the second pass web-2 counts %.2f failed logins of the client, want 4", got)
 	}
-	if slices.Contains(b.h.App.Group().Reasons(), "cluster_counts_not_taken") {
+	if slices.Contains(b.h.Gateway.Group().Reasons(), "cluster_counts_not_taken") {
 		t.Error("the overview of web-2 says the counts were not taken")
 	}
 }
@@ -68,7 +68,7 @@ func TestRestartedNodeHoldsTheCountsOfTheGroupWhenItIsReady(t *testing.T) {
 func TestOnlyNodeOfAGroupNeedsNoHandover(t *testing.T) {
 	core.Parallel(t)
 	a, _ := pair(t)
-	a.h.WaitFor("web-1 is in service", func() bool { return a.h.App.Group().InService() })
+	a.h.WaitFor("web-1 is in service", func() bool { return a.h.Gateway.Group().InService() })
 	if !stateOf(a.h).WarmDone() {
 		t.Error("web-1 is in service without the handover being settled")
 	}
@@ -156,18 +156,18 @@ func TestClockOddRuleAcrossTheGroup(t *testing.T) {
 func TestNodeWithTheOddClockLeavesTrafficAndReturns(t *testing.T) {
 	core.Parallel(t)
 	a, b := pair(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.Gateway.Group().InService() })
 	stateOf(b.h).SetClocks(func() []time.Duration { return []time.Duration{-90 * time.Second, -91 * time.Second} })
-	b.h.WaitFor("web-2 leaves traffic", func() bool { return !b.h.App.Group().InService() })
-	if !slices.Contains(b.h.App.Group().Reasons(), "cluster_clock_out_of_service") {
+	b.h.WaitFor("web-2 leaves traffic", func() bool { return !b.h.Gateway.Group().InService() })
+	if !slices.Contains(b.h.Gateway.Group().Reasons(), "cluster_clock_out_of_service") {
 		t.Error("the overview of web-2 does not say that it left traffic because of its clock")
 	}
-	if !a.h.App.Group().InService() {
+	if !a.h.Gateway.Group().InService() {
 		t.Error("web-1, whose clock is right, left traffic too")
 	}
 	stateOf(b.h).SetClocks(func() []time.Duration { return []time.Duration{0, time.Second} })
-	b.h.WaitFor("web-2 takes traffic again", func() bool { return b.h.App.Group().InService() })
-	if slices.Contains(b.h.App.Group().Reasons(), "cluster_clock_out_of_service") {
+	b.h.WaitFor("web-2 takes traffic again", func() bool { return b.h.Gateway.Group().InService() })
+	if slices.Contains(b.h.Gateway.Group().Reasons(), "cluster_clock_out_of_service") {
 		t.Error("the overview of web-2 still names the clock")
 	}
 }
@@ -177,7 +177,7 @@ func TestNodeWithTheOddClockLeavesTrafficAndReturns(t *testing.T) {
 func TestWarmStartAbortedPageDoesNotDoubleCount(t *testing.T) {
 	core.Parallel(t)
 	a, b := pair(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.Gateway.Group().InService() })
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestWarmStartAbortedPageDoesNotDoubleCount(t *testing.T) {
 
 	b.start(t)
 	stateOf(b.h).SetFirstSyncWait(60 * time.Second)
-	b.h.WaitFor("web-2 is in service again", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service again", func() bool { return b.h.Gateway.Group().InService() })
 	if !abortedOnce.Load() {
 		t.Fatal("test handler did not abort page 2")
 	}
@@ -226,7 +226,7 @@ func TestWarmStartAbortedPageDoesNotDoubleCount(t *testing.T) {
 func TestWarmFailedClearsOnLaterPass(t *testing.T) {
 	t.Cleanup(clusterimpl.SetWarmRetry(200 * time.Millisecond))
 	a, b := pair(t)
-	b.h.WaitFor("web-2 is in service", func() bool { return b.h.App.Group().InService() })
+	b.h.WaitFor("web-2 is in service", func() bool { return b.h.Gateway.Group().InService() })
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -250,9 +250,9 @@ func TestWarmFailedClearsOnLaterPass(t *testing.T) {
 
 	b.start(t)
 	b.h.WaitFor("web-2 is in service with warmFailed", func() bool {
-		return b.h.App.Group().InService() && stateOf(b.h).WarmFailed()
+		return b.h.Gateway.Group().InService() && stateOf(b.h).WarmFailed()
 	})
-	if !slices.Contains(b.h.App.Group().Reasons(), "cluster_counts_not_taken") {
+	if !slices.Contains(b.h.Gateway.Group().Reasons(), "cluster_counts_not_taken") {
 		t.Fatal("web-2 does not report cluster_counts_not_taken after failed warm handover")
 	}
 
@@ -260,12 +260,12 @@ func TestWarmFailedClearsOnLaterPass(t *testing.T) {
 	fail.Store(false)
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		if !stateOf(b.h).WarmFailed() && !slices.Contains(b.h.App.Group().Reasons(), "cluster_counts_not_taken") {
+		if !stateOf(b.h).WarmFailed() && !slices.Contains(b.h.Gateway.Group().Reasons(), "cluster_counts_not_taken") {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if stateOf(b.h).WarmFailed() || slices.Contains(b.h.App.Group().Reasons(), "cluster_counts_not_taken") {
+	if stateOf(b.h).WarmFailed() || slices.Contains(b.h.Gateway.Group().Reasons(), "cluster_counts_not_taken") {
 		t.Fatal("cluster_counts_not_taken did not clear after counts_state recovered")
 	}
 	if got := loginsOf(b, client); got < 3.9 || got > 4.1 {

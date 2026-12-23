@@ -75,7 +75,7 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	ctx := context.Background()
 	sitesOf := func(outcome string) []string {
 		t.Helper()
-		rows, _, err := h.App.Store.ListEvents(ctx, store.EventFilter{Outcome: outcome}, 0, 20)
+		rows, _, err := h.Gateway.Store.ListEvents(ctx, store.EventFilter{Outcome: outcome}, 0, 20)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +93,7 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	}
 	// Off: the request reads as on a gateway without the rules. Its event
 	// names no rule and has no score.
-	rows, _, err := h.App.Store.ListEvents(ctx, store.EventFilter{}, 0, 50)
+	rows, _, err := h.Gateway.Store.ListEvents(ctx, store.EventFilter{}, 0, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	// The status of a website says its own state of the CRS; the website
 	// with the state of the gateway has no such reason.
 	crsReasons := map[string]string{}
-	for _, w := range core.RunningModule[*dashboard.DashboardService](t, h.App).WebsiteList(time.Now()).Websites {
+	for _, w := range core.RunningModule[*dashboard.DashboardService](t, h.Gateway).WebsiteList(time.Now()).Websites {
 		for _, r := range w.Reasons {
 			if strings.HasPrefix(r.Code, "crs_") {
 				crsReasons[w.ID] += r.Code
@@ -168,7 +168,7 @@ func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
 	if code, _ := getHost(t, "http://"+h.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "a.example:"+port); code != 200 {
 		t.Errorf("a.example: %d, want the request passed", code)
 	}
-	if s := h.App.Config().RuleState("a.example", "crs"); s != "off" {
+	if s := h.Gateway.Config().RuleState("a.example", "crs"); s != "off" {
 		t.Errorf("state of crs on a.example: %q, want off", s)
 	}
 	// The view says both: what the website set, and that it does nothing.

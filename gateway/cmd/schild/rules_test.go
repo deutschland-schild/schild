@@ -19,7 +19,7 @@ import (
 // why when the new set does not build.
 func TestRulesSyncRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	data := filepath.Dir(h.App.Store.Path())
+	data := filepath.Dir(h.Gateway.Store.Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func TestRulesSyncRunningGateway(t *testing.T) {
 	defer release()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	controltest.Serve(t, data, h.App.Control)
+	controltest.Serve(t, data, h.Gateway.Control)
 	dir := filepath.Join(h.Dir, "rules.d")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)

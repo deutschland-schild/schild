@@ -21,8 +21,8 @@ import (
 // and the image's rules run at once.
 func TestCrowdsecResetRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	data := filepath.Dir(h.App.Store.Path())
-	if err := h.App.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	data := filepath.Dir(h.Gateway.Store.Path())
+	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	release, err := host_commands.Lock(data)
@@ -30,7 +30,7 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	controltest.Serve(t, data, h.App.Control)
+	controltest.Serve(t, data, h.Gateway.Control)
 	var out bytes.Buffer
 	if err := resetCrowdsec(context.Background(), "test-node", data, "deploy", &out); err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 	if !strings.Contains(out.String(), "through the running schild") || !strings.Contains(out.String(), "set image") {
 		t.Fatalf("%s", out.String())
 	}
-	if _, err := h.App.Store.Get(context.Background(), crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
+	if _, err := h.Gateway.Store.Get(context.Background(), crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("stored set still there: %v", err)
 	}
 }
@@ -46,8 +46,8 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 // FEAT-02: with schild stopped, the command drops the row itself.
 func TestCrowdsecResetStopped(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	data := filepath.Dir(h.App.Store.Path())
-	if err := h.App.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	data := filepath.Dir(h.Gateway.Store.Path())
+	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {
@@ -73,8 +73,8 @@ func TestCrowdsecResetStopped(t *testing.T) {
 // With a gateway that does not answer, nothing changes.
 func TestCrowdsecResetRefused(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	data := filepath.Dir(h.App.Store.Path())
-	if err := h.App.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	data := filepath.Dir(h.Gateway.Store.Path())
+	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	release, err := host_commands.Lock(data)
@@ -85,7 +85,7 @@ func TestCrowdsecResetRefused(t *testing.T) {
 	if err := resetCrowdsec(context.Background(), "test-node", data, "deploy", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("err %v, want refused", err)
 	}
-	if _, err := h.App.Store.Get(context.Background(), crowdsec.StoreKey); err != nil {
+	if _, err := h.Gateway.Store.Get(context.Background(), crowdsec.StoreKey); err != nil {
 		t.Fatalf("row gone although refused: %v", err)
 	}
 }

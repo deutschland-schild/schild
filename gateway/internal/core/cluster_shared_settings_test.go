@@ -31,7 +31,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	const key = core.OverlayKey
-	base := a.h.App.Config().Rules.CRS.State
+	base := a.h.Gateway.Config().Rules.CRS.State
 	state := func(g *groupNode, s string, reset bool) {
 		t.Helper()
 		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, "crs", s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
@@ -39,7 +39,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 		}
 	}
 	runs := func(want string) func(g *groupNode) bool {
-		return func(g *groupNode) bool { return g.h.App.Config().Rules.CRS.State == want }
+		return func(g *groupNode) bool { return g.h.Gateway.Config().Rules.CRS.State == want }
 	}
 	first, second := "detect", "off"
 	if base == first {
@@ -69,7 +69,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	// Two settings on two gateways at the same moment.
 	days := func(g *groupNode, events, summaries *int) {
 		t.Helper()
-		if _, err := g.h.App.Apply(ctx, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: events, SummariesDays: summaries}}); err != nil {
+		if _, err := g.h.Gateway.Apply(ctx, modules.SettingsPatch{Retention: &modules.RetentionPatch{EventsDays: events, SummariesDays: summaries}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,7 +77,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	days(a, n(11), nil)
 	days(b, nil, n(200))
 	onBoth(t, nodes, key, "two settings changed at the same moment are not both on both gateways", func(g *groupNode) bool {
-		r := g.h.App.Config().Retention
+		r := g.h.Gateway.Config().Retention
 		return r.EventsDays == 11 && r.SummariesDays == 200
 	})
 	sameStored(t, nodes, key, "at the end")
@@ -100,7 +100,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	const key = portal_api_keys.StoreKey
 	update := func(g *groupNode, f func(list []portal_api_keys.Key) []portal_api_keys.Key) {
 		t.Helper()
-		err := portal_api_keys.NewStore(g.h.App.Store).Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return f(list), nil })
+		err := portal_api_keys.NewStore(g.h.Gateway.Store).Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return f(list), nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -130,7 +130,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	holds := func(want ...string) func(g *groupNode) bool {
 		sort.Strings(want)
 		return func(g *groupNode) bool {
-			list, err := portal_api_keys.NewStore(g.h.App.Store).List(ctx)
+			list, err := portal_api_keys.NewStore(g.h.Gateway.Store).List(ctx)
 			if err != nil {
 				return false
 			}
@@ -182,11 +182,11 @@ func TestGroupEndsWithOnePseudonymKey(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	const key = "agent_pseudonym_key_v1"
-	ka, err := a.h.App.Store.PseudonymKey(ctx)
+	ka, err := a.h.Gateway.Store.PseudonymKey(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	kb, err := b.h.App.Store.PseudonymKey(ctx)
+	kb, err := b.h.Gateway.Store.PseudonymKey(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestGroupEndsWithOnePseudonymKey(t *testing.T) {
 		t.Errorf("the key of the group is neither of the two keys that were made")
 	}
 	for _, g := range nodes {
-		if k, err := g.h.App.Store.PseudonymKey(ctx); err != nil || string(k) != kvOf(a, key) {
+		if k, err := g.h.Gateway.Store.PseudonymKey(ctx); err != nil || string(k) != kvOf(a, key) {
 			t.Errorf("%s does not answer with the key of the group: %v", g.name, err)
 		}
 	}

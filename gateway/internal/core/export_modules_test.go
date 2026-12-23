@@ -7,12 +7,14 @@ import (
 )
 
 // SettingsLeft names the websites with settings that next does not have.
-func (a *App) SettingsLeft(next *sites.View) []string { return a.settingsLeft(a.Sites.View(), next) }
+func (gw *Gateway) SettingsLeft(next *sites.View) []string {
+	return gw.settingsLeft(gw.Sites.View(), next)
+}
 
 // RunningModule returns the module of a gateway that has the type T.
-func RunningModule[T any](t testing.TB, a *App) T {
+func RunningModule[T any](t testing.TB, gw *Gateway) T {
 	t.Helper()
-	for _, m := range a.modules.Load().running {
+	for _, m := range gw.modules.Load().running {
 		if m, ok := m.(T); ok {
 			return m
 		}

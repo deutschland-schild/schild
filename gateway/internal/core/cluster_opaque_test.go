@@ -24,11 +24,11 @@ func TestGroupSharesAChangeOfAnOpaqueValueThatReadsAsTheSameJSON(t *testing.T) {
 		{"agent_pseudonym_key_v1", strings.Repeat(" ", 31) + "1", "1" + strings.Repeat(" ", 31)},
 		{"opaque_text_v1", ` "text"`, `"text" `},
 	} {
-		if err := a.h.App.Store.Put(ctx, c.key, []byte(c.first)); err != nil {
+		if err := a.h.Gateway.Store.Put(ctx, c.key, []byte(c.first)); err != nil {
 			t.Fatal(err)
 		}
 		onBoth(t, nodes, c.key, "the first value of "+c.key+" is not on both gateways", func(g *groupNode) bool { return kvOf(g, c.key) == c.first })
-		if err := a.h.App.Store.Put(ctx, c.key, []byte(c.second)); err != nil {
+		if err := a.h.Gateway.Store.Put(ctx, c.key, []byte(c.second)); err != nil {
 			t.Fatal(err)
 		}
 		onBoth(t, nodes, c.key, "the second value of "+c.key+" is not on both gateways", func(g *groupNode) bool { return kvOf(g, c.key) == c.second })
