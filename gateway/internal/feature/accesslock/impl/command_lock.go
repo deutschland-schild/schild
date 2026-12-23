@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"bufio"
@@ -16,6 +16,18 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
+
+// LockCommand is `schild lock`.
+var LockCommand = command_line.Command{
+	Name:  "lock",
+	Short: "Sets, ends and lists access locks of websites",
+	Long: `  schild lock on WEBSITE [--path PATH]... [--except PATH]... [--address IP|CIDR]... [--own-networks]
+                  [--password-stdin] [--message TEXT]
+      host only: access lock of a website, whole website or paths
+  schild lock off WEBSITE | status
+      off at once, or list the locks in force (schild lock -h)`,
+	Run: runLockCommand,
+}
 
 const lockUsage = `schild lock on WEBSITE [--path PATH]... [--except PATH]...
                       [--address IP|CIDR]... [--own-networks] [--password-stdin] [--message TEXT]
@@ -56,7 +68,7 @@ type stringList []string
 func (s *stringList) String() string     { return strings.Join(*s, ",") }
 func (s *stringList) Set(v string) error { *s = append(*s, v); return nil }
 
-func cmdLock(args []string) error {
+func runLockCommand(args []string) error {
 	if len(args) == 0 {
 		fmt.Fprint(os.Stderr, lockUsage)
 		os.Exit(2)

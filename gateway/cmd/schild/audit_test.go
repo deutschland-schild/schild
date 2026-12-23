@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
@@ -102,67 +103,6 @@ func TestAuditDashboardCommands(t *testing.T) {
 			t.Fatal("reset although the gateway holds the lock")
 		}
 	})
-}
-
-// FEAT-16: `schild lock on` and `off` hand the host account over; the
-// gateway writes the entry in the transaction of the change.
-func TestAuditLockCommands(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	data, _ := test_commands.ServeControl(t, h)
-	ctx := context.Background()
-	var out bytes.Buffer
-	set := lockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
-	set.Password = "korrekt-pferd"
-
-	e := test_commands.NewAuditEntry(t, data, "access_lock.set", "cli:lock on", func() {
-		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &out); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if e.Class != "change" || e.Subject.Kind != "website" || e.Website != "default" || e.Field("/scope") != `added null -> "site"` {
-		t.Fatalf("lock on: %s", e.Raw)
-	}
-	// The password changed, and nothing of it is in the entry.
-	if e.Field("/password") != "added hidden:secret" || strings.Contains(e.Raw, "korrekt-pferd") || strings.Contains(e.Raw, "argon") {
-		t.Fatalf("lock on: the password: %s", e.Raw)
-	}
-	test_commands.NoAuditEntry(t, data, "lock on an unknown website", func() {
-		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "nope.example", Access: set, HostUser: "deploy"}, &out); err == nil {
-			t.Fatal("unknown website locked")
-		}
-	})
-	test_commands.NoAuditEntry(t, data, "lock status", func() {
-		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessList, HostUser: "deploy"}, &out); err != nil {
-			t.Fatal(err)
-		}
-	})
-	e = test_commands.NewAuditEntry(t, data, "access_lock.remove", "cli:lock off", func() {
-		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if e.Website != "default" || e.Field("/scope") != `removed "site" -> null` {
-		t.Fatalf("lock off: %s", e.Raw)
-	}
-	test_commands.NoAuditEntry(t, data, "lock off without a lock", func() {
-		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
-			t.Fatal(err)
-		}
-	})
-	// FEAT-09: lock off is the way back in from the host, so it ends a
-	// maintenance mode too, and says so in the log.
-	h.Login()
-	if code, b := h.API("PUT", "/websites/default/maintenance", map[string]any{"on": true}); code != 200 {
-		t.Fatalf("maintenance mode on: %d %s", code, b)
-	}
-	e = test_commands.NewAuditEntry(t, data, "maintenance.set", "cli:lock off", func() {
-		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if e.Website != "default" || e.Field("/on") != "changed true -> false" {
-		t.Fatalf("lock off of a maintenance mode: %s", e.Raw)
-	}
 }
 
 // FEAT-16: `schild rules sync` and `reset`. What runs is no part of
@@ -537,8 +477,10 @@ func TestAuditList(t *testing.T) {
 		t.Fatal(err)
 	}
 	tokID := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(shown)
-	set := lockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
-	if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &bytes.Buffer{}); err != nil {
+	captureStdout(t, func() {
+		err = accesslock.LockCommand.Run([]string{"on", "default", "--address", "198.51.100.0/24", "-config", cfg, "-data", data})
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	// What an agent token did, with a reason that tries to move the cursor

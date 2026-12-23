@@ -68,11 +68,6 @@ var hostCommands = []command_line.Command{
   schild rules reset crowdsec [--config FILE] [--data DIR]
       host only: back to the crowdsec rules of the image, through the
       running gateway's control path or directly while schild is stopped`, Run: cmdRules},
-	{Name: "lock", Short: "Sets, ends and lists access locks of websites", Long: `  schild lock on WEBSITE [--path PATH]... [--except PATH]... [--address IP|CIDR]... [--own-networks]
-                  [--password-stdin] [--message TEXT]
-      host only: access lock of a website, whole website or paths
-  schild lock off WEBSITE | status
-      off at once, or list the locks in force (schild lock -h)`, Run: cmdLock},
 	{Name: "front", Short: "Runs a front proxy that fails open", Long: `  schild front --listen ADDR --schild URL --app URL [--timeout 30s] [--access-dir /var/lib/schild] [--no-access-lock]
       front proxy: fail-open only on connection refused, 503 on timeout;
       never fail-open while an access lock is in force or the front cannot
