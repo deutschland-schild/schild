@@ -227,7 +227,7 @@ type Options struct {
 	FCrDNS bool // default false: sends client addresses to the resolver
 }
 
-// DefaultOptions of schild.yaml.
+// DefaultOptions are the ones of a gateway without settings for bots.verify.
 var DefaultOptions = Options{Ranges: true}
 
 // Result of the classification of one request. Bot and Verification are
