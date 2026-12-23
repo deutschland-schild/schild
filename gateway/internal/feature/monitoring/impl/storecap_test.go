@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
 // ADR-0011: a size-cap pass that cannot reach the cap raises
@@ -21,7 +20,7 @@ func TestHintStoreCapUnreachable(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Minute).Add(-time.Hour)
 	var unreachable atomic.Bool
 	unreachable.Store(true)
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
 		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
 		Internals: func(bool) GatewayInternals {
 			return GatewayInternals{EventQueueCapacity: 8192, EvalSlotsMax: 16, StoreBytes: 120 << 20, StoreMaxBytes: 100 << 20, StoreCapUnreachable: unreachable.Load()}
@@ -97,7 +96,7 @@ func TestMetricsFilesPrivate(t *testing.T) {
 // ring's history stays (a changed layout drops the ring's tables).
 func TestOpenRingReadErrorKeepsHistory(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "metrics.db")
-	rings := monitoring.RingsFor(config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14})
+	rings := ringsOf(config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14})
 	s, err := openRingStore(p, rings)
 	if err != nil {
 		t.Fatal(err)

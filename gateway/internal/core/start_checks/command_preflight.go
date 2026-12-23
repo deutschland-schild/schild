@@ -42,7 +42,7 @@ func runPreflight(args []string) error {
 	pf := preflight.Site(cfg)
 	printStoredSettings(dir, base)
 	ingressErr := checkCaddyfile(cfg, dir, true)
-	budgetErr := checkDiskBudget(cfg, dir, true)
+	budgetErr := checkDiskBudget(*cfgPath, cfg, dir, true)
 	pf.Print(os.Stdout)
 	if err := pf.Err(); err != nil {
 		return err

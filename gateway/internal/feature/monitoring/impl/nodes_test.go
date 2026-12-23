@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
 const (
@@ -21,7 +21,7 @@ const (
 // holds the last hour, and it holds the same hour of one other member.
 func groupMonitor(t *testing.T, end time.Time) *Monitor {
 	t.Helper()
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
 	if err != nil {
 		t.Fatal(err)
 	}

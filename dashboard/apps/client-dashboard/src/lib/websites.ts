@@ -69,7 +69,7 @@ export const WEBSITE_COPY = {
   notFoundTitle: 'Diese Website gibt es hier nicht',
   notFound: 'Schild kennt keine Website mit dieser Adresse. Vielleicht wurde sie aus dem Caddyfile entfernt.',
   alertsWithoutMonitoring: 'Die Alarme kommen aus den gespeicherten Ereignissen und laufen auch ohne Messung weiter.',
-  monitoringOff: 'Die Messung ist ausgeschaltet (monitoring.enabled: false in schild.yaml). Die Websites stehen hier trotzdem, nur ohne Zahlen.',
+  monitoringOff: 'Die Messung ist ausgeschaltet (monitoring.enabled: false). Die Websites stehen hier trotzdem, nur ohne Zahlen.',
   // Status line on Zugriffe (D68).
   statusDegraded: 'Grundschutz aktiv, eingeschränkt',
   statusPartial: 'Einige Adressen dieser Website prüft Schild nicht',

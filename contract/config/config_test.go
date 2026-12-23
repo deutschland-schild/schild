@@ -229,7 +229,7 @@ func TestSchemaErrors(t *testing.T) {
 
 // v0.4 (MVP-21): monitoring is on by default; the ring order is checked in
 // code too. v0.4 addendum: WAF evaluation keys default as documented.
-func TestMonitoringAndEvalDefaults(t *testing.T) {
+func TestRetentionAndEvalDefaults(t *testing.T) {
 	s, err := LoadSite(examples + "schild.production.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -237,36 +237,16 @@ func TestMonitoringAndEvalDefaults(t *testing.T) {
 	if s.Retention.RawIPDays != 14 || s.Retention.EventsDays != 14 { // D51
 		t.Fatalf("retention defaults: %+v", s.Retention)
 	}
-	m := s.Monitoring
-	if !m.On() || !m.HostOn() || m.Keep != (MonitoringKeep{6, 48, 14}) || m.Mounts != nil || m.Interfaces != nil {
-		t.Fatalf("monitoring defaults: %+v", m)
-	}
 	if s.WAF.QueueWaitMS != 100 || s.WAF.MaxConcurrentEvals != 0 {
 		t.Fatalf("waf eval defaults: %+v", s.WAF)
 	}
-	off := false
-	s = &Site{Upstream: Upstream{URL: "http://app:80"}, Monitoring: Monitoring{Enabled: &off}}
-	s.defaults()
-	if err := s.check(); err != nil || s.Monitoring.On() || s.Monitoring.HostOn() {
-		t.Fatalf("monitoring off: %v", err)
-	}
-	s = &Site{Upstream: Upstream{URL: "http://app:80"}, Monitoring: Monitoring{Keep: MonitoringKeep{TenMinuteDays: 1}}}
-	s.defaults()
-	if err := s.check(); contract.CodeOf(err) != contract.CodeConfig {
-		t.Fatalf("minute_hours 48 above one day of 10 min accepted: %v", err)
-	}
 }
 
-// v0.5 (MVP-22): request ring and geo defaults; the ring needs
-// monitoring; raw paths per site.
-func TestRequestsGeoDefaults(t *testing.T) {
+// v0.5 (MVP-22): geo defaults.
+func TestGeoDefaults(t *testing.T) {
 	s, err := LoadSite(examples + "schild.production.yaml")
 	if err != nil {
 		t.Fatal(err)
-	}
-	r := s.Monitoring.Requests
-	if !s.Monitoring.RequestsOn() || r.KeepHours != 720 || r.MaxSizeMB != 512 {
-		t.Fatalf("requests defaults: %+v", r)
 	}
 	if s.Geo.Provider != GeoDBIP || s.Geo.Downloads() || s.Geo.RefreshHours != 0 || s.Geo.Database != nil {
 		t.Fatalf("geo defaults: %+v", s.Geo)
@@ -275,17 +255,6 @@ func TestRequestsGeoDefaults(t *testing.T) {
 	g.defaults()
 	if !g.Downloads() || g.RefreshHours != 24 || len(g.Database) != 2 {
 		t.Fatalf("maxmind defaults: %+v", g)
-	}
-	on, off := true, false
-	s = &Site{Upstream: Upstream{URL: "http://app:80"}, Monitoring: Monitoring{Enabled: &off, Requests: Requests{Enabled: &on}}}
-	s.defaults()
-	if err := s.check(); contract.CodeOf(err) != contract.CodeConfig {
-		t.Fatalf("request ring without monitoring accepted: %v", err)
-	}
-	s = &Site{Upstream: Upstream{URL: "http://app:80"}, Monitoring: Monitoring{Enabled: &off}}
-	s.defaults()
-	if err := s.check(); err != nil || s.Monitoring.RequestsOn() {
-		t.Fatalf("monitoring off turns the ring off: %v", err)
 	}
 }
 

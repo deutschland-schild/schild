@@ -55,7 +55,6 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 		setting, module string
 	}{
 		{cfg.IntegrationAPI.Enabled, "integration_api.enabled", "schild.integrationapi"},
-		{cfg.Monitoring.On(), "monitoring.enabled", "schild.monitoring"},
 	} {
 		if need.on && loaded[need.module] == nil {
 			return fmt.Errorf("%s is true, and the module %s is not loaded: "+loadIt+", or set %s to false", need.setting, need.module, need.setting)

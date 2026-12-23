@@ -105,7 +105,8 @@ func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Cad
 		// It travels as JSON, which would replace such a byte.
 		return nil, nil, warnings, fmt.Errorf("ingress: %s is not valid UTF-8", cfg.Ingress.Caddyfile)
 	}
-	n, err := readCaddyfile(cfg, dataDir, nil, text, additional)
+	// Which websites have numbers of their own is nothing a config of Caddy says.
+	n, err := readCaddyfile(cfg, dataDir, nil, 0, text, additional)
 	if n.ing != nil {
 		warnings = append(warnings, n.ing.Check.Warnings...)
 	}

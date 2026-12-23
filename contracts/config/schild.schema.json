@@ -352,63 +352,6 @@
         "max_concurrent_total": { "description": "Calls of all portals in flight at once; above it 429. Keeps the dashboard of the operator usable under a flood of portal calls.", "type": "integer", "minimum": 1, "maximum": 256, "default": 32 }
       }
     },
-    "monitoring": {
-      "x-scope": "gateway",
-      "description": "v0.4 (MVP-21, D33): traffic and server monitoring for the built-in dashboard (and the MVP-20 export). Counters of every request that reaches the schild handler plus host samples from /proc and /sys every 10 s, kept in fixed-size ring tables of <storage.path>/metrics.db with three fixed resolutions (10 s, 1 min, 10 min). Aggregates only: no IP address or value derived from one is ever written. Without this section monitoring is on with the defaults.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "description": "false: no counters, no sampler, no metrics.db; the monitoring operations answer 409 monitoring_off.", "type": "boolean", "default": true },
-        "host": { "description": "false: sample traffic and the schild process only, never /proc or /sys host files (CPU, memory, disks, network, TCP, conntrack).", "type": "boolean", "default": true },
-        "mounts": {
-          "description": "Mount points whose usage and I/O are shown. Default: every mounted block-device file system (ext2/3/4, xfs, btrfs, zfs, f2fs, vfat), one entry per device, at most 16, plus the storage path.",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 16,
-          "uniqueItems": true,
-          "items": { "$ref": "#/$defs/path" }
-        },
-        "interfaces": {
-          "description": "Network interfaces that are shown. Default: every interface except lo and virtual container interfaces (veth*, docker*, br-*, cni*, flannel*, cali*), at most 16.",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 16,
-          "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[A-Za-z0-9_.:@-]{1,15}$" }
-        },
-        "keep": {
-          "description": "How long each resolution is kept (ring size). Must not shrink from fine to coarse: ten_seconds_hours <= minute_hours <= ten_minute_days * 24 (semantic check, code config).",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "ten_seconds_hours": { "type": "integer", "minimum": 1, "maximum": 24, "default": 6 },
-            "minute_hours": { "type": "integer", "minimum": 6, "maximum": 168, "default": 48 },
-            "ten_minute_days": { "type": "integer", "minimum": 1, "maximum": 90, "default": 14 }
-          }
-        },
-        "requests": {
-          "description": "v0.5 (MVP-22, D35): the request ring - every request of the last hours as a small record (time, site, the real path, redacted (D63), method, status, country, ASN, browser/OS/device class, bot and verification state, referrer domain, duration, bytes, security outcome, anomaly score, up to 3 rule ids, event id, a visitor key valid for one day, the IP address (D49) and the User-Agent (D50)) in append-only 10 min segment files under <storage.path>/requests/, never in schild.db or metrics.db. Never stored: query string, cookies, full referrer, city or region, Accept-Language, client hints, header-order or TLS fingerprints, a key valid longer than a day (the daily key of the visitor key lives in memory only). Purpose: operational statistics for security and monitoring only. Numbers on the dashboard come from the monitoring counters; the ring serves drill-down, filters and the context around incidents. Without this section the ring runs with the defaults while monitoring runs.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "description": "Default: on when monitoring.enabled is on. true while monitoring.enabled is false is a config error (semantic check, code config): the counters the dashboard shows come from monitoring.", "type": "boolean" },
-            "keep_hours": { "description": "Whole 10 min segments older than this are deleted. D66: the ring keeps min(keep_hours, retention.raw_ip_days x 24) hours, so by default as long as retention.raw_ip_days (14 days); at most 720 (30 days, the maximum of raw_ip_days). D51: pinned context segments stay min(retention.events_days, retention.raw_ip_days) days instead; they still count against max_size_mb.", "type": "integer", "minimum": 1, "maximum": 720, "default": 720 },
-            "max_size_mb": { "description": "Size cap of all segment files. D66: above the cap the oldest segments go first. A single 10 min segment may use max_size_mb / 288 (48 h of segments); above that share, during a wave, the next segment keeps a consistent sample by visitor key (every request of a sampled visitor, none of the others), so a wave cannot push the history out at once. The sample rate is stored per segment and the dashboard shows \"Näherungswert\".", "type": "integer", "minimum": 16, "maximum": 4096, "default": 512 }
-          }
-        },
-        "websites": {
-          "description": "Per-website monitoring tracking and storage budget in metrics.db. Controls how many websites get their own series (max_tracked), whether and how many websites store per-website 10 min top lists (top_lists, top_lists_active_cap), and an optional hard size cap (max_size_mb).",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "max_tracked": { "description": "Maximum number of websites with their own monitoring series; additional websites are summed under _other.", "type": "integer", "minimum": 1, "maximum": 4096, "default": 32 },
-            "top_lists": { "description": "Per-website 10 min top lists detail level: full (16 entries), small (4 entries), or off (counters, latency and client estimates only).", "type": "string", "enum": ["full", "small", "off"], "default": "full" },
-            "top_lists_active_cap": { "description": "Maximum number of most-active websites per 10 min bucket that persist per-website top lists (0 = all tracked websites up to max_tracked; must not exceed max_tracked, semantic check, code config).", "type": "integer", "minimum": 0, "maximum": 4096, "default": 0 },
-            "max_size_mb": { "description": "Optional hard size budget for metrics.db in MiB (0 = derived from keep and website settings). When set, oldest 10 min buckets are evicted if metrics.db exceeds the cap.", "type": "integer", "minimum": 0, "maximum": 65536, "default": 0 }
-          }
-        }
-      }
-    },
     "waiting_page": {
       "x-scope": "gateway",
       "description": "v0.5 (D37, MVP-23 step 1): the calm waiting page for schild's own overload answers. A document navigation (Sec-Fetch-Dest document, or without Fetch Metadata an Accept preferring text/html; GET, HEAD and POST) answered 503 with fail-closed reason waf_busy, waf_timeout, or body_busy gets the waiting page (503, jittered Retry-After 5-8 s, meta refresh, German or English, the website name, no incident number); every other request with those reasons gets 503 + problem details. Never a pass: fail closed stays fail closed. Rules in contracts/waiting-page.md. Per-website text and image overrides are not part of this version.",

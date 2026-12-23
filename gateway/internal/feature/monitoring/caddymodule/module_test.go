@@ -131,6 +131,32 @@ func TestWhatTheGatewayHandsOver(t *testing.T) {
 	}
 }
 
+// TestReloadWithOtherSettings: the files have their sizes from the settings, so a reload
+// that changes one is refused with its key, and the counting goes on. A default written out
+// is no change.
+func TestReloadWithOtherSettings(t *testing.T) {
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"monitoring": `{"keep": {"minute_hours": 24}}`}})
+	numbers := apptest.Module[*impl.MonitoringService](h).Numbers()
+	h.ModuleSettings["monitoring"] = `{"enabled": true, "keep": {"minute_hours": 24, "ten_minute_days": 14}}`
+	if _, err := h.Reload(); err != nil {
+		t.Fatalf("the same settings: %v", err)
+	}
+	for settings, key := range map[string]string{
+		`{"keep": {"minute_hours": 12}}`:                                 "monitoring.keep.minute_hours",
+		`{"enabled": false, "keep": {"minute_hours": 24}}`:               "monitoring.enabled",
+		`{"keep": {"minute_hours": 24}, "websites": {"max_tracked": 9}}`: "monitoring.websites.max_tracked",
+	} {
+		h.ModuleSettings["monitoring"] = settings
+		if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "restart schild") {
+			t.Errorf("%s: %v, want a refusal that names %s", settings, err, key)
+		}
+	}
+	m := apptest.Module[*impl.MonitoringService](h)
+	if m.Numbers() != numbers || m.Settings().Keep.MinuteHours != 24 {
+		t.Errorf("a refused reload changed the monitoring: %+v", m.Settings())
+	}
+}
+
 // TestFailedReloadLeavesTheCounting: a config that makes the module and then
 // cannot start closes nothing of the one that runs.
 func TestFailedReloadLeavesTheCounting(t *testing.T) {

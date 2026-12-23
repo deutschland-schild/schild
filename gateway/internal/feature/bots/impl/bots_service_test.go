@@ -80,33 +80,31 @@ func TestReloadKeepsRobots(t *testing.T) {
 	learned := NewBotsState(nil)
 	learned.fetchRobots.next = time.Now()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	service := func(change func(*config.Site)) *BotsService {
+	service := func(monitoringOn bool) *BotsService {
 		t.Helper()
 		cfg := &config.Site{Upstream: config.Upstream{URL: up.URL}}
-		change(cfg)
-		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false)}, cfg, reg, nil, log, learned)
+		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false)}, cfg, func() bool { return monitoringOn }, reg, nil, log, learned)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return s
 	}
-	same := func(*config.Site) {}
-	first := service(same)
+	first := service(true)
 	first.Stop() // a config that is refused never starts
 	first.Start()
 	for deadline := time.Now().Add(5 * time.Second); !first.RobotsFetched(website) && time.Now().Before(deadline); {
 		time.Sleep(5 * time.Millisecond)
 	}
-	second := service(same)
+	second := service(true)
 	first.Stop()
 	id, _ := second.BotID("gptbot")
 	if !second.RobotsFetched(website) || !second.RobotsDisallowed(website, id, "/private/x") || second.RobotsDisallowed(website, id, "/") || second.RobotsDisallowed(website, 0, "/private/x") {
 		t.Error("the robots.txt is gone after the reload")
 	}
-	off := service(func(c *config.Site) { c.Monitoring.Enabled = boolp(false) })
+	off := service(false)
 	off.Start()
 	defer off.Stop()
-	if off.robots != nil || off.RobotsFetched(website) || off.RobotsDisallowed(website, id, "/private/x") {
+	if off.Robots() != nil || off.RobotsFetched(website) || off.RobotsDisallowed(website, id, "/private/x") {
 		t.Error("robots.txt observed with the monitoring off")
 	}
 }
@@ -119,7 +117,7 @@ func TestServiceFetchesRanges(t *testing.T) {
 	defer srv.Close()
 	learned := NewBotsState(nil)
 	learned.fetchRanges.next = time.Now()
-	s, err := NewBotsService(bots_config.BotsConfig{}, new(config.Site), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
+	s, err := NewBotsService(bots_config.BotsConfig{}, new(config.Site), func() bool { return true }, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
 	if err != nil {
 		t.Fatal(err)
 	}

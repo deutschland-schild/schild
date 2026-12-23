@@ -244,30 +244,6 @@ func checkSiteConfig(v map[string]any) error {
 			return contract.Errf(contract.CodeConfig, "%s", msg)
 		}
 	}
-	// v0.4 (MVP-21): a coarser monitoring resolution never covers less time.
-	if m, ok := v["monitoring"].(map[string]any); ok {
-		if k, ok := m["keep"].(map[string]any); ok {
-			num := func(key string, d float64) float64 {
-				switch x := k[key].(type) {
-				case float64:
-					return x
-				case json.Number:
-					f, _ := x.Float64()
-					return f
-				}
-				return d
-			}
-			ten, minute, days := num("ten_seconds_hours", 6), num("minute_hours", 48), num("ten_minute_days", 14)
-			if ten > minute || minute > days*24 {
-				return contract.Errf(contract.CodeConfig, "monitoring.keep: ten_seconds_hours <= minute_hours <= ten_minute_days*24 required")
-			}
-		}
-		// v0.5 (MVP-22): the request ring needs the monitoring counters.
-		r, _ := m["requests"].(map[string]any)
-		if on, _ := r["enabled"].(bool); on && m["enabled"] == false {
-			return contract.Errf(contract.CodeConfig, "monitoring.requests.enabled needs monitoring.enabled")
-		}
-	}
 	// v0.4 (MVP-21): the agent listener is never the dashboard, metrics or
 	// dedicated health listener (defaults count).
 	str := func(m map[string]any, k, d string) string {

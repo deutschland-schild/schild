@@ -1,6 +1,7 @@
 package monitoring
 
 import (
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -12,6 +13,35 @@ type Monitoring interface {
 	Numbers() Numbers
 	// Requests is nil without Numbers and while monitoring.requests is off.
 	Requests() Requests
+	// Settings is there while the monitoring is off, too.
+	Settings() Settings
+	HasStorageBounds
+}
+
+// Settings is what others show of the settings of the monitoring, or go by.
+type Settings struct {
+	Enabled bool // monitoring.enabled
+	Host    bool // the files of the server are read
+	Keep    Keep
+	// RequestsKeepHours is monitoring.requests.keep_hours. retention.raw_ip_days can be
+	// less.
+	RequestsKeepHours int
+}
+
+// Keep is how long the numbers are kept, for each resolution. It is part of the agent API.
+type Keep struct {
+	TenSecondsHours int `json:"ten_seconds_hours"`
+	MinuteHours     int `json:"minute_hours"`
+	TenMinuteDays   int `json:"ten_minute_days"`
+}
+
+// SettingsOf are the settings of the monitoring of c. A build without the module has the
+// ones of a monitoring that is switched off and otherwise not set.
+func SettingsOf(c modules.SchildCore) Settings {
+	if m, ok, _ := modules.Find[Monitoring](c); ok { // two are refused with their config
+		return m.Settings()
+	}
+	return Settings{Keep: Keep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}, RequestsKeepHours: 720}
 }
 
 // Numbers are the counted requests and the samples of the server.

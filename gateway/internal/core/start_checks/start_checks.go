@@ -29,7 +29,7 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 	if err := checkCaddyfile(cfg, dir, false); err != nil {
 		return "", err
 	}
-	if err := checkDiskBudget(cfg, dir, false); err != nil {
+	if err := checkDiskBudget(path, cfg, dir, false); err != nil {
 		return "", err
 	}
 	return dir, nil

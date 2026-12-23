@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
 func testSites(t *testing.T) *sites.Registry {
@@ -69,7 +69,7 @@ func siteTrafficMix(m *Monitor) {
 
 func TestMonitorPerWebsite(t *testing.T) {
 	now := time.Now().UTC().Truncate(10 * time.Minute).Add(-30 * time.Minute)
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
 		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +232,7 @@ func TestMonitorPerWebsite(t *testing.T) {
 // over the steps its ring has so far (MonitoringNow: window_s is 60).
 func TestSiteNowInItsFirstMinute(t *testing.T) {
 	now := time.Now().UTC().Truncate(10 * time.Minute).Add(-30 * time.Minute)
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
 		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
 	if err != nil {
 		t.Fatal(err)

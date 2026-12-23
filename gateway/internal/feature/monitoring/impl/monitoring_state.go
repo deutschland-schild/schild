@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -29,6 +29,10 @@ import (
 // What a config brings is in MonitoringService: this one asks the modules of the config
 // that runs (use).
 type MonitoringState struct {
+	// settings are those the files were opened with. No later config has others
+	// (NewMonitoringService).
+	settings config.MonitoringConfig
+
 	// instantiated
 	monitor *Monitor                  // nil: off, or metrics.db cannot be opened
 	ring    *request_ring.RequestRing // nil: off, or its directory cannot be used
@@ -49,11 +53,10 @@ type MonitoringState struct {
 
 // OpenMonitoringState opens the files of the monitoring as the settings want it. It never
 // fails: requests are served without the numbers too, and the log says why.
-func OpenMonitoringState(c modules.SchildCore) *MonitoringState {
-	s := &MonitoringState{}
+func OpenMonitoringState(c modules.SchildCore, cfg config.MonitoringConfig) *MonitoringState {
+	s := &MonitoringState{settings: cfg}
 	s.core.Store(&c)
-	cfg := c.Config()
-	if !cfg.Monitoring.On() {
+	if !cfg.On() {
 		c.Log.Info("monitoring.enabled false: no counters, no host sampler, no metrics.db")
 		return s
 	}
@@ -62,11 +65,11 @@ func OpenMonitoringState(c modules.SchildCore) *MonitoringState {
 		StoragePath: c.DataDir,
 		Sites:       c.Sites,
 		RequestRing: s.ring,
-		Keep:        cfg.Monitoring.Keep,
-		Websites:    cfg.Monitoring.Websites,
+		Keep:        cfg.Keep,
+		Websites:    cfg.Websites,
 		Log:         c.Log,
-		Sampler: HostSamplerConfig{Linux: runtime.GOOS == "linux", Host: cfg.Monitoring.HostOn(), Mounts: cfg.Monitoring.Mounts,
-			Interfaces: cfg.Monitoring.Interfaces, Started: c.Started, Version: "schild " + buildinfo.Version, OS: s.hostOS()},
+		Sampler: HostSamplerConfig{Linux: runtime.GOOS == "linux", Host: cfg.HostOn(), Mounts: cfg.Mounts,
+			Interfaces: cfg.Interfaces, Started: c.Started, Version: "schild " + buildinfo.Version, OS: s.hostOS()},
 		Internals: s.internals(),
 	}, time.Now())
 	if err != nil {
@@ -85,16 +88,16 @@ func OpenMonitoringState(c modules.SchildCore) *MonitoringState {
 }
 
 // openRing opens the request ring below storage.path, nil without one.
-func (s *MonitoringState) openRing(cfg *config.Site) *request_ring.RequestRing {
+func (s *MonitoringState) openRing(cfg config.MonitoringConfig) *request_ring.RequestRing {
 	c := s.core.Load()
-	if !cfg.Monitoring.RequestsOn() {
+	if !cfg.RequestsOn() {
 		c.Log.Info("monitoring.requests off: no single requests kept")
 		return nil
 	}
-	rq := cfg.Monitoring.Requests
+	rq, retention := cfg.Requests, c.Config().Retention
 	// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
-	keep := min(rq.KeepHours, cfg.Retention.RawIPDays*24)
-	r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: c.DataDir, KeepHours: keep, PinKeepHours: min(cfg.Retention.EventsDays, cfg.Retention.RawIPDays) * 24,
+	keep := min(rq.KeepHours, retention.RawIPDays*24)
+	r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: c.DataDir, KeepHours: keep, PinKeepHours: min(retention.EventsDays, retention.RawIPDays) * 24,
 		MaxBytes: int64(rq.MaxSizeMB) << 20, Log: c.Log, RobotsDisallowed: s.robotsDisallowed, OnServedHere: s.observers.requestServed,
 		// FEAT-11: every record keeps the real (redacted) path.
 		RawPath: func(string) bool { return true }})

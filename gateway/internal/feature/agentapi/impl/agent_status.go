@@ -9,6 +9,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // agentStatus is the answer of getAgentStatus.
@@ -55,9 +56,9 @@ type behaviourSettings struct {
 }
 
 type monitoringSettings struct {
-	Enabled bool                  `json:"enabled"`
-	Host    bool                  `json:"host"`
-	Keep    config.MonitoringKeep `json:"keep"`
+	Enabled bool            `json:"enabled"`
+	Host    bool            `json:"host"`
+	Keep    monitoring.Keep `json:"keep"`
 }
 
 func (s *AgentAPIService) getStatus(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +76,7 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 	c := s.cfg()
 	maxEvals, queueWait := s.core.ForAgentAPI.EvalLimits()
 	allowed, _ := s.store.ListAllow(ctx)
-	scenarios := c.Behaviour.Scenarios
+	scenarios, counting := c.Behaviour.Scenarios, monitoring.SettingsOf(s.core)
 	return agentSettings{
 		Profile: profileOf(c), ConfigSHA256: s.core.ForAgentAPI.ConfigVersion(),
 		Retention: retentionSettings{RawIPDays: c.Retention.RawIPDays, EventsDays: c.Retention.EventsDays, MaxSizeMB: c.Retention.MaxSizeMB, SummariesDays: c.Retention.SummariesDays},
@@ -84,7 +85,7 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 		Behaviour: behaviourSettings{Scenarios: scenarioModes(map[string]string{"login_bruteforce": scenarios.LoginBruteforce.Mode, "credential_stuffing": scenarios.CredentialStuffing.Mode,
 			"path_probing": scenarios.PathProbing.Mode, "aggressive_crawl": scenarios.AggressiveCrawl.Mode, "waf_repeat": scenarios.WAFRepeat.Mode}), ScenariosRecommended: maps.Clone(config.ScenarioRecommended),
 			RateLimits: len(c.Behaviour.RateLimits)},
-		Monitoring:       monitoringSettings{Enabled: c.Monitoring.On(), Host: c.Monitoring.HostOn(), Keep: c.Monitoring.Keep},
+		Monitoring:       monitoringSettings{Enabled: counting.Enabled, Host: counting.Host, Keep: counting.Keep},
 		AllowlistEntries: len(allowed),
 	}
 }

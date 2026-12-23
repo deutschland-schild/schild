@@ -52,7 +52,6 @@ type Site struct {
 	Allowlist  []Allow    `json:"allowlist"`
 	HostCheck  *HostCheck `json:"host_check,omitempty"` // v0.3 (MVP-11)
 	Behaviour  Behaviour  `json:"behaviour"`            // v0.4 (MVP-17)
-	Monitoring Monitoring `json:"monitoring"`           // v0.4 (MVP-21)
 	AgentAPI   AgentAPI   `json:"agent_api"`            // v0.4 (MVP-21)
 	// IntegrationAPI (MVP-35, D107): the API for portals, off by default.
 	IntegrationAPI IntegrationAPI `json:"integration_api"`
@@ -478,7 +477,6 @@ func (s *Site) defaults() {
 	}
 	orInt(&s.Dashboard.SessionTTLMinutes, 720)
 	s.Behaviour.defaults()
-	s.Monitoring.defaults()
 	s.AgentAPI.defaults()
 	s.IntegrationAPI.defaults()
 	if s.WaitingPage.Enabled == nil {
@@ -640,9 +638,6 @@ func (s *Site) check() error {
 		}
 	} else if s.Upstream.URL == "" {
 		return contract.Errf(contract.CodeConfig, "upstream required without ingress.caddyfile")
-	}
-	if err := s.Monitoring.check(); err != nil {
-		return err
 	}
 	if err := s.checkHealthListen(); err != nil {
 		return err

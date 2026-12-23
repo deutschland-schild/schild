@@ -33,7 +33,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `websites.<id>.rules.<repo>.state`, `upstream.site_hosts`, `monitoring.websites.max_tracked` (default `32`, max `4096`).
+- **Config (`schild.yaml`):** `websites.<id>.rules.<repo>.state`, `upstream.site_hosts`. In Caddy's JSON: `apps.schild.modules.monitoring`, key `websites.max_tracked` (default `32`, max `4096`).
 - **APIs:** Dashboard `GET /api/v0/websites`, `GET/PUT/DELETE /api/v0/routes`; Agent `GET /agent/v0/websites`; Integration `GET /integration/v0/website`.
 - **Contracts:** [`contracts/website-scope.md`](../../contracts/website-scope.md), [`contracts/cluster.md`](../../contracts/cluster.md) (§4a, §5 `routes`), `contract/websites/`, `contract/routes/`.
 

@@ -1,7 +1,6 @@
 package monitoring
 
 import (
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 )
@@ -17,13 +16,35 @@ type StorageBudget struct {
 	Value, Threshold float64
 }
 
-// RingsFor returns the rings New opens for monitoring.keep (defaults when
-// keep is unset): the input of MetricsBoundBytes for the disk budget.
-func RingsFor(k config.MonitoringKeep) []cm.Ring {
-	if k.TenSecondsHours == 0 {
-		k = config.MonitoringKeep{TenSecondsHours: config.DefaultKeepTenSecondsHours, MinuteHours: config.DefaultKeepMinuteHours, TenMinuteDays: config.DefaultKeepTenMinuteDays}
-	}
-	return cm.Rings(k.TenSecondsHours, k.MinuteHours, k.TenMinuteDays)
+// StorageBounds is what the monitoring may store, by its settings alone. The disk budget
+// (ADR-0011) counts it, also before a gateway runs. The zero value stores nothing.
+type StorageBounds struct {
+	// Rings are those of metrics.db, none while the monitoring is off.
+	Rings []cm.Ring
+	// MaxTrackedWebsites have numbers of their own. It holds while the monitoring is off
+	// too: the list of websites says of each whether it does. 0: websites.MaxTracked.
+	MaxTrackedWebsites int
+	// WebsiteTopK is how many entries the top lists of a website have, 0 for no lists.
+	WebsiteTopK int
+	// TopListsActiveCap: only that many websites have top lists, 0 for all.
+	TopListsActiveCap int
+	// MetricsMaxSizeMB caps metrics.db, 0 for no cap.
+	MetricsMaxSizeMB int
+	// RequestsMaxSizeMB caps the request ring, 0 while it is off.
+	RequestsMaxSizeMB int
+}
+
+// HasStorageBounds is the module while it runs, and its factory before.
+type HasStorageBounds interface {
+	StorageBounds() StorageBounds
+}
+
+// PlansStorage is the factory of the module. Before a gateway runs, somebody else fills it
+// with the settings of the config, sets the defaults and checks them.
+type PlansStorage interface {
+	HasStorageBounds
+	SetDefaults()
+	Check() error
 }
 
 // Worst-case stored bucket sizes (bytes: the ring row plus its part rows
@@ -79,35 +100,35 @@ func RowBound10m(w int64) int64 { return rowGateway10m + w*rowSite10m }
 // overflow pages) 1.15. The file stops growing once every slot was
 // written; traffic and key cardinality do not change it beyond this.
 func MetricsBoundBytes(rings []cm.Ring, w int64) int64 {
-	return MetricsBoundBytesFor(rings, w, config.MonitoringWebsites{})
+	return StorageBounds{Rings: rings, WebsiteTopK: cm.SiteTopK}.MetricsBoundBytes(w)
 }
 
-// MetricsBoundBytesFor is the documented bound of metrics.db for the given
-// rings, w tracked websites, and monitoring.websites settings.
-func MetricsBoundBytesFor(rings []cm.Ring, w int64, ws config.MonitoringWebsites) int64 {
-	maxTracked := int64(ws.MaxTracked)
+// MetricsBoundBytes is the documented bound of metrics.db with w tracked websites and the
+// settings of monitoring.websites, 0 while the monitoring is off.
+func (b StorageBounds) MetricsBoundBytes(w int64) int64 {
+	maxTracked := int64(b.MaxTrackedWebsites)
 	if maxTracked <= 0 {
 		maxTracked = websites.MaxTracked
 	}
 	w = min(max(w, 0), maxTracked+1) // tracked websites plus _other
 
 	topRow10m := int64(rowSite10m)
-	switch ws.TopLists {
-	case config.SiteTopListsOff:
+	switch {
+	case b.WebsiteTopK == 0:
 		topRow10m = rowSite10mNoTop
-	case config.SiteTopListsSmall:
+	case b.WebsiteTopK < cm.SiteTopK:
 		topRow10m = rowSite10mSmall
 	}
 	topW := w
-	if ws.TopLists == config.SiteTopListsOff {
+	if b.WebsiteTopK == 0 {
 		topW = 0
-	} else if ws.TopListsActiveCap > 0 && int64(ws.TopListsActiveCap) < topW {
-		topW = int64(ws.TopListsActiveCap)
+	} else if b.TopListsActiveCap > 0 && int64(b.TopListsActiveCap) < topW {
+		topW = int64(b.TopListsActiveCap)
 	}
 	baseW := w - topW
 
 	var gw, site int64
-	for _, r := range rings {
+	for _, r := range b.Rings {
 		n := int64(r.Slots())
 		switch r.Resolution {
 		case cm.Res10s:
@@ -122,8 +143,8 @@ func MetricsBoundBytesFor(rings []cm.Ring, w int64, ws config.MonitoringWebsites
 		}
 	}
 	bound := gw*gatewayOverhead/100 + site*siteOverhead/100
-	if ws.MaxSizeMB > 0 {
-		if capBytes := int64(ws.MaxSizeMB) << 20; capBytes < bound {
+	if b.MetricsMaxSizeMB > 0 {
+		if capBytes := int64(b.MetricsMaxSizeMB) << 20; capBytes < bound {
 			return capBytes
 		}
 	}

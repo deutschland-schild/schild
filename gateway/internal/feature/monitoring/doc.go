@@ -13,6 +13,7 @@
 //
 //   - Monitor, NodeView: read the numbers
 //   - RequestObserver: get each request that was served
-//   - MetricsBoundBytesFor: how large metrics.db can get. The disk budget asks before
-//     there is a module
+//   - StorageBounds: how much the monitoring may store. The disk budget asks the module,
+//     and its factory (PlansStorage) before a gateway runs
+//   - SettingsOf: whether it is on, and how long it keeps what
 package monitoring

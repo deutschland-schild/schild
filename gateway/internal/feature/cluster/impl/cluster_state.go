@@ -47,6 +47,8 @@ type ClusterState struct {
 	// the same through every reload.
 	numbers  monitoring.Numbers
 	requests monitoring.Requests
+	// requestsKeepHours is monitoring.requests.keep_hours, also the same.
+	requestsKeepHours int
 	// files are the certificates, nil without a Caddyfile.
 	files *groupFiles
 
@@ -171,6 +173,7 @@ func (s *ClusterState) Start() {
 	if m, _, _ := modules.Find[monitoring.Monitoring](s.core); m != nil {
 		s.numbers, s.requests = m.Numbers(), m.Requests()
 	}
+	s.requestsKeepHours = monitoring.SettingsOf(s.core).RequestsKeepHours
 	node.SetBlockCount(s.groupBlockCount)
 	s.running.Store(true)
 	if node.Removed() {

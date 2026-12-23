@@ -176,7 +176,7 @@ func (s *AgentAPIService) findModules() {
 	}
 	s.pages, _, _ = modules.Find[dashboard.Pages](s.core)
 	s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core)
-	if m, ok, _ := modules.Find[bots.Bots](s.core); ok && s.cfg().Monitoring.On() {
+	if m, ok, _ := modules.Find[bots.Bots](s.core); ok && monitoring.SettingsOf(s.core).Enabled {
 		s.botDirectory = m
 	}
 }

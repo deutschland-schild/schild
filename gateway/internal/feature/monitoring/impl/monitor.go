@@ -7,11 +7,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 )
 
@@ -85,8 +85,8 @@ type Monitor struct {
 
 type MonitorConfig struct {
 	StoragePath string
-	Keep        config.MonitoringKeep
-	Websites    config.MonitoringWebsites
+	Keep        config.KeepConfig
+	Websites    config.WebsitesConfig
 	Sampler     HostSamplerConfig
 	// Internals: full false is the cheap per-second part (queue, slots);
 	// full true adds the store sizes (every 10 s).
@@ -154,25 +154,19 @@ func NewMonitor(cfg MonitorConfig, now time.Time) (*Monitor, error) {
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
 	}
-	rings := monitoring.RingsFor(cfg.Keep)
+	rings := ringsOf(cfg.Keep)
 	st, err := openRingStore(cfg.StoragePath+"/metrics.db", rings)
 	if err != nil {
 		return nil, err
 	}
 	maxTracked := cfg.Websites.MaxTracked
 	if maxTracked <= 0 {
-		maxTracked = config.DefaultWebsitesMaxTracked
-	} else if maxTracked > config.MaxWebsitesMaxTracked {
-		maxTracked = config.MaxWebsitesMaxTracked
+		maxTracked = config.DefaultMaxTracked
+	} else if maxTracked > config.MaxMaxTracked {
+		maxTracked = config.MaxMaxTracked
 	}
 	slots := maxTracked + 1
-	siteTopK := cm.SiteTopK
-	switch cfg.Websites.TopLists {
-	case config.SiteTopListsOff:
-		siteTopK = 0
-	case config.SiteTopListsSmall:
-		siteTopK = 4
-	}
+	siteTopK := websiteTopK(cfg.Websites)
 	m := &Monitor{cfg: cfg, recorder: newRecorder(now, slots, siteTopK), store: st, rings: rings, started: now.UTC(), log: cfg.Log,
 		currentSecond: newTrafficAccumulator(false, 0, slots), sinceStart: newTrafficAccumulator(false, 0, slots), open10s: newTrafficAccumulator(false, 0, slots), open1m: newTrafficAccumulator(true, 2*cm.TopK, slots), open10m: newTrafficAccumulator(true, 2*cm.TopK, slots),
 		values10s: newHostValues(), values1m: newHostValues(), values10m: newHostValues(), liveSubscribers: map[chan []byte]struct{}{}, partial: [3]bool{true, true, true},

@@ -13,7 +13,7 @@ import (
 // TestRequestsMonitoringOff: with the monitoring off as a whole, a filter by
 // bot answers 409 requests_off like every other question about requests.
 func TestRequestsMonitoringOff(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Extra: "monitoring:\n  enabled: false\n"})
+	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"monitoring": `{"enabled": false}`}})
 	h.Login()
 	now := time.Now()
 	b := expect(t, h, "GET", "/requests?bot=googlebot&"+rangeQ(now.Add(-time.Hour), now), nil, 409, "Problem")

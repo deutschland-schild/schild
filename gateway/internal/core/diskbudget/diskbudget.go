@@ -41,18 +41,11 @@ type Figures struct {
 }
 
 // Input returns the budget input of cfg without the file system figures:
-// the metrics.db bound for the configured rings and websites (0 with
-// monitoring off), the request ring cap (0 with the ring off) and the temp
-// space of bodies (ADR-0003).
-func Input(cfg *config.Site, websites int) storage.BudgetInput {
-	in := storage.BudgetInput{MaxSizeMB: int64(cfg.Retention.MaxSizeMB), BodySpoolBytes: cfg.WAF.Body.MaxInFlightBytes}
-	if cfg.Monitoring.On() {
-		in.MetricsBoundBytes = monitoring.MetricsBoundBytesFor(monitoring.RingsFor(cfg.Monitoring.Keep), int64(websites), cfg.Monitoring.Websites)
-	}
-	if cfg.Monitoring.RequestsOn() {
-		in.RequestsMaxSizeMB = int64(cfg.Monitoring.Requests.MaxSizeMB)
-	}
-	return in
+// what the monitoring may store of that many websites (metrics.db and the
+// request ring, 0 for what is off) and the temp space of bodies (ADR-0003).
+func Input(cfg *config.Site, bounds monitoring.StorageBounds, websites int) storage.BudgetInput {
+	return storage.BudgetInput{MaxSizeMB: int64(cfg.Retention.MaxSizeMB), BodySpoolBytes: cfg.WAF.Body.MaxInFlightBytes,
+		MetricsBoundBytes: bounds.MetricsBoundBytes(int64(websites)), RequestsMaxSizeMB: int64(bounds.RequestsMaxSizeMB)}
 }
 
 // UsedBytes sums the sizes of the bounded files in dir (missing files count 0).
@@ -68,12 +61,12 @@ func UsedBytes(dir string) int64 {
 
 // Check measures the file system of dataDir (or, before the first start,
 // its nearest existing parent) and decides the budget.
-func Check(cfg *config.Site, dataDir string, websites int) (Figures, error) {
+func Check(cfg *config.Site, bounds monitoring.StorageBounds, dataDir string, websites int) (Figures, error) {
 	total, avail, err := fsOf(dataDir)
 	if err != nil {
 		return Figures{Path: dataDir}, err
 	}
-	in := Input(cfg, websites)
+	in := Input(cfg, bounds, websites)
 	in.FSTotalBytes, in.FSAvailBytes = total, avail
 	in.SchildUsedBytes = UsedBytes(dataDir)
 	return Figures{Path: dataDir, TotalBytes: total, AvailBytes: avail, UsedBytes: in.SchildUsedBytes,

@@ -172,7 +172,7 @@ func TestRequestsTag(t *testing.T) {
 // TestRequestsOff: without the ring every operation answers 409
 // requests_off (never 404) and combined filters 409 filter_unavailable.
 func TestRequestsOff(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Extra: "monitoring:\n  requests:\n    enabled: false\n"})
+	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"monitoring": `{"requests": {"enabled": false}}`}})
 	h.Login()
 	now := time.Now()
 	rng := rangeQ(now.Add(-time.Hour), now)
