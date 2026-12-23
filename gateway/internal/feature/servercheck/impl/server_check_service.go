@@ -26,6 +26,8 @@ type ServerCheckService struct {
 
 	// dependencies
 	core modules.SchildCore
+	// group is of Connect, nil without a group.
+	group cluster.Group
 
 	// state
 	mu         sync.Mutex // around endStarted
@@ -50,6 +52,14 @@ func NewServerCheckService(ctx context.Context, settings config.ServerCheckConfi
 }
 
 const notAvailable = "server check not available (request handling is not affected)"
+
+func (s *ServerCheckService) Connect(others modules.Others) error {
+	with, found, err := modules.Find[cluster.HasGroup](others)
+	if found {
+		s.group = with.Group()
+	}
+	return err
+}
 
 // Start takes over the agents of the config, reads the reports of this server
 // and opens the agent listener.
@@ -137,6 +147,7 @@ func (s *ServerCheckService) Stop() {
 
 var (
 	_ modules.SchildService                = (*ServerCheckService)(nil)
+	_ modules.ConnectsToOthers             = (*ServerCheckService)(nil)
 	_ servercheck.HostReports              = (*ServerCheckService)(nil)
 	_ cluster.HasSharedValues              = (*ServerCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*ServerCheckService)(nil)
