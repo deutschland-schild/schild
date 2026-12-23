@@ -5,6 +5,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // PersistentHumanCheckState is what lies in schild.db: the keys, the prefix of the
@@ -12,22 +13,14 @@ import (
 // keeps a copy in memory for the gate. A change is written to schild.db first, then it
 // replaces the copy: a value in use is never changed, clone it.
 type PersistentHumanCheckState struct {
-	Prefix           string                             `json:"prefix"`
-	PrevPrefix       string                             `json:"prev_prefix,omitempty"`
-	ChallengeKey     []byte                             `json:"challenge_key"`
-	PrevChallengeKey []byte                             `json:"prev_challenge_key,omitempty"`
-	ClearanceKey     []byte                             `json:"clearance_key"`
-	PrevClearanceKey []byte                             `json:"prev_clearance_key,omitempty"`
-	KeysRotatedAt    time.Time                          `json:"keys_rotated_at"`
-	Entries          map[string]*StoredHumanCheckPolicy `json:"entries"`
-}
-
-// StoredHumanCheckPolicy is the policy of one website, and who set it.
-type StoredHumanCheckPolicy struct {
-	Policy    hc.Policy `json:"policy"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Actor     string    `json:"actor"` // dashboard | agent | cli
-	User      string    `json:"user,omitempty"`
+	Prefix           string                                        `json:"prefix"`
+	PrevPrefix       string                                        `json:"prev_prefix,omitempty"`
+	ChallengeKey     []byte                                        `json:"challenge_key"`
+	PrevChallengeKey []byte                                        `json:"prev_challenge_key,omitempty"`
+	ClearanceKey     []byte                                        `json:"clearance_key"`
+	PrevClearanceKey []byte                                        `json:"prev_clearance_key,omitempty"`
+	KeysRotatedAt    time.Time                                     `json:"keys_rotated_at"`
+	Entries          map[string]*humancheck.StoredHumanCheckPolicy `json:"entries"`
 }
 
 // StoreKey is the row of schild.db.
@@ -46,7 +39,7 @@ func NewPersistentHumanCheckState(now time.Time) *PersistentHumanCheckState {
 		ChallengeKey:  challengeKey,
 		ClearanceKey:  clearanceKey,
 		KeysRotatedAt: now.UTC(),
-		Entries:       map[string]*StoredHumanCheckPolicy{},
+		Entries:       map[string]*humancheck.StoredHumanCheckPolicy{},
 	}
 }
 
@@ -60,7 +53,7 @@ func (s *PersistentHumanCheckState) clone() *PersistentHumanCheckState {
 		ClearanceKey:     append([]byte(nil), s.ClearanceKey...),
 		PrevClearanceKey: append([]byte(nil), s.PrevClearanceKey...),
 		KeysRotatedAt:    s.KeysRotatedAt,
-		Entries:          make(map[string]*StoredHumanCheckPolicy, len(s.Entries)),
+		Entries:          make(map[string]*humancheck.StoredHumanCheckPolicy, len(s.Entries)),
 	}
 	for website, policy := range s.Entries {
 		copiedPolicy := *policy

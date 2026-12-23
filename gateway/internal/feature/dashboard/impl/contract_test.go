@@ -30,7 +30,7 @@ import (
 	allowlist_api "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
+	humancheck_api "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 )
@@ -171,9 +171,9 @@ func TestFixturesRoundTrip(t *testing.T) {
 		// FEAT-16: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},
 		// ADR-0017 v1_cut: browser check ("Kurze Prüfung") and Under Attack.
-		"getHumanCheck":    {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
-		"setHumanCheck":    {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
-		"removeHumanCheck": {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
+		"getHumanCheck":    {"WebsiteHumanCheck", humancheck_api.WebsiteHumanCheck{}},
+		"setHumanCheck":    {"WebsiteHumanCheck", humancheck_api.WebsiteHumanCheck{}},
+		"removeHumanCheck": {"WebsiteHumanCheck", humancheck_api.WebsiteHumanCheck{}},
 	}
 	files, _ := filepath.Glob("../../../../../contracts/api/fixtures/client/*.json")
 	if len(files) == 0 {

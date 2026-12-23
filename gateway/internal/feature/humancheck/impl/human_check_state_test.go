@@ -22,7 +22,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	g := NewHumanCheckState()
 	st := g.Current().clone()
-	st.Entries["example.org"] = &StoredHumanCheckPolicy{
+	st.Entries["example.org"] = &humancheck.StoredHumanCheckPolicy{
 		Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways, Difficulty: 2000, ClearanceTTLS: 1800},
 	}
 	g.PutInForce(st)
@@ -129,7 +129,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 		t.Fatal("app cookie was unexpectedly modified")
 	}
 
-	counts := g.counts()
+	counts := g.Counts()
 	if counts.Served != 1 || counts.Passed != 1 || counts.Invalid != 1 {
 		t.Fatalf("unexpected counts: %+v", counts)
 	}
@@ -139,7 +139,7 @@ func TestNoJSContinueFlow(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	g := NewHumanCheckState()
 	st := g.Current().clone()
-	st.Entries["example.org"] = &StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
+	st.Entries["example.org"] = &humancheck.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
 	g.PutInForce(st)
 
 	ip := netip.MustParseAddr("203.0.113.10")
@@ -166,8 +166,8 @@ func TestNoJSContinueFlow(t *testing.T) {
 	if cookies := earlyRec.Result().Cookies(); len(cookies) != 0 {
 		t.Fatalf("early continue unexpectedly set cookies: %+v", cookies)
 	}
-	if g.counts().NoJS != 0 || g.counts().Invalid != 1 {
-		t.Fatalf("unexpected counts after early continue: %+v", g.counts())
+	if g.Counts().NoJS != 0 || g.Counts().Invalid != 1 {
+		t.Fatalf("unexpected counts after early continue: %+v", g.Counts())
 	}
 
 	// Fresh challenge submitted after minNoJSContinueAge succeeds and sets the cookie.
@@ -186,8 +186,8 @@ func TestNoJSContinueFlow(t *testing.T) {
 	if cookies := cRec.Result().Cookies(); len(cookies) != 1 || cookies[0].Name != hc.CookieName {
 		t.Fatalf("continue cookies = %+v, want %s", cookies, hc.CookieName)
 	}
-	if g.counts().NoJS != 1 {
-		t.Fatalf("expected NoJS count 1, got %+v", g.counts())
+	if g.Counts().NoJS != 1 {
+		t.Fatalf("expected NoJS count 1, got %+v", g.Counts())
 	}
 }
 
@@ -195,7 +195,7 @@ func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	g := NewHumanCheckState()
 	st := g.Current().clone()
-	st.Entries["example.org"] = &StoredHumanCheckPolicy{
+	st.Entries["example.org"] = &humancheck.StoredHumanCheckPolicy{
 		Policy: hc.Policy{
 			Website:    "example.org",
 			Mode:       hc.ModeOff,

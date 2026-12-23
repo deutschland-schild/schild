@@ -47,14 +47,6 @@ type humanCheckDecision struct {
 	ipPrefix  string
 }
 
-// HumanCheckCounters count since the start of the gateway, never by visitor.
-type HumanCheckCounters struct {
-	Served  uint64 `json:"served"`
-	Passed  uint64 `json:"passed"`
-	NoJS    uint64 `json:"nojs"`
-	Invalid uint64 `json:"invalid"`
-}
-
 const (
 	maxSpentSalts           = 65536
 	maxPrefixesWithAttempts = 16384
@@ -325,7 +317,7 @@ func (g *HumanCheckState) PutInForce(next *PersistentHumanCheckState) {
 		}
 	}
 	if next.Entries == nil {
-		next.Entries = map[string]*StoredHumanCheckPolicy{}
+		next.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
 	}
 	g.current.Store(next)
 }
@@ -334,18 +326,37 @@ func (g *HumanCheckState) PutInForce(next *PersistentHumanCheckState) {
 func (g *HumanCheckState) Current() *PersistentHumanCheckState { return g.current.Load() }
 
 // Lookup returns the policy of website, nil without one.
-func (g *HumanCheckState) Lookup(website string) *StoredHumanCheckPolicy {
+func (g *HumanCheckState) Lookup(website string) *humancheck.StoredHumanCheckPolicy {
 	if g == nil {
 		return nil
 	}
 	return g.current.Load().Entries[website]
 }
 
-func (g *HumanCheckState) counts() HumanCheckCounters {
-	if g == nil {
-		return HumanCheckCounters{}
+func (g *HumanCheckState) PolicyOf(website string) humancheck.StoredHumanCheckPolicy {
+	stored := g.Lookup(website)
+	if stored == nil {
+		stored = &humancheck.StoredHumanCheckPolicy{Policy: hc.Policy{Website: website, Mode: hc.ModeOff}}
 	}
-	return HumanCheckCounters{
+	withDefaults := *stored
+	policy := &withDefaults.Policy
+	if policy.UnderAttack.Scope == "" {
+		policy.UnderAttack.Scope = hc.UnderAttackOff
+	}
+	if policy.ClearanceTTLS == 0 {
+		policy.ClearanceTTLS = hc.DefaultClearanceS
+	}
+	if policy.Difficulty == 0 {
+		policy.Difficulty = hc.DefaultDifficulty
+	}
+	return withDefaults
+}
+
+func (g *HumanCheckState) Counts() humancheck.HumanCheckCounters {
+	if g == nil {
+		return humancheck.HumanCheckCounters{}
+	}
+	return humancheck.HumanCheckCounters{
 		Served:  g.served.Load(),
 		Passed:  g.passed.Load(),
 		NoJS:    g.nojs.Load(),
