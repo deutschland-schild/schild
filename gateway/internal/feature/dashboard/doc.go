@@ -1,5 +1,9 @@
-// Package dashboard is the page in the browser where the operator of the gateway sees
-// and changes:
+// Package dashboard is the page in the browser where the operator of the gateway sees and
+// changes what it does.
+//
+// # Problem
+//
+// The operator wants to know what schild does, and to correct it without a shell:
 //
 //   - what happens (e.g. requests, attacks, why a visitor was blocked, and the unblock)
 //   - rules, limits and blocks
@@ -13,5 +17,33 @@
 //
 // It loads nothing from a third party and sends nothing to one.
 //
-// Other modules add their part with ProvidesDashboardEndpoints.
+// # API
+//
+//   - ProvidesDashboardEndpoints: other modules add their endpoints with it. The dashboard
+//     calls them after it checked the session
+//   - Pages: answers that the agent API and the integration API give too, also while the
+//     dashboard is switched off
+//   - HasListener: the core checks the address before a config is in force
+//
+// # Implementation idea
+//
+// It answers on a port of its own, never on that of the websites:
+//
+//	browser --> checkHost --+--> webui (pages)
+//	                        |
+//	                        +--> requireSession --> operation of the API --> schild.db
+//	                        |                          |                      (change and
+//	                        +--> login, setup          +--> other modules      audit entry)
+//
+// # Implementation details
+//
+//   - checkHost: refuses a host name it does not know, against DNS rebinding
+//     (dashboard.allowed_hosts).
+//   - login, setup: five attempts for each address in 15 minutes. The first password needs
+//     the setup code, also from the server itself.
+//   - requireSession: 401 without a session. A change needs the Origin of the dashboard and
+//     the CSRF token of the session as well, or it is refused with 403.
+//   - operation: contracts/api/client-dashboard.openapi.yaml, one file for each subject. A
+//     change and its audit entry are one transaction where both lie in schild.db.
+//   - The answers contain full addresses of visitors.
 package dashboard
