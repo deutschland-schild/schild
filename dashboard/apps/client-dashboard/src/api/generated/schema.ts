@@ -4693,7 +4693,7 @@ export interface components {
             /** @description Text of the agent, sanitised. */
             reason: string;
         };
-        /** @description v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. MVP-35: actor integration, token_id and token_label name the portal key. Local only. */
+        /** @description v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. MVP-35: actor integration, token_id and token_label name the portal key. D115: an exception can hold more rules than one event names; its removal is then several events with the same time, each with at most 16 rules. Local only. */
         ruleExceptionChange: {
             /** @enum {string} */
             actor?: "dashboard" | "agent" | "integration";
@@ -4957,7 +4957,7 @@ export interface components {
                     /** @description Text of the agent, sanitised. */
                     reason: string;
                 };
-                /** @description v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. MVP-35: actor integration, token_id and token_label name the portal key. Local only. */
+                /** @description v0.5 (D54), v0.6 (D73): a rule exception for rules of repository crs or crowdsec was set or removed. D84: also from the dashboard (actor dashboard, no token, the reason may be empty); without actor it was an agent. MVP-35: actor integration, token_id and token_label name the portal key. D115: an exception can hold more rules than one event names; its removal is then several events with the same time, each with at most 16 rules. Local only. */
                 ruleExceptionChange: {
                     /** @enum {string} */
                     actor?: "dashboard" | "agent" | "integration";
