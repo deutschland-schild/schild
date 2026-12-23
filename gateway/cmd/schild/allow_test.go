@@ -4,24 +4,12 @@ package main
 
 import (
 	"context"
-	"flag"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
-
-func TestParseInterleaved(t *testing.T) {
-	fs := flag.NewFlagSet("x", flag.ContinueOnError)
-	cfg := fs.String("config", "", "")
-	mine := fs.Bool("mine", false, "")
-	pos := parseInterleaved(fs, []string{"rm", "ID", "-config", "/x.yaml", "--mine", "--", "-tail"})
-	if !reflect.DeepEqual(pos, []string{"rm", "ID", "-tail"}) || *cfg != "/x.yaml" || !*mine {
-		t.Fatalf("pos %q config %q mine %v", pos, *cfg, *mine)
-	}
-}
 
 // TestAllowRmHonoursConfig: flags after
 // the ID of `schild allow rm ID` count; -config was ignored there and

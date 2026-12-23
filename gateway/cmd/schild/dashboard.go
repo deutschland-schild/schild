@@ -7,12 +7,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -57,25 +58,25 @@ func cmdDashboard(args []string) error {
 	}
 	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
-	if pos := parseInterleaved(fs, args[1:]); len(pos) > 0 {
+	if pos := command_line.ParseInterleaved(fs, args[1:]); len(pos) > 0 {
 		fs.Usage()
 		os.Exit(2)
 	}
-	cfg, _, err := core.LoadConfig(*cfgPath)
+	cfg, _, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if args[0] == "setup-code" {
-		code, err := setupCode(ctx, core.DataDir(cfg, *data), hostAccount(os.Getenv, currentUser))
+		code, err := setupCode(ctx, config_file.DataDir(cfg, *data), command_line.Account())
 		if err != nil {
 			return err
 		}
 		printSetupCode(os.Stdout, code, cfg.Listen.Dashboard, cfg.Dashboard.TLS.On())
 		return nil
 	}
-	r, err := resetPassword(ctx, cfg.NodeName, core.DataDir(cfg, *data), hostAccount(os.Getenv, currentUser))
+	r, err := resetPassword(ctx, cfg.NodeName, config_file.DataDir(cfg, *data), command_line.Account())
 	if err != nil {
 		return err
 	}
@@ -181,11 +182,4 @@ func printReset(w io.Writer, r resetResult) {
 	fmt.Fprintf(w, "one-time setup code: %s\n", r.Code)
 	fmt.Fprintln(w, "shown only now, schild keeps only its hash. Open the dashboard and set a new password with this code.")
 	fmt.Fprintln(w, "events, settings and blocks are unchanged; the reset is recorded as the event schild.dashboard.access_reset.v1.")
-}
-
-func currentUser() string {
-	if u, err := user.Current(); err == nil {
-		return u.Username
-	}
-	return ""
 }

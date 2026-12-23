@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -20,14 +21,14 @@ import (
 // of schild.yaml, and the admin API on a socket only the user of schild
 // opens. It reads files and changes none.
 func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, err error) {
-	cfg, base, err := loadConfig(path, body)
+	cfg, base, err := config_file.Parse(path, body)
 	if err != nil {
 		return nil, nil, err
 	}
 	if err := CheckHostAgents(cfg, os.Getenv); err != nil {
 		return nil, nil, err
 	}
-	dataDir := DataDir(cfg, "")
+	dataDir := config_file.DataDir(cfg, "")
 	var m map[string]any
 	var file *Caddyfile
 	if cfg.CaddyIngress() {

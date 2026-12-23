@@ -11,8 +11,8 @@ import (
 	"syscall"
 
 	"github.com/caddyserver/caddy/v2"
-
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -58,7 +58,7 @@ func (a *App) check(path string) error {
 	if err := checkModules(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
-	inst.dataDir = core.DataDir(inst.site, "")
+	inst.dataDir = config_file.DataDir(inst.site, "")
 	if g := running(inst.dataDir); g == nil && a.Caddyfile != nil && a.Caddyfile.Replaces != "" {
 		err = errors.New("the gateway this Caddyfile was meant for does not run any more")
 	} else if g == nil {

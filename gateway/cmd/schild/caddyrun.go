@@ -7,13 +7,12 @@ import (
 	"strings"
 
 	"github.com/caddyserver/caddy/v2"
-
 	"github.com/deutschland-schild/schild/contract/preflight"
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
-
-	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
 )
 
 func init() {
@@ -80,7 +79,7 @@ var unlock func()
 // that directory first, and would take the place of the socket of a gateway
 // that runs there.
 func prepareRun(path string) error {
-	cfg, _, err := core.LoadConfig(path)
+	cfg, _, err := config_file.Load(path)
 	if err != nil {
 		return err
 	}
@@ -90,7 +89,7 @@ func prepareRun(path string) error {
 	if err := preflight.Site(cfg).Enforce(logger()); err != nil {
 		return err
 	}
-	dir := core.DataDir(cfg, "")
+	dir := config_file.DataDir(cfg, "")
 	if err := checkIngress(cfg, dir, false); err != nil {
 		return err
 	}

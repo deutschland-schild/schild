@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net"
 	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,6 +13,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
@@ -172,21 +172,6 @@ func (gw *Gateway) Config() *config.Site { return gw.cfg.Load() }
 // SetupCode returns the first-run code ("" once a password is set).
 func (gw *Gateway) SetupCode() string { return gw.setupCode.FirstRunCode() }
 
-// DataDir resolves the data directory to an absolute path.
-func DataDir(cfg *config.Site, override string) string {
-	dir := cfg.Storage.Path
-	if v := os.Getenv("SCHILD_DATA_DIR"); v != "" {
-		dir = v
-	}
-	if override != "" {
-		dir = override
-	}
-	if abs, err := filepath.Abs(dir); err == nil {
-		return abs
-	}
-	return dir // the working directory is gone
-}
-
 // NewGateway builds the gateway without starting listeners or loops. The phase helpers
 // in init.go run in order: store and configuration, shared services, the
 // protection engines, the rule repositories, the management servers, then the
@@ -196,7 +181,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	cfg, base, err := loadConfig(opts.ConfigPath, opts.ConfigBytes)
+	cfg, base, err := config_file.Parse(opts.ConfigPath, opts.ConfigBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +189,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 		return nil, err
 	}
 	gw := &Gateway{opts: opts, log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
-	gw.dataDir = DataDir(cfg, opts.DataDir)
+	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
 		if err != nil {

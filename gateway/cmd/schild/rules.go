@@ -12,8 +12,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -57,21 +58,21 @@ func cmdRules(args []string) error {
 	}
 	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
-	if pos := parseInterleaved(fs, args[2:]); len(pos) > 0 {
+	if pos := command_line.ParseInterleaved(fs, args[2:]); len(pos) > 0 {
 		fs.Usage()
 		os.Exit(2)
 	}
-	cfg, _, err := core.LoadConfig(*cfgPath)
+	cfg, _, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	account := hostAccount(os.Getenv, currentUser)
+	account := command_line.Account()
 	if op == "reset" {
-		return resetCrowdsec(ctx, cfg.NodeName, core.DataDir(cfg, *data), account, os.Stdout)
+		return resetCrowdsec(ctx, cfg.NodeName, config_file.DataDir(cfg, *data), account, os.Stdout)
 	}
-	return syncRules(ctx, core.DataDir(cfg, *data), repo, account, os.Stdout)
+	return syncRules(ctx, config_file.DataDir(cfg, *data), repo, account, os.Stdout)
 }
 
 // syncRules asks the running gateway of the data directory dir to sync a

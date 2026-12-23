@@ -293,27 +293,6 @@ func TestResetPasswordNoStore(t *testing.T) {
 	}
 }
 
-func TestHostUser(t *testing.T) {
-	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
-	cur := func() string { return "root" }
-	for _, c := range []struct {
-		env map[string]string
-		// account is what the audit entry names, event what the event
-		// takes of it: names outside the contract pattern are left out there.
-		account, event string
-	}{
-		{map[string]string{"SUDO_USER": "deploy", "USER": "root"}, "deploy", "deploy"},
-		{map[string]string{"USER": "martin"}, "martin", "martin"},
-		{map[string]string{"USER": "Not Valid"}, "Not Valid", ""},
-		{map[string]string{}, "root", "root"},
-	} {
-		got := hostAccount(env(c.env), cur)
-		if got != c.account || dashboard_access.HostUser(got) != c.event {
-			t.Errorf("%v: account %q (event %q), want %q (%q)", c.env, got, dashboard_access.HostUser(got), c.account, c.event)
-		}
-	}
-}
-
 // TestSetupCodeCommand: `schild dashboard setup-code` prints the code of
 // the first start through the control path, changes nothing, and has no
 // code once a password is set or after a reset.

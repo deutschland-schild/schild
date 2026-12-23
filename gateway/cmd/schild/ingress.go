@@ -12,6 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
@@ -131,7 +133,7 @@ func cmdIngress(args []string) error {
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path; only for the default storage root)")
 	adaptOnly := fs.Bool("adapt-only", false, "check the Caddyfile only: no Caddy provisioning, no look at the certificate storage, log files and sockets (for machines without the server's files)")
 	_ = fs.Parse(args[1:])
-	cfg, _, err := core.LoadConfig(*cfgPath)
+	cfg, _, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -142,14 +144,14 @@ func cmdIngress(args []string) error {
 	if !cfg.CaddyIngress() {
 		return errors.New("ingress validate: schild.yaml has no ingress.caddyfile")
 	}
-	dataDir := core.DataDir(cfg, *data)
+	dataDir := config_file.DataDir(cfg, *data)
 	ing, note, err := core.IngressForCommand(cfg, dataDir)
 	if note != "" {
 		fmt.Printf("  NOTE      %s\n", note)
 	}
 	fprintIngressReport(os.Stdout, cfg, ing, err)
 	if err != nil {
-		return reportedError{err}
+		return command_line.Reported(err)
 	}
 	if *adaptOnly {
 		// For machines without the server's files: the Caddyfile only. No
@@ -164,7 +166,7 @@ func cmdIngress(args []string) error {
 	// schild from starting.
 	refuse := func(what, consequence string, problems []string) error {
 		fmt.Printf("result: REFUSE (%s); %s\n", what, consequence)
-		return reportedError{fmt.Errorf("ingress validate: %s; %s", strings.Join(problems, "; "), consequence)}
+		return command_line.Reported(fmt.Errorf("ingress validate: %s; %s", strings.Join(problems, "; "), consequence))
 	}
 	asRoot := os.Geteuid() == 0
 	// Where gateway.lock and the databases go, and where the certificate
@@ -246,12 +248,6 @@ func cmdIngress(args []string) error {
 	}
 	return nil
 }
-
-// reportedError is an error whose text the command already printed with its
-// report; main exits 1 without printing it again.
-type reportedError struct{ error }
-
-func (e reportedError) Unwrap() error { return e.error }
 
 // localChecks are the notes of `schild preflight` beyond the key check:
 // data dir, geo database and listen addresses (ADR-0014).

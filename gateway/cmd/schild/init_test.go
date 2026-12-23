@@ -10,7 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
@@ -27,7 +27,7 @@ func TestInitWritesAValidConfig(t *testing.T) {
 	if err := runInit(&out, path, "http://127.0.0.1:3000", "", false, host("Web-1.example.net")); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := core.LoadConfig(path)
+	cfg, _, err := config_file.Load(path)
 	if err != nil {
 		t.Fatalf("schild run would not load the file: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestInitDefaults(t *testing.T) {
 			return ""
 		}
 	}
-	// The same order as `schild run` (core.LoadConfig).
+	// The same order as `schild run` (config_file.Load).
 	if got := configPath("", env("")); got != config.SitePathDefault {
 		t.Errorf("default path %q", got)
 	}

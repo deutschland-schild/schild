@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
 // `schild init --caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
@@ -181,7 +182,7 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
-	ing, checkErr := core.IngressFor(cfg, core.DataDir(cfg, ""))
+	ing, checkErr := core.IngressFor(cfg, config_file.DataDir(cfg, ""))
 	if ing == nil {
 		return fmt.Errorf("init: %w", checkErr)
 	}

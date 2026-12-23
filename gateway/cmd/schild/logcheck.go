@@ -6,13 +6,13 @@ package main
 import (
 	"os"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/host/logcheck"
 )
 
 func cmdLogcheck(args []string) error {
 	return logcheck.Main(args, os.Stdin, os.Stdout, os.Stderr, func(path string) (logcheck.Limits, error) {
-		cfg, _, err := core.LoadConfig(path)
+		cfg, _, err := config_file.Load(path)
 		if err != nil {
 			return logcheck.Limits{}, err
 		}

@@ -10,9 +10,12 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -22,7 +25,7 @@ func cmdStatus(args []string) error {
 	cfgPath := fs.String("config", "", "schild.yaml")
 	data := fs.String("data", "", "data directory")
 	_ = fs.Parse(args)
-	cfg, base, err := core.LoadConfig(*cfgPath)
+	cfg, base, err := config_file.Load(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -188,4 +191,14 @@ func cmdHealth(args []string) error {
 		return fmt.Errorf("not ready: %s", resp.Status)
 	}
 	return nil
+}
+
+func openStore(cfgPath, data string) (*store.Store, string, error) {
+	cfg, _, err := config_file.Load(cfgPath)
+	if err != nil {
+		return nil, "", err
+	}
+	dir := config_file.DataDir(cfg, data)
+	st, err := store.Open(filepath.Join(dir, "schild.db"))
+	return st, dir, err
 }

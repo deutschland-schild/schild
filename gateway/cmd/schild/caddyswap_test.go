@@ -11,6 +11,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
@@ -64,7 +66,7 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	if err := runInitCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := core.LoadConfig(o.Path)
+	cfg, _, err := config_file.Load(o.Path)
 	if err != nil {
 		t.Fatalf("schild run would not load the file: %v", err)
 	}
@@ -246,7 +248,7 @@ func TestInitCaddyRefuses(t *testing.T) {
 	if err := runInitCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, _, err := core.LoadConfig(o.Path); err != nil || !cfg.CaddyIngress() {
+	if cfg, _, err := config_file.Load(o.Path); err != nil || !cfg.CaddyIngress() {
 		t.Fatalf("after -force: %v", err)
 	}
 }
@@ -338,7 +340,7 @@ func TestIngressValidateStorageAccess(t *testing.T) {
 			}
 			defer os.Chmod(c.path, c.back)
 			out, err := run()
-			if err == nil || !errors.As(err, new(reportedError)) {
+			if err == nil || !errors.As(err, new(command_line.ReportedError)) {
 				t.Fatalf("accepted (%v):\n%s", err, out)
 			}
 			verb, consequence := "cannot write ", cannotWrite
@@ -413,7 +415,7 @@ func TestIngressValidateUnitSandbox(t *testing.T) {
 	shipped := []string{"/var/lib/schild", "/var/log/caddy"}
 
 	out, err := run(unitSandbox{Known: true, Strict: true, Paths: shipped})
-	if err == nil || !errors.As(err, new(reportedError)) {
+	if err == nil || !errors.As(err, new(command_line.ReportedError)) {
 		t.Fatalf("log file outside ReadWritePaths accepted:\n%s", out)
 	}
 	for _, want := range []string{"  REFUSE    log file " + logFile + ": schild.service may not write to " + logs, "sudo systemctl edit schild", "ReadWritePaths=" + logs, "result: REFUSE (file access); schild would not start\n"} {
@@ -512,7 +514,7 @@ func TestIngressValidateDataDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := run(container)
-	if err == nil || !errors.As(err, new(reportedError)) {
+	if err == nil || !errors.As(err, new(command_line.ReportedError)) {
 		t.Fatalf("read-only data directory accepted:\n%s", out)
 	}
 	for _, want := range []string{"  REFUSE    data directory " + data + ": this user cannot read and write it", numeric, "result: REFUSE (data directory); schild would not start\n"} {
@@ -770,7 +772,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := core.LoadConfig(p)
+	cfg, _, err := config_file.Load(p)
 	if err != nil {
 		t.Fatal(err)
 	}
