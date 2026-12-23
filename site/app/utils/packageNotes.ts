@@ -49,6 +49,7 @@ export const packageNotes: Record<string, string> = {
   'feature/behaviour/impl/requests': 'Hands requests from the gate to the engine and writes the pages for stopped clients.',
   'feature/bots': 'Says what the bot catalogue does. It has no contract.',
   'feature/bots/caddymodule': 'Registers the bot catalogue as a Caddy module.',
+  'feature/bots/config': 'Holds the settings of the bot catalogue with their defaults and checks.',
   'feature/bots/gen': 'Builds the bot catalogue bundled with the gateway.',
   'feature/bots/impl': 'Looks up crawlers in the gateway’s local bot catalogue and verifies their address.',
   'feature/bots/impl/published_ranges': 'Fetches the network ranges that crawler operators publish.',

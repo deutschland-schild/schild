@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
 )
 
@@ -29,7 +30,7 @@ func TestReloadKeepsVerified(t *testing.T) {
 		_, _ = io.WriteString(w, `{"prefixes":[{"ipv4Prefix":"192.0.2.0/24"}]}`)
 	}))
 	defer srv.Close()
-	cfg := config.Bots{Verify: config.BotsVerify{FCrDNS: boolp(true)}}
+	cfg := bots_config.BotsConfig{Verify: bots_config.VerifyConfig{FCrDNS: boolp(true)}}
 	learned := NewBotsState(now)
 	first, err := newBotDetectorWithState(c, cfg, now, learned)
 	if err != nil {
@@ -58,7 +59,7 @@ func TestReloadKeepsVerified(t *testing.T) {
 		}
 	}
 	// With the names switched off the new instance does not look at them.
-	third, err := newBotDetectorWithState(c, config.Bots{}, now, learned)
+	third, err := newBotDetectorWithState(c, bots_config.BotsConfig{}, now, learned)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,9 +82,9 @@ func TestReloadKeepsRobots(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	service := func(change func(*config.Site)) *BotsService {
 		t.Helper()
-		cfg := &config.Site{Upstream: config.Upstream{URL: up.URL}, Bots: config.Bots{RangesFetch: boolp(false)}}
+		cfg := &config.Site{Upstream: config.Upstream{URL: up.URL}}
 		change(cfg)
-		s, err := NewBotsService(cfg, reg, nil, log, learned)
+		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false)}, cfg, reg, nil, log, learned)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,7 +119,7 @@ func TestServiceFetchesRanges(t *testing.T) {
 	defer srv.Close()
 	learned := NewBotsState(nil)
 	learned.fetchRanges.next = time.Now()
-	s, err := NewBotsService(new(config.Site), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
+	s, err := NewBotsService(bots_config.BotsConfig{}, new(config.Site), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
 	if err != nil {
 		t.Fatal(err)
 	}

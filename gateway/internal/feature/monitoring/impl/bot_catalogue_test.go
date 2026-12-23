@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
@@ -62,7 +62,7 @@ func TestRecordBotVerification(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := gen.Add(time.Hour)
-	e, err := bots.NewBotDetectorFromCatalogue(cat, config.Bots{}, func() time.Time { return now })
+	e, err := bots.NewBotDetectorFromCatalogue(cat, bots_config.BotsConfig{}, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}

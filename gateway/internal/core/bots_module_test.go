@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -43,12 +42,12 @@ func lastRequest(t *testing.T, gw *core.Gateway, client netip.Addr) cr.Record {
 	return got[0]
 }
 
-// TestReloadOfBots (RFC-0153): the section bots of schild.yaml comes with a
+// TestReloadOfBots (RFC-0153): the settings of the module come with a
 // reload, and everybody who asks the catalogue asks the new instance: the gate,
 // the monitoring, crawler control and the pages.
 func TestReloadOfBots(t *testing.T) {
-	const on, off = "bots: {ranges_fetch: false}\n", "bots: {ranges_fetch: false, verify: {ranges: false}}\n"
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: on})
+	const on, off = `{"ranges_fetch": false}`, `{"ranges_fetch": false, "verify": {"ranges": false}}`
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": on}})
 	h.Login()
 	website := h.Gateway.Sites.View().Websites()[0].ID
 	if _, err := policies(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
@@ -92,14 +91,7 @@ func TestReloadOfBots(t *testing.T) {
 		return s
 	}
 	before := check("at the start", true)
-	path := filepath.Join(h.Dir, "schild.yaml")
-	b, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(string(b), on) {
-		t.Fatalf("%v: the file has no %q", err, on)
-	}
-	if err := os.WriteFile(path, []byte(strings.Replace(string(b), on, off, 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	h.ModuleSettings["bots"] = off
 	if _, err := h.Reload(); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +109,7 @@ func TestReloadOfBots(t *testing.T) {
 // not to read counts on the page about bots, and the list of requests names the
 // bot, after a reload too.
 func TestRobotsOfBots(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: "bots: {ranges_fetch: false}\n"})
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": `{"ranges_fetch": false}`}})
 	h.Login()
 	website := h.Gateway.Sites.View().Websites()[0].ID
 	h.Backend.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

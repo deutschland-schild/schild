@@ -31,7 +31,6 @@ var liveKeys = []string{
 	"allowlist",
 	"audit.keep_days",
 	"behaviour",
-	"bots",
 	"dashboard",
 	"geo",
 	"host_check",

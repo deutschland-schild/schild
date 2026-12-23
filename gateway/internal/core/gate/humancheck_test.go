@@ -15,6 +15,7 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
@@ -28,7 +29,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.siteID = func(string) string { return "shop.example" }
 
-	eng, err := bots.NewBotDetector(config.Bots{}, func() time.Time { return crawlerClock })
+	eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		t.Fatal(err)
 	}

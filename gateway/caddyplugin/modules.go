@@ -54,7 +54,6 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 		on              bool
 		setting, module string
 	}{
-		{cfg.Bots.FCrDNSOn(), "bots.verify.fcrdns", "schild.bots"},
 		{cfg.IntegrationAPI.Enabled, "integration_api.enabled", "schild.integrationapi"},
 		{cfg.Monitoring.On(), "monitoring.enabled", "schild.monitoring"},
 	} {
