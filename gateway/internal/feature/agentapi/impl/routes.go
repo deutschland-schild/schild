@@ -7,7 +7,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
@@ -86,7 +85,10 @@ func (s *AgentAPIService) addOwnRoutes() {
 }
 
 func (s *AgentAPIService) addModuleRoutes() {
-	added := s.routesOfModules()
+	var added []agentapi.Endpoint
+	for _, m := range s.endpoints {
+		added = append(added, m.AgentEndpoints()...)
+	}
 	for _, r := range added {
 		s.addRoute(route{r.Method + " " + prefix + r.Path, r.Operation, r.Writes, moduleRoute(r)})
 	}
@@ -94,14 +96,6 @@ func (s *AgentAPIService) addModuleRoutes() {
 		s.addRoute(route{"GET " + prefix + "/crawlers", "getAgentCrawlers", false, s.noCrawlers})
 		s.addRoute(route{"POST " + prefix + "/crawlers", contractapi.OpSetCrawlers, true, s.noCrawlers})
 	}
-}
-
-func (s *AgentAPIService) routesOfModules() []agentapi.Endpoint {
-	var out []agentapi.Endpoint
-	for _, m := range modules.All[agentapi.ProvidesAgentEndpoints](s.core.Services()) {
-		out = append(out, m.AgentEndpoints()...)
-	}
-	return out
 }
 
 // mayCall reports whether a token with scope may call a route of a module. A

@@ -50,6 +50,9 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	}
 	gw.modules.Store(set)
 	api := agentapi.NewAgentAPIService(agent_config.AgentAPIConfig{}, gw.core(), new(agentapi.AgentAPIState))
+	if err := api.Connect(set.running); err != nil {
+		t.Fatal(err)
+	}
 
 	addBlock := func(ip string, dur time.Duration, inc string) {
 		eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip),

@@ -50,8 +50,8 @@ func (s *AgentAPIService) probeDependencies() *probeDependencies {
 	c := s.core
 	return &probeDependencies{mode: c.ForAgentAPI.Mode,
 		waf: func() waf.Instance {
-			if m := s.rules(); m != nil {
-				return m.Instance()
+			if s.wafRules != nil {
+				return s.wafRules.Instance()
 			}
 			return nil
 		},
@@ -60,7 +60,7 @@ func (s *AgentAPIService) probeDependencies() *probeDependencies {
 			return w.Hosts, ok
 		},
 		effect: func(website string, repository rules.Repository, id int) rules.Rule {
-			return s.rules().Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
+			return s.wafRules.Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
 		}}
 }
 

@@ -75,7 +75,7 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 	budget := d.budget(token.ID, cfg.BlockWritesPerHour, cfg.MaxAgentBlocks, now)
 	d.mu.Unlock()
 
-	running := d.blocks().Running()
+	running := d.blocks.Running()
 	items := make([]contractapi.ActiveBlock, 0, min(len(running), limit))
 	total := 0
 	for _, block := range running {
@@ -150,7 +150,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if evidence.ip.IsValid() {
-		if _, ok := d.blocks().RunningFor(evidence.ip); ok {
+		if _, ok := d.blocks.RunningFor(evidence.ip); ok {
 			evidence.target.Running = true
 		}
 	}
@@ -170,7 +170,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	if !verdict.CountsBudget { // a running block stands
 		setBlockBudgetHeaders(w, budget)
-		running, _ := d.blocks().RunningFor(evidence.ip)
+		running, _ := d.blocks.RunningFor(evidence.ip)
 		s.answerRunning(w, result, running)
 		return
 	}
@@ -180,7 +180,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	data := events.AgentBlockSet{Effect: *verdict.Effect, Client: evidence.client, KeyBits: keyBits(evidence.ip), DurationS: req.DurationS, TargetKind: evidence.kind, EvidenceEventID: evidence.eventID,
 		TokenID: token.ID, TokenLabel: token.Label, Reason: reason}
 	if verdict.Changed {
-		running, created := d.blocks().Set(behaviour.NewBlock{Client: evidence.ip, By: behaviour.BlockByAgent + token.ID, NetClass: result.NetClass, Duration: dur, EventID: id, Time: now})
+		running, created := d.blocks.Set(behaviour.NewBlock{Client: evidence.ip, By: behaviour.BlockByAgent + token.ID, NetClass: result.NetClass, Duration: dur, EventID: id, Time: now})
 		if !created { // a scenario was faster
 			setBlockBudgetHeaders(w, budget)
 			result.Changed, result.Persisted = false, false
@@ -286,7 +286,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 		// A single gateway notes no lift, and still opens the transaction:
 		// the lift and its audit entry are one change.
 		var err error
-		lifted, err = d.blocks().Lift(id, func() error {
+		lifted, err = d.blocks.Lift(id, func() error {
 			return s.auditLog.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
 				e := entryOf(r, "block.lift")
 				e.Subject, e.Incident, e.Reason = id, id, contractapi.Sanitize(req.Reason, contractapi.MaxReason)
@@ -339,7 +339,7 @@ func (s *AgentAPIService) incidentToLift(ctx context.Context, id string) (*store
 
 // blockLives reports whether the block of an incident runs here or in the group.
 func (s *AgentAPIService) blockLives(incident string) bool {
-	_, live := s.Blocks.blocks().OfIncident(incident)
+	_, live := s.Blocks.blocks.OfIncident(incident)
 	return live
 }
 
@@ -428,7 +428,7 @@ func (s *AgentAPIService) readEvidence(evidence *blockEvidence, row *store.Event
 	}
 	evidence.target.Own = d.isOwn(evidence.ip)
 	evidence.target.Released = d.isReleased(evidence.ip)
-	if _, ok := d.blocks().RunningFor(evidence.ip); ok {
+	if _, ok := d.blocks.RunningFor(evidence.ip); ok {
 		evidence.target.Running = true
 	}
 }
