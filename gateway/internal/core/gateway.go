@@ -89,8 +89,10 @@ type Gateway struct {
 	// Audit is the audit log (FEAT-16): every change with who made it.
 	Audit       *auditlog.Log
 	auditStream io.Writer
-	// Retention deletes old data.
-	Retention *retention.Retention
+	// Retention deletes old data. retentionRuntime is what people changed of its
+	// settings, under mu.
+	Retention        *retention.Retention
+	retentionRuntime *retention.RuntimeConfigStore
 	// Rule exceptions of agents (ADR-0006), exceptionsMu around changes.
 	// grants is what the store holds, exceptions the same read as
 	// exceptions with the SecRule ids of this gateway (exceptionNums).

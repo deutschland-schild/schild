@@ -11,6 +11,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
@@ -26,6 +27,7 @@ func (c coreShares) SharedValues() []group.SharedValue {
 	return []group.SharedValue{
 		{Key: dashLimitsKey, ListID: "id", Take: c.gw.takeStoredSettings(dashLimitsKey)},
 		{Key: overlayKey, Depth: 8, Take: c.gw.takeStoredSettings(overlayKey)},
+		{Key: retention.StoreKey, Depth: 1, Take: c.gw.takeRetention},
 		{Key: ownersKey, Depth: 1},
 		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: c.gw.takeRuleExceptions},
 

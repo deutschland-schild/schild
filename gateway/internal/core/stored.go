@@ -16,7 +16,7 @@ import (
 // and the dashboard (baseline reason dashboard_settings_dropped) say it
 // until the settings are saved again or schild.yaml fits again.
 const (
-	droppedOverlayMsg = "settings saved in the dashboard no longer fit schild.yaml and are NOT applied (retention, rule states, behaviour detectors): schild.yaml counts. " +
+	droppedOverlayMsg = "settings saved in the dashboard no longer fit schild.yaml and are NOT applied (rule states, behaviour detectors): schild.yaml counts. " +
 		"Check the settings in the dashboard and save them again, or correct schild.yaml and restart"
 	droppedLimitsMsg = "rate limits created in the dashboard no longer fit schild.yaml and are NOT applied. " +
 		"Create them again in the dashboard, or correct schild.yaml and restart"
@@ -24,16 +24,14 @@ const (
 
 // mergeConfig merges the settings overlay into the config of the file,
 // appends the dashboard rate limits to behaviour.rate_limits and validates
-// the result like schild.yaml. The part of the retention has a type and a check
-// of its own.
+// the result like schild.yaml. What people changed of the retention is not in it
+// (retention.RuntimeConfigStore).
 func mergeConfig(base, ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
 	// ADR-0004: a mode the dashboard saved before means nothing any more.
 	ov = cloneMap(ov)
 	delete(ov, "mode")
-	retentionRuntime, err := retention.TakeRuntimeConfig(ov)
-	if err != nil {
-		return nil, err
-	}
+	// Left by a version before retention.StoreKey.
+	delete(ov, "retention")
 	m := cloneMap(deepMerge(base, ov))
 	if len(dash) > 0 {
 		beh := sub(m, "behaviour")
@@ -50,18 +48,13 @@ func mergeConfig(base, ov map[string]any, dash []config.RateLimit) (*config.Site
 	if err != nil {
 		return nil, err
 	}
-	next, err := config.ParseSiteJSON(b)
-	if err != nil {
-		return nil, err
-	}
-	next.Retention = config.Retention(retention.EffectiveConfig(retention.RetentionConfig(next.Retention), retentionRuntime))
-	return next, nil
+	return config.ParseSiteJSON(b)
 }
 
 // DroppedSettings checks, without a running gateway, what New would not
 // apply of the settings stored by the dashboard: one line per finding, with
 // the validation error. base is the config of the file (LoadConfig). The
-// order is the one of New: rate limits first, then the overlay.
+// rate limits come first, then the overlay, then the retention.
 func DroppedSettings(ctx context.Context, st *store.Store, base map[string]any) []string {
 	var out []string
 	var dash []config.RateLimit
@@ -79,11 +72,14 @@ func DroppedSettings(ctx context.Context, st *store.Store, base map[string]any) 
 			}
 		}
 	}
+	if err := retention.CheckStored(ctx, st); err != nil {
+		out = append(out, err.Error())
+	}
 	return out
 }
 
 // SettingsDropped reports whether settings stored by the dashboard were not
 // applied at start and have not been saved again since.
 func (gw *Gateway) SettingsDropped() bool {
-	return gw.droppedOverlay.Load() || gw.droppedLimits.Load()
+	return gw.droppedOverlay.Load() || gw.droppedLimits.Load() || gw.retentionRuntime.NotApplied()
 }

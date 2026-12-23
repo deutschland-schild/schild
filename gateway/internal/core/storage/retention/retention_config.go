@@ -1,6 +1,7 @@
 package retention
 
 import (
+	"encoding/json"
 	"slices"
 
 	"github.com/deutschland-schild/schild/contract"
@@ -8,39 +9,32 @@ import (
 )
 
 // RetentionConfig says how long data is kept. In the config file it is the section
-// retention, which contract/config reads, checks and fills with its defaults.
+// retention, which contract/config reads, checks and fills with its defaults. The
+// audit log names the fields as the file does.
 type RetentionConfig struct {
-	RawIPDays     int
-	EventsDays    int
-	MaxSizeMB     int
-	SummariesDays int
+	RawIPDays     int `json:"raw_ip_days"`
+	EventsDays    int `json:"events_days"`
+	MaxSizeMB     int `json:"max_size_mb"`
+	SummariesDays int `json:"summaries_days"`
 }
 
 // RetentionRuntimeConfig is what people change in the dashboard while the gateway
-// runs: the body of the call, and the part retention of the stored settings. nil: the
-// value of RetentionConfig counts. The size of schild.db is not among them, because it
-// has to fit the disk of the host (disk budget, ADR-0011).
+// runs: the body of the call, and what schild.db holds. nil: the value of
+// RetentionConfig counts. The size of schild.db is not among them, because it has to
+// fit the disk of the host (disk budget, ADR-0011).
 type RetentionRuntimeConfig struct {
 	RawIPDays     *int `json:"raw_ip_days,omitempty"`
 	EventsDays    *int `json:"events_days,omitempty"`
 	SummariesDays *int `json:"summaries_days,omitempty"`
 }
 
-// storedKey is the part of the stored settings that belongs to this package.
-const storedKey = "retention"
-
-// TakeRuntimeConfig takes the part of the retention out of the stored settings and
-// checks it. They can come from an older version or from another gateway of the group.
-func TakeRuntimeConfig(stored map[string]any) (RetentionRuntimeConfig, error) {
-	var c RetentionRuntimeConfig
-	part, ok := stored[storedKey]
-	if !ok {
-		return c, nil
-	}
-	delete(stored, storedKey)
-	values, ok := part.(map[string]any)
-	if !ok {
-		return c, contract.Errf(contract.CodeSchema, "retention: not an object").WithPointer("/retention")
+// readRuntimeConfig reads and checks a stored value. It can come from an older version
+// or from another gateway of the group.
+func readRuntimeConfig(raw []byte) (RetentionRuntimeConfig, error) {
+	var none, c RetentionRuntimeConfig
+	var values map[string]any
+	if err := json.Unmarshal(raw, &values); err != nil || values == nil {
+		return none, contract.Errf(contract.CodeSchema, "retention: not a JSON object")
 	}
 	known := func(key string) bool {
 		return slices.ContainsFunc(c.fields(), func(f runtimeField) bool { return f.key == key })
@@ -48,31 +42,33 @@ func TakeRuntimeConfig(stored map[string]any) (RetentionRuntimeConfig, error) {
 	for key, value := range values {
 		// Decode would take RAW_IP_DAYS too, and null for "not set".
 		if !known(key) {
-			return c, invalid(key, "unknown setting")
+			return none, invalid(key, "unknown setting")
 		}
 		if value == nil {
-			return c, invalid(key, "null is not a number of days")
+			return none, invalid(key, "null is not a number of days")
 		}
 	}
 	if err := jsonx.Decode(values, &c); err != nil {
-		return RetentionRuntimeConfig{}, contract.Errf(contract.CodeSchema, "retention: %v", err).WithPointer("/retention")
+		return none, contract.Errf(contract.CodeSchema, "retention: %v", err)
 	}
-	return c, c.Check()
+	if err := c.Check(); err != nil {
+		return none, err
+	}
+	return c, nil
 }
 
-// PutInto writes the fields that are set into the stored settings. The others stay as
-// they are there.
-func (c RetentionRuntimeConfig) PutInto(stored map[string]any) {
-	part, ok := stored[storedKey].(map[string]any)
-	if !ok {
-		part = map[string]any{}
-		stored[storedKey] = part
+// with is c after a change: the fields that change sets, and the others of c.
+func (c RetentionRuntimeConfig) with(change RetentionRuntimeConfig) RetentionRuntimeConfig {
+	if change.RawIPDays != nil {
+		c.RawIPDays = change.RawIPDays
 	}
-	for _, f := range c.fields() {
-		if f.days != nil {
-			part[f.key] = *f.days
-		}
+	if change.EventsDays != nil {
+		c.EventsDays = change.EventsDays
 	}
+	if change.SummariesDays != nil {
+		c.SummariesDays = change.SummariesDays
+	}
+	return c
 }
 
 // Check refuses numbers of days that the config file could not have either.
@@ -85,9 +81,9 @@ func (c RetentionRuntimeConfig) Check() error {
 	return nil
 }
 
-// EffectiveConfig is what counts: the config file, and on top of it what people
+// effectiveConfig is what counts: the config file, and on top of it what people
 // changed in the dashboard.
-func EffectiveConfig(file RetentionConfig, runtime RetentionRuntimeConfig) RetentionConfig {
+func effectiveConfig(file RetentionConfig, runtime RetentionRuntimeConfig) RetentionConfig {
 	set := func(v *int, days *int) {
 		if days != nil {
 			*v = *days

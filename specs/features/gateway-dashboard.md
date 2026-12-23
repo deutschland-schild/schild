@@ -23,7 +23,7 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 - **Authentication & hardening:**
   - Single `admin` role. First password setup requires the one-time setup code logged at startup (`schild dashboard setup-code` while unset; `schild dashboard reset-password` wipes users/sessions via local control socket and prints a fresh code).
   - Argon2id (`m=19 MiB, t=2, p=1`), `schild_session` `HttpOnly; SameSite=Strict` cookie, `X-CSRF-Token` + `Origin` check on every mutation, 5 failed logins / 15 min per address, strict CSP (`default-src 'self'`, `frame-ancestors 'none'`).
-  - Settings mutations persist to the runtime overlay in `schild.db` and take effect immediately without restart.
+  - Settings mutations persist in `schild.db` (the runtime overlay; `retention.*` under `retention_runtime_config_v1`) and take effect immediately without restart.
 - **Navigation IA (`dashboard/apps/client-dashboard`):** Website-first switcher (*Alle Websites*, per-website *Zugriffe / Ereignisse / Zugriffsschutz / KI-Crawler / Browser-Prüfung*, *Server*, *Cluster › Übersicht & Server-Checks*, *Regeln*, *Sperren*, *Eigene IPs*, *Einstellungen › Allgemein / Datenschutz / Protokoll*).
 - **GDPR Art. 15/17 & incident export:** Search, export, and delete all visitor records by IP across events, incidents (unless `keep_incidents`), sessions, allowlist, request ring, and cluster peers (`ClassErasure`). Note: `audit.db` is intentionally untouched by visitor IP erasure. Incident export (`POST /api/v0/incidents/{incident}/export`) writes `schild.incident.exported.v1`.
 

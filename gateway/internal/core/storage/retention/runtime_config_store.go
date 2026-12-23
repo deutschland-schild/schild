@@ -1,0 +1,148 @@
+package retention
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync/atomic"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+)
+
+// StoreKey is the row of schild.db that holds the RetentionRuntimeConfig. The gateways
+// of a group share it, one record for each field.
+const StoreKey = "retention_runtime_config_v1"
+
+// sharedOverlayKey is where versions before StoreKey kept it, as the part retention of
+// all settings of the dashboard.
+const sharedOverlayKey = "settings_overlay_v1"
+
+// notAppliedMsg goes to the log, to `schild status` and to `schild preflight`.
+const notAppliedMsg = "how long data is kept was changed in the dashboard, but the stored value is not valid and is NOT applied: schild.yaml counts. " +
+	"Check the settings in the dashboard and save them again"
+
+// RuntimeConfigStore holds the RetentionRuntimeConfig: in schild.db, with a copy in
+// memory. Only one caller at a time may use it, except for NotApplied.
+type RuntimeConfigStore struct {
+	// dependencies
+	store *store.Store
+
+	// state
+	current    RetentionRuntimeConfig
+	notApplied atomic.Bool
+}
+
+// LoadRuntimeConfig reads what is stored. A value that is not valid does not keep the
+// gateway from starting: it is not applied, and NotApplied says so.
+func LoadRuntimeConfig(ctx context.Context, st *store.Store, log *slog.Logger) *RuntimeConfigStore {
+	s := &RuntimeConfigStore{store: st}
+	config, fromOverlay, err := readStored(ctx, st)
+	if err != nil {
+		log.Warn(notAppliedMsg, "err", err)
+		s.notApplied.Store(true)
+		return s
+	}
+	s.current = config
+	if fromOverlay {
+		raw, err := json.Marshal(config)
+		if err == nil {
+			err = st.Put(ctx, StoreKey, raw)
+		}
+		if err != nil {
+			// It is in force all the same, and the next start tries again.
+			log.Error("the settings of the retention are not stored under their own key", "key", StoreKey, "err", err)
+		}
+	}
+	return s
+}
+
+// readStored reads the value under StoreKey. When there is none yet, it is the one an
+// older version stored.
+func readStored(ctx context.Context, st *store.Store) (config RetentionRuntimeConfig, fromOverlay bool, err error) {
+	raw, err := st.Get(ctx, StoreKey)
+	if err == nil {
+		config, err = readRuntimeConfig(raw)
+		return config, false, err
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		return config, false, err
+	}
+	raw, err = st.Get(ctx, sharedOverlayKey)
+	if errors.Is(err, store.ErrNotFound) {
+		return config, false, nil
+	}
+	if err != nil {
+		return config, false, err
+	}
+	var overlay struct {
+		Retention json.RawMessage `json:"retention"`
+	}
+	if json.Unmarshal(raw, &overlay) != nil || len(overlay.Retention) == 0 {
+		return config, false, nil
+	}
+	config, err = readRuntimeConfig(overlay.Retention)
+	return config, err == nil, err
+}
+
+// CheckStored says, without a running gateway, what LoadRuntimeConfig would not apply.
+// It changes nothing.
+func CheckStored(ctx context.Context, st *store.Store) error {
+	if _, _, err := readStored(ctx, st); err != nil {
+		return fmt.Errorf("%s (%w)", notAppliedMsg, err)
+	}
+	return nil
+}
+
+// NotApplied reports that the stored value was not valid at the start. It ends with the
+// next change.
+func (s *RuntimeConfigStore) NotApplied() bool { return s.notApplied.Load() }
+
+// EffectiveConfig is what counts for a gateway with this config file.
+func (s *RuntimeConfigStore) EffectiveConfig(file RetentionConfig) RetentionConfig {
+	return effectiveConfig(file, s.current)
+}
+
+// Change stores the fields that change sets, with the entry of the audit log in the
+// same transaction. After an error everything is as before.
+func (s *RuntimeConfigStore) Change(ctx context.Context, audit *auditlog.Log, file RetentionConfig, change RetentionRuntimeConfig) error {
+	next := s.current.with(change)
+	if err := next.Check(); err != nil {
+		return err
+	}
+	raw, err := json.Marshal(next)
+	if err != nil {
+		return err
+	}
+	entry := auditlog.One("settings.set", "retention", "",
+		map[string]any{"retention": effectiveConfig(file, s.current)}, map[string]any{"retention": effectiveConfig(file, next)})
+	if err := audit.Change(ctx, entry, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
+		return err
+	}
+	s.use(next)
+	return nil
+}
+
+// TakeFromGroup stores the value of the group in place of old (store.Swap). An empty
+// one means that nobody changed anything.
+func (s *RuntimeConfigStore) TakeFromGroup(ctx context.Context, old, value []byte) error {
+	var next RetentionRuntimeConfig
+	if len(value) > 0 {
+		var err error
+		if next, err = readRuntimeConfig(value); err != nil {
+			return err
+		}
+	}
+	if err := s.store.Swap(ctx, StoreKey, old, value); err != nil {
+		return err
+	}
+	s.use(next)
+	return nil
+}
+
+func (s *RuntimeConfigStore) use(config RetentionRuntimeConfig) {
+	s.current = config
+	s.notApplied.Store(false)
+}

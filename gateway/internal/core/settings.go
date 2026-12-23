@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 )
 
 func deepMerge(dst, src map[string]any) map[string]any {
@@ -47,6 +48,7 @@ func (gw *Gateway) mergedWith(ov map[string]any, dash []config.RateLimit) (*conf
 			return nil, err
 		}
 	}
+	gw.useRuntimeRetention(next)
 	return next, nil
 }
 
@@ -73,26 +75,52 @@ func sub(m map[string]any, k string) map[string]any {
 func (gw *Gateway) Apply(ctx context.Context, p modules.SettingsPatch) (*config.Site, error) {
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
-	ov := cloneMap(gw.overlay)
-	if p.Retention != nil {
-		p.Retention.PutInto(ov)
+	if p.Retention == nil {
+		return gw.Config(), nil
 	}
-	next, err := gw.merged(ov)
+	next, err := gw.changeRetention(ctx, func(file retention.RetentionConfig) error {
+		return gw.retentionRuntime.Change(ctx, gw.Audit, file, *p.Retention)
+	})
 	if err != nil {
 		return nil, err
 	}
-	b, _ := json.Marshal(ov)
-	prev := gw.Config()
-	if err := gw.putAudited(ctx, overlayKey, b, one("settings.set", "retention", "",
-		map[string]any{"retention": prev.Retention}, map[string]any{"retention": next.Retention})); err != nil {
-		return nil, err
-	}
-	gw.overlay = ov
-	gw.droppedOverlay.Store(false)
-	gw.cfg.Store(next)
-	gw.applyRuntime(ctx, prev, next)
 	gw.log.Info("settings changed in the dashboard")
 	return next, nil
+}
+
+// takeRetention takes over what another gateway of the group changed.
+func (gw *Gateway) takeRetention(ctx context.Context, old, value []byte) error {
+	gw.mu.Lock()
+	defer gw.mu.Unlock()
+	_, err := gw.changeRetention(ctx, func(retention.RetentionConfig) error {
+		return gw.retentionRuntime.TakeFromGroup(ctx, old, value)
+	})
+	return err
+}
+
+// changeRetention runs change, which gets the values of the config file, and puts its
+// result in force. The caller holds gw.mu.
+func (gw *Gateway) changeRetention(ctx context.Context, change func(file retention.RetentionConfig) error) (*config.Site, error) {
+	site, err := mergeConfig(gw.base, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := change(retention.RetentionConfig(site.Retention)); err != nil {
+		return nil, err
+	}
+	prev := gw.Config()
+	next := *prev
+	next.Retention = site.Retention
+	gw.useRuntimeRetention(&next)
+	gw.cfg.Store(&next)
+	gw.applyRuntime(ctx, prev, &next)
+	return &next, nil
+}
+
+// useRuntimeRetention puts what people changed of the retention on top of site, which
+// has the values of the config file. The caller holds gw.mu.
+func (gw *Gateway) useRuntimeRetention(site *config.Site) {
+	site.Retention = config.Retention(gw.retentionRuntime.EffectiveConfig(retention.RetentionConfig(site.Retention)))
 }
 
 func (gw *Gateway) applyRuntime(ctx context.Context, prev, next *config.Site) {

@@ -77,10 +77,11 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	n := func(v int) *int { return &v }
 	days(a, n(11), nil)
 	days(b, nil, n(200))
-	onBoth(t, nodes, key, "two settings changed at the same moment are not both on both gateways", func(g *groupNode) bool {
+	onBoth(t, nodes, retention.StoreKey, "two settings changed at the same moment are not both on both gateways", func(g *groupNode) bool {
 		r := g.h.Gateway.Config().Retention
 		return r.EventsDays == 11 && r.SummariesDays == 200
 	})
+	sameStored(t, nodes, retention.StoreKey, "at the end")
 	sameStored(t, nodes, key, "at the end")
 	if !runs(base)(a) || !runs(base)(b) {
 		t.Error("the setting that was set back is set again")

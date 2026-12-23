@@ -156,6 +156,7 @@ What the dashboard and the agent API set, who passes and who may sign in. Each t
 | Class | Thing | One entry is |
 | --- | --- | --- |
 | `settings` | `settings_overlay_v1` | one setting the dashboard or the agent API changed of `schild.yaml`: the key is its path, e.g. `["rules","crs","state"]` |
+| `settings` | `retention_runtime_config_v1` | one number of days the dashboard changed of `retention` in `schild.yaml`, e.g. `["events_days"]` |
 | `settings` | `behaviour_rate_limits_v1` | one rate limit, by its id |
 | `settings` | `rule_exceptions_v3` | one rule of one rule exception (D115): the key is the JSON list of the id of the exception and the rule, e.g. `["<64 hex digits>","942100"]` |
 | `settings` | `website_allowlist_v1`, `website_blocks_v1` | one own IP entry of one website (an address, a range or a host name), one block of one website set through the integration API, by its id. The key is the id as a JSON list of one text, `["<id>"]`: these two are named things, so the key has no letter for the shape in front, unlike the `l["id"]` of a key that is not named (last row of `settings`) |

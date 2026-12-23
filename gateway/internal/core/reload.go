@@ -165,6 +165,7 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s does not fit the settings made in the dashboard: %w", path, err)
 	}
+	gw.useRuntimeRetention(merged)
 	return &SiteChange{gw: gw, base: base, site: merged, unlock: func() {}}, nil
 }
 
@@ -181,6 +182,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	gw.useRuntimeRetention(next)
 	prev := gw.Config()
 	gw.base = c.base
 	if c.modules != nil {
