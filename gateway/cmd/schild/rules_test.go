@@ -18,7 +18,7 @@ import (
 // The host command syncs rules.d of the running gateway (ADR-0003, ADR-0004), and says
 // why when the new set does not build.
 func TestRulesSyncRunningGateway(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data := filepath.Dir(h.Gateway.Store.Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
@@ -69,7 +69,7 @@ func TestRulesSyncRunningGateway(t *testing.T) {
 }
 
 func TestRulesSyncNoGateway(t *testing.T) {
-	err := syncRules(context.Background(), shortDir(t), "local", "deploy", &bytes.Buffer{})
+	err := syncRules(context.Background(), apptest.ShortDir(t), "local", "deploy", &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "next start") {
 		t.Fatalf("%v", err)
 	}

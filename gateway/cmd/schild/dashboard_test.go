@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -26,16 +25,6 @@ import (
 
 // shortDir keeps the control socket path below the unix socket limit (104
 // bytes on macOS).
-func shortDir(t *testing.T) string {
-	t.Helper()
-	d, err := os.MkdirTemp("", "sd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(d) })
-	return d
-}
-
 // snapshot is what a reset must not touch.
 type snapshot struct {
 	events   int
@@ -151,7 +140,7 @@ func firstRun(t *testing.T, h *apptest.Harness) bool {
 // gateway ends old sessions at once, needs the new code from a remote
 // client exactly once and keeps events, settings and blocks.
 func TestResetPasswordRunningGateway(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	seed(t, h)
 	data := filepath.Dir(h.Gateway.Store.Path())
 	before := takeSnapshot(t, h.Gateway.Store)
@@ -207,7 +196,7 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 // itself; the code it printed works after the next start (and is not
 // replaced by a new logged one).
 func TestResetPasswordStopped(t *testing.T) {
-	dir := shortDir(t)
+	dir := apptest.ShortDir(t)
 	h := apptest.New(t, apptest.Options{Dir: dir})
 	seed(t, h)
 	data := filepath.Dir(h.Gateway.Store.Path())
@@ -267,7 +256,7 @@ func TestResetPasswordStopped(t *testing.T) {
 // TestResetPasswordRefused: a gateway holds the data directory but its
 // control path does not answer: nothing changes.
 func TestResetPasswordRefused(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	seed(t, h)
 	data := filepath.Dir(h.Gateway.Store.Path())
 	release, err := host_commands.Lock(data)
@@ -288,7 +277,7 @@ func TestResetPasswordRefused(t *testing.T) {
 }
 
 func TestResetPasswordNoStore(t *testing.T) {
-	if _, err := resetPassword(context.Background(), "n", filepath.Join(shortDir(t), "missing"), ""); err == nil || !strings.Contains(err.Error(), "no store") {
+	if _, err := resetPassword(context.Background(), "n", filepath.Join(apptest.ShortDir(t), "missing"), ""); err == nil || !strings.Contains(err.Error(), "no store") {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -297,7 +286,7 @@ func TestResetPasswordNoStore(t *testing.T) {
 // the first start through the control path, changes nothing, and has no
 // code once a password is set or after a reset.
 func TestSetupCodeCommand(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data := filepath.Dir(h.Gateway.Store.Path())
 	// Not running (no control path): a clear error, nothing created.
 	if _, err := setupCode(context.Background(), data, "deploy"); err == nil || !strings.Contains(err.Error(), "start schild") {

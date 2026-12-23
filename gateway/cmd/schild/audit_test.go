@@ -18,172 +18,13 @@ import (
 	contractaudit "github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
-
-// auditEntry is an audit entry as a test reads it.
-type auditEntry struct {
-	ID        string `json:"id"`
-	Class     string `json:"class"`
-	Action    string `json:"action"`
-	Operation string `json:"operation"`
-	Result    string `json:"result"`
-	Actor     struct {
-		Kind    string `json:"kind"`
-		Account string `json:"account"`
-	} `json:"actor"`
-	Address string `json:"address"`
-	Subject struct {
-		Kind string `json:"kind"`
-		ID   string `json:"id"`
-	} `json:"subject"`
-	Website string `json:"website"`
-	Change  struct {
-		Fields []struct {
-			Field  string `json:"field"`
-			Change string `json:"change"`
-			Before any    `json:"before"`
-			After  any    `json:"after"`
-			Hidden string `json:"hidden"`
-		} `json:"fields"`
-	} `json:"change"`
-	// raw is the entry as it is stored.
-	raw string
-}
-
-// field returns "<change> <before> -> <after>" of a changed field, "" when
-// the entry does not name it.
-func (e auditEntry) field(pointer string) string {
-	for _, f := range e.Change.Fields {
-		if f.Field == pointer {
-			if f.Hidden != "" {
-				return f.Change + " hidden:" + f.Hidden
-			}
-			b, _ := json.Marshal(f.Before)
-			a, _ := json.Marshal(f.After)
-			return f.Change + " " + string(b) + " -> " + string(a)
-		}
-	}
-	return ""
-}
-
-// cliEntries returns the entries of the commands on the host in the data
-// directory, oldest first: from audit.db and from the outbox, as `schild
-// audit` reads them. The gateway writes entries of its own (audit.start,
-// config.apply); they are no part of what a command left.
-func cliEntries(t *testing.T, data string) []auditEntry {
-	t.Helper()
-	return entriesOf(t, data, auditlog.WayCLI)
-}
-
-// entriesOf is cliEntries for the entries of another way.
-func entriesOf(t *testing.T, data, way string) []auditEntry {
-	t.Helper()
-	st, err := store.Open(filepath.Join(data, "schild.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	ctx := context.Background()
-	l, err := auditlog.OpenRead(ctx, st, filepath.Join(data, auditlog.FileName), "test-node")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	items, next, err := l.List(ctx, auditlog.Filter{Way: way}, "", auditlog.MaxPage)
-	if err != nil || next != "" {
-		t.Fatalf("list: %v, next %q", err, next)
-	}
-	// The running gateway may move an entry between the two reads of List
-	// (outbox, then audit.db): then it is there twice and counts once.
-	out := make([]auditEntry, 0, len(items))
-	seen := map[string]bool{}
-	for i := len(items) - 1; i >= 0; i-- {
-		raw, err := json.Marshal(items[i])
-		if err != nil {
-			t.Fatal(err)
-		}
-		e := auditEntry{raw: string(raw)}
-		if err := json.Unmarshal(raw, &e); err != nil {
-			t.Fatal(err)
-		}
-		if !seen[e.ID] {
-			seen[e.ID] = true
-			out = append(out, e)
-		}
-	}
-	// Entries of one second keep the order of their numbers.
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && auditNumber(out[j].ID) < auditNumber(out[j-1].ID); j-- {
-			out[j], out[j-1] = out[j-1], out[j]
-		}
-	}
-	return out
-}
-
-// auditNumber is the number of a kept entry of one log.
-func auditNumber(id string) int {
-	n := 0
-	for _, c := range id[strings.LastIndex(id, "-")+1:] {
-		n = n*10 + int(c-'0')
-	}
-	return n
-}
-
-// newEntry runs a command and returns the one entry it left. The entry is
-// of a command of the account deploy, without an address, and of the
-// operation and action given.
-func newEntry(t *testing.T, data, action, operation string, run func()) auditEntry {
-	t.Helper()
-	before := cliEntries(t, data)
-	run()
-	after := cliEntries(t, data)
-	if len(after) != len(before)+1 {
-		t.Fatalf("%s: %d new entries, want exactly one: %+v", operation, len(after)-len(before), after[len(before):])
-	}
-	e := after[len(after)-1]
-	if e.Action != action || e.Operation != operation || e.Result != "done" || e.Actor.Kind != "cli" || e.Actor.Account != "deploy" || e.Address != "" {
-		t.Fatalf("%s: entry %s", operation, e.raw)
-	}
-	return e
-}
-
-// noEntry runs a command that fails or changes nothing: it leaves no entry.
-func noEntry(t *testing.T, data, what string, run func()) {
-	t.Helper()
-	before := len(cliEntries(t, data))
-	run()
-	if after := cliEntries(t, data); len(after) != before {
-		t.Fatalf("%s: left an entry: %s", what, after[len(after)-1].raw)
-	}
-}
-
-// serveControl opens the control path of the harness and holds the gateway
-// lock, as schild run does. stop ends both, as the end of schild run does.
-func serveControl(t *testing.T, h *apptest.Harness) (data string, stop func()) {
-	t.Helper()
-	data = filepath.Dir(h.Gateway.Store.Path())
-	release, err := host_commands.Lock(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := controltest.Serve(t, data, h.Gateway.Control)
-	stopped := false
-	stop = func() {
-		if !stopped {
-			stopped = true
-			srv.Close()
-			release()
-		}
-	}
-	t.Cleanup(stop)
-	return data, stop
-}
 
 // FEAT-16: the commands that open the store themselves write their entry in
 // the transaction of their change, next to a running gateway and while it
@@ -211,7 +52,7 @@ func TestAuditStoreCommands(t *testing.T) {
 			}
 
 			var shown string
-			e := newEntry(t, data, "token.add", "cli:token add", func() {
+			e := test_commands.NewAuditEntry(t, data, "token.add", "cli:token add", func() {
 				var err error
 				if shown, err = token("add", "--scope", "rules:write", "--expires", "30d", "--label", "Laptop"); err != nil {
 					t.Fatal(err)
@@ -220,21 +61,21 @@ func TestAuditStoreCommands(t *testing.T) {
 			secret := regexp.MustCompile(`sat1_[A-Za-z0-9_-]{43}`).FindString(shown)
 			id := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(shown)
 			if secret == "" || e.Class != "credential" || e.Subject.Kind != "token" || e.Subject.ID != id || e.Website != "" {
-				t.Fatalf("token add: %s", e.raw)
+				t.Fatalf("token add: %s", e.Raw)
 			}
-			if e.field("/scope") != `added null -> "rules:write"` || e.field("/label") != `added null -> "Laptop"` || !strings.HasPrefix(e.field("/expires"), `added null -> "20`) {
-				t.Fatalf("token add: %s", e.raw)
+			if e.Field("/scope") != `added null -> "rules:write"` || e.Field("/label") != `added null -> "Laptop"` || !strings.HasPrefix(e.Field("/expires"), `added null -> "20`) {
+				t.Fatalf("token add: %s", e.Raw)
 			}
 			// Neither the token nor its hash, under any name.
-			if strings.Contains(e.raw, secret) || strings.Contains(e.raw, "sat1_") || strings.Contains(e.raw, "hash") || len(e.Change.Fields) != 3 {
-				t.Fatalf("token add records more than scope, label and expiry: %s", e.raw)
+			if strings.Contains(e.Raw, secret) || strings.Contains(e.Raw, "sat1_") || strings.Contains(e.Raw, "hash") || len(e.Change.Fields) != 3 {
+				t.Fatalf("token add records more than scope, label and expiry: %s", e.Raw)
 			}
-			noEntry(t, data, "token add with an unknown scope", func() {
+			test_commands.NoAuditEntry(t, data, "token add with an unknown scope", func() {
 				if _, err := token("add", "--scope", "admin"); err == nil {
 					t.Fatal("unknown scope accepted")
 				}
 			})
-			noEntry(t, data, "token list and log", func() {
+			test_commands.NoAuditEntry(t, data, "token list and log", func() {
 				if _, err := token("list"); err != nil {
 					t.Fatal(err)
 				}
@@ -242,47 +83,47 @@ func TestAuditStoreCommands(t *testing.T) {
 					t.Fatal(err)
 				}
 			})
-			e = newEntry(t, data, "token.revoke", "cli:token revoke", func() {
+			e = test_commands.NewAuditEntry(t, data, "token.revoke", "cli:token revoke", func() {
 				if _, err := token("revoke", id); err != nil {
 					t.Fatal(err)
 				}
 			})
-			if e.Subject.ID != id || e.field("/scope") != `removed "rules:write" -> null` || e.field("/label") != `removed "Laptop" -> null` {
-				t.Fatalf("token revoke: %s", e.raw)
+			if e.Subject.ID != id || e.Field("/scope") != `removed "rules:write" -> null` || e.Field("/label") != `removed "Laptop" -> null` {
+				t.Fatalf("token revoke: %s", e.Raw)
 			}
-			noEntry(t, data, "second revoke", func() {
+			test_commands.NoAuditEntry(t, data, "second revoke", func() {
 				if _, err := token("revoke", id); err == nil {
 					t.Fatal("second revoke accepted")
 				}
 			})
 
-			e = newEntry(t, data, "allowlist.add", "cli:allow", func() {
+			e = test_commands.NewAuditEntry(t, data, "allowlist.add", "cli:allow", func() {
 				if err := cmdAllow([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office", "-config", cfg, "-data", data}); err != nil {
 					t.Fatal(err)
 				}
 			})
 			allowID := e.Subject.ID
 			if e.Class != "change" || e.Subject.Kind != "allowlist_entry" || !strings.HasPrefix(allowID, "al_") ||
-				e.field("/ip") != `added null -> "203.0.113.7"` || e.field("/label") != `added null -> "Office"` || e.field("/level") != `added null -> "no_block"` {
-				t.Fatalf("allow: %s", e.raw)
+				e.Field("/ip") != `added null -> "203.0.113.7"` || e.Field("/label") != `added null -> "Office"` || e.Field("/level") != `added null -> "no_block"` {
+				t.Fatalf("allow: %s", e.Raw)
 			}
-			noEntry(t, data, "allow list", func() {
+			test_commands.NoAuditEntry(t, data, "allow list", func() {
 				if err := cmdAllow([]string{"list", "-config", cfg, "-data", data}); err != nil {
 					t.Fatal(err)
 				}
 			})
-			noEntry(t, data, "allow rm of an unknown id", func() {
+			test_commands.NoAuditEntry(t, data, "allow rm of an unknown id", func() {
 				if err := cmdAllow([]string{"rm", "al_nope", "-config", cfg, "-data", data}); err == nil {
 					t.Fatal("unknown id removed")
 				}
 			})
-			e = newEntry(t, data, "allowlist.remove", "cli:allow rm", func() {
+			e = test_commands.NewAuditEntry(t, data, "allowlist.remove", "cli:allow rm", func() {
 				if err := cmdAllow([]string{"rm", allowID, "-config", cfg, "-data", data}); err != nil {
 					t.Fatal(err)
 				}
 			})
-			if e.Subject.ID != allowID || e.field("/ip") != `removed "203.0.113.7" -> null` {
-				t.Fatalf("allow rm: %s", e.raw)
+			if e.Subject.ID != allowID || e.Field("/ip") != `removed "203.0.113.7" -> null` {
+				t.Fatalf("allow rm: %s", e.Raw)
 			}
 		})
 	}
@@ -291,37 +132,37 @@ func TestAuditStoreCommands(t *testing.T) {
 // FEAT-16: `schild dashboard reset-password` and `setup-code`. The entry
 // never holds the code or its hash.
 func TestAuditDashboardCommands(t *testing.T) {
-	dir := shortDir(t)
+	dir := apptest.ShortDir(t)
 	h := apptest.New(t, apptest.Options{Dir: dir})
-	data, stopControl := serveControl(t, h)
+	data, stopControl := test_commands.ServeControl(t, h)
 	ctx := context.Background()
 
 	var code string
-	e := newEntry(t, data, "password.setup_code_shown", "cli:dashboard setup-code", func() {
+	e := test_commands.NewAuditEntry(t, data, "password.setup_code_shown", "cli:dashboard setup-code", func() {
 		var err error
 		if code, err = setupCode(ctx, data, "deploy"); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.Class != "credential" || e.Subject.Kind != "user" || len(e.Change.Fields) != 0 || strings.Contains(e.raw, code) {
-		t.Fatalf("setup-code: %s", e.raw)
+	if e.Class != "credential" || e.Subject.Kind != "user" || len(e.Change.Fields) != 0 || strings.Contains(e.Raw, code) {
+		t.Fatalf("setup-code: %s", e.Raw)
 	}
 	seed(t, h)
-	noEntry(t, data, "setup-code with a password set", func() {
+	test_commands.NoAuditEntry(t, data, "setup-code with a password set", func() {
 		if _, err := setupCode(ctx, data, "deploy"); err == nil {
 			t.Fatal("a setup code although a password is set")
 		}
 	})
 	var r resetResult
-	e = newEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
+	e = test_commands.NewAuditEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
 		var err error
 		if r, err = resetPassword(ctx, "test-node", data, "deploy"); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.Class != "credential" || e.field("/users") != "removed 1 -> null" || !strings.HasPrefix(e.field("/sessions"), "removed ") ||
-		len(e.Change.Fields) != 2 || strings.Contains(e.raw, r.Code) {
-		t.Fatalf("reset through the gateway: %s", e.raw)
+	if e.Class != "credential" || e.Field("/users") != "removed 1 -> null" || !strings.HasPrefix(e.Field("/sessions"), "removed ") ||
+		len(e.Change.Fields) != 2 || strings.Contains(e.Raw, r.Code) {
+		t.Fatalf("reset through the gateway: %s", e.Raw)
 	}
 	// The new code works, so the running gateway took it over.
 	if got := setupRemote(t, h, r.Code); got != 200 {
@@ -333,23 +174,23 @@ func TestAuditDashboardCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	stopControl()
-	e = newEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
+	e = test_commands.NewAuditEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
 		var err error
 		if r, err = resetPassword(ctx, "test-node", data, "deploy"); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.field("/users") != "removed 1 -> null" || strings.Contains(e.raw, r.Code) {
-		t.Fatalf("reset while stopped: %s", e.raw)
+	if e.Field("/users") != "removed 1 -> null" || strings.Contains(e.Raw, r.Code) {
+		t.Fatalf("reset while stopped: %s", e.Raw)
 	}
 	// A reset of an access without a user replaces the code: an entry too.
-	e = newEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
+	e = test_commands.NewAuditEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
 		if _, err := resetPassword(ctx, "test-node", data, "deploy"); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.field("/users") != "removed 0 -> null" {
-		t.Fatalf("reset without a user: %s", e.raw)
+	if e.Field("/users") != "removed 0 -> null" {
+		t.Fatalf("reset without a user: %s", e.Raw)
 	}
 	// A gateway that holds the data directory and does not answer: refused.
 	release, err := host_commands.Lock(data)
@@ -357,7 +198,7 @@ func TestAuditDashboardCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	noEntry(t, data, "refused reset", func() {
+	test_commands.NoAuditEntry(t, data, "refused reset", func() {
 		if _, err := resetPassword(ctx, "test-node", data, "deploy"); err == nil {
 			t.Fatal("reset although the gateway holds the lock")
 		}
@@ -367,44 +208,44 @@ func TestAuditDashboardCommands(t *testing.T) {
 // FEAT-16: `schild lock on` and `off` hand the host account over; the
 // gateway writes the entry in the transaction of the change.
 func TestAuditLockCommands(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	data, _ := serveControl(t, h)
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
+	data, _ := test_commands.ServeControl(t, h)
 	ctx := context.Background()
 	var out bytes.Buffer
 	set := lockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
 	set.Password = "korrekt-pferd"
 
-	e := newEntry(t, data, "access_lock.set", "cli:lock on", func() {
+	e := test_commands.NewAuditEntry(t, data, "access_lock.set", "cli:lock on", func() {
 		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.Class != "change" || e.Subject.Kind != "website" || e.Website != "default" || e.field("/scope") != `added null -> "site"` {
-		t.Fatalf("lock on: %s", e.raw)
+	if e.Class != "change" || e.Subject.Kind != "website" || e.Website != "default" || e.Field("/scope") != `added null -> "site"` {
+		t.Fatalf("lock on: %s", e.Raw)
 	}
 	// The password changed, and nothing of it is in the entry.
-	if e.field("/password") != "added hidden:secret" || strings.Contains(e.raw, "korrekt-pferd") || strings.Contains(e.raw, "argon") {
-		t.Fatalf("lock on: the password: %s", e.raw)
+	if e.Field("/password") != "added hidden:secret" || strings.Contains(e.Raw, "korrekt-pferd") || strings.Contains(e.Raw, "argon") {
+		t.Fatalf("lock on: the password: %s", e.Raw)
 	}
-	noEntry(t, data, "lock on an unknown website", func() {
+	test_commands.NoAuditEntry(t, data, "lock on an unknown website", func() {
 		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "nope.example", Access: set, HostUser: "deploy"}, &out); err == nil {
 			t.Fatal("unknown website locked")
 		}
 	})
-	noEntry(t, data, "lock status", func() {
+	test_commands.NoAuditEntry(t, data, "lock status", func() {
 		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessList, HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
-	e = newEntry(t, data, "access_lock.remove", "cli:lock off", func() {
+	e = test_commands.NewAuditEntry(t, data, "access_lock.remove", "cli:lock off", func() {
 		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.Website != "default" || e.field("/scope") != `removed "site" -> null` {
-		t.Fatalf("lock off: %s", e.raw)
+	if e.Website != "default" || e.Field("/scope") != `removed "site" -> null` {
+		t.Fatalf("lock off: %s", e.Raw)
 	}
-	noEntry(t, data, "lock off without a lock", func() {
+	test_commands.NoAuditEntry(t, data, "lock off without a lock", func() {
 		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
@@ -415,21 +256,21 @@ func TestAuditLockCommands(t *testing.T) {
 	if code, b := h.API("PUT", "/websites/default/maintenance", map[string]any{"on": true}); code != 200 {
 		t.Fatalf("maintenance mode on: %d %s", code, b)
 	}
-	e = newEntry(t, data, "maintenance.set", "cli:lock off", func() {
+	e = test_commands.NewAuditEntry(t, data, "maintenance.set", "cli:lock off", func() {
 		if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.Website != "default" || e.field("/on") != "changed true -> false" {
-		t.Fatalf("lock off of a maintenance mode: %s", e.raw)
+	if e.Website != "default" || e.Field("/on") != "changed true -> false" {
+		t.Fatalf("lock off of a maintenance mode: %s", e.Raw)
 	}
 }
 
 // FEAT-16: `schild rules sync` and `reset`. What runs is no part of
 // schild.db, so the gateway writes the entry before it answers.
 func TestAuditRulesCommands(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	data, stopControl := serveControl(t, h)
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
+	data, stopControl := test_commands.ServeControl(t, h)
 	ctx := context.Background()
 	rulesDir := filepath.Join(h.Dir, "rules.d")
 	if err := os.MkdirAll(rulesDir, 0o700); err != nil {
@@ -443,31 +284,31 @@ func TestAuditRulesCommands(t *testing.T) {
 	}
 	var out bytes.Buffer
 	write(`SecRule REQUEST_URI "@beginsWith /x" "id:1000001,phase:1,deny"` + "\n")
-	e := newEntry(t, data, "rule_repository.sync", "cli:rules sync", func() {
+	e := test_commands.NewAuditEntry(t, data, "rule_repository.sync", "cli:rules sync", func() {
 		if err := syncRules(ctx, data, "local", "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.Class != "change" || e.Subject.Kind != "rule_repository" || e.Subject.ID != "local" || e.field("/rules_loaded") != "changed 0 -> 1" {
-		t.Fatalf("rules sync: %s", e.raw)
+	if e.Class != "change" || e.Subject.Kind != "rule_repository" || e.Subject.ID != "local" || e.Field("/rules_loaded") != "changed 0 -> 1" {
+		t.Fatalf("rules sync: %s", e.Raw)
 	}
-	noEntry(t, data, "a sync that finds nothing new", func() {
+	test_commands.NoAuditEntry(t, data, "a sync that finds nothing new", func() {
 		if err := syncRules(ctx, data, "local", "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
 	// Another rule, as many as before: a change, with an entry.
 	write(`SecRule REQUEST_URI "@beginsWith /y" "id:1000002,phase:1,deny"` + "\n")
-	e = newEntry(t, data, "rule_repository.sync", "cli:rules sync", func() {
+	e = test_commands.NewAuditEntry(t, data, "rule_repository.sync", "cli:rules sync", func() {
 		if err := syncRules(ctx, data, "local", "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
 	if len(e.Change.Fields) != 0 {
-		t.Fatalf("rules sync with as many rules: %s", e.raw)
+		t.Fatalf("rules sync with as many rules: %s", e.Raw)
 	}
 	write(`SecRule REQUEST_URI "@nosuchoperator x" "id:1000003,deny"` + "\n")
-	noEntry(t, data, "a sync that does not build", func() {
+	test_commands.NoAuditEntry(t, data, "a sync that does not build", func() {
 		if err := syncRules(ctx, data, "local", "deploy", &out); err == nil {
 			t.Fatal("a broken rule file synced")
 		}
@@ -476,13 +317,13 @@ func TestAuditRulesCommands(t *testing.T) {
 	if err := h.Gateway.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
-	e = newEntry(t, data, "rule_repository.reset", "cli:rules reset", func() {
+	e = test_commands.NewAuditEntry(t, data, "rule_repository.reset", "cli:rules reset", func() {
 		if err := resetCrowdsec(ctx, "test-node", data, "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
 	if e.Subject.ID != "crowdsec" {
-		t.Fatalf("rules reset through the gateway: %s", e.raw)
+		t.Fatalf("rules reset through the gateway: %s", e.Raw)
 	}
 
 	// Stopped: the command drops the stored set itself, in one transaction
@@ -494,15 +335,15 @@ func TestAuditRulesCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	stopControl()
-	e = newEntry(t, data, "rule_repository.reset", "cli:rules reset", func() {
+	e = test_commands.NewAuditEntry(t, data, "rule_repository.reset", "cli:rules reset", func() {
 		if err := resetCrowdsec(ctx, "test-node", data, "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if e.Subject.ID != "crowdsec" || e.field("/set") != `changed "stored" -> "image"` {
-		t.Fatalf("rules reset while stopped: %s", e.raw)
+	if e.Subject.ID != "crowdsec" || e.Field("/set") != `changed "stored" -> "image"` {
+		t.Fatalf("rules reset while stopped: %s", e.Raw)
 	}
-	noEntry(t, data, "reset while stopped without a stored set", func() {
+	test_commands.NoAuditEntry(t, data, "reset while stopped without a stored set", func() {
 		if err := resetCrowdsec(ctx, "test-node", data, "deploy", &out); err != nil {
 			t.Fatal(err)
 		}
@@ -512,7 +353,7 @@ func TestAuditRulesCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	noEntry(t, data, "refused reset", func() {
+	test_commands.NoAuditEntry(t, data, "refused reset", func() {
 		if err := resetCrowdsec(ctx, "test-node", data, "deploy", &out); err == nil {
 			t.Fatal("reset although the gateway holds the lock")
 		}
@@ -552,20 +393,20 @@ func TestAuditClusterRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Close()
-	noEntry(t, data1, "remove of an unknown node", func() {
+	test_commands.NoAuditEntry(t, data1, "remove of an unknown node", func() {
 		if _, err := clusterCmd(t, cfg1, "remove", "web-9"); err == nil {
 			t.Fatal("an unknown node removed")
 		}
 	})
-	e := newEntry(t, data1, "cluster.remove", "cli:cluster remove", func() {
+	e := test_commands.NewAuditEntry(t, data1, "cluster.remove", "cli:cluster remove", func() {
 		if out, err := clusterCmd(t, cfg1, "remove", "web-2"); err != nil {
 			t.Fatalf("%v: %s", err, out)
 		}
 	})
-	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != two.ID() || e.field("/name") != `removed "web-2" -> null` {
-		t.Fatalf("cluster remove: %s (node %s)", e.raw, two.ID())
+	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != two.ID() || e.Field("/name") != `removed "web-2" -> null` {
+		t.Fatalf("cluster remove: %s (node %s)", e.Raw, two.ID())
 	}
-	noEntry(t, data1, "second remove", func() {
+	test_commands.NoAuditEntry(t, data1, "second remove", func() {
 		if _, err := clusterCmd(t, cfg1, "remove", "web-2"); err == nil {
 			t.Fatal("a removed node removed again")
 		}
@@ -576,10 +417,10 @@ func TestAuditClusterRemove(t *testing.T) {
 // writes the entry before it leaves traffic. A gateway that is no node of a
 // group refuses and writes none.
 func TestAuditClusterDrain(t *testing.T) {
-	alone := apptest.New(t, apptest.Options{Dir: shortDir(t)})
-	aloneData, _ := serveControl(t, alone)
+	alone := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
+	aloneData, _ := test_commands.ServeControl(t, alone)
 	ctx := context.Background()
-	noEntry(t, aloneData, "drain of a gateway without a group", func() {
+	test_commands.NoAuditEntry(t, aloneData, "drain of a gateway without a group", func() {
 		resp, err := host_commands.Call(ctx, aloneData, host_commands.Request{Op: host_commands.OpDrain, HostUser: "deploy"})
 		if err != nil || resp.OK {
 			t.Fatalf("drain without a group: %+v, %v", resp, err)
@@ -590,19 +431,19 @@ func TestAuditClusterDrain(t *testing.T) {
 	if err := os.WriteFile(secretFile, []byte(strings.Repeat("ab", 32)+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", apptest.FreeAddr(t), secretFile)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t), Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", apptest.FreeAddr(t), secretFile)})
 	if nodeOf(h) == nil {
 		t.Fatal("the harness is no node of a group")
 	}
-	data, _ := serveControl(t, h)
-	e := newEntry(t, data, "cluster.drain", "cli:cluster drain", func() {
+	data, _ := test_commands.ServeControl(t, h)
+	e := test_commands.NewAuditEntry(t, data, "cluster.drain", "cli:cluster drain", func() {
 		resp, err := host_commands.Call(ctx, data, host_commands.Request{Op: host_commands.OpDrain, HostUser: "deploy"})
 		if err != nil || !resp.OK {
 			t.Fatalf("drain: %+v, %v", resp, err)
 		}
 	})
 	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != nodeOf(h).ID() || len(e.Change.Fields) != 0 {
-		t.Fatalf("cluster drain: %s", e.raw)
+		t.Fatalf("cluster drain: %s", e.Raw)
 	}
 }
 
@@ -611,16 +452,16 @@ func TestAuditClusterDrain(t *testing.T) {
 // one have none.
 func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t), Listeners: true, Caddyfile: site})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t), Listeners: true, Caddyfile: site})
 	data := filepath.Dir(h.Gateway.Store.Path())
 	reload := func() error { _, err := h.Reload(); return err }
 	// The entries of the Caddyfile, and none of the way cli.
-	fromFile := func() (out []auditEntry) {
+	fromFile := func() (out []test_commands.AuditEntry) {
 		t.Helper()
-		if n := len(cliEntries(t, data)); n != 0 {
+		if n := len(test_commands.AuditEntries(t, data)); n != 0 {
 			t.Fatalf("a reload left %d entries of a command", n)
 		}
-		for _, e := range entriesOf(t, data, auditlog.WayConfig) {
+		for _, e := range test_commands.AuditEntriesOfWay(t, data, auditlog.WayConfig) {
 			if e.Operation == "config:caddyfile" {
 				out = append(out, e)
 			}
@@ -630,7 +471,7 @@ func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 	if n := len(fromFile()); n != 1 {
 		t.Fatalf("%d entries of the start, want one", n)
 	}
-	newEntry := func(run func()) auditEntry {
+	newEntry := func(run func()) test_commands.AuditEntry {
 		t.Helper()
 		before := fromFile()
 		run()
@@ -640,7 +481,7 @@ func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 		}
 		e := after[len(after)-1]
 		if e.Action != "config.apply" || e.Result != "done" || e.Actor.Kind != "config" || e.Address != "" {
-			t.Fatalf("entry %s", e.raw)
+			t.Fatalf("entry %s", e.Raw)
 		}
 		return e
 	}
@@ -649,7 +490,7 @@ func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 		before := len(fromFile())
 		run()
 		if after := fromFile(); len(after) != before {
-			t.Fatalf("%s: left an entry: %s", what, after[len(after)-1].raw)
+			t.Fatalf("%s: left an entry: %s", what, after[len(after)-1].Raw)
 		}
 	}
 	reloaded := func() {
@@ -677,11 +518,11 @@ func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if e.Class != "change" || e.Subject.Kind != "config" || e.Subject.ID != "caddyfile" || e.Actor.Account != "" || !strings.HasPrefix(e.field("/digest"), "changed ") {
-		t.Fatalf("reload: %s", e.raw)
+	if e.Class != "change" || e.Subject.Kind != "config" || e.Subject.ID != "caddyfile" || e.Actor.Account != "" || !strings.HasPrefix(e.Field("/digest"), "changed ") {
+		t.Fatalf("reload: %s", e.Raw)
 	}
-	if strings.Contains(e.raw, "neu.example") {
-		t.Fatalf("the entry holds text of the Caddyfile: %s", e.raw)
+	if strings.Contains(e.Raw, "neu.example") {
+		t.Fatalf("the entry holds text of the Caddyfile: %s", e.Raw)
 	}
 	noEntry("a second reload of the same Caddyfile", func() {
 		if err := reload(); err != nil {
@@ -774,9 +615,9 @@ func TestAuditCatalogueNamesTheCommands(t *testing.T) {
 // and as JSON lines, and prints text from outside escaped.
 func TestAuditList(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	cfg := filepath.Join(h.Dir, "schild.yaml")
-	data, _ := serveControl(t, h)
+	data, _ := test_commands.ServeControl(t, h)
 	ctx := context.Background()
 	audit := func(args ...string) string {
 		t.Helper()
@@ -881,7 +722,7 @@ func TestAuditList(t *testing.T) {
 	if len(js) != 1 {
 		t.Fatalf("--json: %d lines", len(js))
 	}
-	var e auditEntry
+	var e test_commands.AuditEntry
 	if err := json.Unmarshal([]byte(js[0]), &e); err != nil || e.Action != "rule.set" || e.Address != "198.51.100.9" || e.Subject.ID != "crs/942100" {
 		t.Fatalf("--json: %v: %s", err, js[0])
 	}
@@ -948,7 +789,7 @@ func TestAuditVisible(t *testing.T) {
 // audit.db and exits non-zero.
 func TestAuditCheck(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	cfg := filepath.Join(h.Dir, "schild.yaml")
 	data := filepath.Dir(h.Gateway.Store.Path())
 	ctx := context.Background()
@@ -968,7 +809,7 @@ func TestAuditCheck(t *testing.T) {
 	if out, err := check(); err != nil || !strings.Contains(out, "no hole") {
 		t.Fatalf("a whole log: %v\n%s", err, out)
 	}
-	es := cliEntries(t, data)
+	es := test_commands.AuditEntries(t, data)
 	if len(es) != 4 {
 		t.Fatalf("%d entries", len(es))
 	}
