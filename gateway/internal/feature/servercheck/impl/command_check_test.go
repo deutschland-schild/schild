@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli"
 )
 
 // `schild check` writes where the module of the gateway reads.
@@ -22,14 +22,14 @@ func TestGatewaySettings(t *testing.T) {
 	caddyJSON := func(settings string) string {
 		return write("caddy.json", `{"apps": {"schild": {"site": `+site+`, "modules": {"servercheck": `+settings+`}}}}`)
 	}
-	defaults := hostcli.GatewaySettings{ReportDir: "/var/lib/schild/host-check", KeepReports: 30, Caddyfile: "/etc/caddy/Caddyfile"}
+	defaults := host_cli.GatewaySettings{ReportDir: "/var/lib/schild/host-check", KeepReports: 30, Caddyfile: "/etc/caddy/Caddyfile"}
 	for name, c := range map[string]struct {
 		path string
-		want hostcli.GatewaySettings
+		want host_cli.GatewaySettings
 	}{
 		"schild.yaml": {write("schild.yaml", site), defaults},
 		"no settings": {caddyJSON(`{}`), defaults},
-		"settings":    {caddyJSON(`{"report_dir": "/srv/reports", "keep_reports": 5}`), hostcli.GatewaySettings{ReportDir: "/srv/reports", KeepReports: 5, Caddyfile: "/etc/caddy/Caddyfile"}},
+		"settings":    {caddyJSON(`{"report_dir": "/srv/reports", "keep_reports": 5}`), host_cli.GatewaySettings{ReportDir: "/srv/reports", KeepReports: 5, Caddyfile: "/etc/caddy/Caddyfile"}},
 	} {
 		if got, err := gatewaySettings(c.path); err != nil || got != c.want {
 			t.Errorf("%s: %+v %v, want %+v", name, got, err, c.want)

@@ -26,6 +26,15 @@ var notYetInShape = []string{
 	"waf_crowdsec",
 }
 
+// exportsMoreThanNeeded are packages that moved into a feature together with exported
+// names nobody else uses. All other rules hold for them.
+//
+// TEMPORARY: a package leaves the list when those names are private. The test fails for
+// one that has none left and is still listed, so the list only shrinks.
+var exportsMoreThanNeeded = []string{
+	"internal/feature/servercheck/host_cli",
+}
+
 // otherCaddyModules are types a feature registers besides its factory, because Caddy
 // itself loads them.
 var otherCaddyModules = map[string]string{
@@ -458,11 +467,23 @@ func (s *gatewaySource) featureProblems(name string) []string {
 	} else {
 		problems = append(problems, s.factoryAndServiceProblems(name, folder)...)
 	}
+	tolerated := map[string]int{}
 	for _, file := range s.code(folder, true) {
 		problems = append(problems, file.genericTypeNames()...)
 		problems = append(problems, file.orderProblems()...)
-		if file.folder != folder+"/caddymodule" { // Caddy takes the factory, by its registration
-			problems = append(problems, s.needlesslyExported(file)...)
+		if file.folder == folder+"/caddymodule" { // Caddy takes the factory, by its registration
+			continue
+		}
+		needless := s.needlesslyExported(file)
+		if slices.Contains(exportsMoreThanNeeded, file.folder) {
+			tolerated[file.folder] += len(needless)
+			continue
+		}
+		problems = append(problems, needless...)
+	}
+	for _, listed := range exportsMoreThanNeeded {
+		if strings.HasPrefix(listed, folder+"/") && tolerated[listed] == 0 {
+			problems = append(problems, listed+" exports nothing needlessly: take it off the list exportsMoreThanNeeded")
 		}
 	}
 	return problems

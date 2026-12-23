@@ -6,7 +6,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostsetup"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -36,24 +36,24 @@ func runCheckCommand(args []string) error {
 	if len(args) > 0 && (args[0] == "install" || args[0] == "uninstall") {
 		os.Exit(hostsetup.Main(args[0], args[1:], buildinfo.Version))
 	}
-	os.Exit(hostcli.Check("schild check", args, gatewaySettings))
+	os.Exit(host_cli.Check("schild check", args, gatewaySettings))
 	return nil
 }
 
 // gatewaySettings reads the config at path, a schild.yaml or a JSON of Caddy. The check
 // writes where the gateway looks.
-func gatewaySettings(path string) (hostcli.GatewaySettings, error) {
+func gatewaySettings(path string) (host_cli.GatewaySettings, error) {
 	site, _, err := config_file.Load(path)
 	if err != nil {
-		return hostcli.GatewaySettings{}, err
+		return host_cli.GatewaySettings{}, err
 	}
 	var settings config.ServerCheckConfig
 	if err := config_file.ModuleSettings(path, "servercheck", &settings); err != nil {
-		return hostcli.GatewaySettings{}, err
+		return host_cli.GatewaySettings{}, err
 	}
 	settings.SetDefaults()
 	if err := settings.Check(); err != nil {
-		return hostcli.GatewaySettings{}, err
+		return host_cli.GatewaySettings{}, err
 	}
-	return hostcli.GatewaySettings{ReportDir: settings.ReportDir, KeepReports: settings.KeepReports, Caddyfile: site.Ingress.Caddyfile}, nil
+	return host_cli.GatewaySettings{ReportDir: settings.ReportDir, KeepReports: settings.KeepReports, Caddyfile: site.Ingress.Caddyfile}, nil
 }
