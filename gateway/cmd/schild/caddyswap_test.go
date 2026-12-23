@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
@@ -780,7 +780,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if cfg.ModeWarning() != "" || cfg.Rules.CRS.State != "block" || cfg.Rules.Crowdsec.State != "detect" {
 		t.Fatalf("quickstart: mode %q, rules %+v", cfg.LegacyMode, cfg.Rules)
 	}
-	ing, err := core.IngressFor(cfg, t.TempDir())
+	ing, err := operator_caddyfile.Check(cfg, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
@@ -41,7 +42,7 @@ func (r *runningIngress) now() ingressInForce {
 func (r *runningIngress) set(n *nextIngress) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.cur = ingressInForce{json: n.ing.JSON, storage: n.ing.StorageRoot, text: n.text, additional: n.additional, sha: textSHA(withAdditional(n.text, n.additional))}
+	r.cur = ingressInForce{json: n.ing.JSON, storage: n.ing.StorageRoot, text: n.text, additional: n.additional, sha: textSHA(operator_caddyfile.WithAdditional(n.text, n.additional))}
 }
 
 // stop refuses every later load.
@@ -49,14 +50,6 @@ func (r *runningIngress) stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.cur.json = nil
-}
-
-// withAdditional is the Caddyfile text with the additional config behind it.
-func withAdditional(text []byte, additional string) []byte {
-	if additional == "" {
-		return text
-	}
-	return slices.Concat(text, []byte("\n\n"), []byte(additional))
 }
 
 func textSHA(text []byte) string {

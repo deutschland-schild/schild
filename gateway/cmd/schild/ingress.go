@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
@@ -32,7 +32,7 @@ func checkIngress(cfg *config.Site, dataDir string, print bool) error {
 	if !cfg.CaddyIngress() {
 		return nil
 	}
-	ing, note, err := core.IngressForCommand(cfg, dataDir)
+	ing, note, err := operator_caddyfile.CheckForCommand(cfg, dataDir)
 	if print {
 		if note != "" {
 			fmt.Printf("  NOTE      %s\n", note)
@@ -145,7 +145,7 @@ func cmdIngress(args []string) error {
 		return errors.New("ingress validate: schild.yaml has no ingress.caddyfile")
 	}
 	dataDir := config_file.DataDir(cfg, *data)
-	ing, note, err := core.IngressForCommand(cfg, dataDir)
+	ing, note, err := operator_caddyfile.CheckForCommand(cfg, dataDir)
 	if note != "" {
 		fmt.Printf("  NOTE      %s\n", note)
 	}

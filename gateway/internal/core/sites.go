@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -83,11 +84,11 @@ func deriveWebsites(cfg *config.Site, dataDir string, prev *sites.View) *sites.V
 	// A Caddyfile that cannot be read is named by the reading below, and
 	// routes that cannot be read by the look of the routes.
 	text, _ := os.ReadFile(cfg.Ingress.Caddyfile)
-	additional, _ := additionalCaddyfile(dataDir)
+	additional, _ := operator_caddyfile.Additional(dataDir)
 	if len(text) == 0 {
 		return deriveWebsitesOf(cfg, dataDir, prev, nil)
 	}
-	return deriveWebsitesOf(cfg, dataDir, prev, withAdditional(text, additional))
+	return deriveWebsitesOf(cfg, dataDir, prev, operator_caddyfile.WithAdditional(text, additional))
 }
 
 // deriveWebsitesOf is deriveWebsites with body in place of the Caddyfile's
@@ -98,7 +99,7 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, body [
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts, MaxTracked: maxTracked})
 	}
 	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites, MaxTracked: maxTracked}
-	ing, err := ingressFor(cfg, dataDir, body)
+	ing, err := operator_caddyfile.CheckText(cfg, dataDir, body)
 	if ing != nil {
 		in.Blocks, err = caddymodule.SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
 	}

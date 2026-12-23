@@ -22,6 +22,7 @@ export const packageNotes: Record<string, string> = {
   'core/memlimit': 'Sets the Go runtime memory limit for the gateway.',
   'core/metrics': 'Exposes gateway metrics in Prometheus format.',
   'core/modules': 'Defines what the core and the modules of a build know of each other.',
+  'core/operator_caddyfile': 'Checks the Caddyfile of the operator for the gateway and for the commands.',
   'core/ratelog': 'Limits repeated log messages during busy periods.',
   'core/sites': 'Resolves the website for a request and its site-specific settings.',
   'core/state_pool': 'Keeps the state of modules that has to survive a reload.',

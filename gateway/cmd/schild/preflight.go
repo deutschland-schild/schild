@@ -27,7 +27,7 @@ func cmdPreflight(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := core.CheckHostAgents(cfg, os.Getenv); err != nil {
+	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return err
 	}
 	dir := config_file.DataDir(cfg, *data)

@@ -1,4 +1,4 @@
-package core
+package operator_caddyfile
 
 import (
 	"bytes"
@@ -23,17 +23,17 @@ func sentCaddyfilePath(dataDir string) string {
 	return filepath.Join(dataDir, "ingress", "sent.caddyfile")
 }
 
-// errKeptCaddyfile: the kept Caddyfile differs from ingress.caddyfile.
-var errKeptCaddyfile = errors.New("an older version of schild ran a Caddyfile of its own")
+// ErrKeptCaddyfile: the kept Caddyfile differs from ingress.caddyfile.
+var ErrKeptCaddyfile = errors.New("an older version of schild ran a Caddyfile of its own")
 
-// additionalFor is additionalCaddyfile for whoever reads the Caddyfile of cfg.
-// errKeptCaddyfile refuses the Caddyfile; any other error means that it is
+// AdditionalOrRefusal is Additional for whoever reads the Caddyfile of cfg.
+// ErrKeptCaddyfile refuses the Caddyfile; any other error means that it is
 // served without the additional config.
-func additionalFor(cfg *config.Site, dataDir string) (string, error) {
-	if _, err := checkSentCaddyfile(cfg, dataDir); errors.Is(err, errKeptCaddyfile) {
+func AdditionalOrRefusal(cfg *config.Site, dataDir string) (string, error) {
+	if _, err := checkSentCaddyfile(cfg, dataDir); errors.Is(err, ErrKeptCaddyfile) {
 		return "", err
 	}
-	additional, err := additionalCaddyfile(dataDir)
+	additional, err := Additional(dataDir)
 	if err != nil {
 		return "", fmt.Errorf("%w. The Caddyfile is taken without them", err)
 	}
@@ -57,18 +57,18 @@ func checkSentCaddyfile(cfg *config.Site, dataDir string) (found bool, err error
 	if err != nil {
 		return false, err
 	}
-	routes, _ := additionalCaddyfile(dataDir) // unreadable: the blocks count as the operator's
+	routes, _ := Additional(dataDir) // unreadable: the blocks count as the operator's
 	base, _ := splitRoutes(kept, routes)
 	if !bytes.Equal(bytes.TrimSpace(base), bytes.TrimSpace(text)) {
 		return false, fmt.Errorf("%w: %s in place of %s. The two differ. This version reads only %s. Decide which one holds. To keep the websites that ran: copy the kept file over %s, without the part that starts at a line \"# schild-route\". To take %s as it is: move the kept file away. Then start schild again",
-			errKeptCaddyfile, path, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile)
+			ErrKeptCaddyfile, path, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile)
 	}
 	return true, nil
 }
 
-// dropSentCaddyfile removes a kept Caddyfile at the start (checkSentCaddyfile),
+// DropSentCaddyfile removes a kept Caddyfile at the start (checkSentCaddyfile),
 // with what an unfinished load of an older version left next to it.
-func dropSentCaddyfile(cfg *config.Site, dataDir string, log *slog.Logger) error {
+func DropSentCaddyfile(cfg *config.Site, dataDir string, log *slog.Logger) error {
 	found, err := checkSentCaddyfile(cfg, dataDir)
 	if err != nil {
 		return err

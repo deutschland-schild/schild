@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
@@ -29,7 +30,7 @@ import (
 // agents pinned and the wrong enrolments counted outlive it, and a config that
 // is refused changes no agent.
 func TestReloadOfTheServerCheck(t *testing.T) {
-	t.Setenv(core.HostAgentsEnv, "1")
+	t.Setenv(config_file.HostAgentsEnv, "1")
 	addr, moved := apptest.FreeAddr(t), apptest.FreeAddr(t)
 	k := testkeys.Get("agent-a")
 	section := func(addr, key string) string {

@@ -142,7 +142,7 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := CheckHostAgents(next, os.Getenv); err != nil {
+	if err := config_file.CheckHostAgents(next, os.Getenv); err != nil {
 		return nil, err
 	}
 	gw.mu.Lock()

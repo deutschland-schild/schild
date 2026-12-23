@@ -1,7 +1,6 @@
 package core
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -9,53 +8,15 @@ import (
 	"os"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 	"github.com/pires/go-proxyproto"
 )
 
 // PrepareIngress adapts and checks the Caddyfile of schild.yaml (ADR-0014).
 func (gw *Gateway) PrepareIngress() (*caddymodule.Ingress, error) {
-	return IngressFor(gw.Config(), gw.dataDir)
-}
-
-// IngressFor adapts and checks the Caddyfile of cfg with the routes of the
-// data directory. The default storage root is <dataDir>/caddy.
-func IngressFor(cfg *config.Site, dataDir string) (*caddymodule.Ingress, error) {
-	ing, _, err := IngressForCommand(cfg, dataDir)
-	return ing, err
-}
-
-// IngressForCommand is IngressFor for a command that only checks (schild
-// ingress validate, schild preflight). note says what it could not look at,
-// for example because its user has no access to the data directory.
-func IngressForCommand(cfg *config.Site, dataDir string) (ing *caddymodule.Ingress, note string, err error) {
-	additional, err := additionalFor(cfg, dataDir)
-	if errors.Is(err, errKeptCaddyfile) {
-		return nil, "", err
-	}
-	if err != nil {
-		note = err.Error()
-	}
-	if additional == "" {
-		ing, err = ingressFor(cfg, dataDir, nil)
-		return ing, note, err
-	}
-	text, err := os.ReadFile(cfg.Ingress.Caddyfile)
-	if err != nil {
-		return nil, note, err
-	}
-	ing, err = ingressFor(cfg, dataDir, withAdditional(text, additional))
-	return ing, note, err
-}
-
-// ingressFor is IngressFor with body in place of the file's text (nil: the
-// file).
-func ingressFor(cfg *config.Site, dataDir string, body []byte) (*caddymodule.Ingress, error) {
-	return caddymodule.PrepareIngress(caddymodule.IngressOptions{Caddyfile: cfg.Ingress.Caddyfile, Body: body, Storage: cfg.Ingress.CaddyStorage, ExposeServerHeaders: cfg.Ingress.ExposeServerHeaders,
-		DefaultStorage: caddymodule.DefaultStorage(dataDir), Unprotected: cfg.Ingress.UnprotectedSites, TrustedProxies: cfg.Ingress.TrustedProxies,
-		Cluster: cfg.Cluster.Enabled, Grace: cfg.Cluster.Drain.Grace()})
+	return operator_caddyfile.Check(gw.Config(), gw.dataDir)
 }
 
 func listen(name, addr string) (net.Listener, error) {
