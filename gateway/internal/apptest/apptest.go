@@ -62,6 +62,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -115,8 +116,7 @@ type Options struct {
 	// {rules.d} stands for <dir>/rules.d.
 	Rules string
 	// ModuleSettings is the JSON of modules by their name (apps.schild.modules), e.g.
-	// "export". Only with Listeners: without them no Caddy loads the modules. The
-	// test may change Harness.ModuleSettings before a Reload.
+	// "export". A test with Listeners may change Harness.ModuleSettings before a Reload.
 	ModuleSettings map[string]string
 	// Listeners starts the gateway through Caddy, as the binary does, with
 	// real listeners (sites, dashboard, metrics) on free ports instead of
@@ -250,8 +250,9 @@ func New(t testing.TB, o Options) *Harness {
 		}
 		delete(loaded, o.Without)
 		var forConfig core.LoadedModules
-		forConfig, h.endModules = oneConfig(t, loaded)
-		gw, err = core.NewGateway(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+		if forConfig, h.endModules, err = oneConfig(t, loaded, o.ModuleSettings); err == nil {
+			gw, err = core.NewGateway(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+		}
 	}
 	if o.NewFails {
 		cancel()
@@ -344,16 +345,26 @@ func NeededModules(t testing.TB, more ...string) core.LoadedModules {
 
 // LoadModules gives a gateway of core.NewGateway its modules, and ends them with the test.
 func LoadModules(t testing.TB, factories map[string]modules.SchildServiceFactory) core.LoadedModules {
-	loaded, end := oneConfig(t, factories)
+	return LoadModulesWith(t, factories, nil)
+}
+
+// LoadModulesWith is LoadModules with the JSON of modules by their name
+// (Options.ModuleSettings).
+func LoadModulesWith(t testing.TB, factories map[string]modules.SchildServiceFactory, settings map[string]string) core.LoadedModules {
+	loaded, end, err := oneConfig(t, factories, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(end)
 	return loaded
 }
 
 // oneConfig are the modules for one config. end does what Caddy does with them when it
 // has ended.
-func oneConfig(t testing.TB, factories map[string]modules.SchildServiceFactory) (loaded core.LoadedModules, end func()) {
+func oneConfig(t testing.TB, factories map[string]modules.SchildServiceFactory, settings map[string]string) (loaded core.LoadedModules, end func(), err error) {
+	filled, err := module_settings.Fill(factories, settings)
 	var atConfigEnd []func() error
-	loaded = core.LoadedModules{Factories: factories, AtConfigEnd: func(f func() error) { atConfigEnd = append(atConfigEnd, f) }}
+	loaded = core.LoadedModules{Factories: factories, Settings: filled, AtConfigEnd: func(f func() error) { atConfigEnd = append(atConfigEnd, f) }}
 	return loaded, func() {
 		cleanUp(t, factories)
 		for _, f := range atConfigEnd {
@@ -361,7 +372,7 @@ func oneConfig(t testing.TB, factories map[string]modules.SchildServiceFactory) 
 				t.Error(err)
 			}
 		}
-	}
+	}, err
 }
 
 // cleanUp does what Caddy does with the modules of a config that ended.
