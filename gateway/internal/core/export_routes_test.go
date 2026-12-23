@@ -4,7 +4,9 @@ package core
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -405,12 +407,11 @@ const (
 // RouteCode is the code of err, "" when it has none.
 var RouteCode = dynamic_routes.RouteCode
 
-// SplitRoutes is splitRoutes, RoutesHeader the line it cuts at for the
-// blocks rendered.
-var (
-	SplitRoutes  = splitRoutes
-	RoutesHeader = routesHeader
-)
+// RoutesHeader is the line the builds 0.1.0-alpha.8 to 0.1.0-alpha.17 wrote above the
+// blocks rendered. It is spelled out: such files are on the disks of operators.
+func RoutesHeader(rendered string) string {
+	return fmt.Sprintf("# schild-routes: sha256=%x the site blocks below are the declarative routes of this gateway. schild writes them, a change here is lost.\n", sha256.Sum256([]byte(rendered)))
+}
 
 // BeforeRouteSwap makes f run in every load of the routes of the gateway on
 // dataDir, after the routes to load are decided and before the lock of the

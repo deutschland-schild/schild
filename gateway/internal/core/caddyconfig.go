@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -25,7 +26,7 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := CheckHostAgents(cfg, os.Getenv); err != nil {
+	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return nil, nil, err
 	}
 	dataDir := config_file.DataDir(cfg, "")
@@ -89,8 +90,8 @@ func checkOwnListeners(cfg *config.Site, cfgJSON []byte) error {
 // behind it, checked, with the website of each site block.
 func configFromCaddyfile(cfg *config.Site, dataDir string) (map[string]any, *Caddyfile, []string, error) {
 	var warnings []string
-	additional, err := additionalFor(cfg, dataDir)
-	if errors.Is(err, errKeptCaddyfile) {
+	additional, err := operator_caddyfile.AdditionalOrRefusal(cfg, dataDir)
+	if errors.Is(err, operator_caddyfile.ErrKeptCaddyfile) {
 		return nil, nil, nil, fmt.Errorf("ingress: %w", err)
 	}
 	if err != nil {

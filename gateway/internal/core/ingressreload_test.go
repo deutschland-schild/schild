@@ -21,15 +21,12 @@ import (
 	"testing"
 	"time"
 
+	_ "github.com/caddy-dns/hetzner/v2"
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
-
-	// Register Hetzner DNS for the tests that adapt `acme_dns hetzner`;
-	// the production binary registers it in cmd/schild so xcaddy builds stay free
-	// of third-party DNS provider collisions.
-	_ "github.com/caddy-dns/hetzner/v2"
 )
 
 // reloadBench is a gateway in ingress mode whose Caddyfile the test writes.
@@ -813,11 +810,11 @@ func TestCheckWithoutAccessToTheDataDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
-	ing, note, err := core.IngressForCommand(cfg, locked)
+	ing, note, err := operator_caddyfile.CheckForCommand(cfg, locked)
 	if err != nil || ing == nil || !strings.Contains(note, "the routes cannot be read") {
 		t.Fatalf("%v, note %q", err, note)
 	}
-	if _, note, err := core.IngressForCommand(cfg, data); err != nil || note != "" {
+	if _, note, err := operator_caddyfile.CheckForCommand(cfg, data); err != nil || note != "" {
 		t.Fatalf("with access: %v, note %q", err, note)
 	}
 	// The gateway itself does not start on it.

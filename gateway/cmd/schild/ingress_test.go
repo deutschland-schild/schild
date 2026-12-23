@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/ingress"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 )
 
 func writeStandalone(t *testing.T, caddyfile string) string {
@@ -93,7 +93,7 @@ func TestDeployExample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ing, err := core.IngressFor(cfg, t.TempDir())
+	ing, err := operator_caddyfile.Check(cfg, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

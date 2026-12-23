@@ -2,12 +2,14 @@ package core
 
 import (
 	"net/netip"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
@@ -104,8 +106,8 @@ func Parallel(t *testing.T) {
 
 // DropSentCaddyfile and SentCaddyfilePath: the Caddyfile an older version kept.
 var (
-	DropSentCaddyfile = dropSentCaddyfile
-	SentCaddyfilePath = sentCaddyfilePath
+	DropSentCaddyfile = operator_caddyfile.DropSentCaddyfile
+	SentCaddyfilePath = func(dataDir string) string { return filepath.Join(dataDir, "ingress", "sent.caddyfile") }
 )
 
 // IngressInForce is what this gateway runs: the config, the Caddyfile and the

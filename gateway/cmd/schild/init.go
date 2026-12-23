@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
 const initUsage = `schild init --caddyfile FILE [--caddy-storage DIR] [--config FILE] [--node-name NAME] [--force]
@@ -133,7 +133,7 @@ func initConfig(upstream, nodeName string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the starter config would not be valid: %w", err)
 	}
-	if err := core.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
+	if err := config_file.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
 		return nil, err
 	}
 	if err := preflight.Site(cfg).Err(); err != nil {

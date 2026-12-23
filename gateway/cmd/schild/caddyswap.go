@@ -16,9 +16,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 )
 
 // `schild init --caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
@@ -120,7 +120,7 @@ func caddySwapYAML(caddyfile, nodeName string) ([]byte, *config.Site, error) {
 	if cfg.Ingress.Caddyfile != caddyfile || !cfg.CaddyIngress() {
 		return nil, nil, fmt.Errorf("--caddyfile %q: not a usable file name", caddyfile)
 	}
-	if err := core.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
+	if err := config_file.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
 		return nil, nil, err
 	}
 	if err := preflight.Site(cfg).Err(); err != nil {
@@ -182,7 +182,7 @@ func runInitCaddy(w io.Writer, o caddyInit) error {
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
-	ing, checkErr := core.IngressFor(cfg, config_file.DataDir(cfg, ""))
+	ing, checkErr := operator_caddyfile.Check(cfg, config_file.DataDir(cfg, ""))
 	if ing == nil {
 		return fmt.Errorf("init: %w", checkErr)
 	}

@@ -15,10 +15,10 @@ import (
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
-
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 )
@@ -213,7 +213,7 @@ func rawStatus(t *testing.T, addr, host, path string) int {
 // TestIngressFor checks the helper used by `schild ingress validate`.
 func TestIngressFor(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Caddyfile: ingressCaddyfile, Extra: "", Mode: "observe"})
-	ing, err := core.IngressFor(h.Gateway.Config(), filepath.Join(h.Dir, "data"))
+	ing, err := operator_caddyfile.Check(h.Gateway.Config(), filepath.Join(h.Dir, "data"))
 	if err != nil {
 		t.Fatal(err)
 	}

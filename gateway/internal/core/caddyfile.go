@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -26,7 +27,7 @@ import (
 // of the app schild.
 type Caddyfile struct {
 	Text string `json:"text"`
-	// Additional is config that goes behind Text (additionalCaddyfile).
+	// Additional is config that goes behind Text (operator_caddyfile.Additional).
 	Additional string `json:"additional,omitempty"`
 	// Digest is the SHA-256 of the config that both and the files they import
 	// gave. The module reads them again and has to get the same.
@@ -55,9 +56,9 @@ func (n *nextIngress) caddyfile(replaces string) *Caddyfile {
 // view of the running gateway, nil at a start.
 func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, text []byte, additional string) (*nextIngress, error) {
 	n := &nextIngress{text: text, additional: additional}
-	body := withAdditional(text, additional)
+	body := operator_caddyfile.WithAdditional(text, additional)
 	var err error
-	if n.ing, err = ingressFor(cfg, dataDir, body); err != nil {
+	if n.ing, err = operator_caddyfile.CheckText(cfg, dataDir, body); err != nil {
 		return n, err
 	}
 	n.view = deriveWebsitesOf(cfg, dataDir, prev, body)
@@ -103,7 +104,7 @@ func (gw *Gateway) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress,
 		}
 		// With routes that cannot be read a start goes on without them. A
 		// reload would take them away.
-		additional, err := additionalCaddyfile(gw.dataDir)
+		additional, err := operator_caddyfile.Additional(gw.dataDir)
 		if err != nil {
 			return nil, fmt.Errorf("ingress: %w. The running config stays", err)
 		}

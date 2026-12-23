@@ -9,7 +9,6 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -83,7 +82,7 @@ func prepareRun(path string) error {
 	if err != nil {
 		return err
 	}
-	if err := core.CheckHostAgents(cfg, os.Getenv); err != nil {
+	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return err
 	}
 	if err := preflight.Site(cfg).Enforce(logger()); err != nil {

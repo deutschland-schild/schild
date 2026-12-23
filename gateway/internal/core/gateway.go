@@ -22,6 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -185,7 +186,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := CheckHostAgents(cfg, os.Getenv); err != nil {
+	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return nil, err
 	}
 	gw := &Gateway{opts: opts, log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
@@ -211,7 +212,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	}
 	gw.cfg.Store(cfg)
 	if opts.Caddyfile != nil {
-		if err := dropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
+		if err := operator_caddyfile.DropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
 			return nil, err
 		}
 		if gw.first, err = gw.readLoaded(cfg, nil, opts.Caddyfile); err != nil {
