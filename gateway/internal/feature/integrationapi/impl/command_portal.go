@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"context"
@@ -20,9 +20,20 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
+
+// PortalCommand is `schild portal`.
+var PortalCommand = command_line.Command{
+	Name:  "portal",
+	Short: "Manages the portal keys of the integration API",
+	Long: `  schild portal add (--website ID ... | --all-websites) --allow CAPABILITY ... --label TEXT [--expires 365d]
+                  | list | revoke ID | website ID --website ID (--allow CAPABILITY ... | --default) | prune
+      portal keys of the integration API (integration_api in schild.yaml):
+      the backend of a hoster's portal opens sessions for single websites;
+      shown once, stored hashed`,
+	Run: runPortalCommand,
+}
 
 var portalUsage = func() string {
 	var b strings.Builder
@@ -59,9 +70,9 @@ func (m *multiFlag) Set(v string) error {
 // portalWebsiteRe is the shape of a website id (contract/websites).
 var portalWebsiteRe = regexp.MustCompile(`^(_any|(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?))*)$`)
 
-// cmdPortal manages the portal keys of the integration API on the host
+// runPortalCommand manages the portal keys of the integration API on the host
 // (ADR-0009). A key is never created or revoked through an API.
-func cmdPortal(args []string) error {
+func runPortalCommand(args []string) error {
 	return runPortal(args, os.Stdout, time.Now)
 }
 
@@ -338,7 +349,7 @@ func (c *portalCommand) setDataFrom(ctx context.Context) error {
 		val = portal_api_keys.FormatTime(t)
 	}
 	err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		raw, err := c.store.Get(ctx, integrationapi.DataFromKey)
+		raw, err := c.store.Get(ctx, dataFromKey)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return err
 		}
@@ -360,7 +371,7 @@ func (c *portalCommand) setDataFrom(ctx context.Context) error {
 		}
 		rec.Add(auditlog.Entry{Action: "website.data_from", Operation: "cli:portal data-from", Actor: command_line.Actor(), Subject: site, Website: site,
 			Before: map[string]any{"data_from": before}, After: map[string]any{"data_from": val}, IfChanged: true})
-		return c.store.Put(ctx, integrationapi.DataFromKey, out)
+		return c.store.Put(ctx, dataFromKey, out)
 	})
 	if err != nil {
 		return err

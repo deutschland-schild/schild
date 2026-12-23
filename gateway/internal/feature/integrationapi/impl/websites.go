@@ -83,16 +83,16 @@ func (s *IntegrationAPIService) getWebsite(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, out)
 }
 
-// DataFromKey is the store row with the time from which a website's data is
+// dataFromKey is the store row with the time from which a website's data is
 // answered, per website id: a host that moved to another customer does not
 // show the events of the one before. Set on the host (`schild portal
 // data-from`).
-const DataFromKey = "integration_data_from_v1"
+const dataFromKey = "integration_data_from_v1"
 
 // dataFrom returns the earliest time this API answers for a website; the
 // zero time for no bound.
 func (s *IntegrationAPIService) dataFrom(ctx context.Context, website string) time.Time {
-	raw, err := s.store.Get(ctx, DataFromKey)
+	raw, err := s.store.Get(ctx, dataFromKey)
 	if err != nil {
 		return time.Time{}
 	}
