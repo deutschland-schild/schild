@@ -11,7 +11,7 @@ s23 a rolling upgrade from the earlier build to the current one under load
 s17 tasks once per cluster: the rotation of the browser check's keys with the keeper killed
 s18 throughput on three nodes with the Go load client
 
-Loaded by run.py; uses its results, its lab and its helpers. Black box: the binary, schild.yaml, the Caddyfile, the
+Loaded by run.py; uses its results, its lab and its helpers. Black box: the binary, its config, the Caddyfile, the
 listeners, the command line and the documented APIs.
 """
 import datetime
@@ -30,7 +30,7 @@ from lab import (Conn, Dash, Load, MESH_PORT, PASSWORD, SITE, api, get, now, pct
                  wait_until)
 from run import CLIENT_NET, R, first_login, fresh_group, members_ok, mesh_rules
 
-AGENT = 'agent_api:\n  enabled: true\n  listen: "127.0.0.1:8789"'
+AGENT = {"agentapi": {"enabled": True, "listen": "127.0.0.1:8789"}}
 QUICK = bool(os.environ.get("SG27_QUICK"))   # a short form for trying a scenario out; never for results
 OLD = "schild-old"                 # the earlier build in the image (run.sh, OLD_REV)
 
@@ -67,7 +67,7 @@ def req(ip, method="GET", path="/", claim=None, bind=None, body=b"", headers=Non
 
 
 def agent(node, token, method, path, body=None):
-    """One call of the agent API on the node's loopback listener (schild.yaml agent_api.listen), as an agent on the
+    """One call of the agent API on the node's loopback listener (agentapi.listen), as an agent on the
     host makes it. Answers (status, decoded body)."""
     cmd = ("curl -s -m 10 -o /tmp/sg27-agent.out -w '%%{http_code}' -X %s -H 'Authorization: Bearer %s' "
            "-H 'Content-Type: application/json' %s http://127.0.0.1:8789/agent/v0%s; echo; cat /tmp/sg27-agent.out"
@@ -96,8 +96,8 @@ def each_seconds(others, seen, timeout=8.0, pause=0.1):
     return {d.node.name: out.get(d.node.name) for d in others}
 
 
-def group_ready(lab, nodes, extra="", haproxy=False, names=None):
-    ready = fresh_group(lab, nodes, extra=extra, names=names)
+def group_ready(lab, nodes, modules=None, haproxy=False, names=None):
+    ready = fresh_group(lab, nodes, modules=modules, names=names)
     D = first_login(nodes)
     wait_until(lambda: all(members_ok(d, len(nodes)) for d in D), 20, 0.3)
     if haproxy:
@@ -470,7 +470,7 @@ def s14(lab):
     # A site on :443, so that a route of the route API (a host without a scheme, so HTTPS) changes no listen address.
     labmod.CADDY_MORE = "https://tls.%s {\n\ttls internal\n\trespond 204\n}\n" % SITE
     try:
-        D, ready = group_ready(lab, N, extra=AGENT)
+        D, ready = group_ready(lab, N, modules=AGENT)
     finally:
         labmod.CADDY_MORE = ""
     W = SITE
@@ -559,7 +559,7 @@ def s14(lab):
     op("14.10", "updateRuleRepository (crs to detect)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"state": "detect"}),
        lambda d, i: J(d, "/rule-repositories/crs").get("state") == "detect",
        effect=lambda i: {"an_xss_request_on_each_node_then": visitors(xss)})
-    op("14.11", "updateRuleRepository (reset_state: back to schild.yaml)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"reset_state": True}),
+    op("14.11", "updateRuleRepository (reset_state: back to the config)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"reset_state": True}),
        lambda d, i: J(d, "/rule-repositories/crs").get("state") == "block",
        effect=lambda i: {"an_xss_request_on_each_node_then": visitors(xss)})
     op("14.12", "updateRuleRepositorySettings (crs paranoia_level 2, inbound_anomaly_threshold 7)",
@@ -683,7 +683,7 @@ def s14(lab):
     op("14.52", "privacyDelete (an address with events on every node)", lambda a: a.erase(CLIENT_NET + "203"),
        lambda d, i: held(d, CLIENT_NET + "203") == 0, effect=lambda i: {"events_held_before": before, "nodes": i.get("nodes")})
     # --- the hub rules: switch and reset
-    op("14.60", "updateRuleRepository (crowdsec, off in schild.yaml, to detect)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"state": "detect"}),
+    op("14.60", "updateRuleRepository (crowdsec, off in the config, to detect)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"state": "detect"}),
        lambda d, i: J(d, "/rule-repositories/crowdsec").get("state") == "detect")
 
     def hub(d):
@@ -1814,7 +1814,7 @@ def s21(lab):
     for k in range(5):
         c.pebble_stop(forget=True)
         c.deploy()
-        rc, val = P[0].run("schild ingress validate -config %s -adapt-only 2>&1 | tail -2" % P[0].CFG)
+        rc, val = P[0].run("schild ingress validate -config %s -adapt-only 2>&1 | tail -2" % P[0].config())
         c.pebble_start()
         c.haproxy()
         for n in P:
