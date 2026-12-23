@@ -53,11 +53,9 @@ var commandsOnly = []string{
 // implStillHasComment are the features with a second package comment, in impl.
 //
 // TEMPORARY: the one doc.go at the top of a feature says everything. The test fails for a
-// feature that has only that one and is still listed, so the list only shrinks.
-var implStillHasComment = []string{
-	"behaviour", 
-	"servercheck", "waf",
-}
+// feature that has only that one and is still listed, so the list only shrinks. Those left
+// are being moved or merged at the moment.
+var implStillHasComment = []string{"behaviour", "servercheck", "waf"}
 
 // forFolders are what a feature can add something to: the APIs, and the storage of the
 // core.
