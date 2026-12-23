@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -61,7 +62,7 @@ type Modules struct {
 	// Guards answer requests themselves, asked in this order.
 	Guards []modules.Guard
 	// Allowlist knows the own addresses.
-	Allowlist modules.Allowlist
+	Allowlist allowlist.Allowlist
 	// Crawlers is the crawler policy of the websites (FEAT-07), nil without
 	// its module.
 	Crawlers modules.CrawlerControl

@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -212,9 +213,9 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 }
 
 // allowBypass forwards a request whose allowlist level skips the WAF
-// (modules.AllowBypassWAF): it is answered as passed without any inspection.
+// (allowlist.AllowBypassWAF): it is answered as passed without any inspection.
 func (g *Gate) allowBypass(r *http.Request, ri *reqInfo, next http.Handler) bool {
-	if ri.allow != modules.AllowBypassWAF {
+	if ri.allow != allowlist.AllowBypassWAF {
 		return false
 	}
 	ri.decision = decide.Output{Outcome: decide.Passed}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -130,7 +131,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 // NewEntry checks an address another module wants to add, and returns the entry to
 // store. It stores nothing.
 func (s *AllowlistService) NewEntry(ip netip.Addr, label, ttl string, now time.Time) (*store.AllowEntry, bool) {
-	e, errs := ValidateAllowlistEntry(RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: modules.AllowNoBlock, TTL: ttl}, now)
+	e, errs := ValidateAllowlistEntry(RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: allowlist.AllowNoBlock, TTL: ttl}, now)
 	return e, len(errs) == 0
 }
 
@@ -148,6 +149,6 @@ func callEvery(ctx context.Context, interval time.Duration, f func()) {
 }
 
 var (
-	_ modules.SchildService  = (*AllowlistService)(nil)
-	_ modules.EditsAllowlist = (*AllowlistService)(nil)
+	_ modules.SchildService    = (*AllowlistService)(nil)
+	_ allowlist.EditsAllowlist = (*AllowlistService)(nil)
 )

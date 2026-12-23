@@ -13,8 +13,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
 // AllowCommand is `schild allow`.
@@ -34,7 +34,7 @@ func runAllowCommand(args []string) error {
 	data := fs.String("data", "", "data directory")
 	ttl := fs.String("ttl", "7d", "24h, 7d, 30d or never")
 	label := fs.String("label", "", "label shown in the dashboard")
-	level := fs.String("level", modules.AllowNoBlock, "no_block or bypass_waf")
+	level := fs.String("level", allowlist.AllowNoBlock, "no_block or bypass_waf")
 	mine := fs.Bool("mine", false, "allow the address of the current SSH session (SSH_CONNECTION or SSH_CLIENT)")
 	if len(args) == 0 {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")

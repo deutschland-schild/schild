@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -111,7 +111,7 @@ func (s *AllowlistService) dashboardAdd(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	e, errs := ValidateAllowlistEntry(RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: in.TTL}, time.Now().UTC())
-	if in.Level == modules.AllowBypassWAF && !in.ConfirmBypass {
+	if in.Level == allowlist.AllowBypassWAF && !in.ConfirmBypass {
 		if errs == nil {
 			errs = map[string]string{}
 		}
@@ -133,7 +133,7 @@ func (s *AllowlistService) dashboardAllowMine(w http.ResponseWriter, r *http.Req
 	if in.TTL == "" {
 		in.TTL = "7d"
 	}
-	e, errs := ValidateAllowlistEntry(RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: modules.AllowNoBlock, TTL: in.TTL}, time.Now().UTC())
+	e, errs := ValidateAllowlistEntry(RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allowlist.AllowNoBlock, TTL: in.TTL}, time.Now().UTC())
 	if len(errs) > 0 {
 		delete(errs, "ip")
 		dashboard.Invalid(w, "Bitte prüf die markierten Felder.", dashboardFieldErrors(errs)...)

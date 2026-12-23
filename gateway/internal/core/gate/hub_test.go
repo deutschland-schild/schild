@@ -18,8 +18,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -145,7 +145,7 @@ func TestHubEffectTable(t *testing.T) {
 		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{State: crowdsec.StateBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: rules.ByDashboard}, status: 200, outcome: decide.Passed},
 		{name: "state off", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateOff), status: 200, outcome: decide.Passed},
 		{name: "excepted", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), except: true, status: 200, outcome: decide.Logged},
-		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), allow: modules.AllowNoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
+		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), allow: allowlist.AllowNoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

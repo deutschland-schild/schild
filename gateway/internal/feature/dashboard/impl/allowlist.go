@@ -5,15 +5,16 @@ import (
 	"net/netip"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 )
 
 // allowlist is the allowlist of the config that runs, nil in a gateway without
 // it: a reload makes the modules anew, so every call asks.
-func (s *DashboardService) allowlist() modules.EditsAllowlist {
+func (s *DashboardService) allowlist() allowlist.EditsAllowlist {
 	if s.core.Services == nil {
 		return nil
 	}
-	l, _, _ := modules.Find[modules.EditsAllowlist](s.core) // two are refused with their config
+	l, _, _ := modules.Find[allowlist.EditsAllowlist](s.core) // two are refused with their config
 	return l
 }
 

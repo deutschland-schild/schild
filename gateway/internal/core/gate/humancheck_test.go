@@ -11,6 +11,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -181,9 +182,9 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	siteIP := netip.MustParseAddr("203.0.113.20")
 	siteIPFree := netip.MustParseAddr("203.0.113.21")
 	if errs := al.ReplaceEntries([]store.AllowEntry{
-		{ID: "op-1", IP: opIP.String(), Level: modules.AllowNoBlock},
-		{ID: "site-1", Website: "shop.example", IP: siteIP.String(), Level: modules.AllowNoBlock},
-		{ID: "site-2", Website: "shop.example", IP: siteIPFree.String(), Level: modules.AllowNoBlock},
+		{ID: "op-1", IP: opIP.String(), Level: allowlist_contract.AllowNoBlock},
+		{ID: "site-1", Website: "shop.example", IP: siteIP.String(), Level: allowlist_contract.AllowNoBlock},
+		{ID: "site-2", Website: "shop.example", IP: siteIPFree.String(), Level: allowlist_contract.AllowNoBlock},
 	}); len(errs) > 0 {
 		t.Fatalf("allowlist set errors: %v", errs)
 	}
