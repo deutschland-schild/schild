@@ -1,8 +1,6 @@
 package app
 
 import (
-	"context"
-	"encoding/json"
 	"net/netip"
 	"strings"
 	"sync"
@@ -14,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
-	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	monitoringimpl "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 )
@@ -116,36 +113,6 @@ var (
 func (a *App) IngressInForce() (cfgJSON, text []byte, additional string) {
 	n := a.ingress.now()
 	return n.json, n.text, n.additional
-}
-
-// State is the group of this gateway, as the tests look into it.
-func (a *App) State() *clusterimpl.ClusterState {
-	s, _ := a.Group().(*clusterimpl.ClusterState)
-	return s
-}
-
-// StateAlone knows what a group would share of this gateway. It has no node.
-func (a *App) StateAlone() *clusterimpl.ClusterState {
-	return clusterimpl.NewClusterState(a.core())
-}
-
-// AgeHumanCheckKeys sets when the keys of the browser check were rotated
-// (tests of the rotation). It goes the way of a value of the group.
-func (a *App) AgeHumanCheckKeys(ctx context.Context, at time.Time) error {
-	old, err := a.Store.Get(ctx, humancheck.StoreKey)
-	if err != nil {
-		return err
-	}
-	var st humancheck.PersistentHumanCheckState
-	if err := json.Unmarshal(old, &st); err != nil {
-		return err
-	}
-	st.KeysRotatedAt = at
-	next, err := json.Marshal(st)
-	if err != nil {
-		return err
-	}
-	return a.StateAlone().TakeSharedValue(ctx, humancheck.StoreKey, old, next)
 }
 
 // ReleaseMemory is the memory of releases of a node (noteReleased,
