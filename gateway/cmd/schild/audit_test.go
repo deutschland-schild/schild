@@ -7,7 +7,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,102 +17,11 @@ import (
 	contractaudit "github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
-
-// FEAT-16: `schild cluster remove` changes the roster, which is no part of
-// schild.db: its entry is written before the command reports.
-func TestAuditClusterRemove(t *testing.T) {
-	t.Setenv("SUDO_USER", "deploy")
-	var sec bytes.Buffer
-	if err := runCluster([]string{"secret"}, &sec, time.Now); err != nil {
-		t.Fatal(err)
-	}
-	secret := bytes.TrimSpace(sec.Bytes())
-	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	if err := os.WriteFile(secretFile, secret, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	addr1, addr2 := testport.Free(t), testport.Free(t)
-	cfg1, data1 := clusterConfig(t, "web-1", addr1, secretFile)
-	_, data2 := clusterConfig(t, "web-2", addr2, secretFile)
-	runNode(t, data1, "web-1", addr1, secret, nil)
-	two := runNode(t, data2, "web-2", addr2, secret, []string{addr1})
-	for deadline := time.Now().Add(10 * time.Second); len(two.Reachable()) != 1; time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("web-2 did not find web-1")
-		}
-	}
-	// The first command on a node without a store creates it, as `schild
-	// allow` does.
-	if _, err := clusterCmd(t, cfg1, "status"); err != nil {
-		t.Fatal(err)
-	}
-	st, err := store.Open(filepath.Join(data1, "schild.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	st.Close()
-	test_commands.NoAuditEntry(t, data1, "remove of an unknown node", func() {
-		if _, err := clusterCmd(t, cfg1, "remove", "web-9"); err == nil {
-			t.Fatal("an unknown node removed")
-		}
-	})
-	e := test_commands.NewAuditEntry(t, data1, "cluster.remove", "cli:cluster remove", func() {
-		if out, err := clusterCmd(t, cfg1, "remove", "web-2"); err != nil {
-			t.Fatalf("%v: %s", err, out)
-		}
-	})
-	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != two.ID() || e.Field("/name") != `removed "web-2" -> null` {
-		t.Fatalf("cluster remove: %s (node %s)", e.Raw, two.ID())
-	}
-	test_commands.NoAuditEntry(t, data1, "second remove", func() {
-		if _, err := clusterCmd(t, cfg1, "remove", "web-2"); err == nil {
-			t.Fatal("a removed node removed again")
-		}
-	})
-}
-
-// FEAT-16: `schild cluster drain` goes through the control path; the node
-// writes the entry before it leaves traffic. A gateway that is no node of a
-// group refuses and writes none.
-func TestAuditClusterDrain(t *testing.T) {
-	alone := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	aloneData, _ := test_commands.ServeControl(t, alone)
-	ctx := context.Background()
-	test_commands.NoAuditEntry(t, aloneData, "drain of a gateway without a group", func() {
-		resp, err := host_commands.Call(ctx, aloneData, host_commands.Request{Op: host_commands.OpDrain, HostUser: "deploy"})
-		if err != nil || resp.OK {
-			t.Fatalf("drain without a group: %+v, %v", resp, err)
-		}
-	})
-
-	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	if err := os.WriteFile(secretFile, []byte(strings.Repeat("ab", 32)+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t), Extra: fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", apptest.FreeAddr(t), secretFile)})
-	if nodeOf(h) == nil {
-		t.Fatal("the harness is no node of a group")
-	}
-	data, _ := test_commands.ServeControl(t, h)
-	e := test_commands.NewAuditEntry(t, data, "cluster.drain", "cli:cluster drain", func() {
-		resp, err := host_commands.Call(ctx, data, host_commands.Request{Op: host_commands.OpDrain, HostUser: "deploy"})
-		if err != nil || !resp.OK {
-			t.Fatalf("drain: %+v, %v", resp, err)
-		}
-	})
-	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != nodeOf(h).ID() || len(e.Change.Fields) != 0 {
-		t.Fatalf("cluster drain: %s", e.Raw)
-	}
-}
 
 // FEAT-16, FEAT-01: a reload that puts another Caddyfile in force has its
 // entry with the file as its source, a reload of the same text and a refused
@@ -504,13 +412,4 @@ func TestAuditCheck(t *testing.T) {
 	if !strings.Contains(out, "entries "+es[1].ID+" to "+es[2].ID+" are missing (2)") {
 		t.Fatalf("the hole is not named:\n%s", out)
 	}
-}
-
-// nodeOf is the node of a gateway in its group, nil without one.
-func nodeOf(h *apptest.Harness) *mesh.Node {
-	g := h.Gateway.Group()
-	if g == nil {
-		return nil
-	}
-	return g.Records().(*mesh.Node)
 }

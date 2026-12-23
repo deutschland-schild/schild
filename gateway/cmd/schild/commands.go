@@ -79,10 +79,6 @@ var hostCommands = []command_line.Command{
       CAP_NET_ADMIN on the host's network: keep schild's address blocks
       in the nftables table "inet schild" (ports 80 and 443, kernel
       timeouts), from the agent API (schild firewall -h)`, Run: cmdFirewall},
-	{Name: "cluster", Short: "Manages a group of gateways", Long: `  schild cluster secret | status | remove NODE | drain
-      a group of gateways that share their address blocks from node to
-      node, no store beside them; set up by cluster.secret_file and
-      cluster.peers in schild.yaml (schild cluster -h)`, Run: cmdCluster},
 	{Name: "audit", Short: "Shows the audit log", Long: `  schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]
       host only: the audit log, newest first: who changed what, when,
       through which way, and what it was before; reads only, also next

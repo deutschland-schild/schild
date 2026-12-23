@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"context"
@@ -20,6 +20,17 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
+// ClusterCommand is `schild cluster`.
+var ClusterCommand = command_line.Command{
+	Name:  "cluster",
+	Short: "Manages a group of gateways",
+	Long: `  schild cluster secret | status | remove NODE | drain
+      a group of gateways that share their address blocks from node to
+      node, no store beside them; set up by cluster.secret_file and
+      cluster.peers in schild.yaml (schild cluster -h)`,
+	Run: runClusterCommand,
+}
+
 const clusterUsage = `schild cluster secret                  print a new group secret for cluster.secret_file
 schild cluster status                  members, last contact, records held
 schild cluster remove NODE             end the membership of a node (name or id); no member talks to it afterwards
@@ -36,10 +47,10 @@ A group is set up by configuration: the same cluster.secret_file and cluster.pee
 node, deployed like the rest of schild.yaml (Ansible, for example). A node lets itself into
 the group when schild starts.`
 
-// cmdCluster sets up and shows the group of this gateway on the host
+// runClusterCommand sets up and shows the group of this gateway on the host
 // (ADR-0010). Like tokens, membership is never changed through the
 // dashboard or an API.
-func cmdCluster(args []string) error {
+func runClusterCommand(args []string) error {
 	return runCluster(args, os.Stdout, time.Now)
 }
 
