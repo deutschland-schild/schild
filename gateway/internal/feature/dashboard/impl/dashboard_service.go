@@ -114,7 +114,7 @@ func (s *DashboardService) findModules() {
 			return // tests of a part
 		}
 		// Two of a kind are refused with their config.
-		if m, ok, _ := modules.Find[modules.Monitoring](s.core); ok {
+		if m, ok, _ := modules.Find[monitoring.Monitoring](s.core); ok {
 			// A nil *T in an interface is not nil, so each is looked at.
 			if n := m.Numbers(); n != nil {
 				s.monitor = n

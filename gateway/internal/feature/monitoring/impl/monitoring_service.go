@@ -5,6 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // MonitoringService is the monitoring of one config: it tells the counting, which
@@ -43,14 +44,14 @@ func (m *MonitoringService) Stop() {
 
 // Numbers and Requests look at the pointer: a nil pointer is no nil interface.
 
-func (m *MonitoringService) Numbers() modules.Numbers {
+func (m *MonitoringService) Numbers() monitoring.Numbers {
 	if m.state.monitor == nil {
 		return nil
 	}
 	return m.state.monitor
 }
 
-func (m *MonitoringService) Requests() modules.Requests {
+func (m *MonitoringService) Requests() monitoring.Requests {
 	if m.state.ring == nil {
 		return nil
 	}
@@ -59,6 +60,6 @@ func (m *MonitoringService) Requests() modules.Requests {
 
 var (
 	_ modules.SchildService = (*MonitoringService)(nil)
-	_ modules.Monitoring    = (*MonitoringService)(nil)
+	_ monitoring.Monitoring = (*MonitoringService)(nil)
 	_ modules.TakesSettings = (*MonitoringService)(nil)
 )

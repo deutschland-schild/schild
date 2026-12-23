@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -44,8 +45,8 @@ type ClusterState struct {
 	draining atomic.Bool
 	// numbers and requests are of the monitoring, nil while they are off. They are
 	// the same through every reload.
-	numbers  modules.Numbers
-	requests modules.Requests
+	numbers  monitoring.Numbers
+	requests monitoring.Requests
 	// files are the certificates, nil without a Caddyfile.
 	files *groupFiles
 
@@ -167,7 +168,7 @@ func (s *ClusterState) serve(gateway group.Gateway) {
 // the mesh runs, so no record or message that arrives at once misses its handler.
 func (s *ClusterState) Start() {
 	ctx, node := s.background, s.node
-	if m, _, _ := modules.Find[modules.Monitoring](s.core); m != nil {
+	if m, _, _ := modules.Find[monitoring.Monitoring](s.core); m != nil {
 		s.numbers, s.requests = m.Numbers(), m.Requests()
 	}
 	node.SetBlockCount(s.groupBlockCount)

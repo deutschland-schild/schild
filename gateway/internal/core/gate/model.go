@@ -85,7 +85,7 @@ type Modules struct {
 	Behaviour behaviour.Behaviour
 	// Monitoring counts every finished request (FEAT-11). nil: its module is not
 	// in the build, or monitoring.enabled is false.
-	Monitoring modules.CountsRequests
+	Monitoring monitoring.CountsRequests
 }
 
 // UseModules puts the modules of a config in place of those of the config

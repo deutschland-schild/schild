@@ -46,7 +46,7 @@ type moduleSet struct {
 	bots    bots.Bots    // the bot catalogue, nil without its module
 	rules   waf.Rules    // schild.waf, nil without it
 	// monitoring is schild.monitoring, nil without it.
-	monitoring modules.Monitoring
+	monitoring monitoring.Monitoring
 	// takeEvents are those of running that want events (module_listeners.go).
 	takeEvents []modules.EventLogObserver
 	// next are the settings of the config while it does not run yet.
@@ -121,7 +121,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if set.rules != nil { // a nil pointer is no nil interface
 		set.gate.WAF = set.rules
 	}
-	if set.monitoring, _, err = modules.Find[modules.Monitoring](core); err != nil {
+	if set.monitoring, _, err = modules.Find[monitoring.Monitoring](core); err != nil {
 		return nil, err
 	}
 	if set.monitoring != nil {
@@ -295,7 +295,7 @@ func (s *moduleSet) endCalls(ctx context.Context) {
 // has ended before the last: it closes the files the numbers go to.
 func (s *moduleSet) stopOthers() {
 	for _, m := range s.running {
-		if _, counts := m.(modules.Monitoring); !counts && !listens(m) {
+		if _, counts := m.(monitoring.Monitoring); !counts && !listens(m) {
 			m.Stop()
 		}
 	}
@@ -311,7 +311,7 @@ func (s *moduleSet) stopListeners() {
 
 func (s *moduleSet) stopMonitoring() {
 	for _, m := range s.running {
-		if _, counts := m.(modules.Monitoring); counts {
+		if _, counts := m.(monitoring.Monitoring); counts {
 			m.Stop()
 		}
 	}

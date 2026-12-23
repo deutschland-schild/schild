@@ -21,11 +21,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // Options of a run.
@@ -116,9 +116,9 @@ type Gateway struct {
 	// are appended to behaviour.rate_limits and validated with the file.
 	dashLimits []config.RateLimit
 	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
-	Monitor modules.Numbers
+	Monitor monitoring.Numbers
 	// Requests is the request ring (FEAT-11); nil when off.
-	Requests modules.Requests
+	Requests monitoring.Requests
 	// modules are those of the config that runs (modules.go).
 	modules atomic.Pointer[moduleSet]
 	// handover is held for reading while modules get events, and for writing while
