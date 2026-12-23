@@ -176,6 +176,8 @@ The life of a service:
 3. `Start` connects and starts the background work.
 4. `Stop` ends it within a fixed time, and sends or stores what is left.
 
+**Every module of the build runs.** `apps.schild.modules` holds settings and nothing else: a module that is not in it runs with its defaults, as if `{}` stood there. So nobody switches a protection off by leaving a line out. A module that can be off has a setting of its own for it, such as `enabled` of `agentapi`. Who builds Caddy without a module gets a gateway without that feature. The core does not check for this case: it does not look into `schild.db` for what a missing module would have done.
+
 **Settings:** `config/` holds them as a struct with JSON tags, and the factory embeds it. It is a package of its own because `caddymodule`, `impl` and `sink` all use it; it imports none of them. `schild.yaml` holds no settings of a module. What the dashboard changes while the gateway runs is a type of its own, `...RuntimeConfig`, and lies in `schild.db`. A feature without settings, such as `crawlers`, has no `config/`.
 
 What a reload must not lose goes into a `StatePool` (section 9).

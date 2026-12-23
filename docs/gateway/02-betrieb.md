@@ -106,7 +106,7 @@ So stellst du ein Modul ein:
    sudo schild adapt --pretty | sudo tee /etc/schild/caddy.json > /dev/null
    ```
 
-2. Unter `apps.schild.modules` stehen alle Module, jedes mit `{}`. Trag deine Werte beim passenden Modul ein. Was du nicht angibst, bleibt beim Standard. Lass die übrigen Module stehen: Ein Modul, das in der Liste fehlt, läuft nicht.
+2. Unter `apps.schild.modules` stehen alle Module, jedes mit `{}`. Trag deine Werte beim passenden Modul ein. Was du nicht angibst, bleibt beim Standard. Module, an denen du nichts änderst, kannst du weglassen: Sie laufen trotzdem, mit den Werten ab Werk.
 
    ```json
    "dashboard": { "allowed_hosts": ["schild.example.org"] },
@@ -130,7 +130,7 @@ So stellst du ein Modul ein:
 
    Dann `sudo systemctl restart schild`.
 
-Spätere Änderungen übernimmst du mit `sudo systemctl reload schild`. Bei `cluster`, `monitoring` und `waf` lehnt Schild den Reload ab und nennt den Schlüssel, dann startest du neu. Auch welche Module laufen, ändert nur ein Neustart.
+Spätere Änderungen übernimmst du mit `sudo systemctl reload schild`. Bei `cluster`, `monitoring` und `waf` lehnt Schild den Reload ab und nennt den Schlüssel, dann startest du neu.
 
 Darauf solltest du achten:
 
@@ -438,7 +438,7 @@ Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anl
 
 **Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Der Start bleibt gleich. Das ändert sich:
 
-- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern. Darin fehlen zum Beispiel die WAF-Regeln, die Verhaltensregeln mit Rate-Limits und Sperren, die Zugangssperre, die Auslastungsanzeige mit der Liste der Anfragen und die Integrations-API. Ohne die Module für Regeln und Verhalten startet ein solches Caddy nur, wenn seine Konfiguration die Module auflistet, die laufen sollen.
+- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern. Darin fehlen zum Beispiel die WAF-Regeln, die Verhaltensregeln mit Rate-Limits und Sperren, die Zugangssperre, die Auslastungsanzeige mit der Liste der Anfragen und die Integrations-API. Ein solches Caddy startet und reicht Anfragen ungeprüft weiter.
 - Ein Caddy läuft mit genau einer `schild.yaml`. Nennen zwei Websites verschiedene Dateien, lehnt Caddy die Konfiguration ab.
 - Eine geänderte `schild.yaml` übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Schlüssel, die nur ein Start liest, lehnt der Reload ab und nennt sie.
 - Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.

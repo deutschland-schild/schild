@@ -36,7 +36,7 @@ Provides real-time and historical traffic/server visibility without external APM
 ## 3. Interfaces & Configuration
 
 - **Config (`schild.yaml`):** `retention.*`, `listen.metrics`.
-- **Config (Caddy's JSON, `apps.schild.modules.monitoring`, not `schild.yaml`; named `monitoring.*` here and in messages):** `enabled`, `host`, `mounts`, `interfaces`, `keep.*`, `websites.*`, `requests.*`. A change needs a restart: a reload with other settings is refused and names the keys. A build or config without the module counts nothing.
+- **Config (Caddy's JSON, `apps.schild.modules.monitoring`, not `schild.yaml`; named `monitoring.*` here and in messages):** `enabled`, `host`, `mounts`, `interfaces`, `keep.*`, `websites.*`, `requests.*`. A change needs a restart: a reload with other settings is refused and names the keys. A build without the module counts nothing.
 - **Config (Caddy's JSON, `apps.schild.modules.geo`):** `db_path`, `provider`, `token_file`, `database`, `refresh_hours`.
 - **Config (Caddy's JSON, `apps.schild.modules.export`):** `streams.*`, `ip_mode`, `queue_size`, `batch_size`, `flush_interval_ms`, `otlp.*`, `nats.*`.
 - **APIs:** Dashboard `/api/v0/monitoring/*`, `/api/v0/requests*`; Agent `/agent/v0/monitoring/*`, `/agent/v0/requests*`; Integration `/integration/v0/report`, `/breakdown`, `/realtime`.

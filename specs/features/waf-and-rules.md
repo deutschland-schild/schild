@@ -41,7 +41,7 @@ Inspects HTTP request phases 1 and 2 in-process via Coraza (`v3.8.1`) with atomi
 - **AC-2:** Operator local rules cannot disable the rule engine or body inspection, and invalid local rule files leave the running ruleset intact.
 - **AC-3:** Concurrent rule exception creation for the same `(website, path, target)` across two cluster nodes converges to one 64-hex ID containing the union of grants.
 - **AC-4:** CrowdSec Hub updates failing schema, SecLang allowlist, or cost checks leave the active ruleset unchanged.
-- **AC-5:** A gateway without the module `schild.waf` starts only when its Caddy config lists its modules (`apps.schild.modules`) and so leaves this one out, and only while no repository is switched on at runtime. It says so in the log.
+- **AC-5:** The module `schild.waf` runs in every build that has it, also when the Caddy config does not name it (`apps.schild.modules`). To run without rules, set every repository to `off`. A build without the module starts and inspects nothing.
 
 ## 5. Known Gaps & Non-Goals
 

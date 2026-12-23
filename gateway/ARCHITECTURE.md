@@ -110,17 +110,16 @@ the `schild` binary imports it.
   these parts yet (RFC-0153).
 - *Settings.* They lie in Caddy's JSON at `apps.schild.modules.<name>`, not in
   `schild.yaml`. Caddy fills them into the factory, `Provision` sets the defaults and
-  `Validate` refuses wrong values. `--adapter schild` lists every module of the
-  build and keeps what an edited JSON says.
+  `Validate` refuses wrong values. Every module of the build runs: one that is not
+  in the JSON runs with its defaults (`caddymodule.WithAllModules`).
 - *Finding each other.* A module says what it brings by implementing these
   interfaces. A service that needs another one has a method `Connect`, which the core
   calls once after every module was built. There `modules.All` finds every module that
   does, `modules.Find` the one.
-- *Without its module* a feature does not run. A build without `schild.waf` or
-  `schild.behaviour` refuses the start, unless the config lists the modules to run
-  (`caddyplugin/modules.go`). What is stored and switched on refuses the start as well
-  when its module is missing: rules, rate limits, blocks for a website, the switch of the
-  agent API, an access lock, a website of `/api/v0/routes`.
+- *Without its module* a feature does not run. Only a build can lack one, a config
+  cannot leave it out. The core does not look for what is stored and would need the
+  missing module, such as an access lock. Settings of a module that the build lacks are
+  refused by Caddy, which names the module.
 
 ## 4. Hot-path discipline
 
