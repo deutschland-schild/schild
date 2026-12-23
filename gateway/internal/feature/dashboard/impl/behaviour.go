@@ -157,7 +157,7 @@ func (m *scenarioModes) asMap() map[string]string {
 
 // scenarioThresholdsPatch sets the thresholds of one scenario (FEAT-05). It
 // replaces what the dashboard set before; a field left out falls back to
-// schild.yaml or the built-in default, an empty object to all of them.
+// the configuration or the built-in default, an empty object to all of them.
 type scenarioThresholdsPatch struct {
 	Count          *int     `json:"count,omitempty"`
 	WindowS        *int     `json:"window_s,omitempty"`

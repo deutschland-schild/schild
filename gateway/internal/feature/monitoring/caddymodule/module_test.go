@@ -142,9 +142,9 @@ func TestReloadWithOtherSettings(t *testing.T) {
 		t.Fatalf("the same settings: %v", err)
 	}
 	for settings, key := range map[string]string{
-		`{"keep": {"minute_hours": 12}}`:                                 "monitoring.keep.minute_hours",
-		`{"enabled": false, "keep": {"minute_hours": 24}}`:               "monitoring.enabled",
-		`{"keep": {"minute_hours": 24}, "websites": {"max_tracked": 9}}`: "monitoring.websites.max_tracked",
+		`{"keep": {"minute_hours": 12}}`:                                 "apps.schild.modules.monitoring.keep.minute_hours",
+		`{"enabled": false, "keep": {"minute_hours": 24}}`:               "apps.schild.modules.monitoring.enabled",
+		`{"keep": {"minute_hours": 24}, "websites": {"max_tracked": 9}}`: "apps.schild.modules.monitoring.websites.max_tracked",
 	} {
 		h.ModuleSettings["monitoring"] = settings
 		if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "restart schild") {

@@ -26,7 +26,7 @@ type RepositoryRule struct {
 
 // Repository is one source of WAF rules. A
 // later one (the Schild network, signed CRS packages) comes only through
-// schild.yaml and its own decision.
+// the configuration and its own decision.
 type Repository interface {
 	ID() rules.Repository
 	// Rules lists every rule the repository has, running or waiting.

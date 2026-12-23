@@ -99,7 +99,7 @@ type detectorModes struct {
 
 // detectorThresholdsPatch sets the thresholds of one detector (FEAT-06). It
 // replaces what the dashboard set before; a field left out falls back to
-// schild.yaml or the built-in default, an empty object to all of them.
+// the configuration or the built-in default, an empty object to all of them.
 type detectorThresholdsPatch struct {
 	Count   *int     `json:"count,omitempty"`
 	WindowS *int     `json:"window_s,omitempty"`

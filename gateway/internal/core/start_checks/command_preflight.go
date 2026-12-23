@@ -62,7 +62,7 @@ func runPreflight(args []string) error {
 }
 
 // printStoredSettings is the preflight line about settings the dashboard
-// stored that no longer fit schild.yaml (FEAT-12). It only reads, and only a
+// stored that no longer fit the configuration (FEAT-12). It only reads, and only a
 // store that exists and has this build's schema.
 func printStoredSettings(dataDir, configPath string) {
 	db := filepath.Join(dataDir, "schild.db")

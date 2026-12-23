@@ -36,7 +36,7 @@ func ruleProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, ruleset.ErrNotSupported):
 		problem(w, http.StatusConflict, "not_supported", "Das geht bei dieser Regelquelle nicht.", nil)
 	case errors.Is(err, ruleset.ErrConfigLimit):
-		problem(w, http.StatusConflict, "config_limit", "Diese Regel ist in schild.yaml ausgeschaltet und lässt sich nur dort wieder einschalten.", nil)
+		problem(w, http.StatusConflict, "config_limit", "Diese Regel ist in der Konfiguration ausgeschaltet (disabled_rules beim Modul waf) und lässt sich nur dort wieder einschalten.", nil)
 	case errors.Is(err, ruleset.ErrNoSnapshot):
 		problem(w, http.StatusConflict, "no_snapshot", "Dieses Image bringt keine Regeln mit, zu denen du zurück kannst.", nil)
 	case errors.As(err, &se):

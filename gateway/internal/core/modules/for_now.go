@@ -155,7 +155,7 @@ type ForDashboard struct {
 	// FEAT-01).
 	ProxyMissing func(time.Time) bool
 	// SettingsDropped: settings stored by the dashboard did not fit
-	// schild.yaml at start and are not applied (dashboard_settings_dropped,
+	// the configuration at start and are not applied (dashboard_settings_dropped,
 	// FEAT-12).
 	SettingsDropped func() bool
 

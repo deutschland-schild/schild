@@ -400,7 +400,7 @@ func ReadSecret(path string) ([]byte, error) {
 // Configure sets this node up from the configuration alone: with the group
 // secret it lets itself into the secret's group, under its name and
 // address. It changes nothing when the node is set up already, and writes
-// the member record again when name or address changed in schild.yaml. A
+// the member record again when name or address changed in the configuration. A
 // deployment runs it on every node through the start of schild; nothing
 // goes from node to node by hand.
 //

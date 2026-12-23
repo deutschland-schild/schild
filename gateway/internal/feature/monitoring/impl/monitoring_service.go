@@ -29,7 +29,7 @@ type MonitoringService struct {
 // NewMonitoringService refuses settings other than those of s: a reload cannot apply them.
 func NewMonitoringService(c modules.SchildCore, cfg config.MonitoringConfig, s *MonitoringState) (*MonitoringService, error) {
 	if keys := s.settings.ChangedKeys(&cfg); len(keys) > 0 {
-		return nil, fmt.Errorf("a reload cannot change %s yet: restart schild to apply it, or take the change back", strings.Join(keys, ", "))
+		return nil, fmt.Errorf("a reload cannot change apps.schild.modules.%s yet: restart schild to apply it, or take the change back", strings.Join(keys, ", apps.schild.modules."))
 	}
 	return &MonitoringService{core: c, state: s}, nil
 }
