@@ -28,15 +28,15 @@ const (
 	agentSwitch = "agent_api_v1"
 )
 
-// Without the module a gateway has no agent API. It does not start while the dashboard has
-// it switched on, and the error names what helps.
+// A build without the module has no agent API, whatever the switch of the dashboard says that
+// is stored.
 func TestAgentAPIOnWithoutTheModule(t *testing.T) {
 	core.Parallel(t)
 	for _, c := range []struct {
-		stored, refused string
+		stored string
 	}{
-		{stored: `{"enabled":true}`, refused: "the dashboard switched the agent API on, and the module " + noAgentAPI + " is not loaded"},
-		{stored: `not JSON`, refused: "the switch of the agent API"},
+		{stored: `{"enabled":true}`},
+		{stored: `not JSON`},
 		{stored: `{"enabled":false}`},
 		{stored: `{"user":"admin"}`}, // a part of the switch of a group says nothing
 		{},                           // nobody used the switch
@@ -57,13 +57,7 @@ func TestAgentAPIOnWithoutTheModule(t *testing.T) {
 		if err := st.Close(); err != nil {
 			t.Fatal(err)
 		}
-		h := apptest.New(t, apptest.Options{Dir: dir, Without: noAgentAPI, NewFails: c.refused != ""})
-		if c.refused != "" {
-			if !strings.Contains(h.NewErr.Error(), c.refused) {
-				t.Errorf("%s: %v, want %q", c.stored, h.NewErr, c.refused)
-			}
-			continue
-		}
+		h := apptest.New(t, apptest.Options{Dir: dir, Without: noAgentAPI})
 		// The gateway and its dashboard work, the switch says off and stays there.
 		if resp := h.Visit("GET", "/", "203.0.113.9", "", ""); resp.StatusCode != http.StatusOK {
 			t.Errorf("%s: a visitor gets %d", c.stored, resp.StatusCode)

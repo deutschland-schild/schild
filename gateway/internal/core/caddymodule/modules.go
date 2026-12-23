@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"strings"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -20,6 +22,18 @@ func Modules() map[string]modules.SchildServiceFactory {
 		}
 	}
 	return found
+}
+
+// WithAllModules adds the modules of the build that settings does not name, each with its
+// defaults: every module of the build runs, and a config only has settings for them. The
+// keys are names without "schild.". What the build lacks stays, and loading it fails.
+func WithAllModules(settings map[string]json.RawMessage) map[string]json.RawMessage {
+	all := map[string]json.RawMessage{}
+	for id := range Modules() {
+		all[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
+	}
+	maps.Copy(all, settings)
+	return all
 }
 
 // LoadModule makes the module id from its JSON, as Caddy does for a config: with its defaults,

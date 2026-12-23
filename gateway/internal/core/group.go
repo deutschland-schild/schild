@@ -155,7 +155,7 @@ func MembershipFromSettings(settings json.RawMessage) (*group.Membership, error)
 func (gw *Gateway) checkSameGroup(loaded map[string]modules.SchildServiceFactory) error {
 	next := joinerOf(loaded)
 	if next == nil {
-		return nil // checkSameModules: neither config has the module
+		return nil // a build without the module
 	}
 	if keys := next.StartOnlyChanges(joinerOf(gw.opts.Modules.Factories)); len(keys) > 0 {
 		return &StartOnlyError{Keys: keys}

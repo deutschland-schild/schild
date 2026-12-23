@@ -2,8 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
-	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -12,21 +10,6 @@ import (
 )
 
 // What the gateway and the module schild.waf do for each other.
-
-const wafModule = "schild.waf"
-
-// CheckRulesModule refuses to run without the module by mistake: nothing would inspect the
-// requests, and its rules are on by default. Only a config that lists the modules to run
-// can leave it out.
-func CheckRulesModule(loaded LoadedModules) error {
-	if loaded.Listed || loaded.Factories[wafModule] != nil {
-		return nil
-	}
-	return errors.New("this build of Caddy has no module " + wafModule + ", so no request would be inspected: " + LoadModule + ", or list the modules to run in the Caddy config (apps.schild.modules) to run without it")
-}
-
-// LoadModule is what to do when a setting needs a module that is not loaded.
-const LoadModule = "build Caddy with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, name the module if the Caddy config lists its modules"
 
 // forWAF is what the gateway does for the module. TEMPORARY, see modules.ForWAF.
 func (gw *Gateway) forWAF() modules.ForWAF {
@@ -41,26 +24,6 @@ func (gw *Gateway) forWAF() modules.ForWAF {
 			defer gw.exceptionsMu.Unlock()
 			return renderRuleExceptions(gw.exceptions)
 		}}
-}
-
-// checkRulesModule also looks at what is stored: people switched it on, so leaving the
-// module out of the list does not switch it off.
-func (gw *Gateway) checkRulesModule(ctx context.Context, loaded LoadedModules) error {
-	if err := CheckRulesModule(loaded); err != nil || loaded.Factories[wafModule] != nil {
-		return err
-	}
-	stored, _, err := waf.StoredRuntimeConfig(ctx, gw.Store)
-	if err != nil {
-		return err
-	}
-	if on := waf.SwitchedOn(stored); len(on) > 0 {
-		var names []string
-		for _, repository := range on {
-			names = append(names, repository.String())
-		}
-		return errors.New("rules are on in the settings made in the dashboard (" + strings.Join(names, ", ") + "), and the module " + wafModule + " is not loaded, so no request would be inspected: " + LoadModule)
-	}
-	return nil
 }
 
 // rulesWithoutModule are the values of schild.db that the module shares with the group, for

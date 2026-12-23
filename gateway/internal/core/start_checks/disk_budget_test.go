@@ -74,7 +74,7 @@ func TestMonitoringBounds(t *testing.T) {
 		`{"monitoring": {"requests": {"max_size_mb": 64}}}`: {true, 64},
 		`{"monitoring": {"requests": {"enabled": false}}}`:  {true, 0},
 		`{"monitoring": {"enabled": false}}`:                {false, 0},
-		`{"waf": {}}`:                                       {false, 0}, // the config leaves the module out
+		`{"waf": {}}`:                                       {true, 512}, // not named, so it runs with its defaults
 	} {
 		b, err := bounds("caddy.json", `{"apps": {"schild": {"modules": `+modules+`}}}`)
 		if err != nil || (b.MetricsBoundBytes(1) > 0) != want.metrics || b.RequestsMaxSizeMB != want.requestsMB {

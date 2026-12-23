@@ -42,8 +42,8 @@ type App struct {
 	// Caddyfile is the Caddyfile that gave the sites of the config.
 	// `--adapter schild` sets it when the schild.yaml names one.
 	Caddyfile *core.Caddyfile `json:"caddyfile,omitempty"`
-	// ModulesRaw are the modules of Schild to run. Without it all of the
-	// build run.
+	// ModulesRaw are the settings of the modules of Schild. Every module of the build
+	// runs, one that is not named here with its defaults.
 	ModulesRaw caddy.ModuleMap `json:"modules,omitempty" caddy:"namespace=schild"`
 
 	modules core.LoadedModules

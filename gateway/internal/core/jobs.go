@@ -135,8 +135,8 @@ func (l *localJobs) Put(id string, at, expires time.Time) error {
 }
 
 // startJobs starts the tasks of the modules that run once per period, for a
-// single gateway and for a group alike. A reload cannot change which modules
-// run (checkSameModules), so the names stay; the module behind one does not.
+// single gateway and for a group alike. Every module of the build runs
+// in every config, so the names stay over a reload; the module behind one does not.
 func (gw *Gateway) startJobs(ctx context.Context) {
 	for name := range gw.modules.Load().groupJobs {
 		gw.oncePerPeriod(ctx, name,

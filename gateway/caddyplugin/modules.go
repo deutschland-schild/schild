@@ -1,14 +1,11 @@
 package caddyplugin
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
-	"strings"
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -18,15 +15,9 @@ import (
 // they have in Caddy.
 func Modules() map[string]modules.SchildServiceFactory { return caddymodule.Modules() }
 
-// loadModules has Caddy load the modules as guests of the app.
+// loadModules has Caddy load every module of the build as a guest of the app.
 func (a *App) loadModules(ctx caddy.Context) error {
-	listed := a.ModulesRaw != nil
-	if !listed {
-		a.ModulesRaw = caddy.ModuleMap{}
-		for id := range Modules() {
-			a.ModulesRaw[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
-		}
-	}
+	a.ModulesRaw = caddymodule.WithAllModules(a.ModulesRaw)
 	settings := maps.Clone(a.ModulesRaw) // LoadModule empties the field
 	loaded, err := ctx.LoadModule(a, "ModulesRaw")
 	if err != nil {
@@ -35,7 +26,6 @@ func (a *App) loadModules(ctx caddy.Context) error {
 	a.modules = core.LoadedModules{
 		Factories:   map[string]modules.SchildServiceFactory{},
 		Settings:    settings,
-		Listed:      listed,
 		AtConfigEnd: func(f func() error) { a.atConfigEnd = append(a.atConfigEnd, f) },
 	}
 	for name, guest := range loaded.(map[string]any) {
@@ -47,18 +37,3 @@ func (a *App) loadModules(ctx caddy.Context) error {
 	}
 	return nil
 }
-
-// checkModules refuses a schild.yaml that switches on a module that is not
-// loaded, and a module with a listener on the address of another.
-func checkModules(cfg *config.Site, all core.LoadedModules) error {
-	loaded := all.Factories
-	if err := core.CheckRulesModule(all); err != nil {
-		return err
-	}
-	if err := core.CheckBehaviourModule(all); err != nil {
-		return err
-	}
-	return core.CheckModuleListeners(cfg, loaded)
-}
-
-const loadIt = core.LoadModule

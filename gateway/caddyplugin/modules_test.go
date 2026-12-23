@@ -14,39 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 )
 
-// The tests of this package run without the modules of these settings: package
-// standard adds them. A schild.yaml that switches one on is refused before
-// anything starts, and the error names the module. That the core has no module
-// at all is a test of package coreonly.
-func TestSettingOfAModuleThatIsNotBuiltIn(t *testing.T) {
-	for _, c := range []struct{ yaml, setting, module string }{} {
-		t.Run(c.setting, func(t *testing.T) {
-			if Modules()[c.module] != nil {
-				t.Fatal("the module is in the build of this test")
-			}
-			s := writeSite(t, c.yaml)
-			_, err := provisionSite(t, s.cfgPath)
-			if err == nil || !strings.Contains(err.Error(), c.setting) || !strings.Contains(err.Error(), c.module) {
-				t.Fatalf("provision: %v, want an error that names the setting and the module", err)
-			}
-		})
-	}
-}
-
-// The monitoring is on by default, and a Caddy config can leave its module out. Then
-// nothing is counted.
-func TestMonitoringWithoutTheModule(t *testing.T) {
-	s := writeSite(t, "")
-	cfg := siteConfig(t, s.cfgPath, map[string]any{"schild": map[string]any{"config_file": s.cfgPath, "modules": map[string]any{"waf": map[string]any{}, "behaviour": map[string]any{}, "agentapi": map[string]any{}}}})
-	t.Cleanup(func() { _ = caddy.Stop() })
-	if err := caddy.Load(cfg, true); err != nil {
-		t.Fatal(err)
-	}
-	if g := running(s.dataDir()); g == nil || g.Monitor != nil || g.Requests != nil {
-		t.Errorf("gateway %v counts without the module", g)
-	}
-}
-
 // Without the setting the gateway runs without the module.
 func TestCoreRunsWithoutModules(t *testing.T) {
 	s := writeSite(t, "")
@@ -65,75 +32,63 @@ func TestCoreRunsWithoutModules(t *testing.T) {
 	}
 }
 
-// TestModulesOfTheConfig: a Caddy config can list the modules to run. Without
-// a list all of the build run. An unknown name is refused, and so is a reload
-// that changes the list; the running config stays.
-func TestModulesOfTheConfig(t *testing.T) {
+// TestEveryModuleOfTheBuildRuns: a Caddy config has settings for modules and cannot leave one
+// out. An unknown name is refused.
+func TestEveryModuleOfTheBuildRuns(t *testing.T) {
 	s := writeSite(t, "")
-	load := func(list string) error {
-		var cfg map[string]any
-		if err := json.Unmarshal(siteConfig(t, s.cfgPath, nil), &cfg); err != nil {
-			t.Fatal(err)
-		}
-		app := cfg["apps"].(map[string]any)["schild"].(map[string]any)
-		delete(app, "modules")
-		if list != "" {
-			app["modules"] = json.RawMessage(list)
-		}
-		b, err := json.Marshal(cfg)
+	with := func(settings map[string]any) []byte {
+		return siteConfig(t, s.cfgPath, map[string]any{"schild": map[string]any{"config_file": s.cfgPath, "modules": settings}})
+	}
+	t.Cleanup(func() { _ = caddy.Stop() })
+	if err := caddy.Load(with(map[string]any{"no_such_thing": map[string]any{}}), true); err == nil || !strings.Contains(err.Error(), "schild.no_such_thing") {
+		t.Fatalf("an unknown module: %v", err)
+	}
+	want := slices.Sorted(maps.Keys(Modules()))
+	for name, app := range map[string]map[string]any{
+		"no modules":     {"config_file": s.cfgPath},
+		"an empty list":  {"config_file": s.cfgPath, "modules": map[string]any{}},
+		"one with a key": {"config_file": s.cfgPath, "modules": map[string]any{"monitoring": map[string]any{"enabled": false}}},
+	} {
+		// Loaded only: a start would open the default address of the dashboard.
+		raw, err := json.Marshal(map[string]any{"apps": map[string]any{"schild": app}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return caddy.Load(b, true)
+		var cfg caddy.Config
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		ctx, err := caddy.ProvisionContext(&cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		loaded, err := ctx.App("schild")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Sorted(maps.Keys(loaded.(*App).modules.Factories)); !slices.Equal(got, want) {
+			t.Errorf("%s: loads %v, want the modules of the build %v", name, got, want)
+		}
+		if err := loaded.(*App).Cleanup(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	t.Cleanup(func() { _ = caddy.Stop() })
-	if err := load(`{"no_such_thing": {}}`); err == nil || !strings.Contains(err.Error(), "schild.no_such_thing") {
-		t.Fatalf("an unknown module: %v", err)
-	}
-	// An empty list leaves every module out on purpose, those that protect as well.
-	if err := load(`{}`); err != nil {
+	// Only the addresses are set, and the monitoring counts although nobody named it.
+	named := modulesOfTest(t, s.cfgPath)
+	delete(named, "monitoring")
+	cfg := withDashboard(t, with(named), s.cfgPath)
+	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatal(err)
 	}
 	g := running(s.dataDir())
-	if n := len(dashboardRoutes(g)); n != 0 {
-		t.Fatalf("a config with an empty list has %d routes of modules", n)
+	if g == nil || g.Monitor == nil || g.Requests == nil {
+		t.Fatalf("gateway %v does not count without a mention of the module", g)
 	}
-	if err := load(""); err == nil || !strings.Contains(err.Error(), "schild.accesslock") {
-		t.Fatalf("a reload that adds a module: %v", err)
+	// A reload that names it is no other config.
+	if err := caddy.Load(withDashboard(t, with(modulesOfTest(t, s.cfgPath)), s.cfgPath), true); err != nil {
+		t.Fatal(err)
 	}
 	if running(s.dataDir()) != g || stopped(g) {
-		t.Fatal("the refused reload ended the gateway")
-	}
-	if err := caddy.Stop(); err != nil {
-		t.Fatal(err)
-	}
-	// Loaded only: a start would open the default address of the dashboard.
-	raw, err := json.Marshal(map[string]any{"apps": map[string]any{"schild": map[string]any{"config_file": s.cfgPath}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var withoutList caddy.Config
-	if err := json.Unmarshal(raw, &withoutList); err != nil {
-		t.Fatal(err)
-	}
-	ctx, err := caddy.ProvisionContext(&withoutList)
-	if err != nil {
-		t.Fatal(err)
-	}
-	app, err := ctx.App("schild")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := slices.Sorted(maps.Keys(app.(*App).modules.Factories)), slices.Sorted(maps.Keys(Modules())); !slices.Equal(got, want) {
-		t.Fatalf("a config without a list loads %v, want the modules of the build %v", got, want)
-	}
-	if err := app.(*App).Cleanup(); err != nil {
-		t.Fatal(err)
-	}
-	if err := load(""); err != nil {
-		t.Fatal(err)
-	}
-	if n := len(dashboardRoutes(running(s.dataDir()))); n == 0 {
-		t.Fatal("a config with all modules of the build does not run them")
+		t.Fatal("the reload replaced the gateway")
 	}
 }
