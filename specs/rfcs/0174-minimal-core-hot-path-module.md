@@ -6,7 +6,7 @@ tier: 3
 area: gateway
 issue: "#174"
 pr: ""
-updated: 2026-12-23
+updated: 2026-12-24
 summary: The core keeps the mechanism only (module system, the Caddy app, the way of a config, the entry for commands). The request pipeline becomes the module hot_path, which defines every stage as an interface; a feature brings its code for a stage in its folder for_hot_path. The storage, the logs, the jobs and the metrics become modules that others find. Websites come from the site blocks of the Caddyfile.
 ---
 
@@ -553,7 +553,16 @@ State of the branch `rfc/schild-core-caddy-module`. A box is ticked when the ste
 
 **The module system**
 
-- [ ] `modules.FindRequired` and `modules.FindOrAbsent`; `modules.Find` goes
+- [x] `modules.FindRequired` and `modules.FindOrAbsent`; `modules.Find` goes
+  - Only tests call `FindRequired` so far. Every lookup of today can go on without the other module; the first required ones come with `feature/storage` and `feature/hot_path`.
+  - `FindOrAbsent` returns the value for "not there" together with an error too, so a `Connect` that joins several errors never calls a nil value.
+  - The core puts the ID of the module in front of an error of `Connect`, as it does for `Build`. An operator then reads which module misses what.
+  - Deviation: some callers pass `nil` as the value for "not there", because their nil check decides on the answer of an endpoint or on work that is not begun, or because the interface is large. Left for later steps:
+    - The gate asks with `nil` for all its features, also where `geo.NoGeo` and `allowlist.NoAllowlist` exist. The stages of `hot_path` bring their own values.
+    - `cluster` asks with `nil` for `SharesBlocks` and `SharesCounts`: it then registers no handlers and does not wait for counts. `for_cluster` settles this. It also asks with `nil` for `waf.Rules`.
+    - `agentapi`, `dashboard` and `integrationapi` ask with `nil` for what decides on the answer of an endpoint (blocks, rules, rule repositories, pages, the switch of the agent API), and `crawlers`, `monitoring`, `agentapi` and `dashboard` for the bot catalogue. In `crawlers`, an empty catalogue would drop the rules as unknown. No step is planned for these.
+  - `servercheck.NoHostReports` answers the question for a peer's digest with an error. With an empty digest the group would fetch the report of every peer again and again. In a group whose build has no `servercheck`, the replicator reads the member list at each look and then does nothing.
+  - `monitoring.SettingsWithoutModule` is gone; `monitoring.NoMonitoring` carries its values.
 - [ ] `LoadsStoredState` and the step `Load` between `Connect` and `Start`
 - [ ] `StartSlot` and `StopSlot`; `stopOthers`, `stopListeners`, `stopMonitoring` and `listens` go, and the core no longer imports `monitoring` for the order
 - [ ] `PausesChangesDuringReload` in place of `LocksWebsites.HoldLocks`
