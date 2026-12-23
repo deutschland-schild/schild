@@ -13,6 +13,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
@@ -53,7 +54,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	pw := "korrekt-pferd-batterie"
 	set := func(g *groupNode, p access.Protection) {
 		t.Helper()
-		if _, err := locks(t, g.h.Gateway).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: p, Password: &pw, Actor: "dashboard", User: "admin"}); err != nil {
+		if _, err := locks(t, g.h.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: p, Password: &pw, Actor: "dashboard", User: "admin"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -220,7 +221,7 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 		if _, err := policies(t, h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := locks(t, h.Gateway).SetAccess(ctx, website, accesslock.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+		if _, err := locks(t, h.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := locks(t, h.Gateway).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {

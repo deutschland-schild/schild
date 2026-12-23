@@ -2,9 +2,9 @@ package impl
 
 import (
 	"crypto/rand"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // PersistentAccessLockState is what lies in schild.db: the session key of this
@@ -12,33 +12,9 @@ import (
 // once, at its start, and keeps a copy in memory for the gate. A change is written to
 // schild.db first, then it replaces the copy: a value in use is never changed, Clone it.
 type PersistentAccessLockState struct {
-	Key         []byte                             `json:"key"`
-	Entries     map[string]*StoredAccessProtection `json:"entries"`
-	Maintenance map[string]*StoredMaintenance      `json:"maintenance,omitempty"`
-}
-
-// StoredAccessProtection is the access lock of one website, and who set it.
-type StoredAccessProtection struct {
-	Protection access.Protection `json:"protection"`
-	// Hash is the Argon2id hash of the shared password; empty = none.
-	Hash string `json:"hash,omitempty"`
-	// Epoch changes with every change; a session cookie names it.
-	Epoch     uint64    `json:"epoch"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Actor     string    `json:"actor"` // dashboard | cli
-	User      string    `json:"user,omitempty"`
-}
-
-// StoredMaintenance is the maintenance mode of one website (FEAT-09): the whole
-// website closed, the own networks of the allowlist as the only way in. It
-// is a switch of its own next to the protection of the website: with both
-// set, a visitor from an own network passes the maintenance mode and then
-// meets the protection as usual.
-type StoredMaintenance struct {
-	Message   string    `json:"message,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Actor     string    `json:"actor"` // dashboard | cli
-	User      string    `json:"user,omitempty"`
+	Key         []byte                                        `json:"key"`
+	Entries     map[string]*accesslock.StoredAccessProtection `json:"entries"`
+	Maintenance map[string]*accesslock.StoredMaintenance      `json:"maintenance,omitempty"`
 }
 
 // StoreKey is the row of schild.db.
@@ -48,18 +24,18 @@ const StoreKey = "access_protections_v1"
 func NewPersistentAccessLockState() *PersistentAccessLockState {
 	k := make([]byte, access.KeyLen)
 	_, _ = rand.Read(k)
-	return &PersistentAccessLockState{Key: k, Entries: map[string]*StoredAccessProtection{}}
+	return &PersistentAccessLockState{Key: k, Entries: map[string]*accesslock.StoredAccessProtection{}}
 }
 
 // Clone copies s deep enough to change entries.
 func (s *PersistentAccessLockState) Clone() *PersistentAccessLockState {
-	copied := &PersistentAccessLockState{Key: append([]byte(nil), s.Key...), Entries: make(map[string]*StoredAccessProtection, len(s.Entries))}
+	copied := &PersistentAccessLockState{Key: append([]byte(nil), s.Key...), Entries: make(map[string]*accesslock.StoredAccessProtection, len(s.Entries))}
 	for website, protection := range s.Entries {
 		changeable := *protection
 		copied.Entries[website] = &changeable
 	}
 	if len(s.Maintenance) > 0 {
-		copied.Maintenance = make(map[string]*StoredMaintenance, len(s.Maintenance))
+		copied.Maintenance = make(map[string]*accesslock.StoredMaintenance, len(s.Maintenance))
 		for website, maintenance := range s.Maintenance {
 			changeable := *maintenance
 			copied.Maintenance[website] = &changeable
@@ -80,10 +56,10 @@ func (s *PersistentAccessLockState) activeProtections() access.Active {
 	return active
 }
 
-// protection is the maintenance mode as the contract decides it: scope
+// maintenanceAsProtection is the maintenance mode as the contract decides it: scope
 // site, own networks, nothing else.
-func (m *StoredMaintenance) protection(website string) access.Protection {
-	return access.Protection{Website: website, Scope: access.ScopeSite, OwnNetworks: true, Message: m.Message}
+func maintenanceAsProtection(website, message string) access.Protection {
+	return access.Protection{Website: website, Scope: access.ScopeSite, OwnNetworks: true, Message: message}
 }
 
 // isMaintenanceStoredAsProtection reports whether p is what the maintenance switch stored as a

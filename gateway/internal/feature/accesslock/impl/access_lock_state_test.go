@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 const site = "shop.example"
@@ -15,7 +16,7 @@ const site = "shop.example"
 func TestGuardTakesTheSessionCookieFromTheWebsite(t *testing.T) {
 	l, now := NewAccessLockState(), time.Now()
 	st := NewPersistentAccessLockState()
-	st.Entries[site] = &StoredAccessProtection{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
+	st.Entries[site] = &accesslock.StoredAccessProtection{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
 	l.PutInForce(st)
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("Cookie", "a=1; "+access.CookieName+"="+access.SessionValue(st.Key, site, 1, now.Add(time.Hour)))
@@ -31,8 +32,8 @@ func TestGuardTakesTheSessionCookieFromTheWebsite(t *testing.T) {
 func TestGuardMaintenanceBeforeLogin(t *testing.T) {
 	l := NewAccessLockState()
 	st := NewPersistentAccessLockState()
-	st.Maintenance = map[string]*StoredMaintenance{site: {}}
-	st.Entries[site] = &StoredAccessProtection{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
+	st.Maintenance = map[string]*accesslock.StoredMaintenance{site: {}}
+	st.Entries[site] = &accesslock.StoredAccessProtection{Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}
 	l.PutInForce(st)
 	for own, want := range map[bool]string{false: "access:" + access.AnswerMaintenance, true: "access:login"} {
 		a := l.Guard(httptest.NewRequest("POST", LoginPath, nil), modules.GuardRequest{Website: site, Own: own, Time: time.Now()})

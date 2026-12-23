@@ -6,6 +6,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // HostCommands are `schild lock on`, `off` and `status`. `off` ends a
@@ -23,7 +24,7 @@ func (a *AccessLockService) lockOn(ctx context.Context, req host_commands.Reques
 		return host_commands.Response{Error: "no protection given"}
 	}
 	requested := req.Access
-	change := AccessLockChange{Protection: access.Protection{Scope: requested.Scope, Paths: requested.Paths, Except: requested.Except, Addresses: requested.Addresses,
+	change := accesslock.AccessLockChange{Protection: access.Protection{Scope: requested.Scope, Paths: requested.Paths, Except: requested.Except, Addresses: requested.Addresses,
 		OwnNetworks: requested.OwnNetworks, Message: requested.Message}, Actor: setByCLI, User: req.HostUser}
 	if requested.Password != "" {
 		change.Password = &requested.Password

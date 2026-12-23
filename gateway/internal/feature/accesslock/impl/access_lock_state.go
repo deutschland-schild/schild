@@ -10,6 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // AccessLockState holds the protections in force and the wrong passwords counted. It
@@ -36,7 +37,7 @@ type AccessLockState struct {
 // AccessDecision says whether a request to a website passes, and why not.
 type AccessDecision struct {
 	access.Result
-	Stored  *StoredAccessProtection
+	Stored  *accesslock.StoredAccessProtection
 	Website string
 }
 
@@ -48,7 +49,7 @@ const (
 
 func NewAccessLockState() *AccessLockState {
 	state := &AccessLockState{wrongPasswords: newWrongPasswordLimiter(), hashSlots: make(chan struct{}, maxHashesAtOnce), hashWait: defaultHashWait}
-	state.current.Store(&PersistentAccessLockState{Entries: map[string]*StoredAccessProtection{}})
+	state.current.Store(&PersistentAccessLockState{Entries: map[string]*accesslock.StoredAccessProtection{}})
 	return state
 }
 
@@ -89,7 +90,7 @@ func (l *AccessLockState) decideMaintenance(r *http.Request, website string, cli
 	if maintenance == nil {
 		return AccessDecision{}, false
 	}
-	stored := &StoredAccessProtection{Protection: maintenance.protection(website)}
+	stored := &accesslock.StoredAccessProtection{Protection: maintenanceAsProtection(website, maintenance.Message)}
 	in := access.Input{Protection: stored.Protection, Client: client, Allowlisted: allowlisted, Session: access.SessionNone}
 	for _, path := range requestPaths(r) {
 		in.Path = path
@@ -136,8 +137,7 @@ func (l *AccessLockState) PutInForce(s *PersistentAccessLockState) { l.current.S
 // Current returns the copy in force. Do not change it.
 func (l *AccessLockState) Current() *PersistentAccessLockState { return l.current.Load() }
 
-// Lookup returns the protection of website, nil without one.
-func (l *AccessLockState) Lookup(website string) *StoredAccessProtection {
+func (l *AccessLockState) Lookup(website string) *accesslock.StoredAccessProtection {
 	if l == nil {
 		return nil
 	}
@@ -148,8 +148,7 @@ func (l *AccessLockState) Lookup(website string) *StoredAccessProtection {
 	return s.Entries[website]
 }
 
-// MaintenanceOf returns the maintenance mode of website, nil when it is off.
-func (l *AccessLockState) MaintenanceOf(website string) *StoredMaintenance {
+func (l *AccessLockState) MaintenanceOf(website string) *accesslock.StoredMaintenance {
 	if l == nil {
 		return nil
 	}
