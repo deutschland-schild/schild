@@ -82,6 +82,7 @@ var (
 		"internal/feature/behaviour",
 		"internal/feature/bots",
 		"internal/feature/cluster",
+		"internal/feature/crawlers",
 		"internal/feature/dashboard",
 		"internal/feature/geo",
 		"internal/feature/humancheck",

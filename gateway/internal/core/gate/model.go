@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -66,7 +67,7 @@ type Modules struct {
 	Allowlist allowlist.Allowlist
 	// Crawlers is the crawler policy of the websites (FEAT-07), nil without
 	// its module.
-	Crawlers modules.CrawlerControl
+	Crawlers crawlers.CrawlerControl
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut),
 	// nil without the module.
 	HumanCheck humancheck.HumanCheck
