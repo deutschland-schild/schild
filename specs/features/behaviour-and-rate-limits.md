@@ -31,7 +31,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 ## 3. Interfaces & Configuration
 
 - **Config (Caddy JSON, `apps.schild.modules.behaviour`):** `scenarios.*`, `presets`, `preset_limits`, `preset_limit_modes`, `rate_limits`, `distributed.*` (`distributed.learning_days` default `14`). `schild.yaml` has no section `behaviour`. The settings with their defaults and checks are `BehaviourConfig` in `gateway/internal/feature/behaviour/config`.
-- **Changed at run time:** the dashboard changes scenarios, thresholds, preset limits, detectors and its own rate limits (`BehaviourRuntimeConfig`). They win over the config, field by field; rate limits come after those of the config.
+- **Changed at run time:** the dashboard changes scenarios, thresholds, preset limits, detectors and its own rate limits (`BehaviourRuntimeConfig`). They win over the config, field by field; rate limits come after those of the config. The module keeps them in `schild.db` (`behaviour_runtime_config_v1`, `behaviour_rate_limits_v1`) and shares them with the group itself. What an older version kept in `settings_overlay_v1` it takes over once, at its first start.
 - **Without the module:** a build without `schild.behaviour` does not start, unless its Caddy config lists the modules to run and leaves it out. Such a gateway warns at every start and reload, and it does not start while a rule or limit that was switched on in the dashboard, or a block for a website, is stored.
 - **APIs:** Dashboard `/api/v0/behaviour/*`, `/api/v0/settings`; events `schild.behaviour.triggered.v1`, `schild.ratelimit.exceeded.v1`.
 - **Contracts:** [`contracts/events.schema.json`](../../contracts/events.schema.json).

@@ -80,12 +80,8 @@ func (gw *Gateway) forDashboard() modules.ForDashboard {
 		ProxyMissing:    gw.Gate.Proxies.Missing,
 		SettingsDropped: gw.SettingsDropped,
 
-		Apply:              gw.Apply,
-		ApplyBehaviour:     gw.ApplyBehaviour,
-		ApplyDistributed:   gw.ApplyDistributed,
-		SetDashboardLimits: gw.SetDashboardLimits,
-		DashboardLimits:    gw.DashboardLimits,
-		InstalledAt:        gw.InstalledAt,
+		Apply:       gw.Apply,
+		InstalledAt: gw.InstalledAt,
 
 		Exceptions: gw.listRuleExceptions,
 		CreateException: func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {

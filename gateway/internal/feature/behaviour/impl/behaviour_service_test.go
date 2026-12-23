@@ -51,7 +51,10 @@ func TestLoopsOfAConfig(t *testing.T) {
 			running = append(running, name)
 			return func() { running = slices.DeleteFunc(running, func(n string) bool { return n == name }) }
 		}
-		m := NewBehaviourService(defaultSettings(), core, NewBehaviourState(t.Context(), core))
+		m, err := NewBehaviourService(t.Context(), defaultSettings(), core, NewBehaviourState(t.Context(), core))
+		if err != nil {
+			t.Fatal(err)
+		}
 		if len(running) != 0 {
 			t.Errorf("loops of a config that may be refused: %v", running)
 		}
@@ -99,7 +102,10 @@ func (nobody) Any() bool                              { return false }
 func TestErasureOfTheGroupEndsTheBlock(t *testing.T) {
 	core := newCore(t)
 	core.ForBehaviour.Released = nobody{}
-	m := NewBehaviourService(defaultSettings(), core, NewBehaviourState(t.Context(), core))
+	m, err := NewBehaviourService(t.Context(), defaultSettings(), core, NewBehaviourState(t.Context(), core))
+	if err != nil {
+		t.Fatal(err)
+	}
 	ip, now := netip.MustParseAddr("203.0.113.7"), time.Now()
 	if !m.Engine.ApplyBlock(behaviour.Block{Key: behaviour.BlockKey(ip), Scenario: behaviour.BlockByHand, NetClass: "hosting", Level: 1, Since: now, Until: now.Add(time.Hour), Duration: time.Hour, Incident: "AAAA-BBBB"}) {
 		t.Fatal("not blocked")

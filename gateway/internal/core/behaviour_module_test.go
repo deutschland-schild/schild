@@ -5,7 +5,6 @@ package core_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -25,7 +24,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
-const noBehaviour = "schild.behaviour"
+const (
+	noBehaviour = "schild.behaviour"
+	// dashboardLimitsKey has the rate limits of the dashboard in schild.db.
+	dashboardLimitsKey = "behaviour_rate_limits_v1"
+)
 
 // reload loads schild.yaml of h with more settings behind it.
 func reload(t *testing.T, h *apptest.Harness, more string) {
@@ -60,10 +63,10 @@ func TestBehaviourNeedsTheModule(t *testing.T) {
 		{config.BehaviourOff, config.BehaviourObserve, "behaviour.rate_limits form"},
 	} {
 		h := apptest.New(t, apptest.Options{})
-		if _, err := h.Gateway.ApplyBehaviour(t.Context(), map[string]string{config.ScenarioPathProbing: c.scenario}, nil, nil); err != nil {
+		if err := apptest.Module[behaviour.Rules](h).ChangeScenarios(t.Context(), map[string]string{config.ScenarioPathProbing: c.scenario}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.Gateway.SetDashboardLimits(t.Context(), limit(c.limit)); err != nil {
+		if err := apptest.Module[behaviour.Rules](h).SetDashboardLimits(t.Context(), limit(c.limit)); err != nil {
 			t.Fatal(err)
 		}
 		if err := h.Stop(); err != nil {
@@ -119,19 +122,46 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 			t.Errorf("%s %s: %d %s, want the page to say that this is not active", method, path, code, b)
 		}
 	}
-	// The group writes its settings the same way.
-	_, limit := h.Gateway.SetDashboardLimits(t.Context(), []config.RateLimit{{ID: "form", Route: "/form", Limit: 5, Burst: 5, Per: "1m", Mode: config.BehaviourBlock}})
-	_, scenario := h.Gateway.ApplyBehaviour(t.Context(), map[string]string{config.ScenarioPathProbing: config.BehaviourBlock}, nil, nil)
-	for _, err := range []error{limit, scenario} {
-		if err == nil || !strings.Contains(err.Error(), noBehaviour) {
-			t.Errorf("a rule switched on without the module: %v", err)
+}
+
+// TestSettingsOfAnOlderVersion: what an older version kept in the settings overlay holds after
+// the update. The module takes it over once: later it reads its own key only.
+func TestSettingsOfAnOlderVersion(t *testing.T) {
+	core.Parallel(t)
+	const runtimeConfigKey = "behaviour_runtime_config_v1"
+	old := `{"behaviour":{"scenarios":{"path_probing":{"mode":"off","thresholds":{"count":33}}},"preset_limit_modes":{"preset-wordpress-login":"observe"},"distributed":{"detectors":{"route_wave":{"mode":"respond"}}}},"retention":{"raw_ip_days":3}}`
+	h := apptest.New(t, apptest.Options{})
+	if err := h.Gateway.Store.Put(t.Context(), core.OverlayKey, []byte(old)); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	check := func(h *apptest.Harness, mode string) {
+		t.Helper()
+		s := h.BehaviourSettings()
+		if s.Scenarios.PathProbing.Mode != mode || s.Scenarios.PathProbing.Thresholds.Count != 33 || s.PresetLimitModes["preset-wordpress-login"] != "observe" || s.Detectors.RouteWave.Mode != "respond" {
+			t.Errorf("settings: %+v", s)
+		}
+		if h.Gateway.Config().Retention.RawIPDays != 3 || h.Gateway.SettingsDropped() || apptest.Module[behaviour.Rules](h).SettingsDropped() {
+			t.Error("the other settings of the overlay are not in force")
+		}
+		if raw, err := h.Gateway.Store.Get(t.Context(), core.OverlayKey); err != nil || string(raw) != old {
+			t.Errorf("the old value: %s %v", raw, err)
+		}
+		if _, err := h.Gateway.Store.Get(t.Context(), runtimeConfigKey); err != nil {
+			t.Errorf("the new key: %v", err)
 		}
 	}
-	for _, key := range []string{"settings_overlay_v1", core.DashLimitsKey} {
-		if raw, err := h.Gateway.Store.Get(t.Context(), key); (err != nil && !errors.Is(err, store.ErrNotFound)) || strings.Contains(string(raw), "path_probing") || strings.Contains(string(raw), "form") {
-			t.Errorf("a refused change is stored: %s %v", raw, err)
-		}
+	h = apptest.New(t, apptest.Options{Dir: h.Dir})
+	check(h, "off")
+	if err := apptest.Module[behaviour.Rules](h).ChangeScenarios(t.Context(), map[string]string{config.ScenarioPathProbing: "block"}, nil, nil); err != nil {
+		t.Fatal(err)
 	}
+	if err := h.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	check(apptest.New(t, apptest.Options{Dir: h.Dir}), "block")
 }
 
 // TestAWaveOutlivesAReload: a distributed attack that is answered with a tight

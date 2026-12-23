@@ -48,6 +48,9 @@ type ForBehaviour struct {
 	Released ReleasedClients
 	// Incident stores an incident in the background.
 	Incident func(*store.Incident)
+	// SettingsChanged notes in the log of config changes that the module changed its
+	// settings. The core asks the module for them.
+	SettingsChanged func(ctx context.Context)
 }
 
 // ForMonitoring is what the monitoring reads of the gate and the store. TEMPORARY:
@@ -155,12 +158,8 @@ type ForDashboard struct {
 	SettingsDropped func() bool
 
 	// The settings the dashboard changes, each on top of schild.yaml.
-	Apply              func(ctx context.Context, p SettingsPatch) (*config.Site, error)
-	ApplyBehaviour     func(ctx context.Context, scenarios map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) (*config.Site, error)
-	ApplyDistributed   func(ctx context.Context, detectors map[string]string, thresholds map[string]config.DetectorThresholds) (*config.Site, error)
-	SetDashboardLimits func(ctx context.Context, limits []config.RateLimit) (*config.Site, error)
-	DashboardLimits    func() []config.RateLimit
-	InstalledAt        func(ctx context.Context) time.Time
+	Apply       func(ctx context.Context, p SettingsPatch) (*config.Site, error)
+	InstalledAt func(ctx context.Context) time.Time
 
 	// The rule exceptions (ADR-0006). A refusal is an *ErrExceptionRefused.
 	Exceptions      func(ctx context.Context) []contractapi.RuleException

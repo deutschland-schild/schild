@@ -84,11 +84,7 @@ func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *htt
 			return
 		}
 	}
-	if s.ApplyBehaviour == nil {
-		problem(w, http.StatusServiceUnavailable, "unavailable", "Diese Einstellung lässt sich hier nicht ändern.", nil)
-		return
-	}
-	if _, err := s.ApplyBehaviour(r.Context(), modes, thresholds, p.PresetLimitModes); err != nil {
+	if err := s.rules().ChangeScenarios(r.Context(), modes, thresholds, p.PresetLimitModes); err != nil {
 		invalid(w, "Diese Einstellung ist nicht möglich: "+err.Error())
 		return
 	}

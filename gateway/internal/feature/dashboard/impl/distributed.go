@@ -349,16 +349,12 @@ func (s *DashboardService) updateDistributedSettings(w http.ResponseWriter, r *h
 			modes[id] = *v
 		}
 	}
-	if s.ApplyDistributed == nil {
-		problem(w, http.StatusServiceUnavailable, "unavailable", "Diese Einstellung lässt sich hier nicht ändern.", nil)
-		return
-	}
 	thresholds, errs := thresholdsFromPatches(p.Thresholds)
 	if len(errs) > 0 {
 		invalid(w, "Diese Schwelle ist nicht möglich.", errs...)
 		return
 	}
-	if _, err := s.ApplyDistributed(r.Context(), modes, thresholds); err != nil {
+	if err := s.rules().ChangeDetectors(r.Context(), modes, thresholds); err != nil {
 		invalid(w, "Diese Einstellung ist nicht möglich: "+err.Error())
 		return
 	}

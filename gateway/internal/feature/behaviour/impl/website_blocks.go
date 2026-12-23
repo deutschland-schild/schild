@@ -40,9 +40,9 @@ func storedWebsiteBlocks(ctx context.Context, st *store.Store) ([]behaviour.Webs
 	return list, nil
 }
 
-// SharedValues shares the blocks for one website with the group.
+// SharedValues shares the changed settings and the blocks for one website with the group.
 func (m *BehaviourService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: websiteBlocksKey, ListID: "id", Take: func(ctx context.Context, old, value []byte) error {
+	return append(m.sharedSettings(), cluster.SharedValue{Key: websiteBlocksKey, ListID: "id", Take: func(ctx context.Context, old, value []byte) error {
 		m.websites.mu.Lock()
 		defer m.websites.mu.Unlock()
 		if err := m.core.Store.Swap(ctx, websiteBlocksKey, old, value); err != nil {
@@ -50,7 +50,7 @@ func (m *BehaviourService) SharedValues() []cluster.SharedValue {
 		}
 		m.loadWebsiteBlocks(ctx)
 		return nil
-	}}}
+	}})
 }
 
 // loadWebsiteBlocks puts the stored list in force.

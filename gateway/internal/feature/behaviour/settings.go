@@ -1,30 +1,48 @@
 package behaviour
 
 import (
-	"encoding/json"
+	"context"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-// The module holds its settings, and the core stores what people change in them while the
-// gateway runs. So the core asks the module what both together give, before it stores or
-// takes a change, and tells it the change with modules.TakesSettings.
+// The module holds its settings: those of the config, and what people change in them while
+// the gateway runs. It stores a change, writes it to the audit log and shares it with the
+// group itself.
 
-// StoredSettings is what people changed, as the core has it in schild.db and shares it with
-// the group.
-type StoredSettings struct {
-	// Change is the part behaviour of settings_overlay_v1, empty for none.
-	Change json.RawMessage
-	// RateLimits are those made in the dashboard (behaviour_rate_limits_v1).
-	RateLimits []config.RateLimit
+// KeepsSettings is how others read and change the settings of the module. A change is in
+// force when the call returns. An error means that nothing changed.
+type KeepsSettings interface {
+	Settings() SettingsInForce
+	// ChangeScenarios sets the modes and thresholds of scenarios and the modes of preset
+	// limits, each by its id. New thresholds of a scenario replace all that were set
+	// before: a zero field takes the value of the config again.
+	ChangeScenarios(ctx context.Context, modes map[string]string, thresholds map[string]config.Thresholds, presetLimitModes map[string]string) error
+	// ChangeDetectors is ChangeScenarios for the detectors of distributed attacks.
+	ChangeDetectors(ctx context.Context, modes map[string]string, thresholds map[string]config.DetectorThresholds) error
+	// DashboardLimits are the rate limits made in the dashboard. SetDashboardLimits
+	// replaces them all.
+	DashboardLimits() []config.RateLimit
+	SetDashboardLimits(ctx context.Context, limits []config.RateLimit) error
+	// SettingsDropped: what people changed before did not fit the config at the start and
+	// is not applied, and nobody has saved it again since.
+	SettingsDropped() bool
+	// CheckSettings returns an error when what people changed does not fit the config of
+	// this module. A reload asks before it replaces the running module.
+	CheckSettings() error
 }
 
-// MergesSettings is the module, and also what Caddy makes of its JSON before the module runs
-// (its SchildServiceFactory): at the start, at a reload, and in a command of the host.
-type MergesSettings interface {
-	// MergeSettings returns the settings of the config with stored over them. It changes
-	// nothing. The error says why stored does not fit.
-	MergeSettings(stored StoredSettings) (SettingsInForce, error)
+// ReadsStoredSettings is the module as Caddy makes it from its JSON, before it runs: for a
+// command of the host.
+type ReadsStoredSettings interface {
+	// DroppedSettings says what a start would not apply of the changes stored in st, one
+	// line for each. It changes nothing.
+	DroppedSettings(ctx context.Context, st StoredValues) []string
+}
+
+// StoredValues are the values of schild.db by their key.
+type StoredValues interface {
+	Get(ctx context.Context, key string) ([]byte, error)
 }
 
 // SettingsInForce are the settings of the config with what people changed.

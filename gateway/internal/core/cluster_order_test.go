@@ -15,6 +15,7 @@ import (
 func TestOrderOfTheFirstSync(t *testing.T) {
 	want := []string{
 		"settings/behaviour_rate_limits_v1",
+		"settings/behaviour_runtime_config_v1",
 		"settings/settings_overlay_v1",
 		"settings/rules_state_by_v1",
 		"settings/retention_runtime_config_v1",
@@ -38,7 +39,14 @@ func TestOrderOfTheFirstSync(t *testing.T) {
 	}
 	// Without the modules (but behaviour, which NeededModules names) their values are
 	// keys of the store like any other. The tables stay shared.
-	alone := slices.Concat(want[:4], []string{want[6], want[9], want[11]}, want[12:])
+	ofOtherModules := []string{
+		"settings/access_protections_v1",
+		"settings/website_allowlist_v1",
+		"settings/crawler_policies_v1",
+		"settings/human_check_v1",
+		"settings/host_accepted",
+	}
+	alone := slices.DeleteFunc(slices.Clone(want), func(id string) bool { return slices.Contains(ofOtherModules, id) })
 	if got := apptest.New(t, apptest.Options{CoreOnly: true}).Gateway.StateAlone().SharedThingOrder(); !slices.Equal(got, alone) {
 		t.Errorf("without the modules\ngot  %q\nwant %q", got, alone)
 	}

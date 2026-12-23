@@ -12,7 +12,7 @@ import (
 // dashboard, like the other modules.
 type Rules interface {
 	Rules() RulesInForce
-	Settings() SettingsInForce
+	KeepsSettings
 	// ReleasedSince: the operator released the client after t.
 	ReleasedSince(client netip.Addr, t time.Time) bool
 	// Wave returns a wave this gateway remembers. EndWave ends its response;

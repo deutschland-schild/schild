@@ -90,7 +90,7 @@ func (s *DashboardService) reasons(now time.Time) []string {
 	if s.ProxyMissing(now) {
 		out = append(out, "trusted_proxies_missing")
 	}
-	if s.SettingsDropped() {
+	if r := s.rules(); s.SettingsDropped() || r != nil && r.SettingsDropped() {
 		out = append(out, "dashboard_settings_dropped")
 	}
 	if group := cluster.Of(s.core); group != nil {

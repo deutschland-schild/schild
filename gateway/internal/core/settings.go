@@ -30,20 +30,11 @@ func deepMerge(dst, src map[string]any) map[string]any {
 	return out
 }
 
+// merged merges the overlay and validates the result like schild.yaml. What people changed
+// of the retention is in it.
 func (gw *Gateway) merged(ov map[string]any) (*config.Site, error) {
-	return gw.mergedWith(ov, gw.dashLimits)
-}
-
-// mergedWith merges the overlay and validates the result like schild.yaml. The
-// module schild.behaviour checks its part of the overlay and the dashboard rate
-// limits. Without it what would need it is refused, whether a person here or
-// another gateway of the group sets it.
-func (gw *Gateway) mergedWith(ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
 	next, err := mergeConfig(gw.base, ov)
 	if err != nil {
-		return nil, err
-	}
-	if err := gw.checkBehaviourChange(storedBehaviourOf(ov, dash)); err != nil {
 		return nil, err
 	}
 	gw.useRuntimeRetention(next)

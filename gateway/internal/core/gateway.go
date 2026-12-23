@@ -107,19 +107,15 @@ type Gateway struct {
 	// setupCode is there before the dashboard has a password, also in a build
 	// without it: `schild dashboard` works on it.
 	setupCode *dashboard_access.SetupCodeState
-	// droppedOverlay and droppedLimits: what the dashboard stored did not fit
+	// droppedOverlay: what the dashboard stored did not fit
 	// schild.yaml at start and is not applied (stored.go).
 	droppedOverlay atomic.Bool
-	droppedLimits  atomic.Bool
 	mirror         *eventlog.NDJSONMirror
 	sumFlushMu     sync.Mutex
 	sumRetry       map[store.SummaryKey]int
 	sumMu          sync.Mutex
 	summaries      map[store.SummaryKey]int
 	started        time.Time
-	// dashLimits are the rate limits created in the dashboard (FEAT-05); they
-	// are appended to behaviour.rate_limits and validated with the file.
-	dashLimits []config.RateLimit
 	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
 	Monitor monitoring.Numbers
 	// Requests is the request ring (FEAT-11); nil when off.
@@ -166,7 +162,6 @@ type Gateway struct {
 
 const (
 	overlayKey     = "settings_overlay_v1"
-	dashLimitsKey  = "behaviour_rate_limits_v1"
 	installedAtKey = "installed_at_v1"
 )
 

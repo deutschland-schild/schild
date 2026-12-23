@@ -14,13 +14,15 @@ import (
 
 // BehaviourState is what a reload must not lose: the blocks that run, what is
 // counted against each client and route, the waves, what the group holds, and
-// the writes to schild.db that wait. The settings are not in it: during a reload
-// two configs work on one state, each by its own.
+// the writes to schild.db that wait, and what people changed in the settings. The
+// settings in force are not in it: during a reload two configs work on one state,
+// each by its own.
 type BehaviourState struct {
 	engine   *behaviour_engine.EngineState
 	group    groupBlocks
 	kept     *keptBlocks
 	websites websiteBlocks
+	runtime  runtimeSettings
 	// restore reads the kept blocks of clients once per start of the gateway.
 	restore sync.Once
 }
