@@ -184,10 +184,13 @@ func (m *HostInventory) RemovePeer(ctx context.Context, nodeID string) error {
 // host_accepted, so the group reads them here.
 func (s *ServerCheckService) SharedValues() []cluster.SharedValue {
 	self := func() string {
-		if g := cluster.RecordsOf(s.core); g != nil {
-			return g.ID()
+		if s.group == nil {
+			return "" // there is nothing to share
 		}
-		return "" // no node: there is nothing to share
+		if records := s.group.Records(); records != nil {
+			return records.ID()
+		}
+		return "" // the group has not started
 	}
 	return []cluster.SharedValue{{Key: "host_accepted", Depth: 1,
 		Read: func(ctx context.Context) ([]byte, error) { return s.DumpClusterAccepted(ctx, self()) },
