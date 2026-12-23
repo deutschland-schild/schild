@@ -142,6 +142,7 @@ services:
       SCHILD_CONFIG: /etc/schild/caddy.json
       SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: start with test keys and the test CA (D24 preflight)
       SCHILD_DASHBOARD_ANY_INTERFACE: "1"    # TEST LAB ONLY: dashboard on 0.0.0.0 inside internal Docker network (D114)
+      SCHILD_METRICS_ANY_INTERFACE: "1"      # TEST LAB ONLY: metrics on 0.0.0.0 inside internal Docker network
       SCHILD_EVENTS_NDJSON_DIR: /var/lib/schild/export   # evaluator input (TEST LAB only)
       SCHILD_LOG_FORMAT: json
       SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
@@ -204,6 +205,7 @@ services:
       SCHILD_CONFIG: /etc/schild/caddy.json
       SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: start with test keys and the test CA (D24 preflight)
       SCHILD_DASHBOARD_ANY_INTERFACE: "1"    # TEST LAB ONLY: dashboard on 0.0.0.0 inside internal Docker network (D114)
+      SCHILD_METRICS_ANY_INTERFACE: "1"      # TEST LAB ONLY: metrics on 0.0.0.0 inside internal Docker network
       SCHILD_EVENTS_NDJSON_DIR: /var/lib/schild/export
       SCHILD_LOG_FORMAT: json
       SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
