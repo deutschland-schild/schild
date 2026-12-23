@@ -14,7 +14,7 @@
     "valid": true,
     "result": {
       "status": 422,
-      "code": "not_website_setting"
+      "code": "unknown_setting"
     }
   }
 }

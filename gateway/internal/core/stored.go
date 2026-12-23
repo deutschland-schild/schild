@@ -22,29 +22,17 @@ const (
 		"Create them again in the dashboard, or correct schild.yaml and restart"
 )
 
-// mergeConfig merges the settings overlay into the config of the file,
-// appends the dashboard rate limits to behaviour.rate_limits and validates
-// the result like schild.yaml. What people changed of the retention is not in it
+// mergeConfig merges the settings overlay into the config of the file and
+// validates the result like schild.yaml. What people changed of the retention is not in it
 // (retention.RuntimeConfigStore).
-func mergeConfig(base, ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
+func mergeConfig(base, ov map[string]any) (*config.Site, error) {
 	// ADR-0004: a mode the dashboard saved before means nothing any more.
 	ov = cloneMap(ov)
 	delete(ov, "mode")
 	// Left by a version before retention.StoreKey.
 	delete(ov, "retention")
-	m := cloneMap(deepMerge(base, ov))
-	if len(dash) > 0 {
-		beh := sub(m, "behaviour")
-		list, _ := beh["rate_limits"].([]any)
-		for _, l := range dash {
-			b, _ := json.Marshal(l)
-			var lm map[string]any
-			_ = json.Unmarshal(b, &lm)
-			list = append(list, lm)
-		}
-		beh["rate_limits"] = list
-	}
-	b, err := json.Marshal(m)
+	delete(ov, behaviourPart) // the module has the settings this belongs to
+	b, err := json.Marshal(deepMerge(base, ov))
 	if err != nil {
 		return nil, err
 	}
@@ -53,13 +41,17 @@ func mergeConfig(base, ov map[string]any, dash []config.RateLimit) (*config.Site
 
 // DroppedSettings checks, without a running gateway, what New would not
 // apply of the settings stored by the dashboard: one line per finding, with
-// the validation error. base is the config of the file (LoadConfig). The
+// the validation error. base is the config of the file at path (LoadConfig). The
 // rate limits come first, then the overlay, then the retention.
-func DroppedSettings(ctx context.Context, st *store.Store, base map[string]any) []string {
+func DroppedSettings(ctx context.Context, st *store.Store, base map[string]any, path string) []string {
 	var out []string
+	behaviours, err := behaviourOfFile(path)
+	if err != nil {
+		out = append(out, err.Error())
+	}
 	var dash []config.RateLimit
 	if raw, err := st.Get(ctx, dashLimitsKey); err == nil && json.Unmarshal(raw, &dash) == nil && len(dash) > 0 {
-		if _, err := mergeConfig(base, map[string]any{}, dash); err != nil {
+		if err := checkStored(behaviours, storedBehaviourOf(nil, dash)); err != nil {
 			out = append(out, fmt.Sprintf("%s (%v)", droppedLimitsMsg, err))
 			dash = nil
 		}
@@ -67,7 +59,11 @@ func DroppedSettings(ctx context.Context, st *store.Store, base map[string]any) 
 	if raw, err := st.Get(ctx, overlayKey); err == nil {
 		var ov map[string]any
 		if json.Unmarshal(raw, &ov) == nil {
-			if _, err := mergeConfig(base, ov, dash); err != nil {
+			_, err := mergeConfig(base, ov)
+			if err == nil {
+				err = checkStored(behaviours, storedBehaviourOf(ov, dash))
+			}
+			if err != nil {
 				out = append(out, fmt.Sprintf("%s (%v)", droppedOverlayMsg, err))
 			}
 		}

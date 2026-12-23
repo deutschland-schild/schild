@@ -35,6 +35,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
 // Engine applies the settings of one config to what was counted. Safe for
@@ -79,7 +80,7 @@ type EngineState struct {
 
 // Config is the effective behaviour configuration.
 type Config struct {
-	Behaviour config.Behaviour
+	Behaviour behaviourconfig.BehaviourConfig
 	// Dashboard lists the ids of rate limits created in the dashboard.
 	Dashboard map[string]bool
 	// GatewayObserve: the gateway runs in mode observe (stage 3, test

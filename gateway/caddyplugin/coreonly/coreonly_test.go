@@ -4,6 +4,7 @@
 package coreonly
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,10 +24,15 @@ import (
 )
 
 const (
-	rulesOff     = "rules: {crs: {state: off}, crowdsec: {state: off}, local: {state: off}}\n"
-	behaviourOff = "behaviour: {preset_limits: off, scenarios: {login_bruteforce: {mode: off}, credential_stuffing: {mode: off}, path_probing: {mode: off}, aggressive_crawl: {mode: off}, waf_repeat: {mode: off}}, " +
-		"distributed: {detectors: {route_wave: {mode: off}, account_wave: {mode: off}, shape_wave: {mode: off}, fingerprint_cluster: {mode: off}, inconsistency: {mode: off}}}}\n"
+	rulesOff = "rules: {crs: {state: off}, crowdsec: {state: off}, local: {state: off}}\n"
 )
+
+// withoutModules writes the empty list by hand, as an operator who wants none does.
+func withoutModules(cfg []byte) []byte { return withModules(cfg, `{}`) }
+
+func withModules(cfg []byte, list string) []byte {
+	return bytes.Replace(cfg, []byte(`"config_file":`), []byte(`"modules":`+list+`,"config_file":`), 1)
+}
 
 // TestCoreHasNoModules: the plugin without package standard registers no
 // module. It does not start with a rule repository on, as each is by default:
@@ -45,10 +51,14 @@ func TestCoreHasNoModules(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	addr := testport.Free(t)
+	listed := false // the config has the list "modules": {}
 	load := func(site string) error {
 		cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if listed {
+			cfg = withoutModules(cfg)
 		}
 		return caddy.Load(cfg, true)
 	}
@@ -68,19 +78,12 @@ func TestCoreHasNoModules(t *testing.T) {
 			t.Fatalf("the refused start left %v", left)
 		}
 	}
-	// The behaviour rules and rate limits are on by default as well, and each one
-	// that is left on is named.
-	for behaviour, on := range map[string]string{
-		"": "behaviour.preset_limits, behaviour.scenarios.aggressive_crawl.mode",
-		strings.Replace(behaviourOff, "path_probing: {mode: off}", "path_probing: {mode: observe}", 1):                                  "(behaviour.scenarios.path_probing.mode)",
-		strings.Replace(behaviourOff, "preset_limits: off", "preset_limits: off, preset_limit_modes: {preset-generic-login: block}", 1): "(behaviour.preset_limit_modes.preset-generic-login)",
-		strings.Replace(behaviourOff, "preset_limits: off", "preset_limits: off, rate_limits: [{route: /form, limit: 5, per: 1m}]", 1):  "(behaviour.rate_limits config-1)",
-		strings.Replace(behaviourOff, "route_wave: {mode: off}", "route_wave: {mode: respond}", 1):                                      "(behaviour.distributed.detectors.route_wave.mode)",
-	} {
-		if err := load(site + rulesOff + behaviour); err == nil || !strings.Contains(err.Error(), on) || !strings.Contains(err.Error(), "schild.behaviour") {
-			t.Fatalf("%q: %v, want an error that names %s and the module", behaviour, err, on)
-		}
+	// The behaviour rules and rate limits are on by default as well. Only a config that
+	// lists its modules runs without them.
+	if err := load(site + rulesOff); err == nil || !strings.Contains(err.Error(), "schild.behaviour") || !strings.Contains(err.Error(), "apps.schild.modules") {
+		t.Fatalf("%v, want an error that names the module and the list", err)
 	}
+	listed = true
 	// A gateway that belongs to a group never runs alone: settings of a module that the
 	// build lacks are refused, by Caddy and by the adapter, which reads them first.
 	group := fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, testport.Free(t), filepath.Join(dir, "secret"))
@@ -91,7 +94,7 @@ func TestCoreHasNoModules(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		inGroup := []byte(strings.Replace(string(cfg), `"modules":{}`, `"modules":{"cluster":`+group+`}`, 1))
+		inGroup := withModules(cfg, `{"cluster":`+group+`}`)
 		if err := caddy.Load(inGroup, true); err == nil || !strings.Contains(err.Error(), "schild.cluster") {
 			t.Fatalf("%v, want an error that names the module", err)
 		}
@@ -99,14 +102,14 @@ func TestCoreHasNoModules(t *testing.T) {
 			t.Fatalf("the adapter: %v, want an error that names the module", err)
 		}
 	}
-	refusesGroup(site + rulesOff + behaviourOff)
+	refusesGroup(site + rulesOff)
 	// With a Caddyfile the storage of its certificates is of the module as well.
 	caddyfile := filepath.Join(dir, "Caddyfile")
 	if err := os.WriteFile(caddyfile, []byte("{\n\tauto_https off\n}\nhttp://a.example.test:8080 {\n\tschild\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	refusesGroup(strings.NewReplacer("proxy: "+strconv.Quote(addr)+", ", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site) + rulesOff + behaviourOff)
-	if err := load(site + rulesOff + behaviourOff); err != nil {
+	refusesGroup(strings.NewReplacer("proxy: "+strconv.Quote(addr)+", ", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site) + rulesOff)
+	if err := load(site + rulesOff); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]int{"/hello": 200, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E": 200} {
@@ -128,12 +131,13 @@ func TestRoutesWithoutTheirModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff,
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff,
 		testport.Free(t), testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg = withoutModules(cfg)
 	t.Cleanup(func() { _ = caddy.Stop() })
 	if err := caddy.Load(cfg, true); err == nil || !strings.Contains(err.Error(), "schild.dynamic_routes") || !strings.Contains(err.Error(), "shop.example") {
 		t.Fatalf("got %v, want a refusal that names the module and the website", err)

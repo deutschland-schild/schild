@@ -14,6 +14,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
@@ -325,7 +326,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
 	withoutMonitoring(e.g)
 	alsoUse(e.g, Modules{})
-	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
+	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
 	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", uaGooglebot)
@@ -352,7 +353,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	}
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("User-Agent", uaGooglebot)
-	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: config.Behaviour{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
+	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
 	if e.g.behaviourRequest(r, &reqInfo{mods: e.g.mods.Load(), client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}).FalseBot {
 		t.Error("an impersonator without a bot catalogue")
 	}

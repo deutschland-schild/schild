@@ -21,15 +21,10 @@ import (
 // never blocked, rate limits answer 429 with problem details, releases work,
 // and nothing of it reaches a lab.
 func TestBehaviourEndToEnd(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "review", Extra: `behaviour:
-  presets: [wordpress]
-  preset_limits: observe
-  scenarios:
-    login_bruteforce: {mode: block}
-    path_probing: {mode: observe}
-  rate_limits:
-    - {id: search, label: Suche, route: /search, methods: [GET], limit: 2, per: 1m, mode: block}
-`})
+	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{"behaviour": `{
+		"presets": ["wordpress"], "preset_limits": "observe",
+		"scenarios": {"login_bruteforce": {"mode": "block"}, "path_probing": {"mode": "observe"}},
+		"rate_limits": [{"id": "search", "label": "Suche", "route": "/search", "methods": ["GET"], "limit": 2, "per": "1m", "mode": "block"}]}`}})
 	h.Login()
 	// Scenarios act only after the learning period.
 	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
@@ -180,11 +175,11 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		t.Fatalf("settings: %s", b)
 	}
 	b = expect(t, h, "PATCH", "/behaviour/settings", map[string]any{"scenarios": map[string]any{"waf_repeat": "block"}}, 200, "BehaviourSettings")
-	if h.Gateway.Config().Behaviour.Scenarios.WAFRepeat.Mode != "block" {
+	if h.BehaviourSettings().Scenarios.WAFRepeat.Mode != "block" {
 		t.Fatalf("patch not applied: %s", b)
 	}
 
-	// Preset limits are switched one by one (FEAT-05): schild.yaml sets observe for
+	// Preset limits are switched one by one (FEAT-05): the config sets observe for
 	// all, the dashboard moves single ones and names what is recommended.
 	limitModes := func() map[string]dashboard.RateLimit {
 		t.Helper()
@@ -299,12 +294,9 @@ func TestBehaviourTorExit(t *testing.T) {
 	geo.FixtureEntries = append(append([]geo.FixtureEntry(nil), saved...),
 		geo.FixtureEntry{CIDR: "192.0.2.192/26", Country: "DE", City: "Berlin", ASOrg: "Example Tor Exit (TEST ONLY)", NetClass: "tor", ASN: 64510})
 	defer func() { geo.FixtureEntries = saved }()
-	h := apptest.New(t, apptest.Options{Mode: "review", Extra: `behaviour:
-  scenarios:
-    login_bruteforce: {mode: block}
-  rate_limits:
-    - {id: login, route: /wp-login.php, methods: [POST], limit: 1, per: 1m, mode: block}
-`})
+	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{"behaviour": `{
+		"scenarios": {"login_bruteforce": {"mode": "block"}},
+		"rate_limits": [{"id": "login", "route": "/wp-login.php", "methods": ["POST"], "limit": 1, "per": "1m", "mode": "block"}]}`}})
 	const tor = "192.0.2.200"
 	for i := 0; i < 20; i++ {
 		if r := h.Visit("POST", "/wp-login.php", tor, "application/x-www-form-urlencoded", "log=admin&pwd=x"); r.StatusCode != 200 {

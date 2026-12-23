@@ -40,6 +40,7 @@ import (
 // ingressSite is a gateway that runs from a schild.yaml with a Caddyfile, as
 // `schild run` starts it.
 type ingressSite struct {
+	behaviour       string // the JSON of the module behaviour, empty for its defaults
 	t               *testing.T
 	dir, addr, port string
 	dash            string
@@ -105,7 +106,16 @@ func (s *ingressSite) adapt() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return adaptWithSettings(s.t, s.yaml, body, s.modules)
+	cfg, err := adaptWithSettings(s.t, s.yaml, body, s.modules)
+	if err != nil || s.behaviour == "" {
+		return cfg, err
+	}
+	var m map[string]any
+	if err := json.Unmarshal(cfg, &m); err != nil {
+		return nil, err
+	}
+	m["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)["behaviour"] = json.RawMessage(s.behaviour)
+	return json.Marshal(m)
 }
 
 // reload is `schild reload`.

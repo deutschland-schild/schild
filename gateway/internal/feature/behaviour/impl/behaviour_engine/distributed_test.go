@@ -9,20 +9,21 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
-func distBehaviour(mode string) config.Behaviour {
+func distBehaviour(mode string) behaviourconfig.BehaviourConfig {
 	b := modes(nil)
 	b.Presets = []string{"wordpress"}
 	for _, id := range config.DetectorIDs {
 		b.Distributed.Detectors.Get(id).Mode = mode
 	}
-	b.Distributed.Responses = config.DistributedResponses{RouteTighten: config.RouteTighten{Minutes: 20, MaxMinutes: 120, LimitPerMinute: 10},
+	b.Distributed.Responses = behaviourconfig.ResponsesConfig{RouteTighten: config.RouteTighten{Minutes: 20, MaxMinutes: 120, LimitPerMinute: 10},
 		AccountSlowdown: config.AccountSlowdown{StartS: 5, MaxS: 60}}
 	return b
 }
 
-func newDistEngine(b config.Behaviour, installed time.Time, gatewayObserve bool) (*Engine, *rec, *clock) {
+func newDistEngine(b behaviourconfig.BehaviourConfig, installed time.Time, gatewayObserve bool) (*Engine, *rec, *clock) {
 	e := NewEmptyEngine(Config{Behaviour: b, InstalledAt: installed, GatewayObserve: gatewayObserve})
 	r := &rec{}
 	e.Sink = r.sink()

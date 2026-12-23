@@ -596,11 +596,12 @@ func TestSingleGatewayStopsWithoutDrainDelay(t *testing.T) {
 // nodes gets the limit once, not once per node.
 func TestGroupLimitCountsAcrossNodes(t *testing.T) {
 	core.Parallel(t)
-	limit := "behaviour:\n  rate_limits:\n    - {id: api, route: \"/api/**\", limit: 20, per: 1m, burst: 20, mode: block}\n"
+	limit := map[string]string{"behaviour": `{"rate_limits": [{"id": "api", "route": "/api/**", "limit": 20, "per": "1m", "burst": 20, "mode": "block"}]}`}
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
 	start := func(g *groupNode) {
-		g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: g.moduleSettings(), Extra: limit})
+		g.moreSettings = limit
+		g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: g.moduleSettings()})
 	}
 	start(a)
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })

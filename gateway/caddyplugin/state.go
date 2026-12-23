@@ -57,7 +57,7 @@ func (a *App) check(path string) error {
 	if err := core.ValidateCaddySite(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
-	if err := checkModules(inst.site, a.modules.Factories); err != nil {
+	if err := checkModules(inst.site, a.modules); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	inst.dataDir = config_file.DataDir(inst.site, "")

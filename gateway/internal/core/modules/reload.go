@@ -2,6 +2,7 @@ package modules
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -38,7 +39,9 @@ type TakesSettings interface {
 // Settings are the settings in force, and what is no part of schild.yaml.
 type Settings struct {
 	*config.Site
-	// DashboardLimits are those of Behaviour.RateLimits made in the dashboard.
+	// BehaviourChange is what people changed in the settings of the module
+	// schild.behaviour, as stored. DashboardLimits are the rate limits they made.
+	BehaviourChange json.RawMessage
 	DashboardLimits []config.RateLimit
 	// InstalledAt is the first start of the data directory, zero when unknown.
 	InstalledAt time.Time

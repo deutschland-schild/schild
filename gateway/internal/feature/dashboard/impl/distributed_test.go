@@ -16,19 +16,11 @@ import (
 
 // The scenarios observe: this test is about the waves; a single address
 // that fails ten logins would otherwise be blocked by login_bruteforce (FEAT-05).
-const distYAML = `behaviour:
-  presets: [wordpress]
-  scenarios:
-    login_bruteforce: {mode: observe}
-    credential_stuffing: {mode: observe}
-  distributed:
-    detectors:
-      route_wave: {mode: respond}
-      account_wave: {mode: respond}
-      fingerprint_cluster: {mode: respond}
-      inconsistency: {mode: respond}
-      shape_wave: {mode: observe}
-`
+var distSettings = map[string]string{"behaviour": `{
+	"presets": ["wordpress"],
+	"scenarios": {"login_bruteforce": {"mode": "observe"}, "credential_stuffing": {"mode": "observe"}},
+	"distributed": {"detectors": {"route_wave": {"mode": "respond"}, "account_wave": {"mode": "respond"}, "fingerprint_cluster": {"mode": "respond"},
+		"inconsistency": {"mode": "respond"}, "shape_wave": {"mode": "observe"}}}}`}
 
 var stuffUAs = []string{
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36",
@@ -59,7 +51,7 @@ func post(t *testing.T, h *apptest.Harness, ip, ua, cookie, accept string) *http
 }
 
 func TestDistributedEndToEnd(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "review", Extra: distYAML})
+	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: distSettings})
 	h.Login()
 	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
@@ -122,7 +114,7 @@ func TestDistributedEndToEnd(t *testing.T) {
 		t.Fatalf("settings: %s", b)
 	}
 	expect(t, h, "PATCH", "/distributed/settings", map[string]any{"detectors": map[string]any{"shape_wave": "respond"}}, 200, "DistributedSettings")
-	if h.Gateway.Config().Behaviour.Distributed.Detectors.ShapeWave.Mode != "respond" {
+	if h.BehaviourSettings().Detectors.ShapeWave.Mode != "respond" {
 		t.Fatal("patch not applied")
 	}
 
@@ -175,7 +167,7 @@ func TestDistributedEndToEnd(t *testing.T) {
 
 // A gateway in mode observe detects waves but enforces nothing.
 func TestDistributedGatewayObserve(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "observe", Extra: distYAML})
+	h := apptest.New(t, apptest.Options{Mode: "observe", ModuleSettings: distSettings})
 	h.Login()
 	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)

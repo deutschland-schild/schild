@@ -187,8 +187,9 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	}
 	t.Setenv(servercheckconfig.AllowAgentsEnv, "1")
 	reports := t.TempDir()
-	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckWithAgents(reports, "0.0.0.0:8790"),
-		Extra: "behaviour:\n  presets: [wordpress]\n"})
+	settings := serverCheckWithAgents(reports, "0.0.0.0:8790")
+	settings["behaviour"] = `{"presets": ["wordpress"]}`
+	h := apptest.New(t, apptest.Options{ModuleSettings: settings})
 	oneSite(h)
 	m := &matrix{t: t, h: h, covered: map[string]bool{}}
 	ctx := context.Background()
@@ -976,7 +977,7 @@ func (c *client) cookie(t testing.TB) string {
 // TestAuditMatrixEndWave: the response to a wave that an operator ends
 // early writes wave.end with the wave as its subject.
 func TestAuditMatrixEndWave(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "review", Extra: distYAML})
+	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: distSettings})
 	h.Login()
 	log := dashLog(t, h)
 	log.Fresh()

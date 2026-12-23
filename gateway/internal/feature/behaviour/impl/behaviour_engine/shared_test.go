@@ -10,6 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
 // group is n engines that tell each other their counts, as the nodes of a
@@ -21,7 +22,7 @@ type group struct {
 	c    *clock
 }
 
-func newGroup(t *testing.T, n int, b config.Behaviour) *group {
+func newGroup(t *testing.T, n int, b behaviourconfig.BehaviourConfig) *group {
 	g := &group{t: t}
 	for i := 0; i < n; i++ {
 		e, r, c := newEngine(b)

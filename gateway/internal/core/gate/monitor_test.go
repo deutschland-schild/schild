@@ -10,6 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -42,7 +43,7 @@ func liveCounters(t *testing.T, m *impl.Monitor) cm.TrafficCounters {
 // measurement finding 2: the counter stayed 0).
 func TestMonitorCountsObservedRateLimits(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
-	b := config.Behaviour{PresetLimits: config.BehaviourOff}
+	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}

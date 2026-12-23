@@ -47,7 +47,7 @@ func runPreflight(args []string) error {
 	if err != nil {
 		return err
 	}
-	printStoredSettings(dir, base)
+	printStoredSettings(dir, base, *cfgPath)
 	notes, modulesErr := localChecks(cfg, *cfgPath, dir, listener)
 	for _, n := range notes {
 		fmt.Printf("  %s\n", n)
@@ -64,7 +64,7 @@ func runPreflight(args []string) error {
 // printStoredSettings is the preflight line about settings the dashboard
 // stored that no longer fit schild.yaml (FEAT-12). It only reads, and only a
 // store that exists and has this build's schema.
-func printStoredSettings(dataDir string, base map[string]any) {
+func printStoredSettings(dataDir string, base map[string]any, configPath string) {
 	db := filepath.Join(dataDir, "schild.db")
 	if _, err := os.Stat(db); err != nil {
 		return
@@ -79,7 +79,7 @@ func printStoredSettings(dataDir string, base map[string]any) {
 		return
 	}
 	defer st.Close()
-	for _, n := range core.DroppedSettings(context.Background(), st, base) {
+	for _, n := range core.DroppedSettings(context.Background(), st, base, configPath) {
 		fmt.Printf("  WARN      %s\n", n)
 	}
 }

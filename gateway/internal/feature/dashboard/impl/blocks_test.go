@@ -130,7 +130,10 @@ func TestFirewallScopeIsNarrow(t *testing.T) {
 // Unblocking in the dashboard ends the block for good (FEAT-10): it leaves the
 // list and the next answer to the firewall, at once.
 func TestUnblockTakesTheBlockOutOfTheFirewall(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: manyAgentCalls, Extra: "behaviour:\n  presets: [wordpress]\n  scenarios:\n    login_bruteforce: {mode: block}\n"})
+	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{
+		"agentapi":  manyAgentCalls["agentapi"],
+		"behaviour": `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}}`,
+	}})
 	h.Login()
 	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)

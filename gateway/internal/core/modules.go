@@ -39,6 +39,9 @@ type LoadedModules struct {
 	// (apps.schild.modules). The core knows none of them. It puts them into every
 	// config it makes itself, or a website added while it runs would reset them.
 	Settings map[string]json.RawMessage
+	// Listed: the config lists its modules, so one that is missing was left out on
+	// purpose. Without a list all modules of the build run.
+	Listed bool
 	// AtConfigEnd is SchildCore.AtConfigEnd. Who loaded the modules knows when their
 	// config ends.
 	AtConfigEnd func(f func() error)
@@ -95,7 +98,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 // not work yet: useModules puts them to work.
 func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *config.Site) (*moduleSet, error) {
 	from := loaded.Factories
-	if err := gw.checkModules(ctx, from, next); err != nil {
+	if err := gw.checkModules(ctx, loaded, next); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), settings: loaded.Settings, atConfigEnd: loaded.AtConfigEnd}
@@ -149,13 +152,17 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if _, _, err = modules.Find[dashboard.Pages](core); err != nil {
 		return nil, err
 	}
+	if set.gate.Behaviour == nil {
+		gw.log.Warn("the Caddy config leaves out the module " + behaviourModule + ": no behaviour rule, no rate limit and no block of a client works")
+	}
 	set.takeEvents = modules.All[modules.EventLogObserver](core)
 	return set, nil
 }
 
 // checkModules refuses a build that lacks a module somebody relies on: next, the
 // settings of the config (nil: those that run), or what is stored.
-func (gw *Gateway) checkModules(ctx context.Context, from map[string]modules.SchildServiceFactory, next *config.Site) error {
+func (gw *Gateway) checkModules(ctx context.Context, loaded LoadedModules, next *config.Site) error {
+	from := loaded.Factories
 	if next == nil {
 		next = gw.Config()
 	}
@@ -163,7 +170,7 @@ func (gw *Gateway) checkModules(ctx context.Context, from map[string]modules.Sch
 		gw.checkLockModule(ctx, from),
 		checkRoutesModule(gw.dataDir, from),
 		CheckRulesModule(next, from),
-		CheckBehaviourModule(next, from),
+		gw.checkBehaviourModule(loaded),
 		gw.checkAgentModule(ctx, from),
 		CheckModuleListeners(next, from),
 		gw.checkWebsiteBlocks(ctx, from),

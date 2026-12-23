@@ -73,9 +73,6 @@ func TestNetworkKeysRefused(t *testing.T) {
 			t.Errorf("%s: want schema error, got %v", k, err)
 		}
 	}
-	if _, err := ParseSite([]byte(base + "behaviour: {distributed: {wave_hint: {enabled: false}}}\n")); contract.CodeOf(err) != contract.CodeSchema {
-		t.Errorf("wave_hint: want schema error, got %v", err)
-	}
 }
 
 // D73: crs and local block, crowdsec detects; the old keys are refused.

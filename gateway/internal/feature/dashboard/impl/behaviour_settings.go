@@ -15,9 +15,8 @@ func thresholdsView(t config.Thresholds) scenarioThresholds {
 }
 
 func (s *DashboardService) behaviourSettings(ctx context.Context) behaviourSettings {
-	b := s.config().Behaviour
 	in := s.rules().Rules()
-	out := behaviourSettings{Presets: append([]string{}, b.Presets...), LearningUntil: timeTextOrNil(in.LearningUntil),
+	out := behaviourSettings{Presets: append([]string{}, s.rules().Settings().Presets...), LearningUntil: timeTextOrNil(in.LearningUntil),
 		BlockCapS: events.MaxBlockDefaultS, BlockStepsS: append([]int{}, events.LadderDefault...),
 		HostingBlockStepsS: append([]int{}, events.LadderHosting...), HostingBlockCapS: events.MaxBlockHostingS}
 	for _, x := range in.Scenarios {

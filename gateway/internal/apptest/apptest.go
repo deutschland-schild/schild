@@ -66,6 +66,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
@@ -142,6 +143,8 @@ type Options struct {
 	CoreOnly bool
 	// Without leaves this module out of the build (not with Listeners).
 	Without string
+	// ListsModules: the config lists its modules, so Without is on purpose.
+	ListsModules bool
 	// BotsNow is the clock of the bot engine (age of the range snapshots);
 	// nil: a time inside the 30 days of the shipped snapshot, so tests of
 	// verification do not depend on the day they run.
@@ -257,6 +260,7 @@ func New(t testing.TB, o Options) *Harness {
 		delete(loaded, o.Without)
 		var forConfig core.LoadedModules
 		if forConfig, h.endModules, err = oneConfig(t, loaded, h.withDashboardAddress(h.AllModuleSettings())); err == nil {
+			forConfig.Listed = o.ListsModules
 			gw, err = core.NewGateway(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
 		}
 	}
@@ -347,6 +351,12 @@ func NeededModules(t testing.TB, more ...string) core.LoadedModules {
 		factories[id] = caddyplugin.Modules()[id]
 	}
 	return LoadModules(t, factories)
+}
+
+// BehaviourSettings are the settings the module schild.behaviour applies.
+func (h *Harness) BehaviourSettings() behaviour.SettingsInForce {
+	h.T.Helper()
+	return Module[behaviour.Rules](h).Settings()
 }
 
 // LoadModules gives a gateway of core.NewGateway its modules, and ends them with the test.

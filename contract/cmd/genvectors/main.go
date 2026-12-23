@@ -160,9 +160,9 @@ func main() {
 	genEventsManualBlocks(g)
 	genSiteConfigNoProtectionMode(g)
 	// D92 (2026-11-19): no browser check, recommended scenario modes.
-	genSiteConfigRecommendedScenarios(g)
+	g.retireAll("config/schild", 1, 0) // see genSiteConfigV04
 	// D95 (2026-11-19): preset limits switched one by one.
-	genSiteConfigPresetLimitModes(g)
+	g.retireAll("config/schild", 2, 2) // see genSiteConfigV04
 	// D105 (MVP-27): the records of a group of gateways.
 	clusterRecordLate := genClusterRecord(g)
 	// Draft (MVP-36): the audit log.
@@ -245,6 +245,12 @@ func (g *gen) retire(c string, valid bool) {
 		sub = "valid"
 	}
 	g.counter[c+"/"+sub]++
+}
+
+// retireAll is retire for several vectors in a row.
+func (g *gen) retireAll(c string, valid, invalid int) {
+	g.counter[c+"/valid"] += valid
+	g.counter[c+"/invalid"] += invalid
 }
 
 func (g *gen) valid(c, name, desc string, ctx vectors.Context, raw []byte, decoded any) {

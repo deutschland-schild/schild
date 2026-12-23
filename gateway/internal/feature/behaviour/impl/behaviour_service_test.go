@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
@@ -28,6 +29,11 @@ func newCore(t *testing.T) modules.SchildCore {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Services: func() []modules.SchildService { return nil }, Config: func() *config.Site { return &config.Site{} }}
+}
+
+func defaultSettings() (c behaviourconfig.BehaviourConfig) {
+	c.SetDefaults()
+	return c
 }
 
 // Each loop is missed late: without the writer the request that starts a block
@@ -45,7 +51,7 @@ func TestLoopsOfAConfig(t *testing.T) {
 			running = append(running, name)
 			return func() { running = slices.DeleteFunc(running, func(n string) bool { return n == name }) }
 		}
-		m := NewBehaviourService(core, NewBehaviourState(t.Context(), core))
+		m := NewBehaviourService(defaultSettings(), core, NewBehaviourState(t.Context(), core))
 		if len(running) != 0 {
 			t.Errorf("loops of a config that may be refused: %v", running)
 		}
@@ -93,7 +99,7 @@ func (nobody) Any() bool                              { return false }
 func TestErasureOfTheGroupEndsTheBlock(t *testing.T) {
 	core := newCore(t)
 	core.ForBehaviour.Released = nobody{}
-	m := NewBehaviourService(core, NewBehaviourState(t.Context(), core))
+	m := NewBehaviourService(defaultSettings(), core, NewBehaviourState(t.Context(), core))
 	ip, now := netip.MustParseAddr("203.0.113.7"), time.Now()
 	if !m.Engine.ApplyBlock(behaviour.Block{Key: behaviour.BlockKey(ip), Scenario: behaviour.BlockByHand, NetClass: "hosting", Level: 1, Since: now, Until: now.Add(time.Hour), Duration: time.Hour, Incident: "AAAA-BBBB"}) {
 		t.Fatal("not blocked")

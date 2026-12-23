@@ -51,20 +51,20 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := core.DroppedSettings(ctx, h.Gateway.Store, base); len(n) != 0 {
+	if n := core.DroppedSettings(ctx, h.Gateway.Store, base, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes without an overlay: %v", n)
 	}
 	if code, b := h.API("PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}}); code != 200 {
 		t.Fatalf("settings: %d %s", code, b)
 	}
-	if n := core.DroppedSettings(ctx, h.Gateway.Store, base); len(n) != 0 {
+	if n := core.DroppedSettings(ctx, h.Gateway.Store, base, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes for a valid overlay: %v", n)
 	}
 	// ADR-0004: a mode an older version stored means nothing and drops nothing.
 	if err := h.Gateway.Store.Put(ctx, "settings_overlay_v1", []byte(`{"mode":"learn"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if n := core.DroppedSettings(ctx, h.Gateway.Store, base); len(n) != 0 {
+	if n := core.DroppedSettings(ctx, h.Gateway.Store, base, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes for an old mode: %v", n)
 	}
 	// What an older version stored, or what a changed schild.yaml no longer
@@ -72,7 +72,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if err := h.Gateway.Store.Put(ctx, "retention_runtime_config_v1", []byte(`{"raw_ip_days":999}`)); err != nil {
 		t.Fatal(err)
 	}
-	notes := core.DroppedSettings(ctx, h.Gateway.Store, base)
+	notes := core.DroppedSettings(ctx, h.Gateway.Store, base, filepath.Join(dir, "schild.yaml"))
 	if len(notes) != 1 || !strings.Contains(notes[0], "NOT applied") || !strings.Contains(notes[0], "schild.yaml") {
 		t.Fatalf("notes: %v", notes)
 	}
@@ -94,7 +94,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if h2.Gateway.SettingsDropped() || hasReason(t, h2, "dashboard_settings_dropped") {
 		t.Fatal("still reported after the settings were saved again")
 	}
-	if n := core.DroppedSettings(ctx, h2.Gateway.Store, base); len(n) != 0 {
+	if n := core.DroppedSettings(ctx, h2.Gateway.Store, base, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes after saving again: %v", n)
 	}
 }

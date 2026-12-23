@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -31,7 +32,7 @@ func TestWPLoginActionThroughGate(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t, decide.ModeAutoblock)
-			b := config.Behaviour{Presets: []string{"wordpress"}}
+			b := behaviourconfig.BehaviourConfig{Presets: []string{"wordpress"}}
 			b.Scenarios.Get(config.ScenarioLoginBruteforce).Mode = config.BehaviourBlock
 			eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 			useBehaviour(e.g, eng)
@@ -47,7 +48,7 @@ func TestWPLoginActionThroughGate(t *testing.T) {
 
 func TestTrustedProxyFallbackNotAutoBlocked(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
-	b := config.Behaviour{
+	b := behaviourconfig.BehaviourConfig{
 		Presets: []string{"wordpress"},
 	}
 	b.Scenarios.Get(config.ScenarioLoginBruteforce).Mode = config.BehaviourBlock
@@ -84,7 +85,7 @@ func TestTrustedProxyFallbackNotAutoBlocked(t *testing.T) {
 
 func TestSpoofedSearchBotNotExemptFromAggressiveCrawl(t *testing.T) {
 	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
-	b := config.Behaviour{}
+	b := behaviourconfig.BehaviourConfig{}
 	b.Scenarios.Get(config.ScenarioAggressiveCrawl).Mode = config.BehaviourBlock
 	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 	useBehaviour(e.g, eng)

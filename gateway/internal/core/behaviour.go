@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // tellSettings hands the settings to the modules of set that prepare them.
@@ -18,7 +19,7 @@ func (gw *Gateway) tellSettings(ctx context.Context, set *moduleSet, c *config.S
 	if len(take) == 0 {
 		return
 	}
-	s := modules.Settings{Site: c, DashboardLimits: gw.dashLimits, InstalledAt: gw.InstalledAt(ctx)}
+	s := modules.Settings{Site: c, BehaviourChange: gw.storedBehaviour().Change, DashboardLimits: gw.dashLimits, InstalledAt: gw.InstalledAt(ctx)}
 	for _, m := range take {
 		m.UseSettings(ctx, s)
 	}
@@ -63,7 +64,7 @@ func (gw *Gateway) ApplyDistributed(ctx context.Context, detectors map[string]st
 		_ = json.Unmarshal(b, &m)
 		sub(dets, id)["thresholds"] = m
 	}
-	return gw.commit(ctx, ov, gw.dashLimits, false, func(o auditlog.Origin, prev, next *config.Site) []auditlog.Entry {
+	return gw.commit(ctx, ov, gw.dashLimits, false, func(o auditlog.Origin, prev, next behaviour.SettingsInForce) []auditlog.Entry {
 		return one("distributed.set", "distributed", "", distributedState(prev), distributedState(next))(o)
 	})
 }
@@ -117,7 +118,7 @@ func (gw *Gateway) ApplyBehaviour(ctx context.Context, scenarios map[string]stri
 	for id, mode := range presetLimitModes {
 		sub(beh, "preset_limit_modes")[id] = mode
 	}
-	return gw.commit(ctx, ov, gw.dashLimits, false, func(o auditlog.Origin, prev, next *config.Site) []auditlog.Entry {
+	return gw.commit(ctx, ov, gw.dashLimits, false, func(o auditlog.Origin, prev, next behaviour.SettingsInForce) []auditlog.Entry {
 		return one("behaviour.set", "behaviour", "", behaviourState(prev), behaviourState(next))(o)
 	})
 }
@@ -128,7 +129,7 @@ func (gw *Gateway) SetDashboardLimits(ctx context.Context, limits []config.RateL
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	old := append([]config.RateLimit(nil), gw.dashLimits...)
-	return gw.commit(ctx, gw.overlay, limits, true, func(o auditlog.Origin, _, _ *config.Site) []auditlog.Entry {
+	return gw.commit(ctx, gw.overlay, limits, true, func(o auditlog.Origin, _, _ behaviour.SettingsInForce) []auditlog.Entry {
 		return limitEntries(o, old, limits)
 	})
 }
@@ -136,13 +137,24 @@ func (gw *Gateway) SetDashboardLimits(ctx context.Context, limits []config.RateL
 // commit validates overlay and dashboard limits, persists and applies them.
 // Caller holds a.mu. audit builds the entries of the change from the
 // configuration before and after; they are written with the value.
-func (gw *Gateway) commit(ctx context.Context, ov map[string]any, dash []config.RateLimit, limitsChanged bool, audit func(o auditlog.Origin, prev, next *config.Site) []auditlog.Entry) (*config.Site, error) {
+func (gw *Gateway) commit(ctx context.Context, ov map[string]any, dash []config.RateLimit, limitsChanged bool, audit func(o auditlog.Origin, prev, next behaviour.SettingsInForce) []auditlog.Entry) (*config.Site, error) {
 	next, err := gw.mergedWith(ov, dash)
 	if err != nil {
 		return nil, err
 	}
-	was := gw.Config()
-	entries := func(o auditlog.Origin) []auditlog.Entry { return audit(o, was, next) }
+	b := gw.modules.Load().behaviour()
+	if b == nil {
+		return nil, errNoBehaviour
+	}
+	was, err := b.MergeSettings(gw.storedBehaviour())
+	if err != nil {
+		return nil, err
+	}
+	is, err := b.MergeSettings(storedBehaviourOf(ov, dash))
+	if err != nil {
+		return nil, err
+	}
+	entries := func(o auditlog.Origin) []auditlog.Entry { return audit(o, was, is) }
 	if limitsChanged {
 		b, _ := json.Marshal(dash)
 		if err := gw.putAudited(ctx, dashLimitsKey, b, entries); err != nil {
@@ -161,6 +173,6 @@ func (gw *Gateway) commit(ctx context.Context, ov map[string]any, dash []config.
 	prev := gw.Config()
 	gw.cfg.Store(next)
 	gw.applyRuntime(ctx, prev, next)
-	gw.log.Info("behaviour settings changed in the dashboard", "rate_limits", len(next.Behaviour.RateLimits), "preset_limit_modes", len(next.Behaviour.PresetLimitModes))
+	gw.log.Info("behaviour settings changed in the dashboard", "rate_limits", len(is.RateLimits), "preset_limit_modes", len(is.PresetLimitModes))
 	return next, nil
 }

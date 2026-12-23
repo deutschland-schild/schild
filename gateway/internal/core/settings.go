@@ -34,19 +34,17 @@ func (gw *Gateway) merged(ov map[string]any) (*config.Site, error) {
 	return gw.mergedWith(ov, gw.dashLimits)
 }
 
-// mergedWith merges the overlay and appends the dashboard rate limits to
-// behaviour.rate_limits, then validates everything like schild.yaml. A build
-// without the module schild.behaviour refuses what would need it, whether a
-// person here or another gateway of the group sets it.
+// mergedWith merges the overlay and validates the result like schild.yaml. The
+// module schild.behaviour checks its part of the overlay and the dashboard rate
+// limits. Without it what would need it is refused, whether a person here or
+// another gateway of the group sets it.
 func (gw *Gateway) mergedWith(ov map[string]any, dash []config.RateLimit) (*config.Site, error) {
-	next, err := mergeConfig(gw.base, ov, dash)
+	next, err := mergeConfig(gw.base, ov)
 	if err != nil {
 		return nil, err
 	}
-	if set := gw.modules.Load(); set != nil {
-		if err := checkBehaviour(next, set.gate.Behaviour != nil); err != nil {
-			return nil, err
-		}
+	if err := gw.checkBehaviourChange(storedBehaviourOf(ov, dash)); err != nil {
+		return nil, err
 	}
 	gw.useRuntimeRetention(next)
 	return next, nil
@@ -101,7 +99,7 @@ func (gw *Gateway) takeRetention(ctx context.Context, old, value []byte) error {
 // changeRetention runs change, which gets the values of the config file, and puts its
 // result in force. The caller holds gw.mu.
 func (gw *Gateway) changeRetention(ctx context.Context, change func(file retention.RetentionConfig) error) (*config.Site, error) {
-	site, err := mergeConfig(gw.base, nil, nil)
+	site, err := mergeConfig(gw.base, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +122,11 @@ func (gw *Gateway) useRuntimeRetention(site *config.Site) {
 }
 
 func (gw *Gateway) applyRuntime(ctx context.Context, prev, next *config.Site) {
+	gw.useSite(ctx, next)
+	gw.logConfigChange(ctx, time.Now().UTC(), prev.Mode, next)
+}
+
+func (gw *Gateway) useSite(ctx context.Context, next *config.Site) {
 	s := gw.Gate.Settings()
 	s.Mode = next.Mode
 	gw.Gate.SetSettings(s)
@@ -132,7 +135,6 @@ func (gw *Gateway) applyRuntime(ctx context.Context, prev, next *config.Site) {
 	if err := gw.applyComponents(ctx, next); err != nil {
 		gw.log.Warn("apply component config", "err", err)
 	}
-	gw.logConfigChange(ctx, time.Now().UTC(), prev.Mode, next)
 }
 
 // evalLimits reads the WAF evaluation slots:

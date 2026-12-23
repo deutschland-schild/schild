@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -248,7 +249,7 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 			t.Fatal(err)
 		}
 		useEngine(e.g, inst)
-		b := config.Behaviour{PresetLimits: config.BehaviourOff}
+		b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 		for _, id := range config.ScenarioIDs {
 			b.Scenarios.Get(id).Mode = config.BehaviourObserve
 		}

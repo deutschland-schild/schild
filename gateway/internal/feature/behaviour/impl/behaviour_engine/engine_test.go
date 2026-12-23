@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
 var t0 = time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)
@@ -71,8 +72,8 @@ type clock struct{ t time.Time }
 
 func (c *clock) now() time.Time      { return c.t }
 func (c *clock) add(d time.Duration) { c.t = c.t.Add(d) }
-func modes(m map[string]string) config.Behaviour {
-	b := config.Behaviour{PresetLimits: config.BehaviourOff}
+func modes(m map[string]string) behaviourconfig.BehaviourConfig {
+	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
@@ -85,11 +86,11 @@ func modes(m map[string]string) config.Behaviour {
 // installedLongAgo: the learning period is over in most tests.
 var installedLongAgo = t0.Add(-60 * 24 * time.Hour)
 
-func newEngine(b config.Behaviour) (*Engine, *rec, *clock) {
+func newEngine(b behaviourconfig.BehaviourConfig) (*Engine, *rec, *clock) {
 	return newEngineInstalled(b, installedLongAgo)
 }
 
-func newEngineInstalled(b config.Behaviour, installed time.Time) (*Engine, *rec, *clock) {
+func newEngineInstalled(b behaviourconfig.BehaviourConfig, installed time.Time) (*Engine, *rec, *clock) {
 	e := NewEmptyEngine(Config{Behaviour: b, InstalledAt: installed})
 	r := &rec{}
 	e.Sink = r.sink()
@@ -690,7 +691,7 @@ func TestPresetLimits(t *testing.T) {
 // FEAT-05: left open, every preset limit takes its recommendation; its own entry
 // wins over the one mode for all; a route two presets share is generic.
 func TestPresetLimitModes(t *testing.T) {
-	byID := func(b config.Behaviour) map[string]*Limit {
+	byID := func(b behaviourconfig.BehaviourConfig) map[string]*Limit {
 		e, _, _ := newEngine(b)
 		out := map[string]*Limit{}
 		for _, l := range e.Limits() {

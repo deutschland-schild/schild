@@ -12,70 +12,9 @@ import (
 // v0.4 (MVP-17): behaviour across requests and rate limits. Appended after
 // the v0.3 vectors so that every earlier vector keeps its number.
 
-func genSiteConfigV04(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, m map[string]any) {
-		g.add(c, name, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	login := map[string]any{"id": "wp-login", "label": "WordPress Anmeldung", "route": "/wp-login.php", "methods": []string{"POST"}, "limit": 10, "per": "1m", "burst": 10, "mode": "block"}
-	full := func() map[string]any {
-		return map[string]any{
-			"presets":       []string{"wordpress", "generic"},
-			"preset_limits": "observe",
-			"scenarios": map[string]any{
-				"login_bruteforce":    map[string]any{"mode": "block", "thresholds": map[string]any{"count": 5, "window_s": 60, "slow_count": 30, "slow_window_s": 3600}},
-				"credential_stuffing": map[string]any{"mode": "observe", "thresholds": map[string]any{"count": 10, "window_s": 600}},
-				"path_probing":        map[string]any{"mode": "challenge", "thresholds": map[string]any{"count": 20, "window_s": 60}},
-				"aggressive_crawl":    map[string]any{"mode": "observe", "thresholds": map[string]any{"count": 120, "window_s": 60, "baseline_factor": 10}},
-				"waf_repeat":          map[string]any{"mode": "off"},
-			},
-			"rate_limits": []any{login,
-				map[string]any{"route": "/wp-json/contact-form-7/v1/contact-forms/*/feedback", "methods": []string{"POST"}, "limit": 3, "per": "10m", "site": "verein.example"},
-				map[string]any{"route": "/api/**", "methods": []string{"POST", "PUT", "PATCH", "DELETE"}, "limit": 60, "per": "1m", "burst": 120, "mode": "observe"},
-			},
-		}
-	}
-	m := siteConfig()
-	m["behaviour"] = map[string]any{}
-	add(true, "", "behaviour-defaults", "v0.4: empty behaviour section, every scenario and preset limit on its default.", m)
-	m = siteConfig()
-	m["behaviour"] = full()
-	add(true, "", "behaviour-full", "v0.4: scenarios with modes and thresholds, own rate limits with wildcards and a site.", m)
-	m = siteConfig()
-	m["behaviour"] = map[string]any{"rate_limits": []any{map[string]any{"route": "/**", "limit": 600, "per": "1m", "confirm_site_wide": true}}}
-	add(true, "", "behaviour-site-wide-confirmed", "v0.4: a limit on the whole site with the explicit confirm flag.", m)
-	m = siteConfig()
-	m["behaviour"] = map[string]any{"rate_limits": []any{map[string]any{"route": "/", "limit": 30, "per": "1s"}, map[string]any{"route": "/search", "methods": []string{"GET"}, "limit": 20, "per": "24h"}}}
-	add(true, "", "behaviour-root-and-day", "v0.4: the start page alone is not the whole site; 24h is the longest period.", m)
-	m = siteConfig()
-	m["behaviour"] = map[string]any{"scenarios": map[string]any{"login_bruteforce": map[string]any{"mode": "block"}}}
-	add(true, "", "behaviour-one-scenario", "v0.4: switch on one scenario, defaults for the rest.", m)
-
-	for _, f := range []struct {
-		name string
-		code contract.Code
-		beh  map[string]any
-		desc string
-	}{
-		{"behaviour-site-wide-unconfirmed", contract.CodeSchema, map[string]any{"rate_limits": []any{map[string]any{"route": "/**", "limit": 600, "per": "1m"}}}, "v0.4: a limit on the whole site needs confirm_site_wide."},
-		{"behaviour-site-wide-false", contract.CodeSchema, map[string]any{"rate_limits": []any{map[string]any{"route": "/*/**", "limit": 600, "per": "1m", "confirm_site_wide": false}}}, "v0.4: confirm_site_wide false is no confirmation."},
-		{"behaviour-duplicate-limit-id", contract.CodeConfig, map[string]any{"rate_limits": []any{login, login}}, "v0.4: rate limit ids are unique."},
-		{"behaviour-unknown-scenario", contract.CodeSchema, map[string]any{"scenarios": map[string]any{"ssh_bruteforce": map[string]any{"mode": "block"}}}, "v0.4: fixed scenarios only (network-level SSH is MVP-15)."},
-		{"behaviour-unknown-mode", contract.CodeSchema, map[string]any{"scenarios": map[string]any{"path_probing": map[string]any{"mode": "ban"}}}, "v0.4: modes off, observe, challenge, block."},
-		{"behaviour-threshold-one", contract.CodeSchema, map[string]any{"scenarios": map[string]any{"login_bruteforce": map[string]any{"thresholds": map[string]any{"count": 1}}}}, "v0.4: a single failed login never triggers."},
-		{"behaviour-per-too-long", contract.CodeSchema, map[string]any{"rate_limits": []any{map[string]any{"route": "/login", "limit": 5, "per": "25h"}}}, "v0.4: at most 24 h per period."},
-		{"behaviour-route-relative", contract.CodeSchema, map[string]any{"rate_limits": []any{map[string]any{"route": "wp-login.php", "limit": 5, "per": "1m"}}}, "v0.4: routes start with a slash."},
-		{"behaviour-unknown-preset", contract.CodeSchema, map[string]any{"presets": []string{"magento"}}, "v0.4: known presets only."},
-		{"behaviour-limit-challenge", contract.CodeSchema, map[string]any{"rate_limits": []any{map[string]any{"route": "/login", "limit": 5, "per": "1m", "mode": "challenge"}}}, "v0.4: rate limits observe or block (429), no challenge."},
-		{"behaviour-crawl-slow-window", contract.CodeSchema, map[string]any{"scenarios": map[string]any{"aggressive_crawl": map[string]any{"thresholds": map[string]any{"slow_count": 1000}}}}, "v0.4: aggressive_crawl has its own thresholds."},
-		{"behaviour-unknown-key", contract.CodeSchema, map[string]any{"share_with_labs": true}, "v0.4: no option sends behaviour data anywhere."},
-	} {
-		m := siteConfig()
-		m["behaviour"] = f.beh
-		add(false, f.code, f.name, f.desc, m)
-	}
-}
+// genSiteConfigV04 keeps the numbers of the vectors of the section behaviour: the
+// settings lie with the module of the gateway, and its tests have the cases.
+func genSiteConfigV04(g *gen) { g.retireAll("config/schild", 5, 12) }
 
 func genEventsV04(g *gen) {
 	const c = "events"

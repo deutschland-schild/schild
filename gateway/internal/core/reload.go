@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
@@ -27,7 +28,6 @@ import (
 // replaces. mode means nothing any more (ADR-0004).
 var liveKeys = []string{
 	"audit.keep_days",
-	"behaviour",
 	"listen.proxy",
 	"mode",
 	"retention.max_size_mb",
@@ -78,6 +78,12 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 	}
 	if err := gw.checkSameGroup(loaded.Factories); err != nil {
 		return nil, err
+	}
+	gw.mu.Lock()
+	err = checkStored(loaded.behaviour(), gw.storedBehaviour())
+	gw.mu.Unlock()
+	if err != nil {
+		return nil, fmt.Errorf("apps.schild.modules.behaviour does not fit the settings made in the dashboard: %w", err)
 	}
 	c.unlock = gw.holdLocks()
 	switch {
@@ -142,7 +148,7 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	}
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
-	cur, err := mergeConfig(gw.base, nil, nil)
+	cur, err := mergeConfig(gw.base, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +159,7 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if len(keys) > 0 {
 		return nil, &StartOnlyError{Keys: keys}
 	}
-	merged, err := mergeConfig(base, gw.overlay, gw.dashLimits)
+	merged, err := mergeConfig(base, gw.overlay)
 	if err != nil {
 		return nil, fmt.Errorf("%s does not fit the settings made in the dashboard: %w", path, err)
 	}
@@ -170,13 +176,21 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	gw := c.gw
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
-	next, err := mergeConfig(c.base, gw.overlay, gw.dashLimits)
+	next, err := mergeConfig(c.base, gw.overlay)
 	if err != nil {
 		return err
+	}
+	if c.modules != nil {
+		// The dashboard may have changed them since CheckLoad.
+		if err := checkStored(c.modules.behaviour(), gw.storedBehaviour()); err != nil {
+			return err
+		}
 	}
 	gw.useRuntimeRetention(next)
 	prev := gw.Config()
 	gw.base = c.base
+	// Last, because it is about the settings of the modules too.
+	defer func() { gw.logConfigChange(ctx, time.Now().UTC(), prev.Mode, next) }()
 	if c.modules != nil {
 		// After the settings: the new modules read them, the old ones may
 		// still answer requests on their way.
@@ -187,7 +201,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	}
 	gw.cfg.Store(next)
 	gw.auditConfigApplied(ctx, next)
-	gw.applyRuntime(ctx, prev, next)
+	gw.useSite(ctx, next)
 	return nil
 }
 

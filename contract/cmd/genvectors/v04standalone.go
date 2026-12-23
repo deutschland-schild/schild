@@ -41,7 +41,6 @@ func genSiteConfigV04Standalone(g *gen) {
 	m := caddyIngress(standaloneConfig())
 	m["ingress"].(map[string]any)["unprotected_sites"] = []string{"static.verein.example", "*.preview.verein.example"}
 	m["listen"] = map[string]any{"metrics": "127.0.0.1:9101"}
-	m["behaviour"] = map[string]any{"distributed": map[string]any{"learning_days": 14}}
 	add(true, "", "standalone-ingress", "v0.4 MVP-19: without the network, the operator's Caddyfile and Caddy storage, two sites deliberately without schild.", m)
 	g.retire(c, true) // ingress-networked (D72: no network)
 	g.retire(c, true) // network-enabled-explicit (D72: no network)
