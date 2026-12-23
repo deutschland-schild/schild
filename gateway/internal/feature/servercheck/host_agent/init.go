@@ -1,4 +1,4 @@
-package hostagent
+package host_agent
 
 import (
 	"crypto/ed25519"

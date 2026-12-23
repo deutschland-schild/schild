@@ -29,6 +29,7 @@ var forbidden = []string{
 // which is forbidden with everything else in it. Each is named in full: a new package of
 // the module stays forbidden.
 var allowed = []string{
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli",
 }
 
@@ -47,7 +48,6 @@ func TestNoProxyDependencies(t *testing.T) {
 		if len(deps) < 10 {
 			t.Fatalf("go list -deps returned %d packages", len(deps))
 		}
-		var hostagent bool
 		linked := 0
 		for _, d := range deps {
 			if slices.Contains(allowed, d) {
@@ -59,13 +59,9 @@ func TestNoProxyDependencies(t *testing.T) {
 					t.Errorf("schild-agent (tags %q) links %s", tags, d)
 				}
 			}
-			hostagent = hostagent || d == "github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 		}
 		if linked != len(allowed) {
 			t.Errorf("schild-agent (tags %q) links %d of the packages %v", tags, linked, allowed)
-		}
-		if !hostagent {
-			t.Errorf("schild-agent (tags %q) does not link internal/host/hostagent", tags)
 		}
 	}
 }

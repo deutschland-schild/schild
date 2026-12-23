@@ -31,8 +31,8 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
@@ -784,7 +784,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		srv.TLS = lsrv.TLSConfig
 		srv.StartTLS()
 		defer srv.Close()
-		st, err := hostagent.Enrol(ctx, hostagent.EnrolOptions{Dir: filepath.Join(t.TempDir(), "agent"), GatewayURL: srv.URL, GatewayName: en.GatewayName,
+		st, err := host_agent.Enrol(ctx, host_agent.EnrolOptions{Dir: filepath.Join(t.TempDir(), "agent"), GatewayURL: srv.URL, GatewayName: en.GatewayName,
 			Pin: en.GatewayPin, Code: en.Code, Hostname: "app-1.example"})
 		if err != nil {
 			t.Fatal(err)

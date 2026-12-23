@@ -1,4 +1,4 @@
-// Package hostagent is the agent of `schild-agent` (FEAT-16, contracts/host-check.md
+// Package host_agent is the agent of `schild-agent` (FEAT-16, contracts/host-check.md
 // sections 3, 5 and 6): it runs the read-only host checks on an app VM,
 // signs the report with its own Ed25519 key and pushes it to the gateway
 // schild over TLS with a pinned certificate.
@@ -7,7 +7,7 @@
 // from the gateway is the ack (status, error, retry_after_s). It talks to
 // nothing but the configured gateway URL (no proxy, no redirects) and never
 // to a lab.
-package hostagent
+package host_agent
 
 import (
 	"bytes"

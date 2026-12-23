@@ -4,7 +4,7 @@
 //
 // It must not import the proxy (Caddy, Coraza, the WAF, the dashboard):
 // schild-agent links only this package, internal/host/hostcheck,
-// internal/host/hostagent and the contract module. cmd/schild-agent's test
+// internal/feature/servercheck/host_agent and the contract module. cmd/schild-agent's test
 // fails when a proxy package shows up in its dependencies.
 package host_cli
 
@@ -22,7 +22,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -163,7 +163,7 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 // once or status. log is used by run and once.
 func Agent(sub string, args []string, log *slog.Logger) error {
 	fs := flag.NewFlagSet("schild-agent "+sub, flag.ExitOnError)
-	dir := fs.String("dir", hostagent.DefaultDir, "agent directory: key (0600) and agent.json, outside any source checkout")
+	dir := fs.String("dir", host_agent.DefaultDir, "agent directory: key (0600) and agent.json, outside any source checkout")
 	switch sub {
 	case "enrol", "enroll":
 		gw := fs.String("gateway", "", "agent URL of the gateway, https://<gateway>:8790 (from the dashboard)")
@@ -178,7 +178,7 @@ func Agent(sub string, args []string, log *slog.Logger) error {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		_, err := hostagent.Enrol(ctx, hostagent.EnrolOptions{Dir: *dir, GatewayURL: *gw, GatewayName: *name, Pin: *pin, Code: *code, KeyID: *keyid,
+		_, err := host_agent.Enrol(ctx, host_agent.EnrolOptions{Dir: *dir, GatewayURL: *gw, GatewayName: *name, Pin: *pin, Code: *code, KeyID: *keyid,
 			Hostname: *hostname, Out: os.Stdout})
 		return err
 	case "init":
@@ -192,7 +192,7 @@ func Agent(sub string, args []string, log *slog.Logger) error {
 		if *gw == "" || *pin == "" || *name == "" {
 			return errors.New("init: --gateway, --gateway-name and --pin are required")
 		}
-		_, err := hostagent.Init(hostagent.InitOptions{Dir: *dir, GatewayURL: *gw, GatewayName: *name, Pin: *pin, KeyFile: *keyFile, KeyID: *keyid,
+		_, err := host_agent.Init(host_agent.InitOptions{Dir: *dir, GatewayURL: *gw, GatewayName: *name, Pin: *pin, KeyFile: *keyFile, KeyID: *keyid,
 			Hostname: *hostname, Out: os.Stdout})
 		return err
 	case "run", "once":
@@ -200,7 +200,7 @@ func Agent(sub string, args []string, log *slog.Logger) error {
 		fs.Var(&apps, "app", "application path to inventory (repeatable; overrides agent.json apps)")
 		interval := fs.Duration("interval", 0, "check interval (default agent.json interval_minutes or 24h; keep it equal to servercheck.agents.interval_minutes on the gateway)")
 		_ = fs.Parse(args)
-		a, err := hostagent.New(*dir, log)
+		a, err := host_agent.New(*dir, log)
 		if err != nil {
 			return err
 		}
@@ -224,7 +224,7 @@ func Agent(sub string, args []string, log *slog.Logger) error {
 		return a.Run(ctx)
 	case "status":
 		_ = fs.Parse(args)
-		st, err := hostagent.LoadState(*dir)
+		st, err := host_agent.LoadState(*dir)
 		if err != nil {
 			return err
 		}
