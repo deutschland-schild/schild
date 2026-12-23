@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 func init() {
@@ -41,8 +40,7 @@ func (m *BotsServiceFactory) Validate() error { return m.Check() }
 
 func (m *BotsServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	state := botsStates.Take(c, func() *impl.BotsState { return impl.NewBotsState(c.BotsNow) })
-	monitoringOn := func() bool { return monitoring.SettingsOf(c).Enabled }
-	s, err := impl.NewBotsService(m.BotsConfig, c.Config(), monitoringOn, c.Sites, c.BotsNow, c.Log, state)
+	s, err := impl.NewBotsService(m.BotsConfig, c.Config(), c.Sites, c.BotsNow, c.Log, state)
 	if err != nil {
 		return nil, err // not s: a nil pointer is no nil interface
 	}

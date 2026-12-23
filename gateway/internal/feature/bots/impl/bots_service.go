@@ -3,7 +3,6 @@ package impl
 import (
 	"context"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -11,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // BotsService is the bot catalogue of one config, and the robots.txt of its websites:
@@ -25,18 +25,19 @@ type BotsService struct {
 	*BotDetector
 
 	// dependencies
-	log *slog.Logger
+	site     *config.Site
+	websites *sites.Registry
+	log      *slog.Logger
 
 	// instantiated
-	robots func() *RobotsObserver // returns nil when nothing is observed
+	robots *RobotsObserver // from Connect, nil when nothing is observed
 
 	// state
 	cancel context.CancelFunc // nil before Start
 }
 
 // NewBotsService: now is the clock for the age of the ranges, nil for time.Now.
-// monitoringOn is asked when all modules of the config are there, not before.
-func NewBotsService(settings bots_config.BotsConfig, site *config.Site, monitoringOn func() bool, websites *sites.Registry, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
+func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites *sites.Registry, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
 	catalogue, err := parseShippedCatalogue()
 	if err != nil {
 		return nil, err
@@ -45,16 +46,24 @@ func NewBotsService(settings bots_config.BotsConfig, site *config.Site, monitori
 	if err != nil {
 		return nil, err
 	}
-	return &BotsService{BotDetector: detector, log: log,
-		robots: sync.OnceValue(func() *RobotsObserver { return newRobotsObserverOf(site, monitoringOn(), websites, log, state) })}, nil
+	return &BotsService{BotDetector: detector, site: site, websites: websites, log: log}, nil
+}
+
+// Connect observes robots.txt only for a monitoring: nobody else shows what comes of it.
+func (s *BotsService) Connect(others modules.Others) error {
+	m, found, err := modules.Find[monitoring.Monitoring](others)
+	if found && m.Settings().Enabled {
+		s.robots = newRobotsObserverOf(s.site, s.websites, s.log, s.state)
+	}
+	return err
 }
 
 // newRobotsObserverOf returns nil when nothing is observed. In proxy mode the gateway
 // fetches the robots.txt of each website from the upstream once an hour. In ingress mode
 // there is no single upstream to ask (backends may be file servers or FastCGI); the
-// websites stay "unklar" there. Only the monitoring shows what comes of it.
-func newRobotsObserverOf(cfg *config.Site, monitoringOn bool, websites *sites.Registry, log *slog.Logger, state *BotsState) *RobotsObserver {
-	if !monitoringOn || cfg.CaddyIngress() || cfg.Upstream.URL == "" {
+// websites stay "unklar" there.
+func newRobotsObserverOf(cfg *config.Site, websites *sites.Registry, log *slog.Logger, state *BotsState) *RobotsObserver {
+	if cfg.CaddyIngress() || cfg.Upstream.URL == "" {
 		return nil
 	}
 	fetch, err := newUpstreamFetch(cfg.Upstream.URL, 0)
@@ -75,8 +84,8 @@ func (s *BotsService) Start() {
 	var ctx context.Context
 	ctx, s.cancel = context.WithCancel(context.Background())
 	s.BotDetector.Start(ctx)
-	if robots := s.robots(); robots != nil {
-		robots.start(ctx)
+	if s.robots != nil {
+		s.robots.start(ctx)
 	}
 }
 
@@ -86,8 +95,8 @@ func (s *BotsService) Stop() {
 	}
 	s.cancel()
 	s.Close()
-	if robots := s.robots(); robots != nil {
-		robots.close()
+	if s.robots != nil {
+		s.robots.close()
 	}
 }
 
@@ -95,7 +104,7 @@ func (s *BotsService) Stop() {
 func (s *BotsService) State() *BotsState { return s.state }
 
 // Robots is nil when no robots.txt is observed.
-func (s *BotsService) Robots() *RobotsObserver { return s.robots() }
+func (s *BotsService) Robots() *RobotsObserver { return s.robots }
 
 func (s *BotsService) BotID(name string) (uint16, bool) {
 	id := s.ID(name)
@@ -111,26 +120,25 @@ func (s *BotsService) BotName(id uint16) string {
 }
 
 func (s *BotsService) RobotsFetched(website string) bool {
-	robots := s.robots()
-	return robots != nil && !robots.fetchedAt(website).IsZero()
+	return s.robots != nil && !s.robots.fetchedAt(website).IsZero()
 }
 
 // RobotsDisallowed reports whether the robots.txt of a website asks the bot not to
 // read path: false also when nobody knows.
 func (s *BotsService) RobotsDisallowed(website string, bot uint16, path string) bool {
-	robots := s.robots()
-	if robots == nil {
+	if s.robots == nil {
 		return false
 	}
 	b := s.Bot(bot)
 	if b == nil || b.RobotsToken == "" {
 		return false
 	}
-	no, _ := robots.disallowed(website, b.RobotsToken, path)
+	no, _ := s.robots.disallowed(website, b.RobotsToken, path)
 	return no
 }
 
 var (
-	_ modules.SchildService = (*BotsService)(nil)
-	_ bots.Bots             = (*BotsService)(nil)
+	_ modules.SchildService    = (*BotsService)(nil)
+	_ bots.Bots                = (*BotsService)(nil)
+	_ modules.ConnectsToOthers = (*BotsService)(nil)
 )
