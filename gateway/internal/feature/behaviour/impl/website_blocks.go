@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // websiteBlocksKey is the key of the blocks for one website in schild.db, a
@@ -41,8 +42,8 @@ func storedWebsiteBlocks(ctx context.Context, st *store.Store) ([]modules.Websit
 }
 
 // SharedValues shares the blocks for one website with the group.
-func (m *BehaviourService) SharedValues() []modules.SharedValue {
-	return []modules.SharedValue{{Key: websiteBlocksKey, ListID: "id", Take: func(ctx context.Context, old, value []byte) error {
+func (m *BehaviourService) SharedValues() []cluster.SharedValue {
+	return []cluster.SharedValue{{Key: websiteBlocksKey, ListID: "id", Take: func(ctx context.Context, old, value []byte) error {
 		m.websites.mu.Lock()
 		defer m.websites.mu.Unlock()
 		if err := m.core.Store.Swap(ctx, websiteBlocksKey, old, value); err != nil {

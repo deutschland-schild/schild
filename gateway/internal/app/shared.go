@@ -10,8 +10,8 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // coreShares is what the core shares with the group, said as a module says it.
@@ -22,8 +22,8 @@ const agentPseudonymKey = "agent_pseudonym_key_v1"
 
 // SharedValues are the settings the dashboard changes, who changed them, and the
 // rule exceptions.
-func (c coreShares) SharedValues() []modules.SharedValue {
-	return []modules.SharedValue{
+func (c coreShares) SharedValues() []group.SharedValue {
+	return []group.SharedValue{
 		{Key: dashLimitsKey, ListID: "id", Take: c.a.takeStoredSettings(dashLimitsKey)},
 		{Key: overlayKey, Depth: 8, Take: c.a.takeStoredSettings(overlayKey)},
 		{Key: ownersKey, Depth: 1},
@@ -36,9 +36,9 @@ func (c coreShares) SharedValues() []modules.SharedValue {
 }
 
 // SharedTables are the tables of schild.db that a group has in common.
-func (c coreShares) SharedTables() []modules.SharedTable {
+func (c coreShares) SharedTables() []group.SharedTable {
 	a := c.a
-	return []modules.SharedTable{
+	return []group.SharedTable{
 		// Of modules, which put them in force (sharedTables). A build without the
 		// module shares them all the same: its state would differ from that of its
 		// group otherwise.
@@ -205,4 +205,4 @@ func (a *App) takeRuleExceptions(ctx context.Context, old, v []byte) error {
 	return nil
 }
 
-var _ modules.SharesOfCore = coreShares{}
+var _ group.SharesOfGateway = coreShares{}

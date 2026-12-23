@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // DynamicRoutesService looks every second whether the routes, their files and what Caddy
@@ -71,5 +72,5 @@ func (s *DynamicRoutesService) load(ctx context.Context) {
 var (
 	_ modules.SchildService    = (*DynamicRoutesService)(nil)
 	_ modules.ChangesCaddyfile = (*DynamicRoutesService)(nil)
-	_ modules.TakesGroupRoutes = (*DynamicRoutesService)(nil)
+	_ cluster.TakesGroupRoutes = (*DynamicRoutesService)(nil)
 )

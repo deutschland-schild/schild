@@ -1,7 +1,7 @@
 // Package cluster is what the gateway knows of its group (ADR-0010,
 // contracts/cluster.md): several gateways that share settings, blocks, logins,
 // certificates and what they counted. What a feature shares it says itself
-// (modules.HasSharedValues, HasSharedTables, SharesBlocks and the like).
+// (cluster.HasSharedValues, HasSharedTables, SharesBlocks and the like).
 package cluster
 
 import (
@@ -42,8 +42,8 @@ type HasGroup interface {
 // starts, before the other services start; Leave, Stop with the other background work,
 // and Close when it ends.
 type Group interface {
-	// Open binds the port of the mesh.
-	Open() error
+	// Open binds the port of the mesh. gateway is what the group asks of this one.
+	Open(gateway Gateway) error
 	Start()
 	// Stop returns at once. The gateway waits for all background work together.
 	Stop()

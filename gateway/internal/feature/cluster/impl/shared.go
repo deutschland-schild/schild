@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // The group of ADR-0010: what the dashboard and the agent API set, who
@@ -113,26 +114,26 @@ func (s *ClusterState) sharedThings() []sharedThing {
 
 // sharedValues are what the core and the modules that run now share, the modules by
 // their id.
-func (s *ClusterState) sharedValues() []modules.SharedValue {
-	out := s.core.ForCluster.Shares.SharedValues()
-	for _, m := range modules.All[modules.HasSharedValues](s.core) {
+func (s *ClusterState) sharedValues() []group.SharedValue {
+	out := s.gateway.Shares.SharedValues()
+	for _, m := range modules.All[group.HasSharedValues](s.core) {
 		out = append(out, m.SharedValues()...)
 	}
 	return out
 }
 
 // sharedTables: that of a module takes the place of the one the core lists.
-func (s *ClusterState) sharedTables() []modules.SharedTable {
-	out := s.core.ForCluster.Shares.SharedTables()
-	for _, m := range modules.All[modules.HasSharedTables](s.core) {
+func (s *ClusterState) sharedTables() []group.SharedTable {
+	out := s.gateway.Shares.SharedTables()
+	for _, m := range modules.All[group.HasSharedTables](s.core) {
 		for _, t := range m.SharedTables() {
-			out = append(slices.DeleteFunc(out, func(of modules.SharedTable) bool { return of.Name == t.Name }), t)
+			out = append(slices.DeleteFunc(out, func(of group.SharedTable) bool { return of.Name == t.Name }), t)
 		}
 	}
 	return out
 }
 
-func (s *ClusterState) sharedValue(key string) (v modules.SharedValue, ok bool) {
+func (s *ClusterState) sharedValue(key string) (v group.SharedValue, ok bool) {
 	for _, v := range s.sharedValues() {
 		if v.Key == key {
 			return v, true
@@ -143,7 +144,7 @@ func (s *ClusterState) sharedValue(key string) (v modules.SharedValue, ok bool) 
 
 // valueThing is a shared value. A reload makes the modules anew, so each call
 // asks for the value of the one that runs.
-func (s *ClusterState) valueThing(v modules.SharedValue) sharedThing {
+func (s *ClusterState) valueThing(v group.SharedValue) sharedThing {
 	var codec entryCodec = objectCodec{depth: v.Depth}
 	switch {
 	case v.ListID != "":
@@ -198,7 +199,7 @@ func (s *ClusterState) kvThing(id string, codec entryCodec, write func(ctx conte
 }
 
 // tableThing is a shared table. The module that runs is asked as for a value.
-func (s *ClusterState) tableThing(t modules.SharedTable) sharedThing {
+func (s *ClusterState) tableThing(t group.SharedTable) sharedThing {
 	return sharedThing{class: t.Class, id: t.Name, codec: tableCodec{pk: store.SharedKeyColumns(t.Name)},
 		read: func(ctx context.Context) ([]byte, error) { return s.core.Store.DumpShared(ctx, t.Name) },
 		write: func(ctx context.Context, old, v []byte) error {
@@ -436,7 +437,7 @@ func (s *ClusterState) takeErasure(ctx context.Context, rec *contract.Record) {
 	if b := s.groupBlocks(); b != nil {
 		b.TakeErasure(ip, rec)
 	}
-	s.core.ForCluster.Erase(ctx, ip, e)
+	s.gateway.Erase(ctx, ip, e)
 }
 
 // tick runs f every d.

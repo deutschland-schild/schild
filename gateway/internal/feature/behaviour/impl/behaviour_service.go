@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // BehaviourService is the behaviour rules, rate limits and blocks of one config, on
@@ -101,7 +102,7 @@ var (
 	_ behaviour.EndsBlocks    = (*BehaviourService)(nil)
 	_ behaviour.WebsiteBlocks = (*BehaviourService)(nil)
 	_ behaviour.Rules         = (*BehaviourService)(nil)
-	_ modules.SharesBlocks    = (*BehaviourService)(nil)
-	_ modules.SharesCounts    = (*BehaviourService)(nil)
-	_ modules.HasSharedValues = (*BehaviourService)(nil)
+	_ cluster.SharesBlocks    = (*BehaviourService)(nil)
+	_ cluster.SharesCounts    = (*BehaviourService)(nil)
+	_ cluster.HasSharedValues = (*BehaviourService)(nil)
 )

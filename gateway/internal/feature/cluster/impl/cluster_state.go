@@ -30,8 +30,9 @@ import (
 // Nothing here belongs to one config. It asks the services that run now.
 type ClusterState struct {
 	// dependencies
-	core modules.SchildCore
-	node *mesh.Node // nil before Open
+	core    modules.SchildCore
+	gateway group.Gateway // empty before Open
+	node    *mesh.Node    // nil before Open
 
 	// background is what the handlers of the node work with until Stop.
 	background context.Context
@@ -130,14 +131,14 @@ type ClusterState struct {
 }
 
 func NewClusterState(core modules.SchildCore) *ClusterState {
-	core.Services = core.ForCluster.Running
 	return &ClusterState{core: core}
 }
 
 // Open opens the node and binds the port of the mesh. A node that cannot run (its port
 // is taken, its key does not load, it belongs to no group) refuses the start, so no
 // gateway of a group runs alone while its readiness answer says 200.
-func (s *ClusterState) Open() error {
+func (s *ClusterState) Open(gateway group.Gateway) error {
+	s.serve(gateway)
 	cfg, dir := s.core.Config().Cluster, mesh.Dir(s.core.DataDir)
 	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: cfg.Listen, Log: s.core.Log, Peers: cfg.Peers})
 	if errors.Is(err, mesh.ErrNoGroup) {
@@ -153,6 +154,13 @@ func (s *ClusterState) Open() error {
 	s.node = node
 	s.background, s.cancel = context.WithCancel(context.Background())
 	return nil
+}
+
+// serve has the group work for gateway. It outlives the config it was made for, so it
+// asks the services that run now.
+func (s *ClusterState) serve(gateway group.Gateway) {
+	s.gateway = gateway
+	s.core.Services = gateway.Running
 }
 
 // Start starts the node and its loops. Every handler of the node is registered before
@@ -179,7 +187,7 @@ func (s *ClusterState) Start() {
 	s.startGroupVersions(ctx)
 	s.startClockWatch(ctx)
 	if s.core.Config().CaddyIngress() {
-		s.startGroupFiles(ctx, s.core.ForCluster.StorageRoot())
+		s.startGroupFiles(ctx, s.gateway.StorageRoot())
 	}
 	if f := testBeforeMesh; f != nil {
 		f(s)
@@ -364,13 +372,13 @@ const markInStep = "in_step"
 
 // groupBlocks and groupCounts are what the module schild.behaviour shares with
 // the group, nil in a build without it.
-func (s *ClusterState) groupBlocks() modules.SharesBlocks {
-	b, _, _ := modules.Find[modules.SharesBlocks](s.core)
+func (s *ClusterState) groupBlocks() group.SharesBlocks {
+	b, _, _ := modules.Find[group.SharesBlocks](s.core)
 	return b
 }
 
-func (s *ClusterState) groupCounts() modules.SharesCounts {
-	c, _, _ := modules.Find[modules.SharesCounts](s.core)
+func (s *ClusterState) groupCounts() group.SharesCounts {
+	c, _, _ := modules.Find[group.SharesCounts](s.core)
 	return c
 }
 

@@ -145,15 +145,6 @@ func TestStateLiesInAStatePool(t *testing.T) {
 	}
 }
 
-// stillInCore are contracts between features that lie in internal/core/modules. The list
-// only gets shorter: a new one is an error, and so is a line that is no longer needed.
-var stillInCore = []string{
-	// of the group
-	"FollowsSharedKey", "HasSharedTables", "HasSharedValues", "SharesBlocks", "SharesCounts", "TakesGroupRoutes",
-	// of the server check
-	"HostReportInfo", "HostReports",
-}
-
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks the
 // modules, or gives them. A type that only features use lies in feature/<name> of the one
 // that offers it.
@@ -220,15 +211,8 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(uses)) {
-		if listed := slices.Contains(stillInCore, name); ast.IsExported(name) && !needed[name] && !listed {
+		if ast.IsExported(name) && !needed[name] {
 			t.Errorf("modules.%s is used by features only: move it to feature/<name> of the one that offers it (CODING_GUIDELINES.md, section 8)", name)
-		} else if listed && needed[name] {
-			t.Errorf("the core uses modules.%s: take it off the list stillInCore", name)
-		}
-	}
-	for _, name := range stillInCore {
-		if _, ok := uses[name]; !ok {
-			t.Errorf("modules.%s is gone: take it off the list stillInCore", name)
 		}
 	}
 }

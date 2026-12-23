@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
@@ -267,8 +268,8 @@ func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *Persis
 }
 
 // SharedValues are the locks and the maintenance modes of all websites.
-func (a *AccessLockService) SharedValues() []modules.SharedValue {
-	return []modules.SharedValue{{Key: StoreKey, Depth: 2, Take: a.takeShared}}
+func (a *AccessLockService) SharedValues() []cluster.SharedValue {
+	return []cluster.SharedValue{{Key: StoreKey, Depth: 2, Take: a.takeShared}}
 }
 
 // takeShared takes the locks of the group in place of the stored ones: old is
@@ -348,5 +349,5 @@ func auditedMaintenance(maintenance *StoredMaintenance) map[string]any {
 var (
 	_ modules.SchildService   = (*AccessLockService)(nil)
 	_ modules.LocksWebsites   = (*AccessLockService)(nil)
-	_ modules.HasSharedValues = (*AccessLockService)(nil)
+	_ cluster.HasSharedValues = (*AccessLockService)(nil)
 )

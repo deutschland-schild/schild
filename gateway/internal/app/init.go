@@ -231,7 +231,7 @@ func (a *App) wireManagement(ctx context.Context, cfg *config.Site) error {
 	a.auditConfigApplied(ctx, cfg)
 	// The port of the mesh is held from here on.
 	if g := a.Group(); g != nil {
-		if err := g.Open(); err != nil {
+		if err := g.Open(a.forGroup()); err != nil {
 			return err
 		}
 	}

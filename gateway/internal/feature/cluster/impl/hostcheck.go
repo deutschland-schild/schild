@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // Peer server-check replication across the cluster (FEAT-15, FEAT-16, contracts/cluster.md 14a).
@@ -23,7 +24,7 @@ import (
 // POST /mesh/v0/ask (kind host_check). Peers pull only when the digest changed,
 // so idle traffic is near zero and an unreachable node's last report stays visible.
 //
-// The reports lie in a module (modules.HostReports). A reload makes it anew, so
+// The reports lie in a module (servercheck.HostReports). A reload makes it anew, so
 // every step asks for the one that runs.
 
 const (
@@ -114,7 +115,7 @@ func gzipHostCheck(raw []byte) ([]byte, error) {
 // names is not the one already stored, the peer's report is pulled.
 func (h *hostCheckReplicator) announce(ctx context.Context) {
 	h.node.OnTell(tellHostCheck, func(from string, body []byte) {
-		var in modules.HostReportInfo
+		var in servercheck.HostReportInfo
 		if json.Unmarshal(body, &in) != nil || len(in.Digest) != 64 {
 			return
 		}
@@ -263,8 +264,8 @@ func (h *hostCheckReplicator) dropRemoved(ctx context.Context) {
 
 // hostReports is the module with the reports of the server check now; ok is
 // false in a build without it.
-func (s *ClusterState) hostReports() (m modules.HostReports, ok bool) {
-	m, ok, err := modules.Find[modules.HostReports](s.core)
+func (s *ClusterState) hostReports() (m servercheck.HostReports, ok bool) {
+	m, ok, err := modules.Find[servercheck.HostReports](s.core)
 	if err != nil {
 		ratelog.Error(s.core.Log, "server check", "err", err)
 	}

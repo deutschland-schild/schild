@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
@@ -33,7 +34,7 @@ func TestDestructLeavesARunningNode(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := NewClusterState(core)
-		if err := s.Open(); err != nil {
+		if err := s.Open(group.Gateway{}); err != nil {
 			t.Fatal(err)
 		}
 		s.running.Store(running)

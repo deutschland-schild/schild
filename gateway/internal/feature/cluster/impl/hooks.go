@@ -13,6 +13,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -449,4 +450,10 @@ func (s *ClusterState) BetweenRounds(f func()) {
 	s.sharedMu.Lock()
 	defer s.sharedMu.Unlock()
 	f()
+}
+
+// ServeAlone is a group without a node.
+func (s *ClusterState) ServeAlone(gateway group.Gateway) *ClusterState {
+	s.serve(gateway)
+	return s
 }

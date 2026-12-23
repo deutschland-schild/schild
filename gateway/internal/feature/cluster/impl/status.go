@@ -261,7 +261,7 @@ func (s *ClusterState) ownVitals(now time.Time) *modules.GroupVitals {
 	switch {
 	case s.draining.Load():
 		v.Service = "draining"
-	case s.core.ForCluster.Ready():
+	case s.gateway.Ready():
 		v.Service = "ready"
 	}
 	if s.numbers == nil {

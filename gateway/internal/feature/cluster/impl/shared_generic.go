@@ -10,6 +10,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // Everything set at runtime is shared (initiator, 2026-11-22). The things
@@ -212,7 +213,7 @@ func (s *ClusterState) genericThing(id string) sharedThing {
 		if reload != nil {
 			reload(ctx, v)
 		}
-		for _, f := range modules.All[modules.FollowsSharedKey](s.core) {
+		for _, f := range modules.All[group.FollowsSharedKey](s.core) {
 			if f.SharedKey() == id {
 				f.FollowShared(ctx, v)
 			}
@@ -246,7 +247,7 @@ func (s *ClusterState) genericSeed() {
 		// (rule_exceptions_v3, while other gateways already ran
 		// this build) as a key of the store. Kept, the thing
 		// would be shared twice, once without its codec.
-		if !s.core.ForCluster.Retired[id] && !s.sharedNamed[contract.ClassSettings+"/"+id] {
+		if !s.gateway.Retired[id] && !s.sharedNamed[contract.ClassSettings+"/"+id] {
 			s.sharedGeneric[id] = true
 		}
 	}
@@ -256,7 +257,7 @@ func (s *ClusterState) genericSeed() {
 // unless it is named, retired or per node. A key that cannot be shared is
 // named with its reason, at most once per round.
 func (s *ClusterState) addGenericKey(id string) {
-	if s.sharedGeneric[id] || s.sharedNamed[contract.ClassSettings+"/"+id] || s.core.ForCluster.Retired[id] {
+	if s.sharedGeneric[id] || s.sharedNamed[contract.ClassSettings+"/"+id] || s.gateway.Retired[id] {
 		return
 	}
 	if !contract.SettingKey(id) {

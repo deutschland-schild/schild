@@ -68,7 +68,7 @@ func (a *App) coreOf(set *moduleSet) modules.SchildCore {
 		},
 		ForIntegrationAPI: a.forIntegrationAPI(), ForWAF: a.forWAF(),
 		ForBehaviour: modules.ForBehaviour{Released: a.Gate.Exceptions, Incident: a.Gate.QueueIncident}, ForMonitoring: a.forMonitoring(),
-		ForAgentAPI: a.forAgentAPI(), ForDashboard: a.forDashboard, ForCluster: a.forCluster()}
+		ForAgentAPI: a.forAgentAPI(), ForDashboard: a.forDashboard}
 }
 
 // makeModules makes the modules of a config with the settings next. They do

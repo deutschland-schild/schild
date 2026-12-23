@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // CrawlersService is the crawler control of one config:
@@ -130,8 +131,8 @@ func (s *CrawlersService) store(ctx context.Context, policies *PersistentCrawler
 }
 
 // SharedValues are the policies of all websites.
-func (s *CrawlersService) SharedValues() []modules.SharedValue {
-	return []modules.SharedValue{{Key: StoreKey, Depth: 2, Take: s.takeShared}}
+func (s *CrawlersService) SharedValues() []cluster.SharedValue {
+	return []cluster.SharedValue{{Key: StoreKey, Depth: 2, Take: s.takeShared}}
 }
 
 // takeShared takes the policies of the group in place of the stored ones: old is what
@@ -158,5 +159,5 @@ func (s *CrawlersService) takeShared(ctx context.Context, old, shared []byte) er
 var (
 	_ modules.SchildService      = (*CrawlersService)(nil)
 	_ modules.HasWebsiteSettings = (*CrawlersService)(nil)
-	_ modules.HasSharedValues    = (*CrawlersService)(nil)
+	_ cluster.HasSharedValues    = (*CrawlersService)(nil)
 )
