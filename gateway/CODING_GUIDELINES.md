@@ -12,8 +12,8 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 ## 2. Explicit wiring & lifecycle (Caddy-inspired, without `init()` magic)
 
-- **No `init()` in `internal/core` or `internal/feature/*`:** Only the packages `caddymodule` have one, to register with Caddy. Wire components explicitly in `core.New` so every dependency is traceable with "Go to Definition".
-- **Use `app` lifecycle interfaces:** New background loops implement `LoopRunner` (or `Starter`), runtime-reloaded components implement `Reloadable`, and resources with shutdown work implement `Cleaner`. Avoid adding ad-hoc goroutines or `Close()` calls directly to `app.go`.
+- **No `init()` in `internal/core` or `internal/feature/*`:** Only the packages `caddymodule` have one, to register with Caddy. Wire components explicitly in `core.NewGateway` so every dependency is traceable with "Go to Definition".
+- **Use the lifecycle interfaces:** New background loops implement `LoopRunner` (or `Starter`), runtime-reloaded components implement `Reloadable`, and resources with shutdown work implement `Cleaner`. Avoid adding ad-hoc goroutines or `Close()` calls directly to `gateway.go`.
 - **Build new → validate → swap → cleanup:** Runtime config changes build an immutable new instance, validate it, swap it atomically, and clean up the old one. Long-lived counters and learning state live outside the reloadable snapshot.
 - **Return routes, don't import management servers:** When exposing management endpoints from a feature, return `[]Route` (inspired by Caddy's `AdminRouter`) instead of importing `dashboard` or `agentapi`.
 
@@ -25,7 +25,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 ## 4. Keep files & PRs small and human-reviewable
 
-- **One responsibility per file:** Do not append unrelated helpers to `app.go`.
+- **One responsibility per file:** Do not append unrelated helpers to `gateway.go`.
 - **Contracts first:** Any change to config, OpenAPI, or wire payloads starts in `contracts/` and passes `make contracts-test`.
 - **Tests live next to the code:** Every new module or `Component` ships with focused unit tests in the same package.
 - **Changing a test keeps what it checks:** Compare the assertions before and after. When the behaviour changes on purpose, say so in the commit message.

@@ -211,7 +211,7 @@ gateway/
     | routes | `dashboard`, `agentapi`, `integrationapi` | the API |
     | commands for a running gateway | `core/host_commands` | the admin socket |
     | websites a reload must not take away | `core/modules` (`LocksWebsites`) | the check of a reload |
-    | values the group shares | `core/modules` (`HasSharedValues`) | the cluster |
+    | values the group shares | `cluster` (`HasSharedValues`) | the cluster |
     | additional Caddyfile config | `core/modules` | the core, at a start and a reload |
     | a rule repository | `waf` | `waf` |
   - **A WAF without a rule repository** starts, evaluates no rules and says so in `schild status` and in the log.
@@ -283,7 +283,7 @@ gateway/
      - `caddymod` moves as a whole to `core/caddymodule`. It holds logic, the checks of a Caddyfile above all, which comes out in phase 4.
   4. **Phase 4 — Modules, one at a time:** move each module's wiring out of `internal/app` into its folder and add its `caddymodule/`: first `accesslock` as a whole, because it uses almost every contract and shows whether the cut holds, then the other protections, then the services (`geo`, `bots`, `monitoring`, `export`, `servercheck`). `caddyplugin/standard` grows with each module. The cluster comes last, because it shares data for almost every module. It does not wait for the old cluster branches: none has an open pull request. The import rules hold for a module from the commit that makes it one; AC-1 is due at the end of this phase. `agentapi` and `dashboard` become modules when their routes lie with the features and what is left is the interface itself: the listener, tokens or login, limits, the call log, the switch.
      - After the cluster, what is left of `internal/app` moves to the top level of `internal/core` as a pure move: `gateway.go`, `reload.go`, `modules.go`, `caddyfile.go`, and the type is `core.Gateway` instead of `app.App`. They are the entry points for a reader. By then `core` imports no module.
-     - *All code of the group lies in one module,* `schild.cluster`: `internal/cluster`, `internal/app/cluster*.go`, the certificate storage of the group and what other features hold of its protocol today. A feature only says which of its values are shared. How the module looks inside, its contract, and what of it outlives a reload are open.
+     - *All code of the group lies in one module,* `schild.cluster`: `internal/cluster`, `internal/app/cluster*.go`, the certificate storage of the group and what other features hold of its protocol today. A feature only says which of its values are shared. The node goes on through a reload, so its state lies in a `StatePool`.
      - What `dynamic_routes` knows of the group (handing a route over, stale routes, notes of cancelled ones) moves to the cluster module. `dynamic_routes` keeps storing, removing and what changed.
      - `behaviour` and `blocks` are one module, `schild.behaviour`: the scenarios, the rate limits and every block of a client or for a website, whoever set it. The gate would have to ask two modules about one client otherwise, and a release has to end the block and forget the counters in one step. The gate meets the module three times in a request and gets one type back when the request must stop, `modules.Refusal`. The other modules follow with this type. The handover to the firewall stays in the app for now.
      - `monitoring` is one module, `schild.monitoring`: the numbers, the server samples and the request ring. The gate reports a finished request in one call. The core keeps only the calculation of the file sizes for the disk budget, in the contract. Which bot a User-Agent names is asked of `schild.bots` alone. The protocol of the group stays with the cluster.
@@ -446,7 +446,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 
 - [x] A rule that names a package that is gone fails (`TestNamedPackagesExist`)
 - [x] `internal/core`, `internal/feature`, `internal/lib` and `internal/host`; no code changed but the counters of `clientip`, which went to the gate
-- [ ] `cluster`, with its step in phase 4
+- [x] `cluster`, with its step in phase 4
 
 **Phase 4 — Modules**
 
@@ -471,9 +471,9 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] `agentapi` and `dashboard`: `schild.agentapi`, `schild.dashboard`. Without them the gateway starts only while they are switched off
 - [ ] `agentapi` and `dashboard`: `SchildCore.ForAgentAPI` and `ForDashboard` go; whether the pages the agent API and the integration API share with the dashboard stay in it
 - [x] What only features need of each other out of `core/modules`, into the feature that offers it (`TestCoreHoldsOnlyItsOwnContracts`)
-- [ ] The cluster, last
+- [x] The cluster, last
 - [ ] `monitoring`: `SchildCore.ForMonitoring` goes, when the gate and the disk budget are asked another way
-- [ ] What is left of `internal/app` to the top level of `internal/core`
+- [x] What is left of `internal/app` to the top level of `internal/core`
 - [ ] The dashboard shows a missing module and does not let anyone switch it on. Settings stored in `schild.db` for `crawlers`, `humancheck` or `allowlist` have no effect today when the module is missing, and nothing says so
 - [ ] Every module tested in a build of the core and what it needs (AC-7), and a picture of which module needs which
 - [x] Modules live as long as their config: loaded with `ctx.LoadModule`, only small state in a `StatePool`; the integration API shares its port over a reload and lets running calls end

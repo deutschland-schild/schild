@@ -62,12 +62,12 @@ in flight keeps the instance it started with and is never dropped.
 Caddy registers modules with `init()`. Schild does not: in `internal/core`,
 the protections and `internal/core/modules` a bare `func init()` is forbidden,
 so a dependency is always traceable with "Go to Definition". The wiring root
-constructs components and registers them explicitly in `App.New` through
+constructs components and registers them explicitly in `core.NewGateway` through
 these interfaces (`internal/core/lifecycle.go`):
 
 - `Component` — `Name() string`, the base of everything registered.
 - `LoopRunner` — `Run(ctx context.Context)`: a long-lived background loop.
-  `App` starts it through `goLoop`, which recovers a panic, logs the stack and
+  `Gateway` starts it through `goLoop`, which recovers a panic, logs the stack and
   restarts the loop after a pause; shutdown is context cancellation.
 - `Starter` — `Start(ctx context.Context)`: a component that spawns its own
   background work and returns immediately.
@@ -99,12 +99,13 @@ in `internal/core`.
   Never keep more there.
 - *What a module and the core know of each other* lies in `core/modules`, in a
   file named after the package it is a contract for: `gate.go` holds a check that answers a request
-  itself, `cluster.go` what a module shares with the group, `app.go` what a
+  itself, `cluster.go` the work a group does once, `app.go` what a
   reload asks it.
 - *What only modules need of each other* lies in the folder of the one that offers
   it: `feature/dashboard`, `feature/agentapi` and `feature/integrationapi` hold the
   routes others add, `feature/behaviour` the blocks, `feature/geo` the source of the
-  databases, `feature/servercheck` the card of the servers. `TestCoreHoldsOnlyItsOwnContracts`
+  databases, `feature/servercheck` the reports of the servers, `feature/cluster` what a
+  module shares with its group. `TestCoreHoldsOnlyItsOwnContracts`
   refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package
   comment when it has none, `impl/` holds the code, and `caddymodule/` registers
