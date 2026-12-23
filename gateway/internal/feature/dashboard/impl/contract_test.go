@@ -27,7 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	access_lock_api "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_dashboard_api"
-	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	allowlist_api "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
@@ -122,7 +122,7 @@ func TestFixturesRoundTrip(t *testing.T) {
 	}{
 		"getOverview": {"Overview", dashboard.Overview{}}, "listEvents": {"EventPage", dashboard.EventPage{}}, "getEvent": {"EventDetail", dashboard.EventDetail{}},
 		"getIncident": {"Incident", dashboard.Incident{}}, "exportIncident": {"IncidentExport", dashboard.IncidentExport{}}, "listRules": {"RulePage", dashboard.RulePage{}}, "getRule": {"RuleDetail", dashboard.RuleDetail{}},
-		"listAllowlist": {"AllowlistPage", allowlist.AllowlistPage{}}, "getMyIP": {"MyIP", allowlist.MyIP{}},
+		"listAllowlist": {"AllowlistPage", allowlist_api.AllowlistPage{}}, "getMyIP": {"MyIP", allowlist_api.MyIP{}},
 		"getSettings": {"Settings", dashboard.Settings{}}, "getSession": {"Session", dashboard.Session{}}, "privacySearch": {"PrivacySummary", dashboard.PrivacySummary{}},
 		"privacyDelete": {"PrivacyDeleteResult", dashboard.PrivacyDeleteResult{}},
 		// v0.3 (FEAT-16): types of the hosts package, served unchanged.
@@ -488,13 +488,13 @@ func TestAPIContract(t *testing.T) {
 	expect(t, h, "PATCH", "/settings", map[string]any{"bogus": 1}, 400, "Problem")
 
 	// Allowlist.
-	al := decode[allowlist.AllowlistPage](t, expect(t, h, "GET", "/allowlist", nil, 200, "AllowlistPage"))
+	al := decode[allowlist_api.AllowlistPage](t, expect(t, h, "GET", "/allowlist", nil, 200, "AllowlistPage"))
 	if len(al.Items) < 2 {
 		t.Fatalf("allowlist %+v", al)
 	}
 	expect(t, h, "GET", "/allowlist?limit=1", nil, 200, "AllowlistPage")
 	expect(t, h, "GET", "/allowlist/mine", nil, 200, "MyIP")
-	mine := decode[allowlist.AllowlistEntry](t, expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Mein Laptop", "ttl": "7d"}, 201, "AllowlistEntry"))
+	mine := decode[allowlist_api.AllowlistEntry](t, expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Mein Laptop", "ttl": "7d"}, 201, "AllowlistEntry"))
 	expect(t, h, "POST", "/allowlist", map[string]any{"cidr": "0.0.0.0/0", "label": "alle", "level": "no_block"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Monitoring", "level": "bypass_waf"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Monitoring", "level": "bypass_waf", "confirm_bypass": true, "ttl": "30d"}, 201, "AllowlistEntry")

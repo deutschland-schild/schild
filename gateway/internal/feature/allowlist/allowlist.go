@@ -2,6 +2,7 @@ package allowlist
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"time"
 
@@ -45,3 +46,26 @@ type EditsAllowlist interface {
 	// Reload puts the entries in schild.db and the config in force.
 	Reload(ctx context.Context) error
 }
+
+// EntryInForce is an own address as requests are compared with it.
+type EntryInForce struct {
+	store.AllowEntry
+	Resolved []netip.Addr // the addresses of a DynDNS name
+	Expired  bool
+}
+
+// OperatorEntries are the own addresses of the operator, which count for every website.
+type OperatorEntries interface {
+	Allowlist
+	// EntriesInForce are those of the config and of the websites too.
+	EntriesInForce(now time.Time) []EntryInForce
+	// AddEntry stores an entry that ValidateAllowlistEntry returned, gives it its id and
+	// puts it in force.
+	AddEntry(ctx context.Context, e *store.AllowEntry) error
+	// RemoveEntry returns ErrEntryOfConfig for an entry of the config, and
+	// store.ErrNotFound when there is none with this id.
+	RemoveEntry(ctx context.Context, id string) error
+}
+
+// ErrEntryOfConfig: the entry stands in the config, and only a change there removes it.
+var ErrEntryOfConfig = errors.New("the entry stands in the config")
