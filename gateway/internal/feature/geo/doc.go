@@ -10,4 +10,6 @@
 //   - IPinfo and MaxMind, downloaded with a token of your own
 //
 // Every address is looked up on this server. None is sent to a third party.
+//
+// Reviewed by skurfuerst on 12/2026.
 package geo
