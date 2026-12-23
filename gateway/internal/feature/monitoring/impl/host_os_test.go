@@ -8,11 +8,12 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // lateReport is a server check whose report comes after a while.
 type lateReport struct {
-	modules.HostReports
+	servercheck.HostReports
 	from  time.Time
 	asked int
 }
@@ -20,12 +21,12 @@ type lateReport struct {
 func (*lateReport) Start() {}
 func (*lateReport) Stop()  {}
 
-func (r *lateReport) LocalReportRaw(context.Context) (modules.HostReportInfo, []byte, bool, error) {
+func (r *lateReport) LocalReportRaw(context.Context) (servercheck.HostReportInfo, []byte, bool, error) {
 	r.asked++
 	if time.Now().Before(r.from) {
-		return modules.HostReportInfo{}, nil, false, nil
+		return servercheck.HostReportInfo{}, nil, false, nil
 	}
-	return modules.HostReportInfo{}, []byte(`{"host": {"os": {"name": "Debian"}}}`), true, nil
+	return servercheck.HostReportInfo{}, []byte(`{"host": {"os": {"name": "Debian"}}}`), true, nil
 }
 
 // TestHostOSOfALateReport: the monitoring takes a sample every 10 s. A report that

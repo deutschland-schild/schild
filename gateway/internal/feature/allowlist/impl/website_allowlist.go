@@ -8,12 +8,13 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/contract/cluster"
+	clustercontract "github.com/deutschland-schild/schild/contract/cluster"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // WebsiteAllowlistEntry is an own IP of one website as stored (FEAT-04 §5, ADR-0009).
@@ -155,12 +156,12 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []Websi
 }
 
 // SharedValues are the own IPs of the websites, SharedTables those of the operator.
-func (s *AllowlistService) SharedValues() []modules.SharedValue {
-	return []modules.SharedValue{{Key: WebsiteAllowlistKey, ListID: "id", Take: s.takeSharedWebsiteEntries}}
+func (s *AllowlistService) SharedValues() []cluster.SharedValue {
+	return []cluster.SharedValue{{Key: WebsiteAllowlistKey, ListID: "id", Take: s.takeSharedWebsiteEntries}}
 }
 
-func (s *AllowlistService) SharedTables() []modules.SharedTable {
-	return []modules.SharedTable{{Class: cluster.ClassAccess, Name: "allowlist", Taken: func(ctx context.Context) { _ = s.Reload(ctx) }}}
+func (s *AllowlistService) SharedTables() []cluster.SharedTable {
+	return []cluster.SharedTable{{Class: clustercontract.ClassAccess, Name: "allowlist", Taken: func(ctx context.Context) { _ = s.Reload(ctx) }}}
 }
 
 func (s *AllowlistService) takeSharedWebsiteEntries(ctx context.Context, old, value []byte) error {
@@ -189,6 +190,6 @@ func (e *WebsiteAllowlistEntry) expired(now time.Time) bool {
 }
 
 var (
-	_ modules.HasSharedValues = (*AllowlistService)(nil)
-	_ modules.HasSharedTables = (*AllowlistService)(nil)
+	_ cluster.HasSharedValues = (*AllowlistService)(nil)
+	_ cluster.HasSharedTables = (*AllowlistService)(nil)
 )

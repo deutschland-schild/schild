@@ -61,9 +61,9 @@ func (a *App) groupRoutes() modules.GroupRoutes {
 	return nil
 }
 
-// forCluster is TEMPORARY, see modules.ForCluster.
-func (a *App) forCluster() modules.ForCluster {
-	return modules.ForCluster{
+// forGroup is TEMPORARY, see group.Gateway.
+func (a *App) forGroup() group.Gateway {
+	return group.Gateway{
 		Running:    func() []modules.SchildService { return a.modules.Load().running },
 		Shares:     coreShares{a},
 		Retired:    retiredSettings,

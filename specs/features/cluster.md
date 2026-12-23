@@ -46,7 +46,7 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/cluster/` (the module `schild.cluster`: its contract, `caddymodule/` with the certificate storage `caddy.storage.schild_cluster`, `impl/` with what the group shares, `impl/mesh/` with the node), `gateway/internal/app/{group,shared}.go` (what the core does for the group and shares itself), `gateway/internal/core/modules/cluster.go` (how a module says what it shares), `gateway/internal/feature/behaviour/impl/{group_blocks,counts}.go` and `impl/group_blocks/` (blocks and counts of the group), `gateway/internal/core/jobs/`, `gateway/internal/feature/servercheck/impl/group_reports.go`
+- **Implementation:** `gateway/internal/feature/cluster/` (the module `schild.cluster`: its contract, also how a module says what it shares, `caddymodule/` with the certificate storage `caddy.storage.schild_cluster`, `impl/` with what the group shares, `impl/mesh/` with the node), `gateway/internal/app/{group,shared}.go` (what the core does for the group and shares itself), `gateway/internal/feature/behaviour/impl/{group_blocks,counts}.go` and `impl/group_blocks/` (blocks and counts of the group), `gateway/internal/core/jobs/`, `gateway/internal/feature/servercheck/impl/group_reports.go`
 - **Contracts:** `contract/cluster/`, `contracts/vectors/cluster-record/`
 - **Tests:** `gateway/internal/feature/cluster/**/*_test.go`, `gateway/internal/app/cluster*_test.go` (whole gateways in one group), `gateway/caddyplugin/cluster_reload_test.go`, `tests/testlab/measure/cluster-cloud/`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

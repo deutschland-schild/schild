@@ -10,7 +10,7 @@
 // cluster.db and its connections is the package mesh, which knows records and not what
 // they mean.
 //
-// What the group shares comes from the modules (modules.HasSharedValues,
+// What the group shares comes from the modules (group.HasSharedValues,
 // HasSharedTables, SharesBlocks, SharesCounts, HostReports). A key of schild.db that
 // nobody names is shared as it is, so a value of a later build is not lost on the way
 // (shared_generic.go).

@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -139,8 +140,8 @@ func (s *ServerCheckService) Stop() {
 
 var (
 	_ modules.SchildService   = (*ServerCheckService)(nil)
-	_ modules.HostReports     = (*ServerCheckService)(nil)
-	_ modules.HasSharedValues = (*ServerCheckService)(nil)
+	_ servercheck.HostReports = (*ServerCheckService)(nil)
+	_ cluster.HasSharedValues = (*ServerCheckService)(nil)
 	_ dashboard.HasRoutes     = (*ServerCheckService)(nil)
 	_ servercheck.HasServers  = (*ServerCheckService)(nil)
 )

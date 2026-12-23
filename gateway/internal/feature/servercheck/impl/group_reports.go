@@ -14,8 +14,9 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
@@ -58,14 +59,14 @@ func (m *HostInventory) storedPeers(ctx context.Context) ([]storedPeer, error) {
 }
 
 // LocalReportRaw returns the newest local gateway report with its SHA-256 digest.
-func (m *HostInventory) LocalReportRaw(ctx context.Context) (modules.HostReportInfo, []byte, bool, error) {
+func (m *HostInventory) LocalReportRaw(ctx context.Context) (servercheck.HostReportInfo, []byte, bool, error) {
 	if !m.Enabled() {
-		return modules.HostReportInfo{}, nil, false, nil
+		return servercheck.HostReportInfo{}, nil, false, nil
 	}
 	m.importLocalReportsIfStale(ctx)
 	body, err := m.newestReport(ctx, localHostID)
 	if err != nil || len(body) == 0 {
-		return modules.HostReportInfo{}, nil, false, err
+		return servercheck.HostReportInfo{}, nil, false, err
 	}
 	var meta struct {
 		ReportID string `json:"report_id"`
@@ -77,14 +78,14 @@ func (m *HostInventory) LocalReportRaw(ctx context.Context) (modules.HostReportI
 		} `json:"run"`
 	}
 	if err := json.Unmarshal(body, &meta); err != nil || meta.ReportID == "" {
-		return modules.HostReportInfo{}, nil, false, err
+		return servercheck.HostReportInfo{}, nil, false, err
 	}
 	sum := sha256.Sum256(body)
 	host := meta.Host.Hostname
 	if host == "" {
 		host = m.localHostname()
 	}
-	return modules.HostReportInfo{
+	return servercheck.HostReportInfo{
 		Digest:    hex.EncodeToString(sum[:]),
 		ReportID:  meta.ReportID,
 		StartedAt: meta.Run.StartedAt,
@@ -181,14 +182,14 @@ func (m *HostInventory) RemovePeer(ctx context.Context, nodeID string) error {
 
 // SharedValues are the accepted findings of all gateways. They lie in the table
 // host_accepted, so the group reads them here.
-func (s *ServerCheckService) SharedValues() []modules.SharedValue {
+func (s *ServerCheckService) SharedValues() []cluster.SharedValue {
 	self := func() string {
 		if g := s.core.GroupRecords(); g != nil {
 			return g.ID()
 		}
 		return "" // no node: there is nothing to share
 	}
-	return []modules.SharedValue{{Key: "host_accepted", Depth: 1,
+	return []cluster.SharedValue{{Key: "host_accepted", Depth: 1,
 		Read: func(ctx context.Context) ([]byte, error) { return s.DumpClusterAccepted(ctx, self()) },
 		Take: func(ctx context.Context, old, value []byte) error {
 			return s.SwapClusterAccepted(ctx, self(), old, value)

@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -185,6 +186,6 @@ func (s *AgentAPIService) cfg() *config.Site { return s.config() }
 var (
 	_ modules.SchildService    = (*AgentAPIService)(nil)
 	_ agentapi.HasSwitch       = (*AgentAPIService)(nil)
-	_ modules.FollowsSharedKey = (*AgentAPIService)(nil)
+	_ cluster.FollowsSharedKey = (*AgentAPIService)(nil)
 	_ modules.AnswersCalls     = (*AgentAPIService)(nil)
 )

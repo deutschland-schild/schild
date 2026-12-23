@@ -19,7 +19,7 @@ func (a *App) State() *clusterimpl.ClusterState {
 
 // StateAlone knows what a group would share of this gateway. It has no node.
 func (a *App) StateAlone() *clusterimpl.ClusterState {
-	return clusterimpl.NewClusterState(a.core())
+	return clusterimpl.NewClusterState(a.core()).ServeAlone(a.forGroup())
 }
 
 // AgeHumanCheckKeys sets when the keys of the browser check were rotated

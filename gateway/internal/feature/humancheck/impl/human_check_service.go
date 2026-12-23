@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // HumanCheckService is the browser check of one config: what the gate asks, and the
@@ -146,8 +147,8 @@ func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *Persis
 
 // SharedValues are the policies of all websites and the keys behind the
 // cookies, so a visitor who passed on one node passes on the next.
-func (s *HumanCheckService) SharedValues() []modules.SharedValue {
-	return []modules.SharedValue{{Key: StoreKey, Depth: 2, Take: s.takeShared, OnceForGroup: true}}
+func (s *HumanCheckService) SharedValues() []cluster.SharedValue {
+	return []cluster.SharedValue{{Key: StoreKey, Depth: 2, Take: s.takeShared, OnceForGroup: true}}
 }
 
 // takeShared takes the browser check of the group in place of the stored one:
@@ -235,6 +236,6 @@ func auditedPolicy(stored *StoredHumanCheckPolicy) map[string]any {
 var (
 	_ modules.SchildService      = (*HumanCheckService)(nil)
 	_ modules.HasWebsiteSettings = (*HumanCheckService)(nil)
-	_ modules.HasSharedValues    = (*HumanCheckService)(nil)
+	_ cluster.HasSharedValues    = (*HumanCheckService)(nil)
 	_ modules.HasGroupJobs       = (*HumanCheckService)(nil)
 )
