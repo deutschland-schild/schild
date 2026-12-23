@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // Errors the dashboard maps to problem codes.
@@ -246,8 +246,8 @@ func (m *HostInventory) hostExists(ctx context.Context, hostID string) error {
 }
 
 // annotationsOf gives the gateway's own text for every finding of an agent report
-// (hostcheck.Catalogue) and whether its fix command is one this gateway's checks produce
-// (hostcheck.KnownFix). Title, explanation and fix command inside the report are the
+// (host_check.Catalogue) and whether its fix command is one this gateway's checks produce
+// (host_check.KnownFix). Title, explanation and fix command inside the report are the
 // agent's free text.
 func annotationsOf(body []byte) []FindingAnnotation {
 	var r struct {
@@ -263,10 +263,10 @@ func annotationsOf(body []byte) []FindingAnnotation {
 	}
 	for _, f := range r.Findings {
 		a := FindingAnnotation{ID: f.ID, Subject: f.Subject}
-		if e, ok := hostcheck.Catalogue[f.ID]; ok {
+		if e, ok := host_check.Catalogue[f.ID]; ok {
 			a.Title, a.Explanation = &e.Title, &e.Explanation
 		}
-		a.FixVerified = f.FixCommand != nil && hostcheck.KnownFix(f.ID, *f.FixCommand)
+		a.FixVerified = f.FixCommand != nil && host_check.KnownFix(f.ID, *f.FixCommand)
 		out = append(out, a)
 	}
 	return out

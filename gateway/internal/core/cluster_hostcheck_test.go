@@ -14,8 +14,8 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
 // serverCheck is the server check of a gateway.
@@ -65,11 +65,11 @@ func writeGatewayCheckReport(t *testing.T, dir, hostname, reportID string) []byt
   ],
   "inventory": []
 }`, reportID, hostname, started))
-	r, err := hostcheck.ParseReport(raw)
+	r, err := host_check.ParseReport(raw)
 	if err != nil {
 		t.Fatalf("ParseReport: %v", err)
 	}
-	if _, err := hostcheck.WriteReport(dir, r, raw, 10); err != nil {
+	if _, err := host_check.WriteReport(dir, r, raw, 10); err != nil {
 		t.Fatalf("WriteReport: %v", err)
 	}
 	return raw

@@ -1,4 +1,4 @@
-// Package hostcheck implements the read-only server check of FEAT-16
+// Package host_check implements the read-only server check of FEAT-16
 // (contracts/host-check.md): `schild check` on the gateway and the same checks
 // in `schild-agent` on every app VM. Every check is a pure function over an
 // Env (files and a fixed set of read-only commands), so the unit tests run
@@ -14,7 +14,7 @@
 //   - the only writes are the report files (store.go), and the CLI removes
 //     the "Jetzt prüfen" request file (hostcli); TestReviewOnlyTheReportStoreWrites
 //     keeps it that way.
-package hostcheck
+package host_check
 
 import (
 	"bytes"

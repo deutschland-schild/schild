@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // ServerCheckConfig says where the reports about the servers come from
@@ -57,7 +57,7 @@ const AllowAgentsEnv = "SCHILD_HOST_AGENTS"
 
 // SetDefaults fills in what is not set.
 func (c *ServerCheckConfig) SetDefaults() {
-	defaultTo(&c.ReportDir, hostcheck.DefaultReportDir)
+	defaultTo(&c.ReportDir, host_check.DefaultReportDir)
 	defaultTo(&c.KeepReports, 30)
 	defaultTo(&c.Agents.IntervalMinutes, 1440)
 	defaultTo(&c.Agents.EnrolmentCodeMinutes, 30)

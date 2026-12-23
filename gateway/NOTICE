@@ -108,7 +108,7 @@ the fetch date of each list are recorded in the catalogue.
 
 ------------------------------------------------------------------------------
 
-This product contains an end-of-life table (gateway/internal/host/hostcheck/eol.json,
+This product contains an end-of-life table (gateway/internal/feature/servercheck/host_check/eol.json,
 spec MVP-11) whose dates were checked against the API of endoflife.date
 (https://github.com/endoflife-date/endoflife.date); the source URL of each
 product is recorded in the table. endoflife.date is licensed under the MIT

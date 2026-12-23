@@ -1,4 +1,4 @@
-package hostcheck
+package host_check
 
 // dnfUpdatesScript is the fixed program CmdDnfUpdates runs (python3 -I -B -c,
 // as nobody). It reads only: the rpm database (system repo), the metadata

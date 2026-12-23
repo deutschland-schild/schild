@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // Reports of the other gateways and accepted findings of the group (FEAT-15, FEAT-16).
@@ -124,7 +124,7 @@ func (m *HostInventory) UpsertPeerReport(ctx context.Context, nodeID, hostname, 
 	if expectedDigest != "" && digest != expectedDigest {
 		return fmt.Errorf("hosts: peer report digest mismatch")
 	}
-	r, err := hostcheck.ParseReport(raw)
+	r, err := host_check.ParseReport(raw)
 	if err != nil {
 		return err
 	}

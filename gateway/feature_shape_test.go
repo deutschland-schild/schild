@@ -33,6 +33,7 @@ var notYetInShape = []string{
 // one that has none left and is still listed, so the list only shrinks.
 var exportsMoreThanNeeded = []string{
 	"internal/feature/servercheck/host_agent",
+	"internal/feature/servercheck/host_check",
 	"internal/feature/servercheck/host_cli",
 	"internal/feature/servercheck/host_setup",
 }

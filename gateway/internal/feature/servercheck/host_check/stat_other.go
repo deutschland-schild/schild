@@ -1,6 +1,6 @@
 //go:build !unix
 
-package hostcheck
+package host_check
 
 import (
 	"errors"

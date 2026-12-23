@@ -1,4 +1,4 @@
-package hostcheck
+package host_check
 
 // Independent review probes of the FEAT-16 kill criteria "the check changes
 // system state" and "a report leaks a secret" at unit level. The container

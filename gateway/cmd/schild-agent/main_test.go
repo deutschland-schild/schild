@@ -30,6 +30,7 @@ var forbidden = []string{
 // the module stays forbidden.
 var allowed = []string{
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent",
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli",
 }
 

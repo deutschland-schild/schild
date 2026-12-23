@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // TestCheckKeepsPreviousReport: the agent hands its previous report to the
 // next check, so logs.large_file reports growth per day (ADR-0011).
 func TestCheckKeepsPreviousReport(t *testing.T) {
-	env := func(size int64, at time.Time) *hostcheck.FixtureEnv {
+	env := func(size int64, at time.Time) *host_check.FixtureEnv {
 		d := t.TempDir()
 		if err := os.MkdirAll(filepath.Join(d, "fs/var/log/app"), 0o755); err != nil {
 			t.Fatal(err)
@@ -28,7 +28,7 @@ func TestCheckKeepsPreviousReport(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(d, "fs/var/log/app/big.log"), nil, 0o644)
 		_ = os.WriteFile(filepath.Join(d, "stat"), []byte(fmt.Sprintf("/var/log/app/big.log size=%d\n", size)), 0o644)
 		_ = os.WriteFile(filepath.Join(d, "statfs"), []byte("/ 429496729600 214748364800\n"), 0o644)
-		return &hostcheck.FixtureEnv{Dir: d, Time: at}
+		return &host_check.FixtureEnv{Dir: d, Time: at}
 	}
 	t0 := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
 	a := &Agent{State: &State{KeyID: "app-1/agent/2026-10", Hostname: "app-1"}, Version: "test", Env: env(2<<30, t0)}

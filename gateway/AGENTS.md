@@ -44,7 +44,7 @@ Decision table — pick the row before creating a file:
 | New protection | `internal/feature/<name>` as a module | An interface in `internal/feature/<name>` that the gate asks; brings its own routes |
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to (`api_dashboard.go`, `api_integration.go`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
-| New host check or host tool | `internal/host/hostcheck`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
+| New host check or host tool | `internal/feature/servercheck/host_check`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
 | Something new the group shares | the module it belongs to (`cluster.HasSharedValues`, `HasSharedTables`); a new class of records in `internal/feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
 | New background loop / reload | `internal/core` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `core.NewGateway` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |

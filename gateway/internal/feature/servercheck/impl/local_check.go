@@ -10,7 +10,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 
 // ImportLocalReports imports new reports of `schild check` from the report directory
@@ -24,7 +24,7 @@ func (m *HostInventory) ImportLocalReports(ctx context.Context) error {
 	m.scannedAt = m.now()
 	m.scanLock.Unlock()
 	dir := m.settings.ReportDir
-	names, err := hostcheck.List(dir)
+	names, err := host_check.List(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -49,7 +49,7 @@ func (m *HostInventory) ImportLocalReports(ctx context.Context) error {
 			continue
 		}
 		p := filepath.Join(dir, n)
-		raw, r, err := hostcheck.ReadReport(p)
+		raw, r, err := host_check.ReadReport(p)
 		if err == nil && (r.Host.Role != "gateway" || r.ReportID != id) {
 			err = errors.New("not a gateway report of this file name")
 		}
@@ -162,14 +162,14 @@ func (m *HostInventory) runLocalCheckInProcess() {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	r := hostcheck.Run(ctx, m.checkEnv, hostcheck.Options{Role: hc.RoleGateway, SchildVersion: m.checkVersion,
-		Previous: hostcheck.Latest(m.settings.ReportDir), Caddyfile: m.site.Ingress.Caddyfile})
-	b, err := hostcheck.Marshal(r)
+	r := host_check.Run(ctx, m.checkEnv, host_check.Options{Role: hc.RoleGateway, SchildVersion: m.checkVersion,
+		Previous: host_check.Latest(m.settings.ReportDir), Caddyfile: m.site.Ingress.Caddyfile})
+	b, err := host_check.Marshal(r)
 	if err != nil {
 		m.log.Error("local check report invalid, not stored", "err", err)
 		return
 	}
-	if _, err := hostcheck.WriteReport(m.settings.ReportDir, r, b, m.settings.KeepReports); err != nil {
+	if _, err := host_check.WriteReport(m.settings.ReportDir, r, b, m.settings.KeepReports); err != nil {
 		m.log.Error("local check report not written", "dir", m.settings.ReportDir, "err", err)
 		return
 	}
