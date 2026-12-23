@@ -66,9 +66,9 @@ def address(i):
 
 
 def ssh(ip, cmd, timeout=30, stdin=None):
-    """Runs cmd as root on the server; answers (exit code, stdout+stderr)."""
+    """Runs cmd as root on the server; answers (exit code, stdout+stderr). The commands of schild read SCHILD_CONFIG."""
     try:
-        p = subprocess.run(SSH + ["root@" + ip, cmd], capture_output=True, timeout=timeout, input=stdin)
+        p = subprocess.run(SSH + ["root@" + ip, "export SCHILD_CONFIG=/etc/schild/caddy.json; " + cmd], capture_output=True, timeout=timeout, input=stdin)
         return p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
         return 124, "timeout"

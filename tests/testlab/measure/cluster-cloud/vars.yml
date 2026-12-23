@@ -27,6 +27,8 @@ lab_app_port: 8080
 lab_ssh_from: "{{ lookup('env', 'SCHILD_LAB_SSH_FROM') | default('', true) }}"
 
 # --- what is under test: the released package, never a local build
+# It must be newer than 0.1.0-alpha.17: the role writes the settings of the modules into Caddy's JSON, which no older
+# release reads. Raise the default with the next release; until then `up` needs SCHILD_LAB_DEV_BINARY.
 schild_channel: alpha
 schild_version: "{{ lookup('env', 'SCHILD_LAB_VERSION') | default('0.1.0-alpha.11', true) }}"
 

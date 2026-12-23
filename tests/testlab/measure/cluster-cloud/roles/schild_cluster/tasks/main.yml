@@ -125,6 +125,46 @@
     src: schild.yaml.j2
     dest: /etc/schild/schild.yaml
     mode: "0644"
+
+# the settings of the modules, as docs/gateway/02-betrieb.md says ("Einstellungen der Module")
+- name: Make Caddy's JSON from schild.yaml (schild adapt)
+  ansible.builtin.command: schild adapt --config /etc/schild/schild.yaml
+  register: schild_adapted
+  changed_when: false
+
+- name: caddy.json, with the settings of the modules
+  ansible.builtin.copy:
+    dest: /etc/schild/caddy.json
+    content: "{{ schild_adapted.stdout | from_json | combine({'apps': {'schild': {'modules': schild_modules}}}, recursive=true) | to_nice_json }}\n"
+    mode: "0644"
+  vars:
+    schild_modules:
+      dashboard:
+        listen: "{{ schild_dashboard_listen }}"
+      cluster:
+        enabled: true
+        listen: "{{ schild_cluster_listen }}"
+        secret_file: /etc/schild/cluster.secret
+        peers: "{{ schild_cluster_peers }}"
+        name_from_host: true
+  notify: Restart schild
+
+- name: Directory of the drop-in
+  ansible.builtin.file:
+    path: /etc/systemd/system/schild.service.d
+    state: directory
+    mode: "0755"
+
+- name: The service starts with caddy.json
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/schild.service.d/caddy-json.conf
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/usr/bin/schild run --config /etc/schild/caddy.json --adapter schild
+      ExecReload=
+      ExecReload=/usr/bin/schild reload --config /etc/schild/caddy.json --adapter schild
+    mode: "0644"
   notify: Restart schild
 
 - name: Certificate storage
@@ -136,7 +176,7 @@
     mode: "0750"
 
 - name: Check the Caddyfile (schild ingress validate)
-  ansible.builtin.command: runuser -u schild -- schild ingress validate
+  ansible.builtin.command: runuser -u schild -- schild ingress validate --config /etc/schild/caddy.json
   register: schild_validate
   changed_when: false
   failed_when: "'result: PASS' not in schild_validate.stdout"
@@ -146,6 +186,7 @@
     name: schild
     enabled: true
     state: started
+    daemon_reload: true
 
 - name: Restart now when a file changed
   ansible.builtin.meta: flush_handlers
