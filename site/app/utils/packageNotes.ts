@@ -6,6 +6,7 @@ export const packageNotes: Record<string, string> = {
   'apptest/testport': 'Reserves TCP ports for tests.',
   core: 'Starts the gateway and connects its listeners, request checks, local storage and background workers.',
   'core/auditlog': 'Records administrative actions so operators can review changes.',
+  'core/auditlog/audit_command': 'Prints the audit log on the host and looks for holes in it.',
   'core/auditlog/audittest': 'Checks audit entries from the perspective of a reader.',
   'core/caddymodule': 'Connects the embedded Caddy server to the gate. Allowed requests continue to the next Caddy handler.',
   'core/command_line': 'Registers the commands of the host and holds what they share.',

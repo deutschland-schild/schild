@@ -1,4 +1,6 @@
-package main
+// Package audit_command is `schild audit`: it prints the audit log for a person or as JSON, and
+// looks for holes in it. It reads only, also next to a running gateway.
+package audit_command
 
 import (
 	"bytes"
@@ -19,9 +21,23 @@ import (
 	"unicode/utf16"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
+
+// AuditCommand is `schild audit`.
+var AuditCommand = command_line.Command{
+	Name: "audit", Short: "Shows the audit log",
+	Long: `  schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]
+      host only: the audit log, newest first: who changed what, when,
+      through which way, and what it was before; reads only, also next
+      to a running schild (schild audit -h)
+  schild audit check
+      name the numbers missing between kept entries (an entry removed
+      by hand); exit 1 when there is a hole`,
+	Run: runAuditOrExit,
+}
 
 const auditUsage = `schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]
 schild audit check
@@ -52,7 +68,7 @@ Exit codes: 0 done, 1 error or check found a hole, 2 usage.
 // exits 2.
 type usageError struct{ error }
 
-func cmdAudit(args []string) error {
+func runAuditOrExit(args []string) error {
 	err := runAudit(args, os.Stdout, time.Now)
 	if errors.As(err, new(usageError)) {
 		fmt.Fprintln(os.Stderr, "schild:", err)
