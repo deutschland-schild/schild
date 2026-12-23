@@ -15,8 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 )
 
-// switchKey is the key of the switch in schild.db. The core knows it by name
-// too: a build without this module must not start with the switch on.
+// switchKey is the key of the switch in schild.db.
 const switchKey = "agent_api_v1"
 
 // persistentSwitchState is the switch as schild.db holds it (FEAT-13, ADR-0007),

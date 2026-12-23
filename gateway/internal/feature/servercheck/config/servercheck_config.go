@@ -20,8 +20,7 @@ import (
 //
 //	apps.schild.modules.servercheck
 //
-// The server check runs when the module is listed there, also with {}. schild.yaml has no
-// such section. A change needs a reload.
+// schild.yaml has no such section. A change needs a reload.
 type ServerCheckConfig struct {
 	ReportDir   string       `json:"report_dir"`   // where `schild check` writes
 	KeepReports int          `json:"keep_reports"` // for each server
