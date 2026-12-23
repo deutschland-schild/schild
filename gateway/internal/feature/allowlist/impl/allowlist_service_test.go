@@ -206,8 +206,10 @@ func TestReloadEndsBlocks(t *testing.T) {
 	own, ofWebsite, other := netip.MustParseAddr("203.0.113.1"), netip.MustParseAddr("203.0.113.2"), netip.MustParseAddr("203.0.113.3")
 	core := testCore(t)
 	b := &blocks{running: map[netip.Addr]bool{own: true, ofWebsite: true, other: true}}
-	core.Services = func() []modules.SchildService { return []modules.SchildService{b} }
 	s := NewAllowlistService(config.AllowlistConfig{}, core, NewAllowlistState(), true)
+	if err := s.Connect(modules.Others{s, b}); err != nil {
+		t.Fatal(err)
+	}
 	addStored(t, core.Store, own.String())
 	if _, err := s.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {
 		t.Fatal(err)
