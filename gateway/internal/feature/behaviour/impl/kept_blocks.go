@@ -22,11 +22,16 @@ import (
 // it: a put that overtakes the delete of the same client would bring a released
 // block back after a restart. During a reload the loops of two configs write.
 type keptBlocks struct {
+	// dependencies
 	store *store.Store
 	log   *slog.Logger
-	ops   chan blockOp
+
+	// instantiated
+	ops chan blockOp
 	// wake tells a loop that ops has something.
 	wake chan struct{}
+
+	// state
 	// loops counts those that run. Without one, before the first config starts
 	// and after the last one stopped, queue writes itself.
 	loops   atomic.Int32
