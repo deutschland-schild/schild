@@ -128,6 +128,17 @@ func oneOf(list []string, pkg string) (string, bool) {
 	return "", false
 }
 
+// featureOf returns the folder of internal/feature that pkg is or lies in, ""
+// for none.
+func featureOf(pkg string) string {
+	rest, ok := strings.CutPrefix(pkg, "internal/feature/")
+	if !ok {
+		return ""
+	}
+	name, _, _ := strings.Cut(rest, "/")
+	return name
+}
+
 // TestNamedPackagesExist: every package a check names is there. The checks are
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
@@ -226,8 +237,11 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			}
 
 			// Rule 2b: a contract knows no feature, not even its own API, so that
-			// a build with a contract has no implementation in it (RFC-0153).
-			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") || target == corePackage) {
+			// a build with a contract has no implementation in it (RFC-0153). The
+			// contract of a feature can be more than one package, as waf and
+			// waf/ruleset: these may know each other.
+			ownContract := toContract && featureOf(target) == featureOf(pkgRel)
+			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
 			}
 
