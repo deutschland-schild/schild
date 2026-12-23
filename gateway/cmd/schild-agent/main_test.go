@@ -2,6 +2,7 @@ package main
 
 import (
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,6 +25,13 @@ var forbidden = []string{
 	"modernc.org/sqlite",
 }
 
+// allowed are the only packages schild-agent links of the module of the server check,
+// which is forbidden with everything else in it. Each is named in full: a new package of
+// the module stays forbidden.
+var allowed = []string{
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli",
+}
+
 // TestNoProxyDependencies fails when schild-agent links Caddy, Coraza, the
 // WAF or the dashboard (go list -deps, both build tag sets).
 func TestNoProxyDependencies(t *testing.T) {
@@ -40,13 +48,21 @@ func TestNoProxyDependencies(t *testing.T) {
 			t.Fatalf("go list -deps returned %d packages", len(deps))
 		}
 		var hostagent bool
+		linked := 0
 		for _, d := range deps {
+			if slices.Contains(allowed, d) {
+				linked++
+				continue
+			}
 			for _, f := range forbidden {
 				if d == f || strings.HasPrefix(d, f) && (strings.HasSuffix(f, "/") || strings.HasPrefix(d, f+"/")) {
 					t.Errorf("schild-agent (tags %q) links %s", tags, d)
 				}
 			}
 			hostagent = hostagent || d == "github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
+		}
+		if linked != len(allowed) {
+			t.Errorf("schild-agent (tags %q) links %d of the packages %v", tags, linked, allowed)
 		}
 		if !hostagent {
 			t.Errorf("schild-agent (tags %q) does not link internal/host/hostagent", tags)

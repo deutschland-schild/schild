@@ -1,4 +1,4 @@
-package hostcli
+package host_cli
 
 import (
 	"os"

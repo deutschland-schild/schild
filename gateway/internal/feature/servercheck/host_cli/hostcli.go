@@ -1,4 +1,4 @@
-// Package hostcli is the command line of the server check (FEAT-16) shared by
+// Package host_cli is the command line of the server check (FEAT-16) shared by
 // both binaries: `schild check` on the gateway host and the whole
 // `schild-agent` binary on app VMs (check, enrol, init, run, once, status).
 //
@@ -6,7 +6,7 @@
 // schild-agent links only this package, internal/host/hostcheck,
 // internal/host/hostagent and the contract module. cmd/schild-agent's test
 // fails when a proxy package shows up in its dependencies.
-package hostcli
+package host_cli
 
 import (
 	"context"
