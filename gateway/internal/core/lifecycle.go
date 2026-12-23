@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -36,14 +35,6 @@ type Reloadable interface {
 type Cleaner interface {
 	Component
 	Cleanup() error
-}
-
-// Route is a single HTTP endpoint exposed by a component for mounting on a
-// management listener (inspired by Caddy's AdminRoute). Returning routes keeps
-// features decoupled from management server packages.
-type Route struct {
-	Pattern string
-	Handler http.Handler
 }
 
 // loopComponent adapts a plain background loop function to LoopRunner.
