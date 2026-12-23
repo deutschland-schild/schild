@@ -20,8 +20,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
@@ -97,7 +97,7 @@ func TestServerSection(t *testing.T) {
 	srv.StartTLS()
 	defer srv.Close()
 	agDir := filepath.Join(t.TempDir(), "agent")
-	st, err := hostagent.Enrol(ctx, hostagent.EnrolOptions{Dir: agDir, GatewayURL: srv.URL, GatewayName: en.GatewayName, Pin: en.GatewayPin, Code: en.Code, Hostname: canaryHost})
+	st, err := host_agent.Enrol(ctx, host_agent.EnrolOptions{Dir: agDir, GatewayURL: srv.URL, GatewayName: en.GatewayName, Pin: en.GatewayPin, Code: en.Code, Hostname: canaryHost})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestServerSection(t *testing.T) {
 	if ag.Status != "enrolled" {
 		t.Fatal(ag.Status)
 	}
-	a, err := hostagent.New(agDir, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	a, err := host_agent.New(agDir, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

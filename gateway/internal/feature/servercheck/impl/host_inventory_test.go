@@ -30,7 +30,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostagent"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcheck"
 )
 
@@ -216,8 +216,8 @@ func vectorCode(raw string) string {
 type e2e struct {
 	g      *testGW
 	srv    *httptest.Server
-	agent  *hostagent.Agent
-	state  *hostagent.State
+	agent  *host_agent.Agent
+	state  *host_agent.State
 	agDir  string
 	served atomic.Int64
 }
@@ -250,7 +250,7 @@ func setup(t *testing.T, confirm bool) *e2e {
 	}
 	e.agDir = filepath.Join(t.TempDir(), "schild-agent")
 	var out bytes.Buffer
-	st, err := hostagent.Enrol(context.Background(), hostagent.EnrolOptions{Dir: e.agDir, GatewayURL: e.srv.URL, GatewayName: "gw-1", Pin: g.pin(),
+	st, err := host_agent.Enrol(context.Background(), host_agent.EnrolOptions{Dir: e.agDir, GatewayURL: e.srv.URL, GatewayName: "gw-1", Pin: g.pin(),
 		Code: strings.ToLower(en.Code), Hostname: "db-1.example", Out: &out})
 	if err != nil {
 		t.Fatal(err)
@@ -274,7 +274,7 @@ func setup(t *testing.T, confirm bool) *e2e {
 			t.Fatal(err)
 		}
 	}
-	a, err := hostagent.New(e.agDir, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	a, err := host_agent.New(e.agDir, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,13 +407,13 @@ func TestEnrolmentCodeOnce(t *testing.T) {
 	if en.GatewayURL != "https://gw-1:8790" {
 		t.Fatalf("loopback dashboard host falls back to node_name: %s", en.GatewayURL)
 	}
-	o := hostagent.EnrolOptions{GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), Code: en.Code, Hostname: "a.example"}
+	o := host_agent.EnrolOptions{GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), Code: en.Code, Hostname: "a.example"}
 	o.Dir = t.TempDir()
-	if _, err := hostagent.Enrol(context.Background(), o); err != nil {
+	if _, err := host_agent.Enrol(context.Background(), o); err != nil {
 		t.Fatal(err)
 	}
 	o.Dir, o.Hostname = t.TempDir(), "b.example"
-	if _, err := hostagent.Enrol(context.Background(), o); err == nil || !strings.Contains(err.Error(), "enrolment_code") {
+	if _, err := host_agent.Enrol(context.Background(), o); err == nil || !strings.Contains(err.Error(), "enrolment_code") {
 		t.Fatalf("second use: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(o.Dir, "agent.key")); !os.IsNotExist(err) {
@@ -423,13 +423,13 @@ func TestEnrolmentCodeOnce(t *testing.T) {
 	o.Dir, o.Pin = t.TempDir(), "sha256:"+strings.Repeat("1", 64)
 	en2, _ := g.newEnrolment(context.Background(), "", 5, "")
 	o.Code = en2.Code
-	if _, err := hostagent.Enrol(context.Background(), o); err == nil || !strings.Contains(err.Error(), "pin") {
+	if _, err := host_agent.Enrol(context.Background(), o); err == nil || !strings.Contains(err.Error(), "pin") {
 		t.Fatalf("wrong pin: %v", err)
 	}
 	// Expired code.
 	g.clock.Add(10 * time.Minute)
 	o.Dir, o.Pin = t.TempDir(), g.pin()
-	if _, err := hostagent.Enrol(context.Background(), o); err == nil {
+	if _, err := host_agent.Enrol(context.Background(), o); err == nil {
 		t.Fatal("expired code accepted")
 	}
 }
@@ -647,21 +647,21 @@ func TestConfigAgentInit(t *testing.T) {
 	}
 	dir := filepath.Join(t.TempDir(), "schild-agent")
 	var out bytes.Buffer
-	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile,
+	if _, err := host_agent.Init(host_agent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile,
 		Hostname: "app-1.example", Out: &out}); err == nil {
 		t.Fatal("--key without --keyid accepted")
 	}
-	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID,
+	if _, err := host_agent.Init(host_agent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID,
 		Hostname: "app-1.example", Out: &out}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), `"public_key": "`+a.Public+`"`) || !strings.Contains(out.String(), `"keyid": "`+a.KeyID+`"`) {
 		t.Fatalf("init output: %s", out.String())
 	}
-	if _, err := hostagent.Init(hostagent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID}); err == nil {
+	if _, err := host_agent.Init(host_agent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID}); err == nil {
 		t.Fatal("init twice")
 	}
-	ag, err := hostagent.New(dir, testLog())
+	ag, err := host_agent.New(dir, testLog())
 	if err != nil {
 		t.Fatal(err)
 	}
