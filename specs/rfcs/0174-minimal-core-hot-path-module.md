@@ -1,0 +1,605 @@
+---
+id: RFC-0174
+title: A Minimal Core. The Hot Path, the Storage and the Logs Become Modules
+status: draft
+tier: 3
+area: gateway
+issue: "#174"
+pr: ""
+updated: 2026-12-23
+summary: The core keeps the mechanism only (module system, the Caddy app, the way of a config, the entry for commands). The request pipeline becomes the module hot_path, which defines every stage as an interface; a feature brings its code for a stage in its folder for_hot_path. The storage, the logs, the jobs and the metrics become modules that others find. Websites come from the site blocks of the Caddyfile.
+---
+
+# RFC-0174: A Minimal Core. The Hot Path, the Storage and the Logs Become Modules
+
+## 1. Problem & Goal
+
+RFC-0153 made every feature a module and left the rest in `internal/core`: the gate, the store, the audit log, the events, the limits, the statistics, the checks of a Caddyfile. That core is the largest part of the gateway, and it knows the features by name. `core` imports `feature/cluster` in 11 files, `core/modules.go` names the monitoring to stop it last, and `reqInfo`, the state of one request in the gate, has about 45 fields from eight topics.
+
+A reader who wants to know what a module can rely on has to read all of it. The goal is a core that is small enough to reason about: it holds only what makes modules possible. Everything else is a module that hides something behind a small API. That something survives a reload, or that several modules need it, is no reason to put it in the core.
+
+This RFC builds on RFC-0153 and changes what lies in its `core/`. It does not change what a request gets as an answer.
+
+## 2. Scope & Non-Goals
+
+- **In scope:**
+  - The core as mechanism only, and a test that it imports no feature.
+  - The modules `hot_path`, `storage`, `events`, `audit_log`, `jobs`, `metrics`, `preflight`, `blocked_addresses`.
+  - `modules.FindRequired` and `modules.FindOrAbsent` in place of `modules.Find`; the step `Load` between `Connect` and `Start`.
+  - The folders `for_<host>` (`for_hot_path`, `for_cluster`, `for_caddy_config`, `for_preflight`) and the interface `CalledFromHotPath`.
+  - The finished request in place of `reqInfo`.
+  - Websites from the site blocks of the Caddyfile; `schild off`; `schild { name … }`; dynamic routes as a table in `schild.db`.
+  - Modules that change and check their own part of Caddy's config.
+  - `stream_close_delay` as a default, so that open WebSockets outlive a reload.
+- **Explicitly out of scope:**
+  - What a stage decides: the rules of the WAF, the scenarios of `behaviour`, the pages of the access lock and the browser check.
+  - The contract of events, the contracts of the management APIs, the wire format of the group.
+  - Site blocks for the dashboard or the APIs. Their listeners stay outside Caddy's HTTP app (`ADR-0007`).
+  - The three kinds of data of RFC-0153 and the end of `schild.yaml`.
+
+## 3. Proposed Behavior & Interfaces
+
+- **Affected Feature Spec(s):** `specs/features/ingress-and-proxy.md` (`FEAT-01`: `schild off`, the name of a website, WebSockets over a reload), and the code location notes of every spec whose code moves. Behaviour stays where this RFC does not say otherwise.
+- **Contracts / Schemas / OpenAPI:** `contracts/ingress-order.md` stays. `contracts/config/schild.schema.json` loses `ingress.unprotected_sites`. The contract of events stays as it is.
+- **CLI / Config / UI:** the directive `schild` takes `off` and a block with `name`. No command changes.
+
+### 3.1 Package tree
+
+```text
+gateway/internal/
+  core/
+    modules/            Build, Connect, Load, Start, Stop; FindRequired, FindOrAbsent
+    state_pool/         state that outlives a reload
+    caddymodule/        the Caddy app schild: loads the factories of the build
+    caddy_config/       the way of a config: read, add, check, swap
+    command_line/       how modules register their schild commands
+    host_commands/      socket and lock file for commands on the host
+
+  feature/
+    hot_path/           the way of a request; others require it
+      doc.go
+      request_facts.go  finished_request.go  stages.go     the contract
+      caddymodule/      handler, directive schild, wrapper around Caddy's listeners
+      for_caddy_config/ no backend without schild, the wrapper in every server
+      impl/
+        request_path/   the order of the checks as code one can read
+        attribution/    address, proxies, website
+        admission/      connections, requests, bodies under load, waiting page
+        recheck/        several checks of the same request
+        reload_socket/  one listening socket over every reload
+    storage/            schild.db; others require it
+    events/             queue, writing, incidents
+    audit_log/
+    jobs/
+    metrics/
+    waf/
+      called_from_hot_path.go  what for_hot_path calls of waf
+      for_hot_path/     the code of waf that runs with every request
+      for_cluster/      what waf shares in the group
+      caddymodule/  impl/  config/  for_dashboard_api/
+    behaviour/  accesslock/  crawlers/  humancheck/  geo/  allowlist/
+    monitoring/  bots/  cluster/  dashboard/  dynamic_routes/  export/ …
+  lib/                  Loop, Listen and StopServer, ratelog
+```
+
+`caddy_config` is a new name. The other names in `core/` exist today.
+
+### 3.2 What lies in the core
+
+| Part | Task |
+| --- | --- |
+| Module system | `Build`, `Connect`, `Load`, `Start`, `Stop`, the order of start and stop, the swap of the modules at a reload |
+| `state_pool` | holds state of a module over a reload |
+| Caddy app `schild` | loads the factories of the build and makes the modules from them |
+| Way of a config | read the Caddyfile, add the parts of the modules, check, read the websites off the routes Caddy has built, swap or refuse |
+| Entry for commands | modules register their `schild …` commands; socket and lock file on the host |
+| Start, stop, reload | the life of the process |
+
+- Before `Build` the core has two things: the data directory and the factories of the build. It opens no database and hands none on.
+- `SchildCore` loses `Store`, `Audit`, `Events`, `Sites`, `Metrics`, `Loop`, `Listen` and every `For…` struct. Who needs one of them finds the module in `Connect`.
+- Two parts of the hardening of Caddy's config stay in the core, because they belong to no module: Caddy's admin API listens on a mode-`0600` Unix socket in the data directory only (`ADR-0018`), and Caddy's storage root has a default in the data directory.
+- A test holds the direction: `core` imports no feature. Its list of exceptions may only get shorter.
+
+### 3.3 Modules and what they hide
+
+Only modules that are new or whose cut changes. The other features stay as they are.
+
+| Module | What it hides | State |
+| --- | --- | --- |
+| `hot_path` | the order of the checks, the admission under load, that no request passes unchecked; the counters of the requests | decided |
+| `storage` | `schild.db`: open, transaction, upgrade, clean-up, space on the disk | decided |
+| `jobs` | exactly one run per period, also in a group | decided |
+| `metrics` | how the counters leave the gateway | decided |
+| `preflight` | has commands only (`schild preflight`); each check lies with its owner in `feature/<name>/for_preflight` | decided |
+| `events` | queue, writing, incidents; builds the event of a request from the finished request | decided |
+| `audit_log` | the entry stands in the same transaction as the change; not required | decided |
+| `waf` | rules, transaction, bounded slots, evaluation, exceptions; hits per rule and the time of an inspection | decided |
+| `dynamic_routes` | routes as a table in `schild.db`, Caddyfile text made from it | decided |
+| `cluster` | the mesh and the membership; it names no feature | decided |
+| `blocked_addresses` | the addresses and networks that the owner of a website has blocked for it | decided |
+
+- `core/stats` dissolves: the counters of the requests belong to the hot path, hits per rule and the time of an inspection to `waf`.
+- There is no list of required modules. A module is required when another one looks for it with `FindRequired`.
+
+### 3.4 Rules for every module
+
+- **A module finds others in `Connect` only.** Two functions, one for each intention, take the place of `Find`:
+
+  ```go
+  // core/modules
+
+  // FindRequired returns the one service that is a T. A build without one is refused.
+  func FindRequired[T any](others Others) (T, error)
+
+  // FindOrAbsent returns the one service that is a T, or absent in a build without one.
+  func FindOrAbsent[T any](others Others, absent T) (T, error)
+  ```
+
+  - The value for "not there" comes from whoever defines the interface, for a stage of the hot path from `feature/hot_path` (`hot_path.NoCrawlerStage`). The core hands it on and does not know what it means.
+  - Two modules of a build for the same task are an error in both functions.
+  - In the released binary every search finds the real module. Nobody looks for a module during a request.
+  - Features ask each other the same way: `humancheck` finds `bots` in its own `Connect` and asks it itself. The hot path does not pass answers between them.
+- **Every module of the build runs** (RFC-0153). The core has no checks for a module that is missing.
+- **Four steps until a module works:**
+
+  | Step | What the module does | Knows other modules | May refuse |
+  | --- | --- | --- | --- |
+  | `Build` | makes the service from its settings | no | yes |
+  | `Connect` | looks up the modules it needs and keeps them | yes | yes |
+  | `Load` | reads what it has stored into memory, through the storage | yes | yes |
+  | `Start` | begins background work and opens listeners | yes | no |
+
+  ```go
+  // core/modules
+
+  // LoadsStoredState is a service that reads what it has stored before it starts.
+  type LoadsStoredState interface {
+      // Load is called once, after Connect of every module and before Start of any.
+      // An error refuses the config.
+      Load(ctx context.Context) error
+  }
+  ```
+
+  - In `Connect` a module only wires; nobody calls another module there. So the order of the modules never counts in the first two steps.
+  - The storage opens the database in its `Build`. At a reload a module takes its state out of the `state_pool`, and `Load` reads nothing again.
+- **Before `Build`, reading only.** Factories and host commands sometimes need stored data before any module exists. The package of `storage` offers an open for reading, for a data directory. Writing starts in `Build` at the earliest: the storage upgrades its database there, and `cluster` writes its directory.
+- **Management and visitors stay apart.** The dashboard and the APIs keep their own listeners outside Caddy's HTTP app and never become site blocks.
+
+### 3.5 Folders named `for_<host>`
+
+A `for_` folder works the same way everywhere:
+
+1. *The host defines the contract.* The interface lies in the package of the host, and next to it the value for "not there".
+2. *The folder holds the code that runs in the host.* `feature/waf/for_hot_path` is what `waf` does with every request.
+3. *The service hands it out,* once, when the host fetches it in `Connect`.
+
+| Folder | Host | Holds |
+| --- | --- | --- |
+| `for_hot_path` | `feature/hot_path` | the stage of the feature |
+| `for_dashboard_api`, `for_agent_api`, `for_integration_api` | the API | the endpoints of the feature (RFC-0153) |
+| `for_cluster` | `feature/cluster` | what the feature shares, and how it moves received data into its own structure |
+| `for_caddy_config` | `core/caddy_config` | the rules of the feature for Caddy's config, and the site blocks it adds |
+| `for_preflight` | `feature/preflight` | the checks of the feature before a start |
+
+### 3.6 The hot path
+
+The hot path owns the order of the checks. It stands as code in one place, `impl/request_path`. What a check does belongs to its feature.
+
+- **Four kinds of stage,** each with one verb:
+
+  | Verb | What the stage does | Features |
+  | --- | --- | --- |
+  | `Lookup` | gives a fact about the request | `geo`, `allowlist` |
+  | `Answer` | can answer the request itself | `accesslock`, `blocked_addresses`, `crawlers`, `humancheck`, `behaviour` |
+  | `Inspect` | checks the request with its body | `waf` |
+  | `Finished` | learns at the end what became of the request | `monitoring`, `behaviour`, `events`, the counters |
+
+- A stage returns one of three results: nothing, "answered", or "would have blocked" with a reason and a source. The third is the same for every stage: the WAF in observe mode, a rate limit that is only observed.
+- The hot path knows every stage by name (`AccessLockStage`, `CrawlerStage`, `HumanCheckStage`, `InspectStage`, …). So the order stays code one can read, and the hot path still imports no feature that brings a stage. Only the listeners at the end are a list without an order.
+
+  ```go
+  // feature/hot_path: the host defines every stage
+  type InspectStage interface {
+      Inspect(r *http.Request, facts RequestFacts) (Inspection, error)
+  }
+
+  // ProvidesInspectStage is a module that inspects requests.
+  type ProvidesInspectStage interface {
+      InspectStage() InspectStage
+  }
+
+  // NoInspectStage inspects nothing. The hot path uses it in a build without such a module.
+  var NoInspectStage ProvidesInspectStage = noInspectStage{}
+
+  // feature/waf/for_hot_path: the code of waf that runs with every request
+  func NewInspectStage(waf waf.CalledFromHotPath, log *slog.Logger) hot_path.InspectStage
+
+  // feature/waf/impl: hands it out
+  func (s *WAFService) InspectStage() hot_path.InspectStage {
+      return for_hot_path.NewInspectStage(s, s.core.Log)
+  }
+  ```
+
+- **Two rules show what runs with every request:**
+  - During a request the hot path calls code of `for_hot_path` folders only, never a method of a service.
+  - A `for_hot_path` folder imports no `impl`, no database and no management. An import test checks it.
+- **`CalledFromHotPath`.** What the folder needs of its feature it gets as one interface. It has this name in every feature and lies in `called_from_hot_path.go` in the top package of the feature. It is the list of the methods that run with requests, and a search for the name shows them for the whole project.
+- **What passes between stages.** No free bag travels on the request. Three ways are enough:
+  - *Facts of the request* (`RequestFacts`): address, country, website, time. Only the hot path writes them.
+  - *Visible return values:* when a later stage needs the result of an earlier one, the handover stands in the code of the order.
+  - *Direct questions:* a feature that needs an answer of another one asks it itself.
+- **State of a stage for one request.** A stage that needs something of this request again later returns an object with its notes at the first call. The hot path keeps it and calls it again, and does not look inside. `behaviour` works this way today: `Check` returns a `WatchedRequest`, and the gate calls `Inspected` and `Done` on it.
+
+### 3.7 The boundary to the WAF
+
+The hot path rules how a body is read under load. `waf` rules what happens to the bytes.
+
+| Step | What happens | Belongs to |
+| --- | --- | --- |
+| 1 | Is the announced size over the hard limit? Then refuse. | hot path |
+| 2 | May this address send a body now, or is the gateway full? | hot path |
+| 3 | Open a transaction with Coraza. | `waf` |
+| 4 | Run the headers through the rules, on a bounded slot, with a time limit. | `waf` |
+| 5 | Read the body. A guard of the hot path counts bytes and speed, the bytes land in the transaction. | both |
+| 6 | Run the body through the rules. | `waf` |
+| 7 | Evaluate: rules that matched, the effect for the website, exceptions. | `waf` |
+| 8 | Block or let through. | hot path |
+| 9 | Take the body out of the transaction, close it, hand everything to the backend. | hot path |
+
+- For step 5 the hot path puts its guard around `r.Body` before it calls the WAF, and the WAF reads as usual. The guard needs no callback: counting, rate and timer lie in its `Read`.
+- The hard limits (`Limits`, `LimitError`, `Precheck`, `HasBody`, `CopyBody`) move from the contract of `waf` to the admission of the hot path, because they hold without rules too.
+- When nobody inspects, the hot path holds the body itself in a plain buffer, as the way without rules does today.
+
+  ```go
+  // feature/hot_path
+
+  // Inspection is what the rules found, and the body they read.
+  type Inspection interface {
+      Findings() []events.MatchedRule
+      Body() (io.Reader, error)
+      Close() error
+  }
+  ```
+
+- *Found in the code, to add to this sketch:*
+  - `waf` has to say when its temporary files are gone. At a timeout that happens after the call has returned, in a goroutine of its own.
+  - `Inspect` returns typed errors, so that "reading failed" and "evaluation failed" differ.
+  - `Inspection` also gives the bytes read, the names of the parameters and its own inspection time. The hot path cannot measure that time around the call, because it excludes reading and waiting.
+
+### 3.8 The finished request
+
+Every request has one record. It goes with the request through every stage, the log is written from it at the end, then it is gone. The gateway keeps no other state per request.
+
+- Only the hot path writes it. A stage says its result, the hot path enters it.
+- Its fields are general, or they belong to one feature and carry its name as a prefix (`WAFScore`). A test checks it. *Said on 2026-12-23:* a few fields of a feature are fine, and so is a general list of labelled values. Which of the two is settled when it is built.
+
+  ```go
+  // feature/hot_path
+  type FinishedRequest struct {
+      Facts      RequestFacts          // who, which website, when
+      Outcome    Outcome               // let through, blocked, would have blocked
+      Sources    []string              // who decided
+      Findings   []events.MatchedRule  // what the inspection found
+      Logged     bool                  // whether an event is written for this request
+      Status     int
+      Duration   time.Duration
+      Inspecting time.Duration
+      BytesIn    int64
+      BytesOut   int64
+  }
+  ```
+
+- `reqInfo` splits into three parts:
+
+  | Part | Owner | Fields of today |
+  | --- | --- | --- |
+  | Finished request | hot path, public | `start`, `eventID`, `requestID`, `client`, `geo`, `allow`, `site`, `decision`, `status`, `incident`, `mode`, `wafTime`, `upstreamDur`, `forwarded`, `waiting`, `checkedPaths`, and the rules that matched |
+  | Working state | hot path, private | `sw`, `body`, `admission`, `waitAdmission`, `closeNow`, `quiet`, `recheck`, `seq`, `left`, `req`, `end`, `joined`, `aggKey`, `siteKnown` |
+  | State of the stages | the feature | `analysis`, `hits`, `params`, `limit` with `waf`; `watched`, `wouldRL` with `behaviour`; the four `crawler…` fields with `crawlers` |
+
+- **How the log is made.** The event stays the same. The function that builds it (`emit` in `gate/bookkeeping.go`) moves into the module `events` and reads the finished request. `waf` returns its hits in the type of the event already, `events.MatchedRule`; the hot path appends the list and does not look inside. This type is the one thing the hot path imports of a module that listens.
+- **Whether an event is written** decides the hot path, and enters it as `Logged`. So `monitoring` does not depend on `events` having had its turn before.
+- **Not complete yet.** `monitoring` gets 28 fields per request today (`monitoring.Request`). Missing above and general: host, path, method and User-Agent, the network (`ASN`, `ASOrg`, `NetClass`), the backend and its time, whether the request timed out, was rechecked or saw the waiting page, and the number of the event, which `Logged` does not replace. Missing and owned by a feature: the class of the outcome (`BlockedWAF`, `BlockedBehaviour`, `BlockedCrawler`, `Challenged`, `RateLimited`), the detection and the score of the WAF, the observed rate limit of `behaviour`, the crawler of `crawlers`. They become fields with the prefix of their feature, or entries of a list of labelled values. The hot path stays the only one that writes: it knows every stage by name and enters what the stage returns.
+- **Listeners** run after the answer and still inside the request. They must not slow it down: writing goes through a queue, as today.
+
+### 3.9 Websites and the way of a config
+
+Every website comes from a site block of the Caddyfile. Schild does not match host and path a second time; Caddy does that.
+
+```text
+shop.example {
+    schild                  # a website with the name of the first host
+    reverse_proxy app:8080
+}
+
+intern.example {
+    schild {
+        name intranet       # a fixed name, whatever the host
+    }
+    reverse_proxy intra:8080
+}
+
+status.example {
+    schild off              # without Schild on purpose
+    reverse_proxy status:8080
+}
+```
+
+- **A website is its name** (decided on 2026-12-23). A site block that gets another host and has no `name` is a new website: its locks, settings and numbers do not move with it, and the website before is gone. With `name` a block keeps its website whatever its hosts are.
+- `schild off` takes the place of the setting `ingress.unprotected_sites`. The setting goes without a translation (decided on 2026-12-23): `schild.yaml` is on its way out. A site block that reaches a backend and has neither `schild` nor `schild off` stays an error of the config.
+- **A config always goes the same way,** at a start and at every reload:
+  1. The core reads the Caddyfile of the operator.
+  2. It asks the factories of the build for their site blocks and adds them. The modules do not exist yet.
+  3. Caddy's adapter makes JSON from the text. Every module changes its own part (`ChangesCaddyConfig`), then every module checks the result (`ChecksCaddyConfig`). The core checks the addresses of all listeners against each other.
+  4. Caddy builds its routes. The app `schild` walks them and tells each handler which website it belongs to.
+  5. The modules are built, connected, loaded and started. When a step fails, the old config stays in force.
+- **Modules may add Caddyfile text,** under three conditions: the core keeps the text per module, and what an operator sees names the module above each part; a module adds site blocks only, no global options and no new ports; two modules that name the same host are refused, and the error names both.
+- **Modules may change Caddy's JSON,** not only check it. Two passes: first every module changes, then every module checks the end result. So every check sees the finished config, and the order of the modules counts only when two change the same place. Both hooks are on the factory, because no module exists while a config is checked.
+
+  ```go
+  // core/modules
+
+  // ChangesCaddyConfig is a factory that sets its own part of the Caddy config.
+  type ChangesCaddyConfig interface {
+      ChangeCaddyConfig(next map[string]any) error
+  }
+
+  // ChecksCaddyConfig is a factory that refuses a Caddy config. running is nil at a start.
+  type ChecksCaddyConfig interface {
+      CheckCaddyConfig(next []byte, running []byte) (warnings []string, err error)
+  }
+  ```
+
+- **Who owns which rule** of today's `core/caddymodule` and `core/operator_caddyfile`:
+
+  | Rule | Owner |
+  | --- | --- |
+  | No backend without `schild` | `hot_path`: it is its guarantee, and `schild off` is its directive |
+  | The wrapper around the connections in every server; 0-RTT off; `Server` and `Via` hidden | `hot_path` |
+  | The admin API on a private socket only; `acme_server` refused; the default of the storage root; addresses and sockets | core |
+  | Shared storage, ticket keys, the grace period at the end, PROXY protocol | `cluster` |
+  | A locked website keeps its routes | `accesslock` |
+  | Findings about the host (log rotation, DNS token) | their owners, through `preflight` |
+
+- **Dynamic routes** go the same way. They are a table in `schild.db`; the file `routes.json` goes. The factory of `dynamic_routes` opens the table for reading, makes site blocks from it and gives them in step 2. A changed route triggers a reload.
+- **A reload loses no request:** the listening socket stays the same over every change of the config. The code lies in `feature/hot_path/impl/reload_socket`.
+- **Open WebSockets outlive a reload.** Schild sets `stream_close_delay` to 5 minutes in every `reverse_proxy` that has none. A value of the operator always wins. It holds for every site block, because a reload replaces the whole config: a changed dynamic route would otherwise end the WebSockets of the operator's websites. The rule lies in `hot_path/for_caddy_config`.
+  - Caddy has no metric for it. The hot path counts itself, because it holds every request until its stream ends: open streams per website, how many of them on a replaced config, and streams a reload ended.
+  - A stop of the process does not wait for this delay and cuts the streams.
+- **A stop always ends.** Schild sets `grace_period` to 30 seconds, in a group as today and outside one too (decided on 2026-12-23). Without it Caddy waits without limit for running requests, and a WebSocket over HTTP/2 or HTTP/3 counts as one. Proposed: the rule lies in `hot_path/for_caddy_config`, and a value of the operator wins.
+
+### 3.10 Where today's folders of the core go
+
+| Folder today | Goes to |
+| --- | --- |
+| `modules`, `state_pool`, `command_line`, `host_commands` | stay |
+| `operator_caddyfile` | core, way of a config |
+| `caddymodule` | splits: the app and the way of a config stay; the handler and the wrapper around the connections go to `hot_path`; the rules go to their owners (3.9) |
+| `sites` | the way of a config reads the websites off Caddy's routes; the counters per website go to `monitoring`; the rest goes |
+| `config_file` | goes |
+| `gate`, `limits/connlimit`, `limits/waitpage`, `memlimit` | `hot_path` |
+| `eventlog` | `events` |
+| `auditlog`, `audit_command` | `audit_log` |
+| `store` | `storage`; the tables go to the features that own them |
+| `storage/retention`, `diskbudget` | `storage` |
+| `jobs`, `metrics` | modules of their own |
+| `stats` | dissolves: `hot_path` and `waf` |
+| `start_checks` | `preflight`; each check goes to its owner |
+| `status_command` | a module of its own with one command |
+| `dashboard_access` | `feature/dashboard` |
+| `ratelog` | `lib` |
+
+### 3.11 Found in the code
+
+Found by reading the code, and decided or proposed as each point says. Nothing here is built or tried.
+
+- **`events` and `audit_log` as modules** (decided on 2026-12-23). Code that stays in the core writes one entry, `config.apply`. For it the core gets one interface in `core/modules` (working name `RecordsAppliedConfig`) that `audit_log` fulfils. Three entries of host commands belong to `dashboard` and `cluster` and move there. `audit_log` finds the storage with `FindRequired`, because a change and its entry lie in one transaction. *Decided on 2026-12-23:* `audit_log` is not required. As today, a change runs without a log in a build that has none.
+- **The order of start and stop.** Today `core/modules.go` names the monitoring, so that it stops last. *Decided on 2026-12-23:* two enums in the core, `StartSlot` and `StopSlot`, and no abstraction above them. The order of the entries in an enum is the order. A slot may carry the name of the module it is for: a right order counts more than a core that knows no name. The core still imports no feature. Every module names both of its slots itself, and the core only orders by them.
+
+  ```go
+  // core/modules/slots.go
+
+  // StartSlot says when a module starts. The slots start in the order they stand here.
+  type StartSlot int
+
+  const (
+      StartSlotStorage StartSlot = iota + 1
+      StartSlotAuditLog
+      StartSlotEvents
+      StartSlotCluster
+      StartSlotMonitoring
+      StartSlotListeners // take events or finished requests: export, …
+      StartSlotFeatures  // everyone else, no order among them
+  )
+
+  // StopSlot says when a module stops. The slots stop in the order they stand here.
+  type StopSlot int
+
+  const (
+      StopSlotFeatures   StopSlot = iota + 1 // nobody answers any more
+      StopSlotEvents                         // writes the last event
+      StopSlotListeners                      // have seen the last event
+      StopSlotCluster                        // its loops read the numbers of the monitoring
+      StopSlotMonitoring                     // closes the files the numbers go to
+      StopSlotAuditLog
+      StopSlotStorage                        // closes schild.db
+  )
+
+  type SchildService interface {
+      StartSlot() StartSlot
+      StopSlot() StopSlot
+      Start()
+      Stop()
+  }
+  ```
+
+  - Both methods are part of `SchildService`, so a module without a slot does not compile. The enums start at 1, and the core refuses the zero value at `Build`.
+  - The two orders are not mirror images: `events` starts early and has to end before the listeners, so that they see the last event. That is why there are two enums.
+  - Which entries the enums have follows today's order in `core/run.go` and `core/modules.go`. It is not tried.
+  - The node of the group fits into one slot. Today it stops and closes at two points, because its loops read the numbers of the monitoring and `cluster.db` is used until late (`behaviour`, the jobs). One `Stop` that cancels, waits for its loops and closes is enough when it stands after the features and before the monitoring.
+  - `Load` needs no order of its own: no module needs the open node while it loads, only the identity of the gateway, which is readable before any `Build`. The records and routes of the group are empty until the node has started, and their readers expect that.
+  - Considered and dropped: an order derived from who found whom in `Connect` (`bots` and `monitoring` find each other), three general slots early, normal, late (two modules in one slot have no order), and one type for both directions.
+- **The rest of `cluster` in the core.** Four files stay after `for_cluster`. The core joins the group before any module is built, and that join writes into the cluster directory. Proposed: `cluster` offers a function that only reads the identity from a data directory; others find `cluster.HasGroup` with `FindOrAbsent(others, cluster.Alone)`; the writing part of the join moves into `Build` of `cluster`, opening the node into `Load`, its start into `Start`. `InService` and `Leaving` become a stage of the hot path. *Agreed on 2026-12-23:* the split over `Build`, `Load` and `Start`.
+  - Found in the code afterwards: the join runs once today, at the start of the process. `Build` runs at every reload, next to the open node. So the join belongs to making the state in the `state_pool`, which happens once, and a `Build` at a reload takes the node from there.
+  - The join writes nothing when name, address and key are the same. With a changed name or address it writes a new member entry, and with another secret it moves the whole directory; after a config that is refused later, that stays.
+  - Reading the identity creates `cluster.db` and runs its schema today. The function for "before `Build`, reading only" has to open it for reading.
+- **A locked website at a reload.** *Decided on 2026-12-23:* two parts with one task each, in place of `LocksWebsites`.
+  - The comparison of two configs is an ordinary check on the factory of `accesslock` (`CheckCaddyConfig`, in `accesslock/for_caddy_config`). The factory reads the list of the locks from `schild.db`, opened for reading: a lock is stored before it is in force.
+  - Holding still is an interface on the running service. Between the two calls every change of a lock waits until the reload is through. It is not refused, and requests are checked as before.
+
+    ```go
+    // core/modules
+
+    // PausesChangesDuringReload is a service that changes nothing of its own while
+    // a config is checked and swapped.
+    type PausesChangesDuringReload interface {
+        PauseChanges()
+        ResumeChanges()
+    }
+    ```
+
+  - A reload: `PauseChanges` on every running service that has it; every factory changes, then every factory checks; swap or refuse; `ResumeChanges` in every case.
+  - Considered and dropped: one hook that checks and holds, `HoldForReload(running, next) (release func(), err error)`. It was the one check that did not lie on a factory.
+  - Checked in the code: every lock is in `schild.db` before it is in force, the maintenance mode and a lock received from the group too. It is one row, `access_protections_v1`. Two things to mind: loading it today rewrites old maintenance entries, which a reader has to do in memory; and the row also holds the session key and the password hashes, more than the check needs.
+  - Today's comparison needs more than the JSON, because it matches websites by their hosts over several blocks. With "a website is its name" that goes (3.13, question 10).
+- **Addresses blocked for one website.** Of the four routes of the integration API, `GET /blocks`, `POST /blocks` and `DELETE /blocks/{id}` belong to `blocked_addresses`, and `POST /blocks/{incident}/release` to `behaviour`; each module brings its own through `for_integration_api`, and URLs and format stay. The list holds no automatic blocks today, although `integration.openapi.yaml` promises them: an older gap, and the day it closes one place has to know both modules. The blocks themselves (an address or a network, set by the owner of the website over the integration API) lie in `behaviour` and do not use its engine. *Decided on 2026-12-23:* a small module `blocked_addresses` with a stage of its own, next to `allowlist`, which stays as it is. Blocks of clients stay in `behaviour`, and so does `ReleaseIncident`. That an own address is never blocked stands in the order of the hot path: it asks `allowlist` first and `blocked_addresses` only otherwise. Considered and dropped: `accesslock` (it never blocks single clients), and one module for both lists.
+- **The measurement of the server** (decided on 2026-12-23) stays in `monitoring`, as `monitoring/impl/host_sampler`. Only one link turns: `monitoring` defines a small interface for name, kernel and architecture, and `servercheck/for_monitoring` fulfils it.
+
+### 3.12 Order of the work (proposed)
+
+The order is free; this one keeps every step small. Each step is a commit or a few, and every commit builds and passes the tests.
+
+1. `FindRequired`, `FindOrAbsent` and `Load`; `Find` goes.
+2. `storage`, `jobs`, `metrics` as modules; the core opens no database.
+3. `events` and `audit_log`.
+4. `hot_path`: first the module with today's gate inside, then one stage after the other into its `for_hot_path`, the WAF last. Then `reqInfo` splits.
+5. The hooks for Caddy's config and the folders `for_caddy_config`.
+6. Websites from site blocks; dynamic routes as a table.
+7. `cluster`: `for_cluster`, then its rest out of the core.
+8. `preflight`; `core/stats` dissolves.
+
+### 3.13 Open Questions for Review
+
+1. *Order of start and stop:* Answered: two enums in the core, `StartSlot` and `StopSlot` (3.11). Checked in the code: the node of the group fits into one `StopSlot`, before the monitoring, and `Load` needs no order. Open: a reload, where `EndCalls` does not run today.
+2. *May `Build` of `cluster` write the cluster directory?* Answered: yes. The writing part of the join lies in `Build`, opening the node in `Load`, its start in `Start`.
+3. *Is `audit_log` required?* Answered: no (3.11).
+4. *An address blocked for one website:* Answered: a module of its own, `blocked_addresses` (3.11).
+5. *Holding the locks over a swap:* Answered: `PausesChangesDuringReload` on the running service, and the comparison as a check on the factory (3.11).
+6. *A stream on a replaced config:* Answered for the risk: 5 minutes are enough (threat 6). Checked in the code: a request keeps the set of modules it began with, and what it reports at its end lands in the living state, because `monitoring` and `behaviour` keep theirs in the `state_pool`; long downloads go this way today. The condition for this RFC: the module `events` keeps its queue in the `state_pool` too. `behaviour` counts such a request with the settings of the config before.
+7. *WebSockets over HTTP/2 and HTTP/3* are not hijacked. At a reload `stream_close_delay` holds for them as for the others. At the end of the process Caddy waits for them as for running requests: without a `grace_period` without limit, and Schild sets one (30 seconds) in a group only. Answered: 30 seconds outside a group too (3.9). Read in the code, not tried.
+8. *`ingress.unprotected_sites` in an existing `schild.yaml`:* Answered: it goes, nothing translates it.
+9. *The number of this RFC.* Answered: 0174, the number of its issue.
+10. *What a check of a config gets.* Today's check for locked websites needs the JSON, the site blocks of the Caddyfile text and the websites with their hosts, because it finds the routes of a website by matching hosts. With "a website is its name" the question is only whether the website with that name is still there. Proposed: the core writes the name into the JSON of every `schild` handler before the checks run, as `BindWebsites` does today with the field `website`; then every check can do with the JSON, and `CheckCaddyConfig(next, running []byte)` stays. *Decided on 2026-12-23:* strict as today. While a website is locked, its routes stay unchanged: the check compares the JSON of the routes of that website in the running and the next config, and who wants to change them lifts the lock first. "The handler with that name is still there" alone is not enough: content served before `schild`, a `file_server` in a `route` block, would open the website without a backend. Inferred from the code, not tried.
+11. *What a listener learns of a feature.* Both ways are fine: fields with the name of the feature as a prefix, or a general list of labelled values (3.8). Settled when it is built.
+
+## 4. Acceptance Criteria
+
+Each criterion maps 1:1 to at least one automated test in the implementation PR.
+
+- **AC-1:** *The core imports no feature.* Given the architecture test in `gateway/`, then no package under `internal/core` imports a package under `internal/feature`, and the list of exceptions is empty.
+- **AC-2:** *The hot path imports no stage.* Given the same test, then `feature/hot_path` imports no feature that brings a stage, and of `events` only the contract; and no `for_hot_path` folder imports an `impl` package, the storage or a management API.
+- **AC-3:** *A required module is named.* Given a build without `hot_path` or without `storage`, when a config loads, then the load is refused with an error that names the missing module.
+- **AC-4:** *A build without a stage runs.* Given a build without `crawlers`, when a request arrives, then it passes that stage as if the module had nothing to say, and every other stage runs.
+- **AC-5:** *No stage is absent in the released build.* Given `caddyplugin/standard`, when the hot path has connected, then none of its stages is the value for "not there".
+- **AC-6:** *`Load` may refuse.* Given a module whose `Load` returns an error, when a reload runs, then the running config and its modules stay in force; and at a start the process ends with that error.
+- **AC-7:** *Requests get the same answer.* Given the existing tests of the gate and the contract vectors of events, when they run against `hot_path`, then every answer and every event is the same as before.
+- **AC-8:** *The finished request names its features.* Given `hot_path.FinishedRequest` and `hot_path.RequestFacts`, then every field that only one feature fills carries the name of that feature as a prefix, and the others name no feature.
+- **AC-9:** *No backend without `schild`.* Given a Caddyfile with a site block that reaches a backend and has neither `schild` nor `schild off`, when `validate` or `reload` runs, then the config is refused; with `schild off` it loads, and requests of that site reach no stage.
+- **AC-10:** *The name of a website.* Given `schild` in a site block, then the website has the name of the first host; given `schild { name intranet }`, then it has that name.
+- **AC-11:** *Change, then check.* Given two modules of which one changes Caddy's config and the other checks it, then the check sees the change whatever the order of the modules; and an error of a check refuses the config.
+- **AC-12:** *Two modules, one host.* Given two modules that add a site block for the same host, then the config is refused and the error names both modules.
+- **AC-13:** *A locked website keeps its routes.* Given a website with an active access lock or maintenance mode, when a reload drops or unprotects it, then the reload is refused, and so is a reload that changes any route of that website; and a lock set while a reload runs waits until the swap is over.
+- **AC-14:** *Dynamic routes.* Given a route that is added or changed over the API, then it is in the table of `schild.db`, it outlives a restart, and the change triggers a reload that loses no request; and a `routes.json` in the data directory is not read.
+- **AC-15:** *WebSockets over a reload.* Given a `reverse_proxy` without `stream_close_delay` and an open WebSocket, when a reload runs, then the WebSocket stays open; and a `reverse_proxy` with a value of its own keeps it.
+- **AC-16:** *A stop always ends.* Given a gateway outside a group with an open WebSocket over HTTP/2, when the process is told to stop, then it ends within the grace period of 30 seconds.
+- **AC-17 (Error / boundary case):** *An error in a stage.* Given a stage that returns an error, then the hot path answers as the gate does today for that stage, and the existing tests for it pass unchanged.
+
+## 5. Security, Privacy & Operations
+
+- **Trust boundary & data minimization:**
+  - The data path and the management path stay apart (`ADR-0007`); this RFC adds no listener and no route.
+  - No new personal data. The finished request holds what `reqInfo` holds today, and it lives as long as the request.
+- **Hot-path impact:**
+  - Modules are looked up while a config is built, never per request. A stage is one interface call.
+  - No synchronous SQLite write per request: a `for_hot_path` folder cannot import the storage (AC-2), and listeners write through a queue (`ADR-0002`, `ADR-0003`).
+  - The guard around a body, the bounded slots of the WAF and its time limits stay as they are.
+- **Failure mode & rollback:**
+  - A config that fails in `Build`, `Connect`, `Load` or a check is refused as a whole, and the running one stays.
+  - The work goes in the steps of 3.12. A step that does not hold is taken back alone.
+  - The routes of an existing `routes.json` are not taken over (decided on 2026-12-23). The file is not read any more.
+- **Threat model (required for Tier 3):**
+  - *Threat 1 — A stage is silently missing.* A wiring error leaves a check out, and requests pass unchecked. **Mitigation:** every stage is a named field of the hot path, filled in `Connect` or the config is refused; the value for "not there" exists only for a build without the module, and a test refuses it in the released build (AC-5).
+  - *Threat 2 — A module takes the protection off a website through Caddy's config.* Changing the JSON could remove the `schild` handler of another site. **Mitigation:** every change comes before every check, and "no backend without `schild`" checks the end result (AC-9, AC-11). Modules are compiled in and reviewed; none is loaded at run time.
+  - *Threat 3 — A module's site block takes over a host.* **Mitigation:** site blocks only, a host claimed twice is refused (AC-12), and the full check runs on the combined text.
+  - *Threat 4 — A lock is lost between check and swap.* **Mitigation:** changes of locks wait from before the check to the end of the swap (`PausesChangesDuringReload`, AC-13).
+  - *Threat 5 — Slow or blocking work moves into the request.* A feature could call its service, and through it the database, from its stage. **Mitigation:** the import rule of `for_hot_path` and the one interface `CalledFromHotPath`, which a reviewer reads as the list of what runs with requests (AC-2).
+  - *Threat 6 — A stream outlives its checks.* A WebSocket that stays open for 5 minutes after a reload runs on the config before: what the new config changes for its website (a site that is gone, a `schild off` that became `schild`) does not reach it until the delay ends. **Accepted on 2026-12-23:** at most 5 minutes on the config before are enough, and a reload does not end the streams of a website it locks or removes. An operator who needs less sets `stream_close_delay` for that `reverse_proxy`. Today a reload ends such a stream.
+
+## 6. Verification & Documentation Plan
+
+- **Test levels:**
+  - [ ] Contract golden vectors (`make contracts-test`): events unchanged; the configuration schema without `ingress.unprotected_sites`
+  - [ ] Go architecture, unit and race tests (`make test`, `make gateway-race`)
+  - [ ] Dashboard checks (`cd dashboard && pnpm check`): the dashboard API is unchanged
+  - [ ] System / load test (`tests/testlab/`): reload under load, WebSockets over a reload
+- **Living Feature Spec(s) to update:** `specs/features/ingress-and-proxy.md` (`FEAT-01`), and the code location notes of every spec whose code moves
+- **Architecture docs to update:** `gateway/ARCHITECTURE.md`; `gateway/CODING_GUIDELINES.md` (the `for_<host>` folders, `CalledFromHotPath`, `FindRequired` and `FindOrAbsent`), with the step that builds each
+- **German user docs to update:** `docs/gateway/` (`schild off`, the name of a website, WebSockets over a reload in `02-betrieb.md`)
+- **ADRs created or superseded:** a new ADR with the acceptance of this RFC, for the rules that last: the core is mechanism only and imports no feature; the host defines the contract of a `for_<host>` folder; during a request only `for_hot_path` code runs. An ADR has no draft state, so there is no file yet.
+
+## 7. Progress
+
+State of the branch `rfc/schild-core-caddy-module`. A box is ticked when the step is committed, builds and passes the tests. What turned out different from this RFC while it was built stands under the step.
+
+**The module system**
+
+- [ ] `modules.FindRequired` and `modules.FindOrAbsent`; `modules.Find` goes
+- [ ] `LoadsStoredState` and the step `Load` between `Connect` and `Start`
+- [ ] `StartSlot` and `StopSlot`; `stopOthers`, `stopListeners`, `stopMonitoring` and `listens` go, and the core no longer imports `monitoring` for the order
+- [ ] `PausesChangesDuringReload` in place of `LocksWebsites.HoldLocks`
+
+**Out of the core**
+
+- [ ] `feature/storage`; the core opens no database; an open for reading before `Build`
+- [ ] `feature/jobs`, `feature/metrics`; `Loop`, `Listen` and `StopServer`, `ratelog` in `lib`
+- [ ] `feature/events`, with its queue in the `state_pool`
+- [ ] `feature/audit_log`, not required; the core's entry `config.apply` through an interface in `core/modules`; the three entries of host commands with `dashboard` and `cluster`
+- [ ] `feature/preflight`, each check with its owner in `for_preflight`; `core/start_checks` goes
+- [ ] `core/stats` dissolves into `hot_path` and `waf`
+- [ ] `status_command` as a module of its own; `dashboard_access` to `feature/dashboard`
+- [ ] `SchildCore` without `Store`, `Audit`, `Events`, `Sites`, `Metrics`, `Loop`, `Listen` and the `For…` structs
+
+**The hot path**
+
+- [ ] `feature/hot_path` with today's gate inside (a move): `gate`, `limits/connlimit`, `limits/waitpage`, `memlimit`, the handler, the wrapper around the connections, `reload_socket`
+- [ ] The contract: `RequestFacts`, the stages and their values for "not there", `FinishedRequest`
+- [ ] `geo/for_hot_path`, `allowlist/for_hot_path` (`Lookup`)
+- [ ] `accesslock/for_hot_path`, `crawlers/for_hot_path`, `humancheck/for_hot_path`, `behaviour/for_hot_path` (`Answer`)
+- [ ] `feature/blocked_addresses` out of `behaviour`, with its stage and its routes of the integration API
+- [ ] `waf/for_hot_path` (`Inspect`), `called_from_hot_path.go`; the hard limits move to the admission
+- [ ] The listeners at the end (`Finished`): `monitoring`, `behaviour`, `events`, the counters
+- [ ] `reqInfo` split into finished request, working state and state of the stages; `emit` in `events`
+- [ ] The import tests: the hot path imports no stage, no `for_hot_path` folder imports `impl`, storage or management
+
+**Caddy's config and websites**
+
+- [ ] `core/caddy_config`; `ChangesCaddyConfig` and `ChecksCaddyConfig`, change then check
+- [ ] The rules with their owners in `for_caddy_config`: `hot_path`, `cluster`, `accesslock`
+- [ ] Websites from the site blocks: a website is its name, `schild off`, `schild { name … }`; `core/sites` and `config_file` go; `ingress.unprotected_sites` leaves the schema
+- [ ] Dynamic routes as a table in `schild.db`; several modules may add site blocks
+- [ ] `stream_close_delay` of 5 minutes as a default, with the counters of open streams
+- [ ] `grace_period` of 30 seconds outside a group too
+
+**The group and the rest**
+
+- [ ] `for_cluster` in `waf`, `servercheck`, `monitoring` and the others; `cluster` names no feature
+- [ ] The rest of `cluster` out of the core: identity read-only, the join with the state in the `state_pool`, the node in `Load` and `Start`, `InService` and `Leaving` as a stage
+- [ ] `servercheck/for_monitoring`; the host sampler as `monitoring/impl/host_sampler`
+- [ ] The test that the core imports no feature has an empty list of exceptions (AC-1)
+
+**Around it**
+
+- [ ] Feature specs (code location notes, `FEAT-01`), `gateway/ARCHITECTURE.md`, `gateway/CODING_GUIDELINES.md`
+- [ ] German user docs (`schild off`, the name of a website, WebSockets over a reload)
+- [ ] ADR for the lasting rules, with the acceptance of this RFC
+- [ ] Independent review (tier 3)
