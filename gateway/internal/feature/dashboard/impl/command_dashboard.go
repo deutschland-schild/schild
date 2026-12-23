@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
@@ -19,6 +18,21 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
+
+// DashboardCommand is `schild dashboard`.
+var DashboardCommand = command_line.Command{
+	Name:  "dashboard",
+	Short: "Shows the setup code or resets the dashboard access",
+	Long: `  schild dashboard setup-code [--config FILE] [--data DIR]
+      host only: print the one-time setup code of the first start again
+      (needs a running schild without a dashboard password)
+  schild dashboard reset-password [--config FILE] [--data DIR]
+      host only: remove all dashboard users and sessions, print a new
+      one-time setup code once; through the running gateway's control
+      path, or directly while schild is stopped; events, settings and
+      blocks stay; exit 0 done, 1 error or refused, 2 usage`,
+	Run: runDashboardCommand,
+}
 
 const dashboardUsage = `schild dashboard setup-code [--config FILE] [--data DIR]
 
@@ -46,7 +60,7 @@ does not answer, nothing is changed.
 Exit codes: 0 done, 1 error or refused, 2 usage.
 `
 
-func cmdDashboard(args []string) error {
+func runDashboardCommand(args []string) error {
 	if len(args) == 0 || (args[0] != "reset-password" && args[0] != "setup-code") {
 		fmt.Fprint(os.Stderr, dashboardUsage)
 		os.Exit(2)
@@ -164,7 +178,7 @@ func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult
 		if err != nil {
 			return err
 		}
-		rec.Add(core.ResetAuditEntry(hostUser, res))
+		rec.Add(dashboard_access.ResetAuditEntry(hostUser, res))
 		return nil
 	})
 	if err != nil {

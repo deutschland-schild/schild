@@ -53,14 +53,6 @@ var hostCommands = []command_line.Command{
 	{Name: "status", Short: "Shows profile, backend, allowlist and health", Long: `  schild status [--config FILE]
       show profile, backend, allowlist and health; says when settings
       saved in the dashboard no longer fit schild.yaml`, Run: cmdStatus},
-	{Name: "dashboard", Short: "Shows the setup code or resets the dashboard access", Long: `  schild dashboard setup-code [--config FILE] [--data DIR]
-      host only: print the one-time setup code of the first start again
-      (needs a running schild without a dashboard password)
-  schild dashboard reset-password [--config FILE] [--data DIR]
-      host only: remove all dashboard users and sessions, print a new
-      one-time setup code once; through the running gateway's control
-      path, or directly while schild is stopped; events, settings and
-      blocks stay; exit 0 done, 1 error or refused, 2 usage`, Run: cmdDashboard},
 	{Name: "front", Short: "Runs a front proxy that fails open", Long: `  schild front --listen ADDR --schild URL --app URL [--timeout 30s] [--access-dir /var/lib/schild] [--no-access-lock]
       front proxy: fail-open only on connection refused, 503 on timeout;
       never fail-open while an access lock is in force or the front cannot
