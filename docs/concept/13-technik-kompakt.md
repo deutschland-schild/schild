@@ -360,13 +360,16 @@ admin:
 
 ## Eigene IPs freischalten (ENTWURF)
 
-Per Klick, CLI oder `schild.yaml`:
+Per Klick, CLI oder im JSON von Caddy unter `apps.schild.modules` ([Einstellungen der Module](../gateway/02-betrieb.md#einstellungen-der-module)):
 
-```yaml
-allowlist:                       # local only, never distributed
-  - { ip: 203.0.113.42, label: "Office", level: no_block, expires: never }
-  - { ip: 198.51.100.0/24, label: "Agency", level: no_block, expires: 2026-11-30 }
-  - { host: home.example-dyndns.net, label: "Home office", level: no_block, expires: 7d }
+```json
+"allowlist": {
+  "entries": [
+    { "ip": "203.0.113.42", "label": "Office", "level": "no_block", "expires": "never" },
+    { "cidr": "198.51.100.0/24", "label": "Agency", "level": "no_block", "expires": "2027-03-31T00:00:00Z" },
+    { "host": "home.example.net", "label": "Home office", "level": "no_block", "expires": "never" }
+  ]
+}
 ```
 
 ```bash
@@ -375,7 +378,7 @@ schild allow --mine              # the IP of the current SSH session
 ```
 
 - `no_block` (Standard): nie sperren, keine Rechenaufgabe, keine Länder- oder Bot-Regeln; die WAF protokolliert weiter. `bypass_waf` umgeht die WAF komplett, nur mit Warnung im Dashboard.
-- Befristung auf 24 h, 7 Tage oder ein Datum; DynDNS-Namen werden regelmäßig aufgelöst; bei der Einrichtung schlägt Schild die aktuelle IP vor.
+- Befristung per Klick und CLI auf 24 h, 7 Tage oder 30 Tage, in der Datei auf einen Zeitpunkt in UTC; DynDNS-Namen werden regelmäßig aufgelöst; bei der Einrichtung schlägt Schild die aktuelle IP vor.
 - Abgeglichen wird nur gegen die geprüfte Client-IP (`trusted_proxies`, [Manipulation und Poisoning](18-manipulation-und-poisoning.md) G5), nie gegen ungeprüftes `X-Forwarded-For`.
 - **Lokal:** nie gemeldet, nie verteilt (G1); Treffer freigeschalteter IPs erzeugen keine Signale.
 
