@@ -9,7 +9,7 @@ import (
 )
 
 // What the agent API shows of the dashboard, next to the pages both have in common
-// (modules.Pages).
+// (dashboard.Pages).
 
 // AgentIncidentBlock is blockBehindIncident in the form of the agent API.
 func (s *DashboardService) AgentIncidentBlock(ctx context.Context, in *store.Incident) *contractapi.IncidentBlock {

@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -60,7 +61,7 @@ type AgentAPIService struct {
 	requests         reqring.Requests
 	RuleRepositories ruleset.RuleRepositories
 	botDirectory     reqring.BotDirectory
-	pages            modules.Pages
+	pages            dashboard.Pages
 
 	// state
 	*AgentAPIState
@@ -173,7 +174,7 @@ func (s *AgentAPIService) findModules() {
 			s.requests = r
 		}
 	}
-	s.pages, _, _ = modules.Find[modules.Pages](s.core)
+	s.pages, _, _ = modules.Find[dashboard.Pages](s.core)
 	s.RuleRepositories, _, _ = modules.Find[ruleset.RuleRepositories](s.core)
 	if m, ok, _ := modules.Find[bots.Bots](s.core); ok && s.cfg().Monitoring.On() {
 		s.botDirectory = m

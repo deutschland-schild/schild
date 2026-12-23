@@ -8,7 +8,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -17,22 +16,6 @@ import (
 
 // What the dashboard and the modules it changes something of know of each
 // other. The routes a module adds lie in feature/dashboard.
-
-// Pages are the answers of the dashboard that the agent API and the integration
-// API give too. They work with dashboard.enabled false as well.
-type Pages interface {
-	WebsiteList(now time.Time) websites.List
-	// WebsiteDetail is false for a website this gateway does not have.
-	WebsiteDetail(ctx context.Context, id string, now time.Time) (websites.Detail, bool)
-	// SitesAffected are the websites a client touched in the 24 h up to t, nil for
-	// none.
-	SitesAffected(ctx context.Context, ip, site string, t time.Time) *websites.SitesAffected
-	// AgentIncidentBlock is the timed block behind an incident, nil for none.
-	AgentIncidentBlock(ctx context.Context, in *store.Incident) *contractapi.IncidentBlock
-	// OverviewPage and FalsePositivesPage are encoded as they are.
-	OverviewPage(ctx context.Context) any
-	FalsePositivesPage(ctx context.Context, site string, from, to time.Time) (any, error)
-}
 
 // ForDashboard is what the app does for the dashboard in place of features that
 // are no modules yet: the settings, the rule exceptions, the gate. TEMPORARY
