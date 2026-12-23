@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"context"
@@ -18,6 +18,20 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
+
+// RulesCommand is `schild rules`.
+var RulesCommand = command_line.Command{
+	Name:  "rules",
+	Short: "Loads the rules of a repository again",
+	Long: `  schild rules sync local|crowdsec [--config FILE] [--data DIR]
+      host only: local loads rules.d again without a restart (SIGHUP does
+      the same), crowdsec checks the hub now; a set that does not build
+      leaves the running rules in place
+  schild rules reset crowdsec [--config FILE] [--data DIR]
+      host only: back to the crowdsec rules of the image, through the
+      running gateway's control path or directly while schild is stopped`,
+	Run: runRulesCommand,
+}
 
 const rulesUsage = `schild rules sync local|crowdsec [--config FILE] [--data DIR]
 schild rules reset crowdsec [--config FILE] [--data DIR]
@@ -45,7 +59,7 @@ path, so schild has to run. The dashboard and the agent API offer the same.
 Exit codes: 0 done, 1 error or refused, 2 usage.
 `
 
-func cmdRules(args []string) error {
+func runRulesCommand(args []string) error {
 	if len(args) < 2 || !(args[0] == "sync" && (args[1] == rules.RepoLocal || args[1] == rules.RepoCrowdsec) || args[0] == "reset" && args[1] == rules.RepoCrowdsec) {
 		fmt.Fprint(os.Stderr, rulesUsage)
 		os.Exit(2)
