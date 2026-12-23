@@ -22,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
-	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
+	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -50,7 +50,7 @@ func TestReloadOfBots(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": on}})
 	h.Login()
 	website := h.Gateway.Sites.View().Websites()[0].ID
-	if _, err := policies(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := policies(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A client that says it is Googlebot: an impersonator by the address ranges,

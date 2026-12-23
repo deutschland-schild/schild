@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 )
 
@@ -34,7 +35,7 @@ func policies(t testing.TB, gw *core.Gateway) *crawlers.CrawlersService {
 
 func blockTraining(t *testing.T, s *crawlers.CrawlersService, website string) {
 	t.Helper()
-	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
 }

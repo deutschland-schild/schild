@@ -49,17 +49,7 @@ type policiesInForce struct {
 // is written to schild.db first, then it replaces the copy: a value in use is never
 // changed, clone it.
 type PersistentCrawlersState struct {
-	Entries map[string]*StoredPolicy `json:"entries"`
-}
-
-// StoredPolicy is the policy of one website, and who set it last.
-type StoredPolicy struct {
-	Policy     cc.Policy `json:"policy"`
-	UpdatedAt  time.Time `json:"updated_at"`
-	Actor      string    `json:"actor"` // dashboard | agent
-	User       string    `json:"user,omitempty"`
-	TokenID    string    `json:"token_id,omitempty"`
-	TokenLabel string    `json:"token_label,omitempty"`
+	Entries map[string]*crawlers.StoredPolicy `json:"entries"`
 }
 
 // StoreKey is the schild.db row of the policies.
@@ -80,7 +70,7 @@ func LoadCrawlersState(ctx context.Context, core modules.SchildCore) (*CrawlersS
 			return nil, fmt.Errorf("crawler policies: %w", err)
 		}
 		if policies.Entries == nil {
-			policies.Entries = map[string]*StoredPolicy{}
+			policies.Entries = map[string]*crawlers.StoredPolicy{}
 		}
 	}
 	state := NewCrawlersState(nil, time.Now())
@@ -101,7 +91,7 @@ func NewCrawlersState(botCatalogue bots.Bots, now time.Time) *CrawlersState {
 }
 
 func NewPersistentCrawlersState() *PersistentCrawlersState {
-	return &PersistentCrawlersState{Entries: map[string]*StoredPolicy{}}
+	return &PersistentCrawlersState{Entries: map[string]*crawlers.StoredPolicy{}}
 }
 
 // Destruct takes the counts out of the metrics, when no config uses them any more.
@@ -115,8 +105,22 @@ func (c *CrawlersState) CountingSince() time.Time { return c.since }
 // BotCatalogue is the one the policies are compiled for, nil without one.
 func (c *CrawlersState) BotCatalogue() bots.Bots { return c.inForce.Load().botCatalogue }
 
-// isKnownBot reports whether id is the name of a bot in the catalogue.
-func (c *CrawlersState) isKnownBot(id string) bool {
+// Catalogue has a version without the module schild.bots too, as the overview of the bots
+// has it.
+func (c *CrawlersState) Catalogue() (version string, entries []cc.CatalogueEntry) {
+	entries = []cc.CatalogueEntry{}
+	botCatalogue := c.BotCatalogue()
+	if botCatalogue == nil {
+		return "2000-01-01.0", entries
+	}
+	for id := 1; id <= botCatalogue.NumBots(); id++ {
+		bot := botCatalogue.Bot(uint16(id))
+		entries = append(entries, cc.CatalogueEntry{ID: bot.ID, Name: bot.Name, Operator: bot.Operator, Category: bot.Category, Verifiable: bot.Verify.Ranges != ""})
+	}
+	return botCatalogue.CatalogueVersion(), entries
+}
+
+func (c *CrawlersState) IsKnownBot(id string) bool {
 	botCatalogue := c.BotCatalogue()
 	if botCatalogue == nil {
 		return false
@@ -128,8 +132,7 @@ func (c *CrawlersState) isKnownBot(id string) bool {
 // CurrentPolicies returns the copy in force. Do not change it.
 func (c *CrawlersState) CurrentPolicies() *PersistentCrawlersState { return c.inForce.Load().policies }
 
-// StoredPolicyOf returns nil for a website without a policy.
-func (c *CrawlersState) StoredPolicyOf(website string) *StoredPolicy {
+func (c *CrawlersState) StoredPolicyOf(website string) *crawlers.StoredPolicy {
 	return c.CurrentPolicies().Entries[website]
 }
 
@@ -242,6 +245,48 @@ func (c *CrawlersState) OutcomesOf(website string) []BotOutcomeCounts {
 	return out
 }
 
+func (c *CrawlersState) CountsOf(website string) []cc.BotCount {
+	ofBots := []cc.BotCount{}
+	botCatalogue := c.BotCatalogue()
+	if botCatalogue == nil {
+		return ofBots
+	}
+	var policy cc.Policy
+	if stored := c.StoredPolicyOf(website); stored != nil {
+		policy = stored.Policy
+	}
+	counts := map[uint16]BotOutcomeCounts{}
+	for _, count := range c.OutcomesOf(website) {
+		counts[count.Bot] = count
+	}
+	named := map[uint16]bool{}
+	for id := range policy.Bots {
+		if number, ok := botCatalogue.BotID(id); ok {
+			named[number] = true
+		}
+	}
+	for id := 1; id <= botCatalogue.NumBots(); id++ {
+		bot := botCatalogue.Bot(uint16(id))
+		count, counted := counts[uint16(id)]
+		if !counted && !named[uint16(id)] {
+			continue
+		}
+		action := cc.Allow
+		if cc.RuleFor(policy, bot.ID, bot.Category, "") != cc.RuleNone {
+			action = cc.Block
+		}
+		ofBots = append(ofBots, cc.BotCount{Bot: bot.ID, Name: bot.Name, Category: bot.Category, Rule: action, Blocked: int64(count.Blocked), WouldBlock: int64(count.WouldBlock)})
+	}
+	sort.SliceStable(ofBots, func(i, j int) bool {
+		x, y := ofBots[i], ofBots[j]
+		if x.Blocked+x.WouldBlock != y.Blocked+y.WouldBlock {
+			return x.Blocked+x.WouldBlock > y.Blocked+y.WouldBlock
+		}
+		return x.Bot < y.Bot
+	})
+	return ofBots
+}
+
 // totalOutcomes is the sum over all websites, by bot.
 func (c *CrawlersState) totalOutcomes() []BotOutcomeCounts {
 	c.countsLock.Lock()
@@ -272,7 +317,7 @@ func (c *CrawlersState) totalOutcomes() []BotOutcomeCounts {
 
 // clone copies deep enough to change entries.
 func (s *PersistentCrawlersState) clone() *PersistentCrawlersState {
-	copied := &PersistentCrawlersState{Entries: make(map[string]*StoredPolicy, len(s.Entries))}
+	copied := &PersistentCrawlersState{Entries: make(map[string]*crawlers.StoredPolicy, len(s.Entries))}
 	for website, stored := range s.Entries {
 		copiedPolicy := *stored
 		copiedPolicy.Policy = stored.Policy.Clone()
