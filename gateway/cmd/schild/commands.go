@@ -10,7 +10,7 @@ import (
 
 	caddycmd "github.com/caddyserver/caddy/v2/cmd"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostsetup"
@@ -171,11 +171,11 @@ func cmdCheck(args []string) error {
 func logger() *slog.Logger { return hostcli.Logger("schild") }
 
 func openStore(cfgPath, data string) (*store.Store, string, error) {
-	cfg, _, err := app.LoadConfig(cfgPath)
+	cfg, _, err := core.LoadConfig(cfgPath)
 	if err != nil {
 		return nil, "", err
 	}
-	dir := app.DataDir(cfg, data)
+	dir := core.DataDir(cfg, data)
 	st, err := store.Open(filepath.Join(dir, "schild.db"))
 	return st, dir, err
 }

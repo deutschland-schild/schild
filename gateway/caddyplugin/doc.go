@@ -37,5 +37,5 @@
 //   - a load that fails before that has changed nothing;
 //   - a stop, or a config without schild, releases the last reference: loops
 //     cancelled, listeners shut down, events and summaries flushed, SQLite
-//     closed (app.App.Stop).
+//     closed (core.App.Stop).
 package caddyplugin

@@ -51,5 +51,5 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 - **Implementation:** the module `schild.behaviour` in `gateway/internal/feature/behaviour/` (`impl/` for what is stored and shared, `impl/behaviour_engine/` for the engine, `impl/requests/` between the gate and the engine, `caddymodule/`; the root folder is the contract for other features, `gateway/internal/core/modules/behaviour.go` the one for the gate), `gateway/internal/core/gate/behaviour.go`. A build without the module starts only with every scenario, detector and rate limit off
 - **Contracts:** `contract/config/`, `contract/events/`
-- **Tests:** `gateway/internal/feature/behaviour/**/*_test.go`, `gateway/internal/app/behaviour_module_test.go`, `gateway/caddyplugin/behaviour_reload_test.go`, `gateway/internal/core/gate/monitor_test.go`
+- **Tests:** `gateway/internal/feature/behaviour/**/*_test.go`, `gateway/internal/core/behaviour_module_test.go`, `gateway/caddyplugin/behaviour_reload_test.go`, `gateway/internal/core/gate/monitor_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0004`](../adr/0004-unified-rule-repositories.md)

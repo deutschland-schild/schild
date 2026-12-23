@@ -24,14 +24,14 @@ the features become Caddy modules one at a time.
 
 `internal/core/gate` is the request path proper: it drives one HTTP request through
 attribution, limits, the timed WAF phases, the decision and the hand-over to
-the reverse proxy. `internal/app` is the **explicit wiring root**: it loads
+the reverse proxy. `internal/core` is the **explicit wiring root**: it loads
 configuration, opens local storage, constructs every component and runs the
 background loops. Caddy starts it: `caddyplugin` holds the app module `schild`,
-which checks a config in `Provision`, starts `internal/app` in `Start`, keeps it
+which checks a config in `Provision`, starts `internal/core` in `Start`, keeps it
 across reloads in a pool keyed by the data directory, and hands the gate to the
 other Caddy modules. The `schild` binary is Caddy's command line with this
 module compiled in. No protection imports
-`internal/app`; features are handed to the wiring root, never the other way
+`internal/core`; features are handed to the wiring root, never the other way
 round.
 
 ## 2. How a request travels
@@ -59,11 +59,11 @@ in flight keeps the instance it started with and is never dropped.
 
 ## 3. Lifecycle interfaces (no `init()` magic)
 
-Caddy registers modules with `init()`. Schild does not: in `internal/app`,
+Caddy registers modules with `init()`. Schild does not: in `internal/core`,
 the protections and `internal/core/modules` a bare `func init()` is forbidden,
 so a dependency is always traceable with "Go to Definition". The wiring root
 constructs components and registers them explicitly in `App.New` through
-these interfaces (`internal/app/lifecycle.go`):
+these interfaces (`internal/core/lifecycle.go`):
 
 - `Component` — `Name() string`, the base of everything registered.
 - `LoopRunner` — `Run(ctx context.Context)`: a long-lived background loop.
@@ -86,12 +86,12 @@ the Caddy-style `init()` calls because they only register with Caddy.
 **Modules.** A feature that a build can leave out is a Caddy module
 `schild.<name>` (RFC-0153, phase 4). `caddyplugin/standard` lists them all, and
 the `schild` binary imports it. The features that are no modules yet are wired
-in `internal/app`.
+in `internal/core`.
 
 - *Lifetime.* The Caddy app `schild` loads the modules as its guests with every
   config, a reload included. All are made first, then all are started. The new
   instances take the place of the old ones once Caddy has started the config
-  (`internal/app/modules.go`), and the old ones stop after that. During a reload
+  (`internal/core/modules.go`), and the old ones stop after that. During a reload
   both have their port open (`SchildCore.Listen`, `modules.StopServer`).
 - *What survives a reload* is a small value called `...State` in a
   `state_pool.StatePool` of the package `caddymodule`. The core gives it back
@@ -141,9 +141,9 @@ in `internal/app`.
 `internal/` and enforces:
 
 - **Import boundaries** (`TestArchitectureImportBoundaries`): a protection
-  never imports `internal/app` or another protection; a hot-path package never imports `store` or a management API;
+  never imports `internal/core` or another protection; a hot-path package never imports `store` or a management API;
   a management API never imports a protection (it reaches them
-  only through consumer-side interfaces and DTOs wired in `internal/app`;
+  only through consumer-side interfaces and DTOs wired in `internal/core`;
   `legacyManagementFeatureImports` is empty and stays empty).
 - **No rule without its package** (`TestNamedPackagesExist`): the rules name
   their packages one by one, each has to exist, and every folder of `feature/`
@@ -173,12 +173,12 @@ cyclomatic complexity, internal fan-out) and ratchets it:
 
 ```sh
 make help             # every target, with a one-line description
-make gateway-unit     # fast unit tests: go test -short on all internal/... except internal/app (< 15 s)
-make gateway-test     # vet (dev and release tags) + the full suite, internal/app split across processes
+make gateway-unit     # fast unit tests: go test -short on all internal/... except internal/core (< 15 s)
+make gateway-test     # vet (dev and release tags) + the full suite, internal/core split across processes
 make test             # contracts + every Go module + component tests (short mode)
 ```
 
-`gateway-unit` skips `internal/app` on purpose: those tests start real
+`gateway-unit` skips `internal/core` on purpose: those tests start real
 gateways and measure time windows, so they run in `gateway-test` as
 `APP_TEST_PROCS` processes (see [component.mk](component.mk)). Use
 `gateway-unit` while editing, `gateway-test` before a commit.
@@ -190,8 +190,8 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
 | Request pipeline | [internal/core/gate/gate.go](internal/core/gate/gate.go) |
 | What the gate asks its modules | [internal/core/modules/gate.go](internal/core/modules/gate.go) |
-| Lifecycle interfaces | [internal/app/lifecycle.go](internal/app/lifecycle.go) |
-| Wiring root | [internal/app/doc.go](internal/app/doc.go) |
+| Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
+| Wiring root | [internal/core/doc.go](internal/core/doc.go) |
 | Caddy module and ingress | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
 | WAF engine and rule sets | [internal/feature/waf/impl/engine/instance.go](internal/feature/waf/impl/engine/instance.go) |
 | One feature, start to finish | [internal/feature/crawlers/impl/crawlers_service.go](internal/feature/crawlers/impl/crawlers_service.go) |

@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
@@ -61,21 +61,21 @@ func cmdDashboard(args []string) error {
 		fs.Usage()
 		os.Exit(2)
 	}
-	cfg, _, err := app.LoadConfig(*cfgPath)
+	cfg, _, err := core.LoadConfig(*cfgPath)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if args[0] == "setup-code" {
-		code, err := setupCode(ctx, app.DataDir(cfg, *data), hostAccount(os.Getenv, currentUser))
+		code, err := setupCode(ctx, core.DataDir(cfg, *data), hostAccount(os.Getenv, currentUser))
 		if err != nil {
 			return err
 		}
 		printSetupCode(os.Stdout, code, cfg.Listen.Dashboard, cfg.Dashboard.TLS.On())
 		return nil
 	}
-	r, err := resetPassword(ctx, cfg.NodeName, app.DataDir(cfg, *data), hostAccount(os.Getenv, currentUser))
+	r, err := resetPassword(ctx, cfg.NodeName, core.DataDir(cfg, *data), hostAccount(os.Getenv, currentUser))
 	if err != nil {
 		return err
 	}
@@ -163,7 +163,7 @@ func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult
 		if err != nil {
 			return err
 		}
-		rec.Add(app.ResetAuditEntry(hostUser, res))
+		rec.Add(core.ResetAuditEntry(hostUser, res))
 		return nil
 	})
 	if err != nil {

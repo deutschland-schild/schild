@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 const initUsage = `schild init --caddyfile FILE [--caddy-storage DIR] [--config FILE] [--node-name NAME] [--force]
@@ -133,7 +133,7 @@ func initConfig(upstream, nodeName string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the starter config would not be valid: %w", err)
 	}
-	if err := app.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
+	if err := core.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
 		return nil, err
 	}
 	if err := preflight.Site(cfg).Err(); err != nil {
@@ -211,7 +211,7 @@ func writeConfig(path string, b []byte, force bool) error {
 }
 
 // configPath is the schild.yaml every command uses: the flag, else
-// $SCHILD_CONFIG, else /etc/schild/schild.yaml (as app.LoadConfig).
+// $SCHILD_CONFIG, else /etc/schild/schild.yaml (as core.LoadConfig).
 func configPath(flagValue string, getenv func(string) string) string {
 	if flagValue != "" {
 		return flagValue

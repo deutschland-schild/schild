@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
@@ -108,13 +108,13 @@ func cmdLock(args []string) error {
 		fmt.Fprint(os.Stderr, lockUsage)
 		os.Exit(2)
 	}
-	cfg, _, err := app.LoadConfig(*cfgPath)
+	cfg, _, err := core.LoadConfig(*cfgPath)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	return lockCall(ctx, app.DataDir(cfg, *data), req, os.Stdout)
+	return lockCall(ctx, core.DataDir(cfg, *data), req, os.Stdout)
 }
 
 // lockSpec builds the protection of `schild lock on`.

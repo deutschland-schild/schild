@@ -2,14 +2,14 @@
 
 // TEST ONLY, measurement (D29 amendment, block duration per net class).
 // Not part of the product: copied by run-inproc.sh into a scratch copy of
-// gateway/internal/app (never into the repo's client module) and run
+// gateway/internal/core (never into the repo's client module) and run
 // there. It drives the real gate, behaviour engine, event log and store
 // through apptest with a fake clock on the gate and the engine, so the
 // whole ladder can be walked without waiting 8 days of real time.
 //
 // Env: D29_DIR (kept data directory), D29_GEO (d29 geo.mmdb), D29_OUT
 // (JSON result file).
-package app_test
+package core_test
 
 import (
 	"context"

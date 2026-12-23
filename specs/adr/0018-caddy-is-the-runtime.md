@@ -27,7 +27,7 @@ The order of the `schild` directive and the refusal of unprotected backends stay
 
 ## Consequences
 
-- **Positive:** One start, reload and stop for both builds, and the tests of `internal/app` run through it. `run`, `reload`, `validate` and `adapt` behave as with stock Caddy.
+- **Positive:** One start, reload and stop for both builds, and the tests of `internal/core` run through it. `run`, `reload`, `validate` and `adapt` behave as with stock Caddy.
 - **Trade-offs:** The command line changed (`--config`), the log has Caddy's format, and Caddy's module lifecycle is a dependency. An error that passes through Caddy loses its type, so a command that answers with a code checks before the load as well.
 - **Enforcement:** `gateway/caddyplugin/*_test.go` (lifecycle, reload, every way to load a Caddyfile) and `gateway/internal/apptest`, which starts the gateway through Caddy.
 

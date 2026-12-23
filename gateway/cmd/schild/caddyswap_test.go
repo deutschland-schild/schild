@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
@@ -64,7 +64,7 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	if err := runInitCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := app.LoadConfig(o.Path)
+	cfg, _, err := core.LoadConfig(o.Path)
 	if err != nil {
 		t.Fatalf("schild run would not load the file: %v", err)
 	}
@@ -246,7 +246,7 @@ func TestInitCaddyRefuses(t *testing.T) {
 	if err := runInitCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, _, err := app.LoadConfig(o.Path); err != nil || !cfg.CaddyIngress() {
+	if cfg, _, err := core.LoadConfig(o.Path); err != nil || !cfg.CaddyIngress() {
 		t.Fatalf("after -force: %v", err)
 	}
 }
@@ -770,7 +770,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := app.LoadConfig(p)
+	cfg, _, err := core.LoadConfig(p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -778,7 +778,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if cfg.ModeWarning() != "" || cfg.Rules.CRS.State != "block" || cfg.Rules.Crowdsec.State != "detect" {
 		t.Fatalf("quickstart: mode %q, rules %+v", cfg.LegacyMode, cfg.Rules)
 	}
-	ing, err := app.IngressFor(cfg, t.TempDir())
+	ing, err := core.IngressFor(cfg, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
@@ -30,7 +30,7 @@ func checkIngress(cfg *config.Site, dataDir string, print bool) error {
 	if !cfg.CaddyIngress() {
 		return nil
 	}
-	ing, note, err := app.IngressForCommand(cfg, dataDir)
+	ing, note, err := core.IngressForCommand(cfg, dataDir)
 	if print {
 		if note != "" {
 			fmt.Printf("  NOTE      %s\n", note)
@@ -131,7 +131,7 @@ func cmdIngress(args []string) error {
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path; only for the default storage root)")
 	adaptOnly := fs.Bool("adapt-only", false, "check the Caddyfile only: no Caddy provisioning, no look at the certificate storage, log files and sockets (for machines without the server's files)")
 	_ = fs.Parse(args[1:])
-	cfg, _, err := app.LoadConfig(*cfgPath)
+	cfg, _, err := core.LoadConfig(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -142,8 +142,8 @@ func cmdIngress(args []string) error {
 	if !cfg.CaddyIngress() {
 		return errors.New("ingress validate: schild.yaml has no ingress.caddyfile")
 	}
-	dataDir := app.DataDir(cfg, *data)
-	ing, note, err := app.IngressForCommand(cfg, dataDir)
+	dataDir := core.DataDir(cfg, *data)
+	ing, note, err := core.IngressForCommand(cfg, dataDir)
 	if note != "" {
 		fmt.Printf("  NOTE      %s\n", note)
 	}

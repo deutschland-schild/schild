@@ -14,7 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
@@ -41,12 +41,12 @@ type App struct {
 	Site json.RawMessage `json:"site,omitempty"`
 	// Caddyfile is the Caddyfile that gave the sites of the config.
 	// `--adapter schild` sets it when the schild.yaml names one.
-	Caddyfile *app.Caddyfile `json:"caddyfile,omitempty"`
+	Caddyfile *core.Caddyfile `json:"caddyfile,omitempty"`
 	// ModulesRaw are the modules of Schild to run. Without it all of the
 	// build run.
 	ModulesRaw caddy.ModuleMap `json:"modules,omitempty" caddy:"namespace=schild"`
 
-	modules app.LoadedModules
+	modules core.LoadedModules
 	// atConfigEnd gives back what the modules took for this config. Cleanup runs it.
 	atConfigEnd []func() error
 	log         *slog.Logger
@@ -54,7 +54,7 @@ type App struct {
 	st          *state    // the running gateway, given back in Cleanup
 	// change takes the settings over into a gateway that runs. nil: this
 	// config starts it.
-	change *app.SiteChange
+	change *core.SiteChange
 	// gateway is st for the handlers, the listeners and the storage.
 	gateway caddymodule.Gateway
 }

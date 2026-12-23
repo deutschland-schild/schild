@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/ingress"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 func TestSSHClientIP(t *testing.T) {
@@ -66,7 +66,7 @@ func TestIngressValidate(t *testing.T) {
 	if !strings.Contains(out, "  REFUSE    "+want+"\n") || !strings.Contains(out, "result: REFUSE (Caddyfile)") {
 		t.Fatalf("missing %q in:\n%s", want, out)
 	}
-	if hc, _, _ := app.LoadConfig(hidden); checkIngress(hc, t.TempDir(), false) == nil {
+	if hc, _, _ := core.LoadConfig(hidden); checkIngress(hc, t.TempDir(), false) == nil {
 		t.Fatal("preflight accepted a rewrite before schild")
 	}
 	broken := writeStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\treverse_proxy\n")
@@ -74,14 +74,14 @@ func TestIngressValidate(t *testing.T) {
 		t.Fatal("broken Caddyfile accepted")
 	}
 	// Preflight: production without keys passes, the Caddyfile is checked.
-	cfg, _, err := app.LoadConfig(good)
+	cfg, _, err := core.LoadConfig(good)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := checkIngress(cfg, t.TempDir(), true); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, _ = app.LoadConfig(bad)
+	cfg, _, _ = core.LoadConfig(bad)
 	if err := checkIngress(cfg, t.TempDir(), false); err == nil {
 		t.Fatal("preflight accepted an unprotected site")
 	}
@@ -102,11 +102,11 @@ func TestDeployExample(t *testing.T) {
 	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := app.LoadConfig(p)
+	cfg, _, err := core.LoadConfig(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ing, err := app.IngressFor(cfg, t.TempDir())
+	ing, err := core.IngressFor(cfg, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

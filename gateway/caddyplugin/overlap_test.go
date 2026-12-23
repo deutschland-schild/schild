@@ -11,7 +11,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 func init() { caddy.RegisterModule(duringLoad{}) }
@@ -71,7 +71,7 @@ func refusedWith(t *testing.T, cfg []byte, f func()) {
 // gets its turn, and right after it.
 func aroundLoads(t *testing.T, before, after func()) {
 	t.Helper()
-	app.TestOptions = func(o *app.Options) {
+	core.TestOptions = func(o *core.Options) {
 		load := o.Load
 		o.Load = func(cfg []byte) error {
 			before()
@@ -79,7 +79,7 @@ func aroundLoads(t *testing.T, before, after func()) {
 			return load(cfg)
 		}
 	}
-	t.Cleanup(func() { app.TestOptions = nil })
+	t.Cleanup(func() { core.TestOptions = nil })
 }
 
 // TestRouteKeepsNewerSettings: a reload changes schild.yaml while a route

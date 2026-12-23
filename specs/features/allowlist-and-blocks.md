@@ -47,5 +47,5 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 - **Implementation:** `gateway/internal/feature/allowlist/impl/` (the Caddy module `schild.allowlist`; a build without it knows no own address), `gateway/internal/core/modules/gate.go`, `gateway/internal/feature/behaviour/impl/behaviour_engine/{agentblocks,siteblocks}.go` and `gateway/internal/feature/behaviour/impl/{client_blocks,website_blocks,kept_blocks,group_blocks}.go` (the module `schild.behaviour`; a build without it does not start while blocks for a website are stored), `gateway/internal/host/nftfw/`, `gateway/cmd/schild/{allow,firewall}.go`
 - **Contracts:** `contract/firewall/`, `contract/agentapi/blocks.go`, `contracts/vectors/agent-block/`
-- **Tests:** `gateway/internal/feature/allowlist/{impl,caddymodule}/*_test.go`, `gateway/internal/app/{allow_reload,behaviour_module}_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
+- **Tests:** `gateway/internal/feature/allowlist/{impl,caddymodule}/*_test.go`, `gateway/internal/core/{allow_reload,behaviour_module}_test.go`, `gateway/internal/host/nftfw/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`
 - **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

@@ -48,7 +48,7 @@ func (s *argSource) next() (string, error) {
 // parseArgs reads the command line of splittest: its own flags and those of
 // go test, which are passed on to the build and to the runs of the binary.
 func parseArgs(args []string) (options, error) {
-	o := options{procs: 4, batch: 32, pkg: "./internal/app", timeout: 10 * time.Minute}
+	o := options{procs: 4, batch: 32, pkg: "./internal/core", timeout: 10 * time.Minute}
 	s := &argSource{args: args}
 	for {
 		has, err := s.step()

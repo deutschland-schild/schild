@@ -1,9 +1,9 @@
 // Explanations for the package browser. Discovery and relationships come from the Go files.
 export const packageNotes: Record<string, string> = {
-  app: 'Starts the gateway and connects its listeners, request checks, local storage and background workers.',
   apptest: 'Builds a complete gateway with a test backend for integration tests.',
   'apptest/test_config': 'Plays one config of a gateway for the test of a module.',
   'apptest/testport': 'Reserves TCP ports for tests.',
+  core: 'Starts the gateway and connects its listeners, request checks, local storage and background workers.',
   'core/auditlog': 'Records administrative actions so operators can review changes.',
   'core/auditlog/audittest': 'Checks audit entries from the perspective of a reader.',
   'core/caddymodule': 'Connects the embedded Caddy server to the gate. Allowed requests continue to the next Caddy handler.',

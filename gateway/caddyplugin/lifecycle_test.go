@@ -17,8 +17,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
@@ -158,7 +158,7 @@ func gateOf(t *testing.T, a *App) *gate.Gate {
 }
 
 // sessionOf is the running gateway behind a loaded config.
-func sessionOf(a *App) *app.App { return a.st.app }
+func sessionOf(a *App) *core.App { return a.st.app }
 
 // TestUsagePoolSharesAndReleases: two configs with one schild.yaml share one
 // Schild instance (one gate, one SQLite handle, refcount 2); Cleanup of one

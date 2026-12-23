@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -22,14 +22,14 @@ func cmdPreflight(args []string) error {
 	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
 	_ = fs.Parse(args)
-	cfg, base, err := app.LoadConfig(*cfgPath)
+	cfg, base, err := core.LoadConfig(*cfgPath)
 	if err != nil {
 		return err
 	}
-	if err := app.CheckHostAgents(cfg, os.Getenv); err != nil {
+	if err := core.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return err
 	}
-	dir := app.DataDir(cfg, *data)
+	dir := core.DataDir(cfg, *data)
 	pf := preflight.Site(cfg)
 	printStoredSettings(dir, base)
 	ingressErr := checkIngress(cfg, dir, true)
@@ -62,7 +62,7 @@ func printStoredSettings(dataDir string, base map[string]any) {
 		return
 	}
 	defer st.Close()
-	for _, n := range app.DroppedSettings(context.Background(), st, base) {
+	for _, n := range core.DroppedSettings(context.Background(), st, base) {
 		fmt.Printf("  WARN      %s\n", n)
 	}
 }
@@ -75,7 +75,7 @@ var budgetCheck = diskbudget.Check
 // system, else `schild preflight` and `schild run` refuse (contract code
 // config, /retention/max_size_mb). print writes the figures.
 func checkBudget(cfg *config.Site, dataDir string, print bool) error {
-	f, err := budgetCheck(cfg, dataDir, app.WebsiteCount(cfg, dataDir))
+	f, err := budgetCheck(cfg, dataDir, core.WebsiteCount(cfg, dataDir))
 	if err != nil {
 		if print {
 			fmt.Printf("  note      storage budget not checked: %v\n", err)

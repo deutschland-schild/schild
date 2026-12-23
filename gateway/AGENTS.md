@@ -23,7 +23,7 @@ The request path is one chain, top-down, and imports only point down:
 | Libraries | `internal/lib/*` | Adding a helper without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent` |
 | Host | `internal/host/*` | Host checks, agent, nftables, log check, `schild front`: what runs outside the gateway |
 | Cluster | `internal/cluster` | Peers and signed changes in the background |
-| Wiring root | `internal/app` | Constructing components, swaps, loops, listeners |
+| Wiring root | `internal/core` | Constructing components, swaps, loops, listeners |
 
 One request: Caddy calls `http.handlers.schild` (`core/caddymodule`), bound to
 the one `gate.Gate`. `Gate.Serve` runs the stages, each reading compiled state
@@ -45,11 +45,11 @@ Decision table — pick the row before creating a file:
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to (`api_dashboard.go`, `api_integration.go`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
 | New host check or host tool | `internal/host/hostcheck`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
-| New cluster sync record | `internal/cluster` + an `internal/app/cluster_*.go` adapter | `contract/cluster.md`, `Roster.Check` |
-| New background loop / reload | `internal/app` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `App.New` |
+| New cluster sync record | `internal/cluster` + an `internal/core/cluster_*.go` adapter | `contract/cluster.md`, `Roster.Check` |
+| New background loop / reload | `internal/core` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `App.New` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
 | New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too, or in `internal/core/modules/<package it is for>.go` when the core asks | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
-| Wire everything together | `internal/app` only | `App.New` |
+| Wire everything together | `internal/core` only | `App.New` |
 
 Cross-feature imports are refused: a protection never imports another one or
 `app`; a hot-path package never imports `store` or a management API; a management
@@ -93,16 +93,16 @@ These are contracts, not style:
 Run from the repository root unless noted:
 
 ```sh
-make gateway-unit          # fast loop: go test -short on ./internal/... except internal/app (< 15 s)
+make gateway-unit          # fast loop: go test -short on ./internal/... except internal/core (< 15 s)
 cd gateway && go test .    # module root guardrails: arch_test.go + quality_test.go (import boundaries, no init/fmt/Sleep)
 cd gateway && go test -race ./internal/...   # race detector when concurrency changes (needs cgo, CGO_ENABLED=1)
 golangci-lint run ./...    # v2 config at repo root: errcheck, errorlint, exhaustive, gocritic, gosec
 cd gateway && go vet ./... # same as in make gateway-test; also run with -tags release
-make gateway-test          # vet (dev and release tags) + full suite (internal/app split across processes)
+make gateway-test          # vet (dev and release tags) + full suite (internal/core split across processes)
 ```
 
 Use `make gateway-unit` while editing and `make gateway-test` before a commit:
-`internal/app` starts real gateways and measures time windows, so `gateway-test`
+`internal/core` starts real gateways and measures time windows, so `gateway-test`
 runs it in separate processes (`APP_TEST_PROCS`). `make gateway-bench` runs the
 overhead benchmarks (`internal/core/gate`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
 In a sandbox with a read-only module cache, run Go with
@@ -155,5 +155,5 @@ scorecard with `cd gateway && go test -v -run TestCodeQualityReport .`.
   `arch_test.go`'s rules and to the frozen legacy list only when it is
   pre-existing debt.
 - If the package needs configuration, add the field to `contract/` first and a
-  `Reloadable` implementation in `internal/app`; never read the file on the
+  `Reloadable` implementation in `internal/core`; never read the file on the
   request path.

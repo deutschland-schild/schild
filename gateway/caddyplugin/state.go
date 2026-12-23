@@ -12,7 +12,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
@@ -25,7 +25,7 @@ var states = caddy.NewUsagePool()
 // it, the old one and the new one.
 type state struct {
 	log logTarget
-	app *app.App
+	app *core.App
 }
 
 // Destruct stops the gateway: no config uses it any more.
@@ -35,7 +35,7 @@ func (s *state) Destruct() error {
 }
 
 // running is the gateway that runs on dataDir, nil for none.
-func running(dataDir string) (found *app.App) {
+func running(dataDir string) (found *core.App) {
 	states.Range(func(key, value any) bool {
 		if key == dataDir {
 			found = value.(*state).app
@@ -52,13 +52,13 @@ func (a *App) check(path string) error {
 	if err != nil {
 		return err
 	}
-	if err := app.ValidateCaddySite(inst.site); err != nil {
+	if err := core.ValidateCaddySite(inst.site); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	if err := checkModules(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
-	inst.dataDir = app.DataDir(inst.site, "")
+	inst.dataDir = core.DataDir(inst.site, "")
 	if g := running(inst.dataDir); g == nil && a.Caddyfile != nil && a.Caddyfile.Replaces != "" {
 		err = errors.New("the gateway this Caddyfile was meant for does not run any more")
 	} else if g == nil {
@@ -131,10 +131,10 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	return a.change.Apply(ctx)
 }
 
-func newState(inst *instance, file *app.Caddyfile, loaded app.LoadedModules, log *slog.Logger) (*state, error) {
+func newState(inst *instance, file *core.Caddyfile, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
-	opts := app.Options{
+	opts := core.Options{
 		ConfigPath:  inst.path,
 		ConfigBytes: inst.cfg,
 		Caddyfile:   file,
@@ -144,10 +144,10 @@ func newState(inst *instance, file *app.Caddyfile, loaded app.LoadedModules, log
 		Log:         s.log.logger(),
 		BodyTemp:    true,
 	}
-	if app.TestOptions != nil {
-		app.TestOptions(&opts)
+	if core.TestOptions != nil {
+		core.TestOptions(&opts)
 	}
-	a, err := app.New(context.Background(), opts)
+	a, err := core.New(context.Background(), opts)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func newState(inst *instance, file *app.Caddyfile, loaded app.LoadedModules, log
 
 // signals serves a running gateway: SIGHUP, which Caddy ignores, reads rules.d
 // again, and `schild cluster drain` stops the process as SIGTERM does.
-func signals(a *app.App, log *slog.Logger) {
+func signals(a *core.App, log *slog.Logger) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	hup := make(chan os.Signal, 1)
@@ -195,7 +195,7 @@ func (s stopping) Handle(context.Context, caddy.Event) error {
 
 // inspects refuses a config whose gate cannot inspect requests. A node of a
 // group that is out of service can: it answers 503 to the balancer.
-func inspects(a *app.App) error {
+func inspects(a *core.App) error {
 	if !a.Gate.Loaded() {
 		return errors.New("the gate is not ready (no WAF instance loaded); see the log of schild")
 	}

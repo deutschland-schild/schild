@@ -1,12 +1,12 @@
 //go:build d36measure
 
 // D36 measurement (TEST ONLY): the gateway's website derivation for real
-// Caddyfiles, run in a scratch copy of client/internal/app (never in the
+// Caddyfiles, run in a scratch copy of client/internal/core (never in the
 // product tree):
 //
-//	cp zz_d36_derive_test.go <scratch>/gateway/internal/app/
+//	cp zz_d36_derive_test.go <scratch>/gateway/internal/core/
 //	cd <scratch>/gateway && D36_CASES=<dir> D36_OUT=<file> \
-//	  go test -tags d36measure -run TestD36Derive ./internal/app/
+//	  go test -tags d36measure -run TestD36Derive ./internal/core/
 //
 // Every case directory holds a Caddyfile and case.json
 // {"unprotected_sites": [...], "resolve": [...], "blocks": [...]}, where
@@ -15,7 +15,7 @@
 // what the gateway derives (the same calls as App.websitesView: PrepareIngress,
 // caddymod.SiteBlocks, sites.NewView), how it resolves the listed hosts, and
 // what contract/websites.Derive gives for the measurer's blocks.
-package app
+package core
 
 import (
 	"encoding/json"
