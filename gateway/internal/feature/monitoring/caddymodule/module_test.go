@@ -28,6 +28,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
@@ -184,12 +185,12 @@ func TestRefusedConfigs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := a.(modules.Monitoring).Numbers().(*impl.Monitor)
+	m := a.(monitoring.Monitoring).Numbers().(*impl.Monitor)
 	read := func() error {
 		_, err := m.Buckets("1m", time.Now().Add(-time.Hour), "", 1, time.Now())
 		return err
 	}
-	if b.(modules.Monitoring).Numbers() != modules.Numbers(m) {
+	if b.(monitoring.Monitoring).Numbers() != monitoring.Numbers(m) {
 		t.Fatal("a second config opened the files again")
 	}
 	endSecond()
@@ -217,7 +218,7 @@ func TestCleanupInAnyOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 			running.Start()
-			m := running.(modules.Monitoring)
+			m := running.(monitoring.Monitoring)
 			ring := m.Requests()
 			// A request of another gateway of the group. The cursor moves on when it is taken.
 			take := func() int {
@@ -278,7 +279,7 @@ func core(t *testing.T) modules.SchildCore {
 
 // aTick waits for the first second of the counting: a monitor that ends before it
 // writes nothing.
-func aTick(t *testing.T, n modules.Numbers) {
+func aTick(t *testing.T, n monitoring.Numbers) {
 	t.Helper()
 	ticks, replay, cancel, ok := n.(*impl.Monitor).Subscribe(0)
 	if !ok {
@@ -295,7 +296,7 @@ func aTick(t *testing.T, n modules.Numbers) {
 	}
 }
 
-func inRing(t *testing.T, r modules.Requests) int {
+func inRing(t *testing.T, r monitoring.Requests) int {
 	t.Helper()
 	r.(*request_ring.RequestRing).Flush()
 	got, err := r.ByIP(t.Context(), netip.MustParseAddr(visitor), 100, time.Now())

@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"net/netip"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // What the gate and the modules that answer requests themselves know of each
@@ -38,15 +36,6 @@ type GuardAnswer struct {
 	Endpoint bool
 	// Write writes the answer and returns its status.
 	Write func(w http.ResponseWriter, r *http.Request) int
-}
-
-// CountsRequests is the module that counts the requests (FEAT-11). In a reload
-// the instance of the config before counts its last ones: none is lost and none
-// counts twice.
-type CountsRequests interface {
-	// Record is told of every finished request, once. It never waits for a disk
-	// and keeps nothing of q.
-	Record(q monitoring.Request)
 }
 
 // Geo is the module that knows the country and the network of an address.

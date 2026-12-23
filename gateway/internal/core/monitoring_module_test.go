@@ -12,7 +12,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -68,7 +67,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 
 // budgetSeen notes the storage budget the monitoring gets.
 type budgetSeen struct {
-	modules.Numbers
+	monitoring.Numbers
 	got chan monitoring.StorageBudget
 }
 
