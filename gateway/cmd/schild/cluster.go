@@ -130,6 +130,27 @@ func printClusterStatus(out io.Writer, st *mesh.Status, cfg *config.Site, now ti
 	case !running:
 		fmt.Fprintln(out, "The node does not run (no sign of it in the last 10 s): contact times below are its last.")
 	}
+	printMembers(out, st, now)
+	printClocks(out, st, now)
+	// The class "blocks" of the first version is retired (ADR-0010): a block is
+	// a record of the class incident_blocks and ends by a lift or by its
+	// time. Which run is known to the running node, which writes the count.
+	if running && st.Blocks >= 0 {
+		fmt.Fprintf(out, "Blocks of the group that run: %d\n", st.Blocks)
+	} else {
+		fmt.Fprintf(out, "Blocks of the group: %d records held. How many run is shown while schild runs.\n", st.Records["incident_blocks"])
+	}
+	fmt.Fprintf(out, "Shared: %d settings, %d lists of who passes, %d lists of who signs in\n", st.Records["settings"], st.Records["access"], st.Records["logins"])
+	if st.Replaced > 0 {
+		fmt.Fprintf(out, "At its first sync this node took %d values of the group in place of its own; the own ones are kept in cluster.db, table replaced.\n", st.Replaced)
+	}
+	if running {
+		fmt.Fprintf(out, "Since the start: %d records taken, %d refused, %d put off (clock or unknown origin), %d of a newer version unread\n",
+			st.Counters["applied"], st.Counters["rejected"], st.Counters["deferred"], st.Counters["unread"])
+	}
+}
+
+func printMembers(out io.Writer, st *mesh.Status, now time.Time) {
 	ago := func(t time.Time) string {
 		if t.IsZero() {
 			return "never"
@@ -162,6 +183,9 @@ func printClusterStatus(out io.Writer, st *mesh.Status, cfg *config.Site, now ti
 			fmt.Fprintf(out, "%s: %s\n", m.Member.Name, m.Error)
 		}
 	}
+}
+
+func printClocks(out io.Writer, st *mesh.Status, now time.Time) {
 	if !st.ClockOut.IsZero() && now.Sub(st.ClockOut) < 2*time.Minute {
 		fmt.Fprintf(out, "Clock: this node left traffic (/.schild/readyz answers 503): its clock is a minute or more off the clocks of the other gateways, which agree with each other. It returns by itself when its clock is right (NTP).\n")
 	}
@@ -178,21 +202,5 @@ func printClusterStatus(out io.Writer, st *mesh.Status, cfg *config.Site, now ti
 		if d >= 5*time.Second {
 			fmt.Fprintf(out, "Clock: %s is %s %s this node. The later change wins in a group and a record more than 60 s ahead is put off: set the clocks right (NTP).\n", m.Member.Name, d.Round(time.Second), word)
 		}
-	}
-	// The class "blocks" of the first version is retired (ADR-0010): a block is
-	// a record of the class incident_blocks and ends by a lift or by its
-	// time. Which run is known to the running node, which writes the count.
-	if running && st.Blocks >= 0 {
-		fmt.Fprintf(out, "Blocks of the group that run: %d\n", st.Blocks)
-	} else {
-		fmt.Fprintf(out, "Blocks of the group: %d records held. How many run is shown while schild runs.\n", st.Records["incident_blocks"])
-	}
-	fmt.Fprintf(out, "Shared: %d settings, %d lists of who passes, %d lists of who signs in\n", st.Records["settings"], st.Records["access"], st.Records["logins"])
-	if st.Replaced > 0 {
-		fmt.Fprintf(out, "At its first sync this node took %d values of the group in place of its own; the own ones are kept in cluster.db, table replaced.\n", st.Replaced)
-	}
-	if running {
-		fmt.Fprintf(out, "Since the start: %d records taken, %d refused, %d put off (clock or unknown origin), %d of a newer version unread\n",
-			st.Counters["applied"], st.Counters["rejected"], st.Counters["deferred"], st.Counters["unread"])
 	}
 }
