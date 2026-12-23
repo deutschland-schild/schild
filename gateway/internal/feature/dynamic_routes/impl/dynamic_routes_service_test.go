@@ -31,7 +31,7 @@ func startService(t *testing.T) (*DynamicRoutesService, *fakeCaddy) {
 	cfg := &config.Site{}
 	cfg.Ingress.Caddyfile = "Caddyfile"
 	s := NewDynamicRoutesService(NewDynamicRoutesState(modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
-		GroupRoutes: func() modules.GroupRoutes { return nil }, Config: func() *config.Site { return cfg }, Loop: loop}))
+		Services: func() []modules.SchildService { return nil }, Config: func() *config.Site { return cfg }, Loop: loop}))
 	return s, caddy
 }
 

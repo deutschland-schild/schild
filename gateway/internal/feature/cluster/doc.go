@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 )
 
 // Joiner is the module before anything is built. The gateway asks it with
@@ -49,8 +50,8 @@ type Group interface {
 	Stop()
 
 	// Records and Routes are nil before Start.
-	Records() modules.GroupRecords
-	Routes() modules.GroupRoutes
+	Records() GroupRecords
+	Routes() GroupRoutes
 	// Jobs are the notes and the lock for work that one gateway does for all.
 	Jobs() (jobs.Store, jobs.Lead)
 
@@ -67,9 +68,9 @@ type Group interface {
 	// Status, Reasons and Erased are for the dashboard: the group as this gateway
 	// sees it, its hints for the overview, and an address that was erased here.
 	// Erased waits a moment for the others and says which of them have the erasure.
-	Status() modules.GroupStatus
+	Status() GroupStatus
 	Reasons() []string
-	Erased(ctx context.Context, client netip.Addr, keepIncidents bool) *modules.ErasureNodes
+	Erased(ctx context.Context, client netip.Addr, keepIncidents bool) *ErasureNodes
 
 	// SetConfig is told schild.yaml and the rules of rules.d as they were loaded.
 	// The group compares a hash of them, and nothing of them leaves this gateway.
@@ -78,6 +79,27 @@ type Group interface {
 	// Close closes the store of the group. The behaviour, the audit log and the
 	// monitoring have ended before.
 	Close()
+}
+
+// Of is the group of the gateway core belongs to, nil without cluster.enabled and in a
+// build without the module. Call it when it is needed, not in Build, as modules.Find.
+func Of(core modules.SchildCore) Group {
+	m, ok, err := modules.Find[HasGroup](core)
+	if err != nil {
+		ratelog.Error(core.Log, "cluster", "err", err)
+	}
+	if !ok {
+		return nil
+	}
+	return m.Group()
+}
+
+// RecordsOf are the records of that group, nil without one.
+func RecordsOf(core modules.SchildCore) GroupRecords {
+	if group := Of(core); group != nil {
+		return group.Records()
+	}
+	return nil
 }
 
 // Files are the certificates of the group, for the storage of Caddy.

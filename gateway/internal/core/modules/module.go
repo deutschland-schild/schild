@@ -55,11 +55,6 @@ type SchildCore struct {
 	DataDir string // storage.path
 	// InGroup: this gateway is one of a group (ADR-0010).
 	InGroup bool
-	// GroupRoutes returns the records of the routes of the group, nil without a
-	// group and before it runs: call it when they are needed, not in Build.
-	GroupRoutes func() GroupRoutes
-	// GroupRecords is GroupRoutes for the records of the other classes.
-	GroupRecords func() GroupRecords
 	// GroupHashKey is the key for hashes that the gateways of a group compare
 	// with each other, nil without a group.
 	GroupHashKey *[16]byte

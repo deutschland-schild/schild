@@ -10,12 +10,12 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // The blocks of a group (contracts/cluster.md section 5, ADR-0010): a block is
@@ -68,11 +68,11 @@ func (m *BehaviourService) JoinGroup() {
 }
 
 // node are the records of the group, nil when this gateway shares no blocks.
-func (m *BehaviourService) node() modules.GroupRecords {
+func (m *BehaviourService) node() cluster.GroupRecords {
 	if !m.group.joined.Load() {
 		return nil
 	}
-	return m.core.GroupRecords()
+	return cluster.RecordsOf(m.core)
 }
 
 // groupLifted reports whether the group holds a lift of the incident: a record

@@ -10,8 +10,8 @@ import (
 
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -60,7 +60,7 @@ type privacyDeleteResult struct {
 	DeletedAllowlistEntries int    `json:"deleted_allowlist_entries"`
 	ErasedRequests          int    `json:"erased_requests,omitempty"`
 	// Nodes: in a group, how far the erasure got.
-	Nodes *modules.ErasureNodes `json:"nodes,omitempty"`
+	Nodes *cluster.ErasureNodes `json:"nodes,omitempty"`
 }
 
 func parseIP(w http.ResponseWriter, v, pointer string) (netip.Addr, bool) {
@@ -205,8 +205,8 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 	}
 	s.reloadAllow(r.Context())
 	out := privacyDeleteResult{IP: ip.String(), DeletedEvents: res.Events, DeletedSessions: res.Sessions, DeletedAllowlistEntries: res.Allowlist, ErasedRequests: erased}
-	if s.Erased != nil {
-		out.Nodes = boundedNodes(s.Erased(r.Context(), ip, req.KeepIncidents))
+	if group := cluster.Of(s.core); group != nil {
+		out.Nodes = boundedNodes(group.Erased(r.Context(), ip, req.KeepIncidents))
 	}
 	writeJSON(w, 200, out)
 }

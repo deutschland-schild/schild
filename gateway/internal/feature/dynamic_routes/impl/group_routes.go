@@ -10,8 +10,8 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/routes"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // publishRoute writes the record of a route to the group: the route, or
@@ -33,7 +33,7 @@ func (m *DynamicRoutesState) publishRoute(id string, r *routes.Route) (*contract
 }
 
 // handOverRoute writes the record of a route the group has no record of,
-// and returns modules.ErrHeld when it has one.
+// and returns cluster.ErrHeld when it has one.
 func (m *DynamicRoutesState) handOverRoute(r routes.Route) (*contract.Record, error) {
 	if f := testRoutePublish.Load(); f != nil {
 		if err := (*f)(m.core.DataDir, r.ID, false); err != nil {
@@ -213,7 +213,7 @@ func (m *DynamicRoutesState) TakeGroupRoute(rec *contract.Record) {
 // rebuildRoutesLocked builds the view from the records that are the state
 // of the class (points 1, 4 and 5 at the top of dynamic_routes_state.go) and reports
 // whether it changed.
-func (m *DynamicRoutesState) rebuildRoutesLocked(node modules.GroupRoutes) (changed bool, err error) {
+func (m *DynamicRoutesState) rebuildRoutesLocked(node cluster.GroupRoutes) (changed bool, err error) {
 	recs, err := node.State()
 	if err != nil {
 		return false, err
@@ -258,7 +258,7 @@ func (m *DynamicRoutesState) rebuildRoutesLocked(node modules.GroupRoutes) (chan
 // noteInStepRoutesLocked sets up the list of the handover when this gateway
 // first looks at its routes in step with its group (points 4 and 5 at the top
 // of dynamic_routes_state.go).
-func (m *DynamicRoutesState) noteInStepRoutesLocked(node modules.GroupRoutes, known map[string]bool) {
+func (m *DynamicRoutesState) noteInStepRoutesLocked(node cluster.GroupRoutes, known map[string]bool) {
 	m.inStepSeen = true
 	switch {
 	case node.TakesGroupState():
@@ -326,7 +326,7 @@ func (m *DynamicRoutesState) handOverRoutesLocked(now time.Time) {
 			m.setRouteHandoverLocked(id, false)
 			written++
 			continue
-		case errors.Is(err, modules.ErrHeld):
+		case errors.Is(err, cluster.ErrHeld):
 			// The group got a record of the id in the meantime: the look
 			// puts that one in and ends the handover of this route.
 			m.stale = true
@@ -375,7 +375,7 @@ func (m *DynamicRoutesState) handoverBatchLocked() []string {
 // syncGroupRoutesLocked rebuilds the view when the records of the group may
 // have changed and hands over the routes this gateway held before it had a
 // group. Called with viewLock held.
-func (m *DynamicRoutesState) syncGroupRoutesLocked(node modules.GroupRoutes, now time.Time) {
+func (m *DynamicRoutesState) syncGroupRoutesLocked(node cluster.GroupRoutes, now time.Time) {
 	gen := node.Gen()
 	inStep := node.Synced()
 	if m.stale || !m.compared || gen != m.seenGen || now.Sub(m.comparedAt) >= routesCompareEvery || (inStep && !m.inStepSeen) {

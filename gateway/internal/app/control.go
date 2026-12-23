@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // Control answers requests on the local control path (FEAT-12 addendum,
@@ -68,7 +69,7 @@ func (a *App) controlSetupCode(ctx context.Context, actor auditlog.Actor) host_c
 
 // controlDrain is `schild cluster drain` on the control path.
 func (a *App) controlDrain(ctx context.Context, actor auditlog.Actor) host_commands.Response {
-	node := a.groupRecords()
+	node := group.RecordsOf(a.core())
 	if node == nil {
 		return host_commands.Response{Error: "this gateway is no node of a group; stop it with systemctl stop schild"}
 	}

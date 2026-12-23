@@ -26,9 +26,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -160,7 +160,7 @@ func TestFixturesRoundTrip(t *testing.T) {
 		// FEAT-10: the address blocks that run.
 		"listBlocks": {"BlockList", dashboard.BlockList{}},
 		// ADR-0010: the group of gateways.
-		"getGroupStatus": {"GroupStatus", modules.GroupStatus{}},
+		"getGroupStatus": {"GroupStatus", cluster.GroupStatus{}},
 		"createBlock":    {"RunningBlock", dashboard.RunningBlock{}},
 		// FEAT-09 step 1
 		"getAccessProtection": {"WebsiteAccess", accesslock.WebsiteAccess{}}, "setAccessProtection": {"WebsiteAccess", accesslock.WebsiteAccess{}},

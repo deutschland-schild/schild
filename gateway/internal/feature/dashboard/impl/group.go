@@ -3,18 +3,18 @@ package impl
 import (
 	"net/http"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // The group of gateways in the dashboard (ADR-0010, contracts/
 // cluster.md): the mode this gateway runs in. The server only passes on
-// what the running node knows (modules.ForDashboard.Group); a single gateway needs
+// what the running node knows (cluster.Group); a single gateway needs
 // nothing of the group for its answer.
 
 // maxErasureNodes bounds each list of ErasureNodes.
 const maxErasureNodes = 16
 
-func boundedNodes(e *modules.ErasureNodes) *modules.ErasureNodes {
+func boundedNodes(e *cluster.ErasureNodes) *cluster.ErasureNodes {
 	if e == nil {
 		return nil
 	}
@@ -24,13 +24,14 @@ func boundedNodes(e *modules.ErasureNodes) *modules.ErasureNodes {
 		}
 		return xs[:min(len(xs), maxErasureNodes)]
 	}
-	return &modules.ErasureNodes{Reached: cut(e.Reached), Open: cut(e.Open)}
+	return &cluster.ErasureNodes{Reached: cut(e.Reached), Open: cut(e.Open)}
 }
 
 func (s *DashboardService) getGroupStatus(w http.ResponseWriter, r *http.Request) {
-	if s.Group == nil {
-		writeJSON(w, http.StatusOK, modules.GroupStatus{Mode: "single"})
+	group := cluster.Of(s.core)
+	if group == nil {
+		writeJSON(w, http.StatusOK, cluster.GroupStatus{Mode: "single"})
 		return
 	}
-	writeJSON(w, http.StatusOK, s.Group())
+	writeJSON(w, http.StatusOK, group.Status())
 }
