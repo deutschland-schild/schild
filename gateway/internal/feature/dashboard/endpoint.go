@@ -7,15 +7,15 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 )
 
-// HasRoutes is a module with operations of the dashboard API.
-type HasRoutes interface {
-	DashboardRoutes() []Route
+// ProvidesDashboardEndpoints is a module with operations of the dashboard API.
+type ProvidesDashboardEndpoints interface {
+	DashboardEndpoints() []Endpoint
 }
 
-// Route is an operation a module adds to the dashboard API. The API checks
+// Endpoint is an operation a module adds to the dashboard API. The API checks
 // the login, the origin and the CSRF token before it calls Handler, and gives
 // a change its origin in the audit log.
-type Route struct {
+type Endpoint struct {
 	Method string
 	// Path is the path below /api/v0, as a pattern of http.ServeMux. With
 	// {website} in it, the API answers 404 for a website this gateway does not

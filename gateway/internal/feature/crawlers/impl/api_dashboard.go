@@ -9,9 +9,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-// DashboardRoutes are the operations of crawler control in the dashboard API.
-func (s *CrawlersService) DashboardRoutes() []dashboard.Route {
-	return []dashboard.Route{
+// DashboardEndpoints are the operations of crawler control in the dashboard API.
+func (s *CrawlersService) DashboardEndpoints() []dashboard.Endpoint {
+	return []dashboard.Endpoint{
 		{Method: "GET", Path: "/websites/{website}/crawlers", Operation: "getCrawlerPolicy", Handler: s.dashboardGetPolicy},
 		{Method: "PUT", Path: "/websites/{website}/crawlers", Operation: "setCrawlerPolicy", Handler: s.dashboardSetPolicy},
 	}
@@ -72,4 +72,4 @@ func (s *CrawlersService) dashboardSetPolicy(w http.ResponseWriter, r *http.Requ
 	dashboard.WriteJSON(w, http.StatusOK, s.dashboardPolicy(call.Website.ID))
 }
 
-var _ dashboard.HasRoutes = (*CrawlersService)(nil)
+var _ dashboard.ProvidesDashboardEndpoints = (*CrawlersService)(nil)

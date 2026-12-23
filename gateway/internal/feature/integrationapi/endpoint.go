@@ -2,16 +2,16 @@ package integrationapi
 
 import "net/http"
 
-// HasRoutes is a module with operations of the integration API.
-type HasRoutes interface {
-	IntegrationRoutes() []Route
+// ProvidesIntegrationEndpoints is a module with operations of the integration API.
+type ProvidesIntegrationEndpoints interface {
+	IntegrationEndpoints() []Endpoint
 }
 
-// Route is an operation a module adds to the integration API. It is called
+// Endpoint is an operation a module adds to the integration API. It is called
 // with a session of one website. The API checks the session, its capability
 // and its limits before it calls Handler, and gives a change its origin in the
 // audit log.
-type Route struct {
+type Endpoint struct {
 	Method string
 	// Path is the path below /integration/v0, as a pattern of http.ServeMux.
 	Path string

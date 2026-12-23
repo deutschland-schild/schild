@@ -50,10 +50,10 @@ func TestEveryWritingRouteIsInTheAuditCatalogue(t *testing.T) {
 	}
 	// The routes the modules bring are no text of this package.
 	fromModules := 0
-	var ofModules []contract.Route
+	var ofModules []contract.Endpoint
 	for _, m := range apptest.New(t, apptest.Options{}).Gateway.RunningModules() {
-		if m, ok := m.(contract.HasRoutes); ok {
-			ofModules = append(ofModules, m.DashboardRoutes()...)
+		if m, ok := m.(contract.ProvidesDashboardEndpoints); ok {
+			ofModules = append(ofModules, m.DashboardEndpoints()...)
 		}
 	}
 	for _, r := range ofModules {

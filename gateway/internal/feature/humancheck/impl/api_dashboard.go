@@ -40,8 +40,8 @@ type humanCheckInput struct {
 // setByDashboard is the Actor of a policy set in the dashboard.
 const setByDashboard = "dashboard"
 
-func (s *HumanCheckService) DashboardRoutes() []dashboard.Route {
-	return []dashboard.Route{
+func (s *HumanCheckService) DashboardEndpoints() []dashboard.Endpoint {
+	return []dashboard.Endpoint{
 		{Method: "GET", Path: "/websites/{website}/human-check", Operation: "getHumanCheck", Handler: s.dashboardGet},
 		{Method: "PUT", Path: "/websites/{website}/human-check", Operation: "setHumanCheck", Handler: s.dashboardSet},
 		{Method: "DELETE", Path: "/websites/{website}/human-check", Operation: "removeHumanCheck", Handler: s.dashboardRemove},
@@ -117,4 +117,4 @@ func (s *HumanCheckService) dashboardView(website string, stored *StoredHumanChe
 	}
 }
 
-var _ dashboard.HasRoutes = (*HumanCheckService)(nil)
+var _ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)

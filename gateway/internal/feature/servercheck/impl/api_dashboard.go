@@ -21,9 +21,9 @@ import (
 // are shown here only; they never go into signals, feedback or anything
 // else that leaves the server.
 
-// DashboardRoutes are the operations of the Server section.
-func (s *ServerCheckService) DashboardRoutes() []dashboard.Route {
-	return []dashboard.Route{
+// DashboardEndpoints are the operations of the Server section.
+func (s *ServerCheckService) DashboardEndpoints() []dashboard.Endpoint {
+	return []dashboard.Endpoint{
 		{Method: "GET", Path: "/hosts", Operation: "listHosts", Handler: s.listHosts},
 		{Method: "POST", Path: "/hosts/local/check", Operation: "runLocalCheck", Handler: s.runLocalCheck},
 		{Method: "GET", Path: "/hosts/{host_id}", Operation: "getHost", Handler: s.getHost},

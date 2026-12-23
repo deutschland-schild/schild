@@ -17,9 +17,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 )
 
-// AgentRoutes are the operations of crawler control in the agent API.
-func (s *CrawlersService) AgentRoutes() []agentapi.Route {
-	return []agentapi.Route{
+// AgentEndpoints are the operations of crawler control in the agent API.
+func (s *CrawlersService) AgentEndpoints() []agentapi.Endpoint {
+	return []agentapi.Endpoint{
 		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: s.agentGetPolicies},
 		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: s.agentSetPolicy, Writes: true,
 			Scope:   contractapi.ScopeCrawlersWrite,
@@ -175,4 +175,4 @@ func validReason(s string) bool {
 	return true
 }
 
-var _ agentapi.HasRoutes = (*CrawlersService)(nil)
+var _ agentapi.ProvidesAgentEndpoints = (*CrawlersService)(nil)

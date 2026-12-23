@@ -181,11 +181,11 @@ func (s *ingressSite) deleteRoute(ctx context.Context, id string) error {
 }
 
 // dashboardRoutes are the operations the modules of g add to the dashboard API.
-func dashboardRoutes(g *core.Gateway) []dashboard.Route {
-	var routes []dashboard.Route
+func dashboardRoutes(g *core.Gateway) []dashboard.Endpoint {
+	var routes []dashboard.Endpoint
 	for _, m := range g.RunningModules() {
-		if m, ok := m.(dashboard.HasRoutes); ok {
-			routes = append(routes, m.DashboardRoutes()...)
+		if m, ok := m.(dashboard.ProvidesDashboardEndpoints); ok {
+			routes = append(routes, m.DashboardEndpoints()...)
 		}
 	}
 	return routes

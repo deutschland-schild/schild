@@ -14,5 +14,5 @@
 // route of the dashboard or the agent API is served on it, and a token of one is never
 // accepted on another.
 //
-// A module adds its own operations with HasRoutes.
+// A module adds its own operations with ProvidesIntegrationEndpoints.
 package integrationapi

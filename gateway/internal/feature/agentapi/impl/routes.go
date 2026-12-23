@@ -15,7 +15,7 @@ import (
 // route is one operation of this API, its own or that of a module.
 type route struct {
 	pattern, operation string
-	// writes: see agentapi.Route.
+	// writes: see agentapi.Endpoint.
 	writes bool
 	serve  http.HandlerFunc
 }
@@ -96,17 +96,17 @@ func (s *AgentAPIService) addModuleRoutes() {
 	}
 }
 
-func (s *AgentAPIService) routesOfModules() []agentapi.Route {
-	var out []agentapi.Route
-	for _, m := range modules.All[agentapi.HasRoutes](s.core) {
-		out = append(out, m.AgentRoutes()...)
+func (s *AgentAPIService) routesOfModules() []agentapi.Endpoint {
+	var out []agentapi.Endpoint
+	for _, m := range modules.All[agentapi.ProvidesAgentEndpoints](s.core) {
+		out = append(out, m.AgentEndpoints()...)
 	}
 	return out
 }
 
 // mayCall reports whether a token with scope may call a route of a module. A
 // write without a scope is a mistake of the module: nobody may call it.
-func mayCall(scope string, route agentapi.Route) bool {
+func mayCall(scope string, route agentapi.Endpoint) bool {
 	if route.Scope == "" {
 		return route.Method == http.MethodGet && !route.Writes && contractapi.CanRead(scope)
 	}
@@ -114,7 +114,7 @@ func mayCall(scope string, route agentapi.Route) bool {
 }
 
 // moduleRoute is the handler of a route of a module, for tokens of its scope.
-func moduleRoute(route agentapi.Route) http.HandlerFunc {
+func moduleRoute(route agentapi.Endpoint) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		call, _ := r.Context().Value(agentCallKey{}).(*agentCall)
 		if call == nil || call.token == nil || !mayCall(call.token.Scope, route) {
@@ -129,8 +129,8 @@ func moduleRoute(route agentapi.Route) http.HandlerFunc {
 // still answers the two operations, so that an agent can tell a gateway
 // without crawler control from a call it may not make.
 
-func hasCrawlers(routes []agentapi.Route) bool {
-	return slices.ContainsFunc(routes, func(r agentapi.Route) bool { return r.Path == "/crawlers" })
+func hasCrawlers(routes []agentapi.Endpoint) bool {
+	return slices.ContainsFunc(routes, func(r agentapi.Endpoint) bool { return r.Path == "/crawlers" })
 }
 
 func (s *AgentAPIService) noCrawlers(w http.ResponseWriter, r *http.Request) {

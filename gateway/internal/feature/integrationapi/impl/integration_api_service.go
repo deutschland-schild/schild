@@ -28,7 +28,7 @@ const prefix = contract.Prefix
 //     or with the first Handler, because the other modules are there only now
 //   - EndCalls and Stop let calls on their way get their answer
 //
-// Its routes in the agent API (AgentRoutes) are there with the listener closed too.
+// Its routes in the agent API (AgentEndpoints) are there with the listener closed too.
 type IntegrationAPIService struct {
 	// dependencies
 	settings config.IntegrationAPIConfig
@@ -177,7 +177,7 @@ func (s *IntegrationAPIService) now() time.Time {
 }
 
 var (
-	_ modules.SchildService = (*IntegrationAPIService)(nil)
-	_ modules.AnswersCalls  = (*IntegrationAPIService)(nil)
-	_ agentapi.HasRoutes    = (*IntegrationAPIService)(nil)
+	_ modules.SchildService           = (*IntegrationAPIService)(nil)
+	_ modules.AnswersCalls            = (*IntegrationAPIService)(nil)
+	_ agentapi.ProvidesAgentEndpoints = (*IntegrationAPIService)(nil)
 )

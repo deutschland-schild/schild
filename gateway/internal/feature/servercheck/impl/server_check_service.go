@@ -136,9 +136,9 @@ func (s *ServerCheckService) Stop() {
 }
 
 var (
-	_ modules.SchildService   = (*ServerCheckService)(nil)
-	_ servercheck.HostReports = (*ServerCheckService)(nil)
-	_ cluster.HasSharedValues = (*ServerCheckService)(nil)
-	_ dashboard.HasRoutes     = (*ServerCheckService)(nil)
-	_ servercheck.HasServers  = (*ServerCheckService)(nil)
+	_ modules.SchildService                = (*ServerCheckService)(nil)
+	_ servercheck.HostReports              = (*ServerCheckService)(nil)
+	_ cluster.HasSharedValues              = (*ServerCheckService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints = (*ServerCheckService)(nil)
+	_ servercheck.HasServers               = (*ServerCheckService)(nil)
 )
