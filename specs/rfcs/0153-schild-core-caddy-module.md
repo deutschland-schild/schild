@@ -106,6 +106,9 @@ gateway/
       store/ auditlog/ eventlog/ SQLite, who changed what, request events
       sites/                     websites, host -> website
       limits/                    connlimit/ (connections), waitpage/ (waiting page)
+      operator_caddyfile/        reads and checks the Caddyfile, for the gateway and the commands
+      start_checks/              `schild preflight`, `schild ingress validate`, what `schild run` checks first
+      status_command/            `schild status`, `schild health`
       host_commands/             what `schild lock`, `schild status` and the others do in a running gateway
       jobs/ metrics/ stats/ ratelog/ memlimit/ diskbudget/
     feature/                     every other module: one folder each, removable
@@ -123,6 +126,7 @@ gateway/
       geo/             impl/ caddymodule/
       monitoring/      impl/ caddymodule/
       export/          impl/ caddymodule/
+      setup_wizard/    impl/ caddymodule/   commands only
       servercheck/     impl/ caddymodule/
       dashboard/       impl/ caddymodule/
       agentapi/        impl/ caddymodule/
@@ -298,7 +302,7 @@ gateway/
 
 - **TODO (not part of phases 1 and 2):**
   - *`sent.caddyfile` at the upgrade (decided):* a copy that holds the Caddyfile of `schild.yaml` and the routes only is removed at the start, nothing is lost with it. With any other copy the gateway refuses to start and says what to do: copy it over the Caddyfile, or delete it.
-  - *`schild ingress validate`:* is to be dropped. `schild validate` and `schild preflight` check most of it. What is left (file access, certificate storage, DNS token) comes back in a setup wizard, if one is needed.
+  - *`schild ingress validate`:* is to be dropped. `schild validate` and `schild preflight` check most of it. What is left (file access, certificate storage, DNS token) comes back in `feature/setup_wizard`, if it is needed.
   - *Names of the modules (TO DISCUSS, nothing is decided):* the names in the code stay as they are until then. To settle before a release shows the module IDs to operators.
 
     | Today | Possible name | Why |
@@ -453,8 +457,9 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 
 - [x] The contracts between the core and its modules (`core/modules`, one file for each package a contract is for), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10, for `integration_api`)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
-- [x] Each module brings its commands (`impl/command_*.go`, registered in `caddymodule`). `init`, `preflight`, `ingress`, `status`, `health`, `front`, `logcheck` and `audit` are about the gateway as a whole and stay in `cmd/schild`
-- [ ] `geo`: its lines of `schild preflight` still come from `cmd/schild`, the last exception for commands in `moduleImportsForNow`
+- [x] Each module brings its commands (`impl/command_*.go`, registered in `caddymodule`). The others lie next to what they are about, and `cmd/schild/commands.go` lists them: `preflight` and `ingress` in `core/start_checks`, `status` and `health` in `core/status_command`, `audit` below `core/auditlog`, `front` and `logcheck` below `host/`
+- [x] `schild init` is `feature/setup_wizard`, a feature of commands only. Only the `schild` binary has it: the steps it prints are about `schild.service`
+- [x] `geo` brings its lines of `schild preflight` (`modules.HasPreflightLines`)
 - [ ] `integrationapi`: what `internal/core` still does for it (`core/modules/integrationapi.go`), with each feature that becomes a module
 - [x] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each
 - [ ] `waf_crowdsec` in the shape of `export`, the last one in the list `notYetInShape` in `gateway/feature_shape_test.go`. It knows the engine of `waf` and has to be cut from it first
