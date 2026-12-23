@@ -32,9 +32,6 @@ import (
 // up a start.
 const firstDelay = 60 * time.Second
 
-// crowdsecRepo is the repository id of this source (contract/rules).
-const crowdsecRepo = "crowdsec"
-
 // maxListed caps the names of one repository_updated event.
 const maxListed = 100
 
@@ -207,30 +204,30 @@ func (s *Source) apply(ctx context.Context, raw []byte, etag, pin string, now ti
 		s.refuse(ctx, now, u.Code)
 		return
 	}
-	rules, skipped := s.screen(u.Rules, u.Skipped)
-	if code := bounds(rules, known, lim.ShrinkBase); code != "" {
+	hubRules, skipped := s.screen(u.Rules, u.Skipped)
+	if code := bounds(hubRules, known, lim.ShrinkBase); code != "" {
 		s.refuse(ctx, now, code)
 		return
 	}
-	row, set, code := newSet(raw, u, rules, pin, etag, stamp)
+	row, set, code := newSet(raw, u, hubRules, pin, etag, stamp)
 	if code != "" {
 		s.refuse(ctx, now, code)
 		return
 	}
-	rules, skipped, err := s.compile(rules, skipped)
+	hubRules, skipped, err := s.compile(hubRules, skipped)
 	if err != nil {
 		s.o.Log.Warn("crowdsec hub: set does not compile", "err", err)
 		s.refuse(ctx, now, crowdsec.RefuseCompile)
 		return
 	}
-	if code := bounds(rules, known, lim.ShrinkBase); code != "" {
+	if code := bounds(hubRules, known, lim.ShrinkBase); code != "" {
 		s.refuse(ctx, now, code)
 		return
 	}
 	sortSkipped(skipped)
 	l := &loaded{source: crowdsec.SetStored, etag: etag, indexDigest: u.IndexDigest, commit: pin, fetchedAt: stamp, notSelected: u.NotSelected,
-		rules: rules, skipped: skipped, extra: row.IndexSkipped}
-	added, changed, removed := diff(known, rules)
+		rules: hubRules, skipped: skipped, extra: row.IndexSkipped}
+	added, changed, removed := diff(known, hubRules)
 	row.CostChecked = true
 	if cur != nil && len(added)+len(changed)+len(removed) == 0 {
 		// Nothing new for the rules, whatever commit they came from: no build,
@@ -241,13 +238,13 @@ func (s *Source) apply(ctx context.Context, raw []byte, etag, pin string, now ti
 		s.checked(ctx, now)
 		return
 	}
-	if code := s.checkCost(ctx, rules); code != "" {
+	if code := s.checkCost(ctx, hubRules); code != "" {
 		if ctx.Err() == nil {
 			s.refuse(ctx, now, code)
 		}
 		return
 	}
-	if code := s.swap(wafRules(rules)); code != "" {
+	if code := s.swap(wafRules(hubRules)); code != "" {
 		s.refuse(ctx, now, code)
 		return
 	}
@@ -257,9 +254,9 @@ func (s *Source) apply(ctx context.Context, raw []byte, etag, pin string, now ti
 	s.st.LastChange, s.st.Change = stamp, &Change{Added: len(added), Changed: len(changed), Removed: len(removed)}
 	s.mu.Unlock()
 	s.checked(ctx, now)
-	s.emit(now, events.RepositoryUpdated{Repository: crowdsecRepo, Outcome: "accepted", SetSource: l.source, IndexSHA256: l.indexDigest, HubCommit: l.commit,
-		RulesLoaded: len(rules), RulesSkipped: len(skipped)}, added, changed, removed)
-	s.o.Log.Info("crowdsec hub rules updated", "index", u.IndexDigest, "commit", pin, "loaded", len(rules), "skipped", len(skipped),
+	s.emit(now, events.RepositoryUpdated{Repository: rules.RepoCrowdsec.String(), Outcome: "accepted", SetSource: l.source, IndexSHA256: l.indexDigest, HubCommit: l.commit,
+		RulesLoaded: len(hubRules), RulesSkipped: len(skipped)}, added, changed, removed)
+	s.o.Log.Info("crowdsec hub rules updated", "index", u.IndexDigest, "commit", pin, "loaded", len(hubRules), "skipped", len(skipped),
 		"added", len(added), "changed", len(changed), "removed", len(removed), "set_size", len(set))
 }
 
@@ -503,7 +500,7 @@ func (s *Source) refuse(ctx context.Context, now time.Time, code string) {
 		return
 	}
 	s.o.Log.Warn("crowdsec hub: update refused, running rules stay", "code", code)
-	ev := events.RepositoryUpdated{Repository: crowdsecRepo, Outcome: "refused", Code: code, SetSource: crowdsec.SetNone}
+	ev := events.RepositoryUpdated{Repository: rules.RepoCrowdsec.String(), Outcome: "refused", Code: code, SetSource: crowdsec.SetNone}
 	if l != nil {
 		ev.SetSource, ev.IndexSHA256, ev.HubCommit, ev.RulesLoaded, ev.RulesSkipped = l.source, l.indexDigest, l.commit, len(l.rules), len(l.skipped)
 	}

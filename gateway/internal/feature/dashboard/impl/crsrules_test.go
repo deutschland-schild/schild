@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
@@ -28,7 +29,7 @@ func TestRuleListShowsEveryRunningCRSRule(t *testing.T) {
 	crs, zero := 0, false
 	var quiet *dashboard.Rule
 	for i, r := range page.Items {
-		if r.Repository != "crs" {
+		if r.Repository != rules.RepoCRS {
 			continue
 		}
 		crs++

@@ -27,7 +27,7 @@ type probeDependencies struct {
 	// effect is what a rule of a repository does now on a website, "" for
 	// the gateway (contract/rules, FEAT-02, FEAT-04); nil: crs and local block, crowdsec
 	// only detects.
-	effect func(website, repository string, id int) rules.Rule
+	effect func(website string, repository rules.Repository, id int) rules.Rule
 }
 
 // probeBudget bounds the evaluation of one sample, probeSlots the samples at once.
@@ -59,7 +59,7 @@ func (s *AgentAPIService) probeDependencies() *probeDependencies {
 			w, ok := c.Sites.View().Website(id)
 			return w.Hosts, ok
 		},
-		effect: func(website, repository string, id int) rules.Rule {
+		effect: func(website string, repository rules.Repository, id int) rules.Rule {
 			return s.rules().Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
 		}}
 }
@@ -132,9 +132,11 @@ func (s *AgentAPIService) testRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	// The test answers for the website it names: a repository has the
 	// state that website sets (FEAT-02, FEAT-04).
-	var effect func(string, int) rules.Rule
+	var effect func(rules.Repository, int) rules.Rule
 	if s.probe.effect != nil {
-		effect = func(repository string, id int) rules.Rule { return s.probe.effect(req.Website, repository, id) }
+		effect = func(repository rules.Repository, id int) rules.Rule {
+			return s.probe.effect(req.Website, repository, id)
+		}
 	}
 	writeJSON(w, testResult(req, s.probe.mode(), analysis, hits, effect))
 }
@@ -167,7 +169,7 @@ type testTargetKey struct{ repo, target string }
 // testResult names where each rule hit and groups the hits of crs and
 // crowdsec rules on named fields into exception suggestions, one per field
 // and repository.
-func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits []waf.ProbeHit, effect func(string, int) rules.Rule) contractapi.TestResult {
+func testResult(req contractapi.TestRequest, mode string, a *waf.Analysis, hits []waf.ProbeHit, effect func(rules.Repository, int) rules.Rule) contractapi.TestResult {
 	// A repository off on this website reads as if its rules were not loaded
 	// (FEAT-02, FEAT-04, contracts/website-scope.md section 4), as in gate.applyRules.
 	a.Without(offOnWebsite(effect, rules.RepoCRS, 0), offOnWebsite(effect, rules.RepoLocal, 0))
@@ -199,7 +201,7 @@ func testMatchCounts(m waf.Match) bool {
 }
 
 // addRule adds the matches of one rule and its named-field hits.
-func (tr *testRun) addRule(req contractapi.TestRequest, m waf.Match, repo string, id int) {
+func (tr *testRun) addRule(req contractapi.TestRequest, m waf.Match, repo rules.Repository, id int) {
 	rule := strconv.Itoa(id)
 	suggest := repo == rules.RepoCrowdsec || repo == rules.RepoCRS && m.Points > 0
 	path := contractapi.SuggestPath(req.Path)
@@ -213,15 +215,15 @@ func (tr *testRun) addRule(req contractapi.TestRequest, m waf.Match, repo string
 			continue
 		}
 		seen[target] = true
-		tr.res.Matches = append(tr.res.Matches, contractapi.TestMatch{Repository: repo, Rule: rule, Msg: m.Msg, Severity: m.Severity, Points: m.Points, Target: target})
+		tr.res.Matches = append(tr.res.Matches, contractapi.TestMatch{Repository: repo.String(), Rule: rule, Msg: m.Msg, Severity: m.Severity, Points: m.Points, Target: target})
 		t := contractapi.SuggestTarget(h.Variable, h.Key)
-		if t == "" || path == "" || !suggest || !contractapi.IsExceptionRule(repo, id) {
+		if t == "" || path == "" || !suggest || !contractapi.IsExceptionRule(repo.String(), id) {
 			continue
 		}
-		tr.addTarget(testTargetKey{repo, t}, id)
+		tr.addTarget(testTargetKey{repo.String(), t}, id)
 	}
 	if len(seen) == 0 {
-		tr.res.Matches = append(tr.res.Matches, contractapi.TestMatch{Repository: repo, Rule: rule, Msg: m.Msg, Severity: m.Severity, Points: m.Points})
+		tr.res.Matches = append(tr.res.Matches, contractapi.TestMatch{Repository: repo.String(), Rule: rule, Msg: m.Msg, Severity: m.Severity, Points: m.Points})
 	}
 }
 
@@ -267,7 +269,7 @@ func probeHitsByID(hits []waf.ProbeHit) map[int][]waf.ProbeHit {
 
 // matchRepository names the repository of a match and the rule id it has
 // there: the base id for crowdsec, the SecRule id for the others.
-func matchRepository(m waf.Match) (string, int) {
+func matchRepository(m waf.Match) (rules.Repository, int) {
 	switch m.Source {
 	case waf.SourceCrowdsec:
 		return rules.RepoCrowdsec, m.Hub.BaseID
@@ -279,7 +281,7 @@ func matchRepository(m waf.Match) (string, int) {
 
 // blocksOnWebsite reports whether a rule would block with its repository's state and
 // status (or would block, in observe).
-func blocksOnWebsite(effect func(string, int) rules.Rule, repository string, id int) bool {
+func blocksOnWebsite(effect func(rules.Repository, int) rules.Rule, repository rules.Repository, id int) bool {
 	if effect == nil {
 		return repository != rules.RepoCrowdsec
 	}
@@ -288,6 +290,6 @@ func blocksOnWebsite(effect func(string, int) rules.Rule, repository string, id 
 }
 
 // offOnWebsite reports whether a rule's repository is off on the tested website (FEAT-02, FEAT-04).
-func offOnWebsite(effect func(string, int) rules.Rule, repository string, id int) bool {
+func offOnWebsite(effect func(rules.Repository, int) rules.Rule, repository rules.Repository, id int) bool {
 	return effect != nil && effect(repository, id).Effect == rules.EffectOff
 }

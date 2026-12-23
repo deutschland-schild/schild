@@ -79,20 +79,20 @@ type Counts struct {
 
 // RepositoryView is the RuleRepository of both APIs.
 type RepositoryView struct {
-	ID           string      `json:"id"`
-	Name         string      `json:"name"`
-	State        rules.State `json:"state"`
-	ConfigState  rules.State `json:"config_state"`
-	StateSource  string      `json:"state_source"`
-	StateSetAt   *string     `json:"state_set_at,omitempty"`
-	StateSetBy   *TokenRef   `json:"state_set_by,omitempty"`
-	Differs      bool        `json:"differs"`
-	Effect       string      `json:"effect"`
-	LimitedBy    string      `json:"limited_by,omitempty"`
-	Origin       string      `json:"origin"`
-	Counts       Counts      `json:"counts"`
-	LastChangeAt *string     `json:"last_change_at,omitempty"`
-	Licence      string      `json:"licence,omitempty"`
+	ID           rules.Repository `json:"id"`
+	Name         string           `json:"name"`
+	State        rules.State      `json:"state"`
+	ConfigState  rules.State      `json:"config_state"`
+	StateSource  string           `json:"state_source"`
+	StateSetAt   *string          `json:"state_set_at,omitempty"`
+	StateSetBy   *TokenRef        `json:"state_set_by,omitempty"`
+	Differs      bool             `json:"differs"`
+	Effect       string           `json:"effect"`
+	LimitedBy    string           `json:"limited_by,omitempty"`
+	Origin       string           `json:"origin"`
+	Counts       Counts           `json:"counts"`
+	LastChangeAt *string          `json:"last_change_at,omitempty"`
+	Licence      string           `json:"licence,omitempty"`
 	// Websites that set a state of their own in schild.yaml (FEAT-02, FEAT-04).
 	Websites []WebsiteState `json:"websites,omitempty"`
 	CRS      *CRSInfo       `json:"crs,omitempty"`
@@ -203,26 +203,26 @@ func (p RepositoryPatch) Check() (state rules.State, reset, ok bool) {
 
 // Filter of the rule list.
 type Filter struct {
-	Repository string
+	Repository rules.Repository // none: every one
 	Status     string
 }
 
 // Rule is one rule of the APIs.
 type Rule struct {
-	Repository    string        `json:"repository"`
-	ID            string        `json:"id"`
-	Name          string        `json:"name,omitempty"`
-	Msg           string        `json:"msg,omitempty"`
-	Version       string        `json:"version,omitempty"`
-	Origin        string        `json:"origin"`
-	Status        string        `json:"status"`
-	Effect        string        `json:"effect"`
-	LimitedBy     string        `json:"limited_by,omitempty"`
-	DisabledBy    string        `json:"disabled_by,omitempty"`
-	Hits24h       int64         `json:"hits_24h"`
-	MatchShare24h *float64      `json:"match_share_24h,omitempty"`
-	ParanoiaLevel int           `json:"paranoia_level,omitempty"`
-	Crowdsec      *CrowdsecRule `json:"crowdsec,omitempty"`
+	Repository    rules.Repository `json:"repository"`
+	ID            string           `json:"id"`
+	Name          string           `json:"name,omitempty"`
+	Msg           string           `json:"msg,omitempty"`
+	Version       string           `json:"version,omitempty"`
+	Origin        string           `json:"origin"`
+	Status        string           `json:"status"`
+	Effect        string           `json:"effect"`
+	LimitedBy     string           `json:"limited_by,omitempty"`
+	DisabledBy    string           `json:"disabled_by,omitempty"`
+	Hits24h       int64            `json:"hits_24h"`
+	MatchShare24h *float64         `json:"match_share_24h,omitempty"`
+	ParanoiaLevel int              `json:"paranoia_level,omitempty"`
+	Crowdsec      *CrowdsecRule    `json:"crowdsec,omitempty"`
 }
 
 // RuleDetail is one rule with its SecLang and the decisions on it.

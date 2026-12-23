@@ -17,7 +17,9 @@ import (
 
 // CrowdsecSource is the decision source of a crowdsec rule (incidents,
 // exceptions).
-func CrowdsecSource(baseID int) string { return rules.RepoCrowdsec + ":" + strconv.Itoa(baseID) }
+func CrowdsecSource(baseID int) string {
+	return rules.RepoCrowdsec.String() + ":" + strconv.Itoa(baseID)
+}
 
 // applyRules decides what every matched repository does on this request
 // (contract/rules, ADR-0004): the CRS by its anomaly score, local rules when one of

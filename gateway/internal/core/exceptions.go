@@ -130,7 +130,7 @@ func (n exceptionNumbers) numbered(grants []contractapi.ExceptionGrant) ([]contr
 // exceptionTargets are the SecRule ids an exception takes the target off: a
 // CRS rule, or every group of a crowdsec rule as an id range (ADR-0004).
 func exceptionTargets(x contractapi.RuleException) []string {
-	if x.Repository != rules.RepoCrowdsec {
+	if x.Repository != contractapi.ExceptionCrowdsec {
 		return x.Rules
 	}
 	out := make([]string, len(x.Rules))
@@ -145,7 +145,7 @@ func renderRuleExceptions(xs []contractapi.RuleException) (string, error) {
 	var b strings.Builder
 	for _, x := range xs {
 		rule, err := websites.RuleExceptionRule(websites.RuleExceptionInput{Hosts: x.Hosts, Path: x.Path, Target: x.Target, Rules: exceptionTargets(x), ID: x.RuleNumber,
-			SplitArgs: x.Repository == rules.RepoCrowdsec})
+			SplitArgs: x.Repository == contractapi.ExceptionCrowdsec})
 		if err != nil {
 			return "", err
 		}
@@ -474,8 +474,9 @@ func (gw *Gateway) createRuleExceptionBy(ctx context.Context, req contractapi.Ex
 	if len(w.Hosts) == 0 {
 		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeWebsiteNoHosts, Status: http.StatusConflict, Detail: "This website has no hosts, an exception would hold for every website of the gateway."}
 	}
+	repository, _ := rules.ParseRepository(req.Repository) // none has no rules
 	for _, id := range req.Rules {
-		if gw.rules() == nil || !gw.rules().HasRule(req.Repository, id) {
+		if gw.rules() == nil || !gw.rules().HasRule(repository, id) {
 			return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: contractapi.CodeUnknownRule, Status: http.StatusBadRequest,
 				Detail: fmt.Sprintf("Rule %s of repository %s does not run on this gateway, see listAgentRules.", id, req.Repository)}
 		}

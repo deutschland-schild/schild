@@ -59,7 +59,11 @@ func RunVector(raw []byte) (any, error) {
 	case "repository":
 		return EffectOfRepository(state("state"), str("mode")), nil
 	case "switch":
-		return ApplySwitch(str("repository"), state("config"), state("overlay"), str("overlay_by"), state("requested"), str("actor"), flag("reset")), nil
+		repository, err := ParseRepository(str("repository"))
+		if err != nil {
+			return nil, contract.Errf(contract.CodeSchema, "repository: %v", err)
+		}
+		return ApplySwitch(repository, state("config"), state("overlay"), str("overlay_by"), state("requested"), str("actor"), flag("reset")), nil
 	case "agent_write":
 		return CheckAgentWrite(str("scope"), str("operation")), nil
 	}

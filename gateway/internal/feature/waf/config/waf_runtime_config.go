@@ -68,7 +68,7 @@ func (c WAFRuntimeConfig) Check() error {
 }
 
 // State returns the changed state of a repository, none when nobody changed it.
-func (c WAFRuntimeConfig) State(repository string) rules.State {
+func (c WAFRuntimeConfig) State(repository rules.Repository) rules.State {
 	switch repository {
 	case rules.RepoCRS:
 		return c.CRS.State
@@ -81,7 +81,7 @@ func (c WAFRuntimeConfig) State(repository string) rules.State {
 }
 
 // SetState changes the state of a repository. No state takes the change back.
-func (c *WAFRuntimeConfig) SetState(repository string, state rules.State) {
+func (c *WAFRuntimeConfig) SetState(repository rules.Repository, state rules.State) {
 	switch repository {
 	case rules.RepoCRS:
 		c.CRS.State = state

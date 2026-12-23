@@ -16,7 +16,7 @@ type crsRepository struct {
 	version  string
 }
 
-func (c *crsRepository) ID() string { return rules.RepoCRS }
+func (c *crsRepository) ID() rules.Repository { return rules.RepoCRS }
 
 // Rules lists the detection rules up to the paranoia level (FEAT-02): flow
 // control, the setup check and the correlation report are no findings.

@@ -28,8 +28,7 @@ type RepositoryRule struct {
 // later one (the Schild network, signed CRS packages) comes only through
 // schild.yaml and its own decision.
 type Repository interface {
-	// ID is crs, crowdsec or local.
-	ID() string
+	ID() rules.Repository
 	// Rules lists every rule the repository has, running or waiting.
 	Rules() []RepositoryRule
 	// Describe fills the repository's own object of the API (crs, crowdsec or

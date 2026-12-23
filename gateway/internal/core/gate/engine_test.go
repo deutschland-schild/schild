@@ -16,7 +16,7 @@ import (
 type testWAF struct {
 	engine.Engine
 	repos interface { // nil: as above
-		Effect(website, repository string, id int, mode string, now time.Time) rules.Rule
+		Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule
 	}
 }
 
@@ -29,7 +29,7 @@ func (w *testWAF) Instance() waf.Instance {
 	return nil
 }
 
-func (w *testWAF) Effect(website, repository string, id int, mode string, now time.Time) rules.Rule {
+func (w *testWAF) Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule {
 	if w.repos != nil {
 		return w.repos.Effect(website, repository, id, mode, now)
 	}

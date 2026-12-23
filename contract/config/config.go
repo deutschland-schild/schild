@@ -114,13 +114,13 @@ type WebsiteRuleRepository struct {
 }
 
 // State returns the state the website sets for a repository, none without one.
-func (r *WebsiteRules) State(repository string) rules.State {
+func (r *WebsiteRules) State(repository rules.Repository) rules.State {
 	switch repository {
-	case "crs":
+	case rules.RepoCRS:
 		return r.CRS.State
-	case "crowdsec":
+	case rules.RepoCrowdsec:
 		return r.Crowdsec.State
-	case "local":
+	case rules.RepoLocal:
 		return r.Local.State
 	}
 	return rules.State{}
@@ -130,7 +130,7 @@ func (r *WebsiteRules) State(repository string) rules.State {
 // website sets, else gateway, the one of the gateway. website "" is a request
 // without a website. A repository the gateway has off is off on every website: the
 // one WAF instance does not load its rules.
-func (s *Site) RuleState(website, repository string, gateway rules.State) rules.State {
+func (s *Site) RuleState(website string, repository rules.Repository, gateway rules.State) rules.State {
 	if gateway == rules.StateOff || website == "" {
 		return gateway
 	}

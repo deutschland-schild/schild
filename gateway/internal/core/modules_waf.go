@@ -54,7 +54,11 @@ func (gw *Gateway) checkRulesModule(ctx context.Context, loaded LoadedModules) e
 		return err
 	}
 	if on := waf.SwitchedOn(stored); len(on) > 0 {
-		return errors.New("rules are on in the settings made in the dashboard (" + strings.Join(on, ", ") + "), and the module " + wafModule + " is not loaded, so no request would be inspected: " + LoadModule)
+		var names []string
+		for _, repository := range on {
+			names = append(names, repository.String())
+		}
+		return errors.New("rules are on in the settings made in the dashboard (" + strings.Join(names, ", ") + "), and the module " + wafModule + " is not loaded, so no request would be inspected: " + LoadModule)
 	}
 	return nil
 }

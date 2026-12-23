@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -192,7 +193,7 @@ func TestGroupSharesRuleDecisions(t *testing.T) {
 	// off: the rule is switched off on a gateway, with this note.
 	off := func(rule string, want bool, note string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
-			d, err := apptest.Module[*impl.WAFService](g.h).Rule("crs", rule)
+			d, err := apptest.Module[*impl.WAFService](g.h).Rule(rules.RepoCRS, rule)
 			if err != nil || (d.DisabledBy != "") != want {
 				return false
 			}

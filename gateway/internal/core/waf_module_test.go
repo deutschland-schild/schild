@@ -37,7 +37,7 @@ func TestRulesNeedTheModule(t *testing.T) {
 // build without the module, even when its config leaves the module out on purpose.
 func TestStoredRulesNeedTheModule(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	if _, err := apptest.Module[*impl.WAFService](h).SetState(t.Context(), "crs", rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := apptest.Module[*impl.WAFService](h).SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {
@@ -103,7 +103,7 @@ func TestWAFReportsWhatRuns(t *testing.T) {
 	w := apptest.Module[*impl.WAFService](h)
 	h.WaitFor("the hit in the rule list", func() bool {
 		h.Flush()
-		d, err := w.Rule("crs", "941100")
+		d, err := w.Rule(rules.RepoCRS, "941100")
 		return err == nil && d.Hits24h > 0
 	})
 }
@@ -128,7 +128,7 @@ func TestReloadOfWAFSettings(t *testing.T) {
 	if err := change.Apply(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	crs, err := apptest.Module[*impl.WAFService](h).Repository("crs")
+	crs, err := apptest.Module[*impl.WAFService](h).Repository(rules.RepoCRS)
 	if err != nil || crs.State != rules.StateBlock || crs.StateSource != "config" {
 		t.Errorf("%+v %v, want the state of the new config", crs, err)
 	}
@@ -146,7 +146,7 @@ func TestInvalidStoredRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := apptest.New(t, apptest.Options{Dir: h.Dir})
-	if s := apptest.Module[*impl.WAFService](again).State("crs"); s != rules.StateBlock || !again.Gateway.SettingsDropped() {
+	if s := apptest.Module[*impl.WAFService](again).State(rules.RepoCRS); s != rules.StateBlock || !again.Gateway.SettingsDropped() {
 		t.Errorf("state %q, dropped %v", s, again.Gateway.SettingsDropped())
 	}
 	notes := func() []string {
@@ -155,7 +155,7 @@ func TestInvalidStoredRules(t *testing.T) {
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)
 	}
-	if _, err := apptest.Module[*impl.WAFService](again).SetState(t.Context(), "crs", rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := apptest.Module[*impl.WAFService](again).SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := notes(); again.Gateway.SettingsDropped() || len(n) != 0 {
@@ -179,7 +179,7 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		}
 		h = apptest.New(t, apptest.Options{Dir: h.Dir})
 		w := apptest.Module[*impl.WAFService](h)
-		if s := w.State("crs"); s != want || h.Gateway.SettingsDropped() || h.Gateway.Config().Retention.EventsDays != 9 {
+		if s := w.State(rules.RepoCRS); s != want || h.Gateway.SettingsDropped() || h.Gateway.Config().Retention.EventsDays != 9 {
 			t.Fatalf("state %q, want %q; dropped %v, retention %+v", s, want, h.Gateway.SettingsDropped(), h.Gateway.Config().Retention)
 		}
 		if old, err := h.Gateway.Store.Get(t.Context(), core.OverlayKey); err != nil || string(old) != overlay {
@@ -195,10 +195,10 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		t.Errorf("stored: %s %v", raw, err)
 	}
 	// Taken back, it does not come again from the overlay.
-	if _, err := w.SetState(t.Context(), "crs", rules.State{}, true, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := w.SetState(t.Context(), rules.RepoCRS, rules.State{}, true, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.SetCRSSettings(t.Context(), "crs", ruleset.CRSSettings{}); err != nil {
+	if _, err := w.SetCRSSettings(t.Context(), rules.RepoCRS, ruleset.CRSSettings{}); err != nil {
 		t.Fatal(err)
 	}
 	restart(rules.StateBlock)

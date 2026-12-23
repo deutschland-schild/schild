@@ -70,7 +70,7 @@ const (
 )
 
 // State returns the state of a repository, none when nobody set it.
-func (c *WAFConfig) State(repository string) rules.State {
+func (c *WAFConfig) State(repository rules.Repository) rules.State {
 	switch repository {
 	case rules.RepoCRS:
 		return c.CRS.State
@@ -83,7 +83,7 @@ func (c *WAFConfig) State(repository string) rules.State {
 }
 
 // Disabled returns the disabled_rules of a repository.
-func (c *WAFConfig) Disabled(repository string) []string {
+func (c *WAFConfig) Disabled(repository rules.Repository) []string {
 	switch repository {
 	case rules.RepoCRS:
 		return c.CRS.DisabledRules

@@ -18,6 +18,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
@@ -132,7 +133,7 @@ func TestReloadMovesWhatDependsOnTheSet(t *testing.T) {
 	if r.h.Gateway.ConfigHash() == before {
 		t.Fatal("the config version stayed")
 	}
-	if !apptest.Module[*impl.WAFService](r.h).HasRule("local", "1000001") {
+	if !apptest.Module[*impl.WAFService](r.h).HasRule(rules.RepoLocal, "1000001") {
 		t.Fatal("the rule list does not know the new rule")
 	}
 	// A start with these rules has the same version.

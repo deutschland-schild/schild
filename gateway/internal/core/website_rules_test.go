@@ -169,11 +169,11 @@ func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
 	if code, _ := getHost(t, "http://"+h.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "a.example:"+port); code != 200 {
 		t.Errorf("a.example: %d, want the request passed", code)
 	}
-	if s := h.Gateway.Config().RuleState("a.example", "crs", apptest.Module[*impl.WAFService](h).State("crs")); s != rules.StateOff {
+	if s := h.Gateway.Config().RuleState("a.example", rules.RepoCRS, apptest.Module[*impl.WAFService](h).State(rules.RepoCRS)); s != rules.StateOff {
 		t.Errorf("state of crs on a.example: %q, want off", s)
 	}
 	// The view says both: what the website set, and that it does nothing.
-	crs, err := apptest.Module[*impl.WAFService](h).Repository("crs")
+	crs, err := apptest.Module[*impl.WAFService](h).Repository(rules.RepoCRS)
 	if err != nil || len(crs.Websites) != 1 || crs.Websites[0].State != rules.StateBlock || crs.Websites[0].Effect != "off" {
 		t.Errorf("websites of crs: %+v %v, want a.example with state block and effect off", crs.Websites, err)
 	}

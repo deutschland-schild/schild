@@ -31,11 +31,18 @@ func (s *AgentAPIService) listRepositories(w http.ResponseWriter, _ *http.Reques
 	writeJSON(w, s.RuleRepositories.Repositories())
 }
 
+// repositoryOf is the repository in the path of a request. One that does not exist is none,
+// which no lookup finds: the answer is the 404 of ruleset.ErrNotFound.
+func repositoryOf(r *http.Request) rules.Repository {
+	repository, _ := rules.ParseRepository(r.PathValue("repository"))
+	return repository
+}
+
 func (s *AgentAPIService) getRepository(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWithoutRepositories(w) {
 		return
 	}
-	v, err := s.RuleRepositories.Repository(r.PathValue("repository"))
+	v, err := s.RuleRepositories.Repository(repositoryOf(r))
 	if err != nil {
 		writeRuleProblem(w, err)
 		return
@@ -57,7 +64,7 @@ func (s *AgentAPIService) updateRepository(w http.ResponseWriter, r *http.Reques
 		writeProblem(w, http.StatusBadRequest, "invalid", `The body must be {"state": "off|detect|block"} or {"reset_state": true}.`)
 		return
 	}
-	v, err := s.RuleRepositories.SetState(r.Context(), r.PathValue("repository"), state, reset, a)
+	v, err := s.RuleRepositories.SetState(r.Context(), repositoryOf(r), state, reset, a)
 	if err != nil {
 		writeRuleProblem(w, err)
 		return
@@ -69,7 +76,7 @@ func (s *AgentAPIService) syncRepository(w http.ResponseWriter, r *http.Request)
 	if _, ok := s.ruleWriter(w, r, contractapi.OpSyncRuleRepository); !ok {
 		return
 	}
-	s.changeRuleFiles(w, r, "rule_repository.sync", func(ctx context.Context, id string) (bool, error) {
+	s.changeRuleFiles(w, r, "rule_repository.sync", func(ctx context.Context, id rules.Repository) (bool, error) {
 		res, err := s.RuleRepositories.Sync(ctx, id)
 		// The source holds what runs: nothing changed, no entry.
 		return !res.Unchanged, err
@@ -80,7 +87,7 @@ func (s *AgentAPIService) resetRepository(w http.ResponseWriter, r *http.Request
 	if _, ok := s.ruleWriter(w, r, contractapi.OpResetRuleRepository); !ok {
 		return
 	}
-	s.changeRuleFiles(w, r, "rule_repository.reset", func(ctx context.Context, id string) (bool, error) {
+	s.changeRuleFiles(w, r, "rule_repository.reset", func(ctx context.Context, id rules.Repository) (bool, error) {
 		return true, s.RuleRepositories.Reset(ctx, id)
 	})
 }
@@ -88,8 +95,8 @@ func (s *AgentAPIService) resetRepository(w http.ResponseWriter, r *http.Request
 // changeRuleFiles runs a change of the rules a repository loads (sync, reset).
 // The rules are files, not rows of schild.db: the entry is written after
 // the change and before the answer.
-func (s *AgentAPIService) changeRuleFiles(w http.ResponseWriter, r *http.Request, action string, change func(ctx context.Context, id string) (changed bool, err error)) {
-	id := r.PathValue("repository")
+func (s *AgentAPIService) changeRuleFiles(w http.ResponseWriter, r *http.Request, action string, change func(ctx context.Context, id rules.Repository) (changed bool, err error)) {
+	id := repositoryOf(r)
 	before, _ := s.RuleRepositories.Repository(id)
 	changed, err := change(r.Context(), id)
 	if err != nil {
@@ -99,7 +106,7 @@ func (s *AgentAPIService) changeRuleFiles(w http.ResponseWriter, r *http.Request
 	if changed {
 		after, _ := s.RuleRepositories.Repository(id)
 		e := entryOf(r, action)
-		e.Subject, e.Before, e.After = id, ruleSetState(before), ruleSetState(after)
+		e.Subject, e.Before, e.After = id.String(), ruleSetState(before), ruleSetState(after)
 		if !s.auditWritten(w, s.auditLog.Write(r.Context(), e)) {
 			return
 		}
@@ -120,8 +127,9 @@ func (s *AgentAPIService) listRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	f := ruleset.Filter{Repository: q.Get("repository"), Status: q.Get("status")}
-	if f.Repository != "" && !rules.KnownRepository(f.Repository) || f.Status != "" && !validStatus(f.Status) {
+	repository, err := rules.ParseRepository(q.Get("repository"))
+	f := ruleset.Filter{Repository: repository, Status: q.Get("status")}
+	if err != nil && q.Get("repository") != "" || f.Status != "" && !validStatus(f.Status) {
 		writeProblem(w, http.StatusBadRequest, "invalid", "repository is crs, crowdsec or local; status is active, settling or disabled.")
 		return
 	}
@@ -160,7 +168,7 @@ func (s *AgentAPIService) getRule(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWithoutRepositories(w) {
 		return
 	}
-	d, err := s.RuleRepositories.Rule(r.PathValue("repository"), r.PathValue("rule"))
+	d, err := s.RuleRepositories.Rule(repositoryOf(r), r.PathValue("rule"))
 	if err != nil {
 		writeRuleProblem(w, err)
 		return
@@ -183,13 +191,13 @@ func (s *AgentAPIService) updateRule(w http.ResponseWriter, r *http.Request) {
 	}
 	// The registry stores the decision; its entry is written in the
 	// transaction of that write.
-	repo, rule, note := r.PathValue("repository"), r.PathValue("rule"), contractapi.Sanitize(p.Note, ruleset.MaxNote)
+	repo, rule, note := repositoryOf(r), r.PathValue("rule"), contractapi.Sanitize(p.Note, ruleset.MaxNote)
 	ctx := s.auditLog.OnChange(r.Context(), func(c store.Change, rec *auditlog.Rec) error {
-		if c.Key != store.RuleDecisionKey(repo, rule, store.DecisionDisabled) {
+		if c.Key != store.RuleDecisionKey(repo.String(), rule, store.DecisionDisabled) {
 			return nil
 		}
 		e := entryOf(r, "rule.set")
-		e.Subject, e.Reason, e.IfChanged = repo+"/"+rule, note, true
+		e.Subject, e.Reason, e.IfChanged = repo.String()+"/"+rule, note, true
 		e.Before, e.After = map[string]any{"disabled": c.Old != nil}, map[string]any{"disabled": c.New != nil}
 		rec.Add(e)
 		return nil
