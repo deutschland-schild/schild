@@ -89,6 +89,7 @@ var (
 		"internal/feature/geo",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
+		"internal/feature/integrationapi/portal_api_keys",
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
 		"internal/feature/servercheck",

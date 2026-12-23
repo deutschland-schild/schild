@@ -14,7 +14,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/for_agent_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
 )
@@ -28,7 +30,7 @@ const prefix = contract.Prefix
 //     or with the first Handler, because the other modules are there only now
 //   - EndCalls and Stop let calls on their way get their answer
 //
-// Its routes in the agent API (AgentEndpoints) are there with the listener closed too.
+// Its endpoints in the agent API are there with the listener closed too.
 type IntegrationAPIService struct {
 	// dependencies
 	settings config.IntegrationAPIConfig
@@ -169,6 +171,10 @@ func (s *IntegrationAPIService) prepareRoutes() {
 	})
 }
 
+func (s *IntegrationAPIService) AgentEndpoints() []agentapi.Endpoint {
+	return for_agent_api.Endpoints(s)
+}
+
 func (s *IntegrationAPIService) now() time.Time {
 	if s.Now != nil {
 		return s.Now().UTC()
@@ -179,5 +185,6 @@ func (s *IntegrationAPIService) now() time.Time {
 var (
 	_ modules.SchildService           = (*IntegrationAPIService)(nil)
 	_ modules.AnswersCalls            = (*IntegrationAPIService)(nil)
+	_ integrationapi.PortalKeys       = (*IntegrationAPIService)(nil)
 	_ agentapi.ProvidesAgentEndpoints = (*IntegrationAPIService)(nil)
 )
