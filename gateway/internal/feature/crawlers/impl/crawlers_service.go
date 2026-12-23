@@ -24,32 +24,35 @@ import (
 
 // CrawlersService is the crawler control of one config:
 //
-//   - Start takes the bot catalogue of the config
+//   - Start puts the bot catalogue of the config in force
 //   - SetPolicy changes the policy of a website, for the dashboard and the agent API
 //   - takeShared takes the policies of the group
 //
 // The gate asks the embedded CrawlersState, which outlives a reload.
 type CrawlersService struct {
 	*CrawlersState
+
+	// dependencies
 	core modules.SchildCore
+	bots bots.Bots // of Connect, nil without schild.bots
 }
 
 func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *CrawlersService {
 	return &CrawlersService{CrawlersState: state, core: core}
 }
 
-// Start takes the bot catalogue of this config. NewCrawlersService does not: the module
-// schild.bots may be made after this one. Until then CrawlersState has the catalogue of
-// the config before, which works the same.
+func (s *CrawlersService) Connect(others modules.Others) (err error) {
+	s.bots, _, err = modules.Find[bots.Bots](others)
+	return err
+}
+
+// Start puts the bot catalogue of this config in force. Until then CrawlersState has the
+// catalogue of the config before, which works the same.
 func (s *CrawlersService) Start() {
-	botCatalogue, found, err := modules.Find[bots.Bots](s.core.Services())
-	if err != nil { // the gateway refuses such a config before it starts it
-		s.core.Log.Error("crawler policy", "err", err)
-	}
-	if !found && len(s.CurrentPolicies().Entries) > 0 {
+	if s.bots == nil && len(s.CurrentPolicies().Entries) > 0 {
 		s.core.Log.Warn("crawler policy: this build has no bot catalogue (module schild.bots), so the crawler rules block nothing")
 	}
-	if unknown := s.useBotCatalogue(botCatalogue); len(unknown) > 0 {
+	if unknown := s.useBotCatalogue(s.bots); len(unknown) > 0 {
 		s.core.Log.Warn("crawler policy: rules for bots the catalogue no longer knows are dropped; the next change stores the policy without them", "bots", unknown)
 	}
 }
@@ -157,6 +160,7 @@ func (s *CrawlersService) takeShared(ctx context.Context, old, shared []byte) er
 
 var (
 	_ modules.SchildService                = (*CrawlersService)(nil)
+	_ modules.ConnectsToOthers             = (*CrawlersService)(nil)
 	_ modules.HasWebsiteSettings           = (*CrawlersService)(nil)
 	_ crawlers.CrawlerPolicies             = (*CrawlersService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*CrawlersService)(nil)
