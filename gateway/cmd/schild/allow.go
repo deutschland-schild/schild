@@ -58,38 +58,49 @@ func cmdAllow(args []string) error {
 	ctx := context.Background()
 	switch target {
 	case "list":
+		return listAllowlist(ctx, st)
+	case "rm":
+		return removeFromAllowlist(ctx, st, al, pos)
+	}
+	return addToAllowlist(ctx, st, al, target, allowlist.RequestedAllowlistEntry{Label: *label, Level: *level, TTL: *ttl})
+}
+
+func listAllowlist(ctx context.Context, st *store.Store) error {
+	es, err := st.ListAllow(ctx)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "ID\tADDRESS\tLEVEL\tEXPIRES\tSOURCE\tLABEL")
+	for _, e := range es {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", e.ID, e.IP+e.CIDR+e.Host, e.Level, e.Expires, e.Source, e.Label)
+	}
+	return tw.Flush()
+}
+
+func removeFromAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, pos []string) error {
+	if len(pos) < 1 {
+		return errors.New("allow rm ID")
+	}
+	// The entry that goes and its audit entry are one transaction.
+	return al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		es, err := st.ListAllow(ctx)
 		if err != nil {
 			return err
 		}
-		tw := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tADDRESS\tLEVEL\tEXPIRES\tSOURCE\tLABEL")
-		for _, e := range es {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", e.ID, e.IP+e.CIDR+e.Host, e.Level, e.Expires, e.Source, e.Label)
+		if err := st.DeleteAllow(ctx, pos[0]); err != nil {
+			return err
 		}
-		return tw.Flush()
-	case "rm":
-		if len(pos) < 1 {
-			return errors.New("allow rm ID")
+		for i := range es {
+			if es[i].ID == pos[0] {
+				rec.Add(auditlog.Entry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: command_line.Actor(), Subject: es[i].ID, Before: allowState(&es[i])})
+			}
 		}
-		// The entry that goes and its audit entry are one transaction.
-		return al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			es, err := st.ListAllow(ctx)
-			if err != nil {
-				return err
-			}
-			if err := st.DeleteAllow(ctx, pos[0]); err != nil {
-				return err
-			}
-			for i := range es {
-				if es[i].ID == pos[0] {
-					rec.Add(auditlog.Entry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: command_line.Actor(), Subject: es[i].ID, Before: allowState(&es[i])})
-				}
-			}
-			return nil
-		})
-	}
-	in := allowlist.RequestedAllowlistEntry{Label: *label, Level: *level, TTL: *ttl}
+		return nil
+	})
+}
+
+func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, target string, in allowlist.RequestedAllowlistEntry) error {
 	switch {
 	case strings.Contains(target, "/"):
 		in.CIDR = target

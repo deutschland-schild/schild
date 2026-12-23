@@ -69,103 +69,119 @@ func runToken(args []string, out io.Writer, now func() time.Time) error {
 	ctx := context.Background()
 	switch sub {
 	case "add":
-		if !contractapi.ValidScope(*scope) {
-			return fmt.Errorf("token add: scope %q: want one of %s", *scope, contractapi.ScopeList())
+		return addToken(ctx, st, al, *scope, *expires, *label, out, now)
+	case "list":
+		return listTokens(ctx, st, out, now)
+	case "revoke":
+		return revokeToken(ctx, st, al, pos, out, now)
+	case "log":
+		return listTokenCalls(ctx, st, pos, *n, out)
+	}
+	return errors.New("token: add, list, revoke or log\n" + tokenUsage)
+}
+
+func addToken(ctx context.Context, st *store.Store, al *auditlog.Log, scope, expires, label string, out io.Writer, now func() time.Time) error {
+	if !contractapi.ValidScope(scope) {
+		return fmt.Errorf("token add: scope %q: want one of %s", scope, contractapi.ScopeList())
+	}
+	ttl, err := contractapi.ParseTTL(expires)
+	if err != nil {
+		return fmt.Errorf("token add: %w", err)
+	}
+	lb := strings.TrimSpace(label)
+	if lb == "" && contractapi.NeedsLabel(scope) {
+		return errors.New("token add: --label is required for a write scope: it names the token in the change history")
+	}
+	if len(lb) > 64 {
+		return errors.New("token add: label at most 64 characters")
+	}
+	for _, r := range lb {
+		if r < 0x20 || r == 0x7f {
+			return errors.New("token add: label must not contain control characters")
 		}
-		ttl, err := contractapi.ParseTTL(*expires)
-		if err != nil {
-			return fmt.Errorf("token add: %w", err)
-		}
-		lb := strings.TrimSpace(*label)
-		if lb == "" && contractapi.NeedsLabel(*scope) {
-			return errors.New("token add: --label is required for a write scope: it names the token in the change history")
-		}
-		if len(lb) > 64 {
-			return errors.New("token add: label at most 64 characters")
-		}
-		for _, r := range lb {
-			if r < 0x20 || r == 0x7f {
-				return errors.New("token add: label must not contain control characters")
-			}
-		}
-		tok := contractapi.NewToken()
-		t := store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: *scope, Label: lb, Created: now().UTC(), Expires: now().UTC().Add(ttl)}
-		// The token and its audit entry are one transaction. The entry names
-		// the id, never the token or its hash.
-		if err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			if err := st.AddAgentToken(ctx, t); err != nil {
-				return err
-			}
-			rec.Add(auditlog.Entry{Action: "token.add", Operation: "cli:token add", Actor: command_line.Actor(), Subject: t.ID, After: tokenState(t)})
-			return nil
-		}); err != nil {
+	}
+	tok := contractapi.NewToken()
+	t := store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope, Label: lb, Created: now().UTC(), Expires: now().UTC().Add(ttl)}
+	// The token and its audit entry are one transaction. The entry names
+	// the id, never the token or its hash.
+	if err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		if err := st.AddAgentToken(ctx, t); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "%s\n\nid %s, scope %s, valid until %s.\nThe token is shown only now; schild stores its SHA-256 only. Revoke it with: schild token revoke %s\n",
-			tok, t.ID, t.Scope, t.Expires.Format(time.RFC3339), t.ID)
+		rec.Add(auditlog.Entry{Action: "token.add", Operation: "cli:token add", Actor: command_line.Actor(), Subject: t.ID, After: tokenState(t)})
 		return nil
-	case "list":
+	}); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s\n\nid %s, scope %s, valid until %s.\nThe token is shown only now; schild stores its SHA-256 only. Revoke it with: schild token revoke %s\n",
+		tok, t.ID, t.Scope, t.Expires.Format(time.RFC3339), t.ID)
+	return nil
+}
+
+func listTokens(ctx context.Context, st *store.Store, out io.Writer, now func() time.Time) error {
+	ts, err := st.ListAgentTokens(ctx)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "ID\tSCOPE\tSTATE\tCREATED\tEXPIRES\tLABEL")
+	for _, t := range ts {
+		state := "active"
+		switch {
+		case !t.RevokedAt.IsZero():
+			state = "revoked"
+		case !now().Before(t.Expires):
+			state = "expired"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Scope, state, t.Created.Format("2006-01-02"), t.Expires.Format("2006-01-02"), t.Label)
+	}
+	return tw.Flush()
+}
+
+func revokeToken(ctx context.Context, st *store.Store, al *auditlog.Log, pos []string, out io.Writer, now func() time.Time) error {
+	if len(pos) != 1 {
+		return errors.New("token revoke tok_<12 hex>")
+	}
+	err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		ts, err := st.ListAgentTokens(ctx)
 		if err != nil {
 			return err
 		}
-		tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tSCOPE\tSTATE\tCREATED\tEXPIRES\tLABEL")
+		if err := st.RevokeAgentToken(ctx, pos[0], now().UTC()); err != nil {
+			return err
+		}
 		for _, t := range ts {
-			state := "active"
-			switch {
-			case !t.RevokedAt.IsZero():
-				state = "revoked"
-			case !now().Before(t.Expires):
-				state = "expired"
+			if t.ID == pos[0] {
+				rec.Add(auditlog.Entry{Action: "token.revoke", Operation: "cli:token revoke", Actor: command_line.Actor(), Subject: t.ID, Before: tokenState(t)})
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Scope, state, t.Created.Format("2006-01-02"), t.Expires.Format("2006-01-02"), t.Label)
 		}
-		return tw.Flush()
-	case "revoke":
-		if len(pos) != 1 {
-			return errors.New("token revoke tok_<12 hex>")
-		}
-		err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			ts, err := st.ListAgentTokens(ctx)
-			if err != nil {
-				return err
-			}
-			if err := st.RevokeAgentToken(ctx, pos[0], now().UTC()); err != nil {
-				return err
-			}
-			for _, t := range ts {
-				if t.ID == pos[0] {
-					rec.Add(auditlog.Entry{Action: "token.revoke", Operation: "cli:token revoke", Actor: command_line.Actor(), Subject: t.ID, Before: tokenState(t)})
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				return fmt.Errorf("token revoke: no active token %s", pos[0])
-			}
-			return err
-		}
-		fmt.Fprintf(out, "revoked %s; it is refused from the next request on\n", pos[0])
 		return nil
-	case "log":
-		id := ""
-		if len(pos) > 0 {
-			id = pos[0]
+	})
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return fmt.Errorf("token revoke: no active token %s", pos[0])
 		}
-		calls, err := st.ListAgentCalls(ctx, id, max(1, min(*n, 1000)))
-		if err != nil {
-			return err
-		}
-		tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(tw, "TIME\tTOKEN\tOPERATION\tSTATUS\tCALLS\tROWS\tBYTES")
-		for _, c := range calls {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\t%d\t%d\n", c.Time.UTC().Format(time.RFC3339), c.TokenID, c.Op, c.Status, max(1, c.Count), c.Rows, c.Bytes)
-		}
-		return tw.Flush()
+		return err
 	}
-	return errors.New("token: add, list, revoke or log\n" + tokenUsage)
+	fmt.Fprintf(out, "revoked %s; it is refused from the next request on\n", pos[0])
+	return nil
+}
+
+func listTokenCalls(ctx context.Context, st *store.Store, pos []string, limit int, out io.Writer) error {
+	id := ""
+	if len(pos) > 0 {
+		id = pos[0]
+	}
+	calls, err := st.ListAgentCalls(ctx, id, max(1, min(limit, 1000)))
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "TIME\tTOKEN\tOPERATION\tSTATUS\tCALLS\tROWS\tBYTES")
+	for _, c := range calls {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\t%d\t%d\n", c.Time.UTC().Format(time.RFC3339), c.TokenID, c.Op, c.Status, max(1, c.Count), c.Rows, c.Bytes)
+	}
+	return tw.Flush()
 }
 
 // tokenState is what an audit entry records of a token: never its hash.

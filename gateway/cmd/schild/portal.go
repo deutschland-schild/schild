@@ -103,260 +103,299 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 		return err
 	}
 	defer st.Close()
-	keys := portal_api_keys.NewStore(st)
+	c := portalCommand{store: st, audit: al, keys: portal_api_keys.NewStore(st), out: out, now: now, arguments: pos,
+		websites: sites, allow: allow, allWebsites: *all, toDefault: *def, expires: *expires, label: *label}
 	ctx := context.Background()
-	checkSites := func() ([]string, error) {
-		ws := slices.Clone([]string(sites))
-		sort.Strings(ws)
-		ws = slices.Compact(ws)
-		for _, w := range ws {
-			if len(w) > 253 || !portalWebsiteRe.MatchString(w) {
-				return nil, fmt.Errorf("website %q is no website id (see the dashboard or `schild status`)", w)
-			}
-		}
-		return ws, nil
-	}
 	switch sub {
 	case "add":
-		ws, err := checkSites()
-		if err != nil {
-			return fmt.Errorf("portal add: %w", err)
-		}
-		if *all == (len(ws) > 0) {
-			return errors.New("portal add: name the websites with --website ID, or every website with --all-websites")
-		}
-		if len(ws) > contract.MaxKeyWebsites {
-			return fmt.Errorf("portal add: at most %d websites per key; use --all-websites", contract.MaxKeyWebsites)
-		}
-		caps, err := contract.CheckCapabilities(allow)
-		if err != nil {
-			return fmt.Errorf("portal add: --allow: %w", err)
-		}
-		ttl, err := contract.ParseKeyTTL(*expires)
-		if err != nil {
-			return fmt.Errorf("portal add: %w", err)
-		}
-		lb := strings.TrimSpace(*label)
-		if lb == "" {
-			return errors.New("portal add: --label is required: it names the portal in the audit log")
-		}
-		if len(lb) > 64 {
-			return errors.New("portal add: label at most 64 characters")
-		}
-		for _, r := range lb {
-			if r < 0x20 || r == 0x7f {
-				return errors.New("portal add: label must not contain control characters")
-			}
-		}
-		secret := contract.NewKey()
-		k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-			Label: lb, AllWebsites: *all, Websites: ws, Allow: caps, Created: portal_api_keys.FormatTime(now()), Expires: portal_api_keys.FormatTime(now().Add(ttl))}
-		// The key and its audit entry are one transaction. The entry names
-		// the id, never the key, its hash or its signing key.
-		if err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			if err := keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil }); err != nil {
-				return err
-			}
-			rec.Add(auditlog.Entry{Action: "portal_key.add", Operation: "cli:portal add", Actor: command_line.Actor(), Subject: k.ID, After: k.Public()})
-			return nil
-		}); err != nil {
-			return err
-		}
-		scope := "every website"
-		if !k.AllWebsites {
-			scope = strings.Join(k.Websites, ", ")
-		}
-		fmt.Fprintf(out, "%s\n\nid %s, websites: %s, allows: %s, valid until %s.\nThe key is shown only now; schild stores its SHA-256 only. Keep it in the secret store of the portal backend, never in a browser.\nRevoke it with: schild portal revoke %s\n",
-			secret, k.ID, scope, strings.Join(k.Allow, ", "), k.Expires, k.ID)
-		return nil
+		return c.add(ctx)
 	case "list":
-		list, err := keys.List(ctx)
-		if err != nil {
-			return err
-		}
-		tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tSTATE\tWEBSITES\tALLOWS\tOWN RIGHTS\tEXPIRES\tLABEL")
-		for _, k := range list {
-			ws := "all"
-			if !k.AllWebsites {
-				ws = strings.Join(k.Websites, ",")
-			}
-			var own []string
-			for w, caps := range k.PerWebsite {
-				own = append(own, w+"="+strings.Join(caps, "+"))
-			}
-			sort.Strings(own)
-			o := "-"
-			if len(own) > 0 {
-				o = strings.Join(own, " ")
-			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", k.ID, k.State(now()), ws, strings.Join(k.Allow, ","), o, k.Expires[:10], k.Label)
-		}
-		return tw.Flush()
+		return c.list(ctx)
 	case "revoke":
-		if len(pos) != 1 || !contract.ValidKeyID(pos[0]) {
-			return errors.New("portal revoke pk_<12 hex>")
+		return c.revoke(ctx)
+	case "website":
+		return c.setRightsOfWebsite(ctx)
+	case "data-from":
+		return c.setDataFrom(ctx)
+	}
+	return c.prune(ctx)
+}
+
+// portalCommand is one call of `schild portal`, with its flags.
+type portalCommand struct {
+	store *store.Store
+	audit *auditlog.Log
+	keys  *portal_api_keys.Store
+	out   io.Writer
+	now   func() time.Time
+
+	// arguments are what stands next to the flags.
+	arguments              []string
+	websites, allow        multiFlag
+	allWebsites, toDefault bool
+	expires, label         string
+}
+
+func (c *portalCommand) checkWebsites() ([]string, error) {
+	ws := slices.Clone([]string(c.websites))
+	sort.Strings(ws)
+	ws = slices.Compact(ws)
+	for _, w := range ws {
+		if len(w) > 253 || !portalWebsiteRe.MatchString(w) {
+			return nil, fmt.Errorf("website %q is no website id (see the dashboard or `schild status`)", w)
 		}
-		var missing bool
-		err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			return keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
-				for i := range list {
-					if list[i].ID == pos[0] && list[i].Revoked == "" {
-						rec.Add(auditlog.Entry{Action: "portal_key.revoke", Operation: "cli:portal revoke", Actor: command_line.Actor(), Subject: list[i].ID, Before: list[i].Public()})
-						list[i].Revoked = portal_api_keys.FormatTime(now())
-						return list, nil
-					}
-				}
-				missing = true
-				return list, nil
-			})
-		})
-		if err != nil {
+	}
+	return ws, nil
+}
+
+func (c *portalCommand) add(ctx context.Context) error {
+	ws, err := c.checkWebsites()
+	if err != nil {
+		return fmt.Errorf("portal add: %w", err)
+	}
+	if c.allWebsites == (len(ws) > 0) {
+		return errors.New("portal add: name the websites with --website ID, or every website with --all-websites")
+	}
+	if len(ws) > contract.MaxKeyWebsites {
+		return fmt.Errorf("portal add: at most %d websites per key; use --all-websites", contract.MaxKeyWebsites)
+	}
+	caps, err := contract.CheckCapabilities(c.allow)
+	if err != nil {
+		return fmt.Errorf("portal add: --allow: %w", err)
+	}
+	ttl, err := contract.ParseKeyTTL(c.expires)
+	if err != nil {
+		return fmt.Errorf("portal add: %w", err)
+	}
+	lb := strings.TrimSpace(c.label)
+	if lb == "" {
+		return errors.New("portal add: --label is required: it names the portal in the audit log")
+	}
+	if len(lb) > 64 {
+		return errors.New("portal add: label at most 64 characters")
+	}
+	for _, r := range lb {
+		if r < 0x20 || r == 0x7f {
+			return errors.New("portal add: label must not contain control characters")
+		}
+	}
+	secret := contract.NewKey()
+	k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
+		Label: lb, AllWebsites: c.allWebsites, Websites: ws, Allow: caps, Created: portal_api_keys.FormatTime(c.now()), Expires: portal_api_keys.FormatTime(c.now().Add(ttl))}
+	// The key and its audit entry are one transaction. The entry names
+	// the id, never the key, its hash or its signing key.
+	if err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		if err := c.keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil }); err != nil {
 			return err
 		}
-		if missing {
-			return fmt.Errorf("portal revoke: no key %s that is not revoked", pos[0])
-		}
-		fmt.Fprintf(out, "revoked %s; the key and every session of it are refused from the next call on\n", pos[0])
+		rec.Add(auditlog.Entry{Action: "portal_key.add", Operation: "cli:portal add", Actor: command_line.Actor(), Subject: k.ID, After: k.Public()})
 		return nil
-	case "website":
-		ws, err := checkSites()
-		if err != nil {
-			return fmt.Errorf("portal website: %w", err)
+	}); err != nil {
+		return err
+	}
+	scope := "every website"
+	if !k.AllWebsites {
+		scope = strings.Join(k.Websites, ", ")
+	}
+	fmt.Fprintf(c.out, "%s\n\nid %s, websites: %s, allows: %s, valid until %s.\nThe key is shown only now; schild stores its SHA-256 only. Keep it in the secret store of the portal backend, never in a browser.\nRevoke it with: schild portal revoke %s\n",
+		secret, k.ID, scope, strings.Join(k.Allow, ", "), k.Expires, k.ID)
+	return nil
+}
+
+func (c *portalCommand) list(ctx context.Context) error {
+	list, err := c.keys.List(ctx)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(c.out, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "ID\tSTATE\tWEBSITES\tALLOWS\tOWN RIGHTS\tEXPIRES\tLABEL")
+	for _, k := range list {
+		ws := "all"
+		if !k.AllWebsites {
+			ws = strings.Join(k.Websites, ",")
 		}
-		if len(pos) != 1 || !contract.ValidKeyID(pos[0]) || len(ws) != 1 {
-			return errors.New("portal website pk_<12 hex> --website ID (--allow CAPABILITY ... | --default)")
+		var own []string
+		for w, caps := range k.PerWebsite {
+			own = append(own, w+"="+strings.Join(caps, "+"))
 		}
-		if *def == (len(allow) > 0) {
-			return errors.New("portal website: name the rights of the website with --allow, or --default to give it the default of the key again")
+		sort.Strings(own)
+		o := "-"
+		if len(own) > 0 {
+			o = strings.Join(own, " ")
 		}
-		var caps []string
-		if !*def {
-			if caps, err = contract.CheckCapabilities(allow); err != nil {
-				return fmt.Errorf("portal website: --allow: %w", err)
-			}
-		}
-		site := ws[0]
-		var problem error
-		err = al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			return keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
-				for i := range list {
-					k := &list[i]
-					if k.ID != pos[0] {
-						continue
-					}
-					if !k.Active(now()) {
-						problem = fmt.Errorf("portal website: key %s is %s", k.ID, k.State(now()))
-						return list, nil
-					}
-					if !k.Covers(site) {
-						problem = fmt.Errorf("portal website: %s is no website of key %s", site, k.ID)
-						return list, nil
-					}
-					before := map[string]any{"allow": k.Rights(site), "own": k.PerWebsite[site] != nil}
-					if *def {
-						delete(k.PerWebsite, site)
-					} else {
-						if k.PerWebsite == nil {
-							k.PerWebsite = map[string][]string{}
-						}
-						k.PerWebsite[site] = caps
-					}
-					after := map[string]any{"allow": k.Rights(site), "own": k.PerWebsite[site] != nil}
-					rec.Add(auditlog.Entry{Action: "portal_key.rights", Operation: "cli:portal website", Actor: command_line.Actor(), Subject: k.ID, Website: site, Before: before, After: after, IfChanged: true})
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", k.ID, k.State(c.now()), ws, strings.Join(k.Allow, ","), o, k.Expires[:10], k.Label)
+	}
+	return tw.Flush()
+}
+
+func (c *portalCommand) revoke(ctx context.Context) error {
+	if len(c.arguments) != 1 || !contract.ValidKeyID(c.arguments[0]) {
+		return errors.New("portal revoke pk_<12 hex>")
+	}
+	var missing bool
+	err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		return c.keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
+			for i := range list {
+				if list[i].ID == c.arguments[0] && list[i].Revoked == "" {
+					rec.Add(auditlog.Entry{Action: "portal_key.revoke", Operation: "cli:portal revoke", Actor: command_line.Actor(), Subject: list[i].ID, Before: list[i].Public()})
+					list[i].Revoked = portal_api_keys.FormatTime(c.now())
 					return list, nil
 				}
-				problem = fmt.Errorf("portal website: no key %s", pos[0])
-				return list, nil
-			})
+			}
+			missing = true
+			return list, nil
 		})
-		if err != nil {
-			return err
-		}
-		if problem != nil {
-			return problem
-		}
-		if *def {
-			fmt.Fprintf(out, "%s has the default rights of %s again\n", site, pos[0])
-		} else {
-			fmt.Fprintf(out, "%s: sessions of %s may ask for %s; a session that holds more is refused from the next call on\n", site, pos[0], strings.Join(caps, ", "))
-		}
-		return nil
-	case "data-from":
-		if len(pos) != 2 || len(pos[0]) > 253 || !portalWebsiteRe.MatchString(pos[0]) {
-			return errors.New("portal data-from WEBSITE (TIME | now | none)")
-		}
-		site, val := pos[0], ""
-		switch pos[1] {
-		case "none":
-		case "now":
-			val = portal_api_keys.FormatTime(now())
-		default:
-			t, err := time.Parse(time.RFC3339, pos[1])
-			if err != nil || t.After(now()) {
-				return errors.New("portal data-from: TIME is an RFC 3339 time that is not in the future, e.g. 2026-11-30T12:00:00Z, or now, or none")
-			}
-			val = portal_api_keys.FormatTime(t)
-		}
-		err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			raw, err := st.Get(ctx, integrationapi.DataFromKey)
-			if err != nil && !errors.Is(err, store.ErrNotFound) {
-				return err
-			}
-			m := map[string]string{}
-			if len(raw) > 0 {
-				if err := json.Unmarshal(raw, &m); err != nil {
-					return fmt.Errorf("data_from: %w", err)
-				}
-			}
-			before := m[site]
-			if val == "" {
-				delete(m, site)
-			} else {
-				m[site] = val
-			}
-			out, err := json.Marshal(m)
-			if err != nil {
-				return err
-			}
-			rec.Add(auditlog.Entry{Action: "website.data_from", Operation: "cli:portal data-from", Actor: command_line.Actor(), Subject: site, Website: site,
-				Before: map[string]any{"data_from": before}, After: map[string]any{"data_from": val}, IfChanged: true})
-			return st.Put(ctx, integrationapi.DataFromKey, out)
-		})
-		if err != nil {
-			return err
-		}
-		if val == "" {
-			fmt.Fprintf(out, "%s: no bound; the integration API answers everything the gateway keeps of it\n", site)
-		} else {
-			fmt.Fprintf(out, "%s: the integration API answers nothing before %s\n", site, val)
-		}
-		return nil
-	case "prune":
-		n := 0
-		err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-			return keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
-				// A key stays an hour after its end, so every session it
-				// signed is over before its signing key is gone.
-				return slices.DeleteFunc(list, func(k portal_api_keys.Key) bool {
-					end := portal_api_keys.ParseTime(k.Expires)
-					if k.Revoked != "" {
-						end = portal_api_keys.ParseTime(k.Revoked)
-					}
-					if k.Active(now()) || now().Sub(end) < time.Hour {
-						return false
-					}
-					n++
-					rec.Add(auditlog.Entry{Action: "portal_key.remove", Operation: "cli:portal prune", Actor: command_line.Actor(), Subject: k.ID, Before: k.Public()})
-					return true
-				}), nil
-			})
-		})
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "removed %d keys that were revoked or expired for more than an hour\n", n)
-		return nil
+	})
+	if err != nil {
+		return err
 	}
-	return bad
+	if missing {
+		return fmt.Errorf("portal revoke: no key %s that is not revoked", c.arguments[0])
+	}
+	fmt.Fprintf(c.out, "revoked %s; the key and every session of it are refused from the next call on\n", c.arguments[0])
+	return nil
+}
+
+func (c *portalCommand) setRightsOfWebsite(ctx context.Context) error {
+	ws, err := c.checkWebsites()
+	if err != nil {
+		return fmt.Errorf("portal website: %w", err)
+	}
+	if len(c.arguments) != 1 || !contract.ValidKeyID(c.arguments[0]) || len(ws) != 1 {
+		return errors.New("portal website pk_<12 hex> --website ID (--allow CAPABILITY ... | --default)")
+	}
+	if c.toDefault == (len(c.allow) > 0) {
+		return errors.New("portal website: name the rights of the website with --allow, or --default to give it the default of the key again")
+	}
+	var caps []string
+	if !c.toDefault {
+		if caps, err = contract.CheckCapabilities(c.allow); err != nil {
+			return fmt.Errorf("portal website: --allow: %w", err)
+		}
+	}
+	site := ws[0]
+	var problem error
+	err = c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		return c.keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
+			for i := range list {
+				k := &list[i]
+				if k.ID != c.arguments[0] {
+					continue
+				}
+				if !k.Active(c.now()) {
+					problem = fmt.Errorf("portal website: key %s is %s", k.ID, k.State(c.now()))
+					return list, nil
+				}
+				if !k.Covers(site) {
+					problem = fmt.Errorf("portal website: %s is no website of key %s", site, k.ID)
+					return list, nil
+				}
+				before := map[string]any{"allow": k.Rights(site), "own": k.PerWebsite[site] != nil}
+				if c.toDefault {
+					delete(k.PerWebsite, site)
+				} else {
+					if k.PerWebsite == nil {
+						k.PerWebsite = map[string][]string{}
+					}
+					k.PerWebsite[site] = caps
+				}
+				after := map[string]any{"allow": k.Rights(site), "own": k.PerWebsite[site] != nil}
+				rec.Add(auditlog.Entry{Action: "portal_key.rights", Operation: "cli:portal website", Actor: command_line.Actor(), Subject: k.ID, Website: site, Before: before, After: after, IfChanged: true})
+				return list, nil
+			}
+			problem = fmt.Errorf("portal website: no key %s", c.arguments[0])
+			return list, nil
+		})
+	})
+	if err != nil {
+		return err
+	}
+	if problem != nil {
+		return problem
+	}
+	if c.toDefault {
+		fmt.Fprintf(c.out, "%s has the default rights of %s again\n", site, c.arguments[0])
+	} else {
+		fmt.Fprintf(c.out, "%s: sessions of %s may ask for %s; a session that holds more is refused from the next call on\n", site, c.arguments[0], strings.Join(caps, ", "))
+	}
+	return nil
+}
+
+func (c *portalCommand) setDataFrom(ctx context.Context) error {
+	if len(c.arguments) != 2 || len(c.arguments[0]) > 253 || !portalWebsiteRe.MatchString(c.arguments[0]) {
+		return errors.New("portal data-from WEBSITE (TIME | now | none)")
+	}
+	site, val := c.arguments[0], ""
+	switch c.arguments[1] {
+	case "none":
+	case "now":
+		val = portal_api_keys.FormatTime(c.now())
+	default:
+		t, err := time.Parse(time.RFC3339, c.arguments[1])
+		if err != nil || t.After(c.now()) {
+			return errors.New("portal data-from: TIME is an RFC 3339 time that is not in the future, e.g. 2026-11-30T12:00:00Z, or now, or none")
+		}
+		val = portal_api_keys.FormatTime(t)
+	}
+	err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		raw, err := c.store.Get(ctx, integrationapi.DataFromKey)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		m := map[string]string{}
+		if len(raw) > 0 {
+			if err := json.Unmarshal(raw, &m); err != nil {
+				return fmt.Errorf("data_from: %w", err)
+			}
+		}
+		before := m[site]
+		if val == "" {
+			delete(m, site)
+		} else {
+			m[site] = val
+		}
+		out, err := json.Marshal(m)
+		if err != nil {
+			return err
+		}
+		rec.Add(auditlog.Entry{Action: "website.data_from", Operation: "cli:portal data-from", Actor: command_line.Actor(), Subject: site, Website: site,
+			Before: map[string]any{"data_from": before}, After: map[string]any{"data_from": val}, IfChanged: true})
+		return c.store.Put(ctx, integrationapi.DataFromKey, out)
+	})
+	if err != nil {
+		return err
+	}
+	if val == "" {
+		fmt.Fprintf(c.out, "%s: no bound; the integration API answers everything the gateway keeps of it\n", site)
+	} else {
+		fmt.Fprintf(c.out, "%s: the integration API answers nothing before %s\n", site, val)
+	}
+	return nil
+}
+
+func (c *portalCommand) prune(ctx context.Context) error {
+	n := 0
+	err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		return c.keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
+			// A key stays an hour after its end, so every session it
+			// signed is over before its signing key is gone.
+			return slices.DeleteFunc(list, func(k portal_api_keys.Key) bool {
+				end := portal_api_keys.ParseTime(k.Expires)
+				if k.Revoked != "" {
+					end = portal_api_keys.ParseTime(k.Revoked)
+				}
+				if k.Active(c.now()) || c.now().Sub(end) < time.Hour {
+					return false
+				}
+				n++
+				rec.Add(auditlog.Entry{Action: "portal_key.remove", Operation: "cli:portal prune", Actor: command_line.Actor(), Subject: k.ID, Before: k.Public()})
+				return true
+			}), nil
+		})
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(c.out, "removed %d keys that were revoked or expired for more than an hour\n", n)
+	return nil
 }
