@@ -121,6 +121,8 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Caddy's own mechanism first:** Before you write your own registry, list of instances, flag parsing or lifecycle, look at how Caddy and its modules do it.
 - **State lives as long as one config.** What has to survive a reload is small, lies in a `StatePool` and is called `...State` (section 9).
 - **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
+- **Look up other modules once:** `modules.Find` and `modules.All` are for the time a config is built, never for a request, a call or a loop. The result lies in a field, and an error refuses the config. Existing calls elsewhere go step by step.
+- **Call another module directly:** `m.allowlist.Allowed(ip, "", now)`. No method of your own that only looks up another module, or passes the call on.
 - **Delete unused code.**
 
 ## 8. A feature from top to bottom
@@ -178,7 +180,8 @@ What to check, in this order:
 
 1. The folders, `for_<name>` included, as a move of its own that changes nothing else.
 2. `<Name>ServiceFactory` builds a `<Name>Service` through `impl.New<Name>Service`. The factory passes single dependencies on, not the whole `SchildCore`, as long as they are few.
-3. What only one feature can fulfil lies in `feature/<name>` of that feature, also when the core or the gate asks it: `waf.WAF`, `bots.Bots`, `geo.DatabaseSource`. The others import that package, never its `impl`. `internal/core/modules` keeps what the core asks any module, such as `HasCaddyfile`, and `TestCoreHoldsOnlyItsOwnContracts` refuses the rest.
+3. **The core imports no feature.** It asks only what any module could answer, through an interface of `internal/core/modules` such as `HasCaddyfile` or `HasOwnListener`, and it does not know who answers. What only one feature can do lies in that feature, with everything it needs: the core does not call it by name. `TestCoreImportsNoFeature` has the list of what still breaks this rule, and the list only shrinks.
+   Features may ask each other. The interface lies at the top level of the one that offers it, such as `bots.Bots` or `geo.DatabaseSource`, never in `internal/core/modules` (`TestCoreHoldsOnlyItsOwnContracts`), and the others never import its `impl`.
 4. Explicit names for types, fields, helpers and locals (section 6). `ctx`, `err`, `cfg`, `log` and one-letter receivers stay.
 5. Order in the files, groups of fields, guards last, nothing exported without need (section 7).
 6. Comments (section 5): the package comment of the feature first.
