@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -85,7 +86,11 @@ func RunVector(raw []byte) (any, error) {
 		if err != nil {
 			return nil, contract.Errf(contract.CodeSchema, "now: %v", err)
 		}
-		return SelectSet(str(v, "state"), str(v, "pin"), cand("stored"), cand("image"), now), nil
+		state, err := rules.ParseState(str(v, "state"))
+		if err != nil {
+			return nil, contract.Errf(contract.CodeSchema, "state: %v", err)
+		}
+		return SelectSet(state, str(v, "pin"), cand("stored"), cand("image"), now), nil
 	}
 	return nil, contract.Errf(contract.CodeSchema, "unknown op %v", v["op"])
 }

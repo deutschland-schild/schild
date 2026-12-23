@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/rules"
 )
 
 // Known is what the running set remembers about a rule.
@@ -282,8 +283,8 @@ func newer(stored, image Candidate, now time.Time) string {
 // Otherwise the newer of the valid sets runs, whatever auto_update says, and
 // a pin stays pending. A set that fails to load is out, so the other one
 // runs; with none no rules run. A start never fails because of this source.
-func SelectSet(state, pin string, stored, image Candidate, now time.Time) Selection {
-	if state == StateOff {
+func SelectSet(state rules.State, pin string, stored, image Candidate, now time.Time) Selection {
+	if state == rules.StateOff {
 		return Selection{Set: SetNone}
 	}
 	storedOK, imageOK := stored.Present && stored.Valid, image.Present && image.Valid

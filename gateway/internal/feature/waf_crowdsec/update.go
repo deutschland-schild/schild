@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -157,7 +158,7 @@ func (s *Source) Check(ctx context.Context) {
 		}
 	}()
 	cfg := s.cfg()
-	if cfg.State == crowdsec.StateOff {
+	if cfg.State == rules.StateOff {
 		return
 	}
 	cur := s.running()
@@ -187,7 +188,7 @@ func (s *Source) Check(ctx context.Context) {
 		s.checked(ctx, now)
 		return
 	}
-	if s.cfg().State == crowdsec.StateOff {
+	if s.cfg().State == rules.StateOff {
 		return
 	}
 	s.apply(ctx, raw, newTag, cfg.Pin, now)

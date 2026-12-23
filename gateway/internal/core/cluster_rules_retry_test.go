@@ -7,6 +7,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -23,10 +24,10 @@ func TestGroupRetriesRuleActivation(t *testing.T) {
 	if _, err := db.Exec("ALTER TABLE rule_decisions RENAME TO unavailable_decisions"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := apptest.Module[*impl.WAFService](a.h).SetState(t.Context(), "crs", "off", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := apptest.Module[*impl.WAFService](a.h).SetState(t.Context(), "crs", rules.StateOff, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	b.h.WaitFor("settings arrived", func() bool { return apptest.Module[*impl.WAFService](b.h).State("crs") == "off" })
+	b.h.WaitFor("settings arrived", func() bool { return apptest.Module[*impl.WAFService](b.h).State("crs") == rules.StateOff })
 	if !target.SharedRuleRetry(false) || !apptest.Module[*impl.WAFService](b.h).Composer.Config().CRS || testutil.ToFloat64(target.Metrics.BaselineProtection) != 1 {
 		t.Fatal("expected a pending retry with the previous rules still active")
 	}

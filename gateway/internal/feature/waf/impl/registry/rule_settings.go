@@ -102,13 +102,10 @@ func (s *ruleSettings) inForce() *settingsInForce {
 	return now
 }
 
-// states returns the state of a repository in the config and the one people chose, each ""
-// without one.
-func (s *settingsInForce) states(repository string) (base, changed string) {
-	if state := s.changes.State(repository); state != nil {
-		changed = *state
-	}
-	return s.base.State(repository), changed
+// states returns the state of a repository in the config and the one people chose, each
+// none without one.
+func (s *settingsInForce) states(repository string) (base, changed rules.State) {
+	return s.base.State(repository), s.changes.State(repository)
 }
 
 // owners are who set the state of each repository.
@@ -121,12 +118,11 @@ func (s *ruleSettings) owners(ctx context.Context) map[string]ruleset.Owner {
 }
 
 // setState stores the state owner chose, or takes the one people chose back with reset.
-func (s *ruleSettings) setState(ctx context.Context, repository, state string, reset bool, owner ruleset.Owner) error {
-	edit := func(c *config.WAFRuntimeConfig) { c.SetState(repository, &state) }
+func (s *ruleSettings) setState(ctx context.Context, repository string, state rules.State, reset bool, owner ruleset.Owner) error {
 	if reset {
-		edit = func(c *config.WAFRuntimeConfig) { c.SetState(repository, nil) }
+		state = rules.State{}
 	}
-	return s.change(ctx, repository, edit, func(ctx context.Context) error {
+	return s.change(ctx, repository, func(c *config.WAFRuntimeConfig) { c.SetState(repository, state) }, func(ctx context.Context) error {
 		owners := s.owners(ctx)
 		if delete(owners, repository); !reset {
 			owners[repository] = owner
@@ -207,7 +203,7 @@ func (r *RuleRegistry) TakeShared(ctx context.Context, old, shared []byte) (diff
 // auditState is what rule_repository.set records of a repository: its state and, for the
 // CRS, paranoia level and threshold, as they are in force.
 func auditState(c config.WAFConfig, repository string) map[string]any {
-	m := map[string]any{"state": c.State(repository)}
+	m := map[string]any{"state": c.State(repository).String()}
 	if repository == rules.RepoCRS {
 		m["paranoia_level"], m["inbound_anomaly_threshold"] = c.CRS.ParanoiaLevel, c.CRS.InboundAnomalyThreshold
 	}
@@ -250,7 +246,7 @@ func flatSettings(c config.WAFConfig) map[string]string {
 }
 
 // State is the state in force of a repository: what people chose counts before the config.
-func (r *RuleRegistry) State(repository string) string {
+func (r *RuleRegistry) State(repository string) rules.State {
 	return r.settings.inForce().State(repository)
 }
 

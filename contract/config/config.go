@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/verify"
 )
 
@@ -109,11 +110,11 @@ type WebsiteRules struct {
 
 // WebsiteRuleRepository is one rule repository on one website.
 type WebsiteRuleRepository struct {
-	State string `json:"state,omitempty"`
+	State rules.State `json:"state,omitzero"`
 }
 
-// State returns the state the website sets for a repository, "" for none.
-func (r *WebsiteRules) State(repository string) string {
+// State returns the state the website sets for a repository, none without one.
+func (r *WebsiteRules) State(repository string) rules.State {
 	switch repository {
 	case "crs":
 		return r.CRS.State
@@ -122,19 +123,19 @@ func (r *WebsiteRules) State(repository string) string {
 	case "local":
 		return r.Local.State
 	}
-	return ""
+	return rules.State{}
 }
 
 // RuleState is the state of a rule repository on a website: the state the
 // website sets, else gateway, the one of the gateway. website "" is a request
 // without a website. A repository the gateway has off is off on every website: the
 // one WAF instance does not load its rules.
-func (s *Site) RuleState(website, repository, gateway string) string {
-	if gateway == "off" || website == "" {
+func (s *Site) RuleState(website, repository string, gateway rules.State) rules.State {
+	if gateway == rules.StateOff || website == "" {
 		return gateway
 	}
 	if w, ok := s.Websites[website]; ok {
-		if own := w.Rules.State(repository); own != "" {
+		if own := w.Rules.State(repository); !own.IsZero() {
 			return own
 		}
 	}

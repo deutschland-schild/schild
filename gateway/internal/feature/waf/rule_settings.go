@@ -61,14 +61,14 @@ func SwitchedOn(stored json.RawMessage) []string {
 		return nil
 	}
 	var repositories map[string]struct {
-		State string `json:"state"`
+		State rules.State `json:"state"`
 	}
 	if err := json.Unmarshal(stored, &repositories); err != nil {
 		return rules.Repositories
 	}
 	var on []string
 	for _, id := range rules.Repositories {
-		if state := repositories[id].State; state != "" && state != rules.StateOff {
+		if state := repositories[id].State; !state.IsZero() && state != rules.StateOff {
 			on = append(on, id)
 		}
 	}
@@ -85,7 +85,7 @@ type ChecksStoredSettings interface {
 
 // CRSInForce is the state of the OWASP CRS and its settings. Without the module (r is nil)
 // it is off, with the values it would have.
-func CRSInForce(r Rules) (state string, s ruleset.CRSSettings) {
+func CRSInForce(r Rules) (state rules.State, s ruleset.CRSSettings) {
 	if r == nil {
 		return rules.StateOff, ruleset.CRSSettings{ParanoiaLevel: config.DefaultParanoiaLevel, InboundAnomalyThreshold: config.DefaultInboundAnomalyThreshold}
 	}
@@ -95,7 +95,7 @@ func CRSInForce(r Rules) (state string, s ruleset.CRSSettings) {
 // CrowdsecSettings are the settings in force of the repository crowdsec, for the source of
 // its rules.
 type CrowdsecSettings struct {
-	State         string
+	State         rules.State
 	AutoUpdate    bool
 	IntervalS     int
 	Pin           string // a commit of the hub, "" for the newest rules

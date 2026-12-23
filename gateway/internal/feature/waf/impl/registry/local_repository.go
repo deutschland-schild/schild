@@ -92,7 +92,7 @@ func (l *localRepository) Rules() []RepositoryRule {
 	return out
 }
 
-func (l *localRepository) Describe(v *ruleset.RepositoryView, _ string) {
+func (l *localRepository) Describe(v *ruleset.RepositoryView, _ rules.State) {
 	v.Name, v.Origin = "Eigene Regeln", "operator"
 	l.setLock.Lock()
 	defer l.setLock.Unlock()
@@ -104,7 +104,7 @@ func (l *localRepository) Describe(v *ruleset.RepositoryView, _ string) {
 	v.Local = info
 }
 
-func (l *localRepository) Apply(cfg *engine.Config, state string, disabled []int) {
+func (l *localRepository) Apply(cfg *engine.Config, state rules.State, disabled []int) {
 	cfg.LocalRules, cfg.LocalRemove = "", nil
 	if state == rules.StateOff {
 		return

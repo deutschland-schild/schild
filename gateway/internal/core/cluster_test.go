@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -333,10 +334,10 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.Gateway.Engine().Mode("path_probing") == mode })
 
 	// The CRS set to detect on web-2 detects on web-1.
-	if _, err := apptest.Module[*impl.WAFService](b.h).SetState(ctx, "crs", "detect", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := apptest.Module[*impl.WAFService](b.h).SetState(ctx, "crs", rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return apptest.Module[*impl.WAFService](a.h).State("crs") == "detect" })
+	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return apptest.Module[*impl.WAFService](a.h).State("crs") == rules.StateDetect })
 	// And the change of web-1 before stands on both: the later value holds
 	// the earlier one.
 	if a.h.Gateway.Engine().Mode("path_probing") != mode || b.h.Gateway.Engine().Mode("path_probing") != mode {

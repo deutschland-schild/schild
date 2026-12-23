@@ -79,20 +79,20 @@ type Counts struct {
 
 // RepositoryView is the RuleRepository of both APIs.
 type RepositoryView struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	State        string    `json:"state"`
-	ConfigState  string    `json:"config_state"`
-	StateSource  string    `json:"state_source"`
-	StateSetAt   *string   `json:"state_set_at,omitempty"`
-	StateSetBy   *TokenRef `json:"state_set_by,omitempty"`
-	Differs      bool      `json:"differs"`
-	Effect       string    `json:"effect"`
-	LimitedBy    string    `json:"limited_by,omitempty"`
-	Origin       string    `json:"origin"`
-	Counts       Counts    `json:"counts"`
-	LastChangeAt *string   `json:"last_change_at,omitempty"`
-	Licence      string    `json:"licence,omitempty"`
+	ID           string      `json:"id"`
+	Name         string      `json:"name"`
+	State        rules.State `json:"state"`
+	ConfigState  rules.State `json:"config_state"`
+	StateSource  string      `json:"state_source"`
+	StateSetAt   *string     `json:"state_set_at,omitempty"`
+	StateSetBy   *TokenRef   `json:"state_set_by,omitempty"`
+	Differs      bool        `json:"differs"`
+	Effect       string      `json:"effect"`
+	LimitedBy    string      `json:"limited_by,omitempty"`
+	Origin       string      `json:"origin"`
+	Counts       Counts      `json:"counts"`
+	LastChangeAt *string     `json:"last_change_at,omitempty"`
+	Licence      string      `json:"licence,omitempty"`
 	// Websites that set a state of their own in schild.yaml (FEAT-02, FEAT-04).
 	Websites []WebsiteState `json:"websites,omitempty"`
 	CRS      *CRSInfo       `json:"crs,omitempty"`
@@ -103,9 +103,9 @@ type RepositoryView struct {
 // WebsiteState is the state one website sets for a repository
 // (RuleRepositoryWebsite), and what the repository does there.
 type WebsiteState struct {
-	Website string `json:"website"`
-	State   string `json:"state"`
-	Effect  string `json:"effect"`
+	Website string      `json:"website"`
+	State   rules.State `json:"state"`
+	Effect  string      `json:"effect"`
 }
 
 // RepositoryList is the answer of listRuleRepositories.
@@ -190,15 +190,15 @@ type RepositoryPatch struct {
 
 // Check returns the requested state or the reset; ok is false for a body the
 // contract does not allow.
-func (p RepositoryPatch) Check() (state string, reset, ok bool) {
+func (p RepositoryPatch) Check() (state rules.State, reset, ok bool) {
 	switch {
 	case p.State != nil && p.ResetState == nil:
-		s := *p.State
-		return s, false, s == rules.StateOff || s == rules.StateDetect || s == rules.StateBlock
+		state, err := rules.ParseState(*p.State)
+		return state, false, err == nil
 	case p.State == nil && p.ResetState != nil && *p.ResetState:
-		return "", true, true
+		return rules.State{}, true, true
 	}
-	return "", false, false
+	return rules.State{}, false, false
 }
 
 // Filter of the rule list.

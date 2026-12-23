@@ -333,17 +333,17 @@ func (r *RuleRegistry) view(repo Repository, mode string, now time.Time) ruleset
 
 // repositoryHeader is the state and the effective state of a repository, the
 // part of the view that comes before the repository describes itself.
-func (r *RuleRegistry) repositoryHeader(id, mode string) (string, ruleset.RepositoryView) {
+func (r *RuleRegistry) repositoryHeader(id, mode string) (rules.State, ruleset.RepositoryView) {
 	base, overlay := r.settings.inForce().states(id)
 	owner := r.settings.owners(context.Background())[id]
 	st, src := rules.EffectiveState(id, base, overlay, owner.By)
-	sw := rules.ApplySwitch(id, base, overlay, owner.By, "", owner.By, false)
+	sw := rules.ApplySwitch(id, base, overlay, owner.By, rules.State{}, owner.By, false)
 	cs := base
-	if cs == "" {
+	if cs.IsZero() {
 		cs = rules.DefaultState(id)
 	}
 	v := ruleset.RepositoryView{ID: id, State: st, ConfigState: cs, StateSource: src, Differs: sw.Differs}
-	if overlay != "" && owner.At != "" {
+	if !overlay.IsZero() && owner.At != "" {
 		at := owner.At
 		v.StateSetAt = &at
 	}
@@ -385,7 +385,7 @@ func (r *RuleRegistry) websiteStates(repository, mode string) []ruleset.WebsiteS
 			continue
 		}
 		own := w.Rules.State(repository)
-		if own == "" {
+		if own.IsZero() {
 			continue
 		}
 		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(cfg.RuleState(id, repository, r.State(repository)), mode).Effect})

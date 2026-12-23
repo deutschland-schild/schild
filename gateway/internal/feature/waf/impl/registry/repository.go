@@ -34,11 +34,11 @@ type Repository interface {
 	Rules() []RepositoryRule
 	// Describe fills the repository's own object of the API (crs, crowdsec or
 	// local), its name, origin, licence, last change and skipped count.
-	Describe(v *ruleset.RepositoryView, state string)
+	Describe(v *ruleset.RepositoryView, state rules.State)
 	// Apply puts the repository's rules into a WAF configuration for its
 	// state, without the rules in disabled. Rules that arrive at run time
 	// (crowdsec) go through the composer on their own and leave cfg alone.
-	Apply(cfg *engine.Config, state string, disabled []int)
+	Apply(cfg *engine.Config, state rules.State, disabled []int)
 	// Sync loads what the repository's source has now; Reset goes back to
 	// what the image shipped. ruleset.ErrNotSupported where it means nothing.
 	Sync(ctx context.Context) (ruleset.SyncResult, error)

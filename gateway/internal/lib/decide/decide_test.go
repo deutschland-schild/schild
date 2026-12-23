@@ -10,7 +10,7 @@ import (
 
 // hit is what the gate hands in for one repository or rule: the action of
 // contract/rules for mode, state and origin, after allowlist and exceptions.
-func hit(src, mode, state, origin, allow string, excepted bool) []Hit {
+func hit(src, mode string, state rules.State, origin, allow string, excepted bool) []Hit {
 	r := rules.Compute(rules.Input{Mode: mode, State: state, Origin: origin, Now: 1})
 	a := rules.Apply(r, rules.Request{Allow: allow, Excepted: excepted})
 	if a.Action == rules.ActionNone {
@@ -33,13 +33,13 @@ func TestWouldBlockReason(t *testing.T) {
 		want string
 	}{
 		{"gateway observe", Input{Hits: crs(ModeObserve)}, ReasonGatewayObserve},
-		{"gateway observe wins over allowlist", Input{Allow: AllowNoBlock, Hits: hit("crs", ModeObserve, "block", "release", AllowNoBlock, false)}, ReasonGatewayObserve},
-		{"allowlist no_block", Input{Allow: AllowNoBlock, Hits: hit("local", ModeAutoblock, "block", "operator", AllowNoBlock, false)}, ReasonAllowlist},
+		{"gateway observe wins over allowlist", Input{Allow: AllowNoBlock, Hits: hit("crs", ModeObserve, rules.StateBlock, "release", AllowNoBlock, false)}, ReasonGatewayObserve},
+		{"allowlist no_block", Input{Allow: AllowNoBlock, Hits: hit("local", ModeAutoblock, rules.StateBlock, "operator", AllowNoBlock, false)}, ReasonAllowlist},
 		{"site observe of a crowdsec rule wins over allowlist", Input{Allow: AllowNoBlock,
-			Hits: append(hit("crs", ModeAutoblock, "block", "release", AllowNoBlock, false), siteObserve...)}, ReasonSiteObserve},
+			Hits: append(hit("crs", ModeAutoblock, rules.StateBlock, "release", AllowNoBlock, false), siteObserve...)}, ReasonSiteObserve},
 		{"blocked has none", Input{Hits: crs(ModeAutoblock)}, ""},
 		{"logged has none", Input{AnyMatch: true}, ""},
-		{"excepted has none", Input{Hits: hit("crs", ModeObserve, "block", "release", "", true)}, ""},
+		{"excepted has none", Input{Hits: hit("crs", ModeObserve, rules.StateBlock, "release", "", true)}, ""},
 		{"passed has none", Input{}, ""},
 	}
 	for _, c := range cases {
@@ -82,17 +82,17 @@ func TestDecide(t *testing.T) {
 		{"match below threshold", Input{AnyMatch: true}, Logged, 0},
 		{"crs blocks in autoblock", Input{Hits: crs(ModeAutoblock)}, Blocked, 403},
 		{"crs only would block in observe", Input{Hits: crs(ModeObserve)}, WouldBlock, 0},
-		{"crs in detect is Erkannt (D90)", Input{AnyMatch: true, Hits: hit("crs", ModeAutoblock, "detect", "release", "", false)}, WouldBlock, 0},
-		{"local blocks", Input{Hits: hit("local", ModeAutoblock, "block", "operator", "", false)}, Blocked, 403},
-		{"no_block allowlist", Input{Allow: AllowNoBlock, Hits: hit("crs", ModeAutoblock, "block", "release", AllowNoBlock, false)}, WouldBlock, 0},
+		{"crs in detect is Erkannt (D90)", Input{AnyMatch: true, Hits: hit("crs", ModeAutoblock, rules.StateDetect, "release", "", false)}, WouldBlock, 0},
+		{"local blocks", Input{Hits: hit("local", ModeAutoblock, rules.StateBlock, "operator", "", false)}, Blocked, 403},
+		{"no_block allowlist", Input{Allow: AllowNoBlock, Hits: hit("crs", ModeAutoblock, rules.StateBlock, "release", AllowNoBlock, false)}, WouldBlock, 0},
 		{"bypass allowlist", Input{HardStatus: 413, Allow: AllowBypassWAF, Hits: crs(ModeAutoblock)}, Passed, 0},
 		{"hard limit in observe", Input{HardStatus: 413}, Blocked, 413},
 		{"hard limit with no_block", Input{HardStatus: 503, Allow: AllowNoBlock}, Blocked, 503},
 		{"crowdsec release blocks", Input{Hits: cs(ModeAutoblock, rules.OriginRelease)}, Blocked, 403},
 		{"crowdsec would block", Input{Hits: cs(ModeObserve, rules.OriginRelease)}, WouldBlock, 0},
-		{"crowdsec excepted", Input{Hits: hit("crowdsec:60000000", ModeAutoblock, "block", "release", "", true)}, Logged, 0},
-		{"exception for crs does not cover local", Input{Hits: append(hit("crs", ModeAutoblock, "block", "release", "", true),
-			hit("local", ModeAutoblock, "block", "operator", "", false)...)}, Blocked, 403},
+		{"crowdsec excepted", Input{Hits: hit("crowdsec:60000000", ModeAutoblock, rules.StateBlock, "release", "", true)}, Logged, 0},
+		{"exception for crs does not cover local", Input{Hits: append(hit("crs", ModeAutoblock, rules.StateBlock, "release", "", true),
+			hit("local", ModeAutoblock, rules.StateBlock, "operator", "", false)...)}, Blocked, 403},
 	}
 	for _, c := range cases {
 		got := Decide(c.in)
@@ -100,7 +100,7 @@ func TestDecide(t *testing.T) {
 			t.Errorf("%s: got %s/%d want %s/%d (%+v)", c.name, got.Outcome, got.Status, c.out, c.st, got)
 		}
 	}
-	got := Decide(Input{Hits: append(hit("local", ModeAutoblock, "block", "operator", "", false), crs(ModeAutoblock)...)})
+	got := Decide(Input{Hits: append(hit("local", ModeAutoblock, rules.StateBlock, "operator", "", false), crs(ModeAutoblock)...)})
 	if !reflect.DeepEqual(got.Sources, []string{"crs", "local"}) {
 		t.Fatal(got.Sources)
 	}

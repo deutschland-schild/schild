@@ -80,14 +80,14 @@ func hubEnv(t *testing.T, mode string, h rules.Input) (*tenv, *fakeRules) {
 	return e, f
 }
 
-func hubHit(state string) rules.Input { return rules.Input{State: state, Origin: rules.OriginRelease} }
+func hubHit(state rules.State) rules.Input { return rules.Input{State: state, Origin: rules.OriginRelease} }
 
 // The core promise of the default: detect never blocks, in any mode, with any
 // allowlist level, however often it matches.
 func TestHubDetectNeverBlocks(t *testing.T) {
 	for _, mode := range []string{decide.ModeObserve, decide.ModeAutoblock} {
 		t.Run(mode, func(t *testing.T) {
-			e, _ := hubEnv(t, mode, hubHit(crowdsec.StateDetect))
+			e, _ := hubEnv(t, mode, hubHit(rules.StateDetect))
 			for range 30 {
 				if c := e.sendFrom("203.0.113.5", "GET", hubAttack, "", "", nil); c != 200 {
 					t.Fatalf("detect answered %d", c)
@@ -139,14 +139,14 @@ func TestHubEffectTable(t *testing.T) {
 		outcome string
 		reason  string
 	}{
-		{name: "block in autoblock", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), status: 403, outcome: decide.Blocked},
-		{name: "a settled update blocks", mode: decide.ModeAutoblock, hit: rules.Input{State: crowdsec.StateBlock, Origin: rules.OriginUpdate}, status: 403, outcome: decide.Blocked},
-		{name: "block in observe", mode: decide.ModeObserve, hit: hubHit(crowdsec.StateBlock), status: 200, outcome: decide.WouldBlock, reason: decide.ReasonGatewayObserve},
-		{name: "settling", mode: decide.ModeAutoblock, hit: rules.Input{State: crowdsec.StateBlock, Origin: rules.OriginUpdate, SettlingUntil: time.Now().Unix() + 86400}, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonSettling},
-		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{State: crowdsec.StateBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: rules.ByDashboard}, status: 200, outcome: decide.Passed},
-		{name: "state off", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateOff), status: 200, outcome: decide.Passed},
-		{name: "excepted", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), except: true, status: 200, outcome: decide.Logged},
-		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(crowdsec.StateBlock), allow: allowlist.AllowNoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
+		{name: "block in autoblock", mode: decide.ModeAutoblock, hit: hubHit(rules.StateBlock), status: 403, outcome: decide.Blocked},
+		{name: "a settled update blocks", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.StateBlock, Origin: rules.OriginUpdate}, status: 403, outcome: decide.Blocked},
+		{name: "block in observe", mode: decide.ModeObserve, hit: hubHit(rules.StateBlock), status: 200, outcome: decide.WouldBlock, reason: decide.ReasonGatewayObserve},
+		{name: "settling", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.StateBlock, Origin: rules.OriginUpdate, SettlingUntil: time.Now().Unix() + 86400}, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonSettling},
+		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.StateBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: rules.ByDashboard}, status: 200, outcome: decide.Passed},
+		{name: "state off", mode: decide.ModeAutoblock, hit: hubHit(rules.StateOff), status: 200, outcome: decide.Passed},
+		{name: "excepted", mode: decide.ModeAutoblock, hit: hubHit(rules.StateBlock), except: true, status: 200, outcome: decide.Logged},
+		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(rules.StateBlock), allow: allowlist.AllowNoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -185,7 +185,7 @@ func TestHubEffectTable(t *testing.T) {
 }
 
 func TestHubBlockMakesAnIncidentWithItsSource(t *testing.T) {
-	e, _ := hubEnv(t, decide.ModeAutoblock, hubHit(crowdsec.StateBlock))
+	e, _ := hubEnv(t, decide.ModeAutoblock, hubHit(rules.StateBlock))
 	if c := e.sendFrom("203.0.113.5", "GET", hubAttack, "", "", nil); c != 403 {
 		t.Fatalf("%d", c)
 	}
@@ -208,7 +208,7 @@ func TestHubBlockMakesAnIncidentWithItsSource(t *testing.T) {
 
 // A hub rule in detect next to a real CRS block stays out of the incident.
 func TestHubDetectIsNoCauseOfAnotherBlock(t *testing.T) {
-	e, _ := hubEnv(t, decide.ModeAutoblock, hubHit(crowdsec.StateDetect))
+	e, _ := hubEnv(t, decide.ModeAutoblock, hubHit(rules.StateDetect))
 	if c := e.sendFrom("203.0.113.5", "GET", hubAttack+"&q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "", "", nil); c != 403 {
 		t.Fatalf("%d", c)
 	}
@@ -232,7 +232,7 @@ func TestHubDetectIsNoCauseOfAnotherBlock(t *testing.T) {
 // with two hub rules triggers it when the rules really block (the control) and
 // leaves the behaviour engine untouched in detect.
 func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
-	run := func(state string) int {
+	run := func(state rules.State) int {
 		e, _ := hubEnv(t, decide.ModeAutoblock, hubHit(state))
 		const second = "crowdsecurity/vpatch-CVE-2026-0002"
 		y := strings.ReplaceAll(strings.ReplaceAll(hubYAML, hubRuleName, second), "CVE-2026-0001", "CVE-2026-0002")
@@ -267,16 +267,16 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 		}
 		for range 10 {
 			c := e.sendFrom("203.0.113.5", "GET", hubAttack, "", "", nil)
-			if state == crowdsec.StateDetect && c != 200 {
+			if state == rules.StateDetect && c != 200 {
 				t.Fatalf("blocked indirectly: %d", c)
 			}
 		}
 		return int(triggered.Load())
 	}
-	if n := run(crowdsec.StateBlock); n == 0 {
+	if n := run(rules.StateBlock); n == 0 {
 		t.Fatal("control: real hub blocks did not reach waf_repeat, so this test proves nothing")
 	}
-	if n := run(crowdsec.StateDetect); n != 0 {
+	if n := run(rules.StateDetect); n != 0 {
 		t.Fatalf("detect fed waf_repeat %d times", n)
 	}
 }
@@ -287,7 +287,7 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 	const xss = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
 	for _, mode := range []string{decide.ModeObserve, decide.ModeAutoblock} {
 		t.Run(mode, func(t *testing.T) {
-			e, f := hubEnv(t, mode, hubHit(crowdsec.StateDetect))
+			e, f := hubEnv(t, mode, hubHit(rules.StateDetect))
 			f.in[rules.RepoCRS] = rules.Input{State: rules.StateDetect, Origin: rules.OriginRelease}
 			if c := e.sendFrom("203.0.113.5", "GET", xss, "", "", nil); c != 200 {
 				t.Fatalf("crs in detect answered %d", c)

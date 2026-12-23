@@ -28,16 +28,9 @@ func KnownRepository(id string) bool {
 	return id == RepoCRS || id == RepoCrowdsec || id == RepoLocal
 }
 
-// The three states of a repository.
-const (
-	StateOff    = "off"    // no rules, nothing fetched
-	StateDetect = "detect" // rules match and are logged, never block
-	StateBlock  = "block"
-)
-
 // DefaultState is the state of a repository that neither schild.yaml nor the
 // settings overlay set: crs and local block, crowdsec detects.
-func DefaultState(repository string) string {
+func DefaultState(repository string) State {
 	if repository == RepoCrowdsec {
 		return StateDetect
 	}
@@ -95,7 +88,7 @@ const (
 // Input is one rule of one repository at one moment.
 type Input struct {
 	Mode       string // observe (test profile) | autoblock
-	State      string // repository state: off | detect | block
+	State      State  // of the repository
 	Origin     string // release | update | operator
 	Disabled   bool
 	DisabledBy string // config | dashboard | agent, with Disabled
@@ -216,10 +209,10 @@ type RepositoryEffect struct {
 }
 
 // EffectOfRepository computes effect and limited_by of a repository.
-func EffectOfRepository(state, mode string) RepositoryEffect {
+func EffectOfRepository(state State, mode string) RepositoryEffect {
 	switch {
 	case state != StateBlock:
-		return RepositoryEffect{Effect: state}
+		return RepositoryEffect{Effect: state.String()}
 	case mode == ModeObserve:
 		return RepositoryEffect{Effect: EffectWouldBlock, LimitedBy: LimitGatewayObserve}
 	}
@@ -228,7 +221,7 @@ func EffectOfRepository(state, mode string) RepositoryEffect {
 
 // Switch is one evaluation of a repository's state.
 type Switch struct {
-	State   string `json:"state"`
+	State   State  `json:"state"`
 	Source  string `json:"source"`  // default | config | dashboard | agent
 	Changed bool   `json:"changed"` // the effective state changed: write the change history
 	Rebuild bool   `json:"rebuild"` // off against the others: the WAF is built again
@@ -238,35 +231,35 @@ type Switch struct {
 // EffectiveState resolves the state of a repository: the settings overlay
 // wins over schild.yaml. overlayBy is ByDashboard
 // or ByAgent; "" counts as the dashboard.
-func EffectiveState(repository, config, overlay, overlayBy string) (string, string) {
+func EffectiveState(repository string, config, overlay State, overlayBy string) (State, string) {
 	switch {
-	case overlay != "" && overlayBy == ByAgent:
+	case !overlay.IsZero() && overlayBy == ByAgent:
 		return overlay, ByAgent
-	case overlay != "":
+	case !overlay.IsZero():
 		return overlay, ByDashboard
-	case config != "":
+	case !config.IsZero():
 		return config, ByConfig
 	}
 	return DefaultState(repository), ByDefault
 }
 
 // ApplySwitch computes the state after a change by actor (ByDashboard or
-// ByAgent; "" counts as the dashboard). requested "" keeps the overlay and who
+// ByAgent; "" counts as the dashboard). Without a requested state the overlay stays and who
 // set it, reset drops both. No password on any transition. A rebuild is
 // needed only when the rules load or unload (off against the others): detect
 // and block run the same instance.
-func ApplySwitch(repository, config, overlay, overlayBy, requested, actor string, reset bool) Switch {
+func ApplySwitch(repository string, config, overlay State, overlayBy string, requested State, actor string, reset bool) Switch {
 	before, _ := EffectiveState(repository, config, overlay, overlayBy)
 	if reset {
-		overlay, overlayBy = "", ""
-	} else if requested != "" {
+		overlay, overlayBy = State{}, ""
+	} else if !requested.IsZero() {
 		overlay, overlayBy = requested, actor
 	}
 	after, src := EffectiveState(repository, config, overlay, overlayBy)
 	cfg := config
-	if cfg == "" {
+	if cfg.IsZero() {
 		cfg = DefaultState(repository)
 	}
 	return Switch{State: after, Source: src, Changed: before != after,
-		Rebuild: (before == StateOff) != (after == StateOff), Differs: overlay != "" && after != cfg}
+		Rebuild: (before == StateOff) != (after == StateOff), Differs: !overlay.IsZero() && after != cfg}
 }

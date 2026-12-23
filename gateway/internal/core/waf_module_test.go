@@ -10,6 +10,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -36,7 +37,7 @@ func TestRulesNeedTheModule(t *testing.T) {
 // build without the module, even when its config leaves the module out on purpose.
 func TestStoredRulesNeedTheModule(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	if _, err := apptest.Module[*impl.WAFService](h).SetState(t.Context(), "crs", "detect", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := apptest.Module[*impl.WAFService](h).SetState(t.Context(), "crs", rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {
@@ -128,7 +129,7 @@ func TestReloadOfWAFSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	crs, err := apptest.Module[*impl.WAFService](h).Repository("crs")
-	if err != nil || crs.State != "block" || crs.StateSource != "config" {
+	if err != nil || crs.State != rules.StateBlock || crs.StateSource != "config" {
 		t.Errorf("%+v %v, want the state of the new config", crs, err)
 	}
 }
@@ -145,16 +146,16 @@ func TestInvalidStoredRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := apptest.New(t, apptest.Options{Dir: h.Dir})
-	if s := apptest.Module[*impl.WAFService](again).State("crs"); s != "block" || !again.Gateway.SettingsDropped() {
+	if s := apptest.Module[*impl.WAFService](again).State("crs"); s != rules.StateBlock || !again.Gateway.SettingsDropped() {
 		t.Errorf("state %q, dropped %v", s, again.Gateway.SettingsDropped())
 	}
 	notes := func() []string {
 		return core.DroppedSettings(t.Context(), again.Gateway.Store, map[string]any{}, filepath.Join(h.Dir, "schild.yaml"))
 	}
-	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], "waf.crs.state") {
+	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)
 	}
-	if _, err := apptest.Module[*impl.WAFService](again).SetState(t.Context(), "crs", "detect", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := apptest.Module[*impl.WAFService](again).SetState(t.Context(), "crs", rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := notes(); again.Gateway.SettingsDropped() || len(n) != 0 {
@@ -171,7 +172,7 @@ func TestRulesOfTheOverlay(t *testing.T) {
 	if err := h.Gateway.Store.Put(t.Context(), core.OverlayKey, []byte(overlay)); err != nil {
 		t.Fatal(err)
 	}
-	restart := func(want string) *impl.WAFService {
+	restart := func(want rules.State) *impl.WAFService {
 		t.Helper()
 		if err := h.Stop(); err != nil {
 			t.Fatal(err)
@@ -186,7 +187,7 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		}
 		return w
 	}
-	w := restart("detect")
+	w := restart(rules.StateDetect)
 	if w.CRSSettings().ParanoiaLevel != 2 {
 		t.Errorf("%+v", w.CRSSettings())
 	}
@@ -194,11 +195,11 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		t.Errorf("stored: %s %v", raw, err)
 	}
 	// Taken back, it does not come again from the overlay.
-	if _, err := w.SetState(t.Context(), "crs", "", true, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := w.SetState(t.Context(), "crs", rules.State{}, true, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.SetCRSSettings(t.Context(), "crs", ruleset.CRSSettings{}); err != nil {
 		t.Fatal(err)
 	}
-	restart("block")
+	restart(rules.StateBlock)
 }

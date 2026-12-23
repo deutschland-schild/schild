@@ -4,7 +4,7 @@ import "testing"
 
 var (
 	modes    = []string{ModeObserve, ModeAutoblock}
-	states   = []string{StateOff, StateDetect, StateBlock}
+	states   = []State{StateOff, StateDetect, StateBlock}
 	origins  = []string{OriginRelease, OriginUpdate, OriginOperator}
 	allows   = []string{"", "no_block", "bypass_waf"}
 	settling = []int64{0, 2000}
