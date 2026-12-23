@@ -1,4 +1,6 @@
-package main
+// Package front_command is `schild front`: it runs the front proxy of package failopen. It is a
+// package of its own so that the proxy itself knows nothing of commands and the store.
+package front_command
 
 import (
 	"context"
@@ -10,11 +12,23 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/host/failopen"
+	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 )
 
-func cmdFront(args []string) error {
+// FrontCommand is `schild front`.
+var FrontCommand = command_line.Command{
+	Name: "front", Short: "Runs a front proxy that fails open",
+	Long: `  schild front --listen ADDR --schild URL --app URL [--timeout 30s] [--access-dir /var/lib/schild] [--no-access-lock]
+      front proxy: fail-open only on connection refused, 503 on timeout;
+      never fail-open while an access lock is in force or the front cannot
+      read schild's lock file below --access-dir (mount the storage read-only)`,
+	Run: runFront,
+}
+
+func runFront(args []string) error {
 	fs := flag.NewFlagSet("front", flag.ExitOnError)
 	listen := fs.String("listen", ":80", "listen address")
 	schild := fs.String("schild", "http://127.0.0.1:8080", "schild proxy URL")
@@ -26,7 +40,7 @@ func cmdFront(args []string) error {
 	if *appURL == "" {
 		return errors.New("front: --app URL")
 	}
-	log := logger().With("component", "schild-front")
+	log := hostcli.Logger("schild").With("component", "schild-front")
 	f, err := failopen.New(*schild, *appURL, *timeout, log)
 	if err != nil {
 		return err

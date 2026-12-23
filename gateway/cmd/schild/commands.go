@@ -8,7 +8,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/start_checks"
 	"github.com/deutschland-schild/schild/gateway/internal/core/status_command"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/setup_wizard/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/host/failopen/front_command"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
+	"github.com/deutschland-schild/schild/gateway/internal/host/logcheck"
 )
 
 // longDescription is the head of `schild help`.
@@ -35,13 +37,9 @@ var hostCommands = []command_line.Command{
 	start_checks.PreflightCommand,
 	start_checks.IngressCommand,
 	status_command.StatusCommand,
-	{Name: "front", Short: "Runs a front proxy that fails open", Long: `  schild front --listen ADDR --schild URL --app URL [--timeout 30s] [--access-dir /var/lib/schild] [--no-access-lock]
-      front proxy: fail-open only on connection refused, 503 on timeout;
-      never fail-open while an access lock is in force or the front cannot
-      read schild's lock file below --access-dir (mount the storage read-only)`, Run: cmdFront},
+	front_command.FrontCommand,
 	status_command.HealthCommand,
-	{Name: "logcheck", Short: "Checks access logs against the hard limits", Long: `  schild logcheck [-format auto|combined|combined-rl|nginx-json|apache-check|caddy] [--json] [SITE=]FILE ...
-      access logs vs. the hard limits, per site; no IPs unless --show-ips`, Run: cmdLogcheck},
+	logcheck.LogcheckCommand,
 	audit_command.AuditCommand,
 }
 
