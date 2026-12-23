@@ -269,7 +269,7 @@ func (s *state) publishIf(class, id string, data any, deleted bool, expires time
 		var one int
 		switch err := tx.QueryRow(`SELECT 1 FROM meta WHERE k = ?`, cancelledKey(class, id)).Scan(&one); {
 		case err == nil:
-			return nil, fmt.Errorf("%w (%s %s)", ErrCancelled, class, id)
+			return nil, fmt.Errorf("%w (%s %s)", errCancelled, class, id)
 		case !errors.Is(err, sql.ErrNoRows):
 			return nil, err
 		}
@@ -332,9 +332,9 @@ func holdsRecord(tx *sql.Tx, class, id string) error {
 	return nil
 }
 
-// ErrCancelled: this node noted that it does not hand the thing over
+// errCancelled: this node noted that it does not hand the thing over
 // (CancelNew), so PublishNew wrote nothing.
-var ErrCancelled = errors.New("cluster: the handover of this thing was cancelled on this node")
+var errCancelled = errors.New("cluster: the handover of this thing was cancelled on this node")
 
 const cancelledPrefix = "cancelled:"
 

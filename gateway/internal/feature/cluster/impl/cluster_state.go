@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,14 +18,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
-// The group of ADR-0010: this file opens and starts the node of a
-// gateway and says when it is in service. The blocks of the group are in the
-// module schild.behaviour.
-
-// ClusterDir is where a node keeps its key and its copy of the group's
-// records.
-func ClusterDir(dataDir string) string { return filepath.Join(dataDir, "cluster") }
-
 // ClusterState is this gateway as a node of its group. All of it outlives a reload:
 //
 //   - The node has the port of the mesh and the connections. A new one would take the
@@ -40,7 +31,7 @@ func ClusterDir(dataDir string) string { return filepath.Join(dataDir, "cluster"
 type ClusterState struct {
 	// dependencies
 	core modules.SchildCore
-	node *mesh.Node
+	node *mesh.Node // nil before Open
 
 	// background is what the handlers of the node work with until Stop.
 	background context.Context
@@ -138,27 +129,30 @@ type ClusterState struct {
 	hubShare atomic.Pointer[hubIndex]
 }
 
-// NewClusterState opens the node and binds the port of the mesh. A node that cannot
-// run (its port is taken, its key does not load, it belongs to no group) refuses the
-// start, so no gateway of a group runs alone while its readiness answer says 200.
-func NewClusterState(core modules.SchildCore) (*ClusterState, error) {
-	cfg := core.Config().Cluster
+func NewClusterState(core modules.SchildCore) *ClusterState {
 	core.Services = core.ForCluster.Running
-	dir := ClusterDir(core.DataDir)
-	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: cfg.Listen, Log: core.Log, Peers: cfg.Peers})
+	return &ClusterState{core: core}
+}
+
+// Open opens the node and binds the port of the mesh. A node that cannot run (its port
+// is taken, its key does not load, it belongs to no group) refuses the start, so no
+// gateway of a group runs alone while its readiness answer says 200.
+func (s *ClusterState) Open() error {
+	cfg, dir := s.core.Config().Cluster, mesh.Dir(s.core.DataDir)
+	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: cfg.Listen, Log: s.core.Log, Peers: cfg.Peers})
 	if errors.Is(err, mesh.ErrNoGroup) {
-		return nil, fmt.Errorf("cluster.enabled, but this node belongs to no group: set cluster.secret_file (the same file on every node, schild cluster secret makes one) and cluster.peers, or set cluster.enabled false: %w", err)
+		return fmt.Errorf("cluster.enabled, but this node belongs to no group: set cluster.secret_file (the same file on every node, schild cluster secret makes one) and cluster.peers, or set cluster.enabled false: %w", err)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("cluster: the node does not open (%w): a node key that does not load belongs to its owner alone (chmod 0600 node.key) or, when it is broken, goes with its cluster directory (%s), which the next start makes anew from cluster.secret_file; or set cluster.enabled false", err, dir)
+		return fmt.Errorf("cluster: the node does not open (%w): a node key that does not load belongs to its owner alone (chmod 0600 node.key) or, when it is broken, goes with its cluster directory (%s), which the next start makes anew from cluster.secret_file; or set cluster.enabled false", err, dir)
 	}
 	if err := node.Bind(); err != nil {
 		node.Close()
-		return nil, fmt.Errorf("cluster: the mesh does not listen (%w): free the port or change cluster.listen, or set cluster.enabled false", err)
+		return fmt.Errorf("cluster: the mesh does not listen (%w): free the port or change cluster.listen, or set cluster.enabled false", err)
 	}
-	s := &ClusterState{core: core, node: node}
+	s.node = node
 	s.background, s.cancel = context.WithCancel(context.Background())
-	return s, nil
+	return nil
 }
 
 // Start starts the node and its loops. Every handler of the node is registered before
@@ -208,7 +202,21 @@ func (s *ClusterState) Stop() {
 }
 
 // Close gives the port back and closes cluster.db.
-func (s *ClusterState) Close() { s.node.Close() }
+func (s *ClusterState) Close() {
+	if s.node != nil {
+		s.node.Close()
+	}
+}
+
+// Destruct runs when the last config gives the state back. When Caddy ends, that can be
+// before the gateway stops, and the group is still needed then. So it closes a node
+// that never started, and leaves the others to the gateway.
+func (s *ClusterState) Destruct() error {
+	if !s.running.Load() {
+		s.Close()
+	}
+	return nil
+}
 
 func (s *ClusterState) Records() modules.GroupRecords {
 	if !s.running.Load() {
@@ -445,3 +453,5 @@ func (s *ClusterState) auditClusterJoined(ctx context.Context) {
 		s.core.Log.Warn("audit log: the entry into the group is not recorded", "err", err)
 	}
 }
+
+var _ group.Group = (*ClusterState)(nil)

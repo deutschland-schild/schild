@@ -10,12 +10,16 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 )
+
+// Dir is where a node keeps its key and its copy of the group's records.
+func Dir(dataDir string) string { return filepath.Join(dataDir, "cluster") }
 
 // What `schild cluster` does on the host, and how a node sets itself up from
 // the configuration. Every command works on the files of the data
@@ -133,7 +137,7 @@ func (n *Node) NoteClock(member string, skew time.Duration) error {
 	if n.clocks == nil {
 		n.clocks = map[string]statusClock{}
 	}
-	if _, known := n.clocks[member]; !known && len(n.clocks) >= 4*MaxGateways {
+	if _, known := n.clocks[member]; !known && len(n.clocks) >= 4*maxGateways {
 		n.pmu.Unlock()
 		return errors.New("cluster: too many clock notes")
 	}
@@ -466,10 +470,10 @@ func Identity(dir string) (id string, ok bool) {
 	return s.id, s.group != ""
 }
 
-// MaxGateways is the size a group of this version takes: a full mesh
+// maxGateways is the size a group of this version takes: a full mesh
 // between the gateways, tested with three. More are refused rather than
 // tried.
-const MaxGateways = 16
+const maxGateways = 16
 
 var errFull = errors.New("cluster: the group is full")
 
@@ -484,7 +488,7 @@ func (n *Node) full() bool {
 			count++
 		}
 	}
-	return count >= MaxGateways
+	return count >= maxGateways
 }
 
 // Live is Status as the running node holds it: members, contacts and

@@ -326,8 +326,14 @@ func needed() map[string]modules.SchildServiceFactory {
 }
 
 // NeededModules is the smallest build that starts with the default settings, for a
-// test of a build without another module.
-func NeededModules(t testing.TB) app.LoadedModules { return LoadModules(t, needed()) }
+// test of a build without another module. more are the modules the test needs besides.
+func NeededModules(t testing.TB, more ...string) app.LoadedModules {
+	factories := needed()
+	for _, id := range more {
+		factories[id] = caddyplugin.Modules()[id]
+	}
+	return LoadModules(t, factories)
+}
 
 // LoadModules gives a gateway of app.New its modules, and ends them with the test.
 func LoadModules(t testing.TB, factories map[string]modules.SchildServiceFactory) app.LoadedModules {

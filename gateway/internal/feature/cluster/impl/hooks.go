@@ -13,7 +13,6 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -425,12 +424,6 @@ func (s *ClusterState) AuditAsks() int64 {
 // TakeSharedValue brings a value into force as the sync does (tests).
 func (s *ClusterState) TakeSharedValue(ctx context.Context, key string, old, value []byte) error {
 	return s.takeSharedValue(ctx, key, old, value)
-}
-
-// StateAlone knows what a group would share of a gateway. It has no node.
-func StateAlone(core modules.SchildCore) *ClusterState {
-	core.Services = core.ForCluster.Running
-	return &ClusterState{core: core}
 }
 
 // MarkGenericThings is the note of the keys of the store a gateway shared without

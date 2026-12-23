@@ -46,7 +46,7 @@ type groupNode struct {
 	beforeLoops func(a *app.App)
 }
 
-func (g *groupNode) clusterDir() string { return clusterimpl.ClusterDir(filepath.Join(g.dir, "data")) }
+func (g *groupNode) clusterDir() string { return mesh.Dir(filepath.Join(g.dir, "data")) }
 
 // clusterYAML is the cluster section of the node's schild.yaml; the node
 // takes its test name as its name in the group.
@@ -190,7 +190,7 @@ func TestSingleGatewayHasNoCluster(t *testing.T) {
 	if nodeOf(h) != nil {
 		t.Error("a gateway without cluster.enabled runs a node")
 	}
-	if _, err := os.Stat(clusterimpl.ClusterDir(filepath.Join(h.Dir, "data"))); !os.IsNotExist(err) {
+	if _, err := os.Stat(mesh.Dir(filepath.Join(h.Dir, "data"))); !os.IsNotExist(err) {
 		t.Errorf("a gateway without cluster.enabled has a cluster directory: %v", err)
 	}
 }

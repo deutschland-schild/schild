@@ -15,7 +15,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
@@ -45,7 +44,7 @@ func clusterCmd(t *testing.T, cfg string, args ...string) (string, error) {
 // runs it.
 func runNode(t *testing.T, dataDir, name, listen string, secret []byte, peers []string) *mesh.Node {
 	t.Helper()
-	dir := clusterimpl.ClusterDir(dataDir)
+	dir := mesh.Dir(dataDir)
 	if _, _, err := mesh.Configure(dir, name, listen, secret, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +88,7 @@ func TestClusterCommands(t *testing.T) {
 
 	runNode(t, data1, "web-1", addr1, secret, nil)
 	// The node key is readable by its owner only.
-	if fi, err := os.Stat(filepath.Join(clusterimpl.ClusterDir(data1), "node.key")); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(filepath.Join(mesh.Dir(data1), "node.key")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("node key: %v, mode %v", err, fi.Mode().Perm())
 	}
 	two := runNode(t, data2, "web-2", addr2, secret, []string{addr1})

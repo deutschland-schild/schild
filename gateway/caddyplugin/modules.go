@@ -61,6 +61,9 @@ func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFacto
 			return fmt.Errorf("%s is true, and the module %s is not loaded: "+loadIt+", or set %s to false", need.setting, need.module, need.setting)
 		}
 	}
+	if err := app.CheckClusterModule(cfg, loaded); err != nil {
+		return err
+	}
 	if cfg.Geo.Downloads() && loaded["schild.geo"] == nil {
 		return fmt.Errorf("geo.provider is %s, and the module schild.geo is not loaded: "+loadIt+", or set geo.provider to %s", cfg.Geo.Provider, config.GeoDBIP)
 	}

@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/netip"
 	"os"
 	"strings"
@@ -13,27 +12,27 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
 // What the app and the group of gateways (ADR-0010) do for each other.
 
-// Group is the group of this gateway, nil without cluster.enabled.
+// Group is the group of this gateway, nil without cluster.enabled and before the
+// modules are made. It is the same through every reload.
 func (a *App) Group() group.Group {
-	if a.clusterState == nil { // a nil pointer is no nil interface
+	if a.modules.Load() == nil {
 		return nil
 	}
-	return a.clusterState
-}
-
-func (a *App) openCluster(cfg *config.Site) (err error) {
-	if cfg.Cluster.Enabled {
-		a.clusterState, err = clusterimpl.NewClusterState(a.core())
+	m, _, err := modules.Find[group.HasGroup](a.core())
+	if err != nil {
+		ratelog.Error(a.log, "cluster", "err", err)
 	}
-	return err
+	if m == nil {
+		return nil
+	}
+	return m.Group()
 }
 
 // startGroup comes before the other services: they find its records.
@@ -146,47 +145,40 @@ func (a *App) DrainTraffic() {
 // would break the tables of the first. Nil outside those tests.
 var testGroupHashKey *[16]byte
 
-// prepareCluster runs before the modules are made: a node set up by
-// configuration lets itself into its group (cluster.secret_file), and the
-// modules get the key of the group for their hashes, so the nodes can
-// merge what they count (modules.SchildCore.GroupHashKey). A node that cannot be set
-// up stops the start: with cluster.enabled a gateway never runs alone.
-func (a *App) prepareCluster(cfg *config.Site) error {
+const clusterModule = "schild.cluster"
+
+// CheckClusterModule refuses a schild.yaml that switches the group on without its
+// module: a gateway that belongs to a group never runs alone.
+func CheckClusterModule(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
+	if !cfg.Cluster.Enabled || loaded[clusterModule] != nil {
+		return nil
+	}
+	return errors.New("cluster.enabled is true, and the module " + clusterModule + " is not loaded: " + LoadModule + ", or set cluster.enabled to false")
+}
+
+// joinGroup runs before the modules are made: they and the audit log need to know who
+// this gateway is in its group.
+func (a *App) joinGroup(cfg *config.Site) error {
 	if !cfg.Cluster.Enabled {
 		return nil
+	}
+	if err := CheckClusterModule(cfg, a.opts.Modules.Factories); err != nil {
+		return err
 	}
 	// From the start: no release on this node goes without its lift for
 	// the group (store/outbox.go).
 	a.Store.ShareLifts()
-	dir := clusterimpl.ClusterDir(a.dataDir)
-	if cfg.Cluster.SecretFile != "" {
-		// The same files were deployed to every node.
-		secret, err := mesh.ReadSecret(cfg.Cluster.SecretFile)
-		if err != nil {
-			return fmt.Errorf("cluster: the node is not set up (%w); deploy the group secret to cluster.secret_file (schild cluster secret makes one), or set cluster.enabled false", err)
-		}
-		host, _ := os.Hostname()
-		_, moved, err := mesh.Configure(dir, cfg.MemberName(host), cfg.Cluster.Address(), secret, nil)
-		if moved != nil {
-			a.log.Warn("cluster: cluster.secret_file names another group than this node was in: it moved there and took along what it held. The other nodes follow when they start with the same file",
-				"from", moved.From, "to", moved.To, "records", moved.Carried, "left", moved.Skipped, "old_directory", moved.Aside)
-		}
-		switch {
-		case errors.Is(err, mesh.ErrRemovedSelf):
-			// A removed node serves with the state it has and shares
-			// nothing, as it did before its stop (startCluster).
-		case err != nil:
-			return fmt.Errorf("cluster: the node is not set up from cluster.secret_file (%w); the cluster directory %s stays as it was. Fix the cause, or set cluster.enabled false", err, dir)
-		}
+	joiner, ok := a.opts.Modules.Factories[clusterModule].(group.Joiner)
+	if !ok {
+		return errors.New("module " + clusterModule + ": it cannot join a group")
 	}
-	if id, ok := mesh.Identity(dir); ok {
-		a.groupNodeID = id
+	who, err := joiner.Join(cfg, a.dataDir, a.log)
+	if err != nil {
+		return err
 	}
-	if key, ok := mesh.HashKey(dir); ok {
-		if testGroupHashKey != nil {
-			key = *testGroupHashKey
-		}
-		a.groupHashKey = &key
+	a.groupNodeID, a.groupHashKey = who.NodeID, who.HashKey
+	if testGroupHashKey != nil && who.HashKey != nil {
+		a.groupHashKey = testGroupHashKey
 	}
 	return nil
 }

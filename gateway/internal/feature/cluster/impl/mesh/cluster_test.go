@@ -602,19 +602,19 @@ func sayHello(t *testing.T, dir, addr string) error {
 
 func TestGroupIsFullAtSixteenGateways(t *testing.T) {
 	nodes := []*testNode{newTestNode(t, "web-1")}
-	for i := 2; i <= MaxGateways+1; i++ {
+	for i := 2; i <= maxGateways+1; i++ {
 		nodes = append(nodes, newTestNode(t, fmt.Sprintf("web-%d", i)))
 	}
 	inGroup(t, testSecret, nodes...)
 	a := nodes[0]
 	a.peers = nil
 	a.start()
-	for _, n := range nodes[1:MaxGateways] {
+	for _, n := range nodes[1:maxGateways] {
 		if err := sayHello(t, n.dir, a.addr); err != nil {
 			t.Fatalf("%s: %v", n.name, err)
 		}
 	}
-	if err := sayHello(t, nodes[MaxGateways].dir, a.addr); err == nil || !strings.Contains(err.Error(), "the group is full") {
+	if err := sayHello(t, nodes[maxGateways].dir, a.addr); err == nil || !strings.Contains(err.Error(), "the group is full") {
 		t.Fatalf("the seventeenth gateway: %v", err)
 	}
 	// A member already in the group is let in again (a restart).

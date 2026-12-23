@@ -90,6 +90,11 @@ func TestCoreHasNoModules(t *testing.T) {
 		t.Fatalf("%v, want an error that names dashboard.enabled, what to set and the module", err)
 	}
 	site += "dashboard: {enabled: false}\n"
+	// A gateway that belongs to a group never runs alone.
+	group := fmt.Sprintf("cluster: {enabled: true, listen: %q, secret_file: %q}\n", testport.Free(t), filepath.Join(dir, "secret"))
+	if err := load(site + rulesOff + behaviourOff + group); err == nil || !strings.Contains(err.Error(), "cluster.enabled") || !strings.Contains(err.Error(), "schild.cluster") {
+		t.Fatalf("%v, want an error that names cluster.enabled and the module", err)
+	}
 	// So is the agent API. Its switch lies in schild.db, so this is the last check.
 	if err := load(site + rulesOff + behaviourOff); err == nil || !strings.Contains(err.Error(), "agent_api.enabled") || !strings.Contains(err.Error(), "schild.agentapi") {
 		t.Fatalf("%v, want an error that names agent_api.enabled and the module", err)

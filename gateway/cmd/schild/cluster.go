@@ -16,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
@@ -66,7 +65,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	if err != nil {
 		return err
 	}
-	dir := clusterimpl.ClusterDir(app.DataDir(cfg, *data))
+	dir := mesh.Dir(app.DataDir(cfg, *data))
 	switch sub {
 	case "remove":
 		if len(pos) != 1 {

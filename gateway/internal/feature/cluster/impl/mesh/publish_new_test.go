@@ -60,8 +60,8 @@ func TestCancelNewStopsTheHandoverOfAThing(t *testing.T) {
 	if err := a.node.CancelNew(testClass, "mine", []byte("what was cancelled")); err != nil {
 		t.Fatalf("a thing without a record: %v", err)
 	}
-	if _, err := a.node.PublishNew(testClass, "mine", block("mine", time.Time{})); !errors.Is(err, ErrCancelled) {
-		t.Fatalf("the handover of a cancelled thing: %v, want ErrCancelled", err)
+	if _, err := a.node.PublishNew(testClass, "mine", block("mine", time.Time{})); !errors.Is(err, errCancelled) {
+		t.Fatalf("the handover of a cancelled thing: %v, want errCancelled", err)
 	}
 	if got := a.holds("mine"); got != "" {
 		t.Fatalf("a cancelled thing has a record: %q", got)

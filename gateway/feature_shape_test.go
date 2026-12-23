@@ -23,7 +23,7 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
-	"cluster", "waf_crowdsec",
+	"waf_crowdsec",
 }
 
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
