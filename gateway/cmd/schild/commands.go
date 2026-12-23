@@ -9,8 +9,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/status_command"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/setup_wizard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/host/failopen/front_command"
-	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 	"github.com/deutschland-schild/schild/gateway/internal/host/logcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/process_log"
 )
 
 // longDescription is the head of `schild help`.
@@ -49,4 +49,4 @@ func init() {
 	}
 }
 
-func logger() *slog.Logger { return hostcli.Logger("schild") }
+func logger() *slog.Logger { return process_log.Logger("schild") }

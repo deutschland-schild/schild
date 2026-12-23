@@ -20,7 +20,7 @@ The request path is one chain, top-down, and imports only point down:
 | Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck` |
 | Other features | `internal/feature/*` | Changing one capability around them: `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
 | Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
-| Libraries | `internal/lib/*` | Adding a helper without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent` |
+| Libraries | `internal/lib/*` | Adding a helper without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `useragent` |
 | Host | `internal/host/*` | Host checks, agent, nftables, log check, `schild front`: what runs outside the gateway |
 | Cluster | `internal/feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
 | Wiring root | `internal/core` | Constructing components, swaps, loops, listeners |

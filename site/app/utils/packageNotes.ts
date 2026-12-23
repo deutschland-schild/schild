@@ -132,6 +132,7 @@ export const packageNotes: Record<string, string> = {
   'lib/passhash': 'Hashes and verifies dashboard passwords.',
   'lib/pathtpl': 'Converts concrete request paths into reusable path templates.',
   'lib/problem': 'Writes API errors as problem details (RFC 9457).',
+  'lib/process_log': 'Makes the logger of schild-agent and of the front proxy.',
   'lib/redact': 'Removes sensitive values before local storage.',
   'lib/tlslisten': 'Puts TLS on the listener of a management API.',
   'lib/uaclass': 'Sorts User-Agent headers into the classes the monitoring counts.',

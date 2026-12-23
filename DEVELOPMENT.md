@@ -37,7 +37,7 @@ python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 | Protections | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`: self-contained, no imports between them |
 | Other features | `gateway/internal/feature/*` | `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
 | Management APIs | `gateway/internal/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |
-| Libraries | `gateway/internal/lib/*` | Without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `redact`, `useragent` |
+| Libraries | `gateway/internal/lib/*` | Without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `useragent` |
 | Host | `gateway/internal/host/*` | What runs outside the gateway: `hostagent`, `hostcheck`, `hostcli`, `hostsetup`, `nftfw`, `logcheck`, `failopen` |
 | Cluster | `gateway/internal/feature/cluster` | The group of gateways: what it shares, peers and signed changes in the background |
 | Wiring root | `gateway/internal/core` | Explicit composition (`core.NewGateway`), reload swaps, lifecycle loops, listeners |
