@@ -56,10 +56,6 @@ upstream:
 			name: "equals_proxy",
 			yaml: "config_version: 0\nnode_name: edge-1\nlisten:\n  health: \"0.0.0.0:8080\"\nupstream:\n  url: \"http://127.0.0.1:3000\"\n",
 		},
-		{
-			name: "equals_agent_api",
-			yaml: "config_version: 0\nnode_name: edge-1\nlisten:\n  health: \"127.0.0.1:8789\"\nagent_api:\n  enabled: true\n  listen: \"127.0.0.1:8789\"\nupstream:\n  url: \"http://127.0.0.1:3000\"\n",
-		},
 	}
 
 	for _, tc := range collisions {

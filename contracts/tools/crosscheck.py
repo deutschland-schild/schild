@@ -713,10 +713,6 @@ def site_config(v):
     hl = lis.get("health", "")
     if hl and hl in (dash, met, lis.get("proxy", "")):
         raise Reject("config", "listen.health shared")
-    if "agent_api" in v:  # v0.4 MVP-21: own loopback listener, never the dashboard, metrics or health one
-        al = v["agent_api"].get("listen", "127.0.0.1:8789")
-        if al in (dash, met) or (hl and al == hl):
-            raise Reject("config", "agent_api.listen shared")
     d = v.get("dashboard", {})  # D114: dashboard.tls
     dtls = d.get("tls", {})
     cert, key = dtls.get("cert_file", ""), dtls.get("key_file", "")

@@ -75,8 +75,8 @@ func writeIngress(t *testing.T, hosts ...string) *ingressSite {
 	t.Setenv("SCHILD_DATA_DIR", s.dir)
 	s.caddyfile, s.yaml = filepath.Join(s.dir, "Caddyfile"), filepath.Join(s.dir, "schild.yaml")
 	s.write(s.caddyfile, s.text(hosts...))
-	s.write(s.yaml, fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {dashboard: %q, metrics: %q}\ningress: {caddyfile: %s}\n",
-		testport.Free(t), testport.Free(t), testport.Free(t), s.caddyfile))
+	s.write(s.yaml, fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {dashboard: %q, metrics: %q}\ningress: {caddyfile: %s}\n",
+		testport.Free(t), testport.Free(t), s.caddyfile))
 	return s
 }
 

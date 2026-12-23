@@ -71,6 +71,12 @@ var ScopeHelp = map[string]string{
 // ScopeList is Scopes for help and error texts: "agent:read, export:read, ...".
 func ScopeList() string { return strings.Join(Scopes, ", ") }
 
+// Settings of the module agentapi without a value.
+const (
+	DefaultListen  = "127.0.0.1:8789"
+	DefaultLogDays = 30
+)
+
 // CodeScopeRequired is the problem code of a 403 on a write operation with a
 // token that lacks its scope. It differs from forbidden on purpose, so that an
 // agent can tell the operator what to do.

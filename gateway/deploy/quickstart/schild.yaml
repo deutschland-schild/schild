@@ -44,13 +44,12 @@ listen:
   dashboard: "0.0.0.0:8788"
 
 # The agent API (docs: "Agent-API einrichten") is on by default and answers
-# nothing without a token (schild token add). Inside a container it has to
-# listen on all interfaces of the container, like the dashboard; compose.yaml
-# publishes it on the host's 127.0.0.1 only. Never publish port 8789 on a
-# public address. To switch it off: the dashboard under Einstellungen, or
-# enabled: false here, which the dashboard cannot undo.
-agent_api:
-  listen: "0.0.0.0:8789"
+# nothing without a token (schild token add). Its settings are not in this
+# file: it is a module, and they lie in Caddy's JSON at
+# apps.schild.modules.agentapi. Inside a container it has to listen on
+# "0.0.0.0:8789" there; with its default 127.0.0.1:8789 the port that
+# compose.yaml publishes on the host's 127.0.0.1 reaches nothing. Never publish
+# port 8789 on a public address.
 
 # The server check: schild shows the reports of "schild check" under "Server"
 # in the dashboard. The check runs on the host, not in the container, and

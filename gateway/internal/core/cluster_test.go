@@ -43,6 +43,8 @@ type groupNode struct {
 	mode string
 	// extra: more YAML of this node's schild.yaml.
 	extra string
+	// moduleSettings: apptest.Options.ModuleSettings of this node.
+	moduleSettings map[string]string
 	// beforeLoops runs on the gateway of the next start before its loops run.
 	beforeLoops func(gw *core.Gateway)
 }
@@ -61,7 +63,7 @@ func (g *groupNode) clusterYAML() string {
 
 func (g *groupNode) start(t *testing.T) {
 	t.Helper()
-	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: g.clusterYAML() + g.extra, Mode: g.mode, BeforeLoops: g.beforeLoops})
+	g.h = apptest.New(t, apptest.Options{Dir: g.dir, Extra: g.clusterYAML() + g.extra, ModuleSettings: g.moduleSettings, Mode: g.mode, BeforeLoops: g.beforeLoops})
 	if nodeOf(g.h) == nil {
 		t.Fatalf("%s: no cluster node", g.name)
 	}

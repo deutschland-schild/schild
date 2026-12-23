@@ -31,7 +31,7 @@ const (
 // TestCoreHasNoModules: the plugin without package standard registers no
 // module. It does not start with a rule repository on, as each is by default:
 // nothing would inspect the requests. The same holds for the behaviour rules,
-// the rate limits and the agent API. With all of them off it serves the website without rules.
+// the rate limits and the dashboard. With all of them off it serves the website without rules.
 func TestCoreHasNoModules(t *testing.T) {
 	if n := len(caddyplugin.Modules()); n != 0 {
 		t.Fatalf("%d modules in the core", n)
@@ -52,8 +52,8 @@ func TestCoreHasNoModules(t *testing.T) {
 		}
 		return caddy.Load(cfg, true)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: %q}\n",
-		testport.Free(t), addr, testport.Free(t), testport.Free(t), backend.URL)
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: %q}\n",
+		addr, testport.Free(t), testport.Free(t), backend.URL)
 	t.Cleanup(func() { _ = caddy.Stop() })
 	for rules, on := range map[string]string{
 		"": "rules.crs.state, rules.crowdsec.state, rules.local.state",
@@ -100,11 +100,7 @@ func TestCoreHasNoModules(t *testing.T) {
 	if _, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(inGroup), map[string]any{"filename": filepath.Join(dir, "schild.yaml")}); err == nil || !strings.Contains(err.Error(), "cluster.enabled") || !strings.Contains(err.Error(), "schild.cluster") {
 		t.Fatalf("with a Caddyfile: %v, want an error that names cluster.enabled and the module", err)
 	}
-	// So is the agent API. Its switch lies in schild.db, so this is the last check.
-	if err := load(site + rulesOff + behaviourOff); err == nil || !strings.Contains(err.Error(), "agent_api.enabled") || !strings.Contains(err.Error(), "schild.agentapi") {
-		t.Fatalf("%v, want an error that names agent_api.enabled and the module", err)
-	}
-	if err := load(strings.Replace(site, "agent_api: {", "agent_api: {enabled: false, ", 1) + rulesOff + behaviourOff); err != nil {
+	if err := load(site + rulesOff + behaviourOff); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]int{"/hello": 200, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E": 200} {
@@ -126,8 +122,8 @@ func TestRoutesWithoutTheirModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte(`[{"id": "shop", "hosts": ["shop.example"]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\ndashboard: {enabled: false}\nagent_api: {listen: %q}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff,
-		testport.Free(t), testport.Free(t), testport.Free(t), testport.Free(t))
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\ndashboard: {enabled: false}\nlisten: {proxy: %q, dashboard: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:1\"}\n"+rulesOff+behaviourOff,
+		testport.Free(t), testport.Free(t), testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {
 		t.Fatal(err)

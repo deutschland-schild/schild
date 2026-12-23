@@ -28,26 +28,18 @@ const (
 	agentSwitch = "agent_api_v1"
 )
 
-// Without the module a gateway starts only when the agent API is off, by
-// schild.yaml or by the switch of the dashboard. The error names what turns it on.
+// Without the module a gateway has no agent API. It does not start while the dashboard has
+// it switched on, and the error names what helps.
 func TestAgentAPIOnWithoutTheModule(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noAgentAPI, NewFails: true})
-	for _, want := range []string{"agent_api.enabled is true", noAgentAPI, "set agent_api.enabled to false"} {
-		if !strings.Contains(h.NewErr.Error(), want) {
-			t.Errorf("%v does not name %q", h.NewErr, want)
-		}
-	}
-	if strings.Contains(h.NewErr.Error(), "dashboard") {
-		t.Errorf("%v names the dashboard, and nobody used its switch", h.NewErr)
-	}
 	for _, c := range []struct {
-		stored, yaml, refused string
+		stored, refused string
 	}{
-		{stored: `{"enabled":true}`, refused: "the dashboard switched the agent API on"},
-		{stored: `{"enabled":true}`, yaml: "agent_api: {enabled: false}\n"}, // the file is final
+		{stored: `{"enabled":true}`, refused: "the dashboard switched the agent API on, and the module " + noAgentAPI + " is not loaded"},
+		{stored: `not JSON`, refused: "the switch of the agent API"},
 		{stored: `{"enabled":false}`},
-		{stored: `{"user":"admin"}`, refused: "agent_api.enabled is true"}, // a part of the switch of a group says nothing
+		{stored: `{"user":"admin"}`}, // a part of the switch of a group says nothing
+		{},                           // nobody used the switch
 	} {
 		dir := t.TempDir()
 		if err := os.MkdirAll(filepath.Join(dir, "data"), 0o700); err != nil {
@@ -57,13 +49,15 @@ func TestAgentAPIOnWithoutTheModule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.Put(t.Context(), agentSwitch, []byte(c.stored)); err != nil {
-			t.Fatal(err)
+		if c.stored != "" {
+			if err := st.Put(t.Context(), agentSwitch, []byte(c.stored)); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if err := st.Close(); err != nil {
 			t.Fatal(err)
 		}
-		h := apptest.New(t, apptest.Options{Dir: dir, Without: noAgentAPI, Extra: c.yaml, NewFails: c.refused != ""})
+		h := apptest.New(t, apptest.Options{Dir: dir, Without: noAgentAPI, NewFails: c.refused != ""})
 		if c.refused != "" {
 			if !strings.Contains(h.NewErr.Error(), c.refused) {
 				t.Errorf("%s: %v, want %q", c.stored, h.NewErr, c.refused)
@@ -93,9 +87,9 @@ func TestAgentAPIOnWithoutTheModule(t *testing.T) {
 func TestReloadOfTheAgentAPI(t *testing.T) {
 	addr, moved := apptest.FreeAddr(t), apptest.FreeAddr(t)
 	section := func(addr string, perMinute int) string {
-		return fmt.Sprintf("agent_api: {listen: %q, requests_per_minute: %d}\n", addr, perMinute)
+		return fmt.Sprintf(`{"listen": %q, "requests_per_minute": %d}`, addr, perMinute)
 	}
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: section(addr, 3)})
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"agentapi": section(addr, 3)}})
 	h.Login()
 	reload := func(old, next string) {
 		t.Helper()
@@ -120,7 +114,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 		}
 	}
 	before := apptest.Module[*agentapi.AgentAPIService](h)
-	reload("agent_api:", "waiting_page: {enabled: false}\nagent_api:")
+	reload("\nwaf:\n", "\nwaiting_page: {enabled: false}\nwaf:\n")
 	after := apptest.Module[*agentapi.AgentAPIService](h)
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
@@ -149,16 +143,18 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 	}
 
 	// Its settings come with a reload, the port too.
-	reload(section(addr, 3), section(moved, 100))
+	h.ModuleSettings["agentapi"] = section(moved, 100)
+	reload("", "")
 	if code, b := callAgent(t, moved, tok, "GET", catalogue, ""); code != http.StatusOK {
 		t.Errorf("with the higher limit: %d %s", code, b)
 	}
 	if code := agentStatus(addr); code != 0 {
 		t.Errorf("the old address still answers %d", code)
 	}
-	reload(section(moved, 100), "agent_api: {enabled: false}\n")
+	h.ModuleSettings["agentapi"] = `{"enabled": false}`
+	reload("", "")
 	if code := agentStatus(moved); code != 0 {
-		t.Errorf("switched off in schild.yaml, and it answers %d", code)
+		t.Errorf("switched off in the settings, and it answers %d", code)
 	}
 	// Every call is in the log, whichever instance took it.
 	h.WaitFor("the call log", func() bool {

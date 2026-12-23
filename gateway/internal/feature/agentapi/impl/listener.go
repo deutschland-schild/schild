@@ -24,7 +24,7 @@ const anyInterfaceEnv = "SCHILD_AGENT_API_ANY_INTERFACE"
 // errAnyInterface: 0.0.0.0 is for a container that publishes the port on the
 // loopback of its host. On a host it would open the API to the network over
 // plain HTTP, so the listener stays closed there.
-var errAnyInterface = errors.New("agent_api.listen names every interface, which schild opens in a container only: use 127.0.0.1, or set " + anyInterfaceEnv + "=1 if the port is not reachable from outside")
+var errAnyInterface = errors.New("agentapi.listen names every interface, which schild opens in a container only: use 127.0.0.1, or set " + anyInterfaceEnv + "=1 if the port is not reachable from outside")
 
 // open binds the address before it returns, so a port in use is an error here
 // and not a line in the log.
@@ -32,7 +32,7 @@ func (l *listener) open(s *AgentAPIService) error {
 	if l.server != nil {
 		return nil
 	}
-	addr := s.cfg().AgentAPI.Listen
+	addr := s.apiConfig.Listen
 	if anyInterface(addr) && !inContainer() && os.Getenv(anyInterfaceEnv) != "1" {
 		l.lastErr = errAnyInterface.Error()
 		return errAnyInterface

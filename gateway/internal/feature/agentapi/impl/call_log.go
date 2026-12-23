@@ -61,7 +61,7 @@ func (s *AgentAPIService) takeRefused(all bool) []store.AgentCall {
 	return rows
 }
 
-// writeCallLog writes the call log and prunes it (agent_api.log_days).
+// writeCallLog writes the call log and prunes it (log_days).
 func (s *AgentAPIService) writeCallLog(ctx context.Context) {
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
@@ -78,7 +78,7 @@ func (s *AgentAPIService) writeCallLog(ctx context.Context) {
 		}
 		batch = batch[:0]
 	}
-	_ = s.store.PruneAgentCalls(ctx, s.now().Add(-time.Duration(s.cfg().AgentAPI.LogDays)*24*time.Hour))
+	_ = s.store.PruneAgentCalls(ctx, s.now().Add(-time.Duration(s.apiConfig.LogDays)*24*time.Hour))
 	for {
 		select {
 		case <-ctx.Done():
@@ -99,7 +99,7 @@ func (s *AgentAPIService) writeCallLog(ctx context.Context) {
 		case <-t.C:
 			flush()
 		case <-prune.C:
-			_ = s.store.PruneAgentCalls(ctx, s.now().Add(-time.Duration(s.cfg().AgentAPI.LogDays)*24*time.Hour))
+			_ = s.store.PruneAgentCalls(ctx, s.now().Add(-time.Duration(s.apiConfig.LogDays)*24*time.Hour))
 		}
 	}
 }

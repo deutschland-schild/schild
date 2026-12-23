@@ -22,7 +22,7 @@ var TokenCommand = command_line.Command{
 	Name:  "token",
 	Short: "Manages the tokens of the agent API",
 	Long: `  schild token add [--scope SCOPE] [--expires 90d] [--label TEXT] | list | revoke ID | log [ID]
-      agent API tokens (agent_api in schild.yaml); shown once, stored hashed;
+      agent API tokens (module agentapi); shown once, stored hashed;
       SCOPE: ` + contractapi.ScopeList() + `; write scopes need --label`,
 	Run: runTokenCommand,
 }

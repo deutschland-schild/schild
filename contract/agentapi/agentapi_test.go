@@ -105,26 +105,6 @@ func TestTokens(t *testing.T) {
 	}
 }
 
-// The Go defaults of the block limits are the schema defaults (D42).
-func TestBlockLimitDefaults(t *testing.T) {
-	var doc struct {
-		Properties struct {
-			AgentAPI struct {
-				Properties map[string]struct {
-					Default any `json:"default"`
-				} `json:"properties"`
-			} `json:"agent_api"`
-		} `json:"properties"`
-	}
-	if err := json.Unmarshal(schema.Files()["config/schild.schema.json"], &doc); err != nil {
-		t.Fatal(err)
-	}
-	p := doc.Properties.AgentAPI.Properties
-	if p["block_writes_per_hour"].Default != float64(DefaultBlockWritesPerHour) || p["max_agent_blocks"].Default != float64(DefaultMaxAgentBlocks) {
-		t.Fatalf("schema defaults %+v", p)
-	}
-}
-
 func TestPseudonyms(t *testing.T) {
 	k1, k2 := []byte("0123456789abcdef0123456789abcdef"), []byte("fedcba9876543210fedcba9876543210")
 	a := netip.MustParseAddr("203.0.113.42")

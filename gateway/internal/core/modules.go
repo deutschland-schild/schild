@@ -164,7 +164,7 @@ func (gw *Gateway) checkModules(ctx context.Context, from map[string]modules.Sch
 		checkRoutesModule(gw.dataDir, from),
 		CheckRulesModule(next, from),
 		CheckBehaviourModule(next, from),
-		gw.checkAgentModule(ctx, next, from),
+		gw.checkAgentModule(ctx, from),
 		CheckDashboardModule(next, from),
 		CheckModuleListeners(next, from),
 		gw.checkWebsiteBlocks(ctx, from),

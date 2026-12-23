@@ -9,7 +9,7 @@ info:
 
     ## Access
 
-    http://127.0.0.1:8789/agent/v0 on the gateway host (schild.yaml agent_api.listen; on by default, the
+    http://127.0.0.1:8789/agent/v0 on the gateway host (setting listen of the module agentapi; on by default, the
     operator can switch it off), from elsewhere through an SSH tunnel. Send `Authorization: Bearer sat1_...` on every call. A
     person creates the token on the host:
     `schild token add --scope exceptions:write --expires 90d --label coding-agent`.
@@ -56,7 +56,7 @@ info:
     operation can answer 400 `invalid`, 401 `unauthenticated` (missing, expired or revoked token), 403
     `forbidden` and 429 `rate_limited` with Retry-After; the others are named at the operation.
 
-    Per token 120 requests per minute and 2 at a time (agent_api.requests_per_minute, max_concurrent). Answers
+    Per token 120 requests per minute and 2 at a time (requests_per_minute, max_concurrent). Answers
     are at most 1 MiB and pages at most 200 items; continue with `cursor` set to `next_cursor`. Requests with
     an Origin header or another Host are refused. Every call is in the call log (`schild token log`).
 

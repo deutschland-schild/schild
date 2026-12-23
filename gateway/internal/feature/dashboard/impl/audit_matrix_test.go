@@ -1269,7 +1269,7 @@ func agentToken(t testing.TB, h *apptest.Harness, scope, label string) string {
 // entries it names, the pages of a small limit hold every entry once, and a
 // filter or cursor that is not valid is 400.
 func TestAuditFiltersAndPaging(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n"})
+	h := apptest.New(t, apptest.Options{})
 	oneSite(h)
 	h.Login()
 	log := &audittest.Log{T: t, Get: func(q string) (int, []byte) { return h.API("GET", "/audit?"+q, nil) }}

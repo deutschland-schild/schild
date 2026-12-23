@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -43,7 +44,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 		Gate: gate.New(gate.Settings{Resolver: res}),
 	}
 	gw.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewAllowlistService(modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
-	api := agentapi.NewAgentAPIService(gw.core(), new(agentapi.AgentAPIState))
+	api := agentapi.NewAgentAPIService(agent_config.AgentAPIConfig{}, gw.core(), new(agentapi.AgentAPIState))
 
 	addBlock := func(ip string, dur time.Duration, inc string) {
 		eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip),

@@ -89,8 +89,13 @@ type agent struct {
 	token string
 }
 
-func newAgent(t *testing.T, extra string) *agent {
-	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n" + extra})
+// agentSettings are the module settings with these fields of the JSON.
+func agentSettings(fields string) map[string]string {
+	return map[string]string{"agentapi": "{" + fields + "}"}
+}
+
+func newAgent(t *testing.T, fields string) *agent {
+	h := apptest.New(t, apptest.Options{ModuleSettings: agentSettings(fields)})
 	a := &agent{t: t, h: h, srv: serverOf(h).Handler(listen)}
 	a.token = a.addToken(contractapi.ScopeAgentRead, 90*24*time.Hour)
 	return a
@@ -307,7 +312,7 @@ func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 // TestAgentEventWouldBlockReason: a request passed by the gateway in mode
 // observe carries would_block_reason on its agent event.
 func TestAgentEventWouldBlockReason(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Mode: "observe", Extra: "agent_api:\n  enabled: true\n"})
+	h := apptest.New(t, apptest.Options{Mode: "observe"})
 	a := &agent{t: t, h: h, srv: serverOf(h).Handler(listen)}
 	a.token = a.addToken(contractapi.ScopeAgentRead, 24*time.Hour)
 	if r := h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.57", "", ""); r.StatusCode != 200 {
@@ -337,7 +342,7 @@ func TestAgentEventWouldBlockReason(t *testing.T) {
 }
 
 func TestAgentAPIRateLimit(t *testing.T) {
-	a := newAgent(t, "  requests_per_minute: 3\n")
+	a := newAgent(t, `"requests_per_minute": 3`)
 	for i := 0; i < 3; i++ {
 		a.get("/agent/v0/monitoring/catalogue")
 	}

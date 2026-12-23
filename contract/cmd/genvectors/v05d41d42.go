@@ -17,7 +17,7 @@ func genBodyLimitsAndAgentBlocks(g *gen) {
 	genAgentBlock(g)
 	genWaitingPageBodyBusy(g)
 	genStorageBudgetBody(g)
-	genSiteConfigBodyLimitsAndAgentBlocks(g)
+	genSiteConfigBodyLimits(g)
 	genEventsAgentBlocks(g)
 	genHubWriteAgentBlocks(g)
 }
@@ -294,7 +294,7 @@ func genStorageBudgetBody(g *gen) {
 	in("disk-budget-body-spool-error", "D41: a disk smaller than the budget refuses the start; lower waf.body.max_in_flight_bytes.", 4*gib, 3*gib, "error")
 }
 
-func genSiteConfigBodyLimitsAndAgentBlocks(g *gen) {
+func genSiteConfigBodyLimits(g *gen) {
 	const c = "config/schild"
 	ctx := vectors.Context{}
 	add := func(valid bool, code contract.Code, name, desc string, key string, v m) {
@@ -316,10 +316,6 @@ func genSiteConfigBodyLimitsAndAgentBlocks(g *gen) {
 	add(false, contract.CodeSchema, "waf-body-unknown-key", "D41: the rate keys are not part of this version.", "waf", body(m{"min_rate_bytes_per_s": 1024}))
 	add(false, contract.CodeSchema, "waf-upload-routes-not-yet", "D41: upload routes are not part of this version.", "waf", m{"upload_routes": []any{}})
 	add(false, contract.CodeSchema, "waf-raw-too-low", "D41: at least 1 KiB.", "waf", m{"raw_body_limit_bytes": 10})
-	add(true, "", "agent-block-limits", "D42: the block limits of the agent API.", "agent_api", m{"enabled": true, "block_writes_per_hour": 10, "max_agent_blocks": 50})
-	add(false, contract.CodeSchema, "agent-block-writes-zero", "D42: at least 1.", "agent_api", m{"block_writes_per_hour": 0})
-	add(false, contract.CodeSchema, "agent-block-writes-high", "D42: at most 36000.", "agent_api", m{"block_writes_per_hour": 36001})
-	add(false, contract.CodeSchema, "agent-max-blocks-high", "D42: at most 4096.", "agent_api", m{"max_agent_blocks": 4097})
 }
 
 func genEventsAgentBlocks(g *gen) {

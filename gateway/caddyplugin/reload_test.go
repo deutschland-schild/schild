@@ -44,7 +44,6 @@ geo:
   db_path: ` + filepath.Join(dir, "geo", "geo.mmdb") + `
 storage:
   path: ` + filepath.Join(dir, "data") + `
-agent_api: {listen: "` + testport.Free(t) + `"}
 rules:
   crowdsec: {auto_update: false}
   local: {dir: "` + filepath.Join(dir, "rules.d") + `"}

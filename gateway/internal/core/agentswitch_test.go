@@ -5,6 +5,7 @@ package core_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -92,15 +93,20 @@ func TestAgentAPISwitch(t *testing.T) {
 	}
 }
 
-// TestAgentAPIOffInConfigIsFinal: enabled false in schild.yaml cannot be
+// agentAPIOn are the module settings that open the agent API on addr.
+func agentAPIOn(addr string) map[string]string {
+	return map[string]string{"agentapi": fmt.Sprintf(`{"listen": %q}`, addr)}
+}
+
+// TestAgentAPIOffInConfigIsFinal: enabled false in the settings cannot be
 // switched on in the dashboard (409 config_limit); a reset is fine.
 func TestAgentAPIOffInConfigIsFinal(t *testing.T) {
 	addr := apptest.FreeAddr(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: "agent_api: {enabled: false, listen: \"" + addr + "\"}\n"})
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"agentapi": fmt.Sprintf(`{"enabled": false, "listen": %q}`, addr)}})
 	h.Login()
 	code, b := h.API("PUT", "/agent-api", map[string]any{"enabled": true})
 	if code != 409 || !strings.Contains(string(b), "config_limit") {
-		t.Fatalf("switching on against schild.yaml: %d %s", code, b)
+		t.Fatalf("switching on against the settings: %d %s", code, b)
 	}
 	st := agentState(t, h, "PUT", map[string]any{"reset": true}, 200)
 	if st.Enabled || st.ConfigEnabled || st.Source != "config" || st.Listening {
@@ -112,10 +118,10 @@ func TestAgentAPIOffInConfigIsFinal(t *testing.T) {
 }
 
 // TestAgentAPIOffSurvivesRestart: switched off in the dashboard, off after a
-// restart, although schild.yaml has it on.
+// restart, although the settings have it on.
 func TestAgentAPIOffSurvivesRestart(t *testing.T) {
 	addr := apptest.FreeAddr(t)
-	o := apptest.Options{Listeners: true, Extra: "agent_api: {listen: \"" + addr + "\"}\n"}
+	o := apptest.Options{Listeners: true, ModuleSettings: agentAPIOn(addr)}
 	h := apptest.New(t, o)
 	h.Login()
 	agentState(t, h, "PUT", map[string]any{"enabled": false}, 200)
@@ -144,7 +150,7 @@ func TestAgentAPIAnyInterfaceNeedsContainer(t *testing.T) {
 		t.Skip("runs in a container")
 	}
 	_, port, _ := net.SplitHostPort(apptest.FreeAddr(t))
-	o := apptest.Options{Listeners: true, Extra: "agent_api: {listen: \"0.0.0.0:" + port + "\"}\n"}
+	o := apptest.Options{Listeners: true, ModuleSettings: agentAPIOn("0.0.0.0:" + port)}
 	h := apptest.New(t, o)
 	h.Login()
 	st := agentState(t, h, "GET", nil, 200)

@@ -42,12 +42,12 @@ const (
 
 // auditAgent is a gateway with the agent API, one website and a session of
 // the dashboard to read the whole log with.
-func auditAgent(t *testing.T, extra string) *apptestAgent {
+func auditAgent(t *testing.T, fields string) *apptestAgent {
 	t.Helper()
-	if !strings.Contains(extra, "requests_per_minute") {
-		extra += "  requests_per_minute: 600\n"
+	if fields == "" {
+		fields = `"requests_per_minute": 600`
 	}
-	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n" + extra})
+	h := apptest.New(t, apptest.Options{ModuleSettings: agentSettings(fields)})
 	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
 	h.Login()
 	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
@@ -599,7 +599,7 @@ func refusedOf(all []audittest.Entry, action, operation, tokenID string) (entrie
 // in a refused entry with the action the catalogue says, gathered per
 // token, client and minute with their count.
 func TestAuditAgentRefused(t *testing.T) {
-	a := auditAgent(t, "  requests_per_minute: 5\n")
+	a := auditAgent(t, `"requests_per_minute": 5`)
 	h := a.h
 	var marks audittest.Markers
 	minute := time.Now().UTC().Truncate(time.Minute)
@@ -664,7 +664,7 @@ func TestAuditAgentRefused(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	h2 := apptest.New(t, apptest.Options{Dir: dir, Extra: "agent_api:\n  enabled: true\n"})
+	h2 := apptest.New(t, apptest.Options{Dir: dir})
 	h2.Login()
 	all := wholeLog(t, h2, "").All("")
 	readID, fwID := contractapi.TokenID(read), contractapi.TokenID(fw)
@@ -748,7 +748,7 @@ func TestAuditRefusedAtStop(t *testing.T) {
 		if err := a.h.Stop(); err != nil {
 			t.Fatal(err)
 		}
-		h2 := apptest.New(t, apptest.Options{Dir: dir, Extra: "agent_api:\n  enabled: true\n"})
+		h2 := apptest.New(t, apptest.Options{Dir: dir})
 		h2.Login()
 		count := 0.0
 		for _, e := range wholeLog(t, h2, "").All("class=refused") {

@@ -60,7 +60,9 @@ example.com {
 The schild.yaml is the same file `schild run` reads: `storage.path` (data
 directory with `schild.db`), `waf`, `rules`, `allowlist`, `geo`,
 `listen.dashboard` (default `127.0.0.1:8788`), `listen.metrics` (default
-`127.0.0.1:9101`), `agent_api.listen` (default `127.0.0.1:8789`). Its
+`127.0.0.1:9101`). The settings of some modules lie in Caddy's JSON at
+`apps.schild.modules` instead, such as `listen` of `agentapi` (default
+`127.0.0.1:8789`). Its
 `listen.proxy` and `upstream` are not used in the plugin: Caddy serves the
 sites; the `reverse_proxy` in the site block (not `upstream.url`) names the
 application. `config.ParseSite` still validates the file as a whole, so

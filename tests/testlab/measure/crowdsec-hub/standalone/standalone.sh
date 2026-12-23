@@ -39,9 +39,6 @@ storage:
   path: /m26/data
 monitoring:
   enabled: true
-agent_api:
-  enabled: true
-  listen: "127.0.0.1:8789"
 EOF
 /tmp/m26/bin/spec21 geo -out "$T/geo.mmdb" > /dev/null
 cp "$L/schild" "$L/schild-release" "$T/"; cp "$U/run-inner.sh" "$T/run-inner.sh"

@@ -25,7 +25,7 @@ import (
 
 func hubAgent(t *testing.T) *apptestAgent {
 	t.Helper()
-	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n  requests_per_minute: 600\n"})
+	h := apptest.New(t, apptest.Options{ModuleSettings: agentSettings(`"requests_per_minute": 600`)})
 	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 }
 
@@ -214,7 +214,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 // A rule disabled through the agent API leaves the WAF at once; one disabled
 // in schild.yaml cannot be enabled here; only updates can be approved.
 func TestAgentDisableRule(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Extra: "agent_api:\n  enabled: true\n  requests_per_minute: 600\n",
+	h := apptest.New(t, apptest.Options{ModuleSettings: agentSettings(`"requests_per_minute": 600`),
 		Rules: "  crs: {disabled_rules: [\"942100\"]}\n"})
 	a := &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 	tok := a.token(contractapi.ScopeRulesWrite, "Coding-Agent")

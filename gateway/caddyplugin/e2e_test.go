@@ -62,6 +62,7 @@ func adaptedCaddyfile(t *testing.T, text string) []byte {
 		logging["logs"] = logs
 	}
 	logs["default"] = map[string]any{"level": "ERROR"}
+	m["apps"].(map[string]any)["schild"] = map[string]any{"modules": modulesOfTest(t, p)}
 	out, err := json.Marshal(m)
 	if err != nil {
 		t.Fatal(err)
