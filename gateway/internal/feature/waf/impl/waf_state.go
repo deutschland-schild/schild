@@ -111,7 +111,7 @@ func (s *WAFState) ReloadShared(ctx context.Context) (crs bool, err error) {
 }
 
 // Hub lets the group hand on the index one node downloaded.
-func (s *WAFState) Hub() modules.HubOfGroup { return s.RuleRegistry.Hub() }
+func (s *WAFState) Hub() waf.HubOfGroup { return s.RuleRegistry.Hub() }
 
 // addRunningConfig starts the updates of the hub with the first config that runs,
 // removeRunningConfig ends them with the last one. A reload does not disturb their schedule.

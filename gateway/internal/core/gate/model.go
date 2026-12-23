@@ -74,7 +74,7 @@ type Modules struct {
 	Bots modules.BotMatcher
 	// WAF inspects the requests (FEAT-02). nil: its module is not in the
 	// build, and requests pass only while Gate.RulesOff says so.
-	WAF modules.WAF
+	WAF waf.WAF
 	// Behaviour holds the scenarios over several requests, the rate limits and
 	// the blocks of clients (FEAT-04 to FEAT-06), nil without its module.
 	Behaviour modules.Behaviour

@@ -49,8 +49,8 @@ var sampleHeaders = map[string]string{
 
 func (s *AgentAPIService) probeDependencies() *probeDependencies {
 	c := s.core
-	rulesOf := func() modules.Rules {
-		m, _, _ := modules.Find[modules.Rules](c) // two are refused with their config
+	rulesOf := func() waf.Rules {
+		m, _, _ := modules.Find[waf.Rules](c) // two are refused with their config
 		return m
 	}
 	return &probeDependencies{mode: c.ForAgentAPI.Mode,

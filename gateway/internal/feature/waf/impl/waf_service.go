@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -111,7 +112,7 @@ func (s *WAFService) auditStands(ctx context.Context, resp host_commands.Respons
 
 var (
 	_ modules.SchildService     = (*WAFService)(nil)
-	_ modules.Rules             = (*WAFService)(nil)
+	_ waf.Rules                 = (*WAFService)(nil)
 	_ cluster.HasSharedTables   = (*WAFService)(nil)
 	_ ruleset.RuleRepositories  = (*WAFService)(nil)
 	_ host_commands.HasCommands = (*WAFService)(nil)

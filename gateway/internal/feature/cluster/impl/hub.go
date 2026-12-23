@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -20,7 +21,7 @@ import (
 //
 // Own rules (rules.d) are files of the deployment and are not shared (ADR-0010).
 
-// hubIndex is the part of modules.HubOfGroup that hands the index on.
+// hubIndex is the part of waf.HubOfGroup that hands the index on.
 type hubIndex interface {
 	SharedIndex() (ruleset.IndexInfo, []byte, bool)
 	WantsIndex(ruleset.IndexInfo) bool
@@ -49,7 +50,7 @@ func (s *ClusterState) hubOfGroup() hubIndex {
 
 // startGroupHub shares the hub index with the group.
 func (s *ClusterState) startGroupHub(ctx context.Context) {
-	rules, _, _ := modules.Find[modules.Rules](s.core)
+	rules, _, _ := modules.Find[waf.Rules](s.core)
 	if rules == nil {
 		return
 	}
