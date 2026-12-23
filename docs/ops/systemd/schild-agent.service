@@ -4,15 +4,15 @@
 # Install on the app VM after `sudo schild-agent enrol ...`.
 #
 # A long-running service, not a timer: the agent schedules its runs itself
-# (host_check.agents.interval_minutes at the gateway, default daily) and keeps
+# (agents.interval_minutes of the gateway's module servercheck, default daily) and keeps
 # its retry state (backoff 30 s doubling, capped at 1 h and the next regular
 # run) between attempts; a timer would lose it. It never listens on a port and
 # accepts no commands; the gateway only answers with an ack.
 #
 # Key (0600) and agent.json live in /etc/schild-agent (`--dir`, default),
 # written once by `schild-agent enrol` (one-time code) or `schild-agent init`
-# (public key in the gateway's schild.yaml); the running agent only reads them.
-# Keep --interval equal to host_check.agents.interval_minutes of the gateway.
+# (public key in agents.keys of the module servercheck); the running agent only reads them.
+# Keep --interval equal to agents.interval_minutes of the gateway.
 # --app PATH (repeatable): the document root of one application (WordPress,
 # TYPO3, Laravel, Nextcloud); only these paths are looked at. Replace /var/www/shop.
 [Unit]
