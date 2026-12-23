@@ -314,7 +314,7 @@ func TestShrinkDoesNotBlockTheWayBack(t *testing.T) {
 func (e *env) setState(t *testing.T, state string) {
 	t.Helper()
 	c := *e.cfg.Load()
-	c.Rules.Crowdsec.State = state
+	c.State = state
 	e.cfg.Store(&c)
 	if err := e.src.SetState(context.Background(), true); err != nil {
 		t.Fatal(err)

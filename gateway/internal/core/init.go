@@ -58,7 +58,8 @@ func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Sit
 		var ov map[string]any
 		if json.Unmarshal(raw, &ov) == nil {
 			if merged, err := gw.merged(ov); err == nil {
-				cfg, gw.overlay = merged, ov
+				cfg = merged
+				gw.overlay = ov
 			} else {
 				gw.log.Warn(droppedOverlayMsg, "err", err)
 				gw.droppedOverlay.Store(true)
@@ -128,7 +129,7 @@ func (gw *Gateway) buildEngines(ctx context.Context, cfg *config.Site) error {
 	if err := gw.applyEvalLimits(cfg, mem); err != nil {
 		return err
 	}
-	gw.Gate.RulesOff = func() bool { return len(rulesOn(gw.Config())) == 0 }
+	gw.Gate.RulesOff = func() bool { return !gw.rulesOn.Load() }
 	gw.Gate.Events = gw.Events
 	gw.Gate.Metrics = gw.Metrics
 	gw.Gate.Log = gw.log

@@ -16,8 +16,6 @@ ingress:
   # their X-Forwarded-For carries the simulated visitor address (documentation ranges).
   trusted_proxies: ["10.66.17.9/32", "10.66.20.0/28"]
   client_ip_headers: [X-Forwarded-For]
-rules:
-  crs: { state: block, paranoia_level: 1, inbound_anomaly_threshold: 5 }
 waf:
   request_body_limit_bytes: 13107200
   eval_timeout_ms: 1000

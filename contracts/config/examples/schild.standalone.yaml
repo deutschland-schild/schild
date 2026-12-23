@@ -9,10 +9,3 @@ ingress:
   storage: /data/caddy
   unprotected_sites:
     - static.example.net
-
-# The rule repositories: OWASP CRS, CrowdSec Hub virtual patches, own rules.
-# Each has one state: off | detect | block. Nothing is sent to CrowdSec.
-rules:
-  crs: { state: block, paranoia_level: 1 }
-  crowdsec: { state: detect }
-  local: { state: block, dir: /etc/schild/rules.d }

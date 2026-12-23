@@ -251,6 +251,15 @@ func (s *Store) Get(ctx context.Context, k string) ([]byte, error) {
 	return v, err
 }
 
+// GetOrNil is Get for a value that need not be there: it is nil then.
+func (s *Store) GetOrNil(ctx context.Context, k string) ([]byte, error) {
+	v, err := s.Get(ctx, k)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	return v, err
+}
+
 // Put stores a kv value. With a hook in ctx (OnChange) the write and the
 // hook are one transaction.
 func (s *Store) Put(ctx context.Context, k string, v []byte) error {

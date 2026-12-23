@@ -65,7 +65,8 @@ func (r *RuleRegistry) SetState(ctx context.Context, id, state string, reset boo
 	}
 	r.writeLock.Lock()
 	defer r.writeLock.Unlock()
-	base, overlay, owner := r.options.Settings.RuleState(id)
+	base, overlay := r.settings.inForce().states(id)
+	owner := r.settings.owners(ctx)[id]
 	before, _ := rules.EffectiveState(id, base, overlay, owner.By)
 	sw := rules.ApplySwitch(id, base, overlay, owner.By, state, a.Kind, reset)
 	now := r.now()
@@ -73,12 +74,23 @@ func (r *RuleRegistry) SetState(ctx context.Context, id, state string, reset boo
 	if !reset {
 		o = ruleset.Owner{By: a.Kind, At: msg.FormatTime(now), TokenID: a.TokenID, Label: a.Label}
 	}
-	if err := r.options.Settings.SetRuleState(ctx, id, state, reset, o); err != nil {
+	if err := r.settings.setState(ctx, id, state, reset, o); err != nil {
 		return ruleset.RepositoryView{}, err
+	}
+	if id == rules.RepoCRS && r.options.Metrics != nil {
+		r.options.Metrics.BaselineProtection.Set(baselineProtection(r.State(id)))
 	}
 	r.emitSwitched(id, before, sw, a, reset, now)
 	r.applyState(ctx, id, sw.State, sw.Rebuild)
 	return r.view(x, r.options.Mode(), r.now()), nil
+}
+
+// baselineProtection is the metric that says whether the CRS runs.
+func baselineProtection(crsState string) float64 {
+	if crsState == rules.StateOff {
+		return 0
+	}
+	return 1
 }
 
 // validState says whether a state is one of off, detect and block.
@@ -88,7 +100,7 @@ func validState(state string) bool {
 
 // SetCRSSettings sets the paranoia level and the blocking threshold of the
 // CRS from the dashboard (FEAT-02). The values replace what was set before, a
-// zero falls back to schild.yaml or the built-in default. A change builds the
+// zero falls back to the config or the built-in default. A change builds the
 // WAF again next to the running one; a build that fails leaves the running
 // rules until the next change, as for a state.
 func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id string, s ruleset.CRSSettings) (ruleset.RepositoryView, error) {
@@ -101,15 +113,15 @@ func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id string, s ruleset.
 	}
 	r.writeLock.Lock()
 	defer r.writeLock.Unlock()
-	before := r.cfg().Rules.CRS
-	if err := r.options.Settings.SetCRSSettings(ctx, s); err != nil {
+	before := r.CRSSettings()
+	if err := r.settings.setCRS(ctx, s); err != nil {
 		return ruleset.RepositoryView{}, err
 	}
-	after := r.cfg().Rules.CRS
-	if before.ParanoiaLevel != after.ParanoiaLevel || before.InboundAnomalyThreshold != after.InboundAnomalyThreshold {
+	after := r.CRSSettings()
+	if before != after {
 		r.log().Info("CRS settings changed in the dashboard", "paranoia_level", after.ParanoiaLevel, "inbound_anomaly_threshold", after.InboundAnomalyThreshold,
 			"paranoia_level_before", before.ParanoiaLevel, "inbound_anomaly_threshold_before", before.InboundAnomalyThreshold)
-		if r.state(id) != rules.StateOff {
+		if r.State(id) != rules.StateOff {
 			if err := r.rebuild(id); err != nil {
 				r.log().Error("CRS settings: WAF not rebuilt", "err", err)
 			}
@@ -158,7 +170,7 @@ func (r *RuleRegistry) replaceDecisions(ds []store.RuleDecision) {
 
 // rebuild builds crs or local again with their state and disabled rules.
 func (r *RuleRegistry) rebuild(id string) error {
-	state := r.state(id)
+	state := r.State(id)
 	var change func(*engine.Config)
 	switch id {
 	case rules.RepoCRS:
@@ -196,7 +208,7 @@ func (r *RuleRegistry) Reset(ctx context.Context, id string) error {
 
 // SetDisabled disables or enables one rule. crs and local are rebuilt
 // without it before this returns; a crowdsec rule stops at once. A rule
-// disabled in schild.yaml cannot be enabled here (ruleset.ErrConfigLimit). Asking for
+// disabled in the config cannot be enabled here (ruleset.ErrConfigLimit). Asking for
 // what is already so changes nothing and writes no event.
 func (r *RuleRegistry) SetDisabled(ctx context.Context, repository, id string, disabled bool, note string, a ruleset.Actor) (ruleset.RuleDetail, error) {
 	e, ok := r.findRule(repository, id)

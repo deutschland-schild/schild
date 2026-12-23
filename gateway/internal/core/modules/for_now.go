@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -24,7 +23,10 @@ import (
 // ForWAF is what the app does for the module schild.waf. TEMPORARY: until the
 // settings, the rule exceptions and the counters have a place of their own.
 type ForWAF struct {
-	Settings waf.RuleSettings
+	// Config is the content of schild.yaml now, with the states single websites set.
+	Config func() *config.Site
+	// SettingsChanged is called after a change of the settings of the rules.
+	SettingsChanged func(ctx context.Context)
 	// Exceptions are the rule exceptions in force as SecLang (ADR-0006).
 	Exceptions func() (string, error)
 	// Mode is the mode the gate runs in.

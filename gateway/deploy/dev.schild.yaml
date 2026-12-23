@@ -11,5 +11,3 @@ upstream:
   url: "http://127.0.0.1:8081"
 storage:
   path: /tmp/schild-dev/data
-rules:
-  local: { dir: /tmp/schild-dev/rules.d }   # make gateway-run copies deploy/rules.d here

@@ -50,7 +50,7 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 		"another mode":           "node_name: web-1\nmode: observe\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 		"another peers":          "node_name: web-1\nmode: autoblock\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\"]\n",
 		"another proxy listener": "node_name: web-1\nmode: autoblock\nlisten: {proxy: \":8081\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"another rule state":     "node_name: web-1\nmode: autoblock\nrules: {crs: {state: detect}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+		"another website state":  "node_name: web-1\nmode: autoblock\nwebsites: {a.example: {rules: {crs: {state: detect}}}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
 		if clusterimpl.GroupConfigVersion([]byte(other), "rules") == v {
 			t.Errorf("%s: same config version", name)

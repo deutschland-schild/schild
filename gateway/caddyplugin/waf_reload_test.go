@@ -180,7 +180,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			appendTo(t, s.yaml, fmt.Sprintf("rules: {local: {dir: %q}}\n", dir))
+			s.modules = map[string]string{"waf": fmt.Sprintf(`{"local": {"dir": %q}}`, dir)}
 			s.start(s.dir)
 			before := wafOf(t, s)
 			get := func(path, ip string) int {

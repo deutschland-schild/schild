@@ -6,7 +6,7 @@ Go: `contract/crowdsec`, the hub profile of `contract/seclang`. Python: `contrac
 
 ## 1. The state
 
-One state for the whole repository, in `schild.yaml` as `rules.crowdsec.state`, in the dashboard with one click and through the agent API, the same as for `crs` and `local` (D73). No per-rule work is needed to use it.
+One state for the whole repository, in the settings of the module `waf` as `crowdsec.state` (Caddy's JSON, `apps.schild.modules.waf`), in the dashboard with one click and through the agent API, the same as for `crs` and `local` (D73). No per-rule work is needed to use it.
 
 | State | UI | Rules | Fetch | A match |
 | --- | --- | --- | --- | --- |
@@ -199,7 +199,7 @@ When the image wins, the stored row stays until the next accepted update replace
 
 Label and description are third-party text: cleaned of control characters, capped at 128 and 512 characters, rendered as text, never interpreted.
 
-**Disabling one rule** works as for every repository (D73): `rules.crowdsec.disabled_rules` in `schild.yaml` takes hub names; `PATCH /rules/crowdsec/{base id}` with `disabled` in the dashboard or through the agent API (scope `rules:write`) writes the table of rule decisions in `schild.db`. A rule is disabled when either says so; enabling a rule disabled in `schild.yaml` answers 409 `config_limit`. A disabled crowdsec rule stays in the WAF and stops at once, without a rebuild. Unknown names are no error: a rule may have left the hub.
+**Disabling one rule** works as for every repository (D73): `crowdsec.disabled_rules` in the settings of the module takes hub names; `PATCH /rules/crowdsec/{base id}` with `disabled` in the dashboard or through the agent API (scope `rules:write`) writes the table of rule decisions in `schild.db`. A rule is disabled when either says so; enabling a rule disabled in `schild.yaml` answers 409 `config_limit`. A disabled crowdsec rule stays in the WAF and stops at once, without a rebuild. Unknown names are no error: a rule may have left the hub.
 
 **Licence.** The hub is MIT. The MIT text and the copyright line ship with the rules (`gateway/NOTICE`), each rule carries source, version and `licence: MIT` in its read field. UI label "Regel aus dem CrowdSec Hub, MIT", no logo, nothing that looks like a partnership. Test data derived from the hub carries [vectors/crowdsec-hub/NOTICE](vectors/crowdsec-hub/NOTICE).
 

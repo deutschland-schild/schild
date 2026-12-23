@@ -15,9 +15,9 @@ var (
 	ErrNotSupported = errors.New("ruleset: not supported by this repository")
 	// ErrNotFound: no such repository or rule.
 	ErrNotFound = errors.New("ruleset: not found")
-	// ErrConfigLimit: the rule is disabled in schild.yaml and only the file
+	// ErrConfigLimit: the rule is disabled in the config and only the config
 	// can enable it.
-	ErrConfigLimit = errors.New("ruleset: disabled in schild.yaml")
+	ErrConfigLimit = errors.New("ruleset: disabled in the config")
 	// ErrInvalid: a state outside off, detect and block.
 	ErrInvalid = errors.New("ruleset: invalid value")
 	// ErrBusy: the other repositories kept changing the WAF while a build ran.
@@ -117,7 +117,7 @@ type RepositoryList struct {
 type CRSInfo struct {
 	ParanoiaLevel           int `json:"paranoia_level"`
 	InboundAnomalyThreshold int `json:"inbound_anomaly_threshold"`
-	// The values of schild.yaml or their defaults: what holds without the
+	// The values of the config or their defaults: what holds without the
 	// dashboard (FEAT-02).
 	ConfigParanoiaLevel           int    `json:"config_paranoia_level"`
 	ConfigInboundAnomalyThreshold int    `json:"config_inbound_anomaly_threshold"`
@@ -126,7 +126,7 @@ type CRSInfo struct {
 }
 
 // CRSSettings are the values of the crs repository the dashboard sets
-// (FEAT-02). Zero: not set, schild.yaml or the built-in default holds.
+// (FEAT-02). Zero: not set, the config or the built-in default holds.
 type CRSSettings struct {
 	ParanoiaLevel           int
 	InboundAnomalyThreshold int
@@ -143,7 +143,7 @@ func (v RepositoryView) AuditState() map[string]any {
 }
 
 // SettingsPatch is the body of updateRuleRepositorySettings. A field left
-// out falls back to schild.yaml or the built-in default.
+// out falls back to the config or the built-in default.
 type SettingsPatch struct {
 	ParanoiaLevel           *int `json:"paranoia_level,omitempty"`
 	InboundAnomalyThreshold *int `json:"inbound_anomaly_threshold,omitempty"`

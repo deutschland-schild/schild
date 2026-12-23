@@ -20,9 +20,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
-// The settings the dashboard changes of schild.yaml (settings_overlay_v1)
-// and who set the state of a rule repository (rules_state_by_v1): a setting
-// set, changed on the other gateway, and set back to what the file says, so
+// The settings of the rules the dashboard changes (waf_runtime_config_v1), those of
+// schild.yaml (settings_overlay_v1), and who set the state of a rule repository
+// (rules_state_by_v1): a setting set, changed on the other gateway, and set back to what the file says, so
 // the last entry of both values is gone; then a setting on each gateway at
 // the same moment, the first ones after that.
 func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
@@ -31,8 +31,8 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	const key = core.OverlayKey
-	base := a.h.Gateway.Config().Rules.CRS.State
+	const key = core.RulesKey
+	base := apptest.Module[*impl.WAFService](a.h).State("crs")
 	state := func(g *groupNode, s string, reset bool) {
 		t.Helper()
 		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, "crs", s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
@@ -40,7 +40,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 		}
 	}
 	runs := func(want string) func(g *groupNode) bool {
-		return func(g *groupNode) bool { return g.h.Gateway.Config().Rules.CRS.State == want }
+		return func(g *groupNode) bool { return apptest.Module[*impl.WAFService](g.h).State("crs") == want }
 	}
 	first, second := "detect", "off"
 	if base == first {
@@ -54,7 +54,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	onBoth(t, nodes, key, "the change of a setting did not reach both gateways", runs(second))
 	sameStored(t, nodes, key, "after a change")
 
-	// Back to what schild.yaml says: the overlay and the note of who set
+	// Back to what the config says: the row and the note of who set
 	// the state hold nothing any more.
 	state(a, "", true)
 	onBoth(t, nodes, key, "a setting set back to the file did not reach both gateways", runs(base))
@@ -86,6 +86,16 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	if !runs(base)(a) || !runs(base)(b) {
 		t.Error("the setting that was set back is set again")
 	}
+	for repository, g := range map[string]*groupNode{"crowdsec": a, "local": b} {
+		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, repository, "off", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	onBoth(t, nodes, key, "two states changed at the same moment are not both on both gateways", func(g *groupNode) bool {
+		w := apptest.Module[*impl.WAFService](g.h)
+		return w.State("crowdsec") == "off" && w.State("local") == "off"
+	})
+	sameStored(t, nodes, key, "at the end")
 }
 
 // The keys of portals (integration_portal_keys_v1), a key of the store

@@ -12,7 +12,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,66 +22,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	wafconfig "github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
-
-// settings is the overlay of the app in a test.
-type settings struct {
-	mu      sync.Mutex
-	cfg     atomic.Pointer[config.Site]
-	overlay map[string]string
-	owners  map[string]ruleset.Owner
-}
-
-func (s *settings) Config() *config.Site { return s.cfg.Load() }
-
-func (s *settings) RuleState(repo string) (string, string, ruleset.Owner) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return "", s.overlay[repo], s.owners[repo]
-}
-
-func (s *settings) SetRuleState(_ context.Context, repo, state string, reset bool, o ruleset.Owner) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c := *s.cfg.Load()
-	if reset {
-		delete(s.overlay, repo)
-		delete(s.owners, repo)
-		state = rules.DefaultState(repo)
-	} else {
-		s.overlay[repo], s.owners[repo] = state, o
-	}
-	switch repo {
-	case rules.RepoCRS:
-		c.Rules.CRS.State = state
-	case rules.RepoCrowdsec:
-		c.Rules.Crowdsec.State = state
-	case rules.RepoLocal:
-		c.Rules.Local.State = state
-	}
-	s.cfg.Store(&c)
-	return nil
-}
-
-func (s *settings) CRSSettings() ruleset.CRSSettings { return ruleset.CRSSettings{} }
-
-func (s *settings) SetCRSSettings(_ context.Context, v ruleset.CRSSettings) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c := *s.cfg.Load()
-	c.Rules.CRS.ParanoiaLevel, c.Rules.CRS.InboundAnomalyThreshold = config.DefaultParanoiaLevel, config.DefaultInboundAnomalyThreshold
-	if v.ParanoiaLevel != 0 {
-		c.Rules.CRS.ParanoiaLevel = v.ParanoiaLevel
-	}
-	if v.InboundAnomalyThreshold != 0 {
-		c.Rules.CRS.InboundAnomalyThreshold = v.InboundAnomalyThreshold
-	}
-	s.cfg.Store(&c)
-	return nil
-}
 
 func hubYAML(name, value string) string {
 	return fmt.Sprintf(`name: %s
@@ -121,30 +65,28 @@ func index(items ...item) []byte {
 type renv struct {
 	t    *testing.T
 	reg  *RuleRegistry
-	set  *settings
+	site *config.Site
 	body atomic.Pointer[[]byte]
 	now  atomic.Pointer[time.Time]
 	dir  string
 }
 
-func newRegistry(t *testing.T, mode string, rs config.Rules) *renv {
+func newRegistry(t *testing.T, mode string, base wafconfig.WAFConfig) *renv {
 	if keys.Release {
 		// The fake hub is reached through SCHILD_CROWDSEC_HUB_URL, which a
 		// release build ignores (ADR-0012): the test would ask the real hub.
 		t.Skip("needs the test hub URL, which release builds ignore")
 	}
 	t.Helper()
-	e := &renv{t: t, set: &settings{overlay: map[string]string{}, owners: map[string]ruleset.Owner{}}, dir: filepath.Join(t.TempDir(), "rules.d")}
+	e := &renv{t: t, dir: filepath.Join(t.TempDir(), "rules.d")}
 	cfg, err := config.ParseSite([]byte("config_version: 0\nnode_name: test\nmode: " + mode + "\nupstream: {url: \"http://127.0.0.1:1\"}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Rules.Crowdsec.State = rules.StateBlock
-	if rs.CRS.DisabledRules != nil {
-		cfg.Rules.CRS.DisabledRules = rs.CRS.DisabledRules
-	}
-	cfg.Rules.Local.Dir = e.dir
-	e.set.cfg.Store(cfg)
+	base.Crowdsec.State = rules.StateBlock
+	base.Local.Dir = e.dir
+	base.SetDefaults()
+	e.site = cfg
 	st, err := store.Open(filepath.Join(t.TempDir(), "schild.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +105,7 @@ func newRegistry(t *testing.T, mode string, rs config.Rules) *renv {
 	}
 	image, _ := json.Marshal(set)
 	c := NewComposer(&engine.Engine{}, engine.Config{}, quiet, nil)
-	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Composer: c, Settings: e.set, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Composer: c, Config: base, Site: func() *config.Site { return e.site }, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Hub: waf_crowdsec.Options{Image: image, Client: srv.Client(),
 			Cost: func(context.Context, []waf.HubRule, []waf.HubRule) (crowdsec.CostSample, error) {
 				return crowdsec.CostSample{BaselineNS: 1, ReferenceNS: 2, CandidateNS: 2, Rounds: 1}, nil
@@ -187,7 +129,7 @@ func (e *renv) serve(items ...item) {
 }
 
 func (e *renv) effect(name string) rules.Rule {
-	return e.reg.Effect("", rules.RepoCrowdsec, crowdsec.BaseID("crowdsecurity/vpatch-"+name), e.set.Config().Mode, *e.now.Load())
+	return e.reg.Effect("", rules.RepoCrowdsec, crowdsec.BaseID("crowdsecurity/vpatch-"+name), e.site.Mode, *e.now.Load())
 }
 
 var dashboardActor = ruleset.Actor{Kind: rules.ByDashboard}
@@ -195,7 +137,7 @@ var dashboardActor = ruleset.Actor{Kind: rules.ByDashboard}
 // ADR-0004: no approvals. A rule of the image blocks; an update only detects while
 // it settles, is counted and listed as settling, and then blocks on its own.
 func TestUpdatesSettle(t *testing.T) {
-	e := newRegistry(t, rules.ModeAutoblock, config.Rules{})
+	e := newRegistry(t, rules.ModeAutoblock, wafconfig.WAFConfig{})
 	if r := e.effect("one"); r.Status != rules.StatusActive || r.Effect != rules.EffectBlock {
 		t.Fatalf("a rule of the image: %+v", r)
 	}
@@ -233,7 +175,7 @@ func matches(t *testing.T, inst *engine.Instance, path string, id int) bool {
 // Disabling a crs or local rule rebuilds the WAF without it; a rule disabled
 // in schild.yaml cannot be enabled; repository detect and off.
 func TestDisableCRSAndLocal(t *testing.T) {
-	e := newRegistry(t, rules.ModeAutoblock, config.Rules{CRS: config.CRS{DisabledRules: []string{"942100"}}})
+	e := newRegistry(t, rules.ModeAutoblock, wafconfig.WAFConfig{CRS: wafconfig.CRSConfig{DisabledRules: []string{"942100"}}})
 	ctx := context.Background()
 	engine := func() *engine.Instance { return e.reg.options.Composer.engine.Current() }
 	const xss = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"

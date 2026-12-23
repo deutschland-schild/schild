@@ -39,6 +39,17 @@ def iso(t):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
+def caddy_json(binary, cfg, dir):
+    """The config of Caddy for the schild.yaml cfg, with the crowdsec rules off: they are a setting of a module,
+    which a schild.yaml cannot say."""
+    config = json.loads(subprocess.run([binary, "adapt", "--config", cfg], cwd=dir, check=True, capture_output=True).stdout)
+    config["apps"]["schild"]["modules"]["waf"] = {"crowdsec": {"state": "off"}}
+    out = os.path.join(dir, "caddy.json")
+    with open(out, "w") as f:
+        json.dump(config, f)
+    return out
+
+
 class Lab:
     """One scenario's processes, directories and verdicts."""
 
@@ -121,8 +132,7 @@ class HNode(Node):
             "geo:", "  db_path: %s" % self.lab.geo,
             "storage:", "  path: %s" % self.data,
             "agent_api:", "  enabled: true", '  listen: "127.0.0.1:%d"' % self.agent,
-            # no call leaves the machine
-            "rules:", "  crowdsec: { state: off }",
+            # no call leaves the machine; caddy_json switches the crowdsec rules off
             "bots:", "  ranges_fetch: false",
         ]
         c = self.cluster
@@ -147,6 +157,8 @@ class HNode(Node):
             p = subprocess.run([self.binary, "run", "--help"], capture_output=True, text=True, timeout=30)
             if "--adapter" not in p.stdout + p.stderr:
                 args = ["run", "-config", self.cfg]
+        if args[1] == "--config":
+            args = ["run", "--config", caddy_json(self.binary, self.cfg, self.dir)]
         self.started_at = now()
         e = dict(os.environ)
         e.update(env or {})

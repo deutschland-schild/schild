@@ -336,7 +336,7 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	if _, err := apptest.Module[*impl.WAFService](b.h).SetState(ctx, "crs", "detect", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return a.h.Gateway.Config().Rules.CRS.State == "detect" })
+	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return apptest.Module[*impl.WAFService](a.h).State("crs") == "detect" })
 	// And the change of web-1 before stands on both: the later value holds
 	// the earlier one.
 	if a.h.Gateway.Engine().Mode("path_probing") != mode || b.h.Gateway.Engine().Mode("path_probing") != mode {

@@ -4206,7 +4206,7 @@ CL_VERSION = 1
 CL_MAX_DATA = 256 << 10
 CL_MAX_ID = 512
 CL_THINGS = {
-    "settings": {"settings_overlay_v1", "retention_runtime_config_v1", "behaviour_rate_limits_v1", "behaviour_runtime_config_v1", "rules_state_by_v1", "crawler_policies_v1",
+    "settings": {"settings_overlay_v1", "retention_runtime_config_v1", "behaviour_rate_limits_v1", "behaviour_runtime_config_v1", "waf_runtime_config_v1", "rules_state_by_v1", "crawler_policies_v1",
                  "access_protections_v1", "human_check_v1", "rule_exceptions_v3", "agent_pseudonym_key_v1",
                  "website_allowlist_v1", "website_blocks_v1", "host_accepted"},
     "access": {"allowlist", "ip_exceptions", "rule_decisions"},
@@ -5168,6 +5168,8 @@ def main():
     root = os.path.abspath(a.contracts)
     schemas = Schemas(root)
     WS_CONFIG.update(schemas.docs["config/schild"])
+    # The settings that lie with a module, as sections (a copy: the schema stays as it is).
+    WS_CONFIG["properties"] = {**WS_CONFIG["properties"], **{k: v for k, v in WS_CONFIG.get("x-modules", {}).items() if isinstance(v, dict)}}
     au_load(root if os.path.exists(os.path.join(root, "audit-actions.json")) else os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     keys = load_keys(os.path.join(root, "testkeys", "keys.json"))
     checker = Checker(schemas)

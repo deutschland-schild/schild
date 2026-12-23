@@ -17,6 +17,7 @@ func TestOrderOfTheFirstSync(t *testing.T) {
 		"settings/behaviour_rate_limits_v1",
 		"settings/behaviour_runtime_config_v1",
 		"settings/settings_overlay_v1",
+		"settings/waf_runtime_config_v1",
 		"settings/rules_state_by_v1",
 		"settings/retention_runtime_config_v1",
 		"settings/access_protections_v1",

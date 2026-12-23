@@ -3,8 +3,8 @@
 # block, D73), rule exceptions, behaviour and rate limits (MVP-17) and
 # distributed-attack responses (MVP-18, after learning_days).
 #
-# Every rule repository has its own switch (rules.<repository>.state: off,
-# detect or block). For a careful start let the CRS only detect for a few
+# Every rule repository has its own switch: off, detect or block, in the
+# dashboard or in Caddy's JSON (apps.schild.modules.waf). For a careful start let the CRS only detect for a few
 # days, add exceptions, then switch it to block (docs/gateway/02-betrieb.md,
 # "Regeln einstellen").
 config_version: 0

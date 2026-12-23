@@ -25,7 +25,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/keys"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -134,7 +133,7 @@ type env struct {
 	dec    *decisions
 	src    *waf_crowdsec.Source
 	ev     *eventlog.Log
-	cfg    atomic.Pointer[config.Site]
+	cfg    atomic.Pointer[waf.CrowdsecSettings]
 	now    atomic.Pointer[time.Time]
 	srv    *httptest.Server
 	body   atomic.Pointer[[]byte]
@@ -178,8 +177,7 @@ func newEnv(t *testing.T, o setup) *env {
 	if o.state == "" {
 		o.state = crowdsec.StateDetect
 	}
-	settling := 86400
-	e.cfg.Store(&config.Site{Rules: config.Rules{Crowdsec: config.CrowdsecRules{State: o.state, AutoUpdate: &o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: &settling, DisabledRules: o.disabled}}})
+	e.cfg.Store(&waf.CrowdsecSettings{State: o.state, AutoUpdate: o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: 86400, DisabledRules: o.disabled})
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	e.now.Store(&now)
 	e.engine = &engine.Engine{}
@@ -222,7 +220,7 @@ func newEnv(t *testing.T, o setup) *env {
 	if o.noImage {
 		image = []byte{}
 	}
-	e.src = waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+	e.src = waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Decisions: e.dec, Image: image, Client: e.srv.Client(), Check: o.check, Cost: o.cost, CompileTimeout: o.timeout})
 	e.src.Prepare(ctx)
 	if err := e.mgr.Start(); err != nil {
@@ -270,8 +268,11 @@ func statusOf(src *waf_crowdsec.Source, state string, now time.Time) stat {
 	return st
 }
 
+// settings are read anew each time, as those in force.
+func (e *env) settings() waf.CrowdsecSettings { return *e.cfg.Load() }
+
 func (e *env) status2() stat {
-	return statusOf(e.src, e.cfg.Load().Rules.Crowdsec.State, *e.now.Load())
+	return statusOf(e.src, e.cfg.Load().State, *e.now.Load())
 }
 
 func (e *env) events(t *testing.T) []events.RepositoryUpdated {
@@ -487,7 +488,7 @@ func TestSlowHubIsAbandoned(t *testing.T) {
 	defer close(release)
 	client := *e.srv.Client()
 	client.Timeout = 100 * time.Millisecond
-	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Client: &client, Image: []byte{}})
+	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Client: &client, Image: []byte{}})
 	src.Check(context.Background())
 	if st := statusOf(src, crowdsec.StateDetect, *e.now.Load()); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseFetchFailed {
 		t.Fatalf("%+v", st.LastRefusal)
@@ -500,7 +501,7 @@ func TestRedirectAwayIsRefused(t *testing.T) {
 	defer other.Close()
 	e := newEnv(t, setup{auto: true})
 	e.srv.Config.Handler = http.RedirectHandler(other.URL, http.StatusFound)
-	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Image: []byte{}})
+	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Image: []byte{}})
 	src.Check(context.Background())
 	if foreign.Load() != 0 {
 		t.Fatal("redirect followed")
@@ -599,8 +600,7 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 
 	synctest.Test(t, func(t *testing.T) {
 		e := &env{t: t, st: st, path: path}
-		settling := 86400
-		e.cfg.Store(&config.Site{Rules: config.Rules{Crowdsec: config.CrowdsecRules{State: state, AutoUpdate: &o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: &settling, DisabledRules: o.disabled}}})
+		e.cfg.Store(&waf.CrowdsecSettings{State: state, AutoUpdate: o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: 86400, DisabledRules: o.disabled})
 		now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 		e.now.Store(&now)
 		e.engine = &engine.Engine{}
@@ -639,7 +639,7 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 			_, _ = rec.Write(*b)
 			return rec.Result(), nil
 		})}
-		e.src = waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+		e.src = waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 			Decisions: e.dec, Image: image, Client: client, Check: o.check, Cost: o.cost, CompileTimeout: o.timeout})
 		e.src.Prepare(ctx)
 		if err := e.mgr.Start(); err != nil {
@@ -726,8 +726,8 @@ func TestSwitch(t *testing.T) {
 	}
 	set := func(s string) {
 		c := *e.cfg.Load()
-		before := c.Rules.Crowdsec.State
-		c.Rules.Crowdsec.State = s
+		before := c.State
+		c.State = s
 		e.cfg.Store(&c)
 		if err := e.src.SetState(ctx, (before == crowdsec.StateOff) != (s == crowdsec.StateOff)); err != nil {
 			t.Fatal(err)
@@ -833,7 +833,7 @@ func TestUpdatesOff(t *testing.T) {
 
 func TestShippedSnapshot(t *testing.T) {
 	e := newEnv(t, setup{auto: false})
-	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Config: e.cfg.Load, Log: quiet, Now: func() time.Time { return *e.now.Load() }})
+	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Now: func() time.Time { return *e.now.Load() }})
 	src.Prepare(context.Background())
 	st := statusOf(src, crowdsec.StateDetect, *e.now.Load())
 	if st.SetSource != crowdsec.SetImage || st.RulesLoaded < 150 || st.HubCommit == "" || st.SnapshotAt == nil {
@@ -941,7 +941,7 @@ func TestSwitchChangesCoalesce(t *testing.T) {
 	e.b.delay = 20 * time.Millisecond
 	set := func(s string) {
 		c := *e.cfg.Load()
-		c.Rules.Crowdsec.State = s
+		c.State = s
 		e.cfg.Store(&c)
 	}
 	var wg sync.WaitGroup

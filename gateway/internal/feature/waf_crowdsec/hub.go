@@ -14,7 +14,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
@@ -47,12 +46,12 @@ type Builder interface {
 
 // Options of a Source.
 type Options struct {
-	Store   *store.Store
-	Builder Builder
-	Config  func() *config.Site
-	Events  *eventlog.Log
-	Log     *slog.Logger
-	Now     func() time.Time
+	Store    *store.Store
+	Builder  Builder
+	Settings func() waf.CrowdsecSettings // in force now
+	Events   *eventlog.Log
+	Log      *slog.Logger
+	Now      func() time.Time
 	// Decisions are the decisions of people and agents on single rules
 	// (internal/feature/waf/impl/registry); nil: none.
 	Decisions Decisions
@@ -211,7 +210,7 @@ func New(o Options) *Source {
 	return s
 }
 
-func (s *Source) cfg() config.CrowdsecRules { return s.o.Config().Rules.Crowdsec }
+func (s *Source) cfg() waf.CrowdsecSettings { return s.o.Settings() }
 
 func (s *Source) now() time.Time { return s.o.Now().UTC().Truncate(time.Second) }
 
@@ -274,7 +273,7 @@ func (s *Source) publish() {
 	s.v.Store(v)
 }
 
-func configDisabled(cfg config.CrowdsecRules) map[string]bool {
+func configDisabled(cfg waf.CrowdsecSettings) map[string]bool {
 	m := make(map[string]bool, len(cfg.DisabledRules))
 	for _, n := range cfg.DisabledRules {
 		m[n] = true
@@ -316,10 +315,7 @@ func (s *Source) origin(name, version string) string {
 func (s *Source) Rules() []Rule {
 	cfg := s.cfg()
 	conf := configDisabled(cfg)
-	settling := int64(0)
-	if cfg.SettlingS != nil {
-		settling = int64(*cfg.SettlingS)
-	}
+	settling := int64(cfg.SettlingS)
 	s.mu.Lock()
 	cur := s.cur
 	s.mu.Unlock()

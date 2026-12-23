@@ -9,6 +9,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // The keys of the store behind shared things, and the calls of the dashboard
@@ -16,11 +17,19 @@ import (
 // cluster_shared_*_test.go.
 const (
 	OverlayKey          = overlayKey
-	RuleStateByKey      = ownersKey
+	RulesKey            = waf.RuntimeConfigKey
+	RuleStateByKey      = waf.RuleOwnersKey
 	RuleExceptionsKey   = ruleExceptionsKey
 	WebsiteAllowlistKey = allowlist.WebsiteAllowlistKey
 	WebsiteBlocksKey    = websiteBlocksKey
 )
+
+// TakeRulesOfGroup is what the group does with changed settings of the rules, in a build
+// without the module schild.waf.
+func (gw *Gateway) TakeRulesOfGroup(ctx context.Context, value string) error {
+	old, _ := gw.Store.Get(ctx, RulesKey) // nil without one
+	return gw.rulesWithoutModule()[0].Take(ctx, old, []byte(value))
+}
 
 // RuleExceptions is listRuleExceptions of the dashboard.
 func (gw *Gateway) RuleExceptions() []contractapi.RuleException {

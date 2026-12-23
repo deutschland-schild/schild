@@ -165,7 +165,7 @@ func (s *Source) Check(ctx context.Context) {
 		if cur != nil && cur.commit == cfg.Pin {
 			return
 		}
-	} else if !*cfg.AutoUpdate {
+	} else if !cfg.AutoUpdate {
 		return
 	}
 	etag := ""

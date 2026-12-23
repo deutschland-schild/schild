@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -63,12 +62,7 @@ var (
 
 func (l *localRepository) ID() string { return rules.RepoLocal }
 
-func (l *localRepository) dir() string {
-	if d := l.registry.cfg().Rules.Local.Dir; d != "" {
-		return d
-	}
-	return config.LocalRulesDirDefault
-}
+func (l *localRepository) dir() string { return l.registry.settings.inForce().Local.Dir }
 
 // load reads rules.d at start: a directory that is not there is an empty one.
 func (l *localRepository) load() error {
@@ -168,7 +162,7 @@ func (l *localRepository) sync() (ruleset.SyncResult, error) {
 		return ruleset.SyncResult{Rules: len(set.rules), Unchanged: true}, nil
 	}
 	reg := l.registry
-	state := reg.state(rules.RepoLocal)
+	state := reg.State(rules.RepoLocal)
 	if state != rules.StateOff {
 		disabled := reg.removeIDs(rules.RepoLocal, l.idsOf(set))
 		if _, err := reg.options.Composer.rebuild(func(cfg *engine.Config) { cfg.LocalRules, cfg.LocalRemove = set.text, disabled }); err != nil {

@@ -37,7 +37,7 @@ const rulesUsage = `schild rules sync local|crowdsec [--config FILE] [--data DIR
 schild rules reset crowdsec [--config FILE] [--data DIR]
 
 Host only. The rule repositories of the gateway: crs (OWASP CRS), crowdsec
-(CrowdSec Hub virtual patches) and local (the files of rules.local.dir).
+(CrowdSec Hub virtual patches) and local (the files of its directory, /etc/schild/rules.d).
 
 sync local      loads the files again and runs them without a restart. The
                 new set is compiled in full next to the running one, requests

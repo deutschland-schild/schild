@@ -276,9 +276,9 @@ func TestCaddyQuickstart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// ADR-0004: no mode; the CRS blocks, CrowdSec detects.
-	if cfg.ModeWarning() != "" || cfg.Rules.CRS.State != "block" || cfg.Rules.Crowdsec.State != "detect" {
-		t.Fatalf("quickstart: mode %q, rules %+v", cfg.LegacyMode, cfg.Rules)
+	// ADR-0004: no mode, so each rule repository has its default state.
+	if cfg.ModeWarning() != "" || cfg.OnlyDetects() {
+		t.Fatalf("quickstart: mode %q", cfg.LegacyMode)
 	}
 	ing, err := operator_caddyfile.Check(cfg, t.TempDir(), nil)
 	if err != nil {

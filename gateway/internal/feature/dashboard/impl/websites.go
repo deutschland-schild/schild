@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // v0.5 (FEAT-04): the website-first dashboard - listWebsites, getWebsite, the
@@ -166,11 +167,10 @@ func baselineOf(codes []string, withoutCRS bool) string {
 // none, and "" while the gateway has the CRS off, which no website brings
 // back.
 func (s *DashboardService) ownCRSState(website string) string {
-	c := s.config()
-	if c.Rules.CRS.State == "off" {
+	if state, _ := waf.CRSInForce(s.wafRules()); state == "off" {
 		return ""
 	}
-	return c.Websites[website].Rules.CRS.State
+	return s.config().Websites[website].Rules.CRS.State
 }
 
 func (s *DashboardService) summary(v *sites.View, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {

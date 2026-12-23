@@ -1,0 +1,274 @@
+package registry
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"sync"
+	"sync/atomic"
+
+	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+)
+
+// ruleSettings are the settings of the rule repositories: those of the config, with what
+// people changed since, which it stores.
+type ruleSettings struct {
+	// dependencies
+	store *store.Store
+	audit *auditlog.Log
+	// told is called after each change.
+	told func(ctx context.Context)
+
+	// state
+	base    atomic.Pointer[config.WAFConfig]
+	changes atomic.Pointer[config.WAFRuntimeConfig]
+	// last is what inForce made of the two when it saw them last.
+	last atomic.Pointer[settingsInForce]
+	// changeLock is held from the reading of changes to the storing of new ones.
+	changeLock sync.Mutex
+	// dropped: what is stored cannot be used, and nobody has changed a setting since.
+	dropped atomic.Bool
+}
+
+// settingsInForce are the settings made of base and changes. Nobody changes them.
+type settingsInForce struct {
+	base    *config.WAFConfig
+	changes *config.WAFRuntimeConfig
+	config.WAFConfig
+}
+
+// loadRuleSettings reads the changes from schild.db. Those that cannot be used are not
+// applied, and the config counts (FEAT-12).
+func loadRuleSettings(ctx context.Context, o RuleRegistryOptions) (*ruleSettings, error) {
+	s := &ruleSettings{store: o.Store, audit: o.Audit, told: o.SettingsChanged}
+	s.base.Store(&o.Config)
+	stored, fromBefore, err := waf.StoredRuntimeConfig(ctx, o.Store)
+	if err != nil {
+		return nil, err
+	}
+	changes, err := config.ParseWAFRuntimeConfig(stored)
+	if err != nil {
+		o.Log.Warn(droppedMsg, "err", err)
+		s.dropped.Store(true)
+	} else if fromBefore {
+		if err := s.put(ctx, changes); err != nil {
+			return nil, err
+		}
+	}
+	s.changes.Store(&changes)
+	return s, nil
+}
+
+const droppedMsg = "settings of the rules saved in the dashboard (states, CRS) cannot be used and are NOT applied: the config counts. " +
+	"Check the rules in the dashboard and set them again"
+
+// CheckStoredSettings says why the changes in schild.db would not be applied.
+func CheckStoredSettings(ctx context.Context, rows waf.StoredRows) error {
+	stored, _, err := waf.StoredRuntimeConfig(ctx, rows)
+	if err != nil {
+		return err
+	}
+	if _, err := config.ParseWAFRuntimeConfig(stored); err != nil {
+		return fmt.Errorf("%s (%w)", droppedMsg, err)
+	}
+	return nil
+}
+
+// put stores changes. The row stays when there is none any more: without it the changes
+// of a version before would be taken again.
+func (s *ruleSettings) put(ctx context.Context, changes config.WAFRuntimeConfig) error {
+	raw, err := json.Marshal(changes)
+	if err != nil {
+		return err
+	}
+	return s.store.Put(ctx, waf.RuntimeConfigKey, raw)
+}
+
+// inForce is asked for every request: it is two reads until one of the two changes.
+func (s *ruleSettings) inForce() *settingsInForce {
+	base, changes := s.base.Load(), s.changes.Load()
+	if last := s.last.Load(); last != nil && last.base == base && last.changes == changes {
+		return last
+	}
+	now := &settingsInForce{base: base, changes: changes, WAFConfig: base.With(*changes)}
+	s.last.Store(now)
+	return now
+}
+
+// states returns the state of a repository in the config and the one people chose, each ""
+// without one.
+func (s *settingsInForce) states(repository string) (base, changed string) {
+	if state := s.changes.State(repository); state != nil {
+		changed = *state
+	}
+	return s.base.State(repository), changed
+}
+
+// owners are who set the state of each repository.
+func (s *ruleSettings) owners(ctx context.Context) map[string]ruleset.Owner {
+	o := map[string]ruleset.Owner{}
+	if raw, err := s.store.Get(ctx, waf.RuleOwnersKey); err == nil {
+		_ = json.Unmarshal(raw, &o)
+	}
+	return o
+}
+
+// setState stores the state owner chose, or takes the one people chose back with reset.
+func (s *ruleSettings) setState(ctx context.Context, repository, state string, reset bool, owner ruleset.Owner) error {
+	edit := func(c *config.WAFRuntimeConfig) { c.SetState(repository, &state) }
+	if reset {
+		edit = func(c *config.WAFRuntimeConfig) { c.SetState(repository, nil) }
+	}
+	return s.change(ctx, repository, edit, func(ctx context.Context) error {
+		owners := s.owners(ctx)
+		if delete(owners, repository); !reset {
+			owners[repository] = owner
+		}
+		raw, err := json.Marshal(owners)
+		if err != nil {
+			return err
+		}
+		return s.store.Put(ctx, waf.RuleOwnersKey, raw)
+	})
+}
+
+// setCRS replaces the values of the CRS people chose. Zero takes one back.
+func (s *ruleSettings) setCRS(ctx context.Context, v ruleset.CRSSettings) error {
+	chosen := func(n int) *int {
+		if n == 0 {
+			return nil
+		}
+		return &n
+	}
+	return s.change(ctx, rules.RepoCRS, func(c *config.WAFRuntimeConfig) {
+		c.CRS.ParanoiaLevel, c.CRS.InboundAnomalyThreshold = chosen(v.ParanoiaLevel), chosen(v.InboundAnomalyThreshold)
+	}, func(context.Context) error { return nil })
+}
+
+// change is the one write of the settings, for the dashboard and the agent API alike. It
+// stores what edit makes of the changes so far, and what with stores, together with the
+// entry of the audit log. Then they are in force.
+func (s *ruleSettings) change(ctx context.Context, repository string, edit func(*config.WAFRuntimeConfig), with func(ctx context.Context) error) error {
+	s.changeLock.Lock()
+	defer s.changeLock.Unlock()
+	base, changes := s.base.Load(), *s.changes.Load()
+	before := base.With(changes)
+	edit(&changes)
+	if err := changes.Check(); err != nil {
+		return err
+	}
+	entry := auditlog.One("rule_repository.set", repository, "", auditState(before, repository), auditState(base.With(changes), repository))
+	if err := s.audit.Change(ctx, entry, func(ctx context.Context) error {
+		if err := s.put(ctx, changes); err != nil {
+			return err
+		}
+		return with(ctx)
+	}); err != nil {
+		return err
+	}
+	s.use(ctx, changes)
+	return nil
+}
+
+func (s *ruleSettings) use(ctx context.Context, changes config.WAFRuntimeConfig) {
+	s.changes.Store(&changes)
+	s.dropped.Store(false)
+	if s.told != nil {
+		s.told(ctx)
+	}
+}
+
+// TakeShared stores the changes of the group in place of old, those of this gateway, and
+// reports whether other settings are in force with them. Changes this gateway cannot use
+// are not stored.
+func (r *RuleRegistry) TakeShared(ctx context.Context, old, shared []byte) (differs bool, err error) {
+	changes, err := config.ParseWAFRuntimeConfig(shared)
+	if err != nil {
+		return false, err
+	}
+	s := r.settings
+	s.changeLock.Lock()
+	defer s.changeLock.Unlock()
+	if err := s.store.Swap(ctx, waf.RuntimeConfigKey, old, shared); err != nil {
+		return false, err
+	}
+	before := r.SettingsText()
+	s.use(ctx, changes)
+	return r.SettingsText() != before, nil
+}
+
+// auditState is what rule_repository.set records of a repository: its state and, for the
+// CRS, paranoia level and threshold, as they are in force.
+func auditState(c config.WAFConfig, repository string) map[string]any {
+	m := map[string]any{"state": c.State(repository)}
+	if repository == rules.RepoCRS {
+		m["paranoia_level"], m["inbound_anomaly_threshold"] = c.CRS.ParanoiaLevel, c.CRS.InboundAnomalyThreshold
+	}
+	return m
+}
+
+// UseConfig takes over the settings of a new config. ChangedSettings names none, so no
+// rule has to be built again.
+func (r *RuleRegistry) UseConfig(base config.WAFConfig) { r.settings.base.Store(&base) }
+
+// ChangedSettings names the settings that are others with the config next, sorted. A
+// default written out is no change.
+func (r *RuleRegistry) ChangedSettings(next config.WAFConfig) []string {
+	none := config.WAFRuntimeConfig{}
+	now, then := flatSettings(r.settings.base.Load().With(none)), flatSettings(next.With(none))
+	var changed []string
+	for _, key := range slices.Sorted(maps.Keys(now)) {
+		if now[key] != then[key] {
+			changed = append(changed, key)
+		}
+	}
+	return changed
+}
+
+// flatSettings are the settings by their key, e.g. crs.state, each as JSON.
+func flatSettings(c config.WAFConfig) map[string]string {
+	raw, _ := json.Marshal(c) // of texts, numbers and lists
+	var repositories map[string]map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &repositories)
+	flat := map[string]string{}
+	for repository, settings := range repositories {
+		for key, value := range settings {
+			if string(value) == "null" {
+				value = json.RawMessage("[]") // a list that is not set is an empty one
+			}
+			flat[repository+"."+key] = string(value)
+		}
+	}
+	return flat
+}
+
+// State is the state in force of a repository: what people chose counts before the config.
+func (r *RuleRegistry) State(repository string) string {
+	return r.settings.inForce().State(repository)
+}
+
+func (r *RuleRegistry) CRSSettings() ruleset.CRSSettings {
+	crs := r.settings.inForce().CRS
+	return ruleset.CRSSettings{ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold}
+}
+
+// SettingsText are all settings in force as JSON.
+func (r *RuleRegistry) SettingsText() string {
+	raw, _ := json.Marshal(r.settings.inForce().WAFConfig) // of texts, numbers and lists
+	return string(raw)
+}
+
+func (r *RuleRegistry) SettingsDropped() bool { return r.settings.dropped.Load() }
+
+// crowdsecSettings are those of the source of the crowdsec rules.
+func (r *RuleRegistry) crowdsecSettings() waf.CrowdsecSettings {
+	c := r.settings.inForce().Crowdsec
+	return waf.CrowdsecSettings{State: c.State, AutoUpdate: *c.AutoUpdate, IntervalS: c.IntervalS, Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: *c.SettlingS}
+}

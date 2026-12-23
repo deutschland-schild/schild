@@ -155,7 +155,8 @@ What the dashboard and the agent API set, who passes and who may sign in. Each t
 
 | Class | Thing | One entry is |
 | --- | --- | --- |
-| `settings` | `settings_overlay_v1` | one setting the dashboard or the agent API changed of `schild.yaml`: the key is its path, e.g. `["rules","crs","state"]` |
+| `settings` | `settings_overlay_v1` | one setting the dashboard or the agent API changed of `schild.yaml`: the key is its path, e.g. `["retention","events_days"]` |
+| `settings` | `waf_runtime_config_v1` | one setting of the rule repositories the dashboard or the agent API changed: the key is its path, e.g. `["crs","state"]` |
 | `settings` | `retention_runtime_config_v1` | one number of days the dashboard changed of `retention` in `schild.yaml`, e.g. `["events_days"]` |
 | `settings` | `behaviour_rate_limits_v1` | one rate limit made in the dashboard, by its id |
 | `settings` | `behaviour_runtime_config_v1` | one field people changed in the settings of the module `schild.behaviour`: the key is its path, e.g. `["scenarios","path_probing","mode"]` |
@@ -393,7 +394,7 @@ Balancer VMs that joined as members of their own role and dropped blocked addres
 
 Every node may download the index of the CrowdSec Hub. The node that took a new one says which, and the others take it from that node, so the rules are the same on every node without each waiting for its own daily check.
 
-- A node tells every gateway it reaches the index it runs from a download (`POST /mesh/v0/tell`, kind `hub`): `digest` (SHA-256 of the index, hex), `etag`, `pin` (its `rules.crowdsec.pin`) and `fetched_at` (when it was downloaded from the hub). It says so within 2 s of a change and again every 30 s.
+- A node tells every gateway it reaches the index it runs from a download (`POST /mesh/v0/tell`, kind `hub`): `digest` (SHA-256 of the index, hex), `etag`, `pin` (its `crowdsec.pin`) and `fetched_at` (when it was downloaded from the hub). It says so within 2 s of a change and again every 30 s.
 - A node wants an announced index when its hub rules are on and updated, its pin is the same, the index is another one than it runs, it was downloaded later than its own (not more than a minute ahead of its clock, not more than 30 days ago), and the node did not refuse this very index before.
 - It then asks the announcing node for it (`POST /mesh/v0/ask`, kind `hub_index`, question the announcement, answer the index gzipped; empty when that node moved on) and checks the digest.
 - The index goes through the node's whole update, as a download of its own does: the index check, the compile check, the cost check, the build. What does not pass is refused, the running rules stay, and the node asks the hub itself at its next check. Nothing is taken on a member's word.

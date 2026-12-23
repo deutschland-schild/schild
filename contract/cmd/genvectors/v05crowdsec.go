@@ -459,30 +459,6 @@ func genCrowdsecHub(g *gen) {
 	notNet("hub-bracket-not-network", "D39: brackets in selectors are hub profile only.", chain("7700001", "ARGS_GET:a[]", ""))
 	notNet("hub-regex-selector-not-network", "D39: /regex/ selectors are hub profile only.", chain("7700001", "ARGS_GET:/a/", ""))
 
-	// ---- schild.yaml
-	const cfg = "config/schild"
-	add := func(valid bool, code contract.Code, vec, desc string, v any) {
-		m := siteConfig()
-		m["rules"] = map[string]any{"crowdsec": v}
-		g.add(cfg, vec, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	add(true, "", "rules-crowdsec-full", "D39: the whole section.", map[string]any{"state": "block", "auto_update": true, "interval_s": 86400,
-		"pin": "1111111111111111111111111111111111111111", "disabled_rules": []any{a}, "settling_s": 172800})
-	add(true, "", "rules-crowdsec-empty", "D39: an empty section keeps the defaults: detect, auto_update, hourly, 24 h settling.", map[string]any{})
-	add(true, "", "rules-crowdsec-off", "D39: the one switch: off.", map[string]any{"state": "off"})
-	add(true, "", "rules-crowdsec-detect", "D39: the one switch: detect (Erkannt).", map[string]any{"state": "detect"})
-	add(true, "", "rules-crowdsec-no-updates", "D39: updates can be switched off.", map[string]any{"auto_update": false})
-	add(true, "", "rules-crowdsec-no-settling", "D39: settling_s 0.", map[string]any{"settling_s": 0})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-state", "D39: three states only.", map[string]any{"state": "on"})
-	add(false, contract.CodeSchema, "rules-crowdsec-enabled", "D39: one switch: there is no enabled or effect key.", map[string]any{"enabled": true})
-	add(false, contract.CodeSchema, "rules-crowdsec-url", "D39: the hub URL is not configurable.", map[string]any{"url": "https://mirror.example/index.json"})
-	add(false, contract.CodeSchema, "rules-crowdsec-interval-low", "D39: at least 5 minutes between checks.", map[string]any{"interval_s": 60})
-	add(false, contract.CodeSchema, "rules-crowdsec-interval-high", "D39: at most a week.", map[string]any{"interval_s": 2592000})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-pin", "D39: a pin is a commit, not a branch.", map[string]any{"pin": "master"})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-rule", "D39: disabled_rules are hub names of the source.", map[string]any{"disabled_rules": []any{"62846312"}})
-	add(false, contract.CodeSchema, "rules-crowdsec-duplicate-rule", "D39: no duplicates.", map[string]any{"disabled_rules": []any{a, a}})
-	add(false, contract.CodeSchema, "rules-crowdsec-settling-high", "D39: at most 30 days.", map[string]any{"settling_s": 2592001})
-
 	// ---- Events
 	const evc = "events"
 	addEv := func(valid bool, code contract.Code, vec, desc string, ev map[string]any) {

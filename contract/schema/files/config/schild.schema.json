@@ -5,6 +5,32 @@
   "description": "Loaded as YAML 1.2 (gopkg.in/yaml.v3), converted to JSON, validated against this schema, then decoded strictly (unknown keys are errors). Default path /etc/schild/schild.yaml, env SCHILD_CONFIG. D110 (draft, website-scope.md section 2): x-scope names the scope of a property, gateway or website; a property without one has the scope of the nearest property above it that has one. An annotation only: it changes nothing a file may hold, and the gateway of this version reads every key for the gateway.",
   "type": "object",
   "additionalProperties": false,
+  "x-modules": {
+    "description": "An annotation as x-scope: the scopes of settings that lie with a module (apps.schild.modules.waf holds those of rules) and not in this file. website-scope.md section 2 names them by these paths.",
+    "rules": {
+      "x-scope": "gateway",
+      "properties": {
+        "crs": {
+          "properties": {
+            "state": { "x-scope": "website" }, "paranoia_level": {}, "inbound_anomaly_threshold": { "x-scope": "website" }, "livewire_exception": {},
+            "disabled_rules": { "x-scope": "website", "items": { "type": "string" } }
+          }
+        },
+        "crowdsec": {
+          "properties": {
+            "state": { "x-scope": "website" }, "auto_update": {}, "interval_s": {}, "pin": {}, "settling_s": {},
+            "disabled_rules": { "x-scope": "website", "items": { "type": "string" } }
+          }
+        },
+        "local": {
+          "properties": {
+            "state": { "x-scope": "website" }, "dir": {},
+            "disabled_rules": { "x-scope": "website", "items": { "type": "string" } }
+          }
+        }
+      }
+    }
+  },
   "required": ["config_version", "node_name"],
   "properties": {
     "config_version": { "x-scope": "gateway", "const": 0 },
@@ -167,93 +193,6 @@
       "additionalProperties": false,
       "properties": {
         "enabled": { "description": "false: the fail-closed answers as before (block page or problem details, Retry-After 5). Default true (decided by the initiator 2026-10-29, D37).", "type": "boolean", "default": true }
-      }
-    },
-    "rules": {
-      "x-scope": "gateway",
-      "description": "v0.6 (D73): the rule repositories: crs (OWASP CRS, built into the binary), crowdsec (CrowdSec Hub virtual patches: an image snapshot plus updates from the public hub) and local (the operator's files). Each has one state: off (no rules, nothing fetched), detect (rules match and show as would_block, \"Erkannt\", never block; D90), block. A state set in the dashboard or through the agent API is kept in the settings overlay and wins over this file until reset_state; it takes effect without a restart. Rules a repository receives while the gateway runs (CrowdSec updates) only detect for settling_s and then act on their own (D89); what ships with the image and what the operator writes acts at once.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "crs": {
-          "description": "OWASP CRS, embedded in the binary. Blocks by anomaly score.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "state": { "x-scope": "website", "$ref": "#/$defs/ruleState", "default": "block" },
-            "paranoia_level": { "type": "integer", "minimum": 1, "maximum": 4, "default": 1 },
-            "inbound_anomaly_threshold": { "x-scope": "website", "type": "integer", "minimum": 1, "maximum": 100, "default": 5 },
-            "livewire_exception": { "type": "boolean", "default": true, "description": "The signed Livewire snapshot is not inspected. Updates and calls keep every rule, text fields get an exception per domain." },
-            "disabled_rules": {
-              "x-scope": "website",
-              "description": "CRS rule ids to leave out (SecRuleRemoveById at build). A rule disabled here cannot be enabled in the dashboard or through the agent API. An id that does not run is not an error.",
-              "type": "array",
-              "maxItems": 1000,
-              "uniqueItems": true,
-              "items": { "type": "string", "pattern": "^9[0-9]{5}$" },
-              "default": []
-            }
-          }
-        },
-        "crowdsec": {
-          "description": "The public CrowdSec Hub virtual patches. No account, no Central API, no IP lists, nothing is sent to CrowdSec, the CrowdSec engine does not run; a plain HTTPS GET of the public index, and a pinned snapshot ships in the image. The hub URL is not configurable. Rules in contracts/crowdsec-hub.md.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "state": { "x-scope": "website", "$ref": "#/$defs/ruleState", "default": "detect" },
-            "auto_update": {
-              "description": "Check the hub for new rules. false: the stored last good set or the image snapshot stays; no outgoing request.",
-              "type": "boolean",
-              "default": true
-            },
-            "interval_s": {
-              "description": "Seconds between two checks, with +-10 % jitter; a check is one GET with ETag.",
-              "type": "integer",
-              "minimum": 300,
-              "maximum": 604800,
-              "default": 3600
-            },
-            "pin": {
-              "description": "A hub git commit (40 hex digits). The gateway fetches the index of that commit once and no other; auto_update has no effect. Absent: follow the master branch.",
-              "type": "string",
-              "pattern": "^[0-9a-f]{40}$"
-            },
-            "settling_s": {
-              "description": "Seconds a rule received from the hub (not in the image snapshot) only detects before it acts on its own (D89: no approval).",
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2592000,
-              "default": 86400
-            },
-            "disabled_rules": {
-              "x-scope": "website",
-              "description": "Hub rule names to leave out, e.g. crowdsecurity/vpatch-CVE-2026-1207. A rule disabled here cannot be enabled in the dashboard or through the agent API. An unknown name is not an error: the rule may have left the hub.",
-              "type": "array",
-              "maxItems": 1000,
-              "uniqueItems": true,
-              "items": { "type": "string", "pattern": "^crowdsecurity/vpatch-[A-Za-z0-9._-]{1,128}$" },
-              "default": []
-            }
-          }
-        },
-        "local": {
-          "description": "The operator's own SecLang files (*.conf of dir, read in name order). Ids outside the ranges of the other repositories (crs 900000 to 999999 and 200000 to 200099, crowdsec 60000000 to 99999999, agent exceptions 1900000 to 1999999, 7700000 to 7799999 reserved). A sync (schild rules sync local, SIGHUP, the API) loads the directory again without a restart.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "state": { "x-scope": "website", "$ref": "#/$defs/ruleState", "default": "block" },
-            "dir": { "$ref": "#/$defs/path", "default": "/etc/schild/rules.d" },
-            "disabled_rules": {
-              "x-scope": "website",
-              "description": "Local rule ids to leave out (SecRuleRemoveById at build). A rule disabled here cannot be enabled in the dashboard or through the agent API.",
-              "type": "array",
-              "maxItems": 1000,
-              "uniqueItems": true,
-              "items": { "type": "string", "pattern": "^[1-9][0-9]{0,8}$" },
-              "default": []
-            }
-          }
-        }
       }
     },
     "websites": {

@@ -122,13 +122,17 @@ func WebsiteCount(cfg *config.Site, dataDir string) int {
 	return len(deriveWebsites(cfg, dataDir, nil, nil, 0).Websites())
 }
 
-// configSHA is the hash of the effective configuration (annotations).
+// configSHA is the hash of the effective configuration (annotations), with the settings
+// of the rules.
 // rules is what the module schild.behaviour applies, nil without it.
-func configSHA(c *config.Site, rules *behaviour.SettingsInForce) string {
+func (gw *Gateway) configSHA(c *config.Site, rules *behaviour.SettingsInForce) string {
 	raw, _ := json.Marshal(struct {
 		*config.Site
 		Behaviour *behaviour.SettingsInForce `json:"behaviour"`
 	}{c, rules})
+	if r := gw.rules(); r != nil {
+		raw = append(raw, r.SettingsText()...)
+	}
 	h := sha256.Sum256(raw)
 	return hex.EncodeToString(h[:])
 }
@@ -136,7 +140,7 @@ func configSHA(c *config.Site, rules *behaviour.SettingsInForce) string {
 // logConfigChange appends to the configuration change log when the hash
 // or the mode differs from the last entry (start and dashboard changes).
 func (gw *Gateway) logConfigChange(ctx context.Context, at time.Time, prevMode string, c *config.Site) {
-	sha := configSHA(c, gw.behaviourInForce())
+	sha := gw.configSHA(c, gw.behaviourInForce())
 	last, err := gw.Store.LastConfigChange(ctx)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return

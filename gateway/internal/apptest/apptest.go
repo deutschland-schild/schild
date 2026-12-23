@@ -49,7 +49,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -114,7 +113,7 @@ type Options struct {
 	Mode    string
 	Profile string // "" or test
 	Extra   string // appended YAML
-	// Rules are YAML lines under rules: (two spaces deep), e.g.
+	// Rules are the settings of the module waf as YAML lines (two spaces deep), e.g.
 	// "  crs: {state: detect}\n". The harness adds local.dir <dir>/rules.d
 	// and crowdsec.auto_update false unless they name local or crowdsec;
 	// {rules.d} stands for <dir>/rules.d.
@@ -219,16 +218,6 @@ func New(t testing.TB, o Options) *Harness {
 		t.Fatal(err)
 	}
 	h.setModuleSettings(o, geoDatabase)
-	// Tests never reach the real hub; a test that wants updates sets its own
-	// crowdsec section in Rules. rules.d lies in the test's directory.
-	rulesYAML := "\nrules:\n" + strings.ReplaceAll(o.Rules, "{rules.d}", strconv.Quote(filepath.Join(h.Dir, "rules.d")))
-	if !strings.Contains(o.Rules, "crowdsec:") {
-		rulesYAML += "  crowdsec: {auto_update: false}\n"
-	}
-	if !strings.Contains(o.Rules, "local:") {
-		rulesYAML += fmt.Sprintf("  local: {dir: %q}\n", filepath.Join(h.Dir, "rules.d"))
-	}
-	o.Extra += rulesYAML
 	yaml := h.yaml(o, metricsAddr)
 	cfgPath := filepath.Join(h.Dir, "schild.yaml")
 	if err := os.WriteFile(cfgPath, []byte(yaml), 0o600); err != nil {
@@ -378,6 +367,7 @@ func LoadModulesWith(t testing.TB, factories map[string]modules.SchildServiceFac
 // oneConfig are the modules for one config. end does what Caddy does with them when it
 // has ended.
 func oneConfig(t testing.TB, factories map[string]modules.SchildServiceFactory, settings map[string]string) (loaded core.LoadedModules, end func(), err error) {
+	settings = withoutHub(settings)
 	filled, err := module_settings.Fill(factories, settings)
 	var atConfigEnd []func() error
 	loaded = core.LoadedModules{Factories: factories, Settings: filled, AtConfigEnd: func(f func() error) { atConfigEnd = append(atConfigEnd, f) }}

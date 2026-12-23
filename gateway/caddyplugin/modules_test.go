@@ -5,7 +5,6 @@ package caddyplugin
 import (
 	"encoding/json"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -91,22 +90,7 @@ func TestModulesOfTheConfig(t *testing.T) {
 	if err := load(`{"no_such_thing": {}}`); err == nil || !strings.Contains(err.Error(), "schild.no_such_thing") {
 		t.Fatalf("an unknown module: %v", err)
 	}
-	if err := load(`{}`); err == nil || !strings.Contains(err.Error(), "rules.crs.state") || !strings.Contains(err.Error(), "schild.waf") {
-		t.Fatalf("no module that inspects requests, and the rules are on: %v", err)
-	}
-	yaml, err := os.ReadFile(s.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	off := strings.Replace(string(yaml), "\nrules:\n  crowdsec: {", "\nrules:\n  crs: {state: off}\n  crowdsec: {state: off, ", 1)
-	off = strings.Replace(off, "\n  local: {", "\n  local: {state: off, ", 1)
-	write := func(yaml string) {
-		t.Helper()
-		if err := os.WriteFile(s.cfgPath, []byte(yaml), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write(off)
+	// An empty list leaves every module out on purpose, those that protect as well.
 	if err := load(`{}`); err != nil {
 		t.Fatal(err)
 	}

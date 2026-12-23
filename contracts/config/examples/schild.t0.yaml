@@ -11,8 +11,6 @@ upstream:
   timeout_ms: 30000
 ingress:
   trusted_proxies: ["127.0.0.1/32", "::1/128"]
-rules:
-  crs: { state: block, paranoia_level: 1, inbound_anomaly_threshold: 5 }
 waf:
   request_body_limit_bytes: 13107200
   eval_timeout_ms: 1000

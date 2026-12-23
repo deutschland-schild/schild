@@ -1,6 +1,6 @@
 # Security policy
 
-Deutschland-Schild is in alpha. The OWASP Core Rule Set and your own rules block known attacks from the start (set `rules.crs.state: detect` to detect only first); four of the five behaviour scenarios block after a 14-day learning period, while `aggressive_crawl` and rate limits start in observe mode and CrowdSec Hub rules start in detect mode. Treat it as early software and know the way out before you put it in front of production traffic.
+Deutschland-Schild is in alpha. The OWASP Core Rule Set and your own rules block known attacks from the start (set the Core Rule Set to detect in the dashboard to detect only first); four of the five behaviour scenarios block after a 14-day learning period, while `aggressive_crawl` and rate limits start in observe mode and CrowdSec Hub rules start in detect mode. Treat it as early software and know the way out before you put it in front of production traffic.
 
 ## Reporting a vulnerability
 

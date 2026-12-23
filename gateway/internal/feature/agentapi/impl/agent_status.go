@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // agentStatus is the answer of getAgentStatus.
@@ -74,15 +75,22 @@ func (s *AgentAPIService) getStatus(w http.ResponseWriter, r *http.Request) {
 		Token: contractapi.TokenInfo{ID: token.ID, Scope: token.Scope, Label: token.Label, ExpiresAt: formatTime(token.Expires)}})
 }
 
+// rules is the module that inspects the requests, nil without it.
+func (s *AgentAPIService) rules() waf.Rules {
+	m, _, _ := modules.Find[waf.Rules](s.core) // two are refused with their config
+	return m
+}
+
 func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 	c := s.cfg()
+	crsState, crs := waf.CRSInForce(s.rules())
 	maxEvals, queueWait := s.core.ForAgentAPI.EvalLimits()
 	allowed, _ := s.store.ListAllow(ctx)
 	counting := monitoring.SettingsOf(s.core)
 	return agentSettings{
 		Profile: profileOf(c), ConfigSHA256: s.core.ForAgentAPI.ConfigVersion(),
 		Retention: retentionSettings{RawIPDays: c.Retention.RawIPDays, EventsDays: c.Retention.EventsDays, MaxSizeMB: c.Retention.MaxSizeMB, SummariesDays: c.Retention.SummariesDays},
-		WAF: wafSettings{CRSEnabled: c.Rules.CRS.State != rules.StateOff, ParanoiaLevel: c.Rules.CRS.ParanoiaLevel, InboundAnomalyThreshold: c.Rules.CRS.InboundAnomalyThreshold,
+		WAF: wafSettings{CRSEnabled: crsState != rules.StateOff, ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
 			EvalTimeoutMS: c.WAF.EvalTimeoutMS, MaxConcurrentEvals: max(1, maxEvals), QueueWaitMS: max(1, int(queueWait/time.Millisecond))},
 		Behaviour:        s.behaviourSettings(),
 		Monitoring:       monitoringSettings{Enabled: counting.Enabled, Host: counting.Host, Keep: counting.Keep},
