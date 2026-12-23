@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audit_command"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/start_checks"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/setup_wizard/caddymodule"
@@ -43,13 +44,7 @@ var hostCommands = []command_line.Command{
       exit 0 when ready (container health check)`, Run: cmdHealth},
 	{Name: "logcheck", Short: "Checks access logs against the hard limits", Long: `  schild logcheck [-format auto|combined|combined-rl|nginx-json|apache-check|caddy] [--json] [SITE=]FILE ...
       access logs vs. the hard limits, per site; no IPs unless --show-ips`, Run: cmdLogcheck},
-	{Name: "audit", Short: "Shows the audit log", Long: `  schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]
-      host only: the audit log, newest first: who changed what, when,
-      through which way, and what it was before; reads only, also next
-      to a running schild (schild audit -h)
-  schild audit check
-      name the numbers missing between kept entries (an entry removed
-      by hand); exit 1 when there is a hole`, Run: cmdAudit},
+	audit_command.AuditCommand,
 }
 
 func init() {
