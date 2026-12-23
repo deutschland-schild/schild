@@ -236,7 +236,7 @@ services:
     entrypoint: ["/usr/local/bin/smoke"]
     command:
       - -profile=t1
-      - -sites=api=http://stripper-api:8080|http://schild-api:8788|/export/api|observe,shop=http://stripper-shop:8080|http://schild-shop:8788|/export/shop|autoblock
+      - -sites=api=http://stripper-api:8080|http://gateway:28788|/export/api|observe,shop=http://stripper-shop:8080|http://gateway:28798|/export/shop|autoblock
       - -labs=lab-a=http://lab-a:8789|https://lab-a:7444,lab-b=http://lab-b:8789|https://lab-b:7444,lab-c=http://lab-c:8789|https://lab-c:7444,lab-d=http://lab-d:8789|https://lab-d:7444
       - -relays=relay-1=http://relay-1:7480,relay-2=http://relay-2:7480
       - -approvers=2

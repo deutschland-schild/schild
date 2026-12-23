@@ -31,7 +31,8 @@
       },
       "modules": {
         "dashboard": {
-          "listen": "0.0.0.0:8788"
+          "listen": "0.0.0.0:8788",
+          "allowed_hosts": ["gateway"]
         }
       }
     }
