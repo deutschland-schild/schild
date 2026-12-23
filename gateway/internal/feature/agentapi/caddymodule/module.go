@@ -8,7 +8,7 @@ import (
 	"context"
 
 	"github.com/caddyserver/caddy/v2"
-
+	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
@@ -16,6 +16,7 @@ import (
 
 func init() {
 	caddy.RegisterModule(new(AgentAPIServiceFactory))
+	command_line.Register(impl.TokenCommand)
 }
 
 // agentAPIStates holds the state of each running gateway, by its database. It outlives a
