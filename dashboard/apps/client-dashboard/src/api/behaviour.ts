@@ -72,7 +72,7 @@ export function useBehaviourSettings() {
 export function useRateLimits() {
   return useQuery({
     queryKey: behaviourKeys.limits,
-    // Presets, schild.yaml and a few own limits: one page of 500 is all of them in practice.
+    // Presets, the configuration and a few own limits: one page of 500 is all of them in practice.
     queryFn: () => unwrap(api.GET('/behaviour/rate-limits', { params: { query: { limit: 500 } } })),
     refetchInterval: REFRESH_MS,
   })

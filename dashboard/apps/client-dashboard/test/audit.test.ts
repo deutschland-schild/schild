@@ -600,7 +600,7 @@ describe('"Zuletzt geändert von …" and the way back from an event or incident
     expect(cell.dataset.entry).toBe(e.id)
     expect(cell.textContent).toContain('Zuletzt geändert von admin')
     expect(href('last-change-link')).toBe(`${AUDIT_PATH}?subject=allowlist_entry&subject_id=al-2&entry=${e.id}`)
-    // al-3 came from the command line before the log began; al-1 is an entry of schild.yaml and has no line.
+    // al-3 came from the command line before the log began; al-1 is an entry of the configuration and has no line.
     expect(document.querySelectorAll('[data-testid="last-change-older"]')).toHaveLength(1)
     expect(byTestId('last-change-older')!.textContent).toContain(AUDIT_COPY.older)
     // One call for the whole list.

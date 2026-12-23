@@ -65,7 +65,7 @@ export function updateText(c: CrowdsecRepository): string | null {
     case 'updates_off': return c.snapshot_at && c.set_source === 'image'
       ? `Automatische Updates sind aus. Es laufen die Regeln aus dem Image vom ${formatDateTime(c.snapshot_at)}.`
       : 'Automatische Updates sind aus. Es laufen die zuletzt geladenen Regeln.'
-    case 'pinned': return `Fester Stand ${commit} aus schild.yaml. Schild lädt keine neueren Regeln.`
+    case 'pinned': return `Fester Stand ${commit} aus der Konfiguration. Schild lädt keine neueren Regeln.`
     case 'pin_pending': return `Fester Stand ${commit} ist noch nicht geladen. Bis dahin laufen die vorhandenen Regeln.`
     default: return null
   }

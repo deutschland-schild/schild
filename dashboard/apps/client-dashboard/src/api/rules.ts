@@ -13,7 +13,7 @@ import { keys as baseKeys } from './queries'
 
 /** The problems of the rule API in plain words; everything else as errorMessage says it. */
 const RULE_PROBLEMS: Record<string, string> = {
-  config_limit: 'Diese Regel ist in schild.yaml ausgeschaltet. Einschalten kannst du sie nur dort.',
+  config_limit: 'Diese Regel ist in der Konfiguration ausgeschaltet (disabled_rules beim Modul waf). Einschalten kannst du sie nur dort.',
   sync_refused: 'Die Dateien in rules.d ließen sich nicht laden. Es laufen weiter die Regeln von vorher.',
   not_update: 'Nur Regeln aus einem Update brauchen eine Freigabe.',
   not_supported: 'Das geht bei dieser Regelquelle nicht.',
@@ -133,7 +133,7 @@ function afterRepository(qc: QC, repo: RuleRepository) {
   void qc.invalidateQueries({ queryKey: baseKeys.overview })
 }
 
-/** Aus, Erkennen, Sperren or back to the value of schild.yaml: one click, no password. */
+/** Aus, Erkennen, Sperren or back to the value of the configuration: one click, no password. */
 export function useUpdateRuleRepository() {
   const qc = useQueryClient()
   return useMutation({

@@ -116,7 +116,7 @@ async function send(input: AgentAPIInput) {
               {{ listenText(s.listen) }} {{ COPY.withoutToken }}
             </p>
           </div>
-          <!-- enabled false in schild.yaml is final (D103): nothing to switch here -->
+          <!-- enabled false in the configuration is final (D103): nothing to switch here -->
           <Button
             v-if="s.config_enabled"
             variant="outline"
@@ -129,7 +129,7 @@ async function send(input: AgentAPIInput) {
           </Button>
         </div>
 
-        <!-- Set in the dashboard: what schild.yaml says, and the way back to it -->
+        <!-- Set in the dashboard: what the configuration says, and the way back to it -->
         <div v-if="s.source === 'dashboard'" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3" data-testid="agent-api-source">
           <p class="min-w-0 flex-1 text-muted-foreground">
             Im Dashboard eingestellt<template v-if="s.updated_at">

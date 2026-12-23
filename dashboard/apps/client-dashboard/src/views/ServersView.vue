@@ -332,7 +332,7 @@ const checkRunning = computed(() => !!checking.value || runCheck.isPending.value
                   :items="[
                     { text: a.keyid, mono: true },
                     { text: `sha256: ${groupFingerprint(a.fingerprint).slice(0, 19)} …`, mono: true, title: a.fingerprint },
-                    a.source === 'config' ? 'aus schild.yaml' : 'per Code',
+                    a.source === 'config' ? 'aus der Konfiguration' : 'per Code',
                     a.status === 'revoked' && a.revoked_at ? `zurückgezogen ${formatRelative(a.revoked_at)}`
                     : a.status === 'pending' ? `gemeldet ${formatRelative(a.created_at)}`
                       : lastReportText(a),
@@ -347,7 +347,7 @@ const checkRunning = computed(() => !!checking.value || runCheck.isPending.value
                   {{ a.status === 'pending' ? 'Ablehnen' : 'Zurückziehen' }}
                 </Button>
                 <p v-else-if="a.status !== 'revoked'" class="max-w-56 text-xs text-muted-foreground">
-                  Steht in schild.yaml. Zurückziehen geht dort mit <span class="font-mono">revoked: true</span>.
+                  Steht in der Konfiguration (agents.keys beim Modul servercheck). Zurückziehen geht dort mit <span class="font-mono">revoked: true</span>.
                 </p>
               </div>
             </li>

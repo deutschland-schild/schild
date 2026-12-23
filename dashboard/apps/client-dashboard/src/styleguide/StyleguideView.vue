@@ -219,7 +219,7 @@ const mode = ref('detect')
 const panelItems = [
   { id: 'hub', label: 'CrowdSec Hub', sub: 'Öffentliche Regeln gegen bekannte Lücken', on: true },
   { id: 'crs', label: 'Grundregeln (CRS)', sub: 'laufen immer', on: true },
-  { id: 'own', label: 'Eigene Regeln', sub: 'aus schild.yaml', on: false },
+  { id: 'own', label: 'Eigene Regeln', sub: 'aus der Konfiguration', on: false },
 ]
 const panelSelected = ref('hub')
 const panelSwitch = reactive<Record<string, boolean>>({ hub: true, crs: true, own: false })

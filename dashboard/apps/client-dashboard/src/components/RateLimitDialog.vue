@@ -134,7 +134,7 @@ async function submit() {
   catch (err) {
     server.value = fieldErrors(err)
     if (!Object.keys(server.value).length) {
-      toast.error('Speichern hat nicht geklappt', { description: problemOf(err)?.code === 'config_limit' ? 'Dieses Limit steht in schild.yaml oder ist voreingestellt. Ändere es dort.' : errorMessage(err) })
+      toast.error('Speichern hat nicht geklappt', { description: problemOf(err)?.code === 'config_limit' ? 'Dieses Limit ist voreingestellt oder steht in der Konfiguration (rate_limits beim Modul behaviour) und lässt sich nur dort ändern.' : errorMessage(err) })
     }
   }
 }
