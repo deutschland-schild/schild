@@ -7,10 +7,9 @@ import (
 	"strings"
 
 	"github.com/caddyserver/caddy/v2"
-	"github.com/deutschland-schild/schild/contract/preflight"
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/start_checks"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -78,21 +77,8 @@ var unlock func()
 // that directory first, and would take the place of the socket of a gateway
 // that runs there.
 func prepareRun(path string) error {
-	cfg, _, err := config_file.Load(path)
+	dir, err := start_checks.BeforeRun(path, logger())
 	if err != nil {
-		return err
-	}
-	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
-		return err
-	}
-	if err := preflight.Site(cfg).Enforce(logger()); err != nil {
-		return err
-	}
-	dir := config_file.DataDir(cfg, "")
-	if err := checkIngress(cfg, dir, false); err != nil {
-		return err
-	}
-	if err := checkBudget(cfg, dir, false); err != nil {
 		return err
 	}
 	unlock, err = host_commands.Lock(dir)

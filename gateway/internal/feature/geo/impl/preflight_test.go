@@ -9,8 +9,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-func TestPreflightNotes(t *testing.T) {
-	if PreflightNotes(config.Geo{Provider: "dbip"}, os.Getenv) != nil {
+func TestDownloadLines(t *testing.T) {
+	if downloadLines(config.Geo{Provider: "dbip"}, os.Getenv) != nil {
 		t.Fatal("dbip has no geo download notes")
 	}
 	f := filepath.Join(t.TempDir(), "maxmind.token")
@@ -18,12 +18,12 @@ func TestPreflightNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := config.Geo{DBPath: "/var/lib/schild/geo/geo.mmdb", Provider: "maxmind", TokenFile: f, Database: []string{"GeoLite2-Country"}, RefreshHours: 24}
-	out := strings.Join(PreflightNotes(g, func(string) string { return "" }), "\n")
+	out := strings.Join(downloadLines(g, func(string) string { return "" }), "\n")
 	if !strings.Contains(out, "readable by other users") || !strings.Contains(out, "ok        geo token from token_file") {
 		t.Fatalf("notes:\n%s", out)
 	}
 	g.TokenFile = ""
-	out += strings.Join(PreflightNotes(g, func(k string) string { return "garbage-no-colon" }), "\n")
+	out += strings.Join(downloadLines(g, func(k string) string { return "garbage-no-colon" }), "\n")
 	if !strings.Contains(out, "WARN      geo token ($SCHILD_GEO_TOKEN)") {
 		t.Fatalf("notes:\n%s", out)
 	}

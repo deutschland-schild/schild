@@ -1,4 +1,4 @@
-package main
+package start_checks
 
 import (
 	"context"

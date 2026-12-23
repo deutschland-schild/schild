@@ -9,9 +9,19 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-// PreflightNotes are the lines `schild preflight` prints for a provider that downloads.
+// PreflightLines are the lines of this module in `schild preflight`: the database, in the
+// words of the start log, and the provider it is downloaded from.
+func PreflightLines(cfg config.Geo, getenv func(string) string) []string {
+	database := "note      " + missingDatabaseNote(cfg)
+	if file, ok := FindDatabaseFile(cfg.DBPath); ok {
+		database = "ok        geo database " + file
+	}
+	return append([]string{database}, downloadLines(cfg, getenv)...)
+}
+
+// downloadLines are the lines `schild preflight` prints for a provider that downloads.
 // They name where the token comes from, never the token.
-func PreflightNotes(cfg config.Geo, getenv func(string) string) []string {
+func downloadLines(cfg config.Geo, getenv func(string) string) []string {
 	if !cfg.Downloads() {
 		return nil
 	}
@@ -43,9 +53,9 @@ func FindDatabaseFile(path string) (file string, ok bool) {
 	return "", false
 }
 
-// MissingDatabaseNote is the one text for an installation without a database, in the log
+// missingDatabaseNote is the one text for an installation without a database, in the log
 // and in `schild preflight`. That is no error: the tarball ships none.
-func MissingDatabaseNote(cfg config.Geo) string {
+func missingDatabaseNote(cfg config.Geo) string {
 	return fmt.Sprintf("no geo database at %s or %s: country and network of an address stay unknown (ZZ), country rules match nothing; "+
 		"the WAF, blocks, events and the dashboard work as usual. The container image ships one; "+
 		"for other installations put a country database (.mmdb, e.g. DB-IP Lite) at geo.db_path or set geo.provider with your own token",

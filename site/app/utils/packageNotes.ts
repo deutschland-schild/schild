@@ -25,6 +25,7 @@ export const packageNotes: Record<string, string> = {
   'core/operator_caddyfile': 'Checks the Caddyfile of the operator for the gateway and for the commands.',
   'core/ratelog': 'Limits repeated log messages during busy periods.',
   'core/sites': 'Resolves the website for a request and its site-specific settings.',
+  'core/start_checks': 'Finds what would keep the gateway from starting: keys, Caddyfile, disk space and file permissions.',
   'core/state_pool': 'Keeps the state of modules that has to survive a reload.',
   'core/stats': 'Maintains rolling counters in memory.',
   'core/store': 'Persists gateway data in a local SQLite database.',

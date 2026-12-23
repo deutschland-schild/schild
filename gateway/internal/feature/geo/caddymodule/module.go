@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/caddyserver/caddy/v2"
+	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
@@ -31,4 +32,10 @@ func (*GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (module
 	return impl.NewGeoService(c.Config().Geo, geoStates.Take(c, impl.NewGeoState), c.Log), nil
 }
 
+// PreflightLines says in `schild preflight` which database is used.
+func (*GeoServiceFactory) PreflightLines(cfg *config.Site, getenv func(string) string) []string {
+	return impl.PreflightLines(cfg.Geo, getenv)
+}
+
+var _ modules.HasPreflightLines = (*GeoServiceFactory)(nil)
 var _ modules.SchildServiceFactory = (*GeoServiceFactory)(nil)

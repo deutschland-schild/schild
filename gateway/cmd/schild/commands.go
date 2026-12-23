@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/start_checks"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 )
 
@@ -37,16 +38,8 @@ var hostCommands = []command_line.Command{
       behind another web server: write a starter schild.yaml for a proxy
       in front of one application; both forms check the
       file like schild preflight and keep an existing one unless --force`, Run: cmdInit},
-	{Name: "preflight", Short: "Checks what schild run checks before it starts", Long: `  schild preflight [--config FILE]
-      refuse test agent keys, "test" key ids and the test lab CA;
-      checks the Caddyfile in ingress mode; prints the result,
-      exit 1 when schild would refuse to start`, Run: cmdPreflight},
-	{Name: "ingress", Short: "Checks the Caddyfile of schild", Long: `  schild ingress validate [--config FILE] [--adapt-only]
-      check schild.yaml and the Caddyfile of ingress.caddyfile without
-      starting: stock Caddyfile adapter, schild directive on every site
-      that reaches a backend; then, as the current user: data directory,
-      certificate storage, Caddy provisioning, log files and sockets of
-      the Caddyfile (--adapt-only: the Caddyfile only); exit 1 on REFUSE`, Run: cmdIngress},
+	start_checks.PreflightCommand,
+	start_checks.IngressCommand,
 	{Name: "status", Short: "Shows profile, backend, allowlist and health", Long: `  schild status [--config FILE]
       show profile, backend, allowlist and health; says when settings
       saved in the dashboard no longer fit schild.yaml`, Run: cmdStatus},

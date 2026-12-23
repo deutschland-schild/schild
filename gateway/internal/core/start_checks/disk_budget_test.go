@@ -1,7 +1,8 @@
-package main
+package start_checks
 
 import (
 	"errors"
+	"log/slog"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract"
@@ -15,7 +16,7 @@ import (
 func TestPreflightStorageBudget(t *testing.T) {
 	good := writeStandalone(t, "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	data := t.TempDir()
-	if err := cmdPreflight([]string{"-config", good, "-data", data}); err != nil {
+	if err := runPreflight([]string{"-config", good, "-data", data}); err != nil {
 		t.Fatalf("default budget refused: %v", err)
 	}
 	prev := budgetCheck
@@ -31,8 +32,8 @@ func TestPreflightStorageBudget(t *testing.T) {
 	}
 	t.Setenv("SCHILD_DATA_DIR", data)
 	for name, check := range map[string]func() error{
-		"preflight": func() error { return cmdPreflight([]string{"-config", good, "-data", data}) },
-		"run":       func() error { return prepareRun(good) },
+		"preflight": func() error { return runPreflight([]string{"-config", good, "-data", data}) },
+		"run":       func() error { _, err := BeforeRun(good, slog.Default()); return err },
 	} {
 		err := check()
 		var ce *contract.Error

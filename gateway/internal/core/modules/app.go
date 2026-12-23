@@ -1,5 +1,9 @@
 package modules
 
+import (
+	"github.com/deutschland-schild/schild/contract/config"
+)
+
 // What a reload and the modules know of each other.
 
 // LocksWebsites is a module that keeps visitors out of websites. While a
@@ -17,6 +21,15 @@ type LocksWebsites interface {
 type HasWebsiteSettings interface {
 	// HasSettings reports whether the website has any.
 	HasSettings(website string) bool
+}
+
+// HasPreflightLines is a SchildServiceFactory (not a SchildService) with lines of its own
+// in `schild preflight`. The command asks a fresh value of each module of the build, before
+// Build and without a gateway.
+type HasPreflightLines interface {
+	// PreflightLines says what the module finds on this host for cfg. A line starts with
+	// "ok        ", "note      " or "WARN      ", and names no secret.
+	PreflightLines(cfg *config.Site, getenv func(string) string) []string
 }
 
 // HasCaddyfile is a SchildServiceFactory (not a SchildService) with Caddyfile config of its own: the
