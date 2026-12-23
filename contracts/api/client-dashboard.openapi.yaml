@@ -442,7 +442,7 @@ paths:
       operationId: getAgentAPI
       summary: >-
         D103: the switch of the agent API - whether it is on, where the value comes from (the dashboard or
-        schild.yaml), the address of its listener, whether the listener is open, and how many tokens are valid.
+        the configuration), the address of its listener, whether the listener is open, and how many tokens are valid.
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200":
@@ -454,8 +454,8 @@ paths:
       tags: [agent-api]
       operationId: setAgentAPI
       summary: >-
-        D103: switch the agent API on or off, or give the switch back to schild.yaml (reset). The value is stored
-        in schild.db and holds until it is reset. agent_api.enabled false in schild.yaml is final: switching on
+        D103: switch the agent API on or off, or give the switch back to the configuration (reset). The value is stored
+        in schild.db and holds until it is reset. agentapi.enabled false in the configuration is final: switching on
         against it answers 409 `config_limit`. In force before the answer returns, without a restart: the listener
         opens or closes, and calls in flight end. No password: every call of the agent API
         still needs a token, and tokens are created on the host only. Off also stops `schild firewall run` from
@@ -484,7 +484,7 @@ paths:
       summary: >-
         The agent API call log, read-only - every token (id, label, scope,
         created, expiry, revoked, last use; never the token or its hash) and the calls with time in [from, to), newest
-        first (token id, operation or MCP tool, status, rows, bytes), kept agent_api.log_days. Index range on the call
+        first (token id, operation or MCP tool, status, rows, bytes), kept agentapi.log_days. Index range on the call
         time. Nothing here creates, changes or revokes a token: that stays `schild token` on the host. The agent API
         off and no tokens: enabled false with empty lists.
       parameters:
@@ -900,7 +900,7 @@ paths:
       operationId: updateRuleRepository
       summary: >-
         Set the state of one repository (off, detect, block) or drop the value set here (reset_state). Session and CSRF
-        header, no password on any transition. Written to the settings overlay, which wins over schild.yaml until
+        header, no password on any transition. Written to the settings overlay, which wins over the configuration until
         reset_state; takes effect without a restart (off against the others rebuilds the WAF). Recorded as
         schild.rule.repository_switched.v1 and the annotation rule_repository_changed.
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }, { $ref: "#/components/parameters/CSRF" }]
@@ -924,8 +924,8 @@ paths:
       operationId: updateRuleRepositorySettings
       summary: >-
         crs: set the paranoia level and the blocking threshold (D101). The body replaces what the dashboard set
-        before: a field left out falls back to schild.yaml or the built-in default, an empty object removes the entry.
-        Written to the settings overlay and validated like schild.yaml; the WAF is rebuilt next to the running rules and
+        before: a field left out falls back to the configuration or the built-in default, an empty object removes the entry.
+        Written to the settings overlay and validated like the configuration; the WAF is rebuilt next to the running rules and
         swapped in, no restart. crowdsec and local: 409 not_supported. Session and CSRF header, no password.
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody:
@@ -1017,7 +1017,7 @@ paths:
       operationId: updateRule
       summary: >-
         Disable or enable one rule. CRS and local rules are removed with SecRuleRemoveById and the WAF is rebuilt before
-        the answer returns; a crowdsec rule stops at once. A rule disabled in schild.yaml cannot be enabled here (409
+        the answer returns; a crowdsec rule stops at once. A rule disabled in the configuration cannot be enabled here (409
         config_limit). Recorded as schild.rule.disabled.v1 or schild.rule.enabled.v1. Session and CSRF header.
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }, { $ref: "#/components/parameters/Rule" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody:
@@ -1195,7 +1195,7 @@ paths:
     get:
       tags: [hosts]
       operationId: listHosts
-      summary: "Every host with its last report - the gateway (id `local`) first, then agents by hostname, revoked agents with status `revoked`. Empty page when host_check is not configured."
+      summary: "Every host with its last report - the gateway (id `local`) first, then agents by hostname, revoked agents with status `revoked`. Empty page when the server check is not configured."
       parameters:
         - { name: status, in: query, schema: { $ref: "#/components/schemas/HostStatus" } }
         - { $ref: "#/components/parameters/Cursor" }
@@ -1335,7 +1335,7 @@ paths:
     post:
       tags: [agents]
       operationId: revokeAgent
-      summary: "Revoke an agent (also rejects a pending one). The key stays on the revocation list, its reports are answered with `revoked`; kept reports stay visible until retention removes them. Agents from schild.yaml are revoked there (`revoked: true`), not here (409 `config_agent`)."
+      summary: "Revoke an agent (also rejects a pending one). The key stays on the revocation list, its reports are answered with `revoked`; kept reports stay visible until retention removes them. Agents from the configuration are revoked there (`revoked: true`), not here (409 `config_agent`)."
       parameters: [{ $ref: "#/components/parameters/AgentId" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true
@@ -1450,7 +1450,7 @@ paths:
     patch:
       tags: [behaviour]
       operationId: updateBehaviourSettings
-      summary: "Switch scenarios (aus / beobachten / sperren), set their thresholds (D93) and switch preset limits one by one (D95). Written to the settings overlay and validated like schild.yaml."
+      summary: "Switch scenarios (aus / beobachten / sperren), set their thresholds (D93) and switch preset limits one by one (D95). Written to the settings overlay and validated like the configuration."
       parameters: [{ $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true
@@ -1470,7 +1470,7 @@ paths:
     get:
       tags: [behaviour]
       operationId: listRateLimits
-      summary: "Every rate limit (presets, schild.yaml, dashboard) with live counts of the last 24 h."
+      summary: "Every rate limit (presets, the configuration, dashboard) with live counts of the last 24 h."
       parameters:
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
@@ -1523,7 +1523,7 @@ paths:
     patch:
       tags: [behaviour]
       operationId: updateRateLimit
-      summary: "Replace an own rate limit. Limits from schild.yaml or presets are changed there (409 `config_limit`)."
+      summary: "Replace an own rate limit. Limits from the configuration or presets are changed there (409 `config_limit`)."
       parameters: [{ $ref: "#/components/parameters/LimitId" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true
@@ -1544,7 +1544,7 @@ paths:
     delete:
       tags: [behaviour]
       operationId: deleteRateLimit
-      summary: "Remove an own rate limit. No body. 409 `config_limit` for limits from schild.yaml or presets."
+      summary: "Remove an own rate limit. No body. 409 `config_limit` for limits from the configuration or presets."
       parameters: [{ $ref: "#/components/parameters/LimitId" }, { $ref: "#/components/parameters/CSRF" }]
       responses:
         default: { $ref: "#/components/responses/Problem" }
@@ -2251,7 +2251,7 @@ components:
                 additionalProperties: false
                 required: [code, since]
                 properties:
-                  code: { type: string, enum: [waf_down, crs_off, crs_detect, geo_db_old, disk_full, trusted_proxies_too_broad, trusted_proxies_missing, dashboard_settings_dropped, cluster_peers_unreachable, cluster_config_drift, cluster_clock_skew, cluster_clock_out_of_service, cluster_counts_not_taken, cluster_state_differs], description: "cluster_state_differs: what is in force on this node (blocks, settings, access or logins) has differed from a reachable gateway for 30 s or longer, by the state hashes of contracts/cluster.md section 14; the node asks that gateway again and applies the group's state again, at most once a minute. cluster_clock_out_of_service: this node left traffic (readiness 503) because at least two other gateways it reaches agree on the time and its own clock is 60 s or more off theirs; it returns by itself when its clock is right. cluster_counts_not_taken: at its start this node could not take the running counts of limits and scenarios from a member it reached, and serves with counters that began at zero; it ends when a later pass succeeds or with the next start. cluster_peers_unreachable (a node of a group only, contracts/cluster.md): this node does not reach at least one gateway of its group. cluster_config_drift: the config version of at least one gateway differs from this node's. cluster_clock_skew: the clock of at least one gateway is 10 s or more off this node's; the later change wins in a group, so clocks have to agree. crs_off: the crs repository is off; crs_detect: it only detects, so the CRS blocks nothing. trusted_proxies_too_broad: a range in ingress.trusted_proxies is wider than /8 (IPv4) or /32 (IPv6), so forwarding headers are ignored and every client counts as its TCP peer. trusted_proxies_missing (D91): in the last 10 to 20 minutes at least 20 requests, and at least half of all, came from a private or loopback address that is not in ingress.trusted_proxies and carried a forwarding header: a proxy in front (nginx on the Docker host, a load balancer) is not trusted, so every visitor counts as that proxy and blocks of scenarios never hit (private addresses are never blocked). dashboard_settings_dropped: settings or rate limits saved in the dashboard no longer fit schild.yaml and were not applied at start; schild.yaml counts until they are saved again." }
+                  code: { type: string, enum: [waf_down, crs_off, crs_detect, geo_db_old, disk_full, trusted_proxies_too_broad, trusted_proxies_missing, dashboard_settings_dropped, cluster_peers_unreachable, cluster_config_drift, cluster_clock_skew, cluster_clock_out_of_service, cluster_counts_not_taken, cluster_state_differs], description: "cluster_state_differs: what is in force on this node (blocks, settings, access or logins) has differed from a reachable gateway for 30 s or longer, by the state hashes of contracts/cluster.md section 14; the node asks that gateway again and applies the group's state again, at most once a minute. cluster_clock_out_of_service: this node left traffic (readiness 503) because at least two other gateways it reaches agree on the time and its own clock is 60 s or more off theirs; it returns by itself when its clock is right. cluster_counts_not_taken: at its start this node could not take the running counts of limits and scenarios from a member it reached, and serves with counters that began at zero; it ends when a later pass succeeds or with the next start. cluster_peers_unreachable (a node of a group only, contracts/cluster.md): this node does not reach at least one gateway of its group. cluster_config_drift: the config version of at least one gateway differs from this node's. cluster_clock_skew: the clock of at least one gateway is 10 s or more off this node's; the later change wins in a group, so clocks have to agree. crs_off: the crs repository is off; crs_detect: it only detects, so the CRS blocks nothing. trusted_proxies_too_broad: a range in ingress.trusted_proxies is wider than /8 (IPv4) or /32 (IPv6), so forwarding headers are ignored and every client counts as its TCP peer. trusted_proxies_missing (D91): in the last 10 to 20 minutes at least 20 requests, and at least half of all, came from a private or loopback address that is not in ingress.trusted_proxies and carried a forwarding header: a proxy in front (nginx on the Docker host, a load balancer) is not trusted, so every visitor counts as that proxy and blocks of scenarios never hit (private addresses are never blocked). dashboard_settings_dropped: settings or rate limits saved in the dashboard no longer fit the configuration and were not applied at start; the configuration counts until they are saved again." }
                   since: { $ref: "#/components/schemas/Timestamp" }
         counters_24h:
           type: object
@@ -2444,11 +2444,11 @@ components:
         id: { $ref: "#/components/schemas/RuleRepositoryId" }
         name: { type: string, maxLength: 64, description: "Display name: OWASP CRS, CrowdSec Hub, Eigene Regeln." }
         state: { $ref: "#/components/schemas/RuleRepositoryState" }
-        config_state: { $ref: "#/components/schemas/RuleRepositoryState", description: "The value of schild.yaml (or its default: crs and local block, crowdsec detect)." }
-        state_source: { type: string, enum: [default, config, dashboard, agent], description: "dashboard or agent: the settings overlay wins over schild.yaml; state_set_by names an agent's token." }
+        config_state: { $ref: "#/components/schemas/RuleRepositoryState", description: "The value of the configuration (or its default: crs and local block, crowdsec detect)." }
+        state_source: { type: string, enum: [default, config, dashboard, agent], description: "dashboard or agent: the settings overlay wins over the configuration; state_set_by names an agent's token." }
         state_set_at: { $ref: "#/components/schemas/Timestamp", description: "When the overlay value was set; only with state_source dashboard or agent." }
         state_set_by: { $ref: "#/components/schemas/RuleTokenRef", description: "Only with state_source agent." }
-        differs: { type: boolean, description: "The overlay value and schild.yaml differ; the UI says so and offers reset_state." }
+        differs: { type: boolean, description: "The overlay value and the configuration differ; the UI says so and offers reset_state." }
         effect: { $ref: "#/components/schemas/RuleEffect", description: "The state after the test profile." }
         limited_by: { type: string, enum: [gateway_observe], description: "Only when the test profile holds state block back." }
         origin: { type: string, enum: [built_in, remote, operator], description: "built_in: rules in the binary. remote: an image snapshot plus rules fetched while the gateway runs. operator: the operator's files." }
@@ -2491,8 +2491,8 @@ components:
       properties:
         paranoia_level: { type: integer, minimum: 1, maximum: 4, description: "The level that runs: the value set in the dashboard, else config_paranoia_level." }
         inbound_anomaly_threshold: { type: integer, minimum: 1, maximum: 100, description: "The threshold that runs: the value set in the dashboard, else config_inbound_anomaly_threshold." }
-        config_paranoia_level: { type: integer, minimum: 1, maximum: 4, description: "The value of schild.yaml (or its default 1). Differs from paranoia_level when the dashboard set one (D101)." }
-        config_inbound_anomaly_threshold: { type: integer, minimum: 1, maximum: 100, description: "The value of schild.yaml (or its default 5). Differs from inbound_anomaly_threshold when the dashboard set one (D101)." }
+        config_paranoia_level: { type: integer, minimum: 1, maximum: 4, description: "The value of the configuration (or its default 1). Differs from paranoia_level when the dashboard set one (D101)." }
+        config_inbound_anomaly_threshold: { type: integer, minimum: 1, maximum: 100, description: "The value of the configuration (or its default 5). Differs from inbound_anomaly_threshold when the dashboard set one (D101)." }
         livewire_exception: { type: boolean }
         version: { type: string, maxLength: 32, description: "CRS version of the image." }
     RuleRepositoryCrowdsec:
@@ -2549,7 +2549,7 @@ components:
       additionalProperties: false
       required: [dir, files]
       properties:
-        dir: { type: string, maxLength: 512, description: "rules.local.dir." }
+        dir: { type: string, maxLength: 512, description: "waf.local.dir." }
         files:
           type: array
           maxItems: 1000
@@ -2645,12 +2645,12 @@ components:
         - { required: [reset_state] }
       properties:
         state: { $ref: "#/components/schemas/RuleRepositoryState" }
-        reset_state: { const: true, description: "Drop the overlay value, whoever set it: schild.yaml counts again." }
+        reset_state: { const: true, description: "Drop the overlay value, whoever set it: the configuration counts again." }
     RuleRepositorySettingsPatch:
       type: object
       additionalProperties: false
       description: >-
-        The values of the crs repository the dashboard sets (D101). A field left out falls back to schild.yaml or the
+        The values of the crs repository the dashboard sets (D101). A field left out falls back to the configuration or the
         built-in default; an empty object removes what the dashboard set.
       properties:
         paranoia_level: { type: integer, minimum: 1, maximum: 4 }
@@ -2669,7 +2669,7 @@ components:
         status: { $ref: "#/components/schemas/RuleStatus" }
         effect: { $ref: "#/components/schemas/RuleEffect" }
         limited_by: { $ref: "#/components/schemas/RuleLimitedBy" }
-        disabled_by: { type: string, enum: [config, dashboard, agent], description: "Only with status disabled. config: only schild.yaml can change it." }
+        disabled_by: { type: string, enum: [config, dashboard, agent], description: "Only with status disabled. config: only the configuration can change it." }
         hits_24h: { type: integer, minimum: 0 }
         match_share_24h: { type: number, minimum: 0, maximum: 1 }
         paranoia_level: { type: integer, minimum: 1, maximum: 4, description: "crs only." }
@@ -2949,7 +2949,8 @@ components:
           required: [version, differing]
           description: >-
             A hint, nothing is distributed: every gateway tells the others the version of its configuration (SHA-256
-            over schild.yaml without node_name, cluster.listen and cluster.advertise, and over rules.d).
+            over schild.yaml and the settings of the module cluster, without node_name, cluster.listen and
+            cluster.advertise, and over rules.d).
           properties:
             version: { type: string, pattern: "^[0-9a-f]{12}$", description: "Start of this node's config version." }
             differing: { type: array, maxItems: 16, items: { type: string, maxLength: 63 }, description: "Names of the gateways whose config version differs from this node's." }
@@ -3054,7 +3055,7 @@ components:
         low: { type: integer, minimum: 0 }
         info: { type: integer, minimum: 0 }
     ServersSummary:
-      description: "Optional: the compact Server card of the overview. Absent when host_check is not configured, and until the first host has reported (D100)."
+      description: "Optional: the compact Server card of the overview. Absent when the server check is not configured, and until the first host has reported (D100)."
       type: object
       additionalProperties: false
       required: [hosts, findings, silent, unreadable]
@@ -3117,7 +3118,7 @@ components:
           oneOf:
             - { $ref: "../host-report.schema.json" }
             - { type: "null" }
-        history: { type: array, maxItems: 365, description: "Kept reports, newest first (host_check.keep_reports). The newest is `report`.", items: { $ref: "#/components/schemas/HostReportRef" } }
+        history: { type: array, maxItems: 365, description: "Kept reports, newest first (servercheck.keep_reports). The newest is `report`.", items: { $ref: "#/components/schemas/HostReportRef" } }
         last_rejected: { type: [object, "null"], additionalProperties: false, required: [at, code], properties: { at: { $ref: "#/components/schemas/Timestamp" }, code: { type: string }, detail: { type: string, maxLength: 300, description: "Value-free: the contract code and, when known, the JSON pointer of the offending place (\"schema at /report/findings/3/evidence/value\"); never a value from the rejected message." } }, description: Newest delivery of this agent the gateway rejected (contract code). }
         annotations:
           description: >-
@@ -3190,7 +3191,7 @@ components:
         keyid: { $ref: "../common.schema.json#/$defs/keyid" }
         fingerprint: { $ref: "../common.schema.json#/$defs/sha256", description: "sha256 of the 32 public key bytes; `schild agent enrol` prints the same value." }
         status: { $ref: "#/components/schemas/AgentStatus" }
-        source: { type: string, enum: [code, config], description: "code: one-time enrolment code; config: host_check.agents.keys in schild.yaml." }
+        source: { type: string, enum: [code, config], description: "code: one-time enrolment code; config: servercheck.agents.keys in the configuration." }
         created_at: { $ref: "#/components/schemas/Timestamp" }
         confirmed_at: { $ref: "#/components/schemas/NullableTimestamp" }
         revoked_at: { $ref: "#/components/schemas/NullableTimestamp" }
@@ -3208,7 +3209,7 @@ components:
       additionalProperties: false
       properties:
         label: { type: string, minLength: 1, maxLength: 64, description: Shown with the agent once it enrols. }
-        ttl_minutes: { type: integer, minimum: 5, maximum: 1440, description: Defaults to host_check.agents.enrolment_code_minutes. }
+        ttl_minutes: { type: integer, minimum: 5, maximum: 1440, description: Defaults to servercheck.agents.enrolment_code_minutes. }
     Enrolment:
       type: object
       additionalProperties: false
@@ -3392,7 +3393,7 @@ components:
         id: { $ref: "#/components/schemas/ScenarioId" }
         mode: { $ref: "#/components/schemas/BehaviourMode" }
         effective_mode: { $ref: "#/components/schemas/BehaviourMode", description: "observe in the test profile, else mode." }
-        recommended: { $ref: "#/components/schemas/BehaviourMode", description: "D92: the recommended mode, also the default when schild.yaml sets none. block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, observe for aggressive_crawl." }
+        recommended: { $ref: "#/components/schemas/BehaviourMode", description: "D92: the recommended mode, also the default when the configuration sets none. block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, observe for aggressive_crawl." }
         thresholds: { $ref: "#/components/schemas/ScenarioThresholds" }
         defaults: { $ref: "#/components/schemas/ScenarioThresholds" }
         hits_24h: { type: integer, minimum: 0 }
@@ -3442,7 +3443,7 @@ components:
     ScenarioThresholdsPatch:
       type: object
       additionalProperties: false
-      description: "D93: the thresholds of one scenario, validated like behaviour.scenarios.<id>.thresholds of schild.yaml. A field left out falls back to schild.yaml or the built-in default (ScenarioSetting.defaults); an empty object removes everything the dashboard set. aggressive_crawl takes count from 10 and window_s from 10 to 3600. A refused value answers 400 with the pointer /thresholds/<id>/<field>."
+      description: "D93: the thresholds of one scenario, validated like behaviour.scenarios.<id>.thresholds in the configuration. A field left out falls back to the configuration or the built-in default (ScenarioSetting.defaults); an empty object removes everything the dashboard set. aggressive_crawl takes count from 10 and window_s from 10 to 3600. A refused value answers 400 with the pointer /thresholds/<id>/<field>."
       properties:
         count: { type: integer, minimum: 2, maximum: 100000 }
         window_s: { type: integer, minimum: 1, maximum: 86400 }
@@ -3499,7 +3500,7 @@ components:
         mode: { $ref: "#/components/schemas/LimitMode" }
         site: { type: string }
         preset: { $ref: "#/components/schemas/BehaviourPreset", description: "The system whose route this is; generic for a route several systems share (D95)." }
-        recommended: { $ref: "#/components/schemas/LimitMode", description: "D95, preset limits only: the recommended mode, also the default when schild.yaml sets none. block for login, password reset and xmlrpc, observe for search, contact forms and API writes." }
+        recommended: { $ref: "#/components/schemas/LimitMode", description: "D95, preset limits only: the recommended mode, also the default when the configuration sets none. block for login, password reset and xmlrpc, observe for search, contact forms and API writes." }
         confirm_site_wide: { type: boolean }
         source: { type: string, enum: [preset, config, dashboard] }
         matched_24h: { type: integer, minimum: 0, description: "D96: requests that fell under the limit in the last 24 h, over it or not; 0 for a limit that is off. Shows whether the route exists on this server at all." }
@@ -3653,7 +3654,7 @@ components:
     DetectorThresholdsPatch:
       type: object
       additionalProperties: false
-      description: "D97: the thresholds of one detector, validated like behaviour.distributed.detectors.<id>.thresholds of schild.yaml. A field left out falls back to schild.yaml or the built-in default (DetectorSetting.defaults); an empty object removes everything the dashboard set. A refused value answers 400 with the pointer /thresholds/<id>/<field>."
+      description: "D97: the thresholds of one detector, validated like behaviour.distributed.detectors.<id>.thresholds in the configuration. A field left out falls back to the configuration or the built-in default (DetectorSetting.defaults); an empty object removes everything the dashboard set. A refused value answers 400 with the pointer /thresholds/<id>/<field>."
       properties:
         count: { type: integer, minimum: 3, maximum: 100000 }
         window_s: { type: integer, minimum: 30, maximum: 3600 }
@@ -4740,7 +4741,7 @@ components:
           type: object
           additionalProperties: false
           required: [ranges, fcrdns, ranges_fetch]
-          description: "bots in schild.yaml as running."
+          description: "The settings of the module bots as running."
           properties:
             ranges: { type: boolean }
             fcrdns: { type: boolean }
@@ -5206,10 +5207,10 @@ components:
       additionalProperties: false
       required: [enabled, config_enabled, source, listen, listening, active_tokens, firewall_tokens, updated_at, actor]
       properties:
-        enabled: { type: boolean, description: "What holds: false when agent_api.enabled of schild.yaml is false, else the value set in the dashboard, else true." }
-        config_enabled: { type: boolean, description: "agent_api.enabled of schild.yaml (on by default), what a reset gives back. false: nothing can be switched in the dashboard." }
-        source: { type: string, enum: [config, dashboard], description: "config: schild.yaml or its default decides, always so with config_enabled false. dashboard: the switch was set here." }
-        listen: { type: string, maxLength: 64, description: "agent_api.listen, e.g. 127.0.0.1:8789." }
+        enabled: { type: boolean, description: "What holds: false when agentapi.enabled of the configuration is false, else the value set in the dashboard, else true." }
+        config_enabled: { type: boolean, description: "agentapi.enabled of the configuration (on by default), what a reset gives back. false: nothing can be switched in the dashboard." }
+        source: { type: string, enum: [config, dashboard], description: "config: the configuration or its default decides, always so with config_enabled false. dashboard: the switch was set here." }
+        listen: { type: string, maxLength: 64, description: "agentapi.listen, e.g. 127.0.0.1:8789." }
         listening: { type: boolean, description: "The listener is open. false with enabled true: it did not open (error), or this process serves no listeners." }
         error: { type: string, maxLength: 300, description: "Why the listener is not open while enabled: the port is in use, or the address names every interface outside a container. Absent otherwise." }
         active_tokens: { type: integer, minimum: 0, description: "Tokens that are neither revoked nor expired." }
@@ -5224,7 +5225,7 @@ components:
       maxProperties: 1
       properties:
         enabled: { type: boolean }
-        reset: { type: boolean, const: true, description: "Drop the value of the dashboard: agent_api.enabled of schild.yaml decides again." }
+        reset: { type: boolean, const: true, description: "Drop the value of the dashboard: agentapi.enabled of the configuration decides again." }
     AuditPage:
       type: object
       additionalProperties: false
