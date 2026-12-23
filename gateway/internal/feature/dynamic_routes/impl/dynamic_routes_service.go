@@ -25,6 +25,21 @@ func NewDynamicRoutesService(state *DynamicRoutesState) *DynamicRoutesService {
 	return &DynamicRoutesService{DynamicRoutesState: state}
 }
 
+// Connect takes the group from the first config. It is the same in every other one, and
+// requests already use it then.
+func (s *DynamicRoutesService) Connect(others modules.Others) error {
+	if s.cluster != nil {
+		return nil
+	}
+	with, found, err := modules.Find[cluster.HasGroup](others)
+	if found {
+		if group := with.Group(); group != nil {
+			s.cluster = group
+		}
+	}
+	return err
+}
+
 func (s *DynamicRoutesService) Start() { s.stopLooking = s.core.Loop("routes", s.lookEverySecond) }
 
 // Stop ends the look. It waits for a look, never for a load: the
@@ -78,6 +93,7 @@ func (s *DynamicRoutesService) load(ctx context.Context) {
 
 var (
 	_ modules.SchildService                = (*DynamicRoutesService)(nil)
+	_ modules.ConnectsToOthers             = (*DynamicRoutesService)(nil)
 	_ modules.ChangesCaddyfile             = (*DynamicRoutesService)(nil)
 	_ dynamic_routes.DynamicRoutes         = (*DynamicRoutesService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*DynamicRoutesService)(nil)

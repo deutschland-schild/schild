@@ -70,7 +70,7 @@ func (m *DynamicRoutesState) ensureRoutesLocked() error {
 		}
 	}
 	cancelled := map[string]string{}
-	if group := m.group(); group != nil {
+	if group := m.groupRoutes(); group != nil {
 		notes, err := group.CancelledNew()
 		if err != nil {
 			// Without the notes a route that was removed could be handed over.
@@ -138,7 +138,7 @@ func (m *DynamicRoutesState) readRouteHandoverLocked() {
 	raw, err := os.ReadFile(m.routesHandoverPath())
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		if m.group() != nil {
+		if m.groupRoutes() != nil {
 			for id := range m.view {
 				m.handover[id] = true
 			}
@@ -317,7 +317,7 @@ func (m *DynamicRoutesState) probeStoreLocked(id string, next map[string]routes.
 			err = (*f)(m.core.DataDir, "probe", id)
 		}
 		if err == nil {
-			err = m.group().CanWrite()
+			err = m.groupRoutes().CanWrite()
 		}
 		if err != nil {
 			return &routeError{refusal: dynamic_routes.ErrNotStored, cause: fmt.Errorf("cluster.db takes no write now, so route %q was not loaded and nothing was changed: %w", id, err)}
@@ -364,7 +364,7 @@ func (m *DynamicRoutesState) cancelRouteHandoverLocked(old routes.Route) error {
 		err = (*f)(m.core.DataDir, "cancel", old.ID)
 	}
 	if err == nil {
-		err = m.group().CancelNew(old.ID, note)
+		err = m.groupRoutes().CancelNew(old.ID, note)
 	}
 	switch {
 	case err == nil:
@@ -458,7 +458,7 @@ func (m *DynamicRoutesState) recordRouteChangeLocked(id string, r *routes.Route,
 				// earlier removal is not about this route. When it cannot
 				// be taken out now, the look does it; the record stands
 				// against it in any case (rebuildRoutesLocked).
-				if m.group().ForgetCancelled(id) == nil {
+				if m.groupRoutes().ForgetCancelled(id) == nil {
 					delete(m.cancelled, id)
 				}
 			}

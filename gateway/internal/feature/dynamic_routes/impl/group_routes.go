@@ -28,9 +28,9 @@ func (m *DynamicRoutesState) publishRoute(id string, r *routes.Route) (*contract
 		}
 	}
 	if r == nil {
-		return m.group().PublishRemoval(id)
+		return m.groupRoutes().PublishRemoval(id)
 	}
-	return m.group().Publish(*r)
+	return m.groupRoutes().Publish(*r)
 }
 
 // handOverRoute writes the record of a route the group has no record of,
@@ -41,7 +41,7 @@ func (m *DynamicRoutesState) handOverRoute(r routes.Route) (*contract.Record, er
 			return nil, err
 		}
 	}
-	return m.group().PublishNew(r)
+	return m.groupRoutes().PublishNew(r)
 }
 
 // resolveRoutes decides which of the routes are loaded (point 6 at the top
@@ -133,7 +133,7 @@ func (m *DynamicRoutesState) putRouteRecordLocked(rec *contract.Record) (changed
 		// The group's stands, also against a row of routes.json with this id
 		// that this build does not take.
 		for _, x := range dropped {
-			if err := m.group().Keep(rec.ID, x.raw); err != nil {
+			if err := m.groupRoutes().Keep(rec.ID, x.raw); err != nil {
 				m.core.Log.Error("routes: a route of routes.json that does not keep the bounds of a route is replaced by the record of the group, and no copy of it could be kept in cluster.db (table replaced)", "id", rec.ID, "route", string(x.raw), "err", err)
 			}
 		}
@@ -169,7 +169,7 @@ func (m *DynamicRoutesState) putRouteRecordLocked(rec *contract.Record) (changed
 func (m *DynamicRoutesState) keepRouteLocked(r routes.Route, why string) {
 	raw, err := json.Marshal(r)
 	if err == nil {
-		err = m.group().Keep(r.ID, raw)
+		err = m.groupRoutes().Keep(r.ID, raw)
 	}
 	if err != nil {
 		m.core.Log.Error("routes: this gateway gives up a route it held and could not keep a copy of it in cluster.db (table replaced)", "id", r.ID, "why", why, "route", string(raw), "err", err)
@@ -193,7 +193,7 @@ func (m *DynamicRoutesState) TakeGroupRoute(rec *contract.Record) {
 		ratelog.Error(m.core.Log, "routes: a record of the group is not put in: "+err.Error())
 		return
 	}
-	cur, err := m.group().Get(rec.ID)
+	cur, err := m.groupRoutes().Get(rec.ID)
 	if err != nil || cur == nil {
 		// The look compares the view with the records.
 		m.stale = true
@@ -310,7 +310,7 @@ func (m *DynamicRoutesState) handOverRoutesLocked(now time.Time) {
 				m.applyRouteCancelsLocked()
 				continue
 			}
-			if err := m.group().ForgetCancelled(id); err != nil {
+			if err := m.groupRoutes().ForgetCancelled(id); err != nil {
 				failed++
 				m.handoverAfter = id
 				ratelog.Warn(m.core.Log, "routes: the note of a removed route is not taken out of cluster.db, so the route set later with its id is not handed over yet; trying again", "id", id, "err", err)
@@ -408,7 +408,7 @@ func (m *DynamicRoutesState) saveStaleRouteFilesLocked() {
 	if m.handoverStale {
 		m.saveRouteHandoverLocked()
 	}
-	if node := m.group(); node != nil {
+	if node := m.groupRoutes(); node != nil {
 		m.forgetRouteCancelsLocked(node)
 	}
 }
@@ -425,7 +425,7 @@ func (m *DynamicRoutesState) look() (load bool) {
 		ratelog.Error(m.core.Log, "routes: "+err.Error())
 		return false
 	}
-	if node := m.group(); node != nil && !node.Removed() {
+	if node := m.groupRoutes(); node != nil && !node.Removed() {
 		m.syncGroupRoutesLocked(node, now)
 	}
 	m.saveStaleRouteFilesLocked()
