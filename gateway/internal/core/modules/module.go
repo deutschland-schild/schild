@@ -79,8 +79,6 @@ type SchildCore struct {
 	// gateway if it ends too. For a StatePool, and for what Build has to open, such as a
 	// port: a config that is refused never comes to Stop.
 	AtConfigEnd func(f func() error)
-	// Services are those of the same config, for All and Find.
-	Services func() []SchildService
 	ForIntegrationAPI
 	ForWAF        ForWAF
 	ForBehaviour  ForBehaviour

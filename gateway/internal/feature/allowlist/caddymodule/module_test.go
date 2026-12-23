@@ -26,7 +26,7 @@ func TestConfigsShareTheList(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	core := modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(), Services: func() []modules.SchildService { return nil }}
+	core := modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now()}
 	newConfig := func() (end func(), state *allowlist.AllowlistState) {
 		t.Helper()
 		c, end := test_config.New(t, core)

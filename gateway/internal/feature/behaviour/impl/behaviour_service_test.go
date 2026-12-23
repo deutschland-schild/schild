@@ -28,7 +28,7 @@ func newCore(t *testing.T) modules.SchildCore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Services: func() []modules.SchildService { return nil }, Config: func() *config.Site { return &config.Site{} }}
+	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{} }}
 }
 
 func defaultSettings() (c behaviourconfig.BehaviourConfig) {
