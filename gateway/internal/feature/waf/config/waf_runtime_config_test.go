@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/deutschland-schild/schild/contract/rules"
 )
 
 // What an older version stored is read, and written the same again.
@@ -62,14 +64,14 @@ func TestWith(t *testing.T) {
 	}
 	got := config.With(changes)
 	want := config
-	want.CRS.InboundAnomalyThreshold, want.Crowdsec.State, want.Local.State = 9, "detect", "off"
+	want.CRS.InboundAnomalyThreshold, want.Crowdsec.State, want.Local.State = 9, rules.StateDetect, rules.StateOff
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
 	}
 	if !reflect.DeepEqual(config, before) {
 		t.Errorf("With changed the config: %+v", config)
 	}
-	if s := (WAFConfig{}).With(WAFRuntimeConfig{}); s.CRS.State != "block" || s.Crowdsec.State != "detect" || s.Local.State != "block" {
+	if s := (WAFConfig{}).With(WAFRuntimeConfig{}); s.CRS.State != rules.StateBlock || s.Crowdsec.State != rules.StateDetect || s.Local.State != rules.StateBlock {
 		t.Errorf("states nobody set: %+v", s)
 	}
 }

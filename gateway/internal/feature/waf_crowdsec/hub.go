@@ -382,7 +382,7 @@ func (s *Source) SetState(ctx context.Context, rebuild bool) error {
 	}
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
-	if s.cfg().State == crowdsec.StateOff {
+	if s.cfg().State == rules.StateOff {
 		return s.disable()
 	}
 	if s.running() != nil {
@@ -432,7 +432,7 @@ func (s *Source) reset(ctx context.Context, tell bool) error {
 	if l == nil {
 		return ErrNoSnapshot
 	}
-	off := s.cfg().State == crowdsec.StateOff
+	off := s.cfg().State == rules.StateOff
 	if !off {
 		if code := s.swap(wafRules(l.rules)); code != "" {
 			return errors.New(code)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
@@ -82,9 +83,9 @@ func (s *DashboardService) reasons(now time.Time) []string {
 		out = append(out, "waf_down")
 	}
 	switch state, _ := waf.CRSInForce(s.wafRules()); state {
-	case "off":
+	case rules.StateOff:
 		out = append(out, "crs_off")
-	case "detect":
+	case rules.StateDetect:
 		out = append(out, "crs_detect")
 	}
 	if g := s.geoSource(); !g.Loaded || g.Source == "" || now.Sub(g.BuiltAt) > 60*24*time.Hour {

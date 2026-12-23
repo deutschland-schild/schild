@@ -24,7 +24,7 @@ type Rules interface {
 	WAF
 	HasRule(repository, id string) bool
 	// State is the state in force of a repository: off, detect or block.
-	State(repository string) string
+	State(repository string) rules.State
 	// CRSSettings are the values in force of the OWASP CRS.
 	CRSSettings() ruleset.CRSSettings
 	// SettingsText names all settings in force: it is another text when one of them is

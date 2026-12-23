@@ -37,6 +37,7 @@ func RunVector(raw []byte) (any, error) {
 		return nil, err
 	}
 	str := func(k string) string { s, _ := v[k].(string); return s }
+	state := func(k string) State { s, _ := ParseState(str(k)); return s } // the schema knows the states
 	flag := func(k string) bool { b, _ := v[k].(bool); return b }
 	num := func(k string) int64 {
 		x, ok := v[k].(interface{ Int64() (int64, error) })
@@ -47,7 +48,7 @@ func RunVector(raw []byte) (any, error) {
 		return i
 	}
 	in := func() Input {
-		return Input{Mode: str("mode"), State: str("state"), Origin: str("origin"), Disabled: flag("disabled"), DisabledBy: str("disabled_by"),
+		return Input{Mode: str("mode"), State: state("state"), Origin: str("origin"), Disabled: flag("disabled"), DisabledBy: str("disabled_by"),
 			SettlingUntil: num("settling_until"), Now: num("now")}
 	}
 	switch str("op") {
@@ -56,9 +57,9 @@ func RunVector(raw []byte) (any, error) {
 	case "request":
 		return Apply(Compute(in()), Request{SiteMode: str("site_mode"), Allow: str("allow"), Excepted: flag("excepted")}), nil
 	case "repository":
-		return EffectOfRepository(str("state"), str("mode")), nil
+		return EffectOfRepository(state("state"), str("mode")), nil
 	case "switch":
-		return ApplySwitch(str("repository"), str("config"), str("overlay"), str("overlay_by"), str("requested"), str("actor"), flag("reset")), nil
+		return ApplySwitch(str("repository"), state("config"), state("overlay"), str("overlay_by"), state("requested"), str("actor"), flag("reset")), nil
 	case "agent_write":
 		return CheckAgentWrite(str("scope"), str("operation")), nil
 	}

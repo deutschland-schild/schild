@@ -32,11 +32,11 @@ type WAFConfig struct {
 
 // CRSConfig is the OWASP CRS, embedded in the binary. It blocks by anomaly score.
 type CRSConfig struct {
-	// State is off, detect or block. Empty stays empty after SetDefaults: the APIs say
-	// whether the operator chose the state. With fills it in.
-	State                   string `json:"state"`
-	ParanoiaLevel           int    `json:"paranoia_level"`
-	InboundAnomalyThreshold int    `json:"inbound_anomaly_threshold"`
+	// State has no default from SetDefaults: the APIs say whether the operator chose it.
+	// With fills it in.
+	State                   rules.State `json:"state,omitzero"`
+	ParanoiaLevel           int         `json:"paranoia_level"`
+	InboundAnomalyThreshold int         `json:"inbound_anomaly_threshold"`
 	// LivewireException leaves the signed Livewire snapshot uninspected (D52).
 	LivewireException *bool    `json:"livewire_exception"`
 	DisabledRules     []string `json:"disabled_rules"`
@@ -45,9 +45,9 @@ type CRSConfig struct {
 // CrowdsecConfig are the virtual patches of the public CrowdSec Hub
 // (contracts/crowdsec-hub.md).
 type CrowdsecConfig struct {
-	State      string `json:"state"` // as CRSConfig.State
-	AutoUpdate *bool  `json:"auto_update"`
-	IntervalS  int    `json:"interval_s"`
+	State      rules.State `json:"state,omitzero"` // as CRSConfig.State
+	AutoUpdate *bool       `json:"auto_update"`
+	IntervalS  int         `json:"interval_s"`
 	// Pin is a commit of the hub: its rules are loaded once and no others.
 	Pin           string   `json:"pin"`
 	DisabledRules []string `json:"disabled_rules"`
@@ -57,9 +57,9 @@ type CrowdsecConfig struct {
 
 // LocalConfig are the operator's own files.
 type LocalConfig struct {
-	State         string   `json:"state"` // as CRSConfig.State
-	Dir           string   `json:"dir"`
-	DisabledRules []string `json:"disabled_rules"`
+	State         rules.State `json:"state,omitzero"` // as CRSConfig.State
+	Dir           string      `json:"dir"`
+	DisabledRules []string    `json:"disabled_rules"`
 }
 
 // Defaults of what is not set.
@@ -69,24 +69,17 @@ const (
 	defaultLocalDir  = "/etc/schild/rules.d"
 )
 
-// State returns the state of a repository, "" when nobody set it.
-func (c *WAFConfig) State(repository string) string {
-	if s := c.state(repository); s != nil {
-		return *s
-	}
-	return ""
-}
-
-func (c *WAFConfig) state(repository string) *string {
+// State returns the state of a repository, none when nobody set it.
+func (c *WAFConfig) State(repository string) rules.State {
 	switch repository {
 	case rules.RepoCRS:
-		return &c.CRS.State
+		return c.CRS.State
 	case rules.RepoCrowdsec:
-		return &c.Crowdsec.State
+		return c.Crowdsec.State
 	case rules.RepoLocal:
-		return &c.Local.State
+		return c.Local.State
 	}
-	return nil
+	return rules.State{}
 }
 
 // Disabled returns the disabled_rules of a repository.
@@ -129,13 +122,6 @@ func defaultTo[T comparable](v *T, value T) {
 
 // Check refuses settings the rules cannot run with. Call it after SetDefaults.
 func (c *WAFConfig) Check() error {
-	for _, id := range rules.Repositories {
-		if s := c.State(id); s != "" {
-			if err := checkState(id, s); err != nil {
-				return err
-			}
-		}
-	}
 	if err := checkNumbers(
 		number{"crs.paranoia_level", c.CRS.ParanoiaLevel, 1, maxParanoiaLevel},
 		number{"crs.inbound_anomaly_threshold", c.CRS.InboundAnomalyThreshold, 1, maxInboundAnomalyThreshold},
@@ -179,13 +165,6 @@ var (
 	crowdsecRule = regexp.MustCompile(`^crowdsecurity/vpatch-[A-Za-z0-9._-]{1,128}$`)
 	localRule    = regexp.MustCompile(`^[1-9][0-9]{0,8}$`)
 )
-
-func checkState(repository, state string) error {
-	if state != rules.StateOff && state != rules.StateDetect && state != rules.StateBlock {
-		return invalid(repository+".state", "%q is not off, detect or block", state)
-	}
-	return nil
-}
 
 type number struct {
 	key             string

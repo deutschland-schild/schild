@@ -9,6 +9,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -163,12 +164,12 @@ func baselineOf(codes []string, withoutCRS bool) string {
 }
 
 // ownCRSState is the state a website sets itself for the CRS in schild.yaml,
-// when it is in force (FEAT-02, FEAT-04, contracts/website-scope.md section 4): "" for
-// none, and "" while the gateway has the CRS off, which no website brings
+// when it is in force (FEAT-02, FEAT-04, contracts/website-scope.md section 4): none
+// without one, and none while the gateway has the CRS off, which no website brings
 // back.
-func (s *DashboardService) ownCRSState(website string) string {
-	if state, _ := waf.CRSInForce(s.wafRules()); state == "off" {
-		return ""
+func (s *DashboardService) ownCRSState(website string) rules.State {
+	if state, _ := waf.CRSInForce(s.wafRules()); state == rules.StateOff {
+		return rules.State{}
 	}
 	return s.config().Websites[website].Rules.CRS.State
 }
@@ -186,8 +187,8 @@ func (s *DashboardService) summary(v *sites.View, w websites.Website, srv websit
 	// A website with a state of the CRS of its own: its status says that
 	// state, and the state of the gateway does not count for it. runs_on
 	// stays what the server is.
-	if own := s.ownCRSState(w.ID); own != "" {
-		in.CRSState = own
+	if own := s.ownCRSState(w.ID); !own.IsZero() {
+		in.CRSState = own.String()
 		in.Servers[0].Baseline = baselineOf(s.reasons(now), true)
 	}
 	if s.monitor != nil && w.Tracked && w.Protection != websites.Unprotected {

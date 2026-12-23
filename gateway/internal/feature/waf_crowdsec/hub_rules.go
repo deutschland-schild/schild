@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -41,7 +42,7 @@ func (c candidate) contract() crowdsec.Candidate {
 // everything about the precedence lives in crowdsec.SelectSet and here.
 func (s *Source) chooseSet(ctx context.Context) *loaded {
 	cfg := s.cfg()
-	if cfg.State == crowdsec.StateOff {
+	if cfg.State == rules.StateOff {
 		return nil
 	}
 	stored, image := s.readStored(ctx), s.readImage()
@@ -229,7 +230,7 @@ func wafRules(rs []crowdsec.SetRule) []waf.HubRule {
 
 // Summary returns the crowdsec object and the counts of the repository.
 // state is its effective state.
-func (s *Source) Summary(state string) Summary {
+func (s *Source) Summary(state rules.State) Summary {
 	cfg := s.cfg()
 	now := s.now()
 	info := Info{SetSource: crowdsec.SetNone, AutoUpdate: cfg.AutoUpdate, IntervalS: cfg.IntervalS, Pin: cfg.Pin, SettlingS: cfg.SettlingS, Skipped: []crowdsec.SkippedRule{}}
@@ -286,7 +287,7 @@ func fillStatusInfo(info *Info, sum *Summary, st persisted) {
 // updateState is the state of the update the repository shows.
 func updateState(cfg waf.CrowdsecSettings, hubCommit string, st persisted) string {
 	switch {
-	case cfg.State == crowdsec.StateOff:
+	case cfg.State == rules.StateOff:
 		return "off"
 	case cfg.Pin != "" && hubCommit == cfg.Pin:
 		return "pinned"

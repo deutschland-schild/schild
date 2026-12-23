@@ -18,17 +18,17 @@ import (
 
 // emitSwitched logs the switch and writes schild.rule.repository_switched.v1
 // when the state changed.
-func (r *RuleRegistry) emitSwitched(id, before string, sw rules.Switch, a ruleset.Actor, reset bool, now time.Time) {
+func (r *RuleRegistry) emitSwitched(id string, before rules.State, sw rules.Switch, a ruleset.Actor, reset bool, now time.Time) {
 	if !sw.Changed {
 		return
 	}
 	r.log().Info("rule repository state changed", "repository", id, "from", before, "to", sw.State, "actor", a.Kind, "token", a.TokenID)
-	ev := events.RepositorySwitched{Repository: id, From: before, To: sw.State, Actor: a.Kind, StateSource: sw.Source, Reset: reset}
+	ev := events.RepositorySwitched{Repository: id, From: before.String(), To: sw.State.String(), Actor: a.Kind, StateSource: sw.Source, Reset: reset}
 	if a.Kind == rules.ByAgent {
 		ev.TokenID, ev.TokenLabel = a.TokenID, a.Label
 	}
 	if r.options.Events != nil {
-		r.options.Events.Emit(events.RuleRepositorySwitched, now, ev, eventlog.Index{Summary: id + " rules " + before + " to " + sw.State})
+		r.options.Events.Emit(events.RuleRepositorySwitched, now, ev, eventlog.Index{Summary: id + " rules " + before.String() + " to " + sw.State.String()})
 	}
 }
 
@@ -36,7 +36,7 @@ func (r *RuleRegistry) emitSwitched(id, before string, sw rules.Switch, a rulese
 // the hub source, crs and local build the WAF again when the state needs it.
 // A rebuild that fails leaves the state standing and the running rules until
 // the next change.
-func (r *RuleRegistry) applyState(ctx context.Context, id, state string, rebuild bool) {
+func (r *RuleRegistry) applyState(ctx context.Context, id string, state rules.State, rebuild bool) {
 	if id == rules.RepoCrowdsec {
 		if err := r.crowdsec.source.SetState(ctx, rebuild); err != nil {
 			r.log().Error("crowdsec state: WAF not rebuilt", "state", state, "err", err)
@@ -55,12 +55,12 @@ func (r *RuleRegistry) applyState(ctx context.Context, id, state string, rebuild
 // dashboard or through the agent API with reset. No password on any
 // transition. off against the others rebuilds the WAF; detect against block
 // changes only the decision.
-func (r *RuleRegistry) SetState(ctx context.Context, id, state string, reset bool, a ruleset.Actor) (ruleset.RepositoryView, error) {
+func (r *RuleRegistry) SetState(ctx context.Context, id string, state rules.State, reset bool, a ruleset.Actor) (ruleset.RepositoryView, error) {
 	x := r.repository(id)
 	if x == nil {
 		return ruleset.RepositoryView{}, ruleset.ErrNotFound
 	}
-	if !reset && !validState(state) {
+	if !reset && state.IsZero() {
 		return ruleset.RepositoryView{}, ruleset.ErrInvalid
 	}
 	r.writeLock.Lock()
@@ -86,16 +86,11 @@ func (r *RuleRegistry) SetState(ctx context.Context, id, state string, reset boo
 }
 
 // baselineProtection is the metric that says whether the CRS runs.
-func baselineProtection(crsState string) float64 {
+func baselineProtection(crsState rules.State) float64 {
 	if crsState == rules.StateOff {
 		return 0
 	}
 	return 1
-}
-
-// validState says whether a state is one of off, detect and block.
-func validState(state string) bool {
-	return state == rules.StateOff || state == rules.StateDetect || state == rules.StateBlock
 }
 
 // SetCRSSettings sets the paranoia level and the blocking threshold of the

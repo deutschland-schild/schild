@@ -13,7 +13,7 @@ func load(t *testing.T, raw string) (WAFConfig, error) {
 	t.Helper()
 	var c WAFConfig
 	if err := json.Unmarshal([]byte(raw), &c); err != nil {
-		t.Fatal(err)
+		return c, err
 	}
 	c.SetDefaults()
 	return c, c.Check()
@@ -48,11 +48,11 @@ func TestLimits(t *testing.T) {
 		b, _ := json.Marshal(list)
 		return string(b)
 	}
-	for _, c := range []struct{ json, key string }{ // key "": valid
+	for _, c := range []struct{ json, says string }{ // says "": valid
 		{`{"crs": {"state": "off"}, "crowdsec": {"state": "detect"}, "local": {"state": "block"}}`, ""},
-		{`{"crs": {"state": "on"}}`, "waf.crs.state"},
-		{`{"crowdsec": {"state": "enforce"}}`, "waf.crowdsec.state"},
-		{`{"local": {"state": "Block"}}`, "waf.local.state"},
+		{`{"crs": {"state": "on"}}`, `"on" is no state of a rule repository`},
+		{`{"crowdsec": {"state": "enforce"}}`, `"enforce" is no state of a rule repository`},
+		{`{"local": {"state": "Block"}}`, `"Block" is no state of a rule repository`},
 		{`{"crs": {"paranoia_level": 4, "inbound_anomaly_threshold": 100}}`, ""},
 		{`{"crs": {"paranoia_level": 5}}`, "waf.crs.paranoia_level"},
 		{`{"crs": {"paranoia_level": -1}}`, "waf.crs.paranoia_level"},
@@ -88,8 +88,8 @@ func TestLimits(t *testing.T) {
 		{`{"local": {"disabled_rules": ` + many(func(i int) string { return strconv.Itoa(i + 1) }) + `}}`, "waf.local.disabled_rules"},
 	} {
 		_, err := load(t, c.json)
-		if (err != nil) != (c.key != "") || err != nil && !strings.Contains(err.Error(), c.key+": ") {
-			t.Errorf("%.80s: %v, want an error of %q", c.json, err, c.key)
+		if (err != nil) != (c.says != "") || err != nil && !strings.Contains(err.Error(), c.says+": ") {
+			t.Errorf("%.80s: %v, want an error of %q", c.json, err, c.says)
 		}
 	}
 }

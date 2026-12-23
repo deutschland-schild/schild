@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -33,18 +34,18 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	ctx := context.Background()
 	const key = core.RulesKey
 	base := apptest.Module[*impl.WAFService](a.h).State("crs")
-	state := func(g *groupNode, s string, reset bool) {
+	state := func(g *groupNode, s rules.State, reset bool) {
 		t.Helper()
 		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, "crs", s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	runs := func(want string) func(g *groupNode) bool {
+	runs := func(want rules.State) func(g *groupNode) bool {
 		return func(g *groupNode) bool { return apptest.Module[*impl.WAFService](g.h).State("crs") == want }
 	}
-	first, second := "detect", "off"
+	first, second := rules.StateDetect, rules.StateOff
 	if base == first {
-		first = "block"
+		first = rules.StateBlock
 	}
 
 	state(a, first, false)
@@ -56,7 +57,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 
 	// Back to what the config says: the row and the note of who set
 	// the state hold nothing any more.
-	state(a, "", true)
+	state(a, rules.State{}, true)
 	onBoth(t, nodes, key, "a setting set back to the file did not reach both gateways", runs(base))
 	sameStored(t, nodes, key, "after the last setting was set back")
 	sameStored(t, nodes, core.RuleStateByKey, "after the last setting was set back")
@@ -87,13 +88,13 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 		t.Error("the setting that was set back is set again")
 	}
 	for repository, g := range map[string]*groupNode{"crowdsec": a, "local": b} {
-		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, repository, "off", false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+		if _, err := apptest.Module[*impl.WAFService](g.h).SetState(ctx, repository, rules.StateOff, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	onBoth(t, nodes, key, "two states changed at the same moment are not both on both gateways", func(g *groupNode) bool {
 		w := apptest.Module[*impl.WAFService](g.h)
-		return w.State("crowdsec") == "off" && w.State("local") == "off"
+		return w.State("crowdsec") == rules.StateOff && w.State("local") == rules.StateOff
 	})
 	sameStored(t, nodes, key, "at the end")
 }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,7 +11,7 @@ import (
 )
 
 // WAFRuntimeConfig is what people changed in the dashboard or over the agent API while the
-// gateway runs. A nil value is not set: that of WAFConfig holds. It is stored in schild.db
+// gateway runs. What is nil or no state is not set: the value of WAFConfig holds. It is stored in schild.db
 // (waf_runtime_config_v1) and shared with the group:
 //
 //	{"crs": {"state": "detect", "paranoia_level": 2}, "local": {"state": "off"}}
@@ -29,7 +30,7 @@ type CRSRuntimeConfig struct {
 
 // RepositoryRuntimeConfig are the changes every repository can have.
 type RepositoryRuntimeConfig struct {
-	State *string `json:"state,omitempty"`
+	State rules.State `json:"state,omitzero"`
 }
 
 // ParseWAFRuntimeConfig reads the stored JSON, nil for no change, and checks it. It refuses
@@ -56,13 +57,6 @@ func ParseWAFRuntimeConfig(stored json.RawMessage) (WAFRuntimeConfig, error) {
 
 // Check refuses values the rules cannot run with.
 func (c WAFRuntimeConfig) Check() error {
-	for _, id := range rules.Repositories {
-		if s := c.State(id); s != nil {
-			if err := checkState(id, *s); err != nil {
-				return err
-			}
-		}
-	}
 	var numbers []number
 	if v := c.CRS.ParanoiaLevel; v != nil {
 		numbers = append(numbers, number{"crs.paranoia_level", *v, 1, maxParanoiaLevel})
@@ -73,8 +67,8 @@ func (c WAFRuntimeConfig) Check() error {
 	return checkNumbers(numbers...)
 }
 
-// State returns the changed state of a repository, nil when nobody changed it.
-func (c WAFRuntimeConfig) State(repository string) *string {
+// State returns the changed state of a repository, none when nobody changed it.
+func (c WAFRuntimeConfig) State(repository string) rules.State {
 	switch repository {
 	case rules.RepoCRS:
 		return c.CRS.State
@@ -83,11 +77,11 @@ func (c WAFRuntimeConfig) State(repository string) *string {
 	case rules.RepoLocal:
 		return c.Local.State
 	}
-	return nil
+	return rules.State{}
 }
 
-// SetState changes the state of a repository, nil takes the change back.
-func (c *WAFRuntimeConfig) SetState(repository string, state *string) {
+// SetState changes the state of a repository. No state takes the change back.
+func (c *WAFRuntimeConfig) SetState(repository string, state rules.State) {
 	switch repository {
 	case rules.RepoCRS:
 		c.CRS.State = state
@@ -101,16 +95,9 @@ func (c *WAFRuntimeConfig) SetState(repository string, state *string) {
 // With returns the settings in force: c, with what people changed since in its place, and
 // a state for every repository.
 func (c WAFConfig) With(changes WAFRuntimeConfig) WAFConfig {
-	for _, id := range rules.Repositories {
-		state := c.state(id) // of the copy
-		switch changed := changes.State(id); {
-		case changed != nil:
-			*state = *changed
-		case *state != "":
-		default:
-			*state = rules.DefaultState(id)
-		}
-	}
+	c.CRS.State = cmp.Or(changes.CRS.State, c.CRS.State, rules.DefaultState(rules.RepoCRS))
+	c.Crowdsec.State = cmp.Or(changes.Crowdsec.State, c.Crowdsec.State, rules.DefaultState(rules.RepoCrowdsec))
+	c.Local.State = cmp.Or(changes.Local.State, c.Local.State, rules.DefaultState(rules.RepoLocal))
 	if v := changes.CRS.ParanoiaLevel; v != nil {
 		c.CRS.ParanoiaLevel = *v
 	}
