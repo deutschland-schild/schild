@@ -77,7 +77,7 @@ func (s *AgentAPIService) getStatus(w http.ResponseWriter, r *http.Request) {
 
 // rules is the module that inspects the requests, nil without it.
 func (s *AgentAPIService) rules() waf.Rules {
-	m, _, _ := modules.Find[waf.Rules](s.core) // two are refused with their config
+	m, _, _ := modules.Find[waf.Rules](s.core.Services()) // two are refused with their config
 	return m
 }
 
@@ -102,7 +102,7 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 // applies them there.
 func (s *AgentAPIService) behaviourSettings() behaviourSettings {
 	out := behaviourSettings{Scenarios: map[string]string{}, ScenariosRecommended: maps.Clone(config.ScenarioRecommended)}
-	rules, ok, _ := modules.Find[behaviour.Rules](s.core) // two are refused with their config
+	rules, ok, _ := modules.Find[behaviour.Rules](s.core.Services()) // two are refused with their config
 	if !ok {
 		for _, id := range config.ScenarioIDs {
 			out.Scenarios[id] = config.BehaviourOff

@@ -96,7 +96,7 @@ type Group interface {
 // Of is the group of the gateway core belongs to, nil without cluster.enabled and in a
 // build without the module. Call it when it is needed, not in Build, as modules.Find.
 func Of(core modules.SchildCore) Group {
-	m, ok, err := modules.Find[HasGroup](core)
+	m, ok, err := modules.Find[HasGroup](core.Services())
 	if err != nil {
 		ratelog.Error(core.Log, "cluster", "err", err)
 	}

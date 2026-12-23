@@ -173,7 +173,7 @@ func (s *ClusterState) serve(gateway group.Gateway) {
 // the mesh runs, so no record or message that arrives at once misses its handler.
 func (s *ClusterState) Start() {
 	ctx, node := s.background, s.node
-	if m, _, _ := modules.Find[monitoring.Monitoring](s.core); m != nil {
+	if m, _, _ := modules.Find[monitoring.Monitoring](s.core.Services()); m != nil {
 		s.numbers, s.requests = m.Numbers(), m.Requests()
 	}
 	s.requestsKeepHours = monitoring.SettingsOf(s.core).RequestsKeepHours
@@ -380,12 +380,12 @@ const markInStep = "in_step"
 // groupBlocks and groupCounts are what the module schild.behaviour shares with
 // the group, nil in a build without it.
 func (s *ClusterState) groupBlocks() group.SharesBlocks {
-	b, _, _ := modules.Find[group.SharesBlocks](s.core)
+	b, _, _ := modules.Find[group.SharesBlocks](s.core.Services())
 	return b
 }
 
 func (s *ClusterState) groupCounts() group.SharesCounts {
-	c, _, _ := modules.Find[group.SharesCounts](s.core)
+	c, _, _ := modules.Find[group.SharesCounts](s.core.Services())
 	return c
 }
 

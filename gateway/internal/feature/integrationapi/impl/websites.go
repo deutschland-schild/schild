@@ -62,7 +62,7 @@ func (s *IntegrationAPIService) listWebsites(w http.ResponseWriter, r *http.Requ
 func (s *IntegrationAPIService) getWebsite(w http.ResponseWriter, r *http.Request) {
 	session := callerOf(r).session
 	now := s.now()
-	pages, ok, _ := modules.Find[dashboard.Pages](s.core) // two are refused with their config
+	pages, ok, _ := modules.Find[dashboard.Pages](s.core.Services()) // two are refused with their config
 	if !ok {
 		writeProblem(w, http.StatusNotFound, "not_found", "This gateway has no report on websites: it is built without the dashboard.")
 		return

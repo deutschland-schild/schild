@@ -98,7 +98,7 @@ func (s *AgentAPIService) addModuleRoutes() {
 
 func (s *AgentAPIService) routesOfModules() []agentapi.Endpoint {
 	var out []agentapi.Endpoint
-	for _, m := range modules.All[agentapi.ProvidesAgentEndpoints](s.core) {
+	for _, m := range modules.All[agentapi.ProvidesAgentEndpoints](s.core.Services()) {
 		out = append(out, m.AgentEndpoints()...)
 	}
 	return out

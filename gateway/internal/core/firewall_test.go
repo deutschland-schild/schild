@@ -44,7 +44,11 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	gw := &Gateway{
 		Gate: gate.New(gate.Settings{Resolver: res}),
 	}
-	gw.modules.Store(&moduleSet{running: []modules.SchildService{allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al, true), engineBlocks{e: eng}}})
+	set := &moduleSet{running: modules.Others{allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al, true), engineBlocks{e: eng}}}
+	if err := set.connect(); err != nil {
+		t.Fatal(err)
+	}
+	gw.modules.Store(set)
 	api := agentapi.NewAgentAPIService(agent_config.AgentAPIConfig{}, gw.core(), new(agentapi.AgentAPIState))
 
 	addBlock := func(ip string, dur time.Duration, inc string) {

@@ -181,7 +181,7 @@ func (s *IntegrationAPIService) releaseBlock(w http.ResponseWriter, r *http.Requ
 // blocks are the blocks of the config that runs, nil in a build without the
 // module schild.behaviour.
 func (s *IntegrationAPIService) blocks() behaviour.WebsiteBlocks {
-	b, _, _ := modules.Find[behaviour.WebsiteBlocks](s.core) // two are refused with their config
+	b, _, _ := modules.Find[behaviour.WebsiteBlocks](s.core.Services()) // two are refused with their config
 	return b
 }
 

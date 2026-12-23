@@ -213,7 +213,7 @@ func (s *ClusterState) genericThing(id string) sharedThing {
 		if reload != nil {
 			reload(ctx, v)
 		}
-		for _, f := range modules.All[group.FollowsSharedKey](s.core) {
+		for _, f := range modules.All[group.FollowsSharedKey](s.core.Services()) {
 			if f.SharedKey() == id {
 				f.FollowShared(ctx, v)
 			}

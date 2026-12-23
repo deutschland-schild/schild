@@ -46,7 +46,7 @@ func (s *MonitoringState) readHostOS() *HostOS {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	c := s.core.Load()
-	reports, ok, err := modules.Find[servercheck.HostReports](*c)
+	reports, ok, err := modules.Find[servercheck.HostReports](c.Services())
 	if err != nil {
 		ratelog.Error(c.Log, "server check", "err", err)
 	}

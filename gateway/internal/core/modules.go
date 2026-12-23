@@ -18,12 +18,14 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
@@ -51,7 +53,7 @@ type LoadedModules struct {
 // it in the place of the old one when Caddy has started the config.
 type moduleSet struct {
 	ids     []string
-	running []modules.SchildService
+	running modules.Others
 	gate    gate.Modules // those the gate asks
 	bots    bots.Bots    // the bot catalogue, nil without its module
 	rules   waf.Rules    // schild.waf, nil without it
@@ -59,6 +61,20 @@ type moduleSet struct {
 	monitoring monitoring.Monitoring
 	// takeEvents are those of running that want events (module_listeners.go).
 	takeEvents []modules.EventLogObserver
+	// allowlist is the one to edit, nil without schild.allowlist: no address is an own one then.
+	allowlist allowlist.EditsAllowlist
+	// dashboard listens for the dashboard, nil without schild.dashboard.
+	dashboard dashboard.HasListener
+	// group is the module that shares with the other gateways, nil without schild.cluster.
+	group group.HasGroup
+	// caddyfile changes the Caddyfile while the gateway runs, nil without schild.dynamic_routes.
+	caddyfile          modules.ChangesCaddyfile
+	takeSettings       []modules.TakesSettings
+	locksWebsites      []modules.LocksWebsites
+	hasWebsiteSettings []modules.HasWebsiteSettings
+	hasCommands        []host_commands.HasCommands
+	// groupJobs are the jobs that only one gateway of a group does, by their name.
+	groupJobs map[string]modules.GroupJob
 	// next are the settings of the config while it does not run yet.
 	next atomic.Pointer[config.Site]
 	// settings is LoadedModules.Settings.
@@ -111,45 +127,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 		}
 		set.running = append(set.running, m)
 	}
-	var err error
-	set.gate.Guards = modules.All[modules.Guard](core)
-	if set.gate.Crawlers, _, err = modules.Find[crawlers.CrawlerControl](core); err != nil {
-		return nil, err
-	}
-	if set.gate.Geo, _, err = modules.Find[geo.Geo](core); err != nil {
-		return nil, err
-	}
-	if set.gate.HumanCheck, _, err = modules.Find[humancheck.HumanCheck](core); err != nil {
-		return nil, err
-	}
-	if set.gate.Allowlist, _, err = modules.Find[allowlist.Allowlist](core); err != nil {
-		return nil, err
-	}
-	if set.gate.Behaviour, _, err = modules.Find[behaviour.Behaviour](core); err != nil {
-		return nil, err
-	}
-	if set.bots, _, err = modules.Find[bots.Bots](core); err != nil {
-		return nil, err
-	}
-	set.gate.Bots = set.bots
-	if set.rules, _, err = modules.Find[waf.Rules](core); err != nil {
-		return nil, err
-	}
-	if set.rules != nil { // a nil pointer is no nil interface
-		set.gate.WAF = set.rules
-	}
-	if set.monitoring, _, err = modules.Find[monitoring.Monitoring](core); err != nil {
-		return nil, err
-	}
-	if set.monitoring != nil {
-		if n := set.monitoring.Numbers(); n != nil {
-			set.gate.Monitoring = n
-		}
-	}
-	if _, _, err = modules.Find[agentapi.HasSwitch](core); err != nil {
-		return nil, err
-	}
-	if _, _, err = modules.Find[dashboard.Pages](core); err != nil {
+	if err := set.connect(); err != nil {
 		return nil, err
 	}
 	if set.rules == nil {
@@ -158,8 +136,81 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if set.gate.Behaviour == nil {
 		gw.log.Warn("the Caddy config leaves out the module " + behaviourModule + ": no behaviour rule, no rate limit and no block of a client works")
 	}
-	set.takeEvents = modules.All[modules.EventLogObserver](core)
 	return set, nil
+}
+
+// connect looks up who does what among the modules that were built: for the core in the
+// fields of set, and for the modules that call others. Nobody searches later.
+func (set *moduleSet) connect() (err error) {
+	set.gate.Guards = modules.All[modules.Guard](set.running)
+	if set.gate.Crawlers, _, err = modules.Find[crawlers.CrawlerControl](set.running); err != nil {
+		return err
+	}
+	if set.gate.Geo, _, err = modules.Find[geo.Geo](set.running); err != nil {
+		return err
+	}
+	if set.gate.HumanCheck, _, err = modules.Find[humancheck.HumanCheck](set.running); err != nil {
+		return err
+	}
+	if set.gate.Allowlist, _, err = modules.Find[allowlist.Allowlist](set.running); err != nil {
+		return err
+	}
+	if set.gate.Behaviour, _, err = modules.Find[behaviour.Behaviour](set.running); err != nil {
+		return err
+	}
+	if set.bots, _, err = modules.Find[bots.Bots](set.running); err != nil {
+		return err
+	}
+	set.gate.Bots = set.bots
+	if set.rules, _, err = modules.Find[waf.Rules](set.running); err != nil {
+		return err
+	}
+	if set.rules != nil { // a nil pointer is no nil interface
+		set.gate.WAF = set.rules
+	}
+	if set.monitoring, _, err = modules.Find[monitoring.Monitoring](set.running); err != nil {
+		return err
+	}
+	if set.monitoring != nil {
+		if n := set.monitoring.Numbers(); n != nil {
+			set.gate.Monitoring = n
+		}
+	}
+	if set.allowlist, _, err = modules.Find[allowlist.EditsAllowlist](set.running); err != nil {
+		return err
+	}
+	if set.dashboard, _, err = modules.Find[dashboard.HasListener](set.running); err != nil {
+		return err
+	}
+	if set.group, _, err = modules.Find[group.HasGroup](set.running); err != nil {
+		return err
+	}
+	if set.caddyfile, _, err = modules.Find[modules.ChangesCaddyfile](set.running); err != nil {
+		return err
+	}
+	if _, _, err = modules.Find[agentapi.HasSwitch](set.running); err != nil {
+		return err
+	}
+	if _, _, err = modules.Find[dashboard.Pages](set.running); err != nil {
+		return err
+	}
+	set.takeEvents = modules.All[modules.EventLogObserver](set.running)
+	set.takeSettings = modules.All[modules.TakesSettings](set.running)
+	set.locksWebsites = modules.All[modules.LocksWebsites](set.running)
+	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
+	set.hasCommands = modules.All[host_commands.HasCommands](set.running)
+	set.groupJobs = map[string]modules.GroupJob{}
+	for _, m := range modules.All[modules.HasGroupJobs](set.running) {
+		for _, j := range m.GroupJobs() {
+			set.groupJobs[j.Name] = j
+		}
+	}
+	for _, m := range modules.All[modules.ConnectsToOthers](set.running) {
+		if err := m.Connect(set.running); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkModules refuses a build that lacks a module somebody relies on: next, the
@@ -201,17 +252,6 @@ func (gw *Gateway) checkSameModules(from map[string]modules.SchildServiceFactory
 		return nil
 	}
 	return fmt.Errorf("a reload cannot change which modules run yet (now %s, then %s): restart schild to apply it, or take the change back", strings.Join(now, ", "), strings.Join(next, ", "))
-}
-
-// groupJobs are the jobs of the modules that run now, by their name.
-func (gw *Gateway) groupJobs() map[string]modules.GroupJob {
-	out := map[string]modules.GroupJob{}
-	for _, m := range modules.All[modules.HasGroupJobs](gw.core()) {
-		for _, j := range m.GroupJobs() {
-			out[j.Name] = j
-		}
-	}
-	return out
 }
 
 // The access locks in schild.db, as feature/accesslock stores them. The core

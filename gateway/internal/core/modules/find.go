@@ -6,12 +6,22 @@ import (
 	"strings"
 )
 
-// All returns the modules of the gateway that are a T, an interface of a
-// contract. Call it in Start or later: in Build the other modules may not exist
-// yet.
-func All[T any](c SchildCore) []T {
+// ConnectsToOthers is a service that calls other modules directly.
+type ConnectsToOthers interface {
+	// Connect is called once, after Build of every module and before Start of any. The
+	// service looks up the modules it needs with Find and All, and keeps them in fields.
+	// That is the only place for a lookup: a request never searches for a module. An
+	// error refuses the config.
+	Connect(others Others) error
+}
+
+// Others are the services of one config, the caller's own included.
+type Others []SchildService
+
+// All returns the services that are a T, an interface of a contract.
+func All[T any](others Others) []T {
 	var found []T
-	for _, m := range c.Services() {
+	for _, m := range others {
 		if t, ok := m.(T); ok {
 			found = append(found, t)
 		}
@@ -19,11 +29,11 @@ func All[T any](c SchildCore) []T {
 	return found
 }
 
-// Find returns the one module that is a T. ok is false when the build has
+// Find returns the one service that is a T. ok is false when the build has
 // none. More than one is an error: a build then has two modules for one job,
 // and which of them answers must not be left to their order.
-func Find[T any](c SchildCore) (found T, ok bool, err error) {
-	all := All[T](c)
+func Find[T any](others Others) (found T, ok bool, err error) {
+	all := All[T](others)
 	switch len(all) {
 	case 0:
 		return found, false, nil

@@ -265,7 +265,7 @@ func (h *hostCheckReplicator) dropRemoved(ctx context.Context) {
 // hostReports is the module with the reports of the server check now; ok is
 // false in a build without it.
 func (s *ClusterState) hostReports() (m servercheck.HostReports, ok bool) {
-	m, ok, err := modules.Find[servercheck.HostReports](s.core)
+	m, ok, err := modules.Find[servercheck.HostReports](s.core.Services())
 	if err != nil {
 		ratelog.Error(s.core.Log, "server check", "err", err)
 	}

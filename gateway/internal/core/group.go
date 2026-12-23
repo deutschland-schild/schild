@@ -20,10 +20,11 @@ import (
 // Group is the group of this gateway, nil without cluster.enabled and before the
 // modules are made. It is the same through every reload.
 func (gw *Gateway) Group() group.Group {
-	if gw.modules.Load() == nil {
+	set := gw.modules.Load()
+	if set == nil || set.group == nil {
 		return nil
 	}
-	return group.Of(gw.core())
+	return set.group.Group()
 }
 
 // startGroup comes before the other services: they find its records.

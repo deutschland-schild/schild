@@ -118,7 +118,7 @@ func (s *ClusterState) sharedThings() []sharedThing {
 // their id.
 func (s *ClusterState) sharedValues() []group.SharedValue {
 	out := s.gateway.Shares.SharedValues()
-	for _, m := range modules.All[group.HasSharedValues](s.core) {
+	for _, m := range modules.All[group.HasSharedValues](s.core.Services()) {
 		out = append(out, m.SharedValues()...)
 	}
 	return out
@@ -127,7 +127,7 @@ func (s *ClusterState) sharedValues() []group.SharedValue {
 // sharedTables: that of a module takes the place of the one the core lists.
 func (s *ClusterState) sharedTables() []group.SharedTable {
 	out := s.gateway.Shares.SharedTables()
-	for _, m := range modules.All[group.HasSharedTables](s.core) {
+	for _, m := range modules.All[group.HasSharedTables](s.core.Services()) {
 		for _, t := range m.SharedTables() {
 			out = append(slices.DeleteFunc(out, func(of group.SharedTable) bool { return of.Name == t.Name }), t)
 		}

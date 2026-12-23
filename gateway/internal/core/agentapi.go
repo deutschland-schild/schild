@@ -96,7 +96,7 @@ func (gw *Gateway) ownFilter() func(netip.Prefix) bool {
 			}
 		}
 	}
-	list := gw.allowlist()
+	list := gw.modules.Load().allowlist
 	return func(key netip.Prefix) bool {
 		if (list != nil && list.Overlaps(key, now)) || (res != nil && res.TrustedOverlaps(key)) {
 			return true
