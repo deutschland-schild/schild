@@ -11,13 +11,12 @@ import (
 // the operator's Caddyfile. Appended after the MVP-18 vectors so every
 // earlier vector keeps its number.
 
-// standaloneConfig is a production gateway: autoblock, no keys, plain proxy
+// standaloneConfig is a production gateway: no keys, plain proxy
 // to upstream. D72: there is no network section any more.
 func standaloneConfig() map[string]any {
 	return map[string]any{
 		"config_version": 0,
 		"profile":        "production",
-		"mode":           "autoblock",
 		"node_name":      "web-1",
 		"upstream":       map[string]any{"url": "http://app:80"},
 	}
@@ -49,7 +48,6 @@ func genSiteConfigV04Standalone(g *gen) {
 	add(true, "", "legacy-ingress-without-caddyfile", "v0.4 MVP-19: ingress without caddyfile keeps the plain proxy to upstream.", m)
 	m = standaloneConfig()
 	m["profile"] = "test"
-	m["mode"] = "observe"
 	add(true, "", "standalone-test-profile-observe", "v0.4 MVP-19: profile test, observe only.", m)
 
 	for _, f := range []struct {
@@ -72,7 +70,6 @@ func genSiteConfigV04Standalone(g *gen) {
 		{"standalone-min-operators", contract.CodeSchema, standaloneConfig, func(m map[string]any) { m["min_independent_operators"] = 3 }, "D72: min_independent_operators is an unknown key."},
 		{"standalone-test-profile-section", contract.CodeSchema, standaloneConfig, func(m map[string]any) {
 			m["profile"] = "test"
-			m["mode"] = "observe"
 			m["test_profile"] = map[string]any{"simulated_operators": []any{map[string]any{"lab": "lab-a", "operator": "sim-1"}}}
 		}, "D72: test_profile is an unknown key."},
 		{"standalone-signals", contract.CodeSchema, standaloneConfig, func(m map[string]any) { m["signals"] = map[string]any{"enabled": false} }, "D72: signals is an unknown key, also when disabled."},

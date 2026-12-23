@@ -28,10 +28,6 @@ type WAFConfig struct {
 	CRS      CRSConfig      `json:"crs"`
 	Crowdsec CrowdsecConfig `json:"crowdsec"`
 	Local    LocalConfig    `json:"local"`
-
-	// OnlyDetects: schild.yaml still has the old mode observe, so a repository without
-	// a state detects (D89).
-	OnlyDetects bool `json:"-"`
 }
 
 // CRSConfig is the OWASP CRS, embedded in the binary. It blocks by anomaly score.

@@ -14,7 +14,6 @@ import (
 
 const releaseYAML = `config_version: 0
 profile: test
-mode: observe
 node_name: rel
 upstream: { url: "http://127.0.0.1:9" }
 storage: { path: %s }

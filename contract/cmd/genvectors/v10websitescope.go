@@ -191,6 +191,9 @@ func genWebsiteScopeSettings(g *gen) {
 	config(false, "websites-id-upper-case", "D110: a website id is in lower case.", M{"Shop.Example": state("detect")})
 	config(false, "websites-id-empty", "D110: and not empty.", M{"": state("detect")})
 	config(false, "websites-list", "D110: websites are named by their id, not listed.", []any{state("detect")})
+	old := siteConfig()
+	old["mode"] = "observe"
+	g.add("config/schild", "old-mode", false, contract.CodeSchema, "D89: mode is an unknown key. Ignored, a gateway that only watched would start to block.", vectors.Context{}, mustJSON(old), old)
 
 	const c = "website-scope"
 	scope := func(name, desc string, m M) {

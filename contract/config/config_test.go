@@ -63,7 +63,7 @@ func TestSiteExampleStandalone(t *testing.T) {
 
 // D72: the keys of the lab network are unknown keys now.
 func TestNetworkKeysRefused(t *testing.T) {
-	base := "config_version: 0\nmode: observe\nnode_name: web-1\nupstream: {url: \"http://app:80\"}\n"
+	base := "config_version: 0\nnode_name: web-1\nupstream: {url: \"http://app:80\"}\n"
 	if _, err := ParseSite([]byte(base)); err != nil {
 		t.Fatal(err)
 	}
@@ -131,33 +131,19 @@ func TestLabExample(t *testing.T) {
 	}
 }
 
-// D89: the mode is gone. The test profile observes whatever schild.yaml says,
-// an old mode observe has the repositories without a state of their own detect, and
-// every old mode is named in a warning.
+// D89: there is no mode to set. Only the test profile observes, and an old mode in
+// schild.yaml is refused: a gateway that only watched must not start to block unnoticed.
 func TestModeIsGone(t *testing.T) {
-	for _, c := range []struct {
-		profile, mode, want string
-		onlyDetects, warn   bool
-	}{
-		{"production", "", ModeAutoblock, false, false},
-		{"production", "autoblock", ModeAutoblock, false, true},
-		{"production", "review", ModeAutoblock, false, true},
-		{"production", "observe", ModeAutoblock, true, true},
-		{"test", "autoblock", ModeObserve, false, true},
-		{"test", "", ModeObserve, false, false},
-	} {
-		s := &Site{Profile: c.profile, Mode: c.mode, Upstream: Upstream{URL: "http://app:80"}}
-		s.dropMode()
-		if s.Mode != c.want || s.OnlyDetects() != c.onlyDetects || (s.ModeWarning() != "") != c.warn {
-			t.Fatalf("%+v: mode %s, only detects %v, warning %q", c, s.Mode, s.OnlyDetects(), s.ModeWarning())
+	const site = "config_version: 0\nnode_name: web-1\nupstream:\n  url: http://app:80\n"
+	for profile, want := range map[string]string{"production": ModeAutoblock, "test": ModeObserve} {
+		if s, err := ParseSite([]byte(site + "profile: " + profile + "\n")); err != nil || s.Mode != want {
+			t.Errorf("profile %s: %+v %v, want the mode %s", profile, s, err, want)
 		}
 	}
-	s, err := ParseSite([]byte("config_version: 0\nmode: observe\nnode_name: web-1\nupstream:\n  url: http://app:80\n"))
-	if err != nil || !s.OnlyDetects() || s.Mode != ModeAutoblock {
-		t.Fatalf("an old mode observe: %v %+v", err, s)
-	}
-	if s, err := ParseSite([]byte("config_version: 0\nnode_name: web-1\nupstream:\n  url: http://app:80\n")); err != nil || s.OnlyDetects() || s.ModeWarning() != "" {
-		t.Fatalf("without mode the defaults hold: %v %+v", err, s)
+	for _, old := range []string{"observe", "autoblock", "review"} {
+		if _, err := ParseSite([]byte(site + "mode: " + old + "\n")); contract.CodeOf(err) != contract.CodeSchema || !strings.Contains(err.Error(), "mode") {
+			t.Errorf("mode %s: %v, want an error that names the key", old, err)
+		}
 	}
 }
 

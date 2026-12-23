@@ -50,7 +50,6 @@ func (m *WAFServiceFactory) Validate() error { return m.Check() }
 // they are.
 func (m *WAFServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	settings := m.WAFConfig
-	settings.OnlyDetects = c.Config().OnlyDetects()
 	state, err := wafStates.TakeOrLoad(c, func() (*impl.WAFState, error) { return impl.LoadWAFState(ctx, settings, c) })
 	if err != nil {
 		return nil, err

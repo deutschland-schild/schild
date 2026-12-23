@@ -71,7 +71,7 @@ type renv struct {
 	dir  string
 }
 
-func newRegistry(t *testing.T, mode string, base wafconfig.WAFConfig) *renv {
+func newRegistry(t *testing.T, base wafconfig.WAFConfig) *renv {
 	if keys.Release {
 		// The fake hub is reached through SCHILD_CROWDSEC_HUB_URL, which a
 		// release build ignores (ADR-0012): the test would ask the real hub.
@@ -79,7 +79,7 @@ func newRegistry(t *testing.T, mode string, base wafconfig.WAFConfig) *renv {
 	}
 	t.Helper()
 	e := &renv{t: t, dir: filepath.Join(t.TempDir(), "rules.d")}
-	cfg, err := config.ParseSite([]byte("config_version: 0\nnode_name: test\nmode: " + mode + "\nupstream: {url: \"http://127.0.0.1:1\"}\n"))
+	cfg, err := config.ParseSite([]byte("config_version: 0\nnode_name: test\nupstream: {url: \"http://127.0.0.1:1\"}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ var dashboardActor = ruleset.Actor{Kind: rules.ByDashboard}
 // ADR-0004: no approvals. A rule of the image blocks; an update only detects while
 // it settles, is counted and listed as settling, and then blocks on its own.
 func TestUpdatesSettle(t *testing.T) {
-	e := newRegistry(t, rules.ModeAutoblock, wafconfig.WAFConfig{})
+	e := newRegistry(t, wafconfig.WAFConfig{})
 	if r := e.effect("one"); r.Status != rules.StatusActive || r.Effect != rules.EffectBlock {
 		t.Fatalf("a rule of the image: %+v", r)
 	}
@@ -175,7 +175,7 @@ func matches(t *testing.T, inst *engine.Instance, path string, id int) bool {
 // Disabling a crs or local rule rebuilds the WAF without it; a rule disabled
 // in schild.yaml cannot be enabled; repository detect and off.
 func TestDisableCRSAndLocal(t *testing.T) {
-	e := newRegistry(t, rules.ModeAutoblock, wafconfig.WAFConfig{CRS: wafconfig.CRSConfig{DisabledRules: []string{"942100"}}})
+	e := newRegistry(t, wafconfig.WAFConfig{CRS: wafconfig.CRSConfig{DisabledRules: []string{"942100"}}})
 	ctx := context.Background()
 	engine := func() *engine.Instance { return e.reg.options.Composer.engine.Current() }
 	const xss = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"

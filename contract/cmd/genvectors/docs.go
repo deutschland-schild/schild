@@ -107,7 +107,6 @@ func labEntry(name, endpoint string) map[string]any {
 func siteConfig() map[string]any {
 	return map[string]any{
 		"config_version": 0,
-		"mode":           "observe",
 		"node_name":      "web-1",
 		"upstream":       map[string]any{"url": "http://app:80"},
 	}
@@ -123,7 +122,6 @@ func genSiteConfig(g *gen) {
 	add(true, "", "minimal", "Minimal production config (defaults apply).", m)
 	m = siteConfig()
 	m["profile"] = "production"
-	m["mode"] = "review"
 	m["listen"] = map[string]any{"proxy": ":8080", "metrics": "127.0.0.1:9101"}
 	m["ingress"] = map[string]any{"trusted_proxies": []string{"127.0.0.1/32", "::1/128"}, "client_ip_headers": []string{"X-Forwarded-For"}}
 	m["waf"] = map[string]any{"request_body_limit_bytes": 13107200, "eval_timeout_ms": 1000}
@@ -132,11 +130,9 @@ func genSiteConfig(g *gen) {
 	add(true, "", "full", "Every section set explicitly.", m)
 	m = siteConfig()
 	m["profile"] = "test"
-	add(true, "", "test-profile", "Test profile: test lab only, observe mode only.", m)
+	add(true, "", "test-profile", "Test profile: test lab only, nothing blocks.", m)
 	g.retire(c, true) // allowlist: settings of the module schild.allowlist (RFC-0153)
-	m = siteConfig()
-	m["mode"] = "autoblock"
-	add(true, "", "raised-floor", "Mode autoblock. D72: the floor of independent operators is gone with the network.", m)
+	g.retire(c, true) // raised-floor (D89: no mode)
 
 	for _, f := range []struct {
 		name string

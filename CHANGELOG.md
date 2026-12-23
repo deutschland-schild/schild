@@ -23,6 +23,10 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 
 - **Breaking:** the settings of the export lie in Caddy's JSON at `apps.schild.modules.export`, with the same keys, and no longer in `schild.yaml`.
 
+### Breaking: `mode` in `schild.yaml`
+
+- **Breaking:** `mode` is an unknown key now, and schild does not start with it. Before, it was ignored with a warning, and `mode: observe` set the rule repositories without a state of their own to `detect`. Remove the line. If it said `observe`, set each repository that must not block to `detect`.
+
 ### Breaking: Caddy plugin (`gateway/caddyplugin`)
 
 - **Breaking:** build it with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. The old path without `/standard` is the core alone, without the parts that are modules now: the rules (WAF), behaviour rules with rate limits and blocks, access lock and maintenance mode, allowlist, crawler control, bot catalogue, browser check, geo, export, server check, websites added while the gateway runs, traffic and server monitoring with the request list, the integration API, the agent API, the dashboard and the group of gateways (cluster).
@@ -37,7 +41,7 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 ### Operation
 
 - `schild reload` takes changes of `schild.yaml` and of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
-- For now a reload takes over `mode`, `agent_api`, `allowlist`, `behaviour`, `bots`, `dashboard`, `geo`, `host_check`, `integration_api`, `waiting_page`, `listen.dashboard`, `listen.proxy`, `upstream.url`, `upstream.timeout_ms`, `audit.keep_days`, `retention.max_size_mb` and `retention.summaries_days`. A change of any other key (other listen addresses, trusted proxies, limits, cluster and more) is refused by name and needs a restart.
+- For now a reload takes over `agent_api`, `allowlist`, `behaviour`, `bots`, `dashboard`, `geo`, `host_check`, `integration_api`, `waiting_page`, `listen.dashboard`, `listen.proxy`, `upstream.url`, `upstream.timeout_ms`, `audit.keep_days`, `retention.max_size_mb` and `retention.summaries_days`. A change of any other key (other listen addresses, trusted proxies, limits, cluster and more) is refused by name and needs a restart.
 - Live streams of the dashboard and the agent API end with a reload, and their clients connect again.
 - `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
 - A website on an address that schild opens for itself (dashboard, metrics, health, agent API, integration API, cluster) is refused at start, reload and `schild validate`, and the error names both. Before, the start ended with "address already in use".

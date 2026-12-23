@@ -107,8 +107,6 @@ func (c WAFConfig) With(changes WAFRuntimeConfig) WAFConfig {
 		case changed != nil:
 			*state = *changed
 		case *state != "":
-		case c.OnlyDetects:
-			*state = rules.StateDetect
 		default:
 			*state = rules.DefaultState(id)
 		}

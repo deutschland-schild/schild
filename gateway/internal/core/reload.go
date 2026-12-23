@@ -25,11 +25,10 @@ import (
 // module that can do so shortens the list of refused keys until none is left.
 //
 // listen.proxy and upstream are the config of Caddy, which the reload
-// replaces. mode means nothing any more (ADR-0004).
+// replaces.
 var liveKeys = []string{
 	"audit.keep_days",
 	"listen.proxy",
-	"mode",
 	"retention.max_size_mb",
 	"retention.summaries_days",
 	"upstream.timeout_ms",

@@ -32,11 +32,9 @@ var ErrTestProfileInRelease = errors.New("config: profile test is not available 
 type Site struct {
 	ConfigVersion int    `json:"config_version"`
 	Profile       string `json:"profile"`
-	// Mode is not a setting any more (D89): ParseSite sets it to observe for
-	// the test profile, in which nothing blocks, and to autoblock otherwise.
-	// LegacyMode keeps what schild.yaml said, for the warning at the start.
-	Mode        string      `json:"mode"`
-	LegacyMode  string      `json:"-"`
+	// Mode is no setting (D89): ParseSite makes it observe for the test profile, in
+	// which nothing blocks, and autoblock otherwise.
+	Mode        string      `json:"-"`
 	NodeName    string      `json:"node_name"`
 	Listen      SiteListen  `json:"listen"`
 	Upstream    Upstream    `json:"upstream"`
@@ -320,7 +318,7 @@ func ParseSiteJSON(j []byte) (*Site, error) {
 	if err := jsonx.Decode(v, &s); err != nil {
 		return nil, contract.Errf(contract.CodeSchema, "%v", err)
 	}
-	s.dropMode()
+	s.setMode()
 	s.defaults()
 	if err := s.check(); err != nil {
 		return nil, err
@@ -334,43 +332,11 @@ const (
 	ModeAutoblock = "autoblock"
 )
 
-// dropMode turns the old protection mode into what it means now (D89). The
-// test profile observes: nothing blocks. autoblock and review mean nothing any
-// more, and observe is OnlyDetects.
-func (s *Site) dropMode() {
-	s.LegacyMode = s.Mode
+func (s *Site) setMode() {
 	s.Mode = ModeAutoblock
 	if s.Profile == "test" {
 		s.Mode = ModeObserve
 	}
-}
-
-// OnlyDetects reports the old mode observe in schild.yaml: the rule repositories whose
-// state nobody set detect, so a gateway that only watched does not start to block after
-// an update.
-func (s *Site) OnlyDetects() bool { return s.LegacyMode == ModeObserve && s.Profile != "test" }
-
-// ModeWarning says what happened to an old mode in schild.yaml, "" when
-// there was none (D89).
-func (s *Site) ModeWarning() string {
-	switch {
-	case s.LegacyMode == "":
-		return ""
-	case s.OnlyDetects():
-		return "schild.yaml: mode is gone (D89); mode observe now sets every rule repository without a state of its own to detect. Remove mode and set apps.schild.modules.waf.<repository>.state in the config of Caddy instead"
-	}
-	return "schild.yaml: mode is gone (D89) and ignored; every rule repository, scenario and limit has its own switch. Remove the line mode"
-}
-
-// Warnings collects what schild.yaml says that no longer applies (D89).
-func (s *Site) Warnings() []string {
-	var out []string
-	for _, w := range []string{s.ModeWarning()} {
-		if w != "" {
-			out = append(out, w)
-		}
-	}
-	return out
 }
 
 // LoadSite reads path, or $SCHILD_CONFIG, or the default path.

@@ -36,8 +36,8 @@ func TestInitWritesAValidConfig(t *testing.T) {
 	if err := preflight.Site(cfg).Err(); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
-	if cfg.ModeWarning() != "" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "http://127.0.0.1:3000" || cfg.CaddyIngress() {
-		t.Fatalf("config: mode %q node %q upstream %q", cfg.LegacyMode, cfg.NodeName, cfg.Upstream.URL)
+	if cfg.NodeName != "web-1" || cfg.Upstream.URL != "http://127.0.0.1:3000" || cfg.CaddyIngress() {
+		t.Fatalf("config: mode %q node %q upstream %q", cfg.Mode, cfg.NodeName, cfg.Upstream.URL)
 	}
 	if l, err := core.DashboardListenerInFile(path); err != nil || l.Address != "127.0.0.1:8788" || !listenaddr.Loopback(l.Address) {
 		t.Fatalf("dashboard not on loopback: %q (%v)", l.Address, err)
