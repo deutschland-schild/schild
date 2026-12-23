@@ -259,6 +259,54 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 	}
 }
 
+// coreStillImports are the features each package of the core still imports.
+//
+// TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
+// gone and still listed.
+var coreStillImports = map[string][]string{
+	"internal/core":                    {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "monitoring", "waf"},
+	"internal/core/caddymodule":        {"cluster"},
+	"internal/core/diskbudget":         {"monitoring"},
+	"internal/core/modules":            {"waf"},
+	"internal/core/operator_caddyfile": {"cluster"},
+	"internal/core/start_checks":       {"cluster", "dashboard", "monitoring"},
+	"internal/core/status_command":     {"allowlist", "dashboard"},
+	// The path of every request: how it asks the modules is decided separately.
+	"internal/core/gate": {"allowlist", "behaviour", "bots", "crawlers", "geo", "humancheck", "monitoring", "waf"},
+}
+
+// TestCoreImportsNoFeature: the core asks modules only what any module could answer
+// (internal/core/modules). What only one feature can do, that feature does itself.
+func TestCoreImportsNoFeature(t *testing.T) {
+	imported := map[string]map[string]bool{}
+	for _, file := range parseGateway(t).files {
+		if file.isTest || file.folder != "internal/core" && !strings.HasPrefix(file.folder, "internal/core/") {
+			continue
+		}
+		for _, spec := range file.syntax.Imports {
+			feature, ok := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix+"internal/feature/")
+			if !ok {
+				continue
+			}
+			feature, _, _ = strings.Cut(feature, "/")
+			if imported[file.folder] == nil {
+				imported[file.folder] = map[string]bool{}
+			}
+			imported[file.folder][feature] = true
+			if !slices.Contains(coreStillImports[file.folder], feature) {
+				t.Errorf("%s: the core imports the feature %s (CODING_GUIDELINES.md, section 8)", file.position(spec), feature)
+			}
+		}
+	}
+	for folder, features := range coreStillImports {
+		for _, feature := range features {
+			if !imported[folder][feature] {
+				t.Errorf("%s does not import %s any more: take it off the list coreStillImports", folder, feature)
+			}
+		}
+	}
+}
+
 // contractsNamedIn are the names of internal/core/modules in file.
 func contractsNamedIn(file *sourceFile) (names []string) {
 	ast.Inspect(file.syntax, func(node ast.Node) bool {
