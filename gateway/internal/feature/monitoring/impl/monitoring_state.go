@@ -9,8 +9,10 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -38,8 +40,8 @@ type MonitoringState struct {
 	ring    *request_ring.RequestRing // nil: off, or its directory cannot be used
 
 	// state
-	core atomic.Pointer[modules.SchildCore] // of the config that runs
-	bots atomic.Pointer[bots.Bots]          // its bot catalogue, nil without one
+	core      atomic.Pointer[modules.SchildCore] // of the config that runs
+	connected atomic.Pointer[connectedModules]   // its other modules, nil before the first use
 
 	observers requestObservers
 
@@ -49,6 +51,14 @@ type MonitoringState struct {
 	startedConfigs int
 	everStarted    bool // a config was started, so the last stop closes the files
 	stopAudit      func()
+}
+
+// connectedModules are the other modules of one config that the monitoring calls, nil
+// for each that is missing.
+type connectedModules struct {
+	bots        bots.Bots
+	hostReports servercheck.HostReports
+	observers   []monitoring.RequestObserver
 }
 
 // OpenMonitoringState opens the files of the monitoring as the settings want it. It never
@@ -109,8 +119,8 @@ func (s *MonitoringState) openRing(cfg config.MonitoringConfig) *request_ring.Re
 }
 
 func (s *MonitoringState) robotsDisallowed(site string, bot uint16, path string) bool {
-	b := s.bots.Load()
-	return b != nil && (*b).RobotsDisallowed(site, bot, path)
+	c := s.connected.Load()
+	return c != nil && c.bots != nil && c.bots.RobotsDisallowed(site, bot, path)
 }
 
 // internals reads schild's own queues and stores.
@@ -135,25 +145,16 @@ func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 }
 
 // use puts the modules of a config in place of those of the config before.
-func (s *MonitoringState) use(c modules.SchildCore) error {
-	bots, ok, err := modules.Find[bots.Bots](c.Services())
-	if err != nil {
-		return err
-	}
+func (s *MonitoringState) use(c modules.SchildCore, connected *connectedModules) {
 	s.core.Store(&c)
-	if ok {
-		s.bots.Store(&bots)
-	} else {
-		s.bots.Store(nil)
-	}
-	s.observers.use(c)
+	s.connected.Store(connected)
+	s.observers.use(connected.observers)
 	if s.monitor != nil {
-		s.monitor.UseBots(bots)
+		s.monitor.UseBots(connected.bots)
 	}
 	if s.ring != nil {
-		s.ring.SetBots(bots)
+		s.ring.SetBots(connected.bots)
 	}
-	return nil
 }
 
 // start is called for each config that starts, stop for each that stops. The

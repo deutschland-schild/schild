@@ -2,12 +2,10 @@ package impl
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
@@ -44,7 +42,7 @@ func TestHostOSOfALateReport(t *testing.T) {
 			start := time.Now()
 			reports := &lateReport{from: start.Add(c.after)}
 			s := &MonitoringState{}
-			s.core.Store(&modules.SchildCore{Log: slog.New(slog.DiscardHandler), Services: func() []modules.SchildService { return []modules.SchildService{reports} }})
+			s.connected.Store(&connectedModules{hostReports: reports})
 			hostOS := s.hostOS()
 			for ; time.Since(start) < 6*time.Hour; time.Sleep(10 * time.Second) {
 				if got := hostOS() != nil; got != (c.seenBy > 0 && time.Since(start) >= c.seenBy) {

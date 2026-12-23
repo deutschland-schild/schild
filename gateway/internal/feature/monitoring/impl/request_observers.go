@@ -6,7 +6,6 @@ import (
 	"time"
 
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
@@ -22,9 +21,9 @@ type requestObservers struct {
 }
 
 // use puts the observers of a config in place of those of the config before.
-func (o *requestObservers) use(c modules.SchildCore) {
+func (o *requestObservers) use(connected []monitoring.RequestObserver) {
 	var observers []monitoring.RequestObserver
-	for _, observer := range modules.All[monitoring.RequestObserver](c.Services()) {
+	for _, observer := range connected {
 		if observer.ObservesRequests() {
 			observers = append(observers, observer)
 		}

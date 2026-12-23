@@ -2,13 +2,15 @@ package impl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
 // MonitoringService is the monitoring of one config: it tells the counting, which
@@ -16,8 +18,9 @@ import (
 // change at a reload, since the files and the tables have their sizes from them.
 type MonitoringService struct {
 	// dependencies
-	core  modules.SchildCore
-	state *MonitoringState
+	core      modules.SchildCore
+	state     *MonitoringState
+	connected connectedModules // from Connect
 
 	// state
 	started bool
@@ -31,10 +34,15 @@ func NewMonitoringService(c modules.SchildCore, cfg config.MonitoringConfig, s *
 	return &MonitoringService{core: c, state: s}, nil
 }
 
+func (m *MonitoringService) Connect(others modules.Others) error {
+	catalogue, _, botsErr := modules.Find[bots.Bots](others)
+	reports, _, reportsErr := modules.Find[servercheck.HostReports](others)
+	m.connected = connectedModules{bots: catalogue, hostReports: reports, observers: modules.All[monitoring.RequestObserver](others)}
+	return errors.Join(botsErr, reportsErr)
+}
+
 func (m *MonitoringService) UseSettings(context.Context, modules.Settings) {
-	if err := m.state.use(m.core); err != nil {
-		ratelog.Error(m.core.Log, "monitoring: bot catalogue", "err", err)
-	}
+	m.state.use(m.core, &m.connected)
 }
 
 func (m *MonitoringService) Start() {
@@ -75,7 +83,8 @@ func (m *MonitoringService) StorageBounds() monitoring.StorageBounds {
 }
 
 var (
-	_ modules.SchildService = (*MonitoringService)(nil)
-	_ monitoring.Monitoring = (*MonitoringService)(nil)
-	_ modules.TakesSettings = (*MonitoringService)(nil)
+	_ modules.SchildService    = (*MonitoringService)(nil)
+	_ monitoring.Monitoring    = (*MonitoringService)(nil)
+	_ modules.TakesSettings    = (*MonitoringService)(nil)
+	_ modules.ConnectsToOthers = (*MonitoringService)(nil)
 )

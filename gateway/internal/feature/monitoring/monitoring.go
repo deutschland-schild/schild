@@ -35,12 +35,17 @@ type Keep struct {
 	TenMinuteDays   int `json:"ten_minute_days"`
 }
 
-// SettingsOf are the settings of the monitoring of c. A build without the module has the
-// ones of a monitoring that is switched off and otherwise not set.
+// SettingsOf are the settings of the monitoring of c.
 func SettingsOf(c modules.SchildCore) Settings {
 	if m, ok, _ := modules.Find[Monitoring](c.Services()); ok { // two are refused with their config
 		return m.Settings()
 	}
+	return SettingsWithoutModule()
+}
+
+// SettingsWithoutModule are those of a monitoring that is switched off and otherwise not
+// set.
+func SettingsWithoutModule() Settings {
 	return Settings{Keep: Keep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}, RequestsKeepHours: 720}
 }
 
