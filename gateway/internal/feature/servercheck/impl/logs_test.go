@@ -20,7 +20,7 @@ import (
 // path outside the roots) is rejected with schema and nothing is stored.
 func TestIngestFixConfig(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
 	pt := contract.KindAgentReport.PayloadType()

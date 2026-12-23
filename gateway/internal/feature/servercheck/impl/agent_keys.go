@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 )
 
 var agentIDClean = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -52,17 +52,16 @@ func fingerprintOf(publicKey string) (string, error) {
 	return "sha256:" + hex.EncodeToString(h[:]), nil
 }
 
-// takeOverAgentsOfConfig mirrors host_check.agents.keys into host_agents (source config):
+// takeOverAgentsOfConfig mirrors AgentsConfig.Keys into host_agents (source config):
 // new keys are enrolled, revoked: true revokes, removed keys are dropped (their reports
 // stay until retention).
 func (m *HostInventory) takeOverAgentsOfConfig(ctx context.Context) error {
-	cfg := m.cfg()
 	want := map[string]config.AgentKey{}
-	if cfg.HostCheck != nil {
-		if _, _, err := cfg.AgentTrust(); err != nil {
+	if m.Available() {
+		if err := m.settings.CheckTrust(); err != nil {
 			return err
 		}
-		for _, k := range cfg.HostCheck.Agents.Keys {
+		for _, k := range m.settings.Agents.Keys {
 			want[k.KeyID] = k
 		}
 	}
@@ -118,7 +117,7 @@ func (m *HostInventory) takeOverAgentsOfConfig(ctx context.Context) error {
 		if host == "" {
 			host = strings.SplitN(keyid, "/", 2)[0]
 		}
-		// A key enrolled by code before it moved into schild.yaml.
+		// A key enrolled by code before it moved into the config.
 		if _, err := tx.ExecContext(ctx, "DELETE FROM host_agents WHERE (keyid = ? OR public_key = ?) AND source = 'code'", keyid, k.PublicKey); err != nil {
 			return err
 		}
@@ -132,7 +131,7 @@ func (m *HostInventory) takeOverAgentsOfConfig(ctx context.Context) error {
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO host_agents("+agentColumns+") VALUES(?, ?, '', ?, ?, ?, ?, 'config', ?, ?, ?, '')",
 			id, host, keyid, k.PublicKey, fp, status, now, now, rv); err != nil {
-			return fmt.Errorf("hosts: agent %s from schild.yaml: %w", keyid, err)
+			return fmt.Errorf("hosts: agent %s from the config: %w", keyid, err)
 		}
 	}
 	return tx.Commit()
@@ -193,7 +192,7 @@ func (m *HostInventory) confirmPendingAgent(ctx context.Context, id, fingerprint
 }
 
 // revokeStoredAgent puts an agent's key on the revocation list (also rejects a pending
-// one). Agents from schild.yaml are revoked there.
+// one). Agents from the config are revoked there.
 func (m *HostInventory) revokeStoredAgent(ctx context.Context, id, note string) (*Agent, error) {
 	a, err := m.storedAgentBy(ctx, "id", id)
 	if err != nil {

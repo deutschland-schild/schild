@@ -41,9 +41,6 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
-		return nil, nil, err
-	}
 	dataDir := config_file.DataDir(cfg, "")
 	var m map[string]any
 	var file *Caddyfile

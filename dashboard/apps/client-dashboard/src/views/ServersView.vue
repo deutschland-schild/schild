@@ -180,7 +180,7 @@ async function doRevoke() {
   }
   catch (err) {
     revokeTarget.value = null
-    toast.error('Zurückziehen hat nicht geklappt', { description: problemOf(err)?.code === 'config_agent' ? 'Dieser Agent steht in schild.yaml. Setz dort revoked: true.' : errorMessage(err) })
+    toast.error('Zurückziehen hat nicht geklappt', { description: problemOf(err)?.code === 'config_agent' ? 'Dieser Agent steht im JSON von Caddy unter apps.schild.modules.servercheck. Setz dort revoked: true.' : errorMessage(err) })
   }
 }
 
@@ -251,7 +251,7 @@ const checkRunning = computed(() => !!checking.value || runCheck.isPending.value
       v-else-if="!hosts.length"
       :icon="ServerCog"
       title="Der Server-Check ist noch nicht eingerichtet"
-      description="Er läuft auf dem Server als eigener Prozess, liest nur und legt seinen Bericht in ein Verzeichnis, das Schild lesen darf. Diesen Befehl führst du einmal auf dem Server aus. Er richtet den täglichen Lauf ein und nennt dir die Zeile für schild.yaml. Läuft Schild in Docker, kopierst du das Binary vorher aus dem Container (Doku: Betreiben, „Server-Check einrichten“)."
+      description="Er läuft auf dem Server als eigener Prozess, liest nur und legt seinen Bericht in ein Verzeichnis, das Schild lesen darf. Diesen Befehl führst du einmal auf dem Server aus. Er richtet den täglichen Lauf ein und nennt dir, was danach noch zu tun ist. Läuft Schild in Docker, kopierst du das Binary vorher aus dem Container (Doku: Betreiben, „Server-Check einrichten“)."
       data-testid="hostcheck-off"
     >
       <CommandBlock command="sudo schild check install" class="mx-auto max-w-md text-left" />

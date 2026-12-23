@@ -21,8 +21,7 @@ storage: { path: %s }
 `
 
 // Release builds refuse the test profile (E5, ADR-0012). Test keys are refused by
-// the preflight before core.NewGateway runs (contract/preflight, the agent keys of
-// host_check); the gateway holds no other key (FEAT-17).
+// the module schild.servercheck before core.NewGateway runs (the keys of agents); the gateway holds no other key (FEAT-17).
 func TestReleaseRefusesTestProfile(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "schild.yaml")

@@ -96,19 +96,19 @@ type groupVersions struct {
 // groupConfigVersion is the config version a node tells its group: SHA-256
 // over schild.yaml as loaded, with the settings of the group as its section
 // cluster (withClusterSettings), without the keys and node-local sections that
-// differ from node to node by design (node_name, dashboard, host_check,
+// differ from node to node by design (node_name, dashboard,
 // listen.dashboard, listen.metrics, listen.health, cluster.name, cluster.name_from_host, cluster.listen,
 // cluster.advertise, cluster.allow_public_listen, storage.path) and with
 // cluster.peers in order,
 // and over rules.d. A file that does not parse hashes as its bytes. Leaving
-// out node-local management, API, listener and host keys avoids false
+// out node-local management, API and listener keys avoids false
 // cluster_config_drift notices when e.g. the dashboard or an API is enabled
 // on one node only.
 func groupConfigVersion(raw []byte, localRules string) string {
 	h := sha256.New()
 	var doc map[string]any
 	if j, err := contractconfig.YAMLToJSON(raw); err == nil && json.Unmarshal(j, &doc) == nil {
-		for _, key := range []string{"node_name", "dashboard", "host_check"} {
+		for _, key := range []string{"node_name", "dashboard"} {
 			delete(doc, key)
 		}
 		deleteKeys := func(section string, keys ...string) {

@@ -48,6 +48,8 @@ type groupNode struct {
 	extra string
 	// moreSettings: settings of modules besides those of the group.
 	moreSettings map[string]string
+	// without leaves a module out of this node (apptest.Options).
+	without string
 	// beforeLoops runs on the gateway of the next start before its loops run.
 	beforeLoops func(gw *core.Gateway)
 }
@@ -77,7 +79,7 @@ func (g *groupNode) clusterJSON() string {
 
 func (g *groupNode) start(t *testing.T) {
 	t.Helper()
-	g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: g.moduleSettings(), Extra: g.extra, Mode: g.mode, BeforeLoops: g.beforeLoops})
+	g.h = apptest.New(t, apptest.Options{Dir: g.dir, ModuleSettings: g.moduleSettings(), Extra: g.extra, Without: g.without, Mode: g.mode, BeforeLoops: g.beforeLoops})
 	if nodeOf(g.h) == nil {
 		t.Fatalf("%s: no cluster node", g.name)
 	}

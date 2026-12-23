@@ -134,8 +134,8 @@ and runs the first check:
 
   sudo /usr/local/bin/schild check install
 
-"schild init" has put host_check into schild.yaml already. Restart schild
-afterwards (sudo systemctl restart schild). To remove the units again:
+Restart schild afterwards (sudo systemctl restart schild). To remove the
+units again:
 sudo /usr/local/bin/schild check uninstall.
 
 Check and stop

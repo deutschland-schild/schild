@@ -48,9 +48,6 @@ func TestInitWritesAValidConfig(t *testing.T) {
 		t.Fatalf("directory writable by others: %v (%v)", di.Mode().Perm(), err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if cfg.HostCheck == nil {
-		t.Fatal("the starter config has no host_check: the Server section would stay empty")
-	}
 	if len(lines) != 5 || !strings.HasPrefix(lines[0], "wrote "+path) {
 		t.Fatalf("output:\n%s", out.String())
 	}

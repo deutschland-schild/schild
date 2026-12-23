@@ -16,7 +16,7 @@ import (
 )
 
 // InitOptions of `schild-agent init`: an agent enrolled by explicit public
-// key in the gateway's schild.yaml (host_check.agents.keys, contracts/
+// key in the gateway's schild.yaml (servercheck.agents.keys, contracts/
 // host-check.md section 5, way 2) instead of a one-time code.
 type InitOptions struct {
 	Dir         string
@@ -105,7 +105,7 @@ func Init(o InitOptions) (*State, error) {
 	if err := saveState(o.Dir, st); err != nil {
 		return nil, err
 	}
-	fmt.Fprintf(o.Out, "fingerprint: %s\nadd this agent to host_check.agents.keys in the gateway's schild.yaml and restart schild there:\n"+
-		"  - keyid: %s\n    public_key: %s\n    hostname: %s\nthen start `schild-agent run` here.\n", fp, keyid, keys.FormatPublicKey(pub), host)
+	fmt.Fprintf(o.Out, "fingerprint: %s\nadd this agent to agents.keys at apps.schild.modules.servercheck in the gateway's Caddy JSON and restart schild there:\n"+
+		"  {\"keyid\": %q, \"public_key\": %q, \"hostname\": %q}\nthen start `schild-agent run` here.\n", fp, keyid, keys.FormatPublicKey(pub), host)
 	return st, nil
 }

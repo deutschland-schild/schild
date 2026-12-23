@@ -35,7 +35,7 @@ func (m *HostInventory) newEnrolment(ctx context.Context, label string, ttlMinut
 		return nil, errAgentsDisabled
 	}
 	if ttlMinutes <= 0 {
-		ttlMinutes = m.cfg().HostCheck.Agents.EnrolmentCodeMinutes
+		ttlMinutes = m.settings.Agents.EnrolmentCodeMinutes
 	}
 	if ttlMinutes <= 0 {
 		ttlMinutes = 30
@@ -50,8 +50,8 @@ func (m *HostInventory) newEnrolment(ctx context.Context, label string, ttlMinut
 		return nil, err
 	}
 	u := m.agentURL(requestHost)
-	e := &Enrolment{Code: code, ExpiresAt: formatTime(exp), GatewayURL: u, GatewayName: m.cfg().NodeName, GatewayPin: m.certificatePin,
-		Command: "sudo schild-agent enrol --gateway " + u + " --gateway-name " + m.cfg().NodeName + " --pin " + m.certificatePin + " --code " + code}
+	e := &Enrolment{Code: code, ExpiresAt: formatTime(exp), GatewayURL: u, GatewayName: m.site.NodeName, GatewayPin: m.certificatePin,
+		Command: "sudo schild-agent enrol --gateway " + u + " --gateway-name " + m.site.NodeName + " --pin " + m.certificatePin + " --code " + code}
 	if label != "" {
 		e.Label = &label
 	}
@@ -86,7 +86,7 @@ func (m *HostInventory) agentURL(requestHost string) string {
 	}
 	port := "8790"
 	host := ""
-	if lh, lp, err := net.SplitHostPort(m.cfg().HostCheck.Agents.Listen); err == nil {
+	if lh, lp, err := net.SplitHostPort(m.settings.Agents.Listen); err == nil {
 		port = lp
 		if a, err := netip.ParseAddr(lh); err == nil && !a.IsUnspecified() && !a.IsLoopback() {
 			host = lh
@@ -107,7 +107,7 @@ func (m *HostInventory) agentURL(requestHost string) string {
 		}
 	}
 	if host == "" {
-		host = m.cfg().NodeName
+		host = m.site.NodeName
 	}
 	return "https://" + net.JoinHostPort(host, port)
 }
@@ -160,7 +160,7 @@ func (m *HostInventory) verifyAndStoreEnrolment(ctx context.Context, raw []byte)
 	if !m.agentsEnabled() {
 		return "rejected", "enrolment_code", "agents are not enabled on this gateway"
 	}
-	vctx := &verify.Context{Now: m.now(), Gateway: m.cfg().NodeName, Seen: func(n string) bool {
+	vctx := &verify.Context{Now: m.now(), Gateway: m.site.NodeName, Seen: func(n string) bool {
 		_, ok := m.nonceDigest(ctx, n)
 		return ok
 	}}

@@ -5,7 +5,6 @@ import (
 	"io"
 	"log/slog"
 	"net"
-	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -188,9 +187,6 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	}
 	cfg, base, err := config_file.Parse(opts.ConfigPath, opts.ConfigBytes)
 	if err != nil {
-		return nil, err
-	}
-	if err := config_file.CheckHostAgents(cfg, os.Getenv); err != nil {
 		return nil, err
 	}
 	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, base: base, overlay: map[string]any{}, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}

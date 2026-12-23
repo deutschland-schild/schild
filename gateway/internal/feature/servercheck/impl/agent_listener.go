@@ -84,16 +84,16 @@ var zeroNonce = strings.Repeat("0", 32)
 
 // errNoListenAddress: there is no default address. The operator picks the (private)
 // interface explicitly.
-var errNoListenAddress = errors.New("host_check.agents.listen is not set; the agent listener does not start without an explicit address (bind it to the interface the app VMs reach, firewall it from everything else)")
+var errNoListenAddress = errors.New("servercheck.agents.listen is not set; the agent listener does not start without an explicit address (bind it to the interface the app VMs reach, firewall it from everything else)")
 
 // NewAgentServer returns the TLS server of the agent listener, or errNoListenAddress.
 func (m *HostInventory) NewAgentServer() (*http.Server, error) {
-	hc := m.cfg().HostCheck
-	if hc == nil || hc.Agents.Listen == "" {
+	listen := m.settings.Agents.Listen
+	if !m.Available() || listen == "" {
 		return nil, errNoListenAddress
 	}
 	l := m.agentLimits
-	return &http.Server{Addr: hc.Agents.Listen, Handler: m.AgentHandler(),
+	return &http.Server{Addr: listen, Handler: m.AgentHandler(),
 		// Headers (and the TLS handshake, which uses the smallest of these
 		// timeouts) within HeaderTimeout; the body deadline is set per
 		// request from its length and MinBodyRate.

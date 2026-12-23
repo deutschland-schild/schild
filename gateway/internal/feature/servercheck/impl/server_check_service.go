@@ -5,11 +5,11 @@ import (
 	"os"
 	"sync"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -19,7 +19,7 @@ import (
 //   - Start reads the reports of this server, and opens the listener for agents
 //   - Stop closes the listener and waits for a report on its way
 //
-// Without host_check in schild.yaml it knows no server and starts nothing. What must not
+// After a failure in NewServerCheckService it knows no server and starts nothing. What must not
 // begin anew with a reload lies in ServerCheckState.
 type ServerCheckService struct {
 	*HostInventory
@@ -35,16 +35,13 @@ type ServerCheckService struct {
 // NewServerCheckService never refuses the config: request handling and the baseline
 // protection do not depend on the server check. After a failure the Server section just
 // stays empty.
-func NewServerCheckService(ctx context.Context, core modules.SchildCore, u *ServerCheckState) *ServerCheckService {
-	cfg := core.Config()
-	o := hostInventoryOptions{DB: core.Store.DB(), Config: func() *config.Site { return cfg }, DataDir: core.DataDir, Log: core.Log, State: u}
+func NewServerCheckService(ctx context.Context, settings config.ServerCheckConfig, core modules.SchildCore, u *ServerCheckState) *ServerCheckService {
+	o := hostInventoryOptions{DB: core.Store.DB(), Settings: settings, Site: core.Config(), DataDir: core.DataDir, Log: core.Log, State: u}
 	g, err := openHostInventory(ctx, o)
 	if err != nil {
 		core.Log.Error(notAvailable, "err", err)
-		off := *cfg
-		off.HostCheck = nil
-		o.Config = func() *config.Site { return &off }
 		g = newHostInventory(o)
+		g.failed = true
 	}
 	g.checkInProcess = os.Getenv("SCHILD_HOST_CHECK_INPROCESS") == "1"
 	g.checkTriggerFile = os.Getenv("SCHILD_HOST_CHECK_TRIGGER")
@@ -54,10 +51,10 @@ func NewServerCheckService(ctx context.Context, core modules.SchildCore, u *Serv
 
 const notAvailable = "server check not available (request handling is not affected)"
 
-// Start takes over the agents of schild.yaml, reads the reports of this server
+// Start takes over the agents of the config, reads the reports of this server
 // and opens the agent listener.
 func (s *ServerCheckService) Start() {
-	if !s.Enabled() {
+	if !s.Available() {
 		return
 	}
 	s.mu.Lock()
@@ -68,7 +65,7 @@ func (s *ServerCheckService) Start() {
 		s.core.Log.Error(notAvailable, "err", synced)
 	}
 	if err := s.ImportLocalReports(ctx); err != nil {
-		s.core.Log.Warn("local host reports not read", "dir", s.cfg().HostCheck.ReportDir, "err", err)
+		s.core.Log.Warn("local host reports not read", "dir", s.settings.ReportDir, "err", err)
 	}
 	ended := make(chan struct{})
 	go func() {
@@ -79,13 +76,13 @@ func (s *ServerCheckService) Start() {
 		cancel()
 		<-ended
 	})
-	// Without the agents of schild.yaml a key revoked there could still report.
+	// Without the agents of the config a key revoked there could still report.
 	if synced == nil {
 		s.startListener()
 	}
 }
 
-// startListener opens the agent TLS listener (host_check.agents). Its errors are
+// startListener opens the agent TLS listener (AgentsConfig). Its errors are
 // logged, never fatal: agents must not affect request handling.
 func (s *ServerCheckService) startListener() {
 	log := s.core.Log

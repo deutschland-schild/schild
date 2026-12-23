@@ -77,7 +77,7 @@ fi
 "$root/tests/testlab/scripts/gen-agent-secrets.sh"
 code=$("${compose[@]}" logs --no-color schild-api 2>&1 | grep -o '"setup_code":"[^"]*"' | tail -1 | cut -d'"' -f4 || true)
 export SMOKE_SETUP_CODE_API=$code
-# Recreates schild-api with the host_check config, starts gw-host-check and the app VMs.
+# Recreates schild-api with the server check config, starts gw-host-check and the app VMs.
 "${compose[@]}" up -d --wait --wait-timeout 240 schild-api gw-host-check app-vm app-revoked app-unenrolled
 
 # ---- support probe -----------------------------------------------------------------

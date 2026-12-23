@@ -675,11 +675,6 @@ def _dup(seen, what, x):
 
 
 def site_config(v):
-    keyids, pubs = set(), set()
-    agents = v.get("host_check", {}).get("agents", {})
-    for k in agents.get("keys", []):  # v0.3
-        _dup(keyids, "keyid", k["keyid"])
-        _dup(pubs, "public key", k["public_key"])
     resp = v.get("behaviour", {}).get("distributed", {}).get("responses", {})  # v0.4 MVP-18
     for obj, lo, hi, dlo, dhi in (("route_tighten", "minutes", "max_minutes", 20, 120), ("account_slowdown", "start_s", "max_s", 5, 60)):
         m = resp.get(obj, {})

@@ -83,7 +83,7 @@ func TestPeerKeyIPv6Prefix(t *testing.T) {
 // charged to the sender's request budget.
 func TestBodyLimitsBeforeReading(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	g.enrolKey(t, "agent-a", "enrolled")
 	h := g.AgentHandler()
 
@@ -139,7 +139,7 @@ func (r *tripReader) Read(p []byte) (int, error) { r.read = true; return 0, io.E
 // key header), and a forged header does not open the lane.
 func TestEnrolledLaneUnderFlood(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
 	for i := 0; i < 130; i++ {
@@ -375,7 +375,7 @@ func isTimeout(err error) bool {
 // listener (no public default).
 func TestNoListenWithoutAddress(t *testing.T) {
 	g := newGWLimits(t, time.Now(), nil)
-	g.cfg.HostCheck.Agents.Listen = ""
+	g.settings.Agents.Listen = ""
 	if _, err := g.NewAgentServer(); err != errNoListenAddress {
 		t.Fatalf("got %v", err)
 	}
@@ -383,7 +383,7 @@ func TestNoListenWithoutAddress(t *testing.T) {
 
 func newGWLimits(t *testing.T, now time.Time, lim *AgentListenerLimits) *testGW {
 	t.Helper()
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	if lim != nil {
 		g.ServerCheckState = NewServerCheckState(*lim)
 	}
@@ -396,7 +396,7 @@ func newGWLimits(t *testing.T, now time.Time, lim *AgentListenerLimits) *testGW 
 // are verified, a forged one is not.
 func TestAgentFindingsAnnotated(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	id := g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
 	p := reviewReport(t, now, a.KeyID(), "gw-1", nonceN(1))
@@ -450,7 +450,7 @@ func TestAgentFindingsAnnotated(t *testing.T) {
 // agent that leaves the header out cannot get past both budgets.
 func TestEnrolledFloodWithoutHeaderStaysBounded(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	g := newGW(t, "gw-1", now, 30, "")
+	g := newGW(t, "gw-1", now, 30)
 	g.enrolKey(t, "agent-a", "enrolled")
 	a := testkeys.Signer("agent-a")
 	accepted, limited := 0, 0
@@ -474,7 +474,7 @@ func TestEnrolledFloodWithoutHeaderStaysBounded(t *testing.T) {
 // covers the body only. Verification and the store write after it keep the
 // request's context, however long a busy store makes them take.
 func TestBodyDeadlineEndsWithBody(t *testing.T) {
-	g := newGW(t, "gw-1", time.Now().UTC(), 30, "")
+	g := newGW(t, "gw-1", time.Now().UTC(), 30)
 	ctxErr := make(chan error, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, done, res := g.readBody(w, r, 1024, g.sharedBodyBudget)

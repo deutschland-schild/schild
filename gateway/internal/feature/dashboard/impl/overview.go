@@ -24,8 +24,8 @@ type Overview struct {
 	GeoDB       *overviewGeoDB     `json:"geo_db,omitempty"`
 	Version     string             `json:"version,omitempty"`
 	Series24h   *overviewSeries24h `json:"series_24h,omitempty"`
-	// Servers is the v0.3 Server card (FEAT-16); nil until host_check is
-	// configured and implemented.
+	// Servers is the v0.3 Server card (FEAT-16); nil while the
+	// server check is missing and before the first report.
 	Servers *servercheck.ServersSummary `json:"servers,omitempty"`
 }
 

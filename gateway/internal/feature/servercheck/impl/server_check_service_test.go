@@ -16,15 +16,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 )
 
-// testCore is what the service gets, with an agent in schild.yaml and the agent
+// testCore is what the service gets, with an agent in the config and the agent
 // listener on a free port.
-func testCore(t *testing.T) (modules.SchildCore, string) {
+func testCore(t *testing.T) (modules.SchildCore, config.ServerCheckConfig) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -37,8 +38,14 @@ func testCore(t *testing.T) (modules.SchildCore, string) {
 		t.Fatal(err)
 	}
 	dir, k := t.TempDir(), testkeys.Get("agent-a")
-	cfg, err := config.ParseSite(append(b, fmt.Sprintf("host_check:\n  report_dir: %q\n  agents: {enabled: true, listen: %q, keys: [{keyid: %q, public_key: %q}]}\n", filepath.Join(dir, "reports"), addr, k.KeyID, k.Public)...))
+	cfg, err := contractconfig.ParseSite(b)
 	if err != nil {
+		t.Fatal(err)
+	}
+	settings := config.ServerCheckConfig{ReportDir: filepath.Join(dir, "reports"),
+		Agents: config.AgentsConfig{Enabled: true, Listen: addr, Keys: []config.AgentKey{{KeyID: k.KeyID, PublicKey: k.Public}}}}
+	settings.SetDefaults()
+	if err := settings.Check(); err != nil {
 		t.Fatal(err)
 	}
 	st, err := store.Open(filepath.Join(dir, "schild.db"))
@@ -46,19 +53,20 @@ func testCore(t *testing.T) (modules.SchildCore, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return modules.SchildCore{Store: st, DataDir: dir, Log: testLog(), Config: func() *config.Site { return cfg },
-		Listen: func(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }}, addr
+	return modules.SchildCore{Store: st, DataDir: dir, Log: testLog(), Config: func() *contractconfig.Site { return cfg },
+		Listen: func(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }}, settings
 }
 
 // TestStopLetsAReportEnd: Stop frees the port at once, ends the loop, and a
 // request on its way gets its answer. Its connection still counts for the
 // instance that follows, so nobody gets the limits twice.
 func TestStopLetsAReportEnd(t *testing.T) {
-	core, addr := testCore(t)
+	core, settings := testCore(t)
+	addr := settings.Agents.Listen
 	lim := DefaultLimits
 	lim.MaxConnsPerPeer = 1
 	u := NewServerCheckState(lim)
-	old := NewServerCheckService(t.Context(), core, u)
+	old := NewServerCheckService(t.Context(), settings, core, u)
 	old.Start()
 	tlsCfg := &tls.Config{InsecureSkipVerify: true}
 	c, err := tls.Dial("tcp", addr, tlsCfg)
@@ -70,7 +78,7 @@ func TestStopLetsAReportEnd(t *testing.T) {
 	fmt.Fprintf(c, "POST /v0/agent/enrol HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s", len(body), body[:2])
 	time.Sleep(200 * time.Millisecond) // the server has the first part
 
-	next := NewServerCheckService(t.Context(), core, u)
+	next := NewServerCheckService(t.Context(), settings, core, u)
 	old.Stop()
 	next.Start()
 	defer next.Stop()
@@ -105,10 +113,10 @@ func TestStopLetsAReportEnd(t *testing.T) {
 }
 
 // TestAgentsOfTheFileComeWithStart: a config can still be refused after New, so
-// New enrols no agent of schild.yaml.
+// New enrols no agent of the config.
 func TestAgentsOfTheFileComeWithStart(t *testing.T) {
-	core, _ := testCore(t)
-	s := NewServerCheckService(t.Context(), core, NewServerCheckState(DefaultLimits))
+	core, settings := testCore(t)
+	s := NewServerCheckService(t.Context(), settings, core, NewServerCheckState(DefaultLimits))
 	if as, err := s.Agents(t.Context(), ""); err != nil || len(as) != 0 {
 		t.Errorf("agents after New: %+v %v", as, err)
 	}
@@ -122,9 +130,9 @@ func TestAgentsOfTheFileComeWithStart(t *testing.T) {
 // TestLocalCheckOutlivesAReload: a check that runs is not started a second time
 // by the instance of the next config.
 func TestLocalCheckOutlivesAReload(t *testing.T) {
-	core, _ := testCore(t)
+	core, settings := testCore(t)
 	u := NewServerCheckState(DefaultLimits)
-	old, next := NewServerCheckService(t.Context(), core, u), NewServerCheckService(t.Context(), core, u)
+	old, next := NewServerCheckService(t.Context(), settings, core, u), NewServerCheckService(t.Context(), settings, core, u)
 	old.checkTriggerFile = filepath.Join(t.TempDir(), "check-request")
 	next.checkInProcess = true
 	if _, err := old.requestLocalCheck(t.Context()); err != nil {
@@ -139,8 +147,8 @@ func TestLocalCheckOutlivesAReload(t *testing.T) {
 // replaced because it could not be read for a moment. The Server section stays
 // empty then, and what the group shares can still be read.
 func TestCertificateThatCannotBeRead(t *testing.T) {
-	core, _ := testCore(t)
-	pin := NewServerCheckService(t.Context(), core, NewServerCheckState(DefaultLimits)).pin()
+	core, settings := testCore(t)
+	pin := NewServerCheckService(t.Context(), settings, core, NewServerCheckState(DefaultLimits)).pin()
 	cert := filepath.Join(core.DataDir, "agent-tls", "cert.pem")
 	// A directory in its place fails for every user, root included.
 	if err := os.Rename(cert, cert+".away"); err != nil {
@@ -149,8 +157,8 @@ func TestCertificateThatCannotBeRead(t *testing.T) {
 	if err := os.Mkdir(cert, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s := NewServerCheckService(t.Context(), core, NewServerCheckState(DefaultLimits))
-	if s.Enabled() || pin == "" {
+	s := NewServerCheckService(t.Context(), settings, core, NewServerCheckState(DefaultLimits))
+	if s.Available() || pin == "" {
 		t.Fatal("the server check runs without its certificate")
 	}
 	s.Start()
@@ -164,7 +172,7 @@ func TestCertificateThatCannotBeRead(t *testing.T) {
 	if err := os.Rename(cert+".away", cert); err != nil {
 		t.Fatal(err)
 	}
-	if got := NewServerCheckService(t.Context(), core, NewServerCheckState(DefaultLimits)).pin(); got != pin {
+	if got := NewServerCheckService(t.Context(), settings, core, NewServerCheckState(DefaultLimits)).pin(); got != pin {
 		t.Errorf("pin %s, want %s", got, pin)
 	}
 }

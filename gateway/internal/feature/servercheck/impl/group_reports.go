@@ -38,8 +38,8 @@ type groupAcceptance struct {
 
 var peerNodeIDRe = regexp.MustCompile(`^n-[0-9a-f]{32}$`)
 
-// errOff: without host_check nothing of the other gateways is read or stored.
-var errServerCheckOff = errors.New("hosts: host_check is not set")
+// errServerCheckNotAvailable: after a failure at the start nothing of the other gateways is read or stored.
+var errServerCheckNotAvailable = errors.New("hosts: the server check is not available")
 
 func (m *HostInventory) storedPeers(ctx context.Context) ([]storedPeer, error) {
 	rows, err := m.db.QueryContext(ctx, "SELECT node_id, hostname, digest, updated_ms FROM host_peers ORDER BY hostname, node_id")
@@ -60,7 +60,7 @@ func (m *HostInventory) storedPeers(ctx context.Context) ([]storedPeer, error) {
 
 // LocalReportRaw returns the newest local gateway report with its SHA-256 digest.
 func (m *HostInventory) LocalReportRaw(ctx context.Context) (servercheck.HostReportInfo, []byte, bool, error) {
-	if !m.Enabled() {
+	if !m.Available() {
 		return servercheck.HostReportInfo{}, nil, false, nil
 	}
 	m.importLocalReportsIfStale(ctx)
@@ -96,8 +96,8 @@ func (m *HostInventory) LocalReportRaw(ctx context.Context) (servercheck.HostRep
 // PeerDigest returns the SHA-256 digest of the newest stored report of a peer
 // gateway, or "" when none is stored.
 func (m *HostInventory) PeerDigest(ctx context.Context, nodeID string) (string, error) {
-	if !m.Enabled() {
-		return "", errServerCheckOff
+	if !m.Available() {
+		return "", errServerCheckNotAvailable
 	}
 	var d string
 	err := m.db.QueryRowContext(ctx, "SELECT digest FROM host_peers WHERE node_id = ?", nodeID).Scan(&d)
@@ -110,8 +110,8 @@ func (m *HostInventory) PeerDigest(ctx context.Context, nodeID string) (string, 
 // UpsertPeerReport validates and stores a server-check report from another
 // gateway of the cluster under host_id = nodeID.
 func (m *HostInventory) UpsertPeerReport(ctx context.Context, nodeID, hostname, expectedDigest string, raw []byte) error {
-	if !m.Enabled() {
-		return errServerCheckOff
+	if !m.Available() {
+		return errServerCheckNotAvailable
 	}
 	if !peerNodeIDRe.MatchString(nodeID) {
 		return fmt.Errorf("hosts: invalid peer node id %q", nodeID)
@@ -154,13 +154,13 @@ func (m *HostInventory) UpsertPeerReport(ctx context.Context, nodeID, hostname, 
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	return m.dropOldReports(ctx, nodeID, m.reportsToKeep())
+	return m.dropOldReports(ctx, nodeID, m.settings.KeepReports)
 }
 
 // RemovePeer drops a removed cluster member's stored peer report and acceptances.
 func (m *HostInventory) RemovePeer(ctx context.Context, nodeID string) error {
-	if !m.Enabled() {
-		return errServerCheckOff
+	if !m.Available() {
+		return errServerCheckNotAvailable
 	}
 	tx, err := m.db.BeginTx(ctx, nil)
 	if err != nil {

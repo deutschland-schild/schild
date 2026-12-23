@@ -73,9 +73,9 @@ func writeHostProblem(w http.ResponseWriter, status int, code, title, detail str
 	_ = json.NewEncoder(w).Encode(dashboard.Problem{Type: "https://schild.invalid/problems/" + code, Title: title, Status: status, Detail: detail, Code: code, Errors: errs})
 }
 
-func (s *ServerCheckService) refuseWhenOff(w http.ResponseWriter) bool {
-	if !s.Enabled() {
-		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Der Server-Check ist nicht eingerichtet (host_check in schild.yaml).", nil)
+func (s *ServerCheckService) refuseWhenNotAvailable(w http.ResponseWriter) bool {
+	if !s.Available() {
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Der Server-Check ist nicht verfügbar. Warum, steht im Log von schild.", nil)
 		return true
 	}
 	return false
@@ -83,7 +83,7 @@ func (s *ServerCheckService) refuseWhenOff(w http.ResponseWriter) bool {
 
 // ServersSummary is the server card on the overview of the dashboard, nil for none.
 func (s *ServerCheckService) ServersSummary(ctx context.Context) *servercheck.ServersSummary {
-	if !s.Enabled() {
+	if !s.Available() {
 		return nil
 	}
 	sum, reported, err := s.overviewSummary(ctx)
@@ -91,8 +91,7 @@ func (s *ServerCheckService) ServersSummary(ctx context.Context) *servercheck.Se
 		ratelog.Warn(s.core.Log, "server card", "err", err)
 		return nil
 	}
-	// host_check is in every starter config (FEAT-16); until the check is set
-	// up on the host there is nothing to sum up.
+	// Until the check is set up on the host there is nothing to sum up.
 	if !reported && sum.Silent == 0 && (sum.PendingAgents == nil || *sum.PendingAgents == 0) {
 		return nil
 	}
@@ -113,7 +112,7 @@ func pageParams(w http.ResponseWriter, r *http.Request) (string, int, bool) {
 }
 
 func (s *ServerCheckService) listHosts(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if !s.Enabled() {
+	if !s.Available() {
 		// Not configured: an empty page, so the dashboard can say how to set it up.
 		dashboard.WriteJSON(w, 200, HostPage{Items: []HostSummary{}})
 		return
@@ -149,7 +148,7 @@ func (s *ServerCheckService) listHosts(w http.ResponseWriter, r *http.Request, _
 }
 
 func (s *ServerCheckService) getHost(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.refuseWhenOff(w) {
+	if s.refuseWhenNotAvailable(w) {
 		return
 	}
 	id := r.PathValue("host_id")
@@ -171,7 +170,7 @@ func (s *ServerCheckService) getHost(w http.ResponseWriter, r *http.Request, _ d
 
 // findingInput reads and checks the body of accept and reopen.
 func (s *ServerCheckService) findingInput(w http.ResponseWriter, r *http.Request, withNote bool) (hostID, id, subject, note string, ok bool) {
-	if s.refuseWhenOff(w) {
+	if s.refuseWhenNotAvailable(w) {
 		return
 	}
 	hostID = r.PathValue("host_id")
@@ -265,7 +264,7 @@ func (s *ServerCheckService) reopenHostFinding(w http.ResponseWriter, r *http.Re
 }
 
 func (s *ServerCheckService) runLocalCheck(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.refuseWhenOff(w) {
+	if s.refuseWhenNotAvailable(w) {
 		return
 	}
 	run, err := s.requestLocalCheck(r.Context())
@@ -284,7 +283,7 @@ func (s *ServerCheckService) runLocalCheck(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *ServerCheckService) listAgents(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if !s.Enabled() {
+	if !s.Available() {
 		dashboard.WriteJSON(w, 200, AgentPage{Items: []Agent{}})
 		return
 	}
@@ -313,7 +312,7 @@ func (s *ServerCheckService) listAgents(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s *ServerCheckService) createEnrolment(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.refuseWhenOff(w) {
+	if s.refuseWhenNotAvailable(w) {
 		return
 	}
 	var in enrolmentRequest
@@ -327,7 +326,7 @@ func (s *ServerCheckService) createEnrolment(w http.ResponseWriter, r *http.Requ
 	e, err := s.newEnrolment(r.Context(), in.Label, in.TTLMinutes, r.Host)
 	if errors.Is(err, errAgentsDisabled) {
 		writeHostProblem(w, http.StatusConflict, "conflict", "Agents sind nicht eingeschaltet",
-			"Schalte zuerst host_check.agents.enabled in schild.yaml ein und lade die Datei mit schild reload.", nil)
+			"Schalte zuerst agents.enabled unter apps.schild.modules.servercheck im JSON von Caddy ein und lade die Datei mit schild reload --config DATEI.", nil)
 		return
 	}
 	if err != nil {
@@ -355,8 +354,8 @@ func (s *ServerCheckService) writeAgentError(w http.ResponseWriter, err error) {
 			"Der Fingerabdruck passt nicht zum Schlüssel dieses Agents. Vergleich ihn noch einmal mit der Ausgabe von schild-agent enrol.",
 			[]dashboard.FieldError{{Pointer: "/fingerprint", Detail: "stimmt nicht"}})
 	case errors.Is(err, errAgentOfConfig):
-		writeHostProblem(w, http.StatusConflict, "config_agent", "Agent steht in schild.yaml",
-			"Dieser Agent ist in schild.yaml eingetragen. Widerrufe ihn dort mit revoked: true.", nil)
+		writeHostProblem(w, http.StatusConflict, "config_agent", "Agent steht in der Konfiguration",
+			"Dieser Agent ist im JSON von Caddy unter apps.schild.modules.servercheck eingetragen. Widerrufe ihn dort mit revoked: true.", nil)
 	case errors.Is(err, errConflict):
 		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Der Agent ist nicht mehr in dem Zustand, den du gesehen hast. Lade die Liste neu.", nil)
 	default:
@@ -365,7 +364,7 @@ func (s *ServerCheckService) writeAgentError(w http.ResponseWriter, err error) {
 }
 
 func (s *ServerCheckService) confirmAgent(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.refuseWhenOff(w) {
+	if s.refuseWhenNotAvailable(w) {
 		return
 	}
 	var in confirmRequest
@@ -392,7 +391,7 @@ func (s *ServerCheckService) confirmAgent(w http.ResponseWriter, r *http.Request
 }
 
 func (s *ServerCheckService) revokeAgent(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	if s.refuseWhenOff(w) {
+	if s.refuseWhenNotAvailable(w) {
 		return
 	}
 	var in revokeRequest

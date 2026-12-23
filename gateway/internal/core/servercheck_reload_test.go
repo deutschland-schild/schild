@@ -18,40 +18,44 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 )
 
-// TestReloadOfTheServerCheck (RFC-0153): a reload takes over host_check, its
+// TestReloadOfTheServerCheck (RFC-0153): a reload takes over the server check, its
 // agents and the address of the agent listener included. The certificate the
 // agents pinned and the wrong enrolments counted outlive it, and a config that
 // is refused changes no agent.
 func TestReloadOfTheServerCheck(t *testing.T) {
-	t.Setenv(config_file.HostAgentsEnv, "1")
+	t.Setenv(config.AllowAgentsEnv, "1")
+	t.Setenv(preflight.OverrideEnv, "1") // the key of the agent is TEST ONLY
 	addr, moved := apptest.FreeAddr(t), apptest.FreeAddr(t)
 	k := testkeys.Get("agent-a")
 	section := func(addr, key string) string {
-		return fmt.Sprintf("host_check:\n  report_dir: %q\n  agents:\n    enabled: true\n    listen: %q\n    keys: [%s]\n", t.TempDir(), addr, key)
+		return fmt.Sprintf(`{"report_dir": %q, "agents": {"enabled": true, "listen": %q, "keys": [%s]}}`, t.TempDir(), addr, key)
 	}
 	agent := func(revoked bool) string {
-		return fmt.Sprintf("{keyid: %q, public_key: %q, revoked: %v}", k.KeyID, k.Public, revoked)
+		return fmt.Sprintf(`{"keyid": %q, "public_key": %q, "revoked": %v}`, k.KeyID, k.Public, revoked)
 	}
 	first, withKey, revoked := section(addr, ""), section(addr, agent(false)), section(moved, agent(true))
-	h := apptest.New(t, apptest.Options{Listeners: true, Extra: first})
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"servercheck": first}})
 	path := filepath.Join(h.Dir, "schild.yaml")
-	reload := func(old, next string) error {
+	// reload runs with the settings of the server check, and with more in schild.yaml.
+	yaml, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reload := func(settings, more string) error {
 		t.Helper()
-		b, err := os.ReadFile(path)
-		if err != nil || !strings.Contains(string(b), old) {
-			t.Fatalf("%v: the file has no %q", err, old)
-		}
-		if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, next, 1)), 0o600); err != nil {
+		if err := os.WriteFile(path, append(bytes.Clone(yaml), more...), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		_, err = h.Reload()
+		h.ModuleSettings = map[string]string{"servercheck": settings}
+		_, err := h.Reload()
 		return err
 	}
 	// call sends a wrong enrolment on a connection of its own, and returns the
@@ -92,7 +96,7 @@ func TestReloadOfTheServerCheck(t *testing.T) {
 
 	// Refused for another key: the agent of the file is not enrolled.
 	other := "ingress: {trusted_proxies: [192.0.2.0/24]}\n"
-	if err := reload(first, withKey+other); err == nil || !strings.Contains(err.Error(), "cannot change ingress.trusted_proxies yet") {
+	if err := reload(withKey, other); err == nil || !strings.Contains(err.Error(), "cannot change ingress.trusted_proxies yet") {
 		t.Fatalf("reload with a key only a start reads: %v", err)
 	}
 	if got := agents(); got != "" {
@@ -100,7 +104,7 @@ func TestReloadOfTheServerCheck(t *testing.T) {
 	}
 
 	before := serverCheck(h)
-	if err := reload(withKey+other, withKey); err != nil {
+	if err := reload(withKey, ""); err != nil {
 		t.Fatal(err)
 	}
 	if serverCheck(h) == before {
@@ -113,7 +117,7 @@ func TestReloadOfTheServerCheck(t *testing.T) {
 		t.Errorf("after the reload: %d, want 429; pin %s, want %s", code, now, pin)
 	}
 
-	if err := reload(withKey, revoked); err != nil {
+	if err := reload(revoked, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := agents(); got != k.KeyID+" revoked" {
@@ -127,28 +131,26 @@ func TestReloadOfTheServerCheck(t *testing.T) {
 		t.Error("the old address still answers")
 	}
 
-	if err := reload(revoked, ""); err != nil {
+	if err := reload(`{}`, ""); err != nil {
 		t.Fatal(err)
 	}
 	if c, err := tls.Dial("tcp", moved, &tls.Config{InsecureSkipVerify: true}); err == nil {
 		_ = c.Close()
-		t.Error("the agent listener runs without host_check")
+		t.Error("the agent listener runs without agents in the config")
 	}
 	h.Login()
-	if code, b := h.API("GET", "/hosts", nil); code != 200 || !strings.Contains(string(b), `"items":[]`) {
-		t.Errorf("the servers without host_check: %d %s", code, b)
+	if code, b := h.API("GET", "/hosts", nil); code != 200 || !strings.Contains(string(b), `"id":"local"`) {
+		t.Errorf("the server check itself is on by default: %d %s", code, b)
 	}
 }
 
 // TestReloadRefusesHostAgents (ADR-0012): a reload does not switch on what a
 // start refuses.
 func TestReloadRefusesHostAgents(t *testing.T) {
-	t.Parallel()
-	h := apptest.New(t, apptest.Options{Extra: "host_check: {}\n"})
-	path, text := siteFile(t, h)
-	next := strings.Replace(text, "host_check: {}", `host_check: {agents: {enabled: true, listen: "127.0.0.1:8790"}}`, 1)
-	if _, err := h.Gateway.CheckSite(path, []byte(next)); err == nil || !strings.Contains(err.Error(), "not part of this version") {
-		t.Fatalf("a reload with host_check.agents: %v", err)
+	h := apptest.New(t, apptest.Options{Listeners: true})
+	h.ModuleSettings = map[string]string{"servercheck": `{"agents": {"enabled": true, "listen": "127.0.0.1:8790"}}`}
+	if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), "not part of this version") {
+		t.Fatalf("a reload with agents: %v", err)
 	}
 }
 
@@ -158,7 +160,7 @@ func TestMonitoringNamesTheSystemOfTheReport(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "reports")
 	writeGatewayCheckReport(t, dir, "web-1", "11111111-2222-4333-8444-777777777777")
-	h := apptest.New(t, apptest.Options{Extra: "host_check:\n  report_dir: " + dir + "\n"})
+	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckOn(dir)})
 	m := h.Gateway.MonitorImpl()
 	// The first sample may come before the server check has read the reports. The
 	// monitoring asks again after 10 s.

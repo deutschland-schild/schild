@@ -7,7 +7,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
 // Defaults of `schild init`.
@@ -54,7 +53,6 @@ listen:
 # The server check: schild shows the reports of "schild check" under "Server"
 # in the dashboard. The check runs on the host and reads only; set it up
 # once with: sudo schild check install   (docs: "Server-Check einrichten")
-host_check: {}
 
 # Defaults you may want to change (remove the "#" of a whole block):
 #
@@ -66,8 +64,8 @@ host_check: {}
 `
 
 // proxyConfig renders the starter config and validates it with the checks
-// of `schild preflight`: the contract validation of schild.yaml, the rule
-// for host agents and the key check.
+// of `schild preflight`: the contract validation of schild.yaml and the
+// key check.
 func proxyConfig(upstream, nodeName string) ([]byte, error) {
 	if !nodeNameRe.MatchString(nodeName) {
 		return nil, fmt.Errorf("--node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", nodeName)
@@ -80,9 +78,6 @@ func proxyConfig(upstream, nodeName string) ([]byte, error) {
 	cfg, err := config.ParseSite(b)
 	if err != nil {
 		return nil, fmt.Errorf("the starter config would not be valid: %w", err)
-	}
-	if err := config_file.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
-		return nil, err
 	}
 	if err := preflight.Site(cfg).Err(); err != nil {
 		return nil, err

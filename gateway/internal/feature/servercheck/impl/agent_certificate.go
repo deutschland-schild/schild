@@ -23,7 +23,7 @@ func agentTLSConfig(cert *tls.Certificate) *tls.Config {
 	return c
 }
 
-// loadOrCreateCert loads host_check.agents.tls_cert/tls_key or, when they
+// loadOrCreateCert loads AgentsConfig.TLSCert and TLSKey or, when they
 // are not configured, a self-signed certificate in dir (created once, key
 // mode 0600). Agents pin the certificate, so no CA is involved.
 func loadOrCreateCertificate(certFile, keyFile, dir, nodeName string) (*tls.Certificate, error) {

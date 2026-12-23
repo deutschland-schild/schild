@@ -2,7 +2,6 @@ package caddyplugin
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -50,9 +49,6 @@ func (a *App) loadModules(ctx caddy.Context) error {
 // checkModules refuses a schild.yaml that switches on a module that is not
 // loaded, and a module with a listener on the address of another.
 func checkModules(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
-	if cfg.HostCheck != nil && loaded["schild.servercheck"] == nil {
-		return errors.New("host_check is set, and the module schild.servercheck is not loaded: " + loadIt + ", or take host_check out of schild.yaml")
-	}
 	if err := core.CheckRulesModule(cfg, loaded); err != nil {
 		return err
 	}

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 	"slices"
 	"sort"
@@ -30,7 +29,6 @@ var liveKeys = []string{
 	"audit.keep_days",
 	"behaviour",
 	"dashboard",
-	"host_check",
 	"listen.dashboard",
 	"listen.proxy",
 	"mode",
@@ -142,9 +140,6 @@ func (c *SiteChange) Discard() { c.unlock() }
 func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	next, base, err := config_file.Parse(path, body)
 	if err != nil {
-		return nil, err
-	}
-	if err := config_file.CheckHostAgents(next, os.Getenv); err != nil {
 		return nil, err
 	}
 	gw.mu.Lock()

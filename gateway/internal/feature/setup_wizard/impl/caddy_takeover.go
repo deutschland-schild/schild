@@ -60,7 +60,6 @@ ingress:
 # The server check: schild shows the reports of "schild check" under "Server"
 # in the dashboard. The check runs on the host and reads only; set it up
 # once with: sudo schild check install   (docs: "Server-Check einrichten")
-host_check: {}
 
 # Defaults you may want to change (remove the "#" of a whole block):
 #
@@ -113,9 +112,6 @@ func takeoverConfig(caddyfile, nodeName string) ([]byte, *config.Site, error) {
 	// differently (control characters) is refused instead of written.
 	if cfg.Ingress.Caddyfile != caddyfile || !cfg.CaddyIngress() {
 		return nil, nil, fmt.Errorf("--caddyfile %q: not a usable file name", caddyfile)
-	}
-	if err := config_file.CheckHostAgents(cfg, func(string) string { return "" }); err != nil {
-		return nil, nil, err
 	}
 	if err := preflight.Site(cfg).Err(); err != nil {
 		return nil, nil, err

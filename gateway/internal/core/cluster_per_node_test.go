@@ -22,7 +22,7 @@ import (
 
 func TestEveryTableIsSharedOrPerNodeOnPurpose(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Extra: "host_check: {}\n"})
+	h := apptest.New(t, apptest.Options{})
 	tables, err := h.Gateway.Store.Tables(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func TestEveryTableIsSharedOrPerNodeOnPurpose(t *testing.T) {
 
 func TestEveryKeyOfTheStoreIsSharedOrPerNodeOnPurpose(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Extra: "host_check: {}\n"})
+	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	h.Visit("GET", "/", "203.0.113.5", "", "")
 	keys, err := h.Gateway.Store.Keys(context.Background())

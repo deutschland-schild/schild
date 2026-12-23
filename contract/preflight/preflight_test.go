@@ -274,22 +274,12 @@ func TestEnforceAndPrint(t *testing.T) {
 
 func TestSiteAndLab(t *testing.T) {
 	prodPub := keys.FormatPublicKey(randomPub(t))
-	// The gateway holds no signing key (D72): production needs no keys, but a
-	// TEST ONLY agent key is refused.
+	// The gateway holds no signing key (D72): production needs no keys.
 	standalone := &config.Site{Profile: "production", Mode: "autoblock"}
 	r := newReport(env{})
 	r.Site(standalone)
 	if !r.OK() {
 		t.Fatalf("standalone site: %v", r.Findings)
-	}
-	standalone.HostCheck = &config.HostCheck{Agents: config.AgentConfig{Keys: []config.AgentKey{
-		{KeyID: "agent-1/2026-11", PublicKey: keys.FormatPublicKey(testPriv("agent-a").Public().(ed25519.PublicKey))},
-		{KeyID: "test-agent-c", PublicKey: prodPub, Revoked: true},
-	}}}
-	r = newReport(env{})
-	r.Site(standalone)
-	if kinds(r) != KindTestKey {
-		t.Fatalf("standalone agent key findings: %v", r.Findings)
 	}
 
 	dir := t.TempDir()

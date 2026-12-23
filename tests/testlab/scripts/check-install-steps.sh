@@ -60,7 +60,7 @@ start_gateway() {
 }
 
 if [ "$part" = 1 ]; then
-  step "the gateway of this scenario, without host_check"
+  step "the gateway of this scenario, without a report"
   if [ "$scenario" = container ]; then
     # The image's user (distroless nonroot); the host itself has no such user.
     groupadd --gid 65532 nonroot && useradd --uid 65532 --gid 65532 --no-create-home --shell /usr/sbin/nologin nonroot
@@ -111,8 +111,7 @@ if [ "$part" = 1 ]; then
   step "the check wrote nothing else: its unit is read only outside the report dir"
   systemctl show schild-check.service -p ProtectSystem --value | grep -q strict || die "ProtectSystem"
 
-  step "gateway restarted (host_check is in the starter config): the report is imported"
-  grep -q '^host_check:' "$cfg" || die "schild init wrote no host_check"
+  step "gateway restarted (the server check is on by default): the report is imported"
   start_gateway
   wait_for 40 imported 1 || die "gateway did not import the report: $(journalctl -u proof-gateway -u schild --no-pager | tail -8)"
   as_reader sh -c "head -c 1 $rdir/*.json >/dev/null" || die "gateway user cannot read the report"

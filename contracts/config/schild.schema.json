@@ -185,44 +185,6 @@
         }
       }
     },
-    "host_check": {
-      "x-scope": "gateway",
-      "description": "v0.3 (MVP-11, host-check.md): server check on the gateway and agents on app VMs. Optional; without it the dashboard shows no Server section. Host reports never leave the operator network.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "report_dir": { "description": "Directory `schild check` writes to (mounted read-only into the container).", "$ref": "#/$defs/path", "default": "/var/lib/schild/host-check" },
-        "keep_reports": { "description": "Reports kept per host.", "type": "integer", "minimum": 1, "maximum": 365, "default": 30 },
-        "agents": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "type": "boolean", "default": false },
-            "listen": { "description": "TLS listener for POST /v0/agent/report and /v0/agent/enrol. No default: without it the listener does not start. Bind it to the interface the app VMs reach (e.g. 10.0.0.1:8790) and firewall it from everything else.", "$ref": "#/$defs/hostport" },
-            "tls_cert": { "$ref": "#/$defs/path" },
-            "tls_key": { "$ref": "#/$defs/path" },
-            "interval_minutes": { "description": "Expected report interval; an agent silent for twice this long shows as not reporting.", "type": "integer", "minimum": 5, "maximum": 10080, "default": 1440 },
-            "enrolment_code_minutes": { "description": "Lifetime of a one-time enrolment code.", "type": "integer", "minimum": 5, "maximum": 1440, "default": 30 },
-            "keys": {
-              "description": "Agents enrolled by explicit public key (instead of a one-time code). revoked: true keeps the key to answer `revoked`.",
-              "type": "array",
-              "maxItems": 256,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["keyid", "public_key"],
-                "properties": {
-                  "keyid": { "$ref": "../common.schema.json#/$defs/keyid" },
-                  "public_key": { "$ref": "../common.schema.json#/$defs/publicKey" },
-                  "hostname": { "$ref": "../host-report.schema.json#/$defs/hostname" },
-                  "revoked": { "type": "boolean", "default": false }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "behaviour": {
       "x-scope": "gateway",
       "description": "v0.4 (MVP-17): behaviour across requests and rate limits, decided locally at HTTP level. Counters, user-name sketches, blocks and hits never leave the server. Without this section every scenario observes and the preset limits observe.",

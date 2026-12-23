@@ -23,6 +23,11 @@ func serverCheck(h *apptest.Harness) *servercheck.ServerCheckService {
 	return core.RunningModule[*servercheck.ServerCheckService](h.T, h.Gateway)
 }
 
+// serverCheckOn are module settings with the reports in dir.
+func serverCheckOn(dir string) map[string]string {
+	return map[string]string{"servercheck": fmt.Sprintf(`{"report_dir": %q}`, dir)}
+}
+
 func writeGatewayCheckReport(t *testing.T, dir, hostname, reportID string) []byte {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o750); err != nil {
@@ -78,8 +83,8 @@ func TestGroupHostCheckSyncAndAccept(t *testing.T) {
 	a, b := nodes[0], nodes[1]
 	dirA := filepath.Join(t.TempDir(), "reports-a")
 	dirB := filepath.Join(t.TempDir(), "reports-b")
-	a.extra += "\nhost_check:\n  report_dir: " + dirA + "\n"
-	b.extra += "\nhost_check:\n  report_dir: " + dirB + "\n"
+	a.moreSettings = serverCheckOn(dirA)
+	b.moreSettings = serverCheckOn(dirB)
 	a.start(t)
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
@@ -128,15 +133,30 @@ func TestGroupHostCheckSyncAndAccept(t *testing.T) {
 	}
 }
 
-// TestGroupKeepsAcceptedFindingsWithoutHostCheck: a gateway without host_check
-// stores what the group accepted. It must not take a finding for removed
-// because it shows none itself.
+// TestGroupKeepsAcceptedFindingsWithoutAReport: a gateway without a report stores what the
+// group accepted. It must not take a finding for removed because it shows none itself.
+func TestGroupKeepsAcceptedFindingsWithoutAReport(t *testing.T) {
+	core.Parallel(t)
+	groupKeepsAccepted(t, "")
+}
+
+// TestGroupKeepsAcceptedFindingsWithoutHostCheck: neither must a gateway without the module.
 func TestGroupKeepsAcceptedFindingsWithoutHostCheck(t *testing.T) {
 	core.Parallel(t)
+	groupKeepsAccepted(t, "schild.servercheck")
+}
+
+// groupKeepsAccepted accepts a finding on web-1; web-2 runs without the given module.
+func groupKeepsAccepted(t *testing.T, without string) {
+	t.Helper()
 	nodes := newGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
 	dir := filepath.Join(t.TempDir(), "reports")
-	a.extra += "\nhost_check:\n  report_dir: " + dir + "\n"
+	a.moreSettings = serverCheckOn(dir)
+	b.moreSettings, b.without = serverCheckOn(t.TempDir()), without
+	if without != "" {
+		b.moreSettings = nil
+	}
 	a.start(t)
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
@@ -150,10 +170,12 @@ func TestGroupKeepsAcceptedFindingsWithoutHostCheck(t *testing.T) {
 	if _, err := serverCheck(a.h).AcceptFinding(ctx, "local", "ports.public_listener", "0.0.0.0:9100", ""); err != nil {
 		t.Fatal(err)
 	}
-	b.h.WaitFor("web-2 stores the acceptance", func() bool {
-		v, err := serverCheck(b.h).DumpClusterAccepted(ctx, nodeOf(b.h).ID())
-		return err == nil && strings.Contains(string(v), nodeOf(a.h).ID()+"|ports.public_listener")
-	})
+	if without == "" {
+		b.h.WaitFor("web-2 stores the acceptance", func() bool {
+			v, err := serverCheck(b.h).DumpClusterAccepted(ctx, nodeOf(b.h).ID())
+			return err == nil && strings.Contains(string(v), nodeOf(a.h).ID()+"|ports.public_listener")
+		})
+	}
 	time.Sleep(3 * time.Second) // a removal would arrive within about a second
 	d, err := serverCheck(a.h).Host(ctx, "local")
 	if err != nil || d.Host.Accepted != 1 {

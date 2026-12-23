@@ -31,7 +31,7 @@ A key of scope `website` has one of three kinds. **Value:** one value, and secti
 | Own IPs | an entry of the allowlist with `website` (section 5), no key of `schild.yaml` |
 | Block page | `block_page.contact_url` (new) |
 
-Everything else has scope `gateway`. That includes: listeners, TLS, `ingress.*`, `upstream.*`, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `retention.*`, `audit.*`, `geo.*`, `host_check.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
+Everything else has scope `gateway`. That includes: listeners, TLS, `ingress.*`, `upstream.*`, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `retention.*`, `audit.*`, `geo.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
 
 What is per website today stays as it is and gets no second form: access protection, maintenance, browser verification, crawler policy, rule exceptions.
 
