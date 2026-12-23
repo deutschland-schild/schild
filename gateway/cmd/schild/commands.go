@@ -4,7 +4,6 @@ import (
 	"log/slog"
 	"os"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostcli"
 	"github.com/deutschland-schild/schild/gateway/internal/host/hostsetup"
@@ -51,9 +50,6 @@ var hostCommands = []command_line.Command{
       that reaches a backend; then, as the current user: data directory,
       certificate storage, Caddy provisioning, log files and sockets of
       the Caddyfile (--adapt-only: the Caddyfile only); exit 1 on REFUSE`, Run: cmdIngress},
-	{Name: "token", Short: "Manages the tokens of the agent API", Long: `  schild token add [--scope SCOPE] [--expires 90d] [--label TEXT] | list | revoke ID | log [ID]
-      agent API tokens (agent_api in schild.yaml); shown once, stored hashed;
-      SCOPE: ` + contractapi.ScopeList() + `; write scopes need --label`, Run: cmdToken},
 	{Name: "portal", Short: "Manages the portal keys of the integration API", Long: `  schild portal add (--website ID ... | --all-websites) --allow CAPABILITY ... --label TEXT [--expires 365d]
                   | list | revoke ID | website ID --website ID (--allow CAPABILITY ... | --default) | prune
       portal keys of the integration API (integration_api in schild.yaml):

@@ -23,83 +23,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
-
-// FEAT-16: the commands that open the store themselves write their entry in
-// the transaction of their change, next to a running gateway and while it
-// is stopped; a command that fails leaves none.
-func TestAuditStoreCommands(t *testing.T) {
-	for _, stopped := range []bool{false, true} {
-		name := "running"
-		if stopped {
-			name = "stopped"
-		}
-		t.Run(name, func(t *testing.T) {
-			t.Setenv("SUDO_USER", "deploy")
-			h := apptest.New(t, apptest.Options{})
-			cfg := filepath.Join(h.Dir, "schild.yaml")
-			data := filepath.Dir(h.Gateway.Store.Path())
-			if stopped {
-				if err := h.Stop(); err != nil {
-					t.Fatal(err)
-				}
-			}
-			token := func(args ...string) (string, error) {
-				var out bytes.Buffer
-				err := runToken(append(args, "-config", cfg, "-data", data), &out, time.Now)
-				return out.String(), err
-			}
-
-			var shown string
-			e := test_commands.NewAuditEntry(t, data, "token.add", "cli:token add", func() {
-				var err error
-				if shown, err = token("add", "--scope", "rules:write", "--expires", "30d", "--label", "Laptop"); err != nil {
-					t.Fatal(err)
-				}
-			})
-			secret := regexp.MustCompile(`sat1_[A-Za-z0-9_-]{43}`).FindString(shown)
-			id := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(shown)
-			if secret == "" || e.Class != "credential" || e.Subject.Kind != "token" || e.Subject.ID != id || e.Website != "" {
-				t.Fatalf("token add: %s", e.Raw)
-			}
-			if e.Field("/scope") != `added null -> "rules:write"` || e.Field("/label") != `added null -> "Laptop"` || !strings.HasPrefix(e.Field("/expires"), `added null -> "20`) {
-				t.Fatalf("token add: %s", e.Raw)
-			}
-			// Neither the token nor its hash, under any name.
-			if strings.Contains(e.Raw, secret) || strings.Contains(e.Raw, "sat1_") || strings.Contains(e.Raw, "hash") || len(e.Change.Fields) != 3 {
-				t.Fatalf("token add records more than scope, label and expiry: %s", e.Raw)
-			}
-			test_commands.NoAuditEntry(t, data, "token add with an unknown scope", func() {
-				if _, err := token("add", "--scope", "admin"); err == nil {
-					t.Fatal("unknown scope accepted")
-				}
-			})
-			test_commands.NoAuditEntry(t, data, "token list and log", func() {
-				if _, err := token("list"); err != nil {
-					t.Fatal(err)
-				}
-				if _, err := token("log"); err != nil {
-					t.Fatal(err)
-				}
-			})
-			e = test_commands.NewAuditEntry(t, data, "token.revoke", "cli:token revoke", func() {
-				if _, err := token("revoke", id); err != nil {
-					t.Fatal(err)
-				}
-			})
-			if e.Subject.ID != id || e.Field("/scope") != `removed "rules:write" -> null` || e.Field("/label") != `removed "Laptop" -> null` {
-				t.Fatalf("token revoke: %s", e.Raw)
-			}
-			test_commands.NoAuditEntry(t, data, "second revoke", func() {
-				if _, err := token("revoke", id); err == nil {
-					t.Fatal("second revoke accepted")
-				}
-			})
-		})
-	}
-}
 
 // FEAT-16: `schild dashboard reset-password` and `setup-code`. The entry
 // never holds the code or its hash.
@@ -602,11 +529,14 @@ func TestAuditList(t *testing.T) {
 	if err := allowlist.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office Berlin", "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}
-	var tok bytes.Buffer
-	if err := runToken([]string{"add", "--label", "Laptop", "-config", cfg, "-data", data}, &tok, time.Now); err != nil {
+	var err error
+	shown := captureStdout(t, func() {
+		err = agentapi.TokenCommand.Run([]string{"add", "--label", "Laptop", "-config", cfg, "-data", data})
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	tokID := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(tok.String())
+	tokID := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(shown)
 	set := lockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
 	if err := lockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)

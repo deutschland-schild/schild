@@ -37,3 +37,8 @@ func (s *AgentAPIService) Flush(ctx context.Context) {
 		}
 	}
 }
+
+// What the tests of `schild token` need.
+var (
+	RunToken = runToken
+)

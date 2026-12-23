@@ -1,4 +1,4 @@
-package main
+package impl
 
 import (
 	"context"
@@ -17,6 +17,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
 
+// TokenCommand is `schild token`.
+var TokenCommand = command_line.Command{
+	Name:  "token",
+	Short: "Manages the tokens of the agent API",
+	Long: `  schild token add [--scope SCOPE] [--expires 90d] [--label TEXT] | list | revoke ID | log [ID]
+      agent API tokens (agent_api in schild.yaml); shown once, stored hashed;
+      SCOPE: ` + contractapi.ScopeList() + `; write scopes need --label`,
+	Run: runTokenCommand,
+}
+
 var tokenUsage = func() string {
 	var b strings.Builder
 	b.WriteString("schild token add [--scope SCOPE] [--expires 90d] [--label TEXT]   create a token (shown once; agent:read and 90 days unless given)\n")
@@ -30,9 +40,9 @@ schild token log [tok_<12 hex>] [-n 50]                             recent agent
 Common flags: --config FILE, --data DIR`
 }()
 
-// cmdToken manages agent API tokens on the host (FEAT-11, FEAT-13). Tokens are
+// runTokenCommand manages agent API tokens on the host (FEAT-11, FEAT-13). Tokens are
 // never created, listed or revoked through the dashboard or any API.
-func cmdToken(args []string) error {
+func runTokenCommand(args []string) error {
 	return runToken(args, os.Stdout, time.Now)
 }
 
