@@ -21,7 +21,7 @@ The request path is one chain, top-down, and imports only point down:
 | Other features | `internal/feature/*` | Changing one capability around them: `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
 | Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
 | Libraries | `internal/lib/*` | Adding a helper without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `useragent` |
-| Host | `internal/host/*` | Host checks, agent, nftables, log check, `schild front`: what runs outside the gateway |
+| Host | `internal/host/*` | nftables, log check, `schild front`: what runs outside the gateway. The server check and its agent lie in `internal/feature/servercheck` |
 | Cluster | `internal/feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
 | Wiring root | `internal/core` | Constructing components, swaps, loops, listeners |
 
@@ -44,7 +44,7 @@ Decision table — pick the row before creating a file:
 | New protection | `internal/feature/<name>` as a module | An interface in `internal/feature/<name>` that the gate asks; brings its own routes |
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to (`api_dashboard.go`, `api_integration.go`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
-| New host check or host tool | `internal/feature/servercheck/host_check`, `hostsetup`, `nftfw`, `hostcli` | Read-only, `contract/host-check.md` |
+| New check of the server | `internal/feature/servercheck/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
 | Something new the group shares | the module it belongs to (`cluster.HasSharedValues`, `HasSharedTables`); a new class of records in `internal/feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
 | New background loop / reload | `internal/core` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `core.NewGateway` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |

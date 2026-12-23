@@ -17,7 +17,7 @@ the features become Caddy modules one at a time.
 | `core/` | What every feature needs: the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
 | `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `export`, `geo`, `monitoring`, `servercheck`, `waf`, `waf_crowdsec` |
 | `lib/` | Libraries without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `uaclass`, `useragent`. A package that keeps state belongs to the core or to a feature |
-| `host/` | What runs outside the gateway: `hostagent`, `hostcheck`, `hostcli`, `hostsetup`, `nftfw`, `logcheck`, `failopen` (`schild front`) |
+| `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `cluster/` | This gateway as a node of its group. It moves to `feature/` later |
 | `app/` | The wiring root |
 | `apptest/`, `tools/` | Helpers for tests and builds |
