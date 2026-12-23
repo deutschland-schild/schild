@@ -102,6 +102,7 @@ export const packageNotes: Record<string, string> = {
   'feature/waf_crowdsec': 'Manages the gateway’s local collection of public CrowdSec Hub rules.',
   'feature/waf_crowdsec/gen': 'Prepares the rule snapshot shipped with the gateway.',
   'host/failopen': 'Provides a reference front proxy for handling gateway outages.',
+  'host/failopen/front_command': 'Runs the front proxy from the command line.',
   'host/hostagent': 'Runs the host agent that reports server checks to the gateway.',
   'host/hostcheck': 'Inspects server settings and software without changing them.',
   'host/hostcli': 'Parses command-line options for server checks.',
