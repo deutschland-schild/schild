@@ -65,7 +65,7 @@ if [ "$part" = 1 ]; then
     # The image's user (distroless nonroot); the host itself has no such user.
     groupadd --gid 65532 nonroot && useradd --uid 65532 --gid 65532 --no-create-home --shell /usr/sbin/nologin nonroot
     install -d -o 65532 -g 65532 /srv/gateway "$data"
-    /opt/proof/schild init -upstream http://127.0.0.1:3000 -config "$cfg" >/dev/null
+    /opt/proof/schild init --upstream http://127.0.0.1:3000 --config "$cfg" >/dev/null
     chown 65532:65532 "$cfg"
     sed -i "s|^\(\s*path:\s*\).*|\1$data|" "$cfg"
   else
@@ -74,14 +74,14 @@ if [ "$part" = 1 ]; then
     groupadd --system schild
     useradd --system --gid schild --home-dir /var/lib/schild --no-create-home --shell /usr/sbin/nologin schild
     install -d -o schild -g schild -m 0750 /var/lib/schild
-    schild init -upstream http://127.0.0.1:3000 >/dev/null
+    schild init --upstream http://127.0.0.1:3000 >/dev/null
     systemctl daemon-reload
     systemctl enable --now schild >/dev/null 2>&1
     reader_gid=$(getent group schild | cut -d: -f3)
   fi
 
   step "dry run changes nothing"
-  /opt/proof/schild check install -dry-run > /tmp/dry.txt
+  /opt/proof/schild check install --dry-run > /tmp/dry.txt
   grep -q 'run: systemctl enable --now schild-check.timer schild-check.path' /tmp/dry.txt || die "dry run output"
   [ ! -e /etc/systemd/system/schild-check.service ] && [ ! -e "$rdir" ] || die "dry run wrote files"
 
@@ -96,7 +96,7 @@ if [ "$part" = 1 ]; then
     grep -q 'systemctl restart schild' /tmp/install.txt || die "next steps lack the restart"
     [ -f /etc/systemd/system/schild.service.d/50-host-check.conf ] || die "no drop-in"
   fi
-  grep -q "^ExecStart=$schild check -dir $rdir\$" /etc/systemd/system/schild-check.service || die "ExecStart"
+  grep -q "^ExecStart=$schild check --dir $rdir\$" /etc/systemd/system/schild-check.service || die "ExecStart"
   [ "$(systemctl is-enabled schild-check.timer)" = enabled ] && [ "$(systemctl is-active schild-check.timer)" = active ] || die "timer"
   [ "$(systemctl is-enabled schild-check.path)" = enabled ] && [ "$(systemctl is-active schild-check.path)" = active ] || die "path unit"
   [ "$(systemctl show schild-check.service -p Result --value)" = success ] || die "first check: $(journalctl -u schild-check.service --no-pager | tail -5)"
