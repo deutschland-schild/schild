@@ -72,7 +72,7 @@ func runAllowCommand(args []string) error {
 	case "rm":
 		return removeFromAllowlist(ctx, st, al, pos)
 	}
-	return addToAllowlist(ctx, st, al, target, RequestedAllowlistEntry{Label: *label, Level: *level, TTL: *ttl})
+	return addToAllowlist(ctx, st, al, target, allowlist.RequestedAllowlistEntry{Label: *label, Level: *level, TTL: *ttl})
 }
 
 func listAllowlist(ctx context.Context, st *store.Store) error {
@@ -110,7 +110,7 @@ func removeFromAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log,
 	})
 }
 
-func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, target string, in RequestedAllowlistEntry) error {
+func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, target string, in allowlist.RequestedAllowlistEntry) error {
 	switch {
 	case strings.Contains(target, "/"):
 		in.CIDR = target
@@ -125,7 +125,7 @@ func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, targ
 			in.Label = in.Label[:64]
 		}
 	}
-	e, errs := ValidateAllowlistEntry(in, time.Now().UTC())
+	e, errs := allowlist.ValidateAllowlistEntry(in, time.Now().UTC())
 	if len(errs) > 0 {
 		for k, v := range errs {
 			fmt.Fprintf(os.Stderr, "  %s: %s\n", k, v)
