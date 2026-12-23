@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
 const gib = int64(1) << 30
@@ -17,7 +17,7 @@ var projNow = time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 
 func newDiskMonitor(t *testing.T) *Monitor {
 	t.Helper()
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, projNow)
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, projNow)
 	if err != nil {
 		t.Fatal(err)
 	}

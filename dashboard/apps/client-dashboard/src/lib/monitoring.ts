@@ -9,7 +9,7 @@ import { countryName, formatBytes, formatDecimal, formatDuration, formatMs, form
 
 export const COPY = {
   empty: 'Noch keine Werte. Die ersten erscheinen nach etwa 10 Sekunden.',
-  monitoringOff: 'Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false in schild.yaml).',
+  monitoringOff: 'Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false).',
   container: 'Schild läuft in einem Container. CPU und Arbeitsspeicher zeigen den ganzen Server, das Limit des Containers steht daneben.',
   ownNetwork: 'Netzwerkwerte zeigen nur den Container. Mit network_mode: host siehst du die Werte des Servers.',
   noHints: 'Keine Auffälligkeiten. CPU, Speicher und Festplatte sind im üblichen Rahmen.',

@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
 // sitesMonitor fills the 10 min ring (14 days) with heavy buckets of w
 // websites, each with its top lists, and different counters per website.
 func sitesMonitor(tb testing.TB, end time.Time, w int) *Monitor {
 	tb.Helper()
-	m, err := NewMonitor(MonitorConfig{StoragePath: tb.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
+	m, err := NewMonitor(MonitorConfig{StoragePath: tb.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
 	if err != nil {
 		tb.Fatal(err)
 	}

@@ -4,48 +4,48 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
 func TestMetricsBoundBytesForWebsitesConfig(t *testing.T) {
 	rings := cm.Rings(config.DefaultKeepTenSecondsHours, config.DefaultKeepMinuteHours, config.DefaultKeepTenMinuteDays)
 
 	full32 := monitoring.MetricsBoundBytes(rings, 32)
-	full32For := monitoring.MetricsBoundBytesFor(rings, 32, config.MonitoringWebsites{})
+	full32For := StorageBoundsOf(config.MonitoringConfig{}).MetricsBoundBytes(32)
 	if full32 != full32For {
-		t.Fatalf("default MetricsBoundBytesFor = %d, want %d", full32For, full32)
+		t.Fatalf("default StorageBoundsOf(...).MetricsBoundBytes = %d, want %d", full32For, full32)
 	}
 
-	off1000 := monitoring.MetricsBoundBytesFor(rings, 1000, config.MonitoringWebsites{
+	off1000 := StorageBoundsOf(config.MonitoringConfig{Websites: config.WebsitesConfig{
 		MaxTracked: 1024,
-		TopLists:   config.SiteTopListsOff,
-	})
-	full1000 := monitoring.MetricsBoundBytesFor(rings, 1000, config.MonitoringWebsites{
+		TopLists:   config.TopListsOff,
+	}}).MetricsBoundBytes(1000)
+	full1000 := StorageBoundsOf(config.MonitoringConfig{Websites: config.WebsitesConfig{
 		MaxTracked: 1024,
-		TopLists:   config.SiteTopListsFull,
-	})
+		TopLists:   config.TopListsFull,
+	}}).MetricsBoundBytes(1000)
 	if off1000 >= full1000 {
 		t.Fatalf("top_lists=off bound (%d) should be smaller than full (%d)", off1000, full1000)
 	}
 
-	activeCap64 := monitoring.MetricsBoundBytesFor(rings, 1000, config.MonitoringWebsites{
+	activeCap64 := StorageBoundsOf(config.MonitoringConfig{Websites: config.WebsitesConfig{
 		MaxTracked:        1024,
-		TopLists:          config.SiteTopListsFull,
+		TopLists:          config.TopListsFull,
 		TopListsActiveCap: 64,
-	})
+	}}).MetricsBoundBytes(1000)
 	if activeCap64 <= off1000 || activeCap64 >= full1000 {
 		t.Fatalf("top_lists_active_cap=64 bound (%d) should be between off (%d) and full (%d)", activeCap64, off1000, full1000)
 	}
 
-	capped := monitoring.MetricsBoundBytesFor(rings, 1000, config.MonitoringWebsites{
+	capped := StorageBoundsOf(config.MonitoringConfig{Websites: config.WebsitesConfig{
 		MaxTracked: 1024,
-		TopLists:   config.SiteTopListsFull,
+		TopLists:   config.TopListsFull,
 		MaxSizeMB:  512,
-	})
+	}}).MetricsBoundBytes(1000)
 	if capped != 512<<20 {
 		t.Fatalf("max_size_mb=512 bound = %d, want %d", capped, 512<<20)
 	}

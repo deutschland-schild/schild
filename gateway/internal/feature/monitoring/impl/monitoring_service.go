@@ -2,14 +2,17 @@ package impl
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
 // MonitoringService is the monitoring of one config: it tells the counting, which
-// outlives the config, which modules run now. No setting of `monitoring` can
+// outlives the config, which modules run now. None of its settings can
 // change at a reload, since the files and the tables have their sizes from them.
 type MonitoringService struct {
 	// dependencies
@@ -20,8 +23,12 @@ type MonitoringService struct {
 	started bool
 }
 
-func NewMonitoringService(c modules.SchildCore, s *MonitoringState) *MonitoringService {
-	return &MonitoringService{core: c, state: s}
+// NewMonitoringService refuses settings other than those of s: a reload cannot apply them.
+func NewMonitoringService(c modules.SchildCore, cfg config.MonitoringConfig, s *MonitoringState) (*MonitoringService, error) {
+	if keys := s.settings.ChangedKeys(&cfg); len(keys) > 0 {
+		return nil, fmt.Errorf("a reload cannot change %s yet: restart schild to apply it, or take the change back", strings.Join(keys, ", "))
+	}
+	return &MonitoringService{core: c, state: s}, nil
 }
 
 func (m *MonitoringService) UseSettings(context.Context, modules.Settings) {
@@ -56,6 +63,15 @@ func (m *MonitoringService) Requests() monitoring.Requests {
 		return nil
 	}
 	return m.state.ring
+}
+
+func (m *MonitoringService) Settings() monitoring.Settings {
+	cfg := &m.state.settings
+	return monitoring.Settings{Enabled: cfg.On(), Host: cfg.HostOn(), Keep: monitoring.Keep(cfg.Keep), RequestsKeepHours: cfg.Requests.KeepHours}
+}
+
+func (m *MonitoringService) StorageBounds() monitoring.StorageBounds {
+	return StorageBoundsOf(m.state.settings)
 }
 
 var (

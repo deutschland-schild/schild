@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
 // heavyBucket is a worst-case bucket of the given ring: every top list
@@ -61,7 +61,7 @@ func heavyBucket(start time.Time, res cm.Resolution, step int, seed int) cm.Metr
 // filledMonitor writes full 1 min (1000 points) and 10 min (14 days) rings.
 func filledMonitor(tb testing.TB, end time.Time) *Monitor {
 	tb.Helper()
-	m, err := NewMonitor(MonitorConfig{StoragePath: tb.TempDir(), Keep: config.MonitoringKeep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
+	m, err := NewMonitor(MonitorConfig{StoragePath: tb.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, end)
 	if err != nil {
 		tb.Fatal(err)
 	}

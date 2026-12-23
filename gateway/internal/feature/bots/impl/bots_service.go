@@ -3,6 +3,7 @@ package impl
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -27,14 +28,15 @@ type BotsService struct {
 	log *slog.Logger
 
 	// instantiated
-	robots *RobotsObserver // nil: not observed
+	robots func() *RobotsObserver // returns nil when nothing is observed
 
 	// state
 	cancel context.CancelFunc // nil before Start
 }
 
 // NewBotsService: now is the clock for the age of the ranges, nil for time.Now.
-func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites *sites.Registry, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
+// monitoringOn is asked when all modules of the config are there, not before.
+func NewBotsService(settings bots_config.BotsConfig, site *config.Site, monitoringOn func() bool, websites *sites.Registry, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
 	catalogue, err := parseShippedCatalogue()
 	if err != nil {
 		return nil, err
@@ -43,15 +45,16 @@ func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites
 	if err != nil {
 		return nil, err
 	}
-	return &BotsService{BotDetector: detector, robots: newRobotsObserverOf(site, websites, log, state), log: log}, nil
+	return &BotsService{BotDetector: detector, log: log,
+		robots: sync.OnceValue(func() *RobotsObserver { return newRobotsObserverOf(site, monitoringOn(), websites, log, state) })}, nil
 }
 
 // newRobotsObserverOf returns nil when nothing is observed. In proxy mode the gateway
 // fetches the robots.txt of each website from the upstream once an hour. In ingress mode
 // there is no single upstream to ask (backends may be file servers or FastCGI); the
 // websites stay "unklar" there. Only the monitoring shows what comes of it.
-func newRobotsObserverOf(cfg *config.Site, websites *sites.Registry, log *slog.Logger, state *BotsState) *RobotsObserver {
-	if !cfg.Monitoring.On() || cfg.CaddyIngress() || cfg.Upstream.URL == "" {
+func newRobotsObserverOf(cfg *config.Site, monitoringOn bool, websites *sites.Registry, log *slog.Logger, state *BotsState) *RobotsObserver {
+	if !monitoringOn || cfg.CaddyIngress() || cfg.Upstream.URL == "" {
 		return nil
 	}
 	fetch, err := newUpstreamFetch(cfg.Upstream.URL, 0)
@@ -72,8 +75,8 @@ func (s *BotsService) Start() {
 	var ctx context.Context
 	ctx, s.cancel = context.WithCancel(context.Background())
 	s.BotDetector.Start(ctx)
-	if s.robots != nil {
-		s.robots.start(ctx)
+	if robots := s.robots(); robots != nil {
+		robots.start(ctx)
 	}
 }
 
@@ -83,8 +86,8 @@ func (s *BotsService) Stop() {
 	}
 	s.cancel()
 	s.Close()
-	if s.robots != nil {
-		s.robots.close()
+	if robots := s.robots(); robots != nil {
+		robots.close()
 	}
 }
 
@@ -92,7 +95,7 @@ func (s *BotsService) Stop() {
 func (s *BotsService) State() *BotsState { return s.state }
 
 // Robots is nil when no robots.txt is observed.
-func (s *BotsService) Robots() *RobotsObserver { return s.robots }
+func (s *BotsService) Robots() *RobotsObserver { return s.robots() }
 
 func (s *BotsService) BotID(name string) (uint16, bool) {
 	id := s.ID(name)
@@ -108,20 +111,22 @@ func (s *BotsService) BotName(id uint16) string {
 }
 
 func (s *BotsService) RobotsFetched(website string) bool {
-	return s.robots != nil && !s.robots.fetchedAt(website).IsZero()
+	robots := s.robots()
+	return robots != nil && !robots.fetchedAt(website).IsZero()
 }
 
 // RobotsDisallowed reports whether the robots.txt of a website asks the bot not to
 // read path: false also when nobody knows.
 func (s *BotsService) RobotsDisallowed(website string, bot uint16, path string) bool {
-	if s.robots == nil {
+	robots := s.robots()
+	if robots == nil {
 		return false
 	}
 	b := s.Bot(bot)
 	if b == nil || b.RobotsToken == "" {
 		return false
 	}
-	no, _ := s.robots.disallowed(website, b.RobotsToken, path)
+	no, _ := robots.disallowed(website, b.RobotsToken, path)
 	return no
 }
 

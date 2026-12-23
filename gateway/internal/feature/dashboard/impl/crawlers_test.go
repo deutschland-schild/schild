@@ -103,8 +103,8 @@ func TestCrawlerEngineFromConfig(t *testing.T) {
 		monitoring, ranges bool
 	}{{true, true}, {true, false}, {false, true}, {false, false}} {
 		t.Run(fmt.Sprintf("monitoring-%v-ranges-%v", tc.monitoring, tc.ranges), func(t *testing.T) {
-			extra := fmt.Sprintf("monitoring:\n  enabled: %v\n", tc.monitoring)
-			h := apptest.New(t, apptest.Options{Extra: extra, ModuleSettings: map[string]string{"bots": fmt.Sprintf(`{"verify": {"ranges": %v}}`, tc.ranges)}})
+			h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{
+				"monitoring": fmt.Sprintf(`{"enabled": %v}`, tc.monitoring), "bots": fmt.Sprintf(`{"verify": {"ranges": %v}}`, tc.ranges)}})
 			if (h.Gateway.Monitor != nil) != tc.monitoring {
 				t.Fatalf("monitor %v", h.Gateway.Monitor != nil)
 			}

@@ -86,6 +86,7 @@ export const packageNotes: Record<string, string> = {
   'feature/integrationapi/impl': 'Handles website-scoped sessions for hosting portals.',
   'feature/integrationapi/portal_api_keys': 'Manages credentials used by portal integrations.',
   'feature/monitoring': 'Defines what others can ask the monitoring.',
+  'feature/monitoring/config': 'Holds the settings of the monitoring with their defaults and checks.',
   'feature/monitoring/reqring': 'Defines what others can ask the list of recent requests.',
   'feature/monitoring/impl': 'Collects traffic measurements and server metrics for operators.',
   'feature/monitoring/impl/request_ring': 'Keeps a bounded history of recent requests for investigation.',

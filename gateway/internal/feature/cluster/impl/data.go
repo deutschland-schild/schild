@@ -428,7 +428,7 @@ func (g *groupData) takesRequest(e *reqring.RequestEntry, now time.Time) bool {
 	}
 	t := time.UnixMilli(e.T)
 	cfg := s.core.Config()
-	keep := time.Duration(min(cfg.Monitoring.Requests.KeepHours, cfg.Retention.RawIPDays*24)) * time.Hour
+	keep := time.Duration(min(s.requestsKeepHours, cfg.Retention.RawIPDays*24)) * time.Hour
 	if t.After(now.Add(time.Minute)) || (keep > 0 && now.Sub(t) > keep) {
 		return false
 	}

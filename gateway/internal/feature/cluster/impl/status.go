@@ -97,8 +97,8 @@ type groupVersions struct {
 // differ from node to node by design (node_name, dashboard, agent_api,
 // integration_api, host_check, listen.dashboard, listen.metrics,
 // listen.health, cluster.name, cluster.name_from_host, cluster.listen,
-// cluster.advertise, cluster.allow_public_listen, storage.path,
-// monitoring.mounts, monitoring.interfaces) and with cluster.peers in order,
+// cluster.advertise, cluster.allow_public_listen, storage.path) and with
+// cluster.peers in order,
 // and over rules.d. A file that does not parse hashes as its bytes. Leaving
 // out node-local management, API, listener and host keys avoids false
 // cluster_config_drift notices when e.g. the dashboard or an API is enabled
@@ -122,7 +122,6 @@ func groupConfigVersion(raw []byte, localRules string) string {
 		}
 		deleteKeys("listen", "dashboard", "metrics", "health")
 		deleteKeys("storage", "path")
-		deleteKeys("monitoring", "mounts", "interfaces")
 		if c, ok := doc["cluster"].(map[string]any); ok {
 			for _, k := range []string{"name", "name_from_host", "listen", "advertise", "allow_public_listen"} {
 				delete(c, k)

@@ -298,7 +298,7 @@ func (s *DashboardService) getWebsite(w http.ResponseWriter, r *http.Request) {
 
 func (s *DashboardService) monitoringOff(w http.ResponseWriter) bool {
 	if s.monitor == nil {
-		problem(w, http.StatusConflict, "monitoring_off", "Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false in schild.yaml).", nil)
+		problem(w, http.StatusConflict, "monitoring_off", "Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false).", nil)
 		return true
 	}
 	return false

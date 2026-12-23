@@ -23,7 +23,7 @@ func (gw *Gateway) checkStorageBudget() {
 			n = len(v.Websites())
 		}
 	}
-	f, err := diskbudget.Check(gw.Config(), gw.dataDir, n)
+	f, err := diskbudget.Check(gw.Config(), gw.monitoringBounds(), gw.dataDir, n)
 	if err != nil {
 		gw.log.Warn("storage budget not checked", "err", err)
 		return

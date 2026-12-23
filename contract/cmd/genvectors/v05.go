@@ -26,14 +26,11 @@ func genSiteConfigV05(g *gen) {
 		m[key] = v
 		return m
 	}
-	req := func(r map[string]any) map[string]any { return map[string]any{"requests": r} }
 
-	add(true, "", "requests-defaults", "v0.5 MVP-22: empty request ring section: on with monitoring, kept as long as retention.raw_ip_days (D66), 512 MB.", with(siteConfig, "monitoring", req(map[string]any{})))
-	add(true, "", "requests-full", "v0.5 MVP-22: 24 h, 1 GB (D63: raw_paths removed, real paths always).", with(standaloneConfig, "monitoring", req(map[string]any{
-		"enabled": true, "keep_hours": 24, "max_size_mb": 1024})))
-	add(true, "", "requests-off", "v0.5 MVP-22: monitoring on, request ring off.", with(siteConfig, "monitoring", req(map[string]any{"enabled": false})))
-	add(true, "", "requests-monitoring-off", "v0.5 MVP-22: monitoring off turns the ring off; its other keys may stay.", with(standaloneConfig, "monitoring", map[string]any{
-		"enabled": false, "requests": map[string]any{"keep_hours": 12}}))
+	g.retire(c, true) // requests-defaults (the settings lie with the module, RFC-0153)
+	g.retire(c, true) // requests-full (the settings lie with the module, RFC-0153)
+	g.retire(c, true) // requests-off (the settings lie with the module, RFC-0153)
+	g.retire(c, true) // requests-monitoring-off (the settings lie with the module, RFC-0153)
 	g.retire(c, true) // bots-defaults (the settings lie with the module, RFC-0153)
 	g.retire(c, true) // bots-full (the settings lie with the module, RFC-0153)
 	add(true, "", "geo-ipinfo", "v0.5 MVP-22: IPinfo with the operator's own token from a file; IPinfo Lite, daily.", with(siteConfig, "geo", map[string]any{
@@ -52,15 +49,15 @@ func genSiteConfigV05(g *gen) {
 		v    any
 		desc string
 	}{
-		{"requests-keep-too-long", contract.CodeSchema, "monitoring", req(map[string]any{"keep_hours": 721}), "D66: single requests are kept at most 720 h (30 days)."},
-		{"requests-keep-zero", contract.CodeSchema, "monitoring", req(map[string]any{"keep_hours": 0}), "v0.5 MVP-22: keep_hours at least 1."},
-		{"requests-size-too-small", contract.CodeSchema, "monitoring", req(map[string]any{"max_size_mb": 15}), "v0.5 MVP-22: max_size_mb at least 16."},
-		{"requests-size-too-large", contract.CodeSchema, "monitoring", req(map[string]any{"max_size_mb": 4097}), "v0.5 MVP-22: max_size_mb at most 4096."},
-		{"requests-raw-paths-duplicate", contract.CodeSchema, "monitoring", req(map[string]any{"raw_paths": []string{"verein.example", "verein.example"}}), "D63: raw_paths is gone, every record keeps the real path."},
-		{"requests-raw-paths-path", contract.CodeSchema, "monitoring", req(map[string]any{"raw_paths": []string{"/blog"}}), "D63: raw_paths is gone, also with a path in it."},
-		{"requests-store-ip", contract.CodeSchema, "monitoring", req(map[string]any{"store_ip": true}), "v0.5 MVP-22: no switch stores addresses in the ring."},
-		{"requests-query-strings", contract.CodeSchema, "monitoring", req(map[string]any{"query_strings": true}), "v0.5 MVP-22: query strings are never stored."},
-		{"requests-without-monitoring", contract.CodeConfig, "monitoring", map[string]any{"enabled": false, "requests": map[string]any{"enabled": true}}, "v0.5 MVP-22: the ring needs the monitoring counters (semantic check)."},
+		{name: "requests-keep-too-long"},
+		{name: "requests-keep-zero"},
+		{name: "requests-size-too-small"},
+		{name: "requests-size-too-large"},
+		{name: "requests-raw-paths-duplicate"},
+		{name: "requests-raw-paths-path"},
+		{name: "requests-store-ip"},
+		{name: "requests-query-strings"},
+		{name: "requests-without-monitoring"},
 		{name: "bots-fcrdns-string"},
 		{name: "bots-block-ai"},
 		{name: "bots-robots-enforce"},

@@ -53,15 +53,15 @@ func (n *nextIngress) caddyfile(replaces string) *Caddyfile {
 }
 
 // readCaddyfile adapts text with additional behind it, checks it and derives its websites. prev is the
-// view of the running gateway, nil at a start.
-func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, text []byte, additional string) (*nextIngress, error) {
+// view of the running gateway, nil at a start. maxTracked is as for deriveWebsites.
+func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, maxTracked int, text []byte, additional string) (*nextIngress, error) {
 	n := &nextIngress{text: text, additional: additional}
 	body := operator_caddyfile.WithAdditional(text, additional)
 	var err error
 	if n.ing, err = operator_caddyfile.CheckText(cfg, dataDir, body); err != nil {
 		return n, err
 	}
-	n.view = deriveWebsitesOf(cfg, dataDir, prev, body)
+	n.view = deriveWebsitesOf(cfg, dataDir, prev, maxTracked, body)
 	if notDerived(n.view) {
 		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.view.Err)
 	}
@@ -72,7 +72,7 @@ func readCaddyfile(cfg *config.Site, dataDir string, prev *sites.View, text []by
 // readLoaded is readCaddyfile for the Caddyfile of a config that Caddy
 // provisions.
 func (gw *Gateway) readLoaded(cfg *config.Site, prev *sites.View, file *Caddyfile) (*nextIngress, error) {
-	n, err := readCaddyfile(cfg, gw.dataDir, prev, []byte(file.Text), file.Additional)
+	n, err := readCaddyfile(cfg, gw.dataDir, prev, gw.maxTrackedWebsites(), []byte(file.Text), file.Additional)
 	if err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}

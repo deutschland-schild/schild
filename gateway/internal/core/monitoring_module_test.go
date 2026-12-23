@@ -20,9 +20,9 @@ import (
 // TestGatewayWithoutMonitoring: a build without the module serves and answers
 // what a gateway with monitoring.enabled false answers.
 func TestGatewayWithoutMonitoring(t *testing.T) {
-	const off = "monitoring: {enabled: false}\n"
+	off := map[string]string{"monitoring": `{"enabled": false}`}
 	answers := map[string]map[string]string{}
-	for name, o := range map[string]apptest.Options{"without the module": {Extra: off, Without: "schild.monitoring"}, "switched off": {Extra: off}} {
+	for name, o := range map[string]apptest.Options{"without the module": {Without: "schild.monitoring"}, "switched off": {ModuleSettings: off}} {
 		h := apptest.New(t, o)
 		if h.Gateway.Monitor != nil || h.Gateway.Requests != nil {
 			t.Fatalf("%s: the gateway counts", name)

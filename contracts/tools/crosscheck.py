@@ -689,18 +689,6 @@ def site_config(v):
     for lim in v.get("behaviour", {}).get("rate_limits", []):  # v0.4: explicit rate limit ids are unique
         if "id" in lim:
             _dup(lids, "rate limit id", lim["id"])
-    keep = v.get("monitoring", {}).get("keep", {})  # v0.4 MVP-21: coarse never shorter than fine
-    ten, minute, days = keep.get("ten_seconds_hours", 6), keep.get("minute_hours", 48), keep.get("ten_minute_days", 14)
-    if ten > minute or minute > days * 24:
-        raise Reject("config", "monitoring.keep order")
-    mon = v.get("monitoring", {})  # v0.5 MVP-22: the request ring needs the monitoring counters
-    if mon.get("requests", {}).get("enabled") is True and mon.get("enabled") is False:
-        raise Reject("config", "monitoring.requests without monitoring")
-    ws = mon.get("websites", {})
-    max_tracked = ws.get("max_tracked", 32)
-    active_cap = ws.get("top_lists_active_cap", 0)
-    if active_cap > max_tracked:
-        raise Reject("config", "monitoring.websites.top_lists_active_cap exceeds max_tracked")
     waf = v.get("waf", {})  # D41: the body limits nest; one body of the largest size fits the byte limit
     body = waf.get("body", {})
     per_client, per_net = body.get("max_per_client", 8), body.get("max_per_network", 32)

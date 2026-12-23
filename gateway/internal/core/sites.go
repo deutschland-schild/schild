@@ -27,7 +27,7 @@ func (gw *Gateway) websitesView(cfg *config.Site) *sites.View {
 	if gw.first != nil {
 		v = gw.first.view
 	} else {
-		v = deriveWebsites(cfg, gw.dataDir, nil)
+		v = deriveWebsites(cfg, gw.dataDir, nil, gw.maxTrackedWebsites())
 	}
 	if !cfg.CaddyIngress() {
 		return v
@@ -76,25 +76,25 @@ func notDerived(v *sites.View) bool {
 }
 
 // deriveWebsites is websitesView without the log lines; prev is the view a
-// running gateway has (sites.NewViewAfter), nil at a start.
-func deriveWebsites(cfg *config.Site, dataDir string, prev *sites.View) *sites.View {
+// running gateway has (sites.NewViewAfter), nil at a start. maxTracked websites
+// have numbers of their own (0: the default); it changes nothing else.
+func deriveWebsites(cfg *config.Site, dataDir string, prev *sites.View, maxTracked int) *sites.View {
 	if !cfg.CaddyIngress() {
-		return deriveWebsitesOf(cfg, dataDir, prev, nil)
+		return deriveWebsitesOf(cfg, dataDir, prev, maxTracked, nil)
 	}
 	// A Caddyfile that cannot be read is named by the reading below, and
 	// routes that cannot be read by the look of the routes.
 	text, _ := os.ReadFile(cfg.Ingress.Caddyfile)
 	additional, _ := operator_caddyfile.Additional(dataDir)
 	if len(text) == 0 {
-		return deriveWebsitesOf(cfg, dataDir, prev, nil)
+		return deriveWebsitesOf(cfg, dataDir, prev, maxTracked, nil)
 	}
-	return deriveWebsitesOf(cfg, dataDir, prev, operator_caddyfile.WithAdditional(text, additional))
+	return deriveWebsitesOf(cfg, dataDir, prev, maxTracked, operator_caddyfile.WithAdditional(text, additional))
 }
 
 // deriveWebsitesOf is deriveWebsites with body in place of the Caddyfile's
 // text (nil: the file).
-func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, body []byte) *sites.View {
-	maxTracked := cfg.Monitoring.Websites.MaxTracked
+func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, maxTracked int, body []byte) *sites.View {
 	if !cfg.CaddyIngress() {
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts, MaxTracked: maxTracked})
 	}
@@ -116,7 +116,7 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, prev *sites.View, body [
 // WebsiteCount is the number of websites of cfg (the metrics.db bound of
 // the disk budget grows with it; preflight runs before the gateway exists).
 func WebsiteCount(cfg *config.Site, dataDir string) int {
-	return len(deriveWebsites(cfg, dataDir, nil).Websites())
+	return len(deriveWebsites(cfg, dataDir, nil, 0).Websites())
 }
 
 // configSHA is the hash of the effective configuration (annotations).

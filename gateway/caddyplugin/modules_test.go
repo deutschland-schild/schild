@@ -51,13 +51,17 @@ func TestGeoProviderWithoutTheModule(t *testing.T) {
 	}
 }
 
-// The monitoring is on by default, and a Caddy config can leave its module out.
+// The monitoring is on by default, and a Caddy config can leave its module out. Then
+// nothing is counted.
 func TestMonitoringWithoutTheModule(t *testing.T) {
-	s := writeSite(t, "")
-	cfg := siteConfig(t, s.cfgPath, map[string]any{"schild": map[string]any{"config_file": s.cfgPath, "modules": map[string]any{"waf": map[string]any{}, "behaviour": map[string]any{}}}})
+	s := writeSite(t, "dashboard: {enabled: false}\n")
+	cfg := siteConfig(t, s.cfgPath, map[string]any{"schild": map[string]any{"config_file": s.cfgPath, "modules": map[string]any{"waf": map[string]any{}, "behaviour": map[string]any{}, "agentapi": map[string]any{}}}})
 	t.Cleanup(func() { _ = caddy.Stop() })
-	if err := caddy.Load(cfg, true); err == nil || !strings.Contains(err.Error(), "monitoring.enabled") || !strings.Contains(err.Error(), "schild.monitoring") {
-		t.Fatalf("load: %v, want an error that names the setting and the module", err)
+	if err := caddy.Load(cfg, true); err != nil {
+		t.Fatal(err)
+	}
+	if g := running(s.dataDir()); g == nil || g.Monitor != nil || g.Requests != nil {
+		t.Errorf("gateway %v counts without the module", g)
 	}
 }
 
@@ -83,7 +87,7 @@ func TestCoreRunsWithoutModules(t *testing.T) {
 // a list all of the build run. An unknown name is refused, and so is a reload
 // that changes the list; the running config stays.
 func TestModulesOfTheConfig(t *testing.T) {
-	s := writeSite(t, "monitoring: {enabled: false}\n")
+	s := writeSite(t, "")
 	load := func(list string) error {
 		var cfg map[string]any
 		if err := json.Unmarshal(siteConfig(t, s.cfgPath, nil), &cfg); err != nil {
