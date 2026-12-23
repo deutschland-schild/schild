@@ -57,8 +57,6 @@ var hostCommands = []command_line.Command{
       front proxy: fail-open only on connection refused, 503 on timeout;
       never fail-open while an access lock is in force or the front cannot
       read schild's lock file below --access-dir (mount the storage read-only)`, Run: cmdFront},
-	{Name: "geo-fixture", Short: "Writes a geo database for tests (TEST ONLY)", Long: `  schild geo-fixture --out FILE
-      TEST ONLY geo database of documentation ranges`, Run: cmdGeoFixture},
 	{Name: "health", Short: "Answers whether schild is ready (container health check)", Long: `  schild health [--url http://127.0.0.1:9101/readyz]
       exit 0 when ready (container health check)`, Run: cmdHealth},
 	{Name: "logcheck", Short: "Checks access logs against the hard limits", Long: `  schild logcheck [-format auto|combined|combined-rl|nginx-json|apache-check|caddy] [--json] [SITE=]FILE ...
