@@ -50,13 +50,6 @@ var commandsOnly = []string{
 	"setup_wizard",
 }
 
-// implStillHasComment are the features with a second package comment, in impl.
-//
-// TEMPORARY: the one doc.go at the top of a feature says everything. The test fails for a
-// feature that has only that one and is still listed, so the list only shrinks. Those left
-// are being moved or merged at the moment.
-var implStillHasComment = []string{"servercheck"}
-
 // forFolders are what a feature can add something to: the APIs, and the storage of the
 // core.
 var forFolders = []string{"for_agent_api", "for_dashboard_api", "for_integration_api", "for_storage"}
@@ -545,12 +538,8 @@ func (s *gatewaySource) packageCommentProblems(name, folder string) []string {
 	if len(commented(folder+"/caddymodule")) == 0 {
 		problems = append(problems, "no package comment in "+folder+"/caddymodule")
 	}
-	inImpl, listed := len(commented(folder+"/impl")) > 0, slices.Contains(implStillHasComment, name)
-	if inImpl && !listed {
+	if len(commented(folder+"/impl")) > 0 {
 		problems = append(problems, "impl has a package comment, it belongs into the doc.go of the feature")
-	}
-	if !inImpl && listed {
-		problems = append(problems, "impl has no package comment any more: take it off the list implStillHasComment")
 	}
 	return problems
 }
