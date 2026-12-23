@@ -39,15 +39,15 @@ type portalKeyList struct {
 	Items []portalKeyInfo `json:"items"`
 }
 
-// AgentRoutes are the routes of this module in the agent API: the rights of
+// AgentEndpoints are the operations of this module in the agent API: the rights of
 // the portal keys, and since when a website shows its data (ADR-0009). They
 // are there with the listener of this API closed too.
-func (s *IntegrationAPIService) AgentRoutes() []agentapi.Route {
-	route := func(method, path, op string, h http.HandlerFunc) agentapi.Route {
-		return agentapi.Route{Method: method, Path: path, Operation: op, Handler: h, Writes: method != http.MethodGet, Scope: contractapi.ScopePortalWrite,
+func (s *IntegrationAPIService) AgentEndpoints() []agentapi.Endpoint {
+	route := func(method, path, op string, h http.HandlerFunc) agentapi.Endpoint {
+		return agentapi.Endpoint{Method: method, Path: path, Operation: op, Handler: h, Writes: method != http.MethodGet, Scope: contractapi.ScopePortalWrite,
 			NoScope: "This token may not manage portal keys. Create one on the host: schild token add --scope portal:write --expires 90d --label NAME"}
 	}
-	return []agentapi.Route{
+	return []agentapi.Endpoint{
 		route("GET", "/portal-keys", "listAgentPortalKeys", s.listPortalKeys),
 		route("PUT", "/portal-keys/{key}/websites/{website}", contractapi.OpSetPortalKeyWebsite, s.setPortalKeyWebsite),
 		route("DELETE", "/portal-keys/{key}/websites/{website}", contractapi.OpResetPortalKeyWebsite, s.resetPortalKeyWebsite),

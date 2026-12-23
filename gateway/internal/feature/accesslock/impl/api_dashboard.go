@@ -56,8 +56,8 @@ type maintenanceInput struct {
 	Message string `json:"message,omitempty"`
 }
 
-func (a *AccessLockService) DashboardRoutes() []dashboard.Route {
-	return []dashboard.Route{
+func (a *AccessLockService) DashboardEndpoints() []dashboard.Endpoint {
+	return []dashboard.Endpoint{
 		{Method: "GET", Path: "/websites/{website}/access", Operation: "getAccessProtection", Handler: a.dashboardGet},
 		{Method: "PUT", Path: "/websites/{website}/access", Operation: "setAccessProtection", Handler: a.dashboardSet},
 		{Method: "DELETE", Path: "/websites/{website}/access", Operation: "removeAccessProtection", Handler: a.dashboardRemove},
@@ -134,4 +134,4 @@ func (a *AccessLockService) dashboardView(website string, stored *StoredAccessPr
 
 func formatTime(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
-var _ dashboard.HasRoutes = (*AccessLockService)(nil)
+var _ dashboard.ProvidesDashboardEndpoints = (*AccessLockService)(nil)

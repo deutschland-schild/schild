@@ -10,11 +10,11 @@ import (
 // A route of a module without a scope is for every token that reads, and only
 // when it reads itself.
 func TestMayCall(t *testing.T) {
-	read, write := agentapi.Route{Method: "GET"}, agentapi.Route{Method: "POST"}
-	scoped := agentapi.Route{Method: "GET", Scope: contractapi.ScopePortalWrite}
+	read, write := agentapi.Endpoint{Method: "GET"}, agentapi.Endpoint{Method: "POST"}
+	scoped := agentapi.Endpoint{Method: "GET", Scope: contractapi.ScopePortalWrite}
 	for _, c := range []struct {
 		scope string
-		route agentapi.Route
+		route agentapi.Endpoint
 		want  bool
 	}{
 		{contractapi.ScopeAgentRead, read, true},

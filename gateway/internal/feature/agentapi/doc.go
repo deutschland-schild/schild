@@ -13,6 +13,6 @@
 // contractapi.WriteOperations; everything else only reads. The API describes
 // itself at /agent/v0/openapi.json (contracts/api/gateway-agent.openapi.yaml).
 //
-// A module adds its own operations with HasRoutes. The dashboard turns the whole API on and
-// off with HasSwitch.
+// A module adds its own operations with ProvidesAgentEndpoints. The dashboard turns the
+// whole API on and off with HasSwitch.
 package agentapi

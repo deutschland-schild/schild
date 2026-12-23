@@ -59,7 +59,7 @@ func TestCoreRunsWithoutModules(t *testing.T) {
 		t.Fatal("no gateway runs")
 	}
 	for _, m := range g.RunningModules() {
-		if _, ok := m.(agentapi.HasRoutes); ok {
+		if _, ok := m.(agentapi.ProvidesAgentEndpoints); ok {
 			t.Errorf("%T adds routes to the agent API, and this build has no such module", m)
 		}
 	}

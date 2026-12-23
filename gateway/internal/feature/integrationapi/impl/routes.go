@@ -135,8 +135,8 @@ func (s *IntegrationAPIService) mountChangeRoutes(h func(string, operation, http
 
 // mountModuleRoutes registers the operations the modules bring.
 func (s *IntegrationAPIService) mountModuleRoutes(h func(string, operation, http.HandlerFunc)) {
-	for _, m := range modules.All[integrationapi.HasRoutes](s.core) {
-		for _, rt := range m.IntegrationRoutes() {
+	for _, m := range modules.All[integrationapi.ProvidesIntegrationEndpoints](s.core) {
+		for _, rt := range m.IntegrationEndpoints() {
 			op := operation{id: rt.Operation, calledBy: bySession, capability: rt.Capability, write: rt.Change != "", change: rt.Change}
 			h(rt.Method+" "+prefix+rt.Path, op, func(w http.ResponseWriter, r *http.Request) {
 				c, key := callerOf(r).session, callerOf(r).key

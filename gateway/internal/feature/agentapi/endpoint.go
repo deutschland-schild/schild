@@ -2,14 +2,14 @@ package agentapi
 
 import "net/http"
 
-// HasRoutes is a module with operations of the agent API.
-type HasRoutes interface {
-	AgentRoutes() []Route
+// ProvidesAgentEndpoints is a module with operations of the agent API.
+type ProvidesAgentEndpoints interface {
+	AgentEndpoints() []Endpoint
 }
 
-// Route is an operation a module adds to the agent API. The API checks the
+// Endpoint is an operation a module adds to the agent API. The API checks the
 // token, its scope and its limits before it calls Handler, and logs the call.
-type Route struct {
+type Endpoint struct {
 	Method string
 	// Path is the path below /agent/v0, as a pattern of http.ServeMux.
 	Path string

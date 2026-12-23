@@ -35,8 +35,8 @@ type portalAllowlist struct {
 
 var websiteHostPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
-func (s *AllowlistService) IntegrationRoutes() []integrationapi.Route {
-	return []integrationapi.Route{
+func (s *AllowlistService) IntegrationEndpoints() []integrationapi.Endpoint {
+	return []integrationapi.Endpoint{
 		{Method: "GET", Path: "/allowlist", Operation: "listAllowlist", Capability: contract.CapAllowlistWrite, Handler: s.portalList},
 		{Method: "POST", Path: "/allowlist", Operation: "createAllowlistEntry", Capability: contract.CapAllowlistWrite, Change: "allowlist.add", Handler: s.portalAdd},
 		{Method: "DELETE", Path: "/allowlist/{id}", Operation: "removeAllowlistEntry", Capability: contract.CapAllowlistWrite, Change: "allowlist.remove", Handler: s.portalRemove},
@@ -166,4 +166,4 @@ func portalEntry(e WebsiteAllowlistEntry) PortalAllowlistEntry {
 	return view
 }
 
-var _ integrationapi.HasRoutes = (*AllowlistService)(nil)
+var _ integrationapi.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)

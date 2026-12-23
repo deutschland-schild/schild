@@ -10,13 +10,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
-// DashboardRoutes are the operations of the route API in the dashboard API.
+// DashboardEndpoints are the operations of the route API in the dashboard API.
 //
 // The reads answer 503 when the gateway does not know its routes (its
 // routes.json cannot be read), never an empty list or "not found"
 // (contracts/cluster.md section 5, routes, "Files that cannot be read").
-func (s *DynamicRoutesService) DashboardRoutes() []dashboard.Route {
-	return []dashboard.Route{
+func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
+	return []dashboard.Endpoint{
 		{Method: "GET", Path: "/routes", Operation: "listRoutes", Handler: s.listRoutes},
 		{Method: "GET", Path: "/routes/{id}", Operation: "getRoute", Handler: s.getRoute},
 		{Method: "PUT", Path: "/routes/{id}", Operation: "putRoute", Handler: s.putRoute},
@@ -101,4 +101,4 @@ func routeProblem(w http.ResponseWriter, err error) {
 	}
 }
 
-var _ dashboard.HasRoutes = (*DynamicRoutesService)(nil)
+var _ dashboard.ProvidesDashboardEndpoints = (*DynamicRoutesService)(nil)

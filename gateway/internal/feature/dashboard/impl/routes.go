@@ -100,10 +100,10 @@ func (s *DashboardService) withSecurityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// moduleRoutes adds the operations of the other modules (dashboard.HasRoutes).
+// moduleRoutes adds the operations of the other modules (dashboard.ProvidesDashboardEndpoints).
 func (s *DashboardService) moduleRoutes(handle func(string, http.HandlerFunc)) {
-	for _, module := range modules.All[dashboard.HasRoutes](s.core) {
-		for _, route := range module.DashboardRoutes() {
+	for _, module := range modules.All[dashboard.ProvidesDashboardEndpoints](s.core) {
+		for _, route := range module.DashboardEndpoints() {
 			h := s.moduleRoute(route)
 			if unsafeMethod(route.Method) {
 				h = s.asOperation(route.Operation, h)
@@ -113,7 +113,7 @@ func (s *DashboardService) moduleRoutes(handle func(string, http.HandlerFunc)) {
 	}
 }
 
-func (s *DashboardService) moduleRoute(route dashboard.Route) http.HandlerFunc {
+func (s *DashboardService) moduleRoute(route dashboard.Endpoint) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var call dashboard.Call
 		if strings.Contains(route.Path, "{website}") {

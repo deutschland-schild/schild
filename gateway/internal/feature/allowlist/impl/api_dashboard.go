@@ -56,8 +56,8 @@ type allowMineRequest struct {
 	TTL   string `json:"ttl"`
 }
 
-func (s *AllowlistService) DashboardRoutes() []dashboard.Route {
-	return []dashboard.Route{
+func (s *AllowlistService) DashboardEndpoints() []dashboard.Endpoint {
+	return []dashboard.Endpoint{
 		{Method: "GET", Path: "/allowlist", Operation: "listAllowlist", Handler: s.dashboardList},
 		{Method: "POST", Path: "/allowlist", Operation: "addAllowlistEntry", Handler: s.dashboardAdd},
 		{Method: "GET", Path: "/allowlist/mine", Operation: "getMyIP", Handler: s.dashboardMine},
@@ -231,4 +231,4 @@ func dashboardFieldErrors(errs map[string]string) []dashboard.FieldError {
 
 func formatTime(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
-var _ dashboard.HasRoutes = (*AllowlistService)(nil)
+var _ dashboard.ProvidesDashboardEndpoints = (*AllowlistService)(nil)

@@ -34,8 +34,8 @@ type maintenanceSettings struct {
 	Message string `json:"message"`
 }
 
-func (a *AccessLockService) IntegrationRoutes() []integrationapi.Route {
-	return []integrationapi.Route{
+func (a *AccessLockService) IntegrationEndpoints() []integrationapi.Endpoint {
+	return []integrationapi.Endpoint{
 		{Method: "GET", Path: "/access", Operation: "getAccess", Capability: contract.CapAccessWrite, Handler: a.portalGet},
 		{Method: "PUT", Path: "/access", Operation: "setAccess", Capability: contract.CapAccessWrite, Change: "access_lock.set", Handler: a.portalSet},
 		{Method: "DELETE", Path: "/access", Operation: "removeAccess", Capability: contract.CapAccessWrite, Change: "access_lock.remove", Handler: a.portalRemove},
@@ -169,4 +169,4 @@ func portalView(stored *StoredAccessProtection, maintenance *StoredMaintenance) 
 	return view
 }
 
-var _ integrationapi.HasRoutes = (*AccessLockService)(nil)
+var _ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)
