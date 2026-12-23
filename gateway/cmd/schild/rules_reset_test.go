@@ -20,7 +20,7 @@ import (
 // FEAT-02, ADR-0004: schild rules reset crowdsec; with schild running, the host command goes through the control path
 // and the image's rules run at once.
 func TestCrowdsecResetRunningGateway(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data := filepath.Dir(h.Gateway.Store.Path())
 	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 
 // FEAT-02: with schild stopped, the command drops the row itself.
 func TestCrowdsecResetStopped(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data := filepath.Dir(h.Gateway.Store.Path())
 	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestCrowdsecResetStopped(t *testing.T) {
 
 // With a gateway that does not answer, nothing changes.
 func TestCrowdsecResetRefused(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data := filepath.Dir(h.Gateway.Store.Path())
 	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)

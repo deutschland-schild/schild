@@ -32,7 +32,7 @@ func TestLockSpec(t *testing.T) {
 
 // FEAT-09: schild lock on, status and off through the running gateway.
 func TestLockRunningGateway(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Dir: shortDir(t)})
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data := filepath.Dir(h.Gateway.Store.Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
