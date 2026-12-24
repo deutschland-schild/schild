@@ -783,8 +783,27 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - `FinishedRequest` is filled only with what `behaviour` and `waf` read. The other fields come with the events and the monitoring as listeners.
     - `ForWAF` still has the settings, the rule exceptions and the released clients. `ForHotPath` still has the resolver of the client address and the switch of the rules in a build without `waf`.
   - Not run yet: the integration tests. Of `internal/core` only selected tests ran, and the test lab did not run. Nothing was built or vetted for Linux. The benchmarks passed once but were not compared with the numbers of before. Worth a look: a reload while an inspection is past its time limit; the slots and their memory in a container with a memory limit; and the log line `waf evaluation slots`, which now comes later at the start.
-- [ ] The listeners at the end (`Finished`): `monitoring`, `behaviour`, `events`, the counters
-- [ ] `reqInfo` split into finished request, working state and state of the stages; `emit` in `events`
+- [x] The listeners at the end (`Finished`): `monitoring`, `behaviour`, `events`, the counters
+  - The listeners are `monitoring`, `events`, `waf` for the hits of its rules, and the counters of the hot path. Each gets the same `FinishedRequest`, and no listener relies on the turn of another one.
+  - Deviation: `behaviour` is not in the list of listeners. It learns the end through the `WatchedRequest` that it returned earlier, because it needs its own state of that request. The gate calls it just before the listeners.
+  - Deviation: section 3.5 names no file for the hot path. `monitoring` and `events` have `impl/for_hot_path.go` for their listener, because here the hot path defines the interface. The listener of `waf` stays in its folder `for_hot_path` until the box about these folders.
+  - The counters of the hot path are a listener inside `impl/request_path`. It is always called and is not looked up in `Connect`.
+  - Only `monitoring` knows how it classifies and counts a request. The class, the detection and the like are no fields of `FinishedRequest`; `monitoring` works them out from it.
+  - `events` builds the event from the `FinishedRequest`. This settles the deviation noted at `feature/events`. The gate alone decides whether an event is written, and enters it as `Logged`.
+  - `events` also draws the number of an incident and decides which blocked requests share one. It keeps the session key with its queue, so both outlive a reload.
+  - Deviation: the hot path still imports `events`. The number of an incident stands on the block page, so it is needed before the end. The hot path asks for it with `events.CalledFromHotPath`, and `events.NoEvents` stands for a build without the module. It still imports `metrics` too. `monitoring` and `storage` are gone from `hotPathStillImports`.
+  - `TestFinishedRequestHasWhatListenersNeed` is now two tests, one in `monitoring/impl` and one in `events/impl`.
+  - Left for later steps: the hourly summary still goes through `modules.ForHotPath`.
+- [x] `reqInfo` split into finished request, working state and state of the stages; `emit` in `events`
+  - The gate fills one `FinishedRequest` per request. What only the gate needs lies in the private `requestState`. What a stage wants back later is an object of the stage, and the gate does not look into it.
+  - The old package `gate` is the tree of section 3.1 now: `request_path`, `attribution`, `admission` and `recheck`.
+  - Deviation: the answers to a request that the admission refuses stay in `request_path`, because they need the state of the request. `admission` holds the counts, the guard around a body, the bodies that wait or that no rule reads, and the limits of a refusal. When a request gets the waiting page is decided in `admission/waitpage`.
+  - A request refused because of load has no field of its own. It is one with a `LimitCode` and no `Incident`.
+  - The open WebSockets are counted in `request_path`. `recheck` sees to it that a request with two `schild` handlers counts as one stream.
+  - Tests that looked into the counts of the gate read them through the new `Admission.Counts`. Nothing else calls it.
+  - Allocations per request in the benchmarks of the gate are about the same as before.
+  - Left for later steps: `request_path` still exports more than others need and stays in the list `exportsMoreThanNeeded`. `ADR-0017` names an old path of a test of the gate.
+  - Not run yet: the integration tests. This holds for both boxes. Of `internal/core` only tests on the hot path, events, incidents, the reload, the waiting page, the memory and the second check of a request ran, in short mode and before this step was put on top of the dynamic routes and the counters of open streams. The test lab and the build of the website did not run. The race detector ran only on the tests of requests and bodies in `request_path` and `admission`. Worth a look: incidents over a reload and with a full queue, incidents and blocks in a group of gateways, the sessions in the events over a reload, and refused bodies under memory pressure through a real Caddy.
 - [ ] The import tests: the hot path imports no stage, no `for_hot_path` folder imports `impl`, storage or management
 - [ ] The `for_hot_path` folders fold into `impl`, and the hot path calls `CalledFromHotPath` directly (section 3.6)
   - Decided on 2026-12-24, after the stages above were built: the stage of `geo` was a wrapper that only changed a type. The boxes above stand as they were built. This step takes the stage interfaces out of `hot_path` again and replaces the import tests of the box before.
