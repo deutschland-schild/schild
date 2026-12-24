@@ -5,8 +5,6 @@ import (
 	"log/slog"
 	"net/netip"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 )
 
 // Joiner is the module before anything is built, with the settings of its config.
@@ -70,8 +68,6 @@ type Group interface {
 	// Records and Routes are nil before the node has started.
 	Records() GroupRecords
 	Routes() GroupRoutes
-	// Jobs are the notes and the lock for work that one gateway does for all.
-	Jobs() (jobs.Store, jobs.Lead)
 
 	// Files is nil before the node has started, and without a Caddyfile.
 	Files() Files
