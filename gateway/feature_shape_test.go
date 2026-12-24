@@ -311,7 +311,6 @@ var coreStillImports = map[string][]string{
 	"internal/core/auditlog":               {"storage"},
 	"internal/core/auditlog/audit_command": {"storage"},
 	"internal/core/caddymodule":            {"hot_path"},
-	"internal/core/diskbudget":             {"monitoring"},
 	"internal/core/caddy_config":           {"cluster", "hot_path"},
 	"internal/core/command_line":           {"storage"},
 	"internal/core/dashboard_access":       {"storage"},
