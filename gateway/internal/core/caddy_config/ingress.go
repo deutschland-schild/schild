@@ -23,8 +23,6 @@ type Ingress struct {
 	StorageRoot string
 	// Check is what the report says about the Caddyfile.
 	Check CaddyfileCheck
-	// adapted is what Caddy's adapter made of the text, before schild changed it.
-	adapted []byte
 }
 
 // CaddyfileCheck is the report of a Caddyfile: its sites as the operator wrote them, and what
@@ -85,7 +83,7 @@ func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
 	if err != nil {
 		return nil, err
 	}
-	ing := &Ingress{adapted: raw, Check: CaddyfileCheck{Warnings: warnings, RollDisabled: LogRollDisabled(raw)}}
+	ing := &Ingress{Check: CaddyfileCheck{Warnings: warnings, RollDisabled: LogRollDisabled(raw)}}
 	for _, p := range ing.Check.RollDisabled {
 		ing.Check.Warnings = append(ing.Check.Warnings, LogRollWarning(p))
 	}

@@ -139,3 +139,26 @@ func TestSiteBlocksThatChangedMeanwhile(t *testing.T) {
 		}
 	}
 }
+
+// Caddy opens port 80 for its redirects to HTTPS, so a module may add a site for http://
+// behind a Caddyfile that has sites for HTTPS only. Where Caddy makes no redirects it may not.
+func TestSiteBlocksOnThePortOfTheRedirects(t *testing.T) {
+	const own, plain = "own.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
+	for _, tc := range []struct {
+		name, options string
+		refused       bool
+	}{
+		{"redirects", "", false},
+		{"redirects on another port", "{\n\thttp_port 8080\n}\n", false},
+		{"no redirects", "{\n\tauto_https disable_redirects\n}\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := embedded_caddy.Dir(t)
+			path := embedded_caddy.WriteFile(t, dir, "Caddyfile", tc.options+own)
+			_, err := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+path+"}\n"), DataDir: dir, Loaded: onlyHotPath()}.CheckCaddyfile([]byte(tc.options+own), SiteBlocksOfModules{"schild.a": plain})
+			if tc.refused != (err != nil) || err != nil && !strings.Contains(err.Error(), "the listen addresses change") {
+				t.Errorf("got %v", err)
+			}
+		})
+	}
+}

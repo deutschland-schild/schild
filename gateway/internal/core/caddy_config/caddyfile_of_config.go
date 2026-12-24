@@ -73,7 +73,7 @@ func (f ConfigFor) CheckCaddyfile(text []byte, added SiteBlocksOfModules) (*Chec
 		return n, f.blameModules(text, added, err)
 	}
 	n.Ingress.Check.HostsOfModules = hosts
-	if err := f.checkSiteBlocks(text, added, n.Ingress.adapted); err != nil {
+	if err := f.checkSiteBlocks(text, added, n.Ingress.JSON); err != nil {
 		return n, err
 	}
 	n.Websites = websitesOf(f.Site, body, n.Ingress, nil)

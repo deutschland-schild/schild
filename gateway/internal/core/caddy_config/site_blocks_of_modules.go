@@ -162,14 +162,14 @@ func hostText(host string) string {
 }
 
 // checkSiteBlocks refuses site blocks that listen where the Caddyfile text of the operator
-// does not. all is the config of both, as Caddy's adapter made it. The Caddyfile is adapted
-// alone for it, only when modules add something.
+// does not. all is the config of both after the changes of the modules: only then the server
+// of Caddy's redirects to HTTPS is in it, and its port is open. The config of the Caddyfile
+// alone is made for it, only when modules add something.
 func (f ConfigFor) checkSiteBlocks(text []byte, added SiteBlocksOfModules, all []byte) error {
 	if len(added) == 0 {
 		return nil
 	}
-	path := f.Site.Ingress.Caddyfile
-	alone, err := listenAddressesOf(path, text)
+	alone, err := f.listenAddressesOf(text)
 	if err != nil {
 		return err
 	}
@@ -178,7 +178,7 @@ func (f ConfigFor) checkSiteBlocks(text []byte, added SiteBlocksOfModules, all [
 		return err
 	}
 	for _, id := range added.modules() {
-		with, err := listenAddressesOf(path, SiteBlocksOfModules{id: added[id]}.Behind(text))
+		with, err := f.listenAddressesOf(SiteBlocksOfModules{id: added[id]}.Behind(text))
 		if err == nil && !slices.Equal(alone, with) {
 			return fmt.Errorf("the listen addresses change from %s to %s with the site blocks of the module %s: a module opens no address that the Caddyfile does not open",
 				strings.Join(alone, ", "), strings.Join(with, ", "), id)
@@ -199,10 +199,11 @@ func (f ConfigFor) blameModules(text []byte, added SiteBlocksOfModules, err erro
 	return fmt.Errorf("with the site blocks of the module %s behind it: %w", strings.Join(added.modules(), ", "), err)
 }
 
-func listenAddressesOf(path string, text []byte) ([]string, error) {
-	cfgJSON, _, err := adaptCaddyfile(path, text)
+// listenAddressesOf are the addresses that Caddy opens for text as the Caddyfile.
+func (f ConfigFor) listenAddressesOf(text []byte) ([]string, error) {
+	ing, err := f.prepare(text)
 	if err != nil {
 		return nil, err
 	}
-	return ListenAddresses(cfgJSON)
+	return ListenAddresses(ing.JSON)
 }
