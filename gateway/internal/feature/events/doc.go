@@ -18,7 +18,7 @@
 //   - Index has the columns to search an event by, and RowOf makes a stored event, for a
 //     command of the host that writes one without a gateway.
 //   - stored_events has the queries of the events and the incidents in schild.db, for the APIs
-//     that list them. for_storage defines the tables.
+//     that list them. impl/events_tables defines the tables.
 //
 // # Implementation idea
 //

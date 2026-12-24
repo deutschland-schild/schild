@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/for_storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -143,7 +143,7 @@ func TestAlertFiltersUseAlertIndexes(t *testing.T) {
 	if n != 0 {
 		t.Fatalf("%d rules left after delete", n)
 	}
-	if p := planOf(t, s, `SELECT seq FROM events WHERE site = ? AND time_ms >= ? AND time_ms <= ? AND `+for_storage.WaveCondition+` ORDER BY time_ms, seq LIMIT 1`, []any{"shop.example", 0, 1}); !strings.Contains(p, "events_wave") {
+	if p := planOf(t, s, `SELECT seq FROM events WHERE site = ? AND time_ms >= ? AND time_ms <= ? AND `+events_tables.WaveCondition+` ORDER BY time_ms, seq LIMIT 1`, []any{"shop.example", 0, 1}); !strings.Contains(p, "events_wave") {
 		t.Errorf("waves: %s", p)
 	}
 }

@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/for_storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-// isAlert mirrors for_storage.AlertCondition for the rows InsertEvents writes.
+// isAlert mirrors events_tables.AlertCondition for the rows InsertEvents writes.
 func (e *EventRow) isAlert() bool {
 	switch e.Type {
 	case "schild.request.blocked.v1", "schild.behaviour.triggered.v1", "schild.ratelimit.exceeded.v1":
@@ -88,7 +88,7 @@ func (f AlertFilter) query(max int) (string, []any) {
 		case f.ASN != nil:
 			w, args, index = append(w, "asn = ?"), append(args, *f.ASN), "events_alert_asn"
 		case f.NetClass != "":
-			w, args, index = append(w, for_storage.NetClassExpression+" = ?"), append(args, f.NetClass), "events_alert_net"
+			w, args, index = append(w, events_tables.NetClassExpression+" = ?"), append(args, f.NetClass), "events_alert_net"
 		case f.Path != "":
 			// A range on the path (the index), not LIKE.
 			w, args, index = append(w, "path >= ? AND path < ?"), append(args, f.Path, f.Path+"\xff"), "events_alert_path"
@@ -98,7 +98,7 @@ func (f AlertFilter) query(max int) (string, []any) {
 		// by time; sorting the index entries and reading only the rows of
 		// the page keeps that cheap (FEAT-04 fix round 2, re-measurement B
 		// 3.3 c: path:/search p95 1045 ms, every matching body was read).
-		q = `SELECT ` + eventCols + ` FROM events WHERE seq IN (SELECT seq FROM events INDEXED BY ` + index + ` WHERE ` + strings.Join(w, " AND ") + timeCond("time_ms") + ` AND ` + for_storage.AlertCondition +
+		q = `SELECT ` + eventCols + ` FROM events WHERE seq IN (SELECT seq FROM events INDEXED BY ` + index + ` WHERE ` + strings.Join(w, " AND ") + timeCond("time_ms") + ` AND ` + events_tables.AlertCondition +
 			` ORDER BY time_ms DESC, seq DESC LIMIT ?) ORDER BY time_ms DESC, seq DESC`
 	}
 	args = append(args, max)
@@ -109,7 +109,7 @@ func (f AlertFilter) query(max int) (string, []any) {
 // one website in [from, to] (ms), oldest first, at most max (partial
 // index events_wave).
 func WaveEvents(ctx context.Context, db *store.Store, site string, from, to int64, max int) ([]*EventRow, error) {
-	rows, err := db.Querier(ctx).QueryContext(ctx, `SELECT `+eventCols+` FROM events WHERE site = ? AND time_ms >= ? AND time_ms <= ? AND `+for_storage.WaveCondition+
+	rows, err := db.Querier(ctx).QueryContext(ctx, `SELECT `+eventCols+` FROM events WHERE site = ? AND time_ms >= ? AND time_ms <= ? AND `+events_tables.WaveCondition+
 		` ORDER BY time_ms, seq LIMIT ?`, site, from, to, max)
 	if err != nil {
 		return nil, err

@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_tables"
-	events_tables "github.com/deutschland-schild/schild/gateway/internal/feature/events/for_storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/table_definitions"
 	waf_tables "github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_storage"
 )
