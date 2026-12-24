@@ -32,7 +32,6 @@ export const packageNotes: Record<string, string> = {
   'feature/agentapi': 'Says what the agent API is, how other modules add their part to it, and how the dashboard switches it.',
   'feature/agentapi/caddymodule': 'Registers the agent API as a Caddy module.',
   'feature/agentapi/config': 'Holds the settings of the agent API with their defaults and checks.',
-  'feature/agentapi/for_cluster': 'Lets the switch of the agent API hold for all gateways of a group.',
   'feature/agentapi/impl': 'Serves the local API for automation, monitoring and rule management.',
   'feature/allowlist': 'Defines what others can ask the own addresses, and checks a requested entry.',
   'feature/allowlist/caddymodule': 'Registers the allowlist as a Caddy module.',

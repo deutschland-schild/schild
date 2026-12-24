@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -214,11 +213,6 @@ func (s *AgentAPIService) prepareRoutes() {
 			writeProblem(w, http.StatusForbidden, "forbidden", "Not part of the agent API.")
 		})
 	})
-}
-
-// FollowedKeys is the switch: it holds for all gateways of the group.
-func (s *AgentAPIService) FollowedKeys() []cluster.FollowedKey {
-	return for_cluster.FollowedKeys(switchKey, s)
 }
 
 func (s *AgentAPIService) now() time.Time { return time.Now().UTC() }
