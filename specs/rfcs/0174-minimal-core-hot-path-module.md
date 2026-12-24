@@ -563,7 +563,15 @@ State of the branch `rfc/schild-core-caddy-module`. A box is ticked when the ste
     - `agentapi`, `dashboard` and `integrationapi` ask with `nil` for what decides on the answer of an endpoint (blocks, rules, rule repositories, pages, the switch of the agent API), and `crawlers`, `monitoring`, `agentapi` and `dashboard` for the bot catalogue. In `crawlers`, an empty catalogue would drop the rules as unknown. No step is planned for these.
   - `servercheck.NoHostReports` answers the question for a peer's digest with an error. With an empty digest the group would fetch the report of every peer again and again. In a group whose build has no `servercheck`, the replicator reads the member list at each look and then does nothing.
   - `monitoring.SettingsWithoutModule` is gone; `monitoring.NoMonitoring` carries its values.
-- [ ] `LoadsStoredState` and the step `Load` between `Connect` and `Start`
+- [x] `LoadsStoredState` and the step `Load` between `Connect` and `Start`
+  - Deviation: section 3.4 says that nobody calls another module in `Connect`. Built is a narrower rule: a module asks another one there for nothing but a part that its `Build` has made. Modules do this today (`Group()` of `cluster`; `Numbers()`, `Requests()` and `Settings()` of `monitoring`), and section 3.5 hands out the stages in `Connect` too.
+  - `Load` has no order among the modules. It may call a module found in `Connect`, but must expect that the other one has not loaded yet. The first error ends the step, as in `Build`.
+  - A service of a refused config never comes to `Stop`. What it opens in `Load` it closes through `SchildCore.AtConfigEnd`.
+  - No feature uses `Load` yet. Left for the step that touches each feature:
+    - `accesslock`, `agentapi`, `allowlist`, `behaviour`, `crawlers`, `humancheck`, `monitoring`, `servercheck` and `waf` still read stored state in `Build`. A temporary note at `Build` in `core/modules` says so. Some also write there: `accesslock` rewrites old maintenance entries, `humancheck` stores new keys, `servercheck` creates its tables.
+    - `monitoring` needs care: the core, `agentapi`, `dashboard` and `integrationapi` take `Numbers()` or `Requests()` before `Load`. Either `Build` makes these parts and `Load` fills them, or the callers keep the module and ask later.
+    - `StatePool.TakeOrLoad` still serves the features that read the database in `Build`. It may become unnecessary when they have a `Load`.
+  - `geo` opens its database files in `Build`. They are files named in the settings, not stored state, so this is not counted above.
 - [ ] `StartSlot` and `StopSlot`; `stopOthers`, `stopListeners`, `stopMonitoring` and `listens` go, and the core no longer imports `monitoring` for the order
 - [ ] `PausesChangesDuringReload` in place of `LocksWebsites.HoldLocks`
 
