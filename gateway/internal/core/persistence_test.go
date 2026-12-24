@@ -19,7 +19,7 @@ func persistenceGateway(t *testing.T) *Gateway {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return &Gateway{Store: st, Metrics: metrics.New(), log: slog.New(slog.DiscardHandler), summaries: map[store.SummaryKey]int{}}
+	return &Gateway{Store: st, Metrics: metrics.NewMetrics(), log: slog.New(slog.DiscardHandler), summaries: map[store.SummaryKey]int{}}
 }
 
 func TestSummaryRetry(t *testing.T) {

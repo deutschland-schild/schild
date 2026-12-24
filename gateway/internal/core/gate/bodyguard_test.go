@@ -76,7 +76,7 @@ func sendBody(h http.Handler, addr, accept string) *httptest.ResponseRecorder {
 func bodyEnv(t *testing.T, mode string) (*tenv, http.Handler) {
 	t.Helper()
 	e := newEnv(t, mode)
-	e.g.Metrics = metrics.New()
+	e.g.Metrics = metrics.NewMetrics()
 	return e, e.g.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { e.hits.Add(1); _, _ = io.Copy(io.Discard, r.Body) }))
 }
 
@@ -280,7 +280,7 @@ func TestBodyGatewayFull(t *testing.T) {
 // never read by the gate and takes no place.
 func TestBodyLimitsAndAllowlist(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
-		e.g.Metrics = metrics.New()
+		e.g.Metrics = metrics.NewMetrics()
 		h := e.g.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { e.hits.Add(1); _, _ = io.Copy(io.Discard, r.Body) }))
 		s := e.g.Settings()
 		s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1, 1
@@ -308,7 +308,7 @@ func TestBodyLimitsAndAllowlist(t *testing.T) {
 // body counts once by then: its second copy went with the transaction (ADR-0003).
 func TestBodyHeldBytesUntilRequestEnds(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
-	e.g.Metrics = metrics.New()
+	e.g.Metrics = metrics.NewMetrics()
 	s := e.g.Settings()
 	s.Limits.Body = 8 << 20
 	s.Limits.Raw = 4 << 20
@@ -456,7 +456,7 @@ func TestBodyClientGone(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newEnv(t, decide.ModeObserve)
-			e.g.Metrics = metrics.New()
+			e.g.Metrics = metrics.NewMetrics()
 			c := rawRequest(t, e.srv, head, "hello")
 			time.Sleep(20 * time.Millisecond)
 			_ = c.Close()
@@ -478,7 +478,7 @@ func TestBodyClientGone(t *testing.T) {
 // HTTP/2: a stream reset by the client is client_gone too.
 func TestBodyClientGoneHTTP2(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
-	e.g.Metrics = metrics.New()
+	e.g.Metrics = metrics.NewMetrics()
 	srv := httptest.NewUnstartedServer(e.g.Handler(http.NotFoundHandler()))
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
@@ -512,7 +512,7 @@ func TestBodyClientGoneHTTP2(t *testing.T) {
 // Every other read error stays body_read_error.
 func TestBodyBrokenChunkStaysReadError(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
-	e.g.Metrics = metrics.New()
+	e.g.Metrics = metrics.NewMetrics()
 	c := rawRequest(t, e.srv, uploadHead+"Transfer-Encoding: chunked\r\n\r\n", "zz\r\nhello\r\n")
 	_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
 	b, _ := io.ReadAll(c)
@@ -677,7 +677,7 @@ func TestMultipartTextIsHeavy(t *testing.T) {
 // metrics of a finished read.
 func TestBodyReadMetrics(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
-	e.g.Metrics = metrics.New()
+	e.g.Metrics = metrics.NewMetrics()
 	if code, _ := e.send("POST", "/contact", "application/x-www-form-urlencoded", "a=1"); code != 200 {
 		t.Fatalf("status %d", code)
 	}

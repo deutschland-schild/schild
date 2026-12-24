@@ -53,7 +53,7 @@ func waitEnv(t *testing.T) (*tenv, *slowBackend, http.Handler) {
 	t.Helper()
 	t.Setenv("TMPDIR", t.TempDir())
 	e := newEnv(t, decide.ModeObserve)
-	e.g.Metrics = metrics.New()
+	e.g.Metrics = metrics.NewMetrics()
 	s := e.g.Settings()
 	s.Limits.Body = 8 << 20
 	e.g.SetSettings(s)

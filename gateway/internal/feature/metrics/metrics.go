@@ -54,8 +54,8 @@ type Metrics struct {
 	ExportQueueLen     *prometheus.GaugeVec
 }
 
-// New registers all metrics on a fresh registry.
-func New() *Metrics {
+// NewMetrics registers all metrics on a fresh registry.
+func NewMetrics() *Metrics {
 	r := prometheus.NewRegistry()
 	r.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	f := func(c prometheus.Collector) { r.MustRegister(c) }

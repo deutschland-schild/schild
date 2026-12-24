@@ -25,7 +25,7 @@ import (
 func requestEnv(t *testing.T, mode string, lim bodylimit.RequestLimits) (*tenv, *slowBackend, http.Handler) {
 	t.Helper()
 	e := newEnv(t, mode)
-	e.g.Metrics = metrics.New()
+	e.g.Metrics = metrics.NewMetrics()
 	s := e.g.Settings()
 	s.Requests = lim
 	e.g.SetSettings(s)
@@ -336,7 +336,7 @@ func TestBodyStallIsNoIncident(t *testing.T) {
 	for _, mode := range []string{decide.ModeObserve, decide.ModeAutoblock} {
 		t.Run(mode, func(t *testing.T) {
 			e := newEnv(t, mode)
-			e.g.Metrics = metrics.New()
+			e.g.Metrics = metrics.NewMetrics()
 			srv := httptest.NewUnstartedServer(e.g.Handler(http.NotFoundHandler()))
 			srv.Config.ReadTimeout = 150 * time.Millisecond
 			srv.Start()
@@ -380,7 +380,7 @@ func TestBodyStallIsNoIncident(t *testing.T) {
 // on sending.
 func TestRefusedBodyClosesUnderPressure(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
-	e.g.Metrics = metrics.New()
+	e.g.Metrics = metrics.NewMetrics()
 	e.g.SetMemoryPressure(bodylimit.PressureBodies)
 	c := rawRequest(t, e.srv, uploadHead+"Content-Length: 1000000\r\n\r\n", "hello")
 	_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
