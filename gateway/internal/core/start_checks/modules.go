@@ -2,7 +2,7 @@ package start_checks
 
 import (
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
@@ -19,5 +19,5 @@ func checkModules(path string, cfg *config.Site) error {
 	if err != nil {
 		return err
 	}
-	return core.CheckModuleListeners(cfg, loaded)
+	return caddy_config.CheckModuleListeners(cfg, loaded)
 }

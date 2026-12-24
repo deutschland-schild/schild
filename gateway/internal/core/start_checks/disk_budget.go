@@ -5,7 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
@@ -25,7 +25,7 @@ func checkDiskBudget(path string, cfg *config.Site, dataDir string, print bool) 
 	if err != nil {
 		return fmt.Errorf("preflight: %w", err)
 	}
-	f, err := budgetCheck(cfg, bounds, dataDir, core.WebsiteCount(cfg, dataDir))
+	f, err := budgetCheck(cfg, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
 	if err != nil {
 		if print {
 			fmt.Printf("  note      storage budget not checked: %v\n", err)

@@ -14,6 +14,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 )
@@ -57,13 +58,13 @@ func (a *App) check(path string) error {
 	if err := core.ValidateCaddySite(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
-	if err := core.CheckModuleListeners(inst.site, a.modules.Factories); err != nil {
+	if err := caddy_config.CheckModuleListeners(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
 	inst.dataDir = config_file.DataDir(inst.site, "")
 	// Without Site the operator wrote the sites, and schild does not know them.
 	if len(a.Site) > 0 {
-		if err := core.CheckSiteListeners(inst.site, inst.dataDir, a.Caddyfile, a.modules.Factories); err != nil {
+		if err := caddy_config.CheckSiteListeners(inst.site, inst.dataDir, a.Caddyfile, a.modules.Factories); err != nil {
 			return fmt.Errorf("schild: %s: %w", path, err)
 		}
 	}
@@ -122,7 +123,7 @@ func (a *App) checkWebsites() error {
 	if err != nil {
 		return err
 	}
-	return core.CheckWebsitesOfCaddy(app.(*caddyhttp.App), a.modules.Factories)
+	return caddy_config.CheckWebsitesOfCaddy(app.(*caddyhttp.App), a.modules.Factories)
 }
 
 // hold takes the gateway of the data directory from the pool, which starts it
@@ -161,7 +162,7 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	return a.change.Apply(ctx)
 }
 
-func newState(inst *instance, file *core.Caddyfile, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
+func newState(inst *instance, file *caddy_config.Caddyfile, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
 	opts := core.Options{

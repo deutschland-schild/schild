@@ -57,7 +57,7 @@ type Options struct {
 	//
 	// TODO(RFC-0153): the gateway needs the websites, not the Caddyfile. The
 	// adapter shall hand them over (section 3, "TODO").
-	Caddyfile *Caddyfile
+	Caddyfile *caddy_config.Caddyfile
 	// Modules are those of the first config.
 	Modules LoadedModules
 	// Listen opens the listeners of the modules, nil for none (tests).
@@ -75,8 +75,8 @@ type Gateway struct {
 	// run is the state of Start and Stop (run.go).
 	run runState
 	// ingress is the Caddyfile that runs (ReloadIngress).
-	ingress runningIngress
-	first   *nextIngress // the Caddyfile of Options.Caddyfile
+	ingress caddy_config.RunningConfig
+	first   *caddy_config.CheckedCaddyfile // the Caddyfile of Options.Caddyfile
 	mem     memlimit.Result
 	opts    Options
 	log     *slog.Logger
@@ -186,7 +186,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, membership: caddy_config.MembershipOf(opts.Modules.Factories), log: log, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
@@ -212,7 +212,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 		if err := caddy_config.DropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
 			return nil, err
 		}
-		if gw.first, err = gw.readLoaded(cfg, nil, opts.Caddyfile); err != nil {
+		if gw.first, err = opts.Caddyfile.Check(cfg, gw.dataDir, gw.membership, nil, gw.maxTrackedWebsites()); err != nil {
 			return nil, err
 		}
 	}

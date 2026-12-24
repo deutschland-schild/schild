@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
@@ -72,7 +73,7 @@ func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error 
 	gw.Retention = retention.NewRetention(gw.Store, gw.Audit, func() retention.RetentionConfig { return retention.RetentionConfig(gw.Config().Retention) }, gw.log)
 	gw.Events = eventlog.New(gw.Store, gw.eventNode(cfg), gw.Metrics, gw.log)
 	gw.Sites = sites.NewRegistry(gw.websitesView(cfg))
-	if left := websiteSettingsLeft(cfg, gw.Sites.View()); len(left) > 0 {
+	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Sites.View()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
 	}
 	gw.Events.Sites = gw.Sites

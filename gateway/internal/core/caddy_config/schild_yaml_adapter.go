@@ -1,4 +1,4 @@
-package core
+package caddy_config
 
 import (
 	"encoding/json"
@@ -10,20 +10,19 @@ import (
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
-// CaddyConfig turns the schild.yaml body, read from path, into the Caddy JSON
+// AdaptSchildYAML turns the schild.yaml body, read from path, into the Caddy JSON
 // that serves it (`--adapter schild`): the site listeners of proxy mode or of
 // the Caddyfile that ingress.caddyfile names, the app schild with the content
 // of schild.yaml, and the admin API on a socket only the user of schild
 // opens. body can also be such a JSON with settings of modules in it, which stay
 // (config_file.ReadAdapterInput). It reads files and changes none.
-func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, err error) {
+func AdaptSchildYAML(path string, body []byte) (cfgJSON []byte, warnings []string, err error) {
 	input, err := config_file.ReadAdapterInput(path, body)
 	if err != nil {
 		return nil, nil, err
@@ -33,7 +32,7 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err != nil {
 		return nil, nil, err
 	}
-	membership := membershipOf(loaded)
+	membership := MembershipOf(loaded)
 	cfg, base, err := config_file.Parse(input.Path, input.Site)
 	if err != nil {
 		return nil, nil, err
@@ -51,7 +50,7 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 	if err != nil {
 		return nil, warnings, err
 	}
-	if cfgJSON, err = withSchild(m, input.Path, base, dataDir, file, settings); err != nil {
+	if cfgJSON, err = AddSchild(m, input.Path, base, dataDir, file, settings); err != nil {
 		return nil, warnings, err
 	}
 	if err := CheckModuleListeners(cfg, loaded); err != nil {
@@ -67,8 +66,8 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 // behind it, checked, with the website of each site block.
 func configFromCaddyfile(cfg *config.Site, dataDir string, membership *cluster.Membership) (map[string]any, *Caddyfile, []string, error) {
 	var warnings []string
-	additional, err := caddy_config.AdditionalOrRefusal(cfg, dataDir)
-	if errors.Is(err, caddy_config.ErrKeptCaddyfile) {
+	additional, err := AdditionalOrRefusal(cfg, dataDir)
+	if errors.Is(err, ErrKeptCaddyfile) {
 		return nil, nil, nil, fmt.Errorf("ingress: %w", err)
 	}
 	if err != nil {
@@ -83,25 +82,25 @@ func configFromCaddyfile(cfg *config.Site, dataDir string, membership *cluster.M
 		return nil, nil, warnings, fmt.Errorf("ingress: %s is not valid UTF-8", cfg.Ingress.Caddyfile)
 	}
 	// Which websites have numbers of their own is nothing a config of Caddy says.
-	n, err := readCaddyfile(cfg, dataDir, membership, nil, 0, text, additional)
-	if n.ing != nil {
-		warnings = append(warnings, n.ing.Check.Warnings...)
+	n, err := CheckCaddyfileWithWebsites(cfg, dataDir, membership, nil, 0, text, additional)
+	if n.Ingress != nil {
+		warnings = append(warnings, n.Ingress.Check.Warnings...)
 	}
 	if err != nil {
 		return nil, nil, warnings, fmt.Errorf("ingress: %w", err)
 	}
-	for _, p := range caddy_config.DNSTokenProblems(n.ing.JSON) {
+	for _, p := range DNSTokenProblems(n.Ingress.JSON) {
 		warnings = append(warnings, p+"; schild serves the certificates it holds and obtains or renews none that needs this token")
 	}
-	if n.view.Err != nil {
-		warnings = append(warnings, "a Caddyfile block is no website (dropped), the other websites stay: "+n.view.Err.Error())
+	if n.View.Err != nil {
+		warnings = append(warnings, "a Caddyfile block is no website (dropped), the other websites stay: "+n.View.Err.Error())
 	}
-	if left := websiteSettingsLeft(cfg, n.view); len(left) > 0 {
+	if left := WebsiteSettingsLeft(cfg, n.View); len(left) > 0 {
 		warnings = append(warnings, "schild.yaml has settings under websites for "+strings.Join(left, ", ")+", and no website has that id, so they apply to no website. A website is named by the first host of its block: keep that host first, or change the id in schild.yaml")
 	}
 	var m map[string]any
-	err = json.Unmarshal(n.ing.JSON, &m)
-	return m, n.caddyfile(""), warnings, err
+	err = json.Unmarshal(n.Ingress.JSON, &m)
+	return m, n.Caddyfile(""), warnings, err
 }
 
 // configFromUpstream is the config without a Caddyfile: the site of

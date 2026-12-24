@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -12,8 +13,8 @@ import (
 type runningCaddyfile struct{ gw *Gateway }
 
 func (r runningCaddyfile) Additional() (text string, ok bool) {
-	running := r.gw.ingress.now()
-	return running.additional, running.json != nil
+	running := r.gw.ingress.Now()
+	return running.Additional, running.JSON != nil
 }
 
 func (r runningCaddyfile) LoadAdditional(additional string) (loaded bool, err error) {
@@ -31,27 +32,27 @@ func (r runningCaddyfile) LoadAdditional(additional string) (loaded bool, err er
 
 // readAdditional reads the running Caddyfile of the operator with additional behind it.
 // replaces is the SHA-256 of what runs. next is nil when additional runs already.
-func (gw *Gateway) readAdditional(additional string) (next *nextIngress, replaces string, err error) {
+func (gw *Gateway) readAdditional(additional string) (next *caddy_config.CheckedCaddyfile, replaces string, err error) {
 	cfg := gw.Config()
 	// A reload pauses the changes until it is through. So this waits for its end, and
 	// starts from what runs then.
 	defer resumeChanges(gw.pauseChanges())
-	running := gw.ingress.now()
-	if running.json == nil || gw.Draining() {
+	running := gw.ingress.Now()
+	if running.JSON == nil || gw.Draining() {
 		return nil, "", errors.New("this gateway is starting or stopping")
 	}
-	if additional == running.additional {
+	if additional == running.Additional {
 		return nil, "", nil
 	}
-	next, err = readCaddyfile(cfg, gw.dataDir, gw.membership, gw.Sites.View(), gw.maxTrackedWebsites(), running.text, additional)
+	next, err = caddy_config.CheckCaddyfileWithWebsites(cfg, gw.dataDir, gw.membership, gw.Sites.View(), gw.maxTrackedWebsites(), running.Text, additional)
 	if err != nil {
 		return nil, "", err
 	}
 	// The added config opens no other port than the Caddyfile of the operator.
-	if err := sameListeners(running.json, next.ing.JSON); err != nil {
+	if err := running.CheckSameListeners(next.Ingress.JSON); err != nil {
 		return nil, "", err
 	}
-	return next, running.sha, nil
+	return next, running.SHA, nil
 }
 
 var _ modules.RunningCaddyfile = runningCaddyfile{}
