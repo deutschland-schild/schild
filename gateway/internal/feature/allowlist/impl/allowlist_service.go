@@ -11,10 +11,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_integration_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -123,14 +122,6 @@ func (s *AllowlistService) Stop() { s.loops.Stop() }
 
 func (s *AllowlistService) AllowlistStage() hot_path.AllowlistStage {
 	return for_hot_path.NewAllowlistStage(s)
-}
-
-func (s *AllowlistService) DashboardEndpoints() []dashboard.Endpoint {
-	return for_dashboard_api.Endpoints(s, s.core.Log)
-}
-
-func (s *AllowlistService) IntegrationEndpoints() []integrationapi.Endpoint {
-	return for_integration_api.Endpoints(s)
 }
 
 // Reload puts the entries in the config and schild.db in force, and ends the
@@ -260,4 +251,6 @@ var (
 	_ hot_path.ProvidesAllowlistStage             = (*AllowlistService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AllowlistService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)
+	_ cluster.HasSharedValues                     = (*AllowlistService)(nil)
+	_ cluster.HasSharedTables                     = (*AllowlistService)(nil)
 )

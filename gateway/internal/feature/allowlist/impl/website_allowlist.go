@@ -14,8 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -181,26 +179,6 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allow
 	return nil
 }
 
-// SharedValues are the own IPs of the websites, SharedTables those of the operator.
-func (s *AllowlistService) SharedValues() []cluster.SharedValue {
-	return for_cluster.SharedValues(WebsiteAllowlistKey, s)
-}
-
-func (s *AllowlistService) SharedTables() []cluster.SharedTable {
-	return for_cluster.SharedTables(s)
-}
-
-// TakeWebsiteEntries takes the entries of the group in place of the stored ones.
-func (s *AllowlistService) TakeWebsiteEntries(ctx context.Context, old, value []byte) error {
-	s.websitesLock.Lock()
-	defer s.websitesLock.Unlock()
-	if err := s.store.Swap(ctx, WebsiteAllowlistKey, old, value); err != nil {
-		return err
-	}
-	_ = s.Reload(ctx)
-	return nil
-}
-
 // allowEntryOf: the entry always has the level no_block, whatever is stored: a website cannot switch
 // the WAF off.
 func allowEntryOf(e *allowlist.WebsiteAllowlistEntry) store.AllowEntry {
@@ -215,8 +193,3 @@ func websiteEntryExpired(e *allowlist.WebsiteAllowlistEntry, now time.Time) bool
 	t, err := time.Parse(time.RFC3339, e.Expires)
 	return err == nil && !now.Before(t)
 }
-
-var (
-	_ cluster.HasSharedValues = (*AllowlistService)(nil)
-	_ cluster.HasSharedTables = (*AllowlistService)(nil)
-)

@@ -26,8 +26,8 @@
 // The entries are changed in three places:
 //
 //   - the config, by the operator
-//   - the dashboard (for_dashboard_api) and `schild allow`: OperatorEntries
-//   - a portal, for the website of its customer (for_integration_api): WebsiteEntries
+//   - the dashboard (DashboardEndpoints) and `schild allow`: OperatorEntries
+//   - a portal, for the website of its customer (IntegrationEndpoints): WebsiteEntries
 //
 // # Implementation idea
 //
