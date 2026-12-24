@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
@@ -19,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	monitoring "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
+	released_clients "github.com/deutschland-schild/schild/gateway/internal/feature/released_clients/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -29,7 +29,7 @@ import (
 type testWAF struct {
 	engine.Engine
 	*for_hot_path.InspectStage
-	released *released_clients.ReleasedClients
+	released *released_clients.ReleasedClientsState
 	repos    interface { // nil: as above
 		Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule
 	}
@@ -38,7 +38,7 @@ type testWAF struct {
 var _ waf.CalledFromHotPath = (*testWAF)(nil)
 
 func newTestWAF() *testWAF {
-	w := &testWAF{released: released_clients.NewReleasedClients()}
+	w := &testWAF{released: released_clients.NewReleasedClientsState()}
 	w.InspectStage = for_hot_path.NewInspectStage(w)
 	return w
 }
@@ -47,11 +47,11 @@ func newTestWAF() *testWAF {
 func wafOf(g *Gate) *testWAF { return g.mods.Load().Inspect.(*testWAF) }
 
 // releasedOf are the clients that the rules of g let pass, none in a build without them.
-func releasedOf(g *Gate) *released_clients.ReleasedClients {
+func releasedOf(g *Gate) *released_clients.ReleasedClientsState {
 	if w, ok := g.mods.Load().Inspect.(*testWAF); ok {
 		return w.released
 	}
-	return released_clients.NewReleasedClients()
+	return released_clients.NewReleasedClientsState()
 }
 
 func (w *testWAF) Released(client netip.Addr, source string, now time.Time) bool {

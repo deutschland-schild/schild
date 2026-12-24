@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -82,8 +81,6 @@ type Gateway struct {
 	// the settings of the retention belong to a module.
 	Audit   audit_log.AuditLog
 	Metrics *metrics.Metrics
-	// Released are the clients the operator released for a time.
-	Released *released_clients.ReleasedClients
 
 	started time.Time
 	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
@@ -137,7 +134,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, started: time.Now().UTC(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
 	gw.dataDir = caddy_config.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {

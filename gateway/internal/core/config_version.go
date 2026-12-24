@@ -3,9 +3,7 @@ package core
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"net/netip"
 	"os"
-	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
@@ -16,7 +14,6 @@ import (
 func (gw *Gateway) forAgentAPI() modules.ForAgentAPI {
 	return modules.ForAgentAPI{
 		ConfigVersion: func() string { return *gw.configHash.Load() },
-		Released:      func(ip netip.Addr) bool { return gw.Released.Running(ip, time.Now()) },
 	}
 }
 

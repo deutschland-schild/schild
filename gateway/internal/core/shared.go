@@ -1,9 +1,6 @@
 package core
 
 import (
-	"context"
-	"time"
-
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -39,12 +36,7 @@ func (gw *Gateway) sharedTables() []modules.TableForGroup {
 		{Class: contract.ClassLogins, Name: "users"},
 		{Class: contract.ClassLogins, Name: "sessions"},
 
-		// An exception is the same on every node by all it says.
-		{Class: contract.ClassAccess, Name: "ip_exceptions", Taken: func(ctx context.Context) {
-			if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-				gw.Released.Load(xs)
-			}
-		}},
+		{Class: contract.ClassAccess, Name: "ip_exceptions"},
 		{Class: contract.ClassLogins, Name: "agent_tokens"},
 	}
 }

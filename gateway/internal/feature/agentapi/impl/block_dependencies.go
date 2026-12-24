@@ -48,7 +48,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 			ip = ip.Unmap()
 			return ip.IsValid() && s.ownAddresses()(netip.PrefixFrom(ip, ip.BitLen()))
 		},
-		isReleased: c.ForAgentAPI.Released,
+		isReleased: func(ip netip.Addr) bool { return s.releasedClients.Running(ip, time.Now()) },
 		NetClass:   func(ip netip.Addr) string { return s.geo.Lookup(ip).NetClass },
 		emit: func(id, typ string, t time.Time, data any, idx events.Index) {
 			s.eventLog.EmitWithID(id, typ, t, data, idx)

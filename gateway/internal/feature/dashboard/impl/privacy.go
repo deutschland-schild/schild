@@ -201,8 +201,8 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 		s.internal(w, err)
 		return
 	}
-	if xs, err := s.store.ActiveExceptions(r.Context(), s.now()); err == nil {
-		s.Releases.Load(xs)
+	if err := s.releasedClients.Reload(r.Context()); err != nil {
+		s.log.Error("released clients not read after an address was erased, schild tries again", "err", err)
 	}
 	s.reloadAllow(r.Context())
 	out := privacyDeleteResult{IP: ip.String(), DeletedEvents: res.Events, DeletedSessions: res.Sessions, DeletedAllowlistEntries: res.Allowlist, ErasedRequests: erased}

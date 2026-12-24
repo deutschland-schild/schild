@@ -194,8 +194,6 @@ var askedOfAnyModule = map[string]string{
 	"RecordsAppliedConfig":      "any module may note which config runs, today only audit_log does",
 	"RunningCaddyfile":          "the core fulfils it",
 	"TakesSettings":             "behaviour and monitoring",
-	"ReleasedClients":           "TEMPORARY: the core fulfils it, until the released clients belong to a module",
-	"EditsReleasedClients":      "TEMPORARY: as ReleasedClients",
 }
 
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any
@@ -292,10 +290,9 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // The storage is on it for each package that keeps something of its own in schild.db. It
 // goes with the tables, which go to their owners.
 var coreStillImports = map[string][]string{
-	"internal/core":                   {"agentapi", "allowlist", "audit_log", "behaviour", "bots", "dashboard", "events", "hot_path", "metrics", "monitoring", "storage", "waf"},
+	"internal/core":                   {"agentapi", "allowlist", "audit_log", "behaviour", "bots", "dashboard", "events", "hot_path", "metrics", "monitoring", "released_clients", "storage", "waf"},
 	"internal/core/gateway_of_config": {"cluster", "hot_path"},
 	"internal/core/modules":           {"storage"},
-	"internal/core/released_clients":  {"storage"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer

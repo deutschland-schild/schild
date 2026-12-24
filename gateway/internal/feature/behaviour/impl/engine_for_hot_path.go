@@ -3,7 +3,6 @@ package impl
 import (
 	"net/netip"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -15,7 +14,7 @@ import (
 type EngineForHotPath struct {
 	*behaviour_engine.Engine
 	// Released may be nil: then no client is.
-	Released modules.ReleasedClients
+	Released behaviour.ReleasedClients
 	// Bots is nil in a build without schild.bots: then no bot is a false one.
 	Bots bots.BotMatcher
 }

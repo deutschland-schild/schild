@@ -69,9 +69,6 @@ import (
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
-	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 // Harness is a running schild with a test backend.
@@ -326,7 +323,7 @@ func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.hot_path", "schild.audit_log", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.events", "schild.metrics", "schild.monitoring", "schild.storage"} {
+	for _, id := range []string{"schild.hot_path", "schild.audit_log", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.events", "schild.metrics", "schild.monitoring", "schild.released_clients", "schild.storage"} {
 		only[id] = all[id]
 	}
 	return only
@@ -390,32 +387,6 @@ func cleanUp(t testing.TB, loaded map[string]modules.SchildServiceFactory) {
 		}
 	}
 }
-
-// Module returns the module of the gateway that runs now and has the type M.
-func Module[M any](h *Harness) M {
-	h.T.Helper()
-	for _, m := range h.Gateway.RunningModules() {
-		if m, ok := m.(M); ok {
-			return m
-		}
-	}
-	var none M
-	h.T.Fatalf("the gateway runs no %T", none)
-	return none
-}
-
-// HotPathOf is the hot path of the config that runs in gw.
-func HotPathOf(gw *core.Gateway) *hot_path.HotPathService {
-	return gw.HotPath().(*hot_path.HotPathService)
-}
-
-// InspectStageOf is the stage of schild.waf in gw.
-func InspectStageOf(gw *core.Gateway) *for_hot_path.InspectStage {
-	return GateOf(gw).Modules().Inspect.(*for_hot_path.InspectStage)
-}
-
-// GateOf is the gate that checks the requests of gw.
-func GateOf(gw *core.Gateway) *request_path.Gate { return HotPathOf(gw).Gate() }
 
 // adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it. Such
 // a JSON goes through the adapter again, because settings can change the rest of the

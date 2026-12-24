@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // CalledFromHotPath is what runs with every request. for_hot_path calls it, and hands the
@@ -76,7 +75,7 @@ type ClientRequest struct {
 	CookieNames  []string
 	// Released are the clients the operator excepted from a source
 	// ("behaviour", "behaviour:<scenario>", "ratelimit", "ratelimit:<id>").
-	Released modules.ReleasedClients
+	Released ReleasedClients
 	// Received is Time before the request; Time moves to its end for Observe. A
 	// release counts from here. Zero: Time.
 	Received time.Time
@@ -85,6 +84,11 @@ type ClientRequest struct {
 	// LoginResolved tells that it ran.
 	Login         any
 	LoginResolved bool
+}
+
+// ReleasedClients says which clients the operator released.
+type ReleasedClients interface {
+	Has(client netip.Addr, source string, now time.Time) bool
 }
 
 // RequestOutcome is what happened after the request.

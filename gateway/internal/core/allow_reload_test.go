@@ -41,7 +41,7 @@ func TestCoreWithoutTheAllowlist(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil || code != 200 || out.Status != "unblocked" || out.AllowlistEntry != nil && *out.AllowlistEntry != "" {
 		t.Fatalf("Freigeben: %d %s", code, b)
 	}
-	if !h.Gateway.Released.Running(netip.MustParseAddr(own), time.Now()) {
+	if !apptest.ReleasedClientsOf(h.Gateway).Running(netip.MustParseAddr(own), time.Now()) {
 		t.Error("the client is not released")
 	}
 	if entries, err := h.Gateway.Store.ListAllow(context.Background()); err != nil || len(entries) != 0 {

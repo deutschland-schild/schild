@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
@@ -57,6 +58,7 @@ type WAFState struct {
 	*rule_exceptions.RuleExceptions
 	Composer *registry.Composer
 	auditLog audit_log.AuditLog
+	released released_clients.ReleasedClients
 
 	// state
 	usesMetrics        sync.Once
@@ -77,8 +79,8 @@ func NewWAFState(c modules.SchildCore) *WAFState {
 // load reads the repositories and compiles the first rules. It fails when the rules of
 // rules.d do not compile: a gateway without them would let requests pass that the operator
 // blocks.
-func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store, eventLog events.EventLog, auditLog audit_log.AuditLog, hotPath hot_path.HotPath) error {
-	s.auditLog = auditLog
+func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store, eventLog events.EventLog, auditLog audit_log.AuditLog, hotPath hot_path.HotPath, released released_clients.ReleasedClients) error {
+	s.auditLog, s.released = auditLog, released
 	c := s.core
 	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: hard_limits.DefaultLimits.Args}
 	var err error
@@ -151,9 +153,9 @@ func (s *WAFState) Instance() waf.Instance {
 	return nil // and no interface around a nil pointer
 }
 
-// Released asks the core, which keeps the clients that the operator released.
+// Released says whether the operator released client from source.
 func (s *WAFState) Released(client netip.Addr, source string, now time.Time) bool {
-	return s.core.ForWAF.Released.Has(client, source, now)
+	return s.released.Has(client, source, now)
 }
 
 func (s *WAFState) CountInspection(ruleKeys []string, took time.Duration, now time.Time) {

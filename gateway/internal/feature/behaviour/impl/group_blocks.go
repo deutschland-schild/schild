@@ -185,7 +185,7 @@ func (m *BehaviourService) startGroupBlock(key behaviour_engine.Key) bool {
 	}
 	next := g.state.SelectToStart(key, group_blocks.StartOptions{
 		LiftNoted:    m.store.LiftNoted,
-		HasException: m.core.ForBehaviour.Released.Has,
+		HasException: m.released.Has,
 	})
 	if next == nil || !m.Engine.ApplyBlock(blockOf(next)) {
 		return false // none to start, or a block of this client started meanwhile
@@ -386,8 +386,8 @@ func (m *BehaviourService) publishGroupBlocks() {
 		ObserveMode:      m.core.Config().Mode == config.ModeObserve,
 		LiftsWaiting:     m.store.LiftsWaiting(),
 		LiftNoted:        m.store.LiftNoted,
-		HasAnyExceptions: m.core.ForBehaviour.Released.Any(),
-		HasException:     m.core.ForBehaviour.Released.Has,
+		HasAnyExceptions: m.released.Any(),
+		HasException:     m.released.Has,
 		Running:          m.Engine.RunningBlocks(),
 	})
 	for _, key := range plan.ForgetKeys {

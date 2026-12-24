@@ -27,6 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -80,6 +81,7 @@ type DashboardService struct {
 	inspections      waf.Inspections
 	hotPath          hot_path.HotPath
 	allowlist        allowlist.EditsAllowlist
+	releasedClients  released_clients.EditsReleasedClients
 	agentAPI         agentapi.HasSwitch
 	servers          servercheck.HasServers
 	group            cluster.Group
@@ -147,7 +149,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	}
 	s.store = found.Database()
 	s.accounts = stored_accounts.NewStoredAccounts(s.store)
-	errs := make([]error, 16)
+	errs := make([]error, 17)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
@@ -168,6 +170,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	s.events, errs[13] = modules.FindOrAbsent(others, event_log.NoEventLog)
 	s.audit, errs[14] = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
 	s.RuleExceptions, errs[15] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
+	s.releasedClients, errs[16] = modules.FindOrAbsent(others, released_clients.NoReleasedClients)
 	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
 	return errors.Join(errs...)
 }

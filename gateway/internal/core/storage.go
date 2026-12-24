@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -13,8 +12,8 @@ import (
 // itself keeps in it. site are the settings of that config: what people changed of the
 // retention goes on top of them. The modules read theirs afterwards (Load).
 //
-// TEMPORARY (RFC-0174): the core needs the database for the released clients, the notes of
-// its jobs and the settings of the retention. Each leaves with the module that takes it over.
+// TEMPORARY (RFC-0174): the core needs the database for the notes of its jobs and the
+// settings of the retention. Each leaves with the module that takes it over.
 func (gw *Gateway) useStorage(ctx context.Context, set *moduleSet, from storage.Storage, site *config.Site) error {
 	if gw.Store != nil {
 		return nil // a reload: it is the same database
@@ -23,8 +22,5 @@ func (gw *Gateway) useStorage(ctx context.Context, set *moduleSet, from storage.
 	gw.Audit = set.auditLog // the same through every reload
 	gw.retentionRuntime = retention.LoadRuntimeConfig(ctx, gw.Store, gw.log)
 	gw.useRuntimeRetention(site)
-	if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-		gw.Released.Load(xs)
-	}
 	return nil
 }

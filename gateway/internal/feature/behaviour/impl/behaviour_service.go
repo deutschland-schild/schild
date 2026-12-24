@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
@@ -47,6 +48,7 @@ type BehaviourService struct {
 	store     *store.Store
 	events    events.EventLog
 	audit     audit_log.AuditLog
+	released  released_clients.ReleasedClients
 
 	// instantiated
 	Engine     *behaviour_engine.Engine
@@ -76,7 +78,7 @@ func NewBehaviourService(cfg config.BehaviourConfig, core modules.SchildCore, s 
 	s.runtime.mu.Lock()
 	defer s.runtime.mu.Unlock()
 	m.Engine = behaviour_engine.NewEngine(s.engine, m.engineConfig())
-	m.forHotPath = &EngineForHotPath{Engine: m.Engine, Released: core.ForBehaviour.Released}
+	m.forHotPath = &EngineForHotPath{Engine: m.Engine}
 	return m
 }
 
@@ -103,6 +105,10 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 	if catalogue != nil {
 		m.forHotPath.Bots = catalogue
 	}
+	if m.released, err = modules.FindOrAbsent[released_clients.ReleasedClients](others, released_clients.NoReleasedClients); err != nil {
+		return err
+	}
+	m.forHotPath.Released = m.released
 	group, err := modules.FindOrAbsent(others, cluster.Alone)
 	if err != nil {
 		return err

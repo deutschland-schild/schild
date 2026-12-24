@@ -171,7 +171,7 @@ func TestAgentBlockOwnAndReleased(t *testing.T) {
 	a := blockAgent(t, "autoblock", "")
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	_, ev := incidentOf(t, a, attacker)
-	a.h.Gateway.Released.Add(mustAddr(attacker), []string{"behaviour"}, time.Now().Add(time.Hour))
+	apptest.ReleasedClientsOf(a.h.Gateway).Add(mustAddr(attacker), []string{"behaviour"}, time.Now().Add(time.Hour))
 	w := a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600))
 	if w.Code != 409 || !strings.Contains(w.Body.String(), contractapi.CodeReleased) {
 		t.Fatalf("released: %d %s", w.Code, w.Body)
@@ -266,7 +266,7 @@ func TestAgentLift(t *testing.T) {
 	if r := a.h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", attacker, "", ""); r.StatusCode != 403 {
 		t.Fatalf("WAF after the lift: %d", r.StatusCode)
 	}
-	if a.h.Gateway.Released.Running(mustAddr(attacker), time.Now()) || engine(a.h).ReleasedSince(mustAddr(attacker), time.Now().Add(-time.Hour)) {
+	if apptest.ReleasedClientsOf(a.h.Gateway).Running(mustAddr(attacker), time.Now()) || engine(a.h).ReleasedSince(mustAddr(attacker), time.Now().Add(-time.Hour)) {
 		t.Fatal("the lift left an exception or a release")
 	}
 	a.h.Flush()

@@ -26,8 +26,6 @@ func (gw *Gateway) dashboardListener() dashboard.Listener {
 // forDashboard is TEMPORARY, see modules.ForDashboard.
 func (gw *Gateway) forDashboard() modules.ForDashboard {
 	return modules.ForDashboard{
-		Releases: gw.Released,
-
 		SettingsDropped: gw.SettingsDropped,
 
 		Apply: gw.Apply,

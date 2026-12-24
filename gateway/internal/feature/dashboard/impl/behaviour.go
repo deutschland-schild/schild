@@ -347,7 +347,7 @@ func (s *DashboardService) hitClient(h *behaviourHit, client *events.Client, eve
 		}
 	}
 	h.Released = rules.ReleasedSince(ip, when)
-	if !h.Released && h.Scenario != "" && s.Releases.Has(ip, "behaviour:"+h.Scenario, now) {
+	if !h.Released && h.Scenario != "" && s.releasedClients.Has(ip, "behaviour:"+h.Scenario, now) {
 		h.Released = true
 		h.Active = false
 	}

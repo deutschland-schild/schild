@@ -17,7 +17,7 @@ The request path is one chain, top-down, and imports only point down:
 | Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `ConnectsToOthers`, `AddsSiteBlocks`, …) |
 | Request gate | `internal/feature/hot_path/impl/request_path` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
 | Rest of the hot path | `internal/feature/hot_path/impl/*` | `attribution` (client, proxies, website), `admission` (requests and bodies at once, waiting page), `recheck` (several checks of one request) |
-| Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `gateway_of_config`, `sites`, `jobs`, `metrics`, `ratelog`, `released_clients`, `host_commands` |
+| Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool` |
 | Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck` |
 | Other features | `internal/feature/*` | Changing one capability around them: `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
 | Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |

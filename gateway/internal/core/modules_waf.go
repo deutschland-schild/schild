@@ -16,7 +16,7 @@ func (gw *Gateway) forWAF() modules.ForWAF {
 	if now == nil {
 		now = time.Now
 	}
-	return modules.ForWAF{SettingsChanged: gw.rulesChanged, Released: gw.Released,
+	return modules.ForWAF{SettingsChanged: gw.rulesChanged,
 		OnLocal: gw.setConfigHash, Now: now}
 }
 

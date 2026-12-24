@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"net/netip"
-	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -37,9 +36,7 @@ func (gw *Gateway) eraseForGroup(ctx context.Context, ip netip.Addr, e *contract
 		gw.log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
 		return
 	}
-	if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-		gw.Released.Load(xs)
-	}
+	_ = gw.modules.Load().releasedClients.Reload(ctx)
 	gw.reloadAllowlist(ctx)
 	if gw.Requests != nil {
 		if _, err := gw.Requests.ForgetIP(ctx, ip); err != nil {

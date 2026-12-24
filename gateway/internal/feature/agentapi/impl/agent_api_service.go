@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -75,6 +76,7 @@ type AgentAPIService struct {
 	geo                geo.Geo
 	hotPath            hot_path.HotPath
 	allowlist          allowlist.Allowlist
+	releasedClients    released_clients.ReleasedClients
 	wafRules           waf.Rules
 	inspections        waf.Inspections
 	behaviourRules     behaviour.Rules
@@ -109,7 +111,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 14)
+	errs := make([]error, 15)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitoringSettings = counting.Settings()
@@ -130,6 +132,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
 	s.allowlist, errs[12] = modules.FindOrAbsent[allowlist.Allowlist](others, allowlist.NoAllowlist)
 	s.exceptions, errs[13] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
+	s.releasedClients, errs[14] = modules.FindOrAbsent[released_clients.ReleasedClients](others, released_clients.NoReleasedClients)
 	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
 	return errors.Join(errs...)
 }

@@ -178,7 +178,7 @@ func (s *DashboardService) recordRelease(ctx context.Context, r *http.Request, p
 // finishRelease applies what the committed change means in memory.
 func (s *DashboardService) finishRelease(ctx context.Context, p *releasePlan, res *releaseResult) {
 	if p.exception != nil {
-		s.Releases.Add(p.ip, p.exception.Sources, p.exception.Expires)
+		s.releasedClients.Add(p.ip, p.exception.Sources, p.exception.Expires)
 		res.ExceptionUntil, res.ExceptionSources = timeTextOrNil(p.exception.Expires), p.exception.Sources
 	}
 	if p.allow != nil {

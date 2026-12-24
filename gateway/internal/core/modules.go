@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -65,6 +66,8 @@ type moduleSet struct {
 	recordsAppliedConfig modules.RecordsAppliedConfig
 	// allowlist is the one to edit.
 	allowlist allowlist.EditsAllowlist
+	// releasedClients are those to edit.
+	releasedClients released_clients.EditsReleasedClients
 	// dashboard listens for the dashboard.
 	dashboard     dashboard.HasListener
 	leavesTraffic []modules.LeavesTraffic
@@ -109,7 +112,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			return gw.Config()
 		},
 		ForWAF:       gw.forWAF(),
-		ForBehaviour: modules.ForBehaviour{Released: gw.Released, SettingsChanged: gw.noteChangedSettings},
+		ForBehaviour: modules.ForBehaviour{SettingsChanged: gw.noteChangedSettings},
 		ForHotPath:   modules.ForHotPath{RulesOff: func() bool { return !gw.rulesOn.Load() }},
 		ForCluster:   gw.forCluster(),
 		ForAgentAPI:  gw.forAgentAPI(), ForDashboard: gw.forDashboard}
@@ -188,6 +191,9 @@ func (set *moduleSet) connect() (err error) {
 		return err
 	}
 	if set.allowlist, err = modules.FindOrAbsent(set.running, allowlist.NoAllowlist); err != nil {
+		return err
+	}
+	if set.releasedClients, err = modules.FindOrAbsent(set.running, released_clients.NoReleasedClients); err != nil {
 		return err
 	}
 	if set.dashboard, err = modules.FindOrAbsent(set.running, dashboard.NoListener); err != nil {

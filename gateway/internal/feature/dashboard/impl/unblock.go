@@ -295,7 +295,7 @@ func (s *DashboardService) recordBlockLifts(r *http.Request, p *unblockPlan, hel
 // finishUnblock applies what the committed change means in memory.
 func (s *DashboardService) finishUnblock(ctx context.Context, p *unblockPlan) {
 	if p.exception != nil {
-		s.Releases.Add(p.ip, p.exception.Sources, p.exception.Expires)
+		s.releasedClients.Add(p.ip, p.exception.Sources, p.exception.Expires)
 	}
 	if p.allow != nil {
 		s.reloadAllow(ctx)

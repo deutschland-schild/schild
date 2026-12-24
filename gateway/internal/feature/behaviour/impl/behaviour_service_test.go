@@ -100,16 +100,10 @@ func TestOnlyWebsitesAreCounted(t *testing.T) {
 	}
 }
 
-type nobody struct{}
-
-func (nobody) Has(netip.Addr, string, time.Time) bool { return false }
-func (nobody) Any() bool                              { return false }
-
 // An erasure on another node ends the block here, also one this node has no
 // record of.
 func TestErasureOfTheGroupEndsTheBlock(t *testing.T) {
 	core := newCore(t)
-	core.ForBehaviour.Released = nobody{}
 	m := NewBehaviourService(defaultSettings(), core.SchildCore, NewBehaviourState(core.SchildCore))
 	if err := test_config.Load(t, m, test_config.Storage(core.Store)); err != nil {
 		t.Fatal(err)

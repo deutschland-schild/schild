@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -110,11 +109,4 @@ func (gw *Gateway) cleanupComponents() {
 func (gw *Gateway) registerDefaultComponents() {
 	// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
 	gw.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
-	gw.registerComponent(newLoopComponent("released clients", func(ctx context.Context) {
-		every(ctx, time.Minute, func() {
-			if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-				gw.Released.Load(xs)
-			}
-		})
-	}))
 }

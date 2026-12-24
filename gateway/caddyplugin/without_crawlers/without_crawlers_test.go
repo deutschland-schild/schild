@@ -33,6 +33,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/jobs/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/released_clients/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"
