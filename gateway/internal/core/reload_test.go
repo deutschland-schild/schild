@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -19,18 +18,8 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
-func siteFile(t *testing.T, h *apptest.Harness) (path, text string) {
-	t.Helper()
-	path = filepath.Join(h.Dir, "schild.yaml")
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return path, string(b)
-}
-
 func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
-	level, _, _ := core.RunningModule[*allowlist.AllowlistService](t, h.Gateway).MatchFor(netip.MustParseAddr(ip), "", time.Now())
+	level, _, _ := apptest.ModuleOf[*allowlist.AllowlistService](h.Gateway).MatchFor(netip.MustParseAddr(ip), "", time.Now())
 	return level != ""
 }
 
@@ -40,8 +29,8 @@ func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
 func TestReloadOfSettings(t *testing.T) {
 	t.Parallel()
 	h := apptest.New(t, apptest.Options{})
-	path, text := siteFile(t, h)
-	store, gate, counters := apptest.DatabaseOf(h.Gateway), apptest.GateOf(h.Gateway), h.Gateway.Engine().EngineState
+	path, text := apptest.SiteFile(t, h)
+	store, gate, counters := apptest.DatabaseOf(h.Gateway), apptest.GateOf(h.Gateway), apptest.BehaviourOf(h.Gateway).Engine.EngineState
 
 	next := text + "waiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
 	settings := h.AllModuleSettings()
@@ -64,7 +53,7 @@ func TestReloadOfSettings(t *testing.T) {
 	if len(h.BehaviourSettings().RateLimits) != 1 || c.WaitingPage.On() || c.Retention.MaxSizeMB != 300 {
 		t.Errorf("settings after the reload: %+v %+v %+v", h.BehaviourSettings().RateLimits, c.WaitingPage, c.Retention)
 	}
-	if apptest.DatabaseOf(h.Gateway) != store || apptest.GateOf(h.Gateway) != gate || h.Gateway.Engine().EngineState != counters {
+	if apptest.DatabaseOf(h.Gateway) != store || apptest.GateOf(h.Gateway) != gate || apptest.BehaviourOf(h.Gateway).Engine.EngineState != counters {
 		t.Error("the reload built new state")
 	}
 	back, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
@@ -84,8 +73,8 @@ func TestReloadOfSettings(t *testing.T) {
 func TestConfigVersionOfAReload(t *testing.T) {
 	t.Parallel()
 	h := apptest.New(t, apptest.Options{})
-	path, text := siteFile(t, h)
-	before := h.Gateway.ConfigHash()
+	path, text := apptest.SiteFile(t, h)
+	before := apptest.ConfigHashOf(h.Gateway)
 	next := []byte(text + "waiting_page: {enabled: false}\n")
 	if err := os.WriteFile(path, next, 0o600); err != nil {
 		t.Fatal(err)
@@ -94,13 +83,13 @@ func TestConfigVersionOfAReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Gateway.ConfigHash() != before {
+	if apptest.ConfigHashOf(h.Gateway) != before {
 		t.Error("a file that is not in force counts")
 	}
 	if err := change.Apply(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if h.Gateway.ConfigHash() == before {
+	if apptest.ConfigHashOf(h.Gateway) == before {
 		t.Error("the config version stayed")
 	}
 }
@@ -110,7 +99,7 @@ func TestConfigVersionOfAReload(t *testing.T) {
 func TestReloadNamesStartOnlySettings(t *testing.T) {
 	t.Parallel()
 	h := apptest.New(t, apptest.Options{})
-	path, text := siteFile(t, h)
+	path, text := apptest.SiteFile(t, h)
 	next := text + "ingress: {trusted_proxies: [192.0.2.0/24]}\nretention: {raw_ip_days: 3, max_size_mb: 300}\n"
 	_, err := h.Gateway.CheckSite(path, []byte(next))
 	var start *core.StartOnlyError

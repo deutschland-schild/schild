@@ -23,13 +23,14 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 // tlsBench is a gateway with HTTPS websites: certificates of the internal
 // CA of Caddy, and a port of its own for HTTP.
 type tlsBench struct {
-	*reloadBench
+	*reload_bench.ReloadBench
 	httpPort string
 	global   string
 }
@@ -40,9 +41,9 @@ func newTLSBench(t *testing.T, options, sites string) *tlsBench {
 	t.Helper()
 	_, hp, _ := net.SplitHostPort(apptest.FreeAddr(t))
 	g := tlsGlobal(hp, options)
-	b := &tlsBench{reloadBench: &reloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: g + sites}), t: t}, httpPort: hp, global: g}
+	b := &tlsBench{ReloadBench: &reload_bench.ReloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: g + sites}), T: t}, httpPort: hp, global: g}
 	b.WaitFor("the ingress of the start runs", func() bool {
-		_, err := b.reloadFile()
+		_, err := b.ReloadFile()
 		return err == nil
 	})
 	return b
@@ -97,7 +98,7 @@ func (b *tlsBench) plainHTTP(host string) (int, string) {
 }
 
 func (b *tlsBench) waitCert(host string, certs ...tls.Certificate) {
-	b.t.Helper()
+	b.T.Helper()
 	b.WaitFor("a certificate for "+host, func() bool {
 		_, _, err := b.get(host, host, certs...)
 		return err == nil
@@ -105,29 +106,29 @@ func (b *tlsBench) waitCert(host string, certs ...tls.Certificate) {
 }
 
 func (b *tlsBench) lock(id string) {
-	b.t.Helper()
+	b.T.Helper()
 	pw := "korrekt-pferd-batterie"
-	if _, err := locks(b.t, b.Gateway).SetAccess(context.Background(), id, accesslock.AccessLockChange{
+	if _, err := apptest.AccessLockOf(b.T, b.Gateway).SetAccess(context.Background(), id, accesslock.AccessLockChange{
 		Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
-		b.t.Fatal(err)
+		b.T.Fatal(err)
 	}
 }
 
 // refused: the reload of text is refused, for the lock when forLock.
 func (b *tlsBench) refused(name, text string, forLock bool) {
-	b.t.Helper()
-	b.write(text)
-	_, err := b.reloadFile()
+	b.T.Helper()
+	b.Write(text)
+	_, err := b.ReloadFile()
 	if err == nil || forLock && !strings.Contains(err.Error(), "access lock") {
-		b.t.Errorf("%s: %v", name, err)
+		b.T.Errorf("%s: %v", name, err)
 	}
 }
 
 func (b *tlsBench) accepted(name, text string) {
-	b.t.Helper()
-	b.write(text)
-	if _, err := b.reloadFile(); err != nil {
-		b.t.Errorf("%s: %v", name, err)
+	b.T.Helper()
+	b.Write(text)
+	if _, err := b.ReloadFile(); err != nil {
+		b.T.Errorf("%s: %v", name, err)
 	}
 }
 
@@ -311,7 +312,7 @@ func TestIngressReloadKeepsLockOverHTTPS(t *testing.T) {
 		b.lock("intern.example")
 		plain := func(when string) {
 			t.Helper()
-			if code, body := getHost(t, "http://"+b.IngressAddr+"/", "intern.example"); code != http.StatusServiceUnavailable {
+			if code, body := apptest.GetHost(t, "http://"+b.IngressAddr+"/", "intern.example"); code != http.StatusServiceUnavailable {
 				t.Fatalf("%s: http://intern.example answers %d %q", when, code, body)
 			}
 		}

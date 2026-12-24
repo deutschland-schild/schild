@@ -5,7 +5,7 @@
 #   scripts/mixed-version-test.sh [tag]      default: v0.1.0-alpha.15
 #
 # It builds the tests of the earlier release from the tag, in a temporary
-# directory, together with gateway/internal/core/testdata/mixed, and hands
+# directory, together with gateway/internal/feature/cluster/test/testdata/mixed, and hands
 # the binary to TestMixedVersion* in SCHILD_OLD_APP_TEST. Nothing in the
 # checkout changes. Set CGO_ENABLED=0 where cgo does not link. In a release up to
 # 0.1.0-alpha.15 internal/core was internal/app.
@@ -17,8 +17,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 git -C "$root" archive "$tag" | tar -x -C "$tmp"
-cp "$root"/gateway/internal/core/testdata/mixed/*_test.go "$tmp/gateway/internal/app/"
+cp "$root"/gateway/internal/feature/cluster/test/testdata/mixed/*_test.go "$tmp/gateway/internal/app/"
 (cd "$tmp/gateway" && go test -c ./internal/app -o "$tmp/old.test")
 
 cd "$root/gateway"
-SCHILD_OLD_APP_TEST="$tmp/old.test" go test ./internal/core -run '^TestMixedVersion' -count=1 -v
+SCHILD_OLD_APP_TEST="$tmp/old.test" go test ./internal/feature/cluster/test -run '^TestMixedVersion' -count=1 -v

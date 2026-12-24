@@ -1,7 +1,7 @@
 ## Schild Gateway (`schild`, MVP-02, MVP-09 server side) and Schild Agent
 ## (`schild-agent`, MVP-11), both built from gateway/. Targets are prefixed
 ## "gateway-"; the root Makefile includes this file.
-## gateway-test runs vet (dev and release tags) and all tests, internal/core
+## gateway-test runs vet (dev and release tags) and all tests, those of whole gateways
 ## split across APP_TEST_PROCS processes; gateway-unit is the fast loop.
 
 # Default fixture (set in the root Makefile); dbip downloads DB-IP Lite at build time (stage 3).
@@ -14,49 +14,53 @@ GATEWAY_BUILDER ?= $(BUILDX_BUILDER) ## docker buildx builder for gateway-image 
 .PHONY: gateway-smoke gateway-tarball gateway-deb gateway-pkgtest gateway-geo-pin
 .PHONY: gateway-unit gateway-test gateway-race gateway-bench gateway-coraza gateway-run gateway-image gateway-agent gateway-agent-deps gateway-bot-snapshot bot-snapshot gateway-crowdsec-snapshot crowdsec-snapshot
 
-# The tests of internal/core wait for real time and most of them cannot run in parallel inside one process
-# (issue #57). So they run as APP_TEST_PROCS processes side by side, from one test binary
-# (internal/tools/splittest). The default fits the four cores of a hosted runner.
-# `go test ./internal/core/...` works as before and runs them in one process.
-APP_TEST_PROCS ?= 4 ## processes that run the internal/core tests in parallel (splittest)
-# The parallel tests of internal/core run in processes of at most this many tests, one process after the
-# other: a test process keeps memory of every test it ran (11 GiB for all 112 under the race detector).
-APP_TEST_BATCH ?= 32 ## tests per parallel internal/core process before the next process starts
-# The limit of each of the two runs of internal/core (parallel tests, sequential tests), from its first test
-# (the build does not count). A run needs two to three minutes on four cores; the limit is well below the
-# one of the CI jobs, so a test that hangs ends with its stacks in the log and not with a cancelled job.
-APP_TEST_TIMEOUT ?= 15m ## limit of each internal/core run (parallel and sequential)
+# The packages whose tests run whole gateways: internal/core and the folder test of a feature. The
+# list comes from the folders, so a new one is picked up automatically. Their tests wait for real time and most
+# of them cannot run in parallel inside one process (issue #57). So the tests of a package run as
+# APP_TEST_PROCS processes side by side, from one test binary (internal/tools/splittest). The default fits the
+# four cores of a hosted runner. `go test ./internal/core` works as well and runs them in one process.
+WHOLE_GATEWAY = ./internal/core $$(ls -d ./internal/feature/*/test)
+NOT_WHOLE_GATEWAY = grep -vE '/internal/core$$|/internal/feature/[^/]+/test$$'
+APP_TEST_PROCS ?= 4 ## processes that run the tests of one whole-gateway package in parallel (splittest)
+# The parallel tests of such a package run in processes of at most this many tests, one process after the
+# other: a test process keeps memory of every test it ran (11 GiB for 112 under the race detector).
+APP_TEST_BATCH ?= 32 ## tests per parallel whole-gateway process before the next process starts
+# The limit of each run of splittest (the parallel or the sequential tests of one package), from its first test
+# (the build does not count). It is well below the one of the CI jobs, so a test that hangs ends with its
+# stacks in the log and not with a cancelled job.
+APP_TEST_TIMEOUT ?= 15m ## limit of each whole-gateway run (parallel and sequential, per package)
 # go test of the module, to run inside gateway/. $(1): the flags of go test.
-#   1. The parallel tests of internal/core run at the same time as the other packages.
-#   2. The sequential tests of internal/core run when both ended. Among them are the tests that measure (a
-#      count in a window of real time, an upper bound): they fail when other packages take the CPU.
+#   1. The parallel tests that run whole gateways run at the same time as the other packages, one package
+#      after the other.
+#   2. The sequential ones run when both ended. Among them are the tests that measure (a count in a window of
+#      real time, an upper bound): they fail when other packages take the CPU.
 # splittest writes a line for every test that starts and ends, at once, so the log shows what ran when a job
 # is cancelled, and the output of a test that failed in one piece. Every part runs to its end, also when one
 # fails: the shell of make stops at the first command that fails (-e), so the status of a command that may
 # fail is taken with && and ||, never with $$? on the next line. GO_TEST_TIMEOUT is the limit of every other
-# package, APP_TEST_TIMEOUT the one of each of the two runs of splittest.
+# package, APP_TEST_TIMEOUT the one of each run of splittest.
 APP_SPLITTEST = $(GO) run ./internal/tools/splittest -procs $(APP_TEST_PROCS) -batch $(APP_TEST_BATCH) $(1) -timeout $(APP_TEST_TIMEOUT)
-GATEWAY_GO_TEST = { $(call APP_SPLITTEST,$(1)) -only parallel & apppid=$$!; \
-	$(GO) test -timeout $(GO_TEST_TIMEOUT) $(1) $$($(GO) list ./... | grep -v '/internal/core$$') && others=0 || others=$$?; \
+# $(1): the flags of go test, $(2): parallel or sequential. Names every package that failed.
+WHOLE_GATEWAY_TEST = { failed=; for p in $(WHOLE_GATEWAY); do $(call APP_SPLITTEST,$(1)) -pkg $$p -only $(2) || failed="$$failed $$p"; done; \
+	[ -z "$$failed" ] || { echo "gateway: $(2) tests FAILED in$$failed, see the lines of splittest above"; false; }; }
+GATEWAY_GO_TEST = { $(call WHOLE_GATEWAY_TEST,$(1),parallel) & apppid=$$!; \
+	$(GO) test -timeout $(GO_TEST_TIMEOUT) $(1) $$($(GO) list ./... | $(NOT_WHOLE_GATEWAY)) && others=0 || others=$$?; \
 	wait $$apppid && par=0 || par=$$?; \
-	$(call APP_SPLITTEST,$(1)) -only sequential && seq=0 || seq=$$?; \
-	[ $$others = 0 ] || echo "gateway: a package other than internal/core FAILED (status $$others), see go test above"; \
-	[ $$par = 0 ] || echo "gateway: parallel tests of internal/core FAILED (status $$par), see the lines of splittest above"; \
-	[ $$seq = 0 ] || echo "gateway: sequential tests of internal/core FAILED (status $$seq), see the lines of splittest above"; \
+	$(call WHOLE_GATEWAY_TEST,$(1),sequential) && seq=0 || seq=$$?; \
+	[ $$others = 0 ] || echo "gateway: a package that runs no whole gateway FAILED (status $$others), see go test above"; \
 	[ $$others = 0 ] && [ $$par = 0 ] && [ $$seq = 0 ]; }
 
-# Fast developer feedback: unit tests of every internal package except internal/core, in short mode
-# (load and performance tests skip themselves). internal/core starts real gateways and measures time
-# windows, so it only runs in gateway-test. The packages come from `go list`, so new internal packages
-# are picked up automatically.
-gateway-unit: ## fast unit tests: go test -short on ./internal/... except internal/core (< 15 s)
-	cd gateway && $(GO) test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) $$($(GO) list ./internal/... | grep -v '/internal/core$$')
+# Fast developer feedback: unit tests of every internal package except those that run whole gateways, in short
+# mode (load and performance tests skip themselves). The packages come from `go list`, so new internal
+# packages are picked up automatically.
+gateway-unit: ## fast unit tests: go test -short on ./internal/... without the whole-gateway tests (< 15 s)
+	cd gateway && $(GO) test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) $$($(GO) list ./internal/... | $(NOT_WHOLE_GATEWAY))
 
 gateway-test: ## go vet (dev and release tags) + the full gateway test suite
 	cd gateway && $(GO) vet ./... && $(GO) vet -tags release ./... && $(call GATEWAY_GO_TEST,$(GO_TEST_FLAGS)) && $(GO) test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) -tags release ./internal/core
 
 gateway-race: ## tests with the race detector (needs cgo; short mode like make test)
-	# 25 minutes for a package (GO_TEST_TIMEOUT) and 15 for internal/core (APP_TEST_TIMEOUT) stay below
+	# 25 minutes for a package (GO_TEST_TIMEOUT) and 15 for a run of splittest (APP_TEST_TIMEOUT) stay below
 	# the limit of the CI job (go-race, 30 minutes).
 	cd gateway && export CGO_ENABLED=1 && $(call GATEWAY_GO_TEST,-race $(GO_TEST_FLAGS))
 

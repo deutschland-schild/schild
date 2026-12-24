@@ -11,14 +11,14 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // No two listeners of schild share an address (ADR-0007), also when one lies in
 // schild.yaml and the other with a module.
 func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
-	core.Parallel(t)
+	apptest.Parallel(t)
 	const portalOn, agentOn = `{"enabled": true, "listen": "127.0.0.1:9555"}`, `{"listen": "127.0.0.1:9555"}`
 	for _, c := range []struct {
 		name, yaml string
@@ -58,8 +58,8 @@ func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 
 // Without Caddy the core refuses such a config itself.
 func TestStartRefusedByTheAddressOfAnotherListener(t *testing.T) {
-	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{NewFails: true, ModuleSettings: map[string]string{"integrationapi": integrationAPIOn("127.0.0.1:9555")["integrationapi"], "agentapi": `{"listen": "127.0.0.1:9555"}`}})
+	apptest.Parallel(t)
+	h := apptest.New(t, apptest.Options{NewFails: true, ModuleSettings: map[string]string{"integrationapi": api_clients.IntegrationAPIOn("127.0.0.1:9555")["integrationapi"], "agentapi": `{"listen": "127.0.0.1:9555"}`}})
 	if !strings.Contains(h.NewErr.Error(), "agentapi.listen") {
 		t.Errorf("%v does not name agentapi.listen", h.NewErr)
 	}
@@ -76,8 +76,8 @@ func TestNoWebsiteOnTheListenerOfAModule(t *testing.T) {
 	}
 	website := "{\n\tauto_https off\n}\nhttp://a.example:" + port + " {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	for module, settings := range map[string]map[string]string{
-		"integrationapi": integrationAPIOn(addr),
-		"agentapi":       agentAPIOn(addr),
+		"integrationapi": api_clients.IntegrationAPIOn(addr),
+		"agentapi":       api_clients.AgentAPIOn(addr),
 	} {
 		t.Run(module, func(t *testing.T) {
 			refusal := module + ".listen " + addr + " is also the address of a website"
@@ -94,7 +94,7 @@ func TestNoWebsiteOnTheListenerOfAModule(t *testing.T) {
 			if h.Gateway.RunningModules()[0] != before {
 				t.Error("the refused reload replaced the modules")
 			}
-			if code, _ := getHost(t, "http://"+addr+"/", "a.example:"+port); code != http.StatusOK {
+			if code, _ := apptest.GetHost(t, "http://"+addr+"/", "a.example:"+port); code != http.StatusOK {
 				t.Errorf("the website answers %d after the refused reload", code)
 			}
 		})

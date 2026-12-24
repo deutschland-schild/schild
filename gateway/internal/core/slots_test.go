@@ -64,7 +64,8 @@ func (m *slotModule) Connect(builtModules modules.BuiltModules) error {
 }
 
 func (m *slotModule) StartSlot() modules.StartSlot { return m.start }
-func (m *slotModule) StopSlot() modules.StopSlot   { return m.stop }
+
+func (m *slotModule) StopSlot() modules.StopSlot { return m.stop }
 
 func (m *slotModule) Start() {
 	m.steps.mu.Lock()

@@ -1109,6 +1109,13 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - Open: with a refused Caddyfile, `schild preflight` prints `result: REFUSE (Caddyfile)`, then `result: PASS` for its own checks of the keys, and then the error. The docs do not mention it.
   - Left for the next release: `00-installieren.md` still names the image `0.1.0-alpha.17`, which does not know `schild off`.
   - The whole suite ran at the end, see the state of the tests. The build of the website did not run. The snippets for `schild`, `schild_name` and `schild_off` went through `schild ingress validate --adapt-only` only. What the docs say about open connections was taken from the notes above and `FEAT-01` and not tried again.
+- [x] The files that lie directly in `internal/core`
+  - The claim on `TMPDIR` is in `lib/body_temp`. `lifecycle.go` and `loops.go` are gone: `Component`, `Reloadable` and `Cleaner` had no user but their test. The one loop of the core starts in `Gateway.Loops`. Six small files joined the files of their subject.
+  - The tests of a feature in a whole gateway moved from `internal/core` to `feature/<name>/test`, without a change to what they check. What several of them need is in `apptest`, `apptest/group_of_gateways`, `apptest/reload_bench` and `apptest/api_clients`.
+  - `core/for_tests.go` (tag `!release`) gives the tests outside of the core what they need of a `Gateway`.
+  - `TestModuleImports` lets everything below `internal/apptest` import any `impl`, and refuses an import of `internal/apptest` in code that is no test.
+  - `make gateway-test` runs `splittest` for each of these packages. `make gateway-unit` leaves them out.
+  - Left: `SchildCore.BotsNow` is a clock for the tests of one feature.
 - [ ] ADR for the lasting rules, with the acceptance of this RFC
 - [ ] Independent review (tier 3)
 - **State of the tests** (2026-12-24)

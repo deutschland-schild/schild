@@ -5,20 +5,19 @@
 //
 // # Which test may run in parallel
 //
-// The tests of internal/core wait for real time most of the time, so they
-// run in parallel where nothing of the process is theirs alone. A test
-// function calls core.Parallel(t) as its first statement (never t.Parallel
-// itself, see there for the reason) unless one of these holds, for the test
-// itself or for a helper it calls:
+// The tests that run whole gateways (internal/core and feature/<name>/test)
+// wait for real time most of the time, so they run in parallel where nothing of the
+// process is theirs alone. A test function calls Parallel(t) of this package as its
+// first statement (never t.Parallel itself, see there for the reason) unless one of
+// these holds, for the test itself or for a helper it calls:
 //
 //   - It starts the embedded Caddy (Options.Listeners) or reads a Caddyfile
 //     (Options.Caddyfile). A process has one Caddy, and the check of a
 //     Caddyfile binds a gate for a moment. New refuses both in a parallel
 //     test.
-//   - It changes something of the package: a hook or a time of package core
-//     (the functions core.Set..., core.OneGroupHashKey, core.StartAsBuildBefore
-//     and variables such as loopRestart). These are for every gateway of the
-//     process.
+//   - It changes something of the package: a hook or a time of a module
+//     (the functions Set... of this package, group_of_gateways.OneGroupHashKey).
+//     These are for every gateway of the process.
 //   - It changes the process: t.Setenv, os.Chdir, TMPDIR.
 //   - It measures: it counts what happens in a window of real time, has an
 //     upper bound for a duration, or reads the memory or CPU of the process.

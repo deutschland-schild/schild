@@ -198,7 +198,7 @@ func TestDecodeBlockRecordValidLiftIDAndHashedBlocks(t *testing.T) {
 func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	s := NewState(func() time.Time { return now })
+	s := newState(func() time.Time { return now })
 
 	const selfOrigin, otherOrigin = "origin-self", "origin-other"
 	const ip = "203.0.113.40"
@@ -297,7 +297,7 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 func TestSelectToStartWinnerAndTieBreak(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	s := NewState(func() time.Time { return now })
+	s := newState(func() time.Time { return now })
 	key := mustKey(t, "203.0.113.50")
 
 	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA9", Scenario: "scan", Until: now.Add(20 * time.Minute)})
@@ -332,7 +332,7 @@ func TestSelectToStartWinnerAndTieBreak(t *testing.T) {
 func TestReleaseMemoryBoundariesAndCap(t *testing.T) {
 	t.Parallel()
 	base := time.Date(2026, 11, 27, 10, 0, 0, 500e6, time.UTC)
-	s := NewState(func() time.Time { return base })
+	s := newState(func() time.Time { return base })
 	key := mustKey(t, "203.0.113.60")
 
 	s.NoteReleased(key)
@@ -353,7 +353,7 @@ func TestReleaseMemoryBoundariesAndCap(t *testing.T) {
 	}
 
 	// Eviction at releasesMax: oldest entry is evicted.
-	s2 := NewState(nil)
+	s2 := newState(nil)
 	for i := 0; i < releasesMax+5; i++ {
 		ip := fmt.Sprintf("198.18.%d.%d", i/256, i%256)
 		s2.NoteReleasedAt(mustKey(t, ip), base.Add(time.Duration(i)*time.Millisecond))
@@ -374,7 +374,7 @@ func TestReleaseMemoryBoundariesAndCap(t *testing.T) {
 func TestErasureClockBoundPruneAndApply(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 11, 27, 10, 0, 0, 500e6, time.UTC)
-	s := NewState(func() time.Time { return at })
+	s := newState(func() time.Time { return at })
 	key := mustKey(t, "203.0.113.77")
 
 	s.NoteErased(key, at, at.Add(time.Hour))
@@ -416,7 +416,7 @@ func TestErasureClockBoundPruneAndApply(t *testing.T) {
 func TestClientIncidentsResolveAndKnownNumbers(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	s := NewState(func() time.Time { return now })
+	s := newState(func() time.Time { return now })
 	key := mustKey(t, "203.0.113.80")
 
 	s.Put(&Block{Key: key, Bits: 32, Incident: "DDDD-AAA3", Until: now.Add(10 * time.Minute), Node: "web-1", Self: true})
@@ -465,7 +465,7 @@ func TestClientIncidentsResolveAndKnownNumbers(t *testing.T) {
 func TestReconcileRuleMatrix(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 500e6, time.UTC)
-	s := NewState(func() time.Time { return now })
+	s := newState(func() time.Time { return now })
 
 	kErased := mustKey(t, "203.0.113.101")
 	kLifted := mustKey(t, "203.0.113.102")
@@ -542,7 +542,7 @@ func TestReconcileRuleMatrix(t *testing.T) {
 func TestReconcilePublishRateAndMaxCap(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	s := NewState(func() time.Time { return now })
+	s := newState(func() time.Time { return now })
 
 	// 1. Per-tick cap: 60 running own blocks -> 50 published, 10 waiting.
 	running := make([]behaviour.Block, blocksPerTick+10)
@@ -582,7 +582,7 @@ func TestReconcilePublishRateAndMaxCap(t *testing.T) {
 func TestConcurrentIncidentKnownAndErasures(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	s := NewState(func() time.Time { return now })
+	s := newState(func() time.Time { return now })
 	key := mustKey(t, "203.0.113.200")
 	rec := makeBlockRecord(t, "other", "RACE-AAA2", "203.0.113.200", 32, "dashboard", now, now.Add(15*time.Minute), "web-2")
 

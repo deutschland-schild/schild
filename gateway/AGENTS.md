@@ -102,17 +102,17 @@ These are contracts, not style:
 Run from the repository root unless noted:
 
 ```sh
-make gateway-unit          # fast loop: go test -short on ./internal/... except internal/core (< 15 s)
+make gateway-unit          # fast loop: go test -short on ./internal/..., without whole gateways (< 15 s)
 cd gateway && go test .    # module root guardrails: import boundaries, shape of a feature, overview of the interfaces, quality
 cd gateway && go test -race ./internal/...   # race detector when concurrency changes (needs cgo, CGO_ENABLED=1)
 golangci-lint run ./...    # v2 config at repo root: errcheck, errorlint, exhaustive, gocritic, gosec
 cd gateway && go vet ./... # same as in make gateway-test; also run with -tags release
-make gateway-test          # vet (dev and release tags) + full suite (internal/core split across processes)
+make gateway-test          # vet (dev and release tags) + full suite (tests of whole gateways split across processes)
 ```
 
 Use `make gateway-unit` while editing and `make gateway-test` before a commit:
-`internal/core` starts real gateways and measures time windows, so `gateway-test`
-runs it in separate processes (`APP_TEST_PROCS`). `make gateway-bench` runs the
+the tests of `internal/core` and `internal/feature/<name>/test` start real gateways and
+measure time windows, so `gateway-test` runs them in separate processes (`APP_TEST_PROCS`). `make gateway-bench` runs the
 overhead benchmarks (`internal/feature/hot_path/impl/request_path`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
 In a sandbox with a read-only module cache, run Go with
 `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch

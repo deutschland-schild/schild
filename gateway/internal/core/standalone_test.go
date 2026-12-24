@@ -6,7 +6,6 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -17,7 +16,6 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -27,7 +25,7 @@ import (
 // network rules): a clean request passes, an attack attempt is blocked by
 // the CRS in autoblock and never reaches the backend.
 func TestLocalDecisions(t *testing.T) {
-	core.Parallel(t)
+	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
 	if r := h.Visit("GET", "/hello", "198.51.100.23", "", ""); r.StatusCode != 200 {
 		t.Fatalf("clean: %d", r.StatusCode)
@@ -44,36 +42,15 @@ func TestLocalDecisions(t *testing.T) {
 	}
 }
 
-const ingressCaddyfile = `{
-	auto_https off
-}
-
-(schild) {
-	schild
-}
-
-http://shop.example:{port}, http://www.shop.example:{port} {
-	import schild
-	@probes path /wp-login.php /xmlrpc.php
-	respond @probes 404
-	reverse_proxy {backend}
-}
-
-http://api.example:{port} {
-	import schild
-	reverse_proxy {backend}
-}
-`
-
 // TestStandaloneIngressRun runs `schild run` as the ingress: the operator's
 // Caddyfile with the schild directive, no network.
 func TestStandaloneIngressRun(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: ingressCaddyfile})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.IngressCaddyfile})
 	base := "http://" + h.IngressAddr
 	_, port, _ := strings.Cut(h.IngressAddr, ":")
 	hostGet := func(host, path string) (int, string) {
 		t.Helper()
-		return getHost(t, base+path, host+":"+port)
+		return apptest.GetHost(t, base+path, host+":"+port)
 	}
 	if code, body := hostGet("shop.example", "/hello"); code != 200 || body != "app ok" {
 		t.Fatalf("shop: %d %q", code, body)
@@ -90,7 +67,7 @@ func TestStandaloneIngressRun(t *testing.T) {
 	if code, _ := hostGet("shop.example", "/.schild/readyz"); code != 200 {
 		t.Fatalf("readyz: %d", code)
 	}
-	if code, _ := get(t, "http://"+h.DashAddr+"/healthz", nil); code != 200 {
+	if code, _ := apptest.Get(t, "http://"+h.DashAddr+"/healthz", nil); code != 200 {
 		t.Fatalf("dashboard: %d", code)
 	}
 	if h.Hits.Load() != 2 {
@@ -164,7 +141,7 @@ http://open.example:{port} {
 `})
 	pw := "korrekt-pferd-batterie"
 	for _, w := range []string{"secret.example", "_.kunden.example"} {
-		if _, err := locks(t, h.Gateway).SetAccess(context.Background(), w, accesslock.AccessLockChange{
+		if _, err := apptest.AccessLockOf(t, h.Gateway).SetAccess(context.Background(), w, accesslock.AccessLockChange{
 			Protection: access.Protection{Website: w, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 			t.Fatalf("lock %s: %v", w, err)
 		}
@@ -212,7 +189,7 @@ func rawStatus(t *testing.T, addr, host, path string) int {
 
 // TestIngressFor checks the helper used by `schild ingress validate`.
 func TestIngressFor(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Caddyfile: ingressCaddyfile, Extra: "", Mode: "observe"})
+	h := apptest.New(t, apptest.Options{Caddyfile: apptest.IngressCaddyfile, Extra: "", Mode: "observe"})
 	ing, err := caddy_config.CheckCaddyfile(h.Gateway.Config(), filepath.Join(h.Dir, "data"), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -220,26 +197,4 @@ func TestIngressFor(t *testing.T) {
 	if ing.StorageRoot != filepath.Join(h.Dir, "caddy") || len(ing.Check.Sites) != 2 {
 		t.Fatalf("%+v", ing.Check)
 	}
-}
-
-func getHost(t *testing.T, url, host string) (int, string) {
-	t.Helper()
-	req, _ := http.NewRequest("GET", url, nil)
-	req.Host = host
-	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
-	req.Header.Set("Accept", "text/html")
-	var resp *http.Response
-	var err error
-	for i := 0; i < 100; i++ {
-		if resp, err = http.DefaultClient.Do(req); err == nil {
-			break
-		}
-		time.Sleep(30 * time.Millisecond)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, string(b)
 }

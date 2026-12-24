@@ -25,7 +25,6 @@ import (
 
 // TestFirewallBlocksLeaveOutOwnAndCapByPriority verifies firewall block filtering and capping (FEAT-10).
 func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
-	Parallel(t)
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: behaviourconfig.BehaviourConfig{}})
 	eng.Now = func() time.Time { return now }

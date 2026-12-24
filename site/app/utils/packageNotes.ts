@@ -1,9 +1,12 @@
 // Explanations for the package browser. Discovery and relationships come from the Go files.
 export const packageNotes: Record<string, string> = {
   apptest: 'Builds a complete gateway with a test backend for integration tests.',
+  'apptest/api_clients': 'Calls the dashboard, the agent API and the integration API of a gateway in a test.',
   'apptest/api_schema': 'Checks answers in tests against the schemas of the dashboard API.',
   'apptest/embedded_caddy': 'Runs configs of Caddy in a test, with one gate behind them.',
+  'apptest/group_of_gateways': 'Starts gateways of one group in a test.',
   'apptest/loaded_build': 'Runs the modules a test imports as a build of their own, behind Caddy.',
+  'apptest/reload_bench': 'Runs a gateway behind Caddy whose Caddyfile a test writes and reloads.',
   'apptest/server_files': 'Makes the files of a server in a test, for the monitoring to read.',
   'apptest/test_commands': 'Runs the commands of the host against a gateway and reads their audit entries.',
   'apptest/test_config': 'Plays one config of a gateway for the test of a module.',

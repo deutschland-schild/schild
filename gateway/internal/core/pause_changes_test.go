@@ -33,11 +33,16 @@ func (m *pausingModule) Build(context.Context, modules.SchildCore) (modules.Schi
 }
 
 func (m *pausingModule) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
-func (m *pausingModule) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
-func (m *pausingModule) Start()                       { m.step("starts") }
-func (m *pausingModule) Stop()                        { m.step("stops") }
-func (m *pausingModule) PauseChanges()                { m.step("pauses") }
-func (m *pausingModule) ResumeChanges()               { m.step("resumes") }
+
+func (m *pausingModule) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
+func (m *pausingModule) Start() { m.step("starts") }
+
+func (m *pausingModule) Stop() { m.step("stops") }
+
+func (m *pausingModule) PauseChanges() { m.step("pauses") }
+
+func (m *pausingModule) ResumeChanges() { m.step("resumes") }
 
 // However a reload ends, the service that ran at its start is paused before the check and
 // resumes once, after the last step. Discard comes for every config Caddy has seen, long
@@ -66,7 +71,7 @@ func TestAReloadPausesTheChangesUntilItIsThrough(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var steps []string
 			h := apptest.New(t, apptest.Options{})
-			path, text := siteFile(t, h)
+			path, text := apptest.SiteFile(t, h)
 			if err := h.Stop(); err != nil {
 				t.Fatal(err)
 			}

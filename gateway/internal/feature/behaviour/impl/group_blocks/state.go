@@ -158,8 +158,8 @@ type State struct {
 	pruned time.Time
 }
 
-// NewState creates a new State using now as its clock (defaults to time.Now if nil).
-func NewState(now func() time.Time) *State {
+// newState creates a new State using now as its clock (defaults to time.Now if nil).
+func newState(now func() time.Time) *State {
 	return &State{
 		clock:    now,
 		held:     map[string]*Block{},

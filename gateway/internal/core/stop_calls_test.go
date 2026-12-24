@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audittest"
@@ -54,19 +55,19 @@ func TestStopWaitsForRunningCalls(t *testing.T) {
 
 func stopDuringCall(t *testing.T, api string) {
 	portalAddr := apptest.FreeAddr(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites,
-		ModuleSettings: integrationAPIOn(portalAddr)})
-	browser := newDashClient(t)
-	if code, b := browser.call("POST", h.DashAddr, "/auth/setup", map[string]string{"password": h.Password, "setup_code": h.SetupCode}); code != http.StatusOK {
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.TwoWebsites,
+		ModuleSettings: api_clients.IntegrationAPIOn(portalAddr)})
+	browser := api_clients.NewDashClient(t)
+	if code, b := browser.Call("POST", h.DashAddr, "/auth/setup", map[string]string{"password": h.Password, "setup_code": h.SetupCode}); code != http.StatusOK {
 		t.Fatalf("setup: %d %s", code, b)
 	}
-	token := addAgentToken(t, h, contractapi.ScopeRulesWrite)
-	key, _ := addPortalKey(t, h, "portal-a", []string{"a.example"}, integration.CapTrafficRead)
+	token := api_clients.AddAgentToken(t, h, contractapi.ScopeRulesWrite)
+	key, _ := api_clients.AddPortalKey(t, h, "portal-a", []string{"a.example"}, integration.CapTrafficRead)
 	held := &heldRepos{changed: make(chan struct{}), release: make(chan struct{})}
 	dash, agent := h.Module[*dashboard.DashboardService](), h.Module[*agentapi.AgentAPIService]()
 	held.RuleRepositories = dash.RuleRepositories
 	dash.RuleRepositories, agent.RuleRepositories = held, held
-	waiting := openWaitingCalls(t, h, browser.http)
+	waiting := openWaitingCalls(t, h, browser.Http)
 
 	answer := make(chan apiAnswer, 1)
 	release := func() { close(held.release) }
@@ -75,14 +76,14 @@ func stopDuringCall(t *testing.T, api string) {
 	case "dashboard":
 		operation = "dashboard:resetRuleRepository"
 		go func() {
-			code, b := browser.call("POST", h.DashAddr, "/rule-repositories/crowdsec/reset", nil)
+			code, b := browser.Call("POST", h.DashAddr, "/rule-repositories/crowdsec/reset", nil)
 			answer <- apiAnswer{code, b}
 		}()
 		<-held.changed
 	case "agent":
 		operation = "agent:" + contractapi.OpResetRuleRepository
 		go func() {
-			code, b := callAgent(t, h.AgentAddr, token, "POST", "/agent/v0/rule-repositories/crowdsec/reset", "")
+			code, b := api_clients.CallAgent(t, h.AgentAddr, token, "POST", "/agent/v0/rule-repositories/crowdsec/reset", "")
 			answer <- apiAnswer{code, b}
 		}()
 		<-held.changed
@@ -150,7 +151,7 @@ func stopDuringCall(t *testing.T, api string) {
 // each one that ended.
 func openWaitingCalls(t *testing.T, h *apptest.Harness, client *http.Client) <-chan struct{} {
 	ended := make(chan struct{}, 3)
-	reader, firewallToken := addAgentToken(t, h, contractapi.ScopeAgentRead), addAgentToken(t, h, contractapi.ScopeFirewallSync)
+	reader, firewallToken := api_clients.AddAgentToken(t, h, contractapi.ScopeAgentRead), api_clients.AddAgentToken(t, h, contractapi.ScopeFirewallSync)
 	nothing := fmt.Sprintf(`{"applied":%q,"table":%q,"version":"test"}`, firewall.Revision(nil), firewall.Table)
 	opened := make(chan struct{}, 2)
 	for _, req := range []*http.Request{

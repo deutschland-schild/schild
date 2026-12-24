@@ -3,7 +3,6 @@
 package core_test
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"fmt"
@@ -24,38 +23,15 @@ import (
 	_ "github.com/caddy-dns/hetzner/v2"
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
-// reloadBench is a gateway in ingress mode whose Caddyfile the test writes.
-type reloadBench struct {
-	*apptest.Harness
-	t *testing.T
-}
-
-func newReloadBench(t *testing.T, sites string) *reloadBench {
+func newReloadBench(t *testing.T, sites string) *reload_bench.ReloadBench {
 	t.Helper()
-	return startReloadBench(t, reloadGlobal+sites)
+	return reload_bench.StartReloadBench(t, reload_bench.ReloadGlobal+sites)
 }
-
-// startReloadBench is newReloadBench with a Caddyfile of the test's own,
-// global options included.
-func startReloadBench(t *testing.T, caddyfile string) *reloadBench {
-	t.Helper()
-	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: caddyfile}), t: t}
-	// A reload is refused until the ingress of the start runs, which came a
-	// moment after the harness returned on a busy machine. The same file
-	// again changes nothing.
-	b.WaitFor("the ingress of the start runs", func() bool {
-		_, err := b.reloadFile()
-		return err == nil
-	})
-	return b
-}
-
-const reloadGlobal = "{\n\tauto_https off\n}\n"
 
 // block is a site block that answers with the test backend.
 func block(hosts ...string) string {
@@ -65,71 +41,26 @@ func block(hosts ...string) string {
 	return strings.Join(hosts, ", ") + " {\n\tschild\n\treverse_proxy {backend}\n}\n"
 }
 
-func (b *reloadBench) write(text string) {
-	b.t.Helper()
-	_, port, _ := net.SplitHostPort(b.IngressAddr)
-	text = strings.NewReplacer("{backend}", strings.TrimPrefix(b.Backend.URL, "http://"), "{port}", port).Replace(text)
-	if err := os.WriteFile(filepath.Join(b.Dir, "Caddyfile"), []byte(text), 0o600); err != nil {
-		b.t.Fatal(err)
-	}
-}
-
-// reloaded is what a reload did.
-type reloaded struct {
-	Unchanged bool // the config is the one that ran before
-	Websites  int
-	Warnings  []string // of the adapter: `schild reload` prints them
-}
-
-// reloadOf is `schild reload` of the gateway h.
-func reloadOf(h *apptest.Harness) (reloaded, error) {
-	before, _, _ := h.Gateway.IngressInForce()
-	warnings, err := h.Reload()
-	after, _, _ := h.Gateway.IngressInForce()
-	return reloaded{Unchanged: bytes.Equal(before, after), Websites: len(h.Gateway.Websites().Websites), Warnings: warnings}, err
-}
-
-func (b *reloadBench) reloadFile() (reloaded, error) { return reloadOf(b.Harness) }
-
-func (b *reloadBench) reload(text string) (reloaded, error) {
-	b.t.Helper()
-	return b.reloadText(reloadGlobal + text)
-}
-
-// reloadText is reload with a Caddyfile that has its own global options.
-func (b *reloadBench) reloadText(text string) (reloaded, error) {
-	b.t.Helper()
-	b.write(text)
-	return b.reloadFile()
-}
-
-// status is the answer to GET / under host ("" for an answer without a
-// site: Caddy writes an empty 200).
-func (b *reloadBench) body(host string) (int, string) {
-	b.t.Helper()
-	return getHost(b.t, "http://"+b.IngressAddr+"/", host)
-}
-
 func TestIngressReload(t *testing.T) {
 	b := newReloadBench(t, block("shop.example"))
-	if _, s := b.body("shop.example"); s != "app ok" {
+	if _, s := b.Body("shop.example"); s != "app ok" {
 		t.Fatalf("before: %q", s)
 	}
-	if _, s := b.body("neu.example"); s == "app ok" {
+	if _, s := b.Body("neu.example"); s == "app ok" {
 		t.Fatal("a host without a site block reached the backend")
 	}
 	gateBefore := apptest.GateOf(b.Gateway)
-	res, err := b.reload(block("shop.example") + block("neu.example"))
+	res, err := b.ReloadCaddyfile(block("shop.example") + block("neu.example"))
 	if err != nil || res.Unchanged || res.Websites != 2 {
 		t.Fatalf("reload: %+v %v", res, err)
 	}
 	for _, h := range []string{"shop.example", "neu.example"} {
-		if _, s := b.body(h); s != "app ok" {
+		if _, s := b.Body(h); s != "app ok" {
 			t.Fatalf("%s after the reload: %q", h, s)
 		}
 	}
 	// The new website is checked by the same gate, as website of its own.
-	if code, _ := getHost(t, "http://"+b.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "neu.example"); code != 403 {
+	if code, _ := apptest.GetHost(t, "http://"+b.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "neu.example"); code != 403 {
 		t.Fatalf("xss on the new website: %d", code)
 	}
 	if apptest.GateOf(b.Gateway) != gateBefore {
@@ -138,13 +69,13 @@ func TestIngressReload(t *testing.T) {
 	if id := b.Gateway.Websites().Resolve("neu.example"); id != "neu.example" {
 		t.Fatalf("website of the new host: %q", id)
 	}
-	if res, err = b.reloadFile(); err != nil || !res.Unchanged {
+	if res, err = b.ReloadFile(); err != nil || !res.Unchanged {
 		t.Fatalf("the same file again: %+v %v", res, err)
 	}
-	if _, err = b.reload(block("neu.example")); err != nil {
+	if _, err = b.ReloadCaddyfile(block("neu.example")); err != nil {
 		t.Fatal(err)
 	}
-	if _, s := b.body("shop.example"); s == "app ok" {
+	if _, s := b.Body("shop.example"); s == "app ok" {
 		t.Fatal("a website that is gone still reaches the backend")
 	}
 }
@@ -155,20 +86,18 @@ func TestIngressReload(t *testing.T) {
 func TestIngressReloadWarnsOfDNSToken(t *testing.T) {
 	t.Setenv("LIBDNS_HETZNER_TOKEN", "")
 	b := newReloadBench(t, block("shop.example"))
-	b.write("{\n\tauto_https off\n\tacme_dns hetzner {file." + b.Dir + "/none}\n}\n" + block("shop.example") + block("neu.example"))
-	res, err := b.reloadFile()
+	b.Write("{\n\tauto_https off\n\tacme_dns hetzner {file." + b.Dir + "/none}\n}\n" + block("shop.example") + block("neu.example"))
+	res, err := b.ReloadFile()
 	if err != nil || res.Unchanged {
 		t.Fatalf("reload: %+v %v", res, err)
 	}
 	if got := strings.Join(res.Warnings, "; "); !strings.Contains(got, "dns hetzner: the API token") {
 		t.Fatalf("warnings: %q", got)
 	}
-	if _, s := b.body("neu.example"); s != "app ok" {
+	if _, s := b.Body("neu.example"); s != "app ok" {
 		t.Fatalf("the new website: %q", s)
 	}
 }
-
-func (b *reloadBench) data() string { return filepath.Dir(apptest.DatabaseOf(b.Gateway).Path()) }
 
 // TestIngressReloadRefused: whatever schild refuses leaves the running
 // Caddyfile in place.
@@ -181,31 +110,31 @@ func TestIngressReloadRefused(t *testing.T) {
 	defer busy.Close()
 	_, other, _ := net.SplitHostPort(apptest.FreeAddr(t))
 	for name, c := range map[string]struct{ text, want string }{
-		"syntax":            {reloadGlobal + "http://shop.example:{port} {\n\tschild\n\treverse_prox {backend}\n}\n", "reverse_prox"},
-		"unprotected":       {reloadGlobal + block("shop.example") + "http://offen.example:{port} {\n\treverse_proxy {backend}\n}\n", "without schild"},
-		"another port":      {reloadGlobal + block("shop.example") + "http://neu.example:" + fmt.Sprint(busy.Addr().(*net.TCPAddr).Port) + " {\n\tschild\n\treverse_proxy {backend}\n}\n", "address already in use"},
+		"syntax":            {reload_bench.ReloadGlobal + "http://shop.example:{port} {\n\tschild\n\treverse_prox {backend}\n}\n", "reverse_prox"},
+		"unprotected":       {reload_bench.ReloadGlobal + block("shop.example") + "http://offen.example:{port} {\n\treverse_proxy {backend}\n}\n", "without schild"},
+		"another port":      {reload_bench.ReloadGlobal + block("shop.example") + "http://neu.example:" + fmt.Sprint(busy.Addr().(*net.TCPAddr).Port) + " {\n\tschild\n\treverse_proxy {backend}\n}\n", "address already in use"},
 		"no file":           {"", "Caddyfile"},
 		"empty":             {" \n", ""},
-		"not UTF-8":         {reloadGlobal + "# \xfc\n" + block("shop.example") + block("neu.example"), "UTF-8"},
-		"a module it lacks": {reloadGlobal + block("shop.example") + "http://neu.example:{port} {\n\tschild\n\treverse_proxy {backend} {\n\t\ttransport nix\n\t}\n}\n", "nix"},
-		"a host in two websites, a block that goes by the Host": {reloadGlobal + block("shop.example") + "http://shop.example:" + other + " {\n\tschild {\n\t\tname laden\n\t}\n\treverse_proxy {backend}\n}\n" +
+		"not UTF-8":         {reload_bench.ReloadGlobal + "# \xfc\n" + block("shop.example") + block("neu.example"), "UTF-8"},
+		"a module it lacks": {reload_bench.ReloadGlobal + block("shop.example") + "http://neu.example:{port} {\n\tschild\n\treverse_proxy {backend} {\n\t\ttransport nix\n\t}\n}\n", "nix"},
+		"a host in two websites, a block that goes by the Host": {reload_bench.ReloadGlobal + block("shop.example") + "http://shop.example:" + other + " {\n\tschild {\n\t\tname laden\n\t}\n\treverse_proxy {backend}\n}\n" +
 			"http://:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n", "shop.example is in the websites shop.example and laden"},
-		"fails to provision": {reloadGlobal + block("shop.example") + "http://neu.example:{port} {\n\tschild\n\t@x expression \"1 +\"\n\treverse_proxy @x {backend}\n}\n", "expression"},
+		"fails to provision": {reload_bench.ReloadGlobal + block("shop.example") + "http://neu.example:{port} {\n\tschild\n\t@x expression \"1 +\"\n\treverse_proxy @x {backend}\n}\n", "expression"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if c.text == "" {
 				_ = os.Remove(filepath.Join(b.Dir, "Caddyfile"))
 			} else {
-				b.write(c.text)
+				b.Write(c.text)
 			}
-			_, err := b.reloadFile()
+			_, err := b.ReloadFile()
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("%v, want %q", err, c.want)
 			}
-			if _, s := b.body("shop.example"); s != "app ok" {
+			if _, s := b.Body("shop.example"); s != "app ok" {
 				t.Fatalf("the running Caddyfile does not answer any more: %q", s)
 			}
-			if _, s := b.body("neu.example"); s == "app ok" {
+			if _, s := b.Body("neu.example"); s == "app ok" {
 				t.Fatal("a refused Caddyfile is in force")
 			}
 			if n := len(b.Gateway.Websites().Websites); n != 1 {
@@ -214,10 +143,10 @@ func TestIngressReloadRefused(t *testing.T) {
 		})
 	}
 	// And a good one works after all of them.
-	if _, err := b.reload(block("shop.example") + block("neu.example")); err != nil {
+	if _, err := b.ReloadCaddyfile(block("shop.example") + block("neu.example")); err != nil {
 		t.Fatal(err)
 	}
-	if _, s := b.body("neu.example"); s != "app ok" {
+	if _, s := b.Body("neu.example"); s != "app ok" {
 		t.Fatalf("after the refusals: %q", s)
 	}
 }
@@ -251,7 +180,7 @@ func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
 		return "http://plain.example:" + port + " {\n\trespond \"plain\"\n}\n"
 	}
 	sites := site("intern.example") + site("shop.example")
-	b := startReloadBench(t, global(servers)+sites)
+	b := reload_bench.StartReloadBench(t, global(servers)+sites)
 	noRedirect := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	// onHTTP is the answer of the HTTP port under host.
 	onHTTP := func(host string) (int, string) {
@@ -293,7 +222,7 @@ func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
 	}
 	serves("before", false)
 
-	res, err := b.reloadText(global(servers) + sites + plainOn(httpPort))
+	res, err := b.ReloadText(global(servers) + sites + plainOn(httpPort))
 	if err != nil || res.Unchanged {
 		t.Fatalf("the first http:// block on the HTTP port: %+v %v", res, err)
 	}
@@ -303,18 +232,18 @@ func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
 		"another port": global(servers) + sites + plainOn(httpPort) + plainOn(otherPort),
 		"HTTP/3":       global(otherHTTP3) + sites + plainOn(httpPort),
 	} {
-		if res, err := b.reloadText(text); err != nil || res.Unchanged {
+		if res, err := b.ReloadText(text); err != nil || res.Unchanged {
 			t.Fatalf("%s: %+v %v", name, res, err)
 		}
 		serves("with "+name, true)
 		if name == "another port" {
-			if code, body := getHost(t, "http://127.0.0.1:"+otherPort+"/", "plain.example"); code != 200 || body != "plain" {
+			if code, body := apptest.GetHost(t, "http://127.0.0.1:"+otherPort+"/", "plain.example"); code != 200 || body != "plain" {
 				t.Fatalf("the new port answers %d %q", code, body)
 			}
 		}
 	}
 
-	if res, err = b.reloadText(global(servers) + sites); err != nil || res.Unchanged {
+	if res, err = b.ReloadText(global(servers) + sites); err != nil || res.Unchanged {
 		t.Fatalf("the last http:// block removed: %+v %v", res, err)
 	}
 	serves("without the block", false)
@@ -322,7 +251,7 @@ func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
 		"another port": global(servers) + sites + plainOn(otherPort),
 		"HTTP/3":       global(otherHTTP3) + sites,
 	} {
-		if res, err := b.reloadText(text); err != nil || res.Unchanged {
+		if res, err := b.ReloadText(text); err != nil || res.Unchanged {
 			t.Fatalf("%s without the block: %+v %v", name, res, err)
 		}
 	}
@@ -334,14 +263,14 @@ func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
 func TestIngressReloadKeepsAccessLock(t *testing.T) {
 	b := newReloadBench(t, block("intern.example", "www.intern.example")+block("shop.example"))
 	pw := "korrekt-pferd-batterie"
-	if _, err := locks(t, b.Gateway).SetAccess(context.Background(), "intern.example", accesslock.AccessLockChange{
+	if _, err := apptest.AccessLockOf(t, b.Gateway).SetAccess(context.Background(), "intern.example", accesslock.AccessLockChange{
 		Protection: access.Protection{Website: "intern.example", Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 		t.Fatal(err)
 	}
 	closed := func(when string) {
 		t.Helper()
 		for _, h := range []string{"intern.example", "www.intern.example"} {
-			if code, _ := b.body(h); code != http.StatusServiceUnavailable {
+			if code, _ := b.Body(h); code != http.StatusServiceUnavailable {
 				t.Fatalf("%s: %s answers %d", when, h, code)
 			}
 		}
@@ -352,20 +281,20 @@ func TestIngressReloadKeepsAccessLock(t *testing.T) {
 		"a host moves":          block("intern.example") + block("shop.example", "www.intern.example"),
 		"gone":                  block("shop.example"),
 	} {
-		if _, err := b.reload(text); err == nil || !strings.Contains(err.Error(), "access lock") {
+		if _, err := b.ReloadCaddyfile(text); err == nil || !strings.Contains(err.Error(), "access lock") {
 			t.Fatalf("%s: %v", name, err)
 		}
 		closed(name)
 	}
 	// It holds through a reload that keeps the block, wherever it stands.
-	if _, err := b.reload(block("neu.example") + block("shop.example") + block("intern.example", "www.intern.example")); err != nil {
+	if _, err := b.ReloadCaddyfile(block("neu.example") + block("shop.example") + block("intern.example", "www.intern.example")); err != nil {
 		t.Fatal(err)
 	}
 	closed("after a reload")
-	if ok, err := locks(t, b.Gateway).RemoveAccess(context.Background(), "intern.example", "cli", ""); err != nil || !ok {
+	if ok, err := apptest.AccessLockOf(t, b.Gateway).RemoveAccess(context.Background(), "intern.example", "cli", ""); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if _, err := b.reload(block("shop.example")); err != nil {
+	if _, err := b.ReloadCaddyfile(block("shop.example")); err != nil {
 		t.Fatalf("after the lock ended: %v", err)
 	}
 }
@@ -382,21 +311,21 @@ func plain(hosts ...string) string {
 // host or on the block without a host, and no host of a locked website
 // moves to a block that does not run schild.
 func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
-	lock := func(b *reloadBench, id string) {
+	lock := func(b *reload_bench.ReloadBench, id string) {
 		t.Helper()
 		pw := "korrekt-pferd-batterie"
-		if _, err := locks(t, b.Gateway).SetAccess(context.Background(), id, accesslock.AccessLockChange{
+		if _, err := apptest.AccessLockOf(t, b.Gateway).SetAccess(context.Background(), id, accesslock.AccessLockChange{
 			Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	refused := func(b *reloadBench, name, text string, hosts ...string) {
+	refused := func(b *reload_bench.ReloadBench, name, text string, hosts ...string) {
 		t.Helper()
-		if _, err := b.reload(text); err == nil || !strings.Contains(err.Error(), "access lock") {
+		if _, err := b.ReloadCaddyfile(text); err == nil || !strings.Contains(err.Error(), "access lock") {
 			t.Fatalf("%s: %v", name, err)
 		}
 		for _, h := range hosts {
-			if code, _ := b.body(h); code != http.StatusServiceUnavailable {
+			if code, _ := b.Body(h); code != http.StatusServiceUnavailable {
 				t.Fatalf("%s: %s answers %d", name, h, code)
 			}
 		}
@@ -405,7 +334,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		wild := block("*.intern.example")
 		b := newReloadBench(t, wild+block("frei.intern.example")+block("shop.example"))
 		lock(b, "_.intern.example")
-		if code, _ := b.body("frei.intern.example"); code != http.StatusOK {
+		if code, _ := b.Body("frei.intern.example"); code != http.StatusOK {
 			t.Fatalf("a website of its own under the wildcard answers %d", code)
 		}
 		keep := wild + block("frei.intern.example")
@@ -415,10 +344,10 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		refused(b, "a wildcard that matches the same names", keep+block("shop.example")+plain("*.*.example"), "a.intern.example")
 		// What stood outside the lock before stays, and what the wildcard
 		// does not match is free.
-		if _, err := b.reload(block("neu.example", "a.b.intern.example") + keep + block("shop.example")); err != nil {
+		if _, err := b.ReloadCaddyfile(block("neu.example", "a.b.intern.example") + keep + block("shop.example")); err != nil {
 			t.Fatal(err)
 		}
-		if code, _ := b.body("a.intern.example"); code != http.StatusServiceUnavailable {
+		if code, _ := b.Body("a.intern.example"); code != http.StatusServiceUnavailable {
 			t.Fatalf("after a reload: %d", code)
 		}
 	})
@@ -429,7 +358,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		refused(b, "a new website", any+block("shop.example")+block("a.example"), "a.example")
 		refused(b, "a new block without schild", any+block("shop.example")+plain("a.example"), "a.example")
 		refused(b, "a new host of another website", any+block("shop.example", "a.example"), "a.example")
-		if _, err := b.reload(any + block("shop.example")); err != nil {
+		if _, err := b.ReloadCaddyfile(any + block("shop.example")); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -439,7 +368,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		refused(b, "moved", block("intern.example")+plain("alt.example", "www.intern.example"), "www.intern.example")
 		refused(b, "removed", block("intern.example")+plain("alt.example"), "www.intern.example")
 		// A block without schild that stood there before is no change.
-		if _, err := b.reload(block("intern.example", "www.intern.example") + plain("alt.example") + block("neu.example")); err != nil {
+		if _, err := b.ReloadCaddyfile(block("intern.example", "www.intern.example") + plain("alt.example") + block("neu.example")); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -478,7 +407,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		b := newReloadBench(t, block("intern.example")+block("shop.example"))
 		lock(b, "intern.example")
 		refused(b, "a branch without schild", branch+block("shop.example"), "intern.example")
-		if code, _ := getHost(t, "http://"+b.IngressAddr+"/open/x", "intern.example"); code != http.StatusServiceUnavailable {
+		if code, _ := apptest.GetHost(t, "http://"+b.IngressAddr+"/open/x", "intern.example"); code != http.StatusServiceUnavailable {
 			t.Fatalf("/open/x answers %d", code)
 		}
 		refused(b, "a request that matches no branch", "http://intern.example:{port} {\n\thandle /a/* {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n}\n"+block("shop.example"), "intern.example")
@@ -491,10 +420,10 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		refused(b, "the open branch takes everything", "http://intern.example:{port} {\n\thandle /never {\n\t\tschild\n\t\treverse_proxy {backend}\n\t}\n\thandle {\n\t\trespond \"open\"\n\t}\n}\n"+block("shop.example"), "intern.example")
 		// Other blocks change and come, before and after it in the file:
 		// the adapter numbers the route groups through the whole file.
-		if _, err := b.reload(block("a.example") + health + block("shop.example", "www.shop.example") + block("z.example")); err != nil {
+		if _, err := b.ReloadCaddyfile(block("a.example") + health + block("shop.example", "www.shop.example") + block("z.example")); err != nil {
 			t.Fatal(err)
 		}
-		if code, _ := b.body("intern.example"); code != http.StatusServiceUnavailable {
+		if code, _ := b.Body("intern.example"); code != http.StatusServiceUnavailable {
 			t.Fatalf("after a reload: %d", code)
 		}
 	})
@@ -524,12 +453,12 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		lock(b, "a.example")
 		other := func(when string) {
 			t.Helper()
-			if code, _ := getHost(t, "http://127.0.0.1:"+p2+"/", "foo.example"); code != http.StatusServiceUnavailable {
+			if code, _ := apptest.GetHost(t, "http://127.0.0.1:"+p2+"/", "foo.example"); code != http.StatusServiceUnavailable {
 				t.Fatalf("%s: any name on the second port answers %d", when, code)
 			}
 		}
 		other("before")
-		if _, err := b.reload(block("a.example") + guarded("http://:"+p2+", http://c.example:"+p2)); err == nil || !strings.Contains(err.Error(), "access lock") {
+		if _, err := b.ReloadCaddyfile(block("a.example") + guarded("http://:"+p2+", http://c.example:"+p2)); err == nil || !strings.Contains(err.Error(), "access lock") {
 			t.Fatal(err)
 		}
 		other("after")
@@ -556,7 +485,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		one := "http://c.example:{port}/one/* {\n\tinvoke guard\n}\n"
 		b := newReloadBench(t, named+own+two)
 		lock(b, "x._.example")
-		if code, _ := b.body("x.intern.example"); code != http.StatusServiceUnavailable {
+		if code, _ := b.Body("x.intern.example"); code != http.StatusServiceUnavailable {
 			t.Fatalf("before: %d", code)
 		}
 		refused(b, "a new first block of the other website", named+one+own+two, "x.intern.example")
@@ -565,11 +494,11 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		// -force loads it.
 		b = newReloadBench(t, named+own+one+two)
 		lock(b, "x._.example")
-		b.write(reloadGlobal + named + one + own + two)
-		if _, err := b.reloadFile(); err == nil || !strings.Contains(err.Error(), "access lock") {
+		b.Write(reload_bench.ReloadGlobal + named + one + own + two)
+		if _, err := b.ReloadFile(); err == nil || !strings.Contains(err.Error(), "access lock") {
 			t.Fatal(err)
 		}
-		if code, _ := b.body("x.intern.example"); code != http.StatusServiceUnavailable {
+		if code, _ := b.Body("x.intern.example"); code != http.StatusServiceUnavailable {
 			t.Fatalf("after -force: %d", code)
 		}
 		_ = b.Stop()
@@ -582,7 +511,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		lock(b, "x._.example")
 		second := func(when string) {
 			t.Helper()
-			if code, _ := getHost(t, "http://127.0.0.1:"+p2+"/", "x.intern.example"); code != http.StatusServiceUnavailable {
+			if code, _ := apptest.GetHost(t, "http://127.0.0.1:"+p2+"/", "x.intern.example"); code != http.StatusServiceUnavailable {
 				t.Fatalf("%s: the name on the second port answers %d", when, code)
 			}
 		}
@@ -596,7 +525,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		own := block("shop.example.*")
 		b := newReloadBench(t, own+block("other.example"))
 		lock(b, "shop.example._")
-		if code, _ := b.body("shop.example."); code != http.StatusServiceUnavailable {
+		if code, _ := b.Body("shop.example."); code != http.StatusServiceUnavailable {
 			t.Fatalf("before: %d", code)
 		}
 		refused(b, "a block for the name with the dot", own+block("other.example")+plain("shop.example."), "shop.example.")
@@ -612,28 +541,28 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 	t.Run("the address of the client", func(t *testing.T) {
 		b := newReloadBench(t, block("intern.example")+block("shop.example"))
 		lock(b, "intern.example")
-		b.write("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies static 0.0.0.0/0\n\t}\n}\n" + block("intern.example") + block("shop.example"))
-		if _, err := b.reloadFile(); err == nil || !strings.Contains(err.Error(), "access lock") {
+		b.Write("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies static 0.0.0.0/0\n\t}\n}\n" + block("intern.example") + block("shop.example"))
+		if _, err := b.ReloadFile(); err == nil || !strings.Contains(err.Error(), "access lock") {
 			t.Fatal(err)
 		}
 	})
 	t.Run("a setting of the server the check does not know", func(t *testing.T) {
 		b := newReloadBench(t, block("intern.example")+block("shop.example"))
 		lock(b, "intern.example")
-		b.write("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies_unix\n\t}\n}\n" + block("intern.example") + block("shop.example"))
-		if _, err := b.reloadFile(); err == nil || !strings.Contains(err.Error(), "access lock") {
+		b.Write("{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies_unix\n\t}\n}\n" + block("intern.example") + block("shop.example"))
+		if _, err := b.ReloadFile(); err == nil || !strings.Contains(err.Error(), "access lock") {
 			t.Fatal(err)
 		}
 	})
 	t.Run("maintenance mode", func(t *testing.T) {
 		b := newReloadBench(t, block("*.intern.example")+block("shop.example"))
-		if _, err := locks(t, b.Gateway).SetMaintenance(context.Background(), "_.intern.example", true, "", "cli", ""); err != nil {
+		if _, err := apptest.AccessLockOf(t, b.Gateway).SetMaintenance(context.Background(), "_.intern.example", true, "", "cli", ""); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := b.reload(block("*.intern.example") + block("shop.example") + block("a.intern.example")); err == nil || !strings.Contains(err.Error(), "maintenance mode") {
+		if _, err := b.ReloadCaddyfile(block("*.intern.example") + block("shop.example") + block("a.intern.example")); err == nil || !strings.Contains(err.Error(), "maintenance mode") {
 			t.Fatal(err)
 		}
-		if code, _ := b.body("a.intern.example"); code != http.StatusServiceUnavailable {
+		if code, _ := b.Body("a.intern.example"); code != http.StatusServiceUnavailable {
 			t.Fatalf("a.intern.example answers %d", code)
 		}
 	})
@@ -659,7 +588,7 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 		_, _ = io.WriteString(w, "slow ok")
 	}))
 	t.Cleanup(slow.Close)
-	global, tlsLine := reloadGlobal, ""
+	global, tlsLine := reload_bench.ReloadGlobal, ""
 	if scheme == "https" {
 		global, tlsLine = "{\n\tauto_https disable_redirects\n\tskip_install_trust\n\tservers {\n\t\tprotocols h1 h2\n\t}\n}\n", "\ttls internal\n"
 	}
@@ -667,7 +596,7 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 		return scheme + "://" + host + ":{port} {\n" + tlsLine + "\tschild\n\treverse_proxy " + backend + "\n}\n"
 	}
 	sites := site("shop.example", "{backend}") + site("slow.example", strings.TrimPrefix(slow.URL, "http://"))
-	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: global + sites}), t: t}
+	b := &reload_bench.ReloadBench{Harness: apptest.New(t, apptest.Options{Listeners: true, Caddyfile: global + sites}), T: t}
 	// This test counts what a reload costs. On a busy machine (the race
 	// detector in CI) a request may wait longer than the 100 ms of the queue
 	// for the WAF and is answered 503: load, not a reload.
@@ -757,8 +686,8 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 		if i%2 == 0 {
 			text += site(fmt.Sprintf("neu%d.example", i), "{backend}")
 		}
-		b.write(global + text)
-		if _, err := b.reloadFile(); err != nil {
+		b.Write(global + text)
+		if _, err := b.ReloadFile(); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(30 * time.Millisecond)
@@ -785,14 +714,14 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 // force all the same (contracts/audit.md section 11).
 func TestReloadThatIsNotAuditedRuns(t *testing.T) {
 	b := newReloadBench(t, block("shop.example"))
-	b.write(reloadGlobal + block("shop.example") + block("neu.example"))
+	b.Write(reload_bench.ReloadGlobal + block("shop.example") + block("neu.example"))
 	if err := apptest.DatabaseOf(b.Gateway).Close(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.Reload(); err != nil {
 		t.Fatal(err)
 	}
-	if _, s := b.body("neu.example"); s != "app ok" {
+	if _, s := b.Body("neu.example"); s != "app ok" {
 		t.Fatalf("the new website: %q", s)
 	}
 }
@@ -804,7 +733,7 @@ func TestCheckWithoutAccessToTheDataDirectory(t *testing.T) {
 		t.Skip("root reads everywhere")
 	}
 	b := newReloadBench(t, block("shop.example"))
-	cfg, data := b.Gateway.Config(), b.data()
+	cfg, data := b.Gateway.Config(), b.Data()
 	locked := filepath.Join(t.TempDir(), "data")
 	if err := os.MkdirAll(locked, 0o700); err != nil {
 		t.Fatal(err)
@@ -821,7 +750,7 @@ func TestCheckWithoutAccessToTheDataDirectory(t *testing.T) {
 		t.Fatalf("with access: %v, note %q", err, note)
 	}
 	// The gateway itself does not start on it.
-	if err := core.DropSentCaddyfile(cfg, locked, slog.Default()); err == nil {
+	if err := caddy_config.DropSentCaddyfile(cfg, locked, slog.Default()); err == nil {
 		t.Fatal("a start without access to the data directory goes on without a word")
 	}
 }

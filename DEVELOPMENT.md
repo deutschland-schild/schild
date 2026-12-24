@@ -18,7 +18,7 @@ Installing a released gateway is described for users in [docs/gateway/00-install
 Most bug fixes and feature changes only need Go (or pnpm for the dashboard) — no Docker testlab:
 
 ```sh
-make gateway-unit              # fast Go unit tests across gateway/internal/... except internal/core (< 15 s)
+make gateway-unit              # fast Go unit tests across gateway/internal/..., without whole gateways (< 15 s)
 cd gateway && go test .        # architecture, shape & quality guardrails (quality budgets: 0/0/0)
 make contracts-test            # verify 2,520+ Go <-> Python contract vectors
 cd dashboard && pnpm check     # dashboard typecheck, lint, unit tests, build

@@ -421,7 +421,9 @@ without a prefix.
   when a guard names an interface of that host, and `for_` is never the name of a folder.
   `called_from_hot_path.go` is there exactly when the hot path asks the feature.
 - **The core imports no feature** (`TestCoreImportsNoFeature`), without an exception. The rule
-  is about the code: the tests of `internal/core` run a whole gateway with its features.
+  is about the code: the tests of `internal/core` run a whole gateway with its features. They are
+  about the core all the same. A test of a feature in a whole gateway lies in the folder
+  `test` of the feature.
 - **The core holds only its own contracts** (`TestCoreHoldsOnlyItsOwnContracts`): an interface that
   only one feature can fulfil does not lie in `core/modules`.
 - **Modules are looked up only in `Connect`** (`TestModulesAreLookedUpOnlyAtTheStart`), so no
@@ -448,12 +450,12 @@ cyclomatic complexity, internal fan-out) and ratchets it:
 
 ```sh
 make help             # every target, with a one-line description
-make gateway-unit     # fast unit tests: go test -short on all internal/... except internal/core (< 15 s)
-make gateway-test     # vet (dev and release tags) + the full suite, internal/core split across processes
+make gateway-unit     # fast unit tests: go test -short on all internal/..., without whole gateways (< 15 s)
+make gateway-test     # vet (dev and release tags) + the full suite, tests of whole gateways split across processes
 make test             # contracts + every Go module + component tests (short mode)
 ```
 
-`gateway-unit` skips `internal/core` on purpose: those tests start real
+`gateway-unit` skips `internal/core` and the folders `test` on purpose: those tests start real
 gateways and measure time windows, so they run in `gateway-test` as
 `APP_TEST_PROCS` processes (see [component.mk](component.mk)). Use
 `gateway-unit` while editing, `gateway-test` before a commit.

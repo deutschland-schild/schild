@@ -11,9 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core"
-
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 func TestHealthHandlerReflectsReadinessAndDoesNotExposeMetrics(t *testing.T) {

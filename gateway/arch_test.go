@@ -343,35 +343,24 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
-	"cmd/schild-agent -> internal/feature/servercheck/host_cli":                             "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
-	"cmd/schild -> internal/feature/preflight/caddymodule":                                  "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
-	"cmd/schild -> internal/feature/preflight/impl":                                         "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
-	"cmd/schild -> internal/feature/setup_wizard/caddymodule":                               "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
-	"cmd/schild -> internal/feature/status_command/caddymodule":                             "never: the commands are those of the schild binary, a Caddy with the plugin has none",
-	"internal/apptest -> internal/feature/audit_log/impl":                                   "never: tests ask the log what no module asks, no build has it",
-	"internal/apptest/test_commands -> internal/feature/audit_log/impl":                     "never: it reads the entries as `schild audit` does, no build has it",
-	"internal/apptest -> internal/feature/bots/impl":                                        "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
-	"internal/apptest -> internal/feature/geo/impl":                                         "when the database for tests is a package of its own",
-	"internal/apptest -> internal/feature/waf/impl/request_inspection":                      "never: tests fill the slots of the inspections, no build has it",
-	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/request_inspection":       "never: as internal/feature/waf/impl/engine",
-	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/engine":                   "never: it runs a real gate behind Caddy for tests, no build has it",
-	"internal/apptest -> internal/feature/events/impl":                                      "never: it waits until the events are stored and checks each against its schema, no build has it",
-	"internal/apptest -> internal/feature/hot_path/impl":                                    "never: it sends requests through the gate without Caddy, no build has it",
-	"internal/apptest -> internal/feature/hot_path/impl/request_path":                       "never: as internal/feature/hot_path/impl",
-	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl":                     "never: it runs a real gate behind Caddy for tests, no build has it",
-	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/request_path":        "never: as internal/feature/hot_path/impl",
-	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/admission/connlimit": "never: as internal/feature/hot_path/impl",
-	"internal/apptest/loaded_build -> internal/feature/hot_path/impl":                       "never: it looks whom the hot path of a loaded build asks, no build has it",
-	"internal/apptest/loaded_build -> internal/feature/hot_path/impl/request_path":          "never: as internal/feature/hot_path/impl",
-	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec":                   "when the crowdsec rules are a module",
-	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":                     "when the crowdsec rules are a module",
+	"cmd/schild-agent -> internal/feature/servercheck/host_cli":           "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
+	"cmd/schild -> internal/feature/preflight/caddymodule":                "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
+	"cmd/schild -> internal/feature/preflight/impl":                       "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
+	"cmd/schild -> internal/feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
+	"cmd/schild -> internal/feature/status_command/caddymodule":           "never: the commands are those of the schild binary, a Caddy with the plugin has none",
+	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
+	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":   "when the crowdsec rules are a module",
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it
 // but its own packages and the list of a build; its contract is there for all.
 // The module imports of other features the contracts only, not the app, and
 // speaks to Caddy in its package caddymodule only.
+//
+// The harness of the tests looks into every module. No build has it, because only tests
+// import it.
 func TestModuleImports(t *testing.T) {
+	const harness = "internal/apptest"
 	used := map[string]bool{}
 	for _, root := range []string{"internal", "caddyplugin", "cmd"} {
 		walkNonTestGoFiles(t, root, func(path, pkgRel string, file *ast.File) {
@@ -379,10 +368,14 @@ func TestModuleImports(t *testing.T) {
 				return // programs for the build, no part of the gateway
 			}
 			own, inModule := oneOf(modulePackages, pkgRel)
+			inHarness := pkgRel == harness || strings.HasPrefix(pkgRel, harness+"/")
 			for _, imp := range file.Imports {
 				target, err := strconv.Unquote(imp.Path.Value)
 				if err != nil {
 					continue
+				}
+				if target := strings.TrimPrefix(target, modulePrefix); !inHarness && (target == harness || strings.HasPrefix(target, harness+"/")) {
+					t.Errorf("%s: only tests import %s", path, target)
 				}
 				if inModule && strings.HasPrefix(target, "github.com/caddyserver/") && pkgRel != own+"/caddymodule" {
 					t.Errorf("%s: only %s/caddymodule imports Caddy", path, own)
@@ -396,7 +389,7 @@ func TestModuleImports(t *testing.T) {
 					used[pair] = true
 					continue
 				}
-				if other, ok := oneOf(modulePackages, target); ok && other != own && pkgRel != "caddyplugin/standard" && !slices.Contains(contractPackages, target) {
+				if other, ok := oneOf(modulePackages, target); ok && other != own && !inHarness && pkgRel != "caddyplugin/standard" && !slices.Contains(contractPackages, target) {
 					t.Errorf("%s: %s is a module, a build can leave it out", path, target)
 				}
 				if inModule && (target == corePackage || strings.HasPrefix(target, "internal/feature/") && !strings.HasPrefix(target+"/", own+"/") && !slices.Contains(contractPackages, target)) {

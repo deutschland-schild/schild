@@ -14,6 +14,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
@@ -26,7 +27,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 	section := func(addr string, writes int) string {
 		return fmt.Sprintf(`{"enabled": true, "listen": %q, "writes_per_hour": %d}`, addr, writes)
 	}
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites, ModuleSettings: map[string]string{"integrationapi": section(addr, 1)}})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.TwoWebsites, ModuleSettings: map[string]string{"integrationapi": section(addr, 1)}})
 	path := filepath.Join(h.Dir, "schild.yaml")
 	reload := func(settings string) {
 		t.Helper()
@@ -38,12 +39,12 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		// within microseconds may not have noticed yet, with any server.
 		http.DefaultClient.CloseIdleConnections()
 	}
-	key, _ := addPortalKey(t, h, "portal-a", []string{"a.example"}, contract.CapAccessWrite)
-	p := &portal{t: t, base: "http://" + addr + contract.Prefix, called: map[string]bool{}}
-	session := p.session(key, "a.example", "u-anna", contract.CapAccessWrite)
-	p.ok("setMaintenance", 200, "PUT", "/maintenance", session, map[string]any{"enabled": true, "reason": "moving"})
+	key, _ := api_clients.AddPortalKey(t, h, "portal-a", []string{"a.example"}, contract.CapAccessWrite)
+	p := &api_clients.Portal{T: t, Base: "http://" + addr + contract.Prefix, Called: map[string]bool{}}
+	session := p.Session(key, "a.example", "u-anna", contract.CapAccessWrite)
+	p.Ok("setMaintenance", 200, "PUT", "/maintenance", session, map[string]any{"enabled": true, "reason": "moving"})
 
-	before := locks(t, h.Gateway)
+	before := apptest.AccessLockOf(t, h.Gateway)
 	text, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +53,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		t.Fatal(err)
 	}
 	reload(section(addr, 1))
-	after := locks(t, h.Gateway)
+	after := apptest.AccessLockOf(t, h.Gateway)
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
 	}
@@ -60,7 +61,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		t.Error("the maintenance mode is gone after the reload")
 	}
 	// The budget of the hour is used up, reload or not.
-	if code, b := p.do("DELETE", "/access", session, nil); code != 429 || !strings.Contains(b, contract.CodeWriteBudget) {
+	if code, b := p.Do("DELETE", "/access", session, nil); code != 429 || !strings.Contains(b, contract.CodeWriteBudget) {
 		t.Errorf("a second change after the reload: %d %s, want 429", code, b)
 	}
 	// A request that began before the reload still holds the old instance.
@@ -73,14 +74,14 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 
 	// Its settings come with a reload, the port too.
 	reload(section(moved, 5))
-	p.base = "http://" + moved + contract.Prefix
-	p.ok("removeMaintenance", 204, "DELETE", "/access", session, nil)
+	p.Base = "http://" + moved + contract.Prefix
+	p.Ok("removeMaintenance", 204, "DELETE", "/access", session, nil)
 	if resp, err := http.Get("http://" + addr + contract.Prefix + "/openapi.json"); err == nil {
 		_ = resp.Body.Close()
 		t.Errorf("the old address still answers: %d", resp.StatusCode)
 	}
 	reload(`{"enabled": false}`)
-	if resp, err := http.Get(p.base + "/openapi.json"); err == nil {
+	if resp, err := http.Get(p.Base + "/openapi.json"); err == nil {
 		_ = resp.Body.Close()
 		t.Errorf("the API answers after it was switched off: %d", resp.StatusCode)
 	}
@@ -89,7 +90,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		t.Errorf("schild lock status after the reloads: %+v", r)
 	}
 	_, port, _ := strings.Cut(h.IngressAddr, ":")
-	if code, _ := getHost(t, "http://"+h.IngressAddr+"/", "b.example:"+port); code != http.StatusServiceUnavailable {
+	if code, _ := apptest.GetHost(t, "http://"+h.IngressAddr+"/", "b.example:"+port); code != http.StatusServiceUnavailable {
 		t.Errorf("b.example is in maintenance and answers %d", code)
 	}
 }
@@ -98,9 +99,9 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 // answer from the old instance.
 func TestReloadLetsCallsEnd(t *testing.T) {
 	addr := apptest.FreeAddr(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: twoWebsites,
-		ModuleSettings: integrationAPIOn(addr)})
-	key, _ := addPortalKey(t, h, "portal-a", []string{"a.example"}, contract.CapTrafficRead)
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.TwoWebsites,
+		ModuleSettings: api_clients.IntegrationAPIOn(addr)})
+	key, _ := api_clients.AddPortalKey(t, h, "portal-a", []string{"a.example"}, contract.CapTrafficRead)
 	// The body comes in two parts, the reload in between.
 	body, send := io.Pipe()
 	req, err := http.NewRequest(http.MethodPost, "http://"+addr+contract.Prefix+"/sessions", body)

@@ -38,7 +38,7 @@ FUZZ_N  ?= 100000 ## SecLang differential rules in make contracts-fuzz
 # fan-out, floods, latency guards) skip themselves, a shared runner or a busy laptop cannot hold their bounds.
 # make test-full runs them (GO_TEST_FLAGS empty).
 GO_TEST_FLAGS ?= -short ## extra go test flags; -short skips load and performance tests
-# The limit of one package. The tests of a group of gateways (gateway/internal/core) start several gateways
+# The limit of one package. The tests of a group of gateways (feature/cluster/test) start several gateways
 # each and need more than go test's ten minutes on a hosted runner; the CI job (go) has 45 minutes.
 GO_TEST_TIMEOUT ?= 25m ## go test -timeout per package
 FUZZ_VECTORS ?= 2000 ## vectors per contract in make contracts-fuzz

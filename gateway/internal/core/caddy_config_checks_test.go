@@ -33,9 +33,12 @@ func (m checksConfig) CheckCaddyConfig(next, running []byte, _ modules.CaddyConf
 type idle struct{}
 
 func (idle) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
-func (idle) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
-func (idle) Start()                       {}
-func (idle) Stop()                        {}
+
+func (idle) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
+func (idle) Start() {}
+
+func (idle) Stop() {}
 
 // AC-11 of RFC-0174: a module compares the config of a reload with the one that runs, and
 // can refuse it. At a start it has none to compare with.
