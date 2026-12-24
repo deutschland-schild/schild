@@ -60,6 +60,8 @@ type Modules struct {
 	// Behaviour is not asked for a client without a known address.
 	Behaviour  hot_path.BehaviourStage
 	HumanCheck hot_path.HumanCheckStage
+	// Group decides about the readiness, not about a request.
+	Group hot_path.GroupStage
 
 	// WAF inspects the requests (FEAT-02). nil: its module is not in the
 	// build, and requests pass only while Gate.RulesOff says so.
@@ -79,6 +81,7 @@ func NoModules() Modules {
 		BlockedAddresses: hot_path.NoBlockedAddressesStage.BlockedAddressesStage(),
 		Behaviour:        hot_path.NoBehaviourStage.BehaviourStage(),
 		HumanCheck:       hot_path.NoHumanCheckStage.HumanCheckStage(),
+		Group:            hot_path.NoGroupStage.GroupStage(),
 	}
 }
 
@@ -89,17 +92,6 @@ func NoModules() Modules {
 // a 503; storage is never in the request path; the WAF instance is read once
 // per request, so a rule swap never affects a request in flight.
 type Gate struct {
-	// InService, when set, also has to hold for ReadyPath to answer 200:
-	// a node of a group is out of service until its first sync and while
-	// it drains (ADR-0010). Set before the gate serves.
-	InService func() bool
-	// Leaving, when set, reports that this node left traffic and stops
-	// soon (the drain delay of a node of a group). Every answer then asks
-	// the client to close the connection, so a client that keeps
-	// connections open through a balancer leaves before the node stops
-	// and none of its requests is cut (finding F3 of the lab measurement).
-	// On HTTP/2 the server turns the header into a GOAWAY.
-	Leaving func() bool
 	// RulesOff reports that the operator switched every rule repository off.
 	// Only then may a request pass without Modules.WAF; nil: never.
 	RulesOff   func() bool

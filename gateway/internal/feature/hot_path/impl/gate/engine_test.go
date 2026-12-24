@@ -90,6 +90,9 @@ func alsoUse(g *Gate, m Modules) {
 	if m.Monitoring == nil {
 		m.Monitoring = now.Monitoring
 	}
+	if m.Group == nil {
+		m.Group = now.Group
+	}
 	g.UseModules(m)
 }
 

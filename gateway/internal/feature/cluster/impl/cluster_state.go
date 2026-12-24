@@ -444,4 +444,7 @@ func (s *ClusterState) auditClusterJoined(ctx context.Context) {
 	}
 }
 
-var _ group.Group = (*ClusterState)(nil)
+var (
+	_ group.Group             = (*ClusterState)(nil)
+	_ group.CalledFromHotPath = (*ClusterState)(nil)
+)
