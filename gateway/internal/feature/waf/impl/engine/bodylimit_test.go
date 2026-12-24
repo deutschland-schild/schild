@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 // unknownLength is a request whose body has no declared length, as chunked
@@ -33,8 +34,8 @@ func TestOverLimitBodyNeverReachesTheRules(t *testing.T) {
 	for _, size := range []int{limit + 1, limit + 2, limit + 3, 3 * limit} {
 		tx, _ := inst.NewTransaction()
 		r := unknownLength("application/x-www-form-urlencoded", "a=needle"+strings.Repeat("x", size-8))
-		waf.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-		_, _, err := waf.ReadBodyInfo(tx, r, waf.Limits{Body: limit})
+		for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+		_, _, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Body: limit})
 		if err != waf.ErrBodyTooLarge {
 			t.Fatalf("size %d: %v", size, err)
 		}
@@ -46,7 +47,7 @@ func TestOverLimitBodyNeverReachesTheRules(t *testing.T) {
 	tx, _ := inst.NewTransaction()
 	defer tx.Close()
 	r := unknownLength("application/x-www-form-urlencoded", "a=needle"+strings.Repeat("x", limit-8))
-	if _, _, err := waf.ReadBodyInfo(tx, r, waf.Limits{Body: limit}); err != nil {
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Body: limit}); err != nil {
 		t.Fatalf("a body of exactly the limit: %v", err)
 	}
 }
@@ -85,7 +86,7 @@ func TestBodyClassLimits(t *testing.T) {
 		if c.ctype == "" {
 			r.Header.Del("Content-Type")
 		}
-		_, _, err := waf.ReadBodyInfo(tx, r, lim)
+		_, _, err := for_hot_path.ReadBodyInfo(tx, r, lim)
 		_ = tx.Close()
 		want := c.want
 		if c.want == waf.ErrBodyTooLarge && c.ctype == "application/octet-stream" {
@@ -107,7 +108,7 @@ func TestFrontLimitStaysBodyTooLarge(t *testing.T) {
 	defer tx.Close()
 	r := unknownLength("application/octet-stream", strings.Repeat("a", 512))
 	r.Body = http.MaxBytesReader(httptest.NewRecorder(), r.Body, 100)
-	if _, _, err := waf.ReadBodyInfo(tx, r, waf.Limits{Raw: 1 << 10, Body: 8 << 10}); err != waf.ErrBodyTooLarge {
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Raw: 1 << 10, Body: 8 << 10}); err != waf.ErrBodyTooLarge {
 		t.Fatalf("%v", err)
 	}
 }
@@ -136,7 +137,7 @@ func TestMultipartTextCounts(t *testing.T) {
 		tx, _ := inst.NewTransaction()
 		r := httptest.NewRequest("POST", "/upload", strings.NewReader(body))
 		r.Header.Set("Content-Type", ct)
-		_, info, err := waf.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20})
+		_, info, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20})
 		_ = tx.Close()
 		if err != nil || !info.Files || info.Text != int64(c.field) {
 			t.Fatalf("field %d file %d: %v %+v", c.field, c.file, err, info)

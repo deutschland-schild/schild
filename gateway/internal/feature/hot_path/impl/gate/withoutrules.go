@@ -44,16 +44,16 @@ type plainBody struct {
 	n    int64
 }
 
-func (b *plainBody) read(r *http.Request, lim waf.Limits) (io.Reader, waf.BodyInfo, error) {
+func (b *plainBody) read(r *http.Request, lim waf.Limits) (io.Reader, int64, error) {
 	if !waf.HasBody(r) {
-		return nil, waf.BodyInfo{}, nil
+		return nil, 0, nil
 	}
-	info, err := waf.CopyBody(b, r, lim)
+	n, err := waf.CopyBody(b, r, lim)
 	if err != nil {
-		return nil, info, err
+		return nil, n, err
 	}
 	rd, err := b.RequestBodyReader()
-	return rd, info, err
+	return rd, n, err
 }
 
 // Write moves the body to a file once it is too large for memory.

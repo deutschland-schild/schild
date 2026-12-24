@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 const multipartRule = 1001
@@ -50,7 +51,7 @@ func corazaVerdict(t *testing.T, inst *Instance, values []string, body string) (
 	tx, _ := inst.NewTransaction()
 	defer tx.Close()
 	r := parseRequest(values, body)
-	waf.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+	for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
 	if _, _, err := tx.ReadRequestBodyFrom(r.Body); err != nil {
 		t.Fatal(err)
 	}
@@ -132,8 +133,8 @@ func TestMultipartClassFollowsCoraza(t *testing.T) {
 			}
 			tx, _ := inst.NewTransaction()
 			defer tx.Close()
-			waf.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-			_, info, err := waf.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20})
+			for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+			_, info, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20})
 			if err != c.gateErr {
 				t.Fatalf("gate: %v, want %v", err, c.gateErr)
 			}
@@ -161,12 +162,12 @@ func TestOtherSubtypesFollowRawPath(t *testing.T) {
 	inst := crs(t)
 	tx, _ := inst.NewTransaction()
 	defer tx.Close()
-	if _, _, err := waf.ReadBodyInfo(tx, unknownLength(other, body), lim); err != waf.ErrRawTooLarge {
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, unknownLength(other, body), lim); err != waf.ErrRawTooLarge {
 		t.Fatalf("streamed: %v", err)
 	}
 	tx2, _ := inst.NewTransaction()
 	defer tx2.Close()
-	_, info, err := waf.ReadBodyInfo(tx2, parseRequest([]string{other}, body), waf.Limits{Raw: 1 << 20, Body: 1 << 20})
+	_, info, err := for_hot_path.ReadBodyInfo(tx2, parseRequest([]string{other}, body), waf.Limits{Raw: 1 << 20, Body: 1 << 20})
 	if err != nil || info.Files || info.Text != 0 || info.Bytes != int64(len(body)) {
 		t.Fatalf("estimate: %v %+v", err, info)
 	}
@@ -184,7 +185,7 @@ func TestFullDiskIsBusy(t *testing.T) {
 	defer tx.Close()
 	r := unknownLength("text/plain", "")
 	r.Body = failingBody{fmt.Errorf("write: %w", syscall.ENOSPC)}
-	if _, _, err := waf.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20}); err != waf.ErrBodyBusy {
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20}); err != waf.ErrBodyBusy {
 		t.Fatalf("%v", err)
 	}
 }

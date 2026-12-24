@@ -14,8 +14,8 @@
 // # API
 //
 // The gate asks WAF for the Instance that runs, and opens a transaction of it for each
-// request. It feeds that with ProcessHeaders and ReadBody, which refuse what is over the hard
-// Limits. The Analysis says which rules matched. The rules themselves never block: what a
+// request. for_hot_path feeds that with ProcessHeaders and ReadBody, which refuse what is over
+// the hard Limits. The Analysis says which rules matched. The rules themselves never block: what a
 // match leads to is the decision of the gate, which asks Effect for each repository and mode.
 //
 // Others can use:

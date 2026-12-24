@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 // probeClient is the documentation address a sample comes from (RFC 5737).
@@ -28,8 +29,8 @@ func (inst *Instance) Probe(r *http.Request, budget time.Duration) (a *waf.Analy
 		c.Finish()
 		_ = tx.Close()
 	}()
-	waf.ProcessHeaders(tx, r, probeClient, 40000)
-	if _, _, err := waf.ReadBody(tx, r, waf.DefaultLimits); err != nil {
+	for_hot_path.ProcessHeaders(tx, r, probeClient, 40000)
+	if _, _, err := for_hot_path.ReadBody(tx, r, waf.DefaultLimits); err != nil {
 		return nil, nil, err
 	}
 	_, _ = tx.ProcessRequestBody()

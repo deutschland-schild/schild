@@ -16,6 +16,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/seclang"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -41,8 +42,8 @@ func eval(t testing.TB, inst *Instance, r *http.Request) (*waf.Analysis, error) 
 	}
 	tx := inst.WAF.NewTransaction()
 	defer tx.Close()
-	waf.ProcessHeaders(tx, r, "203.0.113.7", 40000)
-	if _, _, err := waf.ReadBody(tx, r, waf.DefaultLimits); err != nil {
+	for_hot_path.ProcessHeaders(tx, r, "203.0.113.7", 40000)
+	if _, _, err := for_hot_path.ReadBody(tx, r, waf.DefaultLimits); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ProcessRequestBody(); err != nil {
@@ -268,7 +269,7 @@ func TestHardLimits(t *testing.T) {
 		err := waf.Precheck(c.req, lim)
 		if err == nil {
 			tx := inst.WAF.NewTransaction()
-			_, _, err = waf.ReadBody(tx, c.req, lim)
+			_, _, err = for_hot_path.ReadBody(tx, c.req, lim)
 			tx.Close()
 		}
 		if !errors.Is(err, c.want) {
@@ -279,7 +280,7 @@ func TestHardLimits(t *testing.T) {
 	tx := inst.WAF.NewTransaction()
 	defer tx.Close()
 	body := strings.Repeat("x", 1000)
-	rd, n, err := waf.ReadBody(tx, browserReq("POST", "/", "text/plain", body), lim)
+	rd, n, err := for_hot_path.ReadBody(tx, browserReq("POST", "/", "text/plain", body), lim)
 	if err != nil || n != 1000 {
 		t.Fatal(err, n)
 	}

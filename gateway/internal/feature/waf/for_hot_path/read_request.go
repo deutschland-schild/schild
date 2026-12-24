@@ -1,10 +1,9 @@
-package waf
+package for_hot_path
 
 import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -13,10 +12,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/corazawaf/coraza/v3/types"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // BodyInfo describes a buffered request body for the cost estimate.
@@ -31,14 +30,6 @@ type BodyInfo struct {
 	// Text: the bytes of a multipart body the rules read as text, its parts
 	// without a file name.
 	Text int64
-}
-
-type limitedReader struct {
-	body           io.Reader
-	bytesLeft      int64
-	limitExceeded  bool
-	limitedInFront bool // a body limit in front of schild ended the body, not this one
-	bytesRead      int64
 }
 
 // ProcessHeaders feeds connection, URI and headers into tx and runs phase 1.
@@ -92,17 +83,6 @@ func splitPort(v any) (string, int) {
 	return h, n
 }
 
-// HasBody reports whether a request has a body: its declared length is above
-// 0 or unknown (chunked, HTTP/2 and HTTP/3 without a length).
-func HasBody(r *http.Request) bool {
-	return r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0
-}
-
-// BodyClass is the class of a request's body, from every Content-Type value.
-func BodyClass(r *http.Request) string {
-	return bodylimit.ClassifyValues(r.Header.Values("Content-Type"))
-}
-
 // corazaMultipart reports whether Coraza picks its multipart parser for this
 // Content-Type value, in its own words (Transaction.AddRequestHeader). It is
 // wider than the class: a longer subtype is parsed there and raw here.
@@ -114,29 +94,29 @@ func corazaMultipart(contentType string) bool {
 // memory and spills the rest to a temporary file), enforces the hard size
 // limit and the structural parse limits, and returns a reader with the
 // complete body for the backend. It never runs phase 2.
-func ReadBody(tx types.Transaction, r *http.Request, lim Limits) (io.Reader, int64, error) {
+func ReadBody(tx types.Transaction, r *http.Request, lim waf.Limits) (io.Reader, int64, error) {
 	rd, info, err := ReadBodyInfo(tx, r, lim)
 	return rd, info.Bytes, err
 }
 
 // ReadBodyInfo is ReadBody that also reports the body's shape.
-func ReadBodyInfo(tx types.Transaction, r *http.Request, lim Limits) (io.Reader, BodyInfo, error) {
-	lim = lim.norm()
-	if !HasBody(r) {
+func ReadBodyInfo(tx types.Transaction, r *http.Request, lim waf.Limits) (io.Reader, BodyInfo, error) {
+	lim = lim.WithDefaults()
+	if !waf.HasBody(r) {
 		return nil, BodyInfo{}, nil
 	}
 	ct := r.Header.Get("Content-Type")
-	class := BodyClass(r)
+	class := waf.BodyClass(r)
 	if tx.IsRuleEngineOff() || !tx.IsRequestBodyAccessible() {
 		// Coraza would buffer nothing and the backend would get an empty
 		// body. Build refuses the operator rules that lead here
 		// (checkEngineSettings); this is the net behind it.
-		return nil, BodyInfo{}, ErrBodyBusy
+		return nil, BodyInfo{}, waf.ErrBodyBusy
 	}
-	lr := &limitedReader{body: r.Body, bytesLeft: bodylimit.LimitOf(class, lim.Raw, lim.Body)}
-	_, _, err := tx.ReadRequestBodyFrom(lr)
-	info := BodyInfo{Bytes: lr.bytesRead}
-	if err := lr.refusal(class, err, lim); err != nil {
+	body := waf.NewLimitedBody(r, lim)
+	_, _, err := tx.ReadRequestBodyFrom(body)
+	info := BodyInfo{Bytes: body.BytesRead()}
+	if err := body.Refusal(err); err != nil {
 		return nil, info, err
 	}
 	info.Args, err = checkStructureValues(tx, r.Header.Values("Content-Type"), lim)
@@ -147,69 +127,15 @@ func ReadBodyInfo(tx types.Transaction, r *http.Request, lim Limits) (io.Reader,
 	if info.Files {
 		rd, err := tx.RequestBodyReader()
 		if err != nil {
-			return nil, info, ErrBodyRead
+			return nil, info, waf.ErrBodyRead
 		}
 		info.Text = multipartText(ct, rd, info.Bytes)
 	}
 	fwd, err := tx.RequestBodyReader()
 	if err != nil {
-		return nil, info, ErrBodyRead
+		return nil, info, waf.ErrBodyRead
 	}
 	return fwd, info, nil
-}
-
-// CopyBody copies the request body to w within the hard size limits, for a
-// gateway that has no rules to read it.
-func CopyBody(w io.Writer, r *http.Request, lim Limits) (BodyInfo, error) {
-	lim = lim.norm()
-	class := BodyClass(r)
-	lr := &limitedReader{body: r.Body, bytesLeft: bodylimit.LimitOf(class, lim.Raw, lim.Body)}
-	_, err := io.Copy(w, lr)
-	return BodyInfo{Bytes: lr.bytesRead, Files: class == bodylimit.BodyMultipart}, lr.refusal(class, err, lim)
-}
-
-func (l *limitedReader) Read(p []byte) (int, error) {
-	if l.bytesLeft < 0 {
-		l.limitExceeded = true
-		return 0, ErrBodyTooLarge
-	}
-	if int64(len(p)) > l.bytesLeft+1 {
-		p = p[:l.bytesLeft+1]
-	}
-	n, err := l.body.Read(p)
-	l.bytesLeft -= int64(n)
-	l.bytesRead += int64(n)
-	if l.bytesLeft < 0 {
-		l.limitExceeded = true
-		return n, ErrBodyTooLarge
-	}
-	var mbe *http.MaxBytesError
-	if err != nil && errors.As(err, &mbe) {
-		// A body limit in front of schild (Caddy's request_body max_size
-		// wraps the body in http.MaxBytesReader): 413 as in stock Caddy,
-		// not a read error.
-		l.limitExceeded, l.limitedInFront = true, true
-		return n, ErrBodyTooLarge
-	}
-	return n, err
-}
-
-// refusal is why the body was refused after a copy that ended with err, nil
-// when all of it was read within the limits.
-func (l *limitedReader) refusal(class string, err error, lim Limits) error {
-	if l.limitExceeded {
-		if serr := sizeError(class, l.bytesRead, lim); serr != nil && !l.limitedInFront {
-			return serr
-		}
-		return ErrBodyTooLarge
-	}
-	if err != nil {
-		if errors.Is(err, syscall.ENOSPC) {
-			return ErrBodyBusy // our disk, not the client's fault
-		}
-		return ErrBodyRead
-	}
-	return nil
 }
 
 // multipartText counts the bytes of the parts Coraza hands to the rules as
@@ -250,13 +176,13 @@ func multipartText(contentType string, body io.Reader, total int64) int64 {
 // stricter than Coraza. Multipart counts for the first value only, the one
 // Coraza takes (Transaction.AddRequestHeader). It returns the largest number
 // of arguments a value led to.
-func checkStructureValues(tx types.Transaction, values []string, lim Limits) (int, error) {
+func checkStructureValues(tx types.Transaction, values []string, lim waf.Limits) (int, error) {
 	var checkedForm, checkedJSON bool
 	maxArgs := 0
 	run := func(ct string) error {
 		rd, err := tx.RequestBodyReader()
 		if err != nil {
-			return ErrBodyRead
+			return waf.ErrBodyRead
 		}
 		n, err := checkStructure(ct, rd, lim)
 		if err != nil {
@@ -311,7 +237,7 @@ func isJSONMediaType(mt, raw string) bool {
 // parsing values, so that Coraza never silently drops arguments beyond
 // SecArgumentsLimit (a classic bypass). It returns the number of arguments
 // (urlencoded arguments, JSON keys and values, multipart parts).
-func checkStructure(contentType string, body io.Reader, lim Limits) (int, error) {
+func checkStructure(contentType string, body io.Reader, lim waf.Limits) (int, error) {
 	mt, params, _ := mime.ParseMediaType(contentType)
 	br := bufio.NewReaderSize(body, 32<<10)
 	switch {
@@ -325,7 +251,7 @@ func checkStructure(contentType string, body io.Reader, lim Limits) (int, error)
 			if b == '&' {
 				n++
 				if n > lim.Args {
-					return n, ErrTooManyArgs
+					return n, waf.ErrTooManyArgs
 				}
 			}
 		}
@@ -337,7 +263,7 @@ func checkStructure(contentType string, body io.Reader, lim Limits) (int, error)
 		// only in phase 2.
 		boundary := params["boundary"]
 		if boundary == "" {
-			return 0, ErrBodyUnparseable
+			return 0, waf.ErrBodyUnparseable
 		}
 		delim := []byte("--" + boundary)
 		count := 0
@@ -361,7 +287,7 @@ func checkStructure(contentType string, body io.Reader, lim Limits) (int, error)
 			}
 		}
 		if count-1 > lim.Args {
-			return count - 1, ErrMultipartParts
+			return count - 1, waf.ErrMultipartParts
 		}
 		return max(count-1, 0), nil
 	}
@@ -371,7 +297,7 @@ func checkStructure(contentType string, body io.Reader, lim Limits) (int, error)
 // scanJSON checks depth, value count and syntax with a streaming decoder.
 // Coraza's JSON processor (gjson) accepts broken JSON silently, which would
 // let the WAF and the backend see different arguments.
-func scanJSON(br *bufio.Reader, lim Limits) (int, error) {
+func scanJSON(br *bufio.Reader, lim waf.Limits) (int, error) {
 	dec := json.NewDecoder(br)
 	dec.UseNumber()
 	depth, values := 0, 0
@@ -379,23 +305,23 @@ func scanJSON(br *bufio.Reader, lim Limits) (int, error) {
 		tok, err := dec.Token()
 		if err == io.EOF {
 			if values == 0 || depth != 0 {
-				return values, ErrBodyUnparseable
+				return values, waf.ErrBodyUnparseable
 			}
 			return values, nil
 		}
 		if err != nil {
-			return values, ErrBodyUnparseable
+			return values, waf.ErrBodyUnparseable
 		}
 		switch t := tok.(type) {
 		case json.Delim:
 			switch t {
 			case '{', '[':
 				if depth == 0 && values > 0 {
-					return values, ErrBodyUnparseable // second top-level value
+					return values, waf.ErrBodyUnparseable // second top-level value
 				}
 				depth++
 				if depth > lim.JSONDepth {
-					return values, ErrJSONTooDeep
+					return values, waf.ErrJSONTooDeep
 				}
 				values++
 			default:
@@ -403,11 +329,11 @@ func scanJSON(br *bufio.Reader, lim Limits) (int, error) {
 			}
 		default:
 			if depth == 0 && values > 0 {
-				return values, ErrBodyUnparseable
+				return values, waf.ErrBodyUnparseable
 			}
 			values++
 			if values > lim.Args*2 { // keys and values
-				return values, ErrTooManyArgs
+				return values, waf.ErrTooManyArgs
 			}
 		}
 	}
