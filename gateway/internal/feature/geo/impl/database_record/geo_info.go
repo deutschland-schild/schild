@@ -1,5 +1,5 @@
 // Package database_record says what the entry of a database means: every provider names
-// its fields differently, and the caller gets the same modules.GeoInfo from all of them.
+// its fields differently, and the caller gets the same geo.GeoInfo from all of them.
 // It knows nothing of files and downloads.
 package database_record
 
@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
@@ -50,14 +50,14 @@ var netClassWords = []struct {
 
 // LookupDownloaded asks the databases of IPinfo or MaxMind, in the order of the config:
 // the first that has a field wins.
-func LookupDownloaded(provider string, readers []*maxminddb.Reader, addr netip.Addr) modules.GeoInfo {
+func LookupDownloaded(provider string, readers []*maxminddb.Reader, addr netip.Addr) geo.GeoInfo {
 	record, mapped := lookupRecord(provider, readers, addressInDatabase(addr))
 	return geoInfoFromRecord(addr, record, mapped)
 }
 
 // LookupBundled asks DB-IP Lite. asn is nil without a database of the networks.
-func LookupBundled(country, asn *maxminddb.Reader, addr netip.Addr) modules.GeoInfo {
-	info := modules.UnknownGeo
+func LookupBundled(country, asn *maxminddb.Reader, addr netip.Addr) geo.GeoInfo {
+	info := geo.UnknownGeo
 	ip := addressInDatabase(addr)
 	var record bundledRecord
 	if err := country.Lookup(ip).Decode(&record); err == nil {
@@ -80,10 +80,10 @@ func LookupBundled(country, asn *maxminddb.Reader, addr netip.Addr) modules.GeoI
 }
 
 // WithoutDatabase still knows the class of addresses that stand for one.
-func WithoutDatabase(addr netip.Addr) modules.GeoInfo { return completed(addr, modules.UnknownGeo) }
+func WithoutDatabase(addr netip.Addr) geo.GeoInfo { return completed(addr, geo.UnknownGeo) }
 
-func geoInfoFromRecord(addr netip.Addr, n normalizedRecord, mapped bool) modules.GeoInfo {
-	info := modules.UnknownGeo
+func geoInfoFromRecord(addr netip.Addr, n normalizedRecord, mapped bool) geo.GeoInfo {
+	info := geo.UnknownGeo
 	if mapped {
 		info.Country = n.country
 		if n.asn > 0 && n.asn <= largestEventASN {
@@ -99,7 +99,7 @@ func geoInfoFromRecord(addr netip.Addr, n normalizedRecord, mapped bool) modules
 
 // completed drops what an event may not carry. When the database knows no class of the
 // network, it guesses one.
-func completed(addr netip.Addr, info modules.GeoInfo) modules.GeoInfo {
+func completed(addr netip.Addr, info geo.GeoInfo) geo.GeoInfo {
 	if info.ASN > largestEventASN {
 		info.ASN = 0
 	}

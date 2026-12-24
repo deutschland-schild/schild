@@ -15,7 +15,8 @@
 //
 // # API
 //
-//   - Geo: the gate asks it for each request, the APIs for an address they show
+//   - Geo: the APIs ask it for an address they show
+//   - CalledFromHotPath: the hot path has the client of every request looked up
 //   - HasDatabaseSource: the dashboard shows the database in use and its last download
 //
 // # Implementation idea

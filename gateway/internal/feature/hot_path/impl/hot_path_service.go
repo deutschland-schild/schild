@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
@@ -45,20 +44,21 @@ func NewHotPathService(state *HotPathState) *HotPathService {
 	return &HotPathService{state: state, group: cluster.Alone}
 }
 
-// Connect finds what the gate asks. The gate compares it with nil, so that is what stands
-// for a feature that the build lacks. TEMPORARY: the stages bring values of their own
-// (RFC-0174).
+// Connect finds what the gate asks. TEMPORARY: a feature without a stage is nil when the
+// build lacks it (RFC-0174).
 func (s *HotPathService) Connect(others modules.Others) error {
 	found, err := modules.FindRequired[storage.Storage](others)
 	if err != nil {
 		return err
 	}
 	s.store = found.Database()
-	s.asks.Guards = modules.All[modules.Guard](others)
-	if s.asks.Crawlers, err = modules.FindOrAbsent[crawlers.CrawlerControl](others, nil); err != nil {
+	geo, err := modules.FindOrAbsent(others, hot_path.NoGeoStage)
+	if err != nil {
 		return err
 	}
-	if s.asks.Geo, err = modules.FindOrAbsent[geo.Geo](others, nil); err != nil {
+	s.asks.Geo = geo.GeoStage()
+	s.asks.Guards = modules.All[modules.Guard](others)
+	if s.asks.Crawlers, err = modules.FindOrAbsent[crawlers.CrawlerControl](others, nil); err != nil {
 		return err
 	}
 	if s.asks.HumanCheck, err = modules.FindOrAbsent[humancheck.HumanCheck](others, nil); err != nil {

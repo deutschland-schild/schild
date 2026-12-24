@@ -6,8 +6,6 @@ import (
 	"net/netip"
 	"testing"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // In a build without the module, the value for "not there" stands for the stage. It has
@@ -100,12 +98,5 @@ func TestInspectionErrorsDiffer(t *testing.T) {
 			t.Errorf("failure %d has no text of its own: %s", failure, text)
 		}
 		seen[text] = true
-	}
-}
-
-// Until the geo module brings its stage, both know the same of an unknown address.
-func TestUnknownGeoIsTheSame(t *testing.T) {
-	if u := modules.UnknownGeo; UnknownGeoFacts != (GeoFacts{Country: u.Country, City: u.City, ASN: u.ASN, ASOrg: u.ASOrg, NetClass: u.NetClass}) {
-		t.Errorf("%+v and %+v", UnknownGeoFacts, u)
 	}
 }

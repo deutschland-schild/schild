@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -27,7 +28,7 @@ type BehaviourRequest struct {
 	OwnOfWebsite bool
 	// Attribution says where the address comes from (events.Client).
 	Attribution string
-	Geo         modules.GeoInfo
+	Geo         events.Geo
 	// ClientIsProxy: the address is one of the trusted proxies, so a block would
 	// lock out everybody behind it. PeerIsProxy: the connection comes from one,
 	// so its headers about TLS can be believed.

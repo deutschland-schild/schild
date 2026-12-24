@@ -12,6 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
 // GeoService is the geo database of one config:
@@ -65,6 +67,8 @@ func NewGeoService(cfg config.GeoConfig, state *GeoState, log *slog.Logger) *Geo
 }
 
 func NewGeoState() *GeoState { return &GeoState{downloading: make(chan struct{}, 1)} }
+
+func (s *GeoService) GeoStage() hot_path.GeoStage { return for_hot_path.NewGeoStage(s) }
 
 func (*GeoService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
 
@@ -177,7 +181,9 @@ func (g *GeoState) rememberMissingDatabase(missing string) (isNew bool) {
 func (*GeoState) Destruct() error { return nil }
 
 var (
-	_ modules.SchildService = (*GeoService)(nil)
-	_ geo.Geo               = (*GeoService)(nil)
-	_ geo.HasDatabaseSource = (*GeoService)(nil)
+	_ modules.SchildService     = (*GeoService)(nil)
+	_ geo.Geo                   = (*GeoService)(nil)
+	_ geo.HasDatabaseSource     = (*GeoService)(nil)
+	_ geo.CalledFromHotPath     = (*GeoService)(nil)
+	_ hot_path.ProvidesGeoStage = (*GeoService)(nil)
 )

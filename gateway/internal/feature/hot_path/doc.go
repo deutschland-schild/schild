@@ -41,9 +41,9 @@
 // after it sees it. Before the rules read a body, the admission looks whether there is
 // room for it.
 //
-// TEMPORARY: the gate still asks the contracts of the features and fills no
-// FinishedRequest. One feature after the other brings its stage, and the gate then calls
-// that (RFC-0174).
+// TEMPORARY: the gate still asks the contracts of some features and fills no
+// FinishedRequest. One feature after the other brings its stage in its folder for_hot_path,
+// and the gate then calls that (RFC-0174).
 //
 // # Implementation details
 //

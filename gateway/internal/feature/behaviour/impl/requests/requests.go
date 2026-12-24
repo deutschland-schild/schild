@@ -107,7 +107,8 @@ func (p *Checker) fill(b *behaviour_engine.Request, r *http.Request, q behaviour
 	b.Allowlisted, b.WebsiteAllowlisted = q.Own && !q.OwnOfWebsite, q.Own && q.OwnOfWebsite
 	b.TrustedProxy, b.BotImpersonator = q.ClientIsProxy, q.FalseBot
 	b.Client = events.Client{IP: ip.String(), Attribution: q.Attribution, Allowlisted: q.Own,
-		Geo: events.Geo{Country: q.Geo.Country, City: trim(q.Geo.City, 128), ASN: q.Geo.ASN, ASOrg: trim(q.Geo.ASOrg, 256), NetClass: q.Geo.NetClass}}
+		Geo: q.Geo}
+	b.Client.Geo.City, b.Client.Geo.ASOrg = trim(q.Geo.City, 128), trim(q.Geo.ASOrg, 256)
 	b.Method, b.Host, b.Path, b.RawQuery, b.UserAgent = method, r.Host, r.URL.Path, r.URL.RawQuery, r.UserAgent()
 	p.fingerprint(b, r, q.PeerIsProxy)
 }

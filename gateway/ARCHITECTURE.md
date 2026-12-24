@@ -52,6 +52,11 @@ Inside `Gate.Serve` the request moves through these stages:
    outcome (observe, challenge, block) and stop policies write the block page.
 6. **handover** — the body hand-over and forwarding to `next`.
 
+What a feature does in these stages lies in its folder `for_hot_path`. The gate calls it
+through an interface of its own (`feature/hot_path/stages.go`) and imports no feature for
+it. TEMPORARY: not every feature has the folder yet (`hotPathStillImports` in
+`feature_shape_test.go`, RFC-0174).
+
 Every stage reads compiled state from atomic pointers. A rule swap builds a
 new immutable instance in the background and swaps it atomically; a request
 in flight keeps the instance it started with and is never dropped.
@@ -209,7 +214,8 @@ the `schild` binary imports it.
 `internal/` and enforces:
 
 - **Import boundaries** (`TestArchitectureImportBoundaries`): a protection
-  never imports `internal/core` or another protection; a hot-path package never imports `store` or a management API;
+  never imports `internal/core` or another protection; a hot-path package, and every folder
+  `for_hot_path`, never imports `store` or a management API;
   a management API never imports a protection (it reaches them
   only through consumer-side interfaces and DTOs wired in `internal/core`;
   `legacyManagementFeatureImports` is empty and stays empty).
