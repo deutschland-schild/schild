@@ -162,7 +162,8 @@ func (t *txn) Rollback() error {
 }
 
 // Change is one write of a value the store keeps under a key: a kv value
-// (Key is its key) or a rule decision (Key is RuleDecisionKey).
+// (Key is its key) or one that a feature keeps in its own table and
+// tells under a key of its own.
 type Change struct {
 	Key string
 	// Old and New are the value before and after; nil: not there.
@@ -175,16 +176,18 @@ type hookKey struct{}
 // rolls the change back.
 type ChangeHook func(ctx context.Context, c Change) error
 
-// OnChange returns a context whose writes of kv values and rule decisions
-// tell hook, each in the transaction of the write: what the hook writes with
-// the context it gets (an audit entry) is committed with the change or not
+// OnChange returns a context whose writes of kv values and of the
+// decisions about rules tell hook, each in the transaction of the write:
+// what the hook writes with the context it gets (an audit entry) is committed with the change or not
 // at all. The code between the caller and the store needs no change and
 // holds its own locks as before: the transaction is around the one write.
 func OnChange(ctx context.Context, hook ChangeHook) context.Context {
 	return context.WithValue(ctx, hookKey{}, hook)
 }
 
-func hookOf(ctx context.Context) ChangeHook {
+// HookOf returns the hook of OnChange, nil when nobody wants to be told. A feature whose own
+// table has changes to tell calls it in the transaction of the change.
+func HookOf(ctx context.Context) ChangeHook {
 	h, _ := ctx.Value(hookKey{}).(ChangeHook)
 	return h
 }
@@ -192,7 +195,7 @@ func hookOf(ctx context.Context) ChangeHook {
 // changed runs a write of a kv value and the hook of ctx in one
 // transaction.
 func (s *Store) changed(ctx context.Context, k string, v []byte, write func(context.Context) error) error {
-	hook := hookOf(ctx)
+	hook := HookOf(ctx)
 	return s.InTx(ctx, func(ctx context.Context) error {
 		old, err := s.Get(ctx, k)
 		if err != nil && !errors.Is(err, ErrNotFound) {

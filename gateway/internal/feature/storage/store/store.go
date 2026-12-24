@@ -75,7 +75,7 @@ CREATE TABLE summaries (
   count INTEGER NOT NULL,
   PRIMARY KEY (hour, outcome, country)
 );
-` + agentSchema + websitesSchema + decisionsSchema
+` + agentSchema + websitesSchema
 
 // Open opens the database at path and creates it with the schema when the
 // file is new or empty. It never converts an existing database: one of an
@@ -186,7 +186,7 @@ func (s *Store) Put(ctx context.Context, k string, v []byte) error {
 		_, err := s.q(ctx).ExecContext(ctx, "INSERT INTO kv(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", k, v)
 		return err
 	}
-	if hookOf(ctx) == nil {
+	if HookOf(ctx) == nil {
 		return put(ctx)
 	}
 	return s.changed(ctx, k, v, put)
@@ -278,7 +278,7 @@ func (s *Store) Delete(ctx context.Context, k string) error {
 		_, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kv WHERE k = ?", k)
 		return err
 	}
-	if hookOf(ctx) == nil {
+	if HookOf(ctx) == nil {
 		return del(ctx)
 	}
 	return s.changed(ctx, k, nil, del)

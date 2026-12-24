@@ -39,10 +39,11 @@ type RuleRegistry struct {
 	repositories []Repository // the three above, in the order of the lists
 
 	// state
-	writeLock     sync.Mutex                               // one write of the APIs at a time
-	decisionsLock sync.Mutex                               // guards decisions
-	decisions     map[string]map[string]store.RuleDecision // decisionKey -> kind
-	metrics       *metrics.Metrics                         // nil until UseMetrics
+	stored        *storedDecisions
+	writeLock     sync.Mutex                         // one write of the APIs at a time
+	decisionsLock sync.Mutex                         // guards decisions
+	decisions     map[string]map[string]ruleDecision // decisionKey -> kind
+	metrics       *metrics.Metrics                   // nil until UseMetrics
 }
 
 // RuleRegistryOptions are what NewRuleRegistry gets. Now, Log and Mode have a default.
@@ -93,13 +94,13 @@ func NewRuleRegistry(ctx context.Context, o RuleRegistryOptions) (*RuleRegistry,
 	if err != nil {
 		return nil, err
 	}
-	r := &RuleRegistry{options: o, settings: settings, decisions: map[string]map[string]store.RuleDecision{}}
-	ds, err := o.Store.RuleDecisions(ctx)
+	r := &RuleRegistry{options: o, settings: settings, stored: &storedDecisions{database: o.Store}, decisions: map[string]map[string]ruleDecision{}}
+	ds, err := r.stored.all(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("rule decisions: %w", err)
 	}
 	for _, d := range ds {
-		if d.Kind == store.DecisionDisabled { // ADR-0004: approvals stored before mean nothing
+		if d.Kind == ruleset.DecisionDisabled { // ADR-0004: approvals stored before mean nothing
 			r.setDecision(d)
 		}
 	}
@@ -169,11 +170,11 @@ func (r *RuleRegistry) LocalRules() int { return len(r.local.current().rules) }
 
 // ---------------------------------------------------------------- decisions
 
-func (r *RuleRegistry) setDecision(d store.RuleDecision) {
+func (r *RuleRegistry) setDecision(d ruleDecision) {
 	k := decisionKey(d.Repository, d.Rule)
 	m := r.decisions[k]
 	if m == nil {
-		m = map[string]store.RuleDecision{}
+		m = map[string]ruleDecision{}
 		r.decisions[k] = m
 	}
 	m[d.Kind] = d
@@ -185,7 +186,7 @@ func (r *RuleRegistry) dropDecision(repository rules.Repository, rule, kind stri
 	}
 }
 
-func (r *RuleRegistry) decision(repository rules.Repository, rule, kind string) (store.RuleDecision, bool) {
+func (r *RuleRegistry) decision(repository rules.Repository, rule, kind string) (ruleDecision, bool) {
 	r.decisionsLock.Lock()
 	defer r.decisionsLock.Unlock()
 	d, ok := r.decisions[decisionKey(repository.String(), rule)][kind]
@@ -194,7 +195,7 @@ func (r *RuleRegistry) decision(repository rules.Repository, rule, kind string) 
 
 // disabledBy says whether a person or an agent disabled the rule.
 func (r *RuleRegistry) disabledBy(repository rules.Repository, rule string) (string, bool) {
-	d, ok := r.decision(repository, rule, store.DecisionDisabled)
+	d, ok := r.decision(repository, rule, ruleset.DecisionDisabled)
 	return d.By, ok
 }
 
@@ -246,7 +247,7 @@ func (r *RuleRegistry) addDecisionIDs(set map[int]bool, repository rules.Reposit
 	prefix := repository.String() + "\x00"
 	for k, m := range r.decisions {
 		if rule, ok := strings.CutPrefix(k, prefix); ok {
-			if _, dis := m[store.DecisionDisabled]; dis {
+			if _, dis := m[ruleset.DecisionDisabled]; dis {
 				if n, err := strconv.Atoi(rule); err == nil {
 					set[n] = true
 				}
@@ -491,10 +492,10 @@ func (r *RuleRegistry) Rule(repository rules.Repository, id string) (ruleset.Rul
 	hits, total := r.hits(now)
 	d := ruleset.RuleDetail{Rule: r.rule(repository, e, r.options.Mode(), now, hits, total), SecLang: e.SecLang, File: e.File}
 	if r.decisionByConfig(repository, id, e.Name) {
-		d.Decisions = append(d.Decisions, ruleset.Decision{Kind: store.DecisionDisabled, By: rules.ByConfig})
+		d.Decisions = append(d.Decisions, ruleset.Decision{Kind: ruleset.DecisionDisabled, By: rules.ByConfig})
 	}
-	if x, ok := r.decision(repository, id, store.DecisionDisabled); ok {
-		dec := ruleset.Decision{Kind: store.DecisionDisabled, Version: x.Version, By: x.By, Note: x.Note, At: msg.FormatTime(x.At)}
+	if x, ok := r.decision(repository, id, ruleset.DecisionDisabled); ok {
+		dec := ruleset.Decision{Kind: ruleset.DecisionDisabled, Version: x.Version, By: x.By, Note: x.Note, At: msg.FormatTime(x.At)}
 		if x.By == rules.ByAgent {
 			dec.Token = &ruleset.TokenRef{TokenID: x.TokenID, Label: x.TokenLabel}
 		}

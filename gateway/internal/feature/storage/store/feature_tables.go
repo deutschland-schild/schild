@@ -10,6 +10,7 @@ import (
 	dashboard_tables "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/for_storage"
 	events_tables "github.com/deutschland-schild/schild/gateway/internal/feature/events/for_storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/table_definitions"
+	waf_tables "github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_storage"
 )
 
 // tablesOfFeatures are the tables that a feature owns. Its folder for_storage describes
@@ -19,6 +20,7 @@ var tablesOfFeatures = []table_definitions.TablesOfFeature{
 	{Baseline: events_tables.Tables},
 	dashboard_tables.Tables(),
 	behaviour_tables.Tables(),
+	waf_tables.Tables(),
 }
 
 // baselineSchema is every table, index and trigger of the baseline of schild.db

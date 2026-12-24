@@ -233,6 +233,15 @@ type RuleDetail struct {
 	Decisions []Decision `json:"decisions,omitempty"`
 }
 
+// DecisionDisabled is the kind of the decision that switches a rule off.
+const DecisionDisabled = "disabled"
+
+// RuleDecisionKey is the key a change of a decision about a rule is told under
+// (store.OnChange).
+func RuleDecisionKey(repository, rule, kind string) string {
+	return "rule_decisions/" + repository + "/" + rule + "/" + kind
+}
+
 // Decision is a decision on a rule in the APIs.
 type Decision struct {
 	Kind    string    `json:"kind"`

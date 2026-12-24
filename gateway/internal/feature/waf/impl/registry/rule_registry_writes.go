@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -132,7 +131,7 @@ func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id rules.Repository, 
 func (r *RuleRegistry) Reload(ctx context.Context) error {
 	r.writeLock.Lock()
 	defer r.writeLock.Unlock()
-	ds, err := r.options.Store.RuleDecisions(ctx)
+	ds, err := r.stored.all(ctx)
 	if err != nil {
 		return err
 	}
@@ -152,12 +151,12 @@ func (r *RuleRegistry) Reload(ctx context.Context) error {
 // replaceDecisions takes the disabled rules of the store and drops every
 // decision it does not hold any more (ADR-0004: only disabled, approvals stored
 // before mean nothing).
-func (r *RuleRegistry) replaceDecisions(ds []store.RuleDecision) {
+func (r *RuleRegistry) replaceDecisions(ds []ruleDecision) {
 	r.decisionsLock.Lock()
 	defer r.decisionsLock.Unlock()
-	r.decisions = map[string]map[string]store.RuleDecision{}
+	r.decisions = map[string]map[string]ruleDecision{}
 	for _, d := range ds {
-		if d.Kind == store.DecisionDisabled {
+		if d.Kind == ruleset.DecisionDisabled {
 			r.setDecision(d)
 		}
 	}
@@ -220,9 +219,9 @@ func (r *RuleRegistry) SetDisabled(ctx context.Context, repository rules.Reposit
 	case !disabled && in.DisabledBy == rules.ByConfig:
 		return ruleset.RuleDetail{}, ruleset.ErrConfigLimit
 	}
-	d := store.RuleDecision{Repository: repository.String(), Rule: id, Kind: store.DecisionDisabled, By: a.Kind, TokenID: a.TokenID, TokenLabel: a.Label, Note: note, At: now}
-	old, had := r.decision(repository, id, store.DecisionDisabled)
-	keep := func(on bool, x store.RuleDecision) { r.keepDecision(repository, id, on, x) }
+	d := ruleDecision{Repository: repository.String(), Rule: id, Kind: ruleset.DecisionDisabled, By: a.Kind, TokenID: a.TokenID, TokenLabel: a.Label, Note: note, At: now}
+	old, had := r.decision(repository, id, ruleset.DecisionDisabled)
+	keep := func(on bool, x ruleDecision) { r.keepDecision(repository, id, on, x) }
 	apply := func() error { return r.applyDisabled(repository) }
 	// The decision is stored once the WAF is built with it: a change that
 	// fails is stored nowhere, so whoever listens to the store (the audit
@@ -246,14 +245,14 @@ func (r *RuleRegistry) SetDisabled(ctx context.Context, repository rules.Reposit
 
 // keepDecision puts the decision on (d) or drops it again in memory only:
 // the caller writes the store once the WAF stands.
-func (r *RuleRegistry) keepDecision(repository rules.Repository, id string, on bool, d store.RuleDecision) {
+func (r *RuleRegistry) keepDecision(repository rules.Repository, id string, on bool, d ruleDecision) {
 	r.decisionsLock.Lock()
 	defer r.decisionsLock.Unlock()
 	if on {
 		r.setDecision(d)
 		return
 	}
-	r.dropDecision(repository, id, store.DecisionDisabled)
+	r.dropDecision(repository, id, ruleset.DecisionDisabled)
 }
 
 // applyDisabled makes a decision on one rule effective: crowdsec refreshes
@@ -267,11 +266,11 @@ func (r *RuleRegistry) applyDisabled(repository rules.Repository) error {
 }
 
 // storeDecision writes or drops the decision of one rule in the store.
-func (r *RuleRegistry) storeDecision(ctx context.Context, repository rules.Repository, id string, d store.RuleDecision, disabled bool) error {
+func (r *RuleRegistry) storeDecision(ctx context.Context, repository rules.Repository, id string, d ruleDecision, disabled bool) error {
 	if disabled {
-		return r.options.Store.PutRuleDecision(ctx, d)
+		return r.stored.put(ctx, d)
 	}
-	return r.options.Store.DeleteRuleDecision(ctx, repository.String(), id, store.DecisionDisabled)
+	return r.stored.delete(ctx, repository.String(), id, ruleset.DecisionDisabled)
 }
 
 // emitDisabled logs the change and writes schild.rule.rule_disabled.v1 or

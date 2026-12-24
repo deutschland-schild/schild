@@ -193,7 +193,7 @@ func (s *AgentAPIService) updateRule(w http.ResponseWriter, r *http.Request) {
 	// transaction of that write.
 	repo, rule, note := repositoryOf(r), r.PathValue("rule"), contractapi.Sanitize(p.Note, ruleset.MaxNote)
 	ctx := s.auditLog.OnChange(r.Context(), func(c store.Change, rec *audit_log.Rec) error {
-		if c.Key != store.RuleDecisionKey(repo.String(), rule, store.DecisionDisabled) {
+		if c.Key != ruleset.RuleDecisionKey(repo.String(), rule, ruleset.DecisionDisabled) {
 			return nil
 		}
 		e := entryOf(r, "rule.set")

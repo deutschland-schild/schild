@@ -164,6 +164,7 @@ export const packageNotes: Record<string, string> = {
   'feature/waf/config': 'Holds the settings of the web application firewall with their defaults and checks, and what people change of them at run time.',
   'feature/waf/caddymodule': 'Registers the web application firewall as a Caddy module.',
   'feature/waf/for_hot_path': 'Runs every request through the rules, on a bounded number of slots and within a time limit.',
+  'feature/waf/for_storage': 'Describes the table of the decisions about rules for the storage.',
   'feature/waf/impl': 'Inspects requests with the configured rule repositories and keeps the rules through a reload.',
   'feature/waf/impl/engine': 'Builds Coraza firewall instances from the rules.',
   'feature/waf/impl/registry': 'Loads, switches and updates the rule repositories.',
