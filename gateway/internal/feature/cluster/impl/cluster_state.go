@@ -199,7 +199,7 @@ func (s *ClusterState) startNode() {
 	s.startGroupVersions(ctx)
 	s.startClockWatch(ctx)
 	if s.core.Config().CaddyIngress() {
-		s.startGroupFiles(ctx, s.core.ForCluster.StorageRoot())
+		s.startGroupFiles(ctx, s.core.CaddyStorage())
 	}
 	if f := testBeforeMesh; f != nil {
 		f(s)

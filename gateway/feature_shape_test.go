@@ -290,7 +290,7 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // The storage is on it for each package that keeps something of its own in schild.db. It
 // goes with the tables, which go to their owners.
 var coreStillImports = map[string][]string{
-	"internal/core":                   {"agentapi", "allowlist", "audit_log", "behaviour", "bots", "dashboard", "events", "hot_path", "metrics", "monitoring", "released_clients", "storage", "waf"},
+	"internal/core":                   {"agentapi", "audit_log", "behaviour", "bots", "dashboard", "events", "hot_path", "metrics", "monitoring", "storage", "waf"},
 	"internal/core/gateway_of_config": {"cluster", "hot_path"},
 	"internal/core/modules":           {"storage"},
 }

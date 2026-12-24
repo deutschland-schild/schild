@@ -10,7 +10,8 @@
 //
 // What a feature shares it says itself, and this module asks it: HasSharedValues,
 // HasSharedTables, HasGroupExchanges, SharesBlocks, SharesCounts and the like. Most of it lies
-// in the folder for_cluster of the feature.
+// in impl/for_cluster.go of the feature. ForgetsErasedClients is told when another gateway
+// erased a client.
 //
 // The node starts with the first config and ends with the last one. Others find it with
 // HasGroup. Identity says who this gateway is in its group, and is empty for one that runs

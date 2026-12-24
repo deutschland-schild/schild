@@ -1,14 +1,8 @@
 package core
 
 import (
-	"context"
-	"net/netip"
-
-	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // What the gateway and the group of gateways (ADR-0010) do for each other.
@@ -19,36 +13,15 @@ func (gw *Gateway) forCluster() modules.ForCluster {
 		SharedValues: gw.sharedValues,
 		SharedTables: gw.sharedTables,
 		Retired:      retiredSettings,
-		Erase:        gw.eraseForGroup,
-		StorageRoot:  gw.storageRoot,
 		LoadedConfig: func() ([]byte, string) {
 			loaded := gw.loaded.Load()
 			return loaded.schildYAML, loaded.localRules
-		},
-		EndProcess: gw.Drain}
+		}}
 }
 
-// eraseForGroup erases an address another node erased, as the dashboard does on
-// its own node: events, incidents, sessions, allowlist entries, exceptions and the
-// requests of the address.
-func (gw *Gateway) eraseForGroup(ctx context.Context, ip netip.Addr, e *contract.Erasure) {
-	if _, err := stored_events.DeleteIP(ctx, gw.Store, e.IP, e.KeepIncidents, store.TruncateBody); err != nil {
-		gw.log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
-		return
-	}
-	_ = gw.modules.Load().releasedClients.Reload(ctx)
-	gw.reloadAllowlist(ctx)
-	if gw.Requests != nil {
-		if _, err := gw.Requests.ForgetIP(ctx, ip); err != nil {
-			gw.log.Error("cluster: requests of an address erased on another node were not erased here", "from", e.Node, "err", err)
-		}
-	}
-	gw.log.Debug("cluster: erased an address that was erased on a node of the group", "from", e.Node)
-}
-
-// storageRoot is the Caddy storage root of this gateway, as the ingress
-// uses it.
-func (gw *Gateway) storageRoot() string {
+// caddyStorage is SchildCore.CaddyStorage: the one of the Caddyfile, or that below the data
+// directory.
+func (gw *Gateway) caddyStorage() string {
 	if ing, _ := gw.PrepareIngress(); ing != nil && ing.StorageRoot != "" {
 		return ing.StorageRoot
 	}

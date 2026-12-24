@@ -29,6 +29,15 @@ func (m *MonitoringService) SharedRequests() cluster.SharesRequests {
 	})
 }
 
+// ForgetErasedClient deletes the single requests of client.
+func (m *MonitoringService) ForgetErasedClient(ctx context.Context, client netip.Addr) error {
+	if m.state.ring == nil {
+		return nil
+	}
+	_, err := m.state.ring.ForgetIP(ctx, client)
+	return err
+}
+
 // AddVitals writes the numbers of the last minute into v. They are of this gateway alone, and
 // nothing of it is stored or decided on.
 func (m *MonitoringService) AddVitals(v *cluster.GroupVitals, now time.Time) {

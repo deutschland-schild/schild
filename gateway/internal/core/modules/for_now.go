@@ -2,10 +2,8 @@ package modules
 
 import (
 	"context"
-	"net/netip"
 	"time"
 
-	contractcluster "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
@@ -50,14 +48,8 @@ type ForCluster struct {
 	// Retired are values an earlier build shared. This one neither hands them over nor
 	// takes them.
 	Retired map[string]bool
-	// Erase deletes what the core holds of a client that another gateway erased.
-	Erase func(ctx context.Context, client netip.Addr, e *contractcluster.Erasure)
-	// StorageRoot is where Caddy keeps its certificates.
-	StorageRoot func() string
 	// LoadedConfig are schild.yaml and the rules of rules.d as they were loaded last.
 	LoadedConfig func() (schildYAML []byte, localRules string)
-	// EndProcess ends the process as SIGTERM does. It returns at once.
-	EndProcess func()
 }
 
 // ValueForGroup is a cluster.SharedValue, which says what its fields mean.

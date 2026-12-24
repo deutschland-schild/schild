@@ -40,6 +40,7 @@ type connectedModules struct {
 	sharedValues []group.HasSharedValues
 	sharedTables []group.HasSharedTables
 	followedKeys []group.FollowedKey
+	forgets      []group.ForgetsErasedClients
 }
 
 func NewClusterService(enabled bool, state *ClusterState) *ClusterService {
@@ -85,6 +86,7 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	c.exchanges, errs[4] = exchangesOf(modules.All[group.HasGroupExchanges](others))
 	c.sharedValues = modules.All[group.HasSharedValues](others)
 	c.sharedTables = modules.All[group.HasSharedTables](others)
+	c.forgets = modules.All[group.ForgetsErasedClients](others)
 	for _, module := range modules.All[group.HasFollowedKeys](others) {
 		c.followedKeys = append(c.followedKeys, module.FollowedKeys()...)
 	}

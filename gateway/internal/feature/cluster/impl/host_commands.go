@@ -25,6 +25,6 @@ func (s *ClusterService) drain(ctx context.Context, _ host_commands.Request) hos
 		s.state.core.Log.Error("drain refused: audit entry not written", "err", err)
 		return host_commands.Response{Error: "the node stays in traffic, because the audit entry could not be written: " + err.Error()}
 	}
-	s.state.core.ForCluster.EndProcess()
+	s.state.core.EndProcess()
 	return host_commands.Response{OK: true}
 }

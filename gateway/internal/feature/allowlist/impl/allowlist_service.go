@@ -255,4 +255,5 @@ var (
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)
 	_ cluster.HasSharedValues                     = (*AllowlistService)(nil)
 	_ cluster.HasSharedTables                     = (*AllowlistService)(nil)
+	_ cluster.ForgetsErasedClients                = (*AllowlistService)(nil)
 )

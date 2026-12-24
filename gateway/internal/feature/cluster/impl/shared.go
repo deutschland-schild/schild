@@ -12,6 +12,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -439,7 +440,16 @@ func (s *ClusterState) takeErasure(ctx context.Context, rec *contract.Record) {
 	// its records; no lift is written for that, the node that erased wrote
 	// them. Before the store is touched: they end also when that fails.
 	s.connected.Load().blocks.TakeErasure(ip, rec)
-	s.core.ForCluster.Erase(ctx, ip, e)
+	if _, err := stored_events.DeleteIP(ctx, s.store, e.IP, e.KeepIncidents, store.TruncateBody); err != nil {
+		s.core.Log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
+		return
+	}
+	for _, m := range s.connected.Load().forgets {
+		if err := m.ForgetErasedClient(ctx, ip); err != nil {
+			s.core.Log.Error("cluster: a module still holds something of an address erased on another node", "module", fmt.Sprintf("%T", m), "from", e.Node, "err", err)
+		}
+	}
+	s.core.Log.Debug("cluster: erased an address that was erased on a node of the group", "from", e.Node)
 }
 
 // tick runs f every d.

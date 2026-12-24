@@ -94,7 +94,11 @@ type SchildCore struct {
 	// AtConfigEnd has f run when the config has ended or was refused, after the
 	// gateway if it ends too. For a StatePool, and for what Build or Load has to open, such
 	// as a port: a config that is refused never comes to Stop.
-	AtConfigEnd  func(f func() error)
+	AtConfigEnd func(f func() error)
+	// CaddyStorage is the directory where Caddy keeps its certificates.
+	CaddyStorage func() string
+	// EndProcess ends the process as SIGTERM does. It returns at once.
+	EndProcess   func()
 	ForWAF       ForWAF
 	ForBehaviour ForBehaviour
 	ForHotPath   ForHotPath

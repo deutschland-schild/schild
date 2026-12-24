@@ -89,4 +89,5 @@ var (
 	_ modules.LoadsStoredState              = (*ReleasedClientsService)(nil)
 	_ released_clients.EditsReleasedClients = (*ReleasedClientsService)(nil)
 	_ cluster.HasSharedTables               = (*ReleasedClientsService)(nil)
+	_ cluster.ForgetsErasedClients          = (*ReleasedClientsService)(nil)
 )

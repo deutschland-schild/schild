@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
@@ -24,7 +23,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -64,10 +62,6 @@ type moduleSet struct {
 	auditLog audit_log.AuditLog
 	// recordsAppliedConfig is told which config came into force.
 	recordsAppliedConfig modules.RecordsAppliedConfig
-	// allowlist is the one to edit.
-	allowlist allowlist.EditsAllowlist
-	// releasedClients are those to edit.
-	releasedClients released_clients.EditsReleasedClients
 	// dashboard listens for the dashboard.
 	dashboard     dashboard.HasListener
 	leavesTraffic []modules.LeavesTraffic
@@ -102,8 +96,9 @@ func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load(
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 	return modules.SchildCore{Gateway: gw.Identity, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
-		Started:     gw.started,
-		NoListeners: gw.opts.NoListeners,
+		Started:      gw.started,
+		NoListeners:  gw.opts.NoListeners,
+		CaddyStorage: gw.caddyStorage, EndProcess: gw.Drain,
 		AtConfigEnd: set.atConfigEnd,
 		Config: func() *config.Site {
 			if next := set.next.Load(); next != nil {
@@ -188,12 +183,6 @@ func (set *moduleSet) connect() (err error) {
 		return err
 	}
 	if set.recordsAppliedConfig, err = modules.FindOrAbsent(set.running, modules.NeverRecordsAppliedConfig); err != nil {
-		return err
-	}
-	if set.allowlist, err = modules.FindOrAbsent(set.running, allowlist.NoAllowlist); err != nil {
-		return err
-	}
-	if set.releasedClients, err = modules.FindOrAbsent(set.running, released_clients.NoReleasedClients); err != nil {
 		return err
 	}
 	if set.dashboard, err = modules.FindOrAbsent(set.running, dashboard.NoListener); err != nil {
