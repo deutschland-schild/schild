@@ -99,6 +99,7 @@ export const packageNotes: Record<string, string> = {
   'feature/geo/impl/test_databases': 'Builds small geo databases for tests.',
   'feature/humancheck': 'Defines what the gate asks the browser check, and how its policies are changed.',
   'feature/humancheck/caddymodule': 'Registers the browser check as a Caddy module.',
+  'feature/humancheck/for_cluster': 'Shares the keys and the policies of the browser check with the group.',
   'feature/humancheck/for_dashboard_api': 'Adds the endpoints for the browser check of a website to the dashboard API.',
   'feature/humancheck/impl': 'Handles local browser verification for each website.',
   'feature/integrationapi': 'Contract for modules that add to the integration API.',

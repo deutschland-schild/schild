@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_dashboard_api"
 )
 
@@ -157,12 +158,12 @@ func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *Persis
 // SharedValues are the policies of all websites and the keys behind the
 // cookies, so a visitor who passed on one node passes on the next.
 func (s *HumanCheckService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: StoreKey, Depth: 2, Take: s.takeShared, OnceForGroup: true}}
+	return for_cluster.SharedValues(StoreKey, s)
 }
 
-// takeShared takes the browser check of the group in place of the stored one:
+// TakeHumanCheck takes the browser check of the group in place of the stored one:
 // old is what this node holds, value what the group has.
-func (s *HumanCheckService) takeShared(ctx context.Context, old, value []byte) error {
+func (s *HumanCheckService) TakeHumanCheck(ctx context.Context, old, value []byte) error {
 	if len(value) == 0 {
 		return nil // a node always has its own keys
 	}
