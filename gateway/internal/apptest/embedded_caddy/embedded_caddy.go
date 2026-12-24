@@ -40,7 +40,7 @@ func BindGateway(t testing.TB, g *gate.Gate, l *connlimit.Limiter) {
 	}
 	gateway := &gateway_of_config.Gateway{Started: make(chan struct{}), HotPath: impl.NewHotPathService(&impl.HotPathState{Gate: g, Connections: l})}
 	close(gateway.Started)
-	t.Cleanup(gateway_of_config.UseStandIn(gateway))
+	t.Cleanup(gateway.UseAsStandIn())
 }
 
 // Load loads a Caddy JSON config into the embedded Caddy. A second one

@@ -72,7 +72,7 @@ func TestSchildOffTakesNothingElse(t *testing.T) {
 // website, so a name would name one that nobody knows.
 func TestNameNeedsTheWebsites(t *testing.T) {
 	for _, own := range []bool{true, false} {
-		end := gateway_of_config.UseStandIn(&gateway_of_config.Gateway{OwnSites: own})
+		end := (&gateway_of_config.Gateway{OwnSites: own}).UseAsStandIn()
 		err := (&Handler{Website: "intranet"}).Provision(caddy.Context{})
 		end()
 		if (err != nil) != own {

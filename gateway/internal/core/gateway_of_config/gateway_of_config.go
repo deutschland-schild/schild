@@ -45,8 +45,8 @@ const providerModule = "schild"
 // in tests. nil in a gateway.
 var standIn *Gateway
 
-// UseStandIn gives every config that is provisioned the gateway g, until end is called.
-func UseStandIn(g *Gateway) (end func()) {
+// UseAsStandIn gives every config that is provisioned the gateway g, until end is called.
+func (g *Gateway) UseAsStandIn() (end func()) {
 	before := standIn
 	standIn = g
 	return func() { standIn = before }
@@ -56,7 +56,7 @@ func UseStandIn(g *Gateway) (end func()) {
 // that never starts. A check of the Caddyfile alone has no schild.yaml, no database
 // and no app schild.
 func WithoutGateway(f func() error) error {
-	defer UseStandIn(new(Gateway))()
+	defer new(Gateway).UseAsStandIn()()
 	return f()
 }
 
