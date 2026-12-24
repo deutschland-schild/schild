@@ -142,7 +142,7 @@ type RingStats struct {
 // NewRequestRing opens the ring directory: stale temp files are removed, raw files
 // left by a crash are closed (compressed), closed files are indexed.
 func NewRequestRing(cfg RequestRingConfig) (*RequestRing, error) {
-	applyDefaults(&cfg)
+	cfg.applyDefaults()
 	r := newEmptyRequestRing(cfg)
 	if err := os.MkdirAll(r.dir, 0o700); err != nil {
 		return nil, err
@@ -160,7 +160,7 @@ func NewRequestRing(cfg RequestRingConfig) (*RequestRing, error) {
 }
 
 // applyDefaults fills a config with the values a zero field stands for.
-func applyDefaults(cfg *RequestRingConfig) {
+func (cfg *RequestRingConfig) applyDefaults() {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
@@ -192,7 +192,7 @@ func newEmptyRequestRing(cfg RequestRingConfig) *RequestRing {
 // Only before Start.
 func (r *RequestRing) SetKeepHours(keep, pins int) {
 	r.cfg.KeepHours, r.cfg.PinKeepHours = keep, pins
-	applyDefaults(&r.cfg)
+	r.cfg.applyDefaults()
 	r.retain(r.cfg.Now())
 }
 

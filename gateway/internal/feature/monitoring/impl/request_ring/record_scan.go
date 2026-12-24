@@ -116,7 +116,7 @@ func (k *dimensionKeys) key(dim string, x *ringRecord) string {
 	case "path":
 		return k.path(x)
 	case "country":
-		return countryOf(x)
+		return x.countryCode()
 	case "asn":
 		return k.asnKey(x.ASN)
 	case "net_class":
@@ -223,5 +223,5 @@ func matchRule(rule string, x *ringRecord) bool {
 	for i := uint8(0); i < x.NRules; i++ {
 		ok = ok || x.Rules[i] == rule
 	}
-	return ok && isWAFAlert(x)
+	return ok && x.isWAFAlert()
 }

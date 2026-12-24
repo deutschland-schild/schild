@@ -90,7 +90,7 @@ func (r *RequestRing) Kpis(ctx context.Context, site string, from, to time.Time,
 			counts[4] += w
 		}
 		hist[min(int(x.Dur), cm.HistogramBuckets-1)] += w
-		if isForwardedBrowser(x) && inSample(x.Visitor, lv) {
+		if x.isForwardedBrowser() && inSample(x.Visitor, lv) {
 			d := x.T / 86_400_000
 			h := days[d]
 			if h == nil {
@@ -168,7 +168,7 @@ func (a *breakdownCounts) add(x *ringRecord, w float64) {
 	if x.Outcome == reqring.OutcomeWouldBlock {
 		a.would += w
 	}
-	if isWAFAlert(x) {
+	if x.isWAFAlert() {
 		a.det += w
 	}
 }
@@ -345,7 +345,7 @@ func (e *cachedBreakdown) addRecord(k *dimensionKeys, x *ringRecord, w float64) 
 	if x.UA != "" {
 		addBreakdownKey(e.dims["user_agent"], userAgentKey(x.UA), x, w)
 	}
-	if isWAFAlert(x) {
+	if x.isWAFAlert() {
 		e.addAlert(x, w)
 	}
 }
@@ -423,7 +423,7 @@ func (r *RequestRing) Series(ctx context.Context, site string, first time.Time, 
 		if x.Outcome == reqring.OutcomeWouldBlock {
 			p.WouldBlock += w
 		}
-		if isWAFAlert(x) {
+		if x.isWAFAlert() {
 			p.Detections += w
 		}
 		if x.PageView {

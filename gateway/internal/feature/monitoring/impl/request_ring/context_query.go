@@ -182,11 +182,11 @@ func (cs *contextScan) fillVisitor(out *cr.Context, a *contextAnchor, recs []rin
 		if x.Status/100 == 2 {
 			sum.Status2xx++
 		}
-		if isWAFAlert(x) {
+		if x.isWAFAlert() {
 			sum.Alerts++
 		}
 		if len(out.VisitorRequests) < cr.MaxContextRequests {
-			out.VisitorRequests = append(out.VisitorRequests, wireRecord(x, cs.bn))
+			out.VisitorRequests = append(out.VisitorRequests, x.wire(cs.bn))
 		} else {
 			out.Truncated = true
 		}
@@ -196,7 +196,7 @@ func (cs *contextScan) fillVisitor(out *cr.Context, a *contextAnchor, recs []rin
 		out.VisitorSummary = &sum
 	}
 	if anchorRec != nil {
-		rec := wireRecord(anchorRec, cs.bn)
+		rec := anchorRec.wire(cs.bn)
 		out.Anchor = &rec
 	}
 }

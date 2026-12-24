@@ -67,7 +67,7 @@ func addAlertRecord(st *reqring.AlertStats, k *dimensionKeys, x *ringRecord, w f
 	p.Requests += w
 	p.Status[min(max(int(x.Status/100)-1, 0), 4)] += w
 	p.Hist[min(int(x.Dur), cm.HistogramBuckets-1)] += w
-	if !isWAFAlert(x) {
+	if !x.isWAFAlert() {
 		return
 	}
 	p.Detections += w
@@ -142,10 +142,10 @@ func addVisitorRecord(v *reqring.VisitorStats, x *ringRecord) {
 	if x.Status/100 == 2 {
 		v.S2xx++
 	}
-	if isForwardedBrowser(x) || int(x.BotCat) == len(cm.BotCategories)-1 && !x.HasBot {
+	if x.isForwardedBrowser() || int(x.BotCat) == len(cm.BotCategories)-1 && !x.HasBot {
 		v.Browser = true
 	}
-	if isWAFAlert(x) {
+	if x.isWAFAlert() {
 		v.Alerts++
 		if len(v.AlertRules) < maxAlertSets {
 			var set [3]string

@@ -127,7 +127,7 @@ func (r *RequestRing) load(fi *segmentFile, fn func(idx int, rec *ringRecord) bo
 }
 
 func (r *RequestRing) loadAnchors(fi *segmentFile, fn func(idx int, rec *ringRecord) bool, anchor func(ev [16]byte, visitor [8]byte, t int64)) error {
-	frames, start, err := openFileFrames(fi)
+	frames, start, err := fi.readFrames()
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -151,13 +151,13 @@ func (r *RequestRing) loadAnchors(fi *segmentFile, fn func(idx int, rec *ringRec
 	return err
 }
 
-// openFileFrames reads the frames of fi; a compressed file whose .raw file is
+// readFrames reads the frames of f; a compressed file whose .raw file is
 // missing is read as its .z sibling ("compressed meanwhile").
-func openFileFrames(fi *segmentFile) ([]byte, int64, error) {
-	frames, _, _, start, err := readFrames(fi.path)
-	if err != nil && fi.raw && errors.Is(err, os.ErrNotExist) {
+func (f *segmentFile) readFrames() ([]byte, int64, error) {
+	frames, _, _, start, err := readFrames(f.path)
+	if err != nil && f.raw && errors.Is(err, os.ErrNotExist) {
 		// compressed meanwhile
-		frames, _, _, start, err = readFrames(strings.TrimSuffix(fi.path, ".raw") + ".z")
+		frames, _, _, start, err = readFrames(strings.TrimSuffix(f.path, ".raw") + ".z")
 	}
 	return frames, start, err
 }
@@ -216,7 +216,7 @@ func (r *ringRecord) matchesTaxonomy(f *reqring.Filter) bool {
 	if f.StatusClass > 0 && int(r.Status/100) != f.StatusClass {
 		return false
 	}
-	if f.Country != "" && countryOf(r) != f.Country {
+	if f.Country != "" && r.countryCode() != f.Country {
 		return false
 	}
 	return true
@@ -245,24 +245,24 @@ func (r *ringRecord) matchesVisitor(f *reqring.Filter) bool {
 	return true
 }
 
-func countryOf(r *ringRecord) string {
+func (r *ringRecord) countryCode() string {
 	if r.Country[0] < 'A' || r.Country[0] > 'Z' || r.Country[1] < 'A' || r.Country[1] > 'Z' {
 		return "ZZ"
 	}
 	return string(r.Country[:])
 }
 
-func wireRecord(x *ringRecord, bn reqring.BotNames) cr.Record {
-	out := cr.Record{T: reqring.FormatMs(x.T), Site: x.Site, Host: x.Host, Path: x.Path, PathKind: "template", Method: reqring.Methods[x.Method],
-		Status: int(x.Status), Outcome: cr.Outcomes[x.Outcome], AnomalyScore: int(x.Score), Country: countryOf(x), ASN: x.ASN,
-		NetClass: reqring.NetClasses[x.NetClass&15], Browser: pick(cm.BrowserFamilies, x.Browser), OS: pick(cm.OSFamilies, x.OS),
-		Device: pick(cm.DeviceClasses, x.Device), BotCategory: pick(cm.BotCategories, x.BotCat), Referrer: x.Ref,
-		DurationMS: reqring.LatencyMS(x.Dur), BytesOut: x.BytesOut, PageView: x.PageView, Visitor: cr.VisitorPrefix + hex.EncodeToString(x.Visitor[:])}
-	if x.IP.IsValid() {
-		out.IP = x.IP.String()
+func (r *ringRecord) wire(bn reqring.BotNames) cr.Record {
+	out := cr.Record{T: reqring.FormatMs(r.T), Site: r.Site, Host: r.Host, Path: r.Path, PathKind: "template", Method: reqring.Methods[r.Method],
+		Status: int(r.Status), Outcome: cr.Outcomes[r.Outcome], AnomalyScore: int(r.Score), Country: r.countryCode(), ASN: r.ASN,
+		NetClass: reqring.NetClasses[r.NetClass&15], Browser: pick(cm.BrowserFamilies, r.Browser), OS: pick(cm.OSFamilies, r.OS),
+		Device: pick(cm.DeviceClasses, r.Device), BotCategory: pick(cm.BotCategories, r.BotCat), Referrer: r.Ref,
+		DurationMS: reqring.LatencyMS(r.Dur), BytesOut: r.BytesOut, PageView: r.PageView, Visitor: cr.VisitorPrefix + hex.EncodeToString(r.Visitor[:])}
+	if r.IP.IsValid() {
+		out.IP = r.IP.String()
 	}
-	out.UserAgent = x.UA
-	if x.PathRaw {
+	out.UserAgent = r.UA
+	if r.PathRaw {
 		out.PathKind = "redacted"
 	}
 	if out.Host == "" {
@@ -274,16 +274,16 @@ func wireRecord(x *ringRecord, bn reqring.BotNames) cr.Record {
 	if out.Status < 100 || out.Status > 599 {
 		out.Status = 502
 	}
-	for i := uint8(0); i < x.NRules; i++ {
-		out.Rules = append(out.Rules, x.Rules[i])
+	for i := uint8(0); i < r.NRules; i++ {
+		out.Rules = append(out.Rules, r.Rules[i])
 	}
-	if x.HasEvent {
-		out.EventID = reqring.FormatUUIDBytes(x.EventID)
+	if r.HasEvent {
+		out.EventID = reqring.FormatUUIDBytes(r.EventID)
 	}
-	if x.HasBot {
-		out.Bot = botName(bn, x.Bot)
-		if x.Verif >= 1 && int(x.Verif) <= len(bots.Verifications) {
-			out.Verification = bots.Verifications[x.Verif-1]
+	if r.HasBot {
+		out.Bot = botName(bn, r.Bot)
+		if r.Verif >= 1 && int(r.Verif) <= len(bots.Verifications) {
+			out.Verification = bots.Verifications[r.Verif-1]
 		}
 	}
 	return out
@@ -465,7 +465,7 @@ func (q *recordPage) scanRecords(fi int, f *segmentFile, recs []ringRecord, lo i
 		if x.T < from || x.T >= to || !x.matches(&q.p.Filter) {
 			continue
 		}
-		q.page.Items = append(q.page.Items, wireRecord(x, q.bn))
+		q.page.Items = append(q.page.Items, x.wire(q.bn))
 		if len(q.page.Items) == q.p.Limit {
 			if i > 0 || fi < len(q.files)-1 {
 				c := pageCursor{f.start, i}.String()

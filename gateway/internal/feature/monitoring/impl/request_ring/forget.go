@@ -71,7 +71,7 @@ func (r *RequestRing) pinnedMatching(ctx context.Context, f *reqring.Filter) ([]
 		}
 		_ = r.load(&fi, func(_ int, x *ringRecord) bool {
 			if x.matches(f) {
-				out = append(out, wireRecord(x, bn))
+				out = append(out, x.wire(bn))
 			}
 			return true
 		})

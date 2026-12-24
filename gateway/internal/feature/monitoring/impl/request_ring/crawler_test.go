@@ -24,10 +24,10 @@ func TestCrawlerRecord(t *testing.T) {
 			t.Fatalf("%+v: %+v %v", rec, got, err)
 		}
 	}
-	if isWAFAlert(&ringRecord{Outcome: reqring.OutcomeWouldBlock, Crawler: true}) || isWAFAlert(&ringRecord{Outcome: reqring.OutcomeBlockedCrawler, Crawler: true}) {
+	if (&ringRecord{Outcome: reqring.OutcomeWouldBlock, Crawler: true}).isWAFAlert() || (&ringRecord{Outcome: reqring.OutcomeBlockedCrawler, Crawler: true}).isWAFAlert() {
 		t.Fatal("a crawler rule alone is no alert")
 	}
-	if !isWAFAlert(&ringRecord{Outcome: reqring.OutcomeWouldBlock}) || !isWAFAlert(&ringRecord{Outcome: reqring.OutcomeBlockedWAF}) {
+	if !(&ringRecord{Outcome: reqring.OutcomeWouldBlock}).isWAFAlert() || !(&ringRecord{Outcome: reqring.OutcomeBlockedWAF}).isWAFAlert() {
 		t.Fatal("WAF alerts stay alerts")
 	}
 	if !isStopped(reqring.OutcomeBlockedCrawler) || isStopped(reqring.OutcomeWouldBlock) {

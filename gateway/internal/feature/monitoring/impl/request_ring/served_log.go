@@ -114,7 +114,7 @@ func (s *servedLogFiles) left(f *segmentFile) {
 	s.dirty.Store(true)
 }
 
-func servedIndexName(f *segmentFile) string { return segmentFileName(f.kind, f.start, "") }
+func (f *segmentFile) servedIndexName() string { return segmentFileName(f.kind, f.start, "") }
 
 // loadServedIndex reads served.seq and served.idx at the start. A file the index
 // does not name stays unknown and is read when an answer first needs it.
@@ -151,7 +151,7 @@ func (r *RequestRing) loadServedIndex() {
 		}
 	}
 	for _, f := range r.files {
-		if rg, ok := ranges[servedIndexName(f)]; ok {
+		if rg, ok := ranges[f.servedIndexName()]; ok {
 			f.seqMin, f.seqMax, f.seqKnown = rg[0], rg[1], true
 		}
 	}
@@ -259,7 +259,7 @@ func (r *RequestRing) saveServed() {
 	r.filesLock.Lock()
 	for _, f := range r.files {
 		if !f.open && f.seqKnown && !f.gone {
-			fmt.Fprintf(&b, "%s %d %d\n", servedIndexName(f), f.seqMin, f.seqMax)
+			fmt.Fprintf(&b, "%s %d %d\n", f.servedIndexName(), f.seqMin, f.seqMax)
 		}
 	}
 	r.filesLock.Unlock()
@@ -383,7 +383,7 @@ func (r *RequestRing) servedDisk(after, below uint64, limit, maxBytes int) []req
 		}
 		_ = r.load(&info, func(_ int, x *ringRecord) bool {
 			if x.Seq > after && x.Seq < ceil && x.IP.IsValid() {
-				cand = append(cand, entryOf(x))
+				cand = append(cand, x.entry())
 				if len(cand) >= 4*limit+64 {
 					compact()
 				}
@@ -433,23 +433,23 @@ func (r *RequestRing) scanServedNumbers(f *segmentFile) (mn, mx uint64) {
 	return mn, mx
 }
 
-// entryOf turns a record of this node back into the entry another node
+// entry turns a record of this node back into the entry another node
 // takes (AddForeign). The record holds the redacted path, not the template
 // it was made from, and no pin: the node that takes it writes it as it
 // would write its own.
-func entryOf(x *ringRecord) reqring.RequestEntry {
-	e := reqring.RequestEntry{T: x.T, Client: x.IP, Site: x.Site, Host: x.Host, Template: x.Path, Referrer: x.Ref, UA: x.UA, Rules: x.Rules, NRules: x.NRules,
-		Score: x.Score, Status: x.Status, BytesOut: x.BytesOut, ASN: x.ASN, Country: x.Country, Method: x.Method, Outcome: x.Outcome, WBReason: x.WBReason,
-		NetClass: x.NetClass, UAClass: x.UAClass, Browser: x.Browser, OS: x.OS, Device: x.Device, BotCat: x.BotCat, Verif: x.Verif, Bot: x.Bot,
-		Dur: x.Dur, PageView: x.PageView, Crawler: x.Crawler, Seq: x.Seq}
+func (r *ringRecord) entry() reqring.RequestEntry {
+	e := reqring.RequestEntry{T: r.T, Client: r.IP, Site: r.Site, Host: r.Host, Template: r.Path, Referrer: r.Ref, UA: r.UA, Rules: r.Rules, NRules: r.NRules,
+		Score: r.Score, Status: r.Status, BytesOut: r.BytesOut, ASN: r.ASN, Country: r.Country, Method: r.Method, Outcome: r.Outcome, WBReason: r.WBReason,
+		NetClass: r.NetClass, UAClass: r.UAClass, Browser: r.Browser, OS: r.OS, Device: r.Device, BotCat: r.BotCat, Verif: r.Verif, Bot: r.Bot,
+		Dur: r.Dur, PageView: r.PageView, Crawler: r.Crawler, Seq: r.Seq}
 	if e.Site == "_any" {
 		e.Site = ""
 	}
-	if x.PathRaw {
-		e.RawPath = x.Path
+	if r.PathRaw {
+		e.RawPath = r.Path
 	}
-	if x.HasEvent {
-		e.EventID = reqring.FormatUUIDBytes(x.EventID)
+	if r.HasEvent {
+		e.EventID = reqring.FormatUUIDBytes(r.EventID)
 	}
 	return e
 }

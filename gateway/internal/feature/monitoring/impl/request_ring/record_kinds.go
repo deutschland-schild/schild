@@ -14,12 +14,12 @@ func isStopped(o uint8) bool {
 // isWAFAlert reports whether a record is a WAF alert (detection): blocked by the
 // WAF or would have been.
 // A would_block of the crawler policy alone is no alert (FEAT-07).
-func isWAFAlert(r *ringRecord) bool {
+func (r *ringRecord) isWAFAlert() bool {
 	return (r.Outcome == reqring.OutcomeBlockedWAF || r.Outcome == reqring.OutcomeWouldBlock) && !r.Crawler
 }
 
 // isForwardedBrowser: the record makes its client a visitor (contract
 // monitoring.Visitor): a browser request schild forwarded.
-func isForwardedBrowser(r *ringRecord) bool {
+func (r *ringRecord) isForwardedBrowser() bool {
 	return int(r.BotCat) == len(cm.BotCategories)-1 && !r.HasBot && (r.Outcome == reqring.OutcomePassed || r.Outcome == reqring.OutcomeWouldBlock)
 }
