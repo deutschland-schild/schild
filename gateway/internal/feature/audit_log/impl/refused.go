@@ -259,7 +259,7 @@ func (l *Log) BudgetLeft(tokenID string) (ok bool, retryAfter int) {
 }
 
 // spend counts the entries of agent tokens that were written.
-func (l *Log) spend(entries []audit_log.Entry) {
+func (l *Log) spend(entries []audit_log.AuditEntry) {
 	now := l.Time()
 	b := &l.budget
 	b.mu.Lock()

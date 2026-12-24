@@ -164,7 +164,7 @@ func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) 
 		if err := st.Delete(ctx, crowdsec.StoreKey); err != nil {
 			return err
 		}
-		rec.Add(audit_log.Entry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: audit_log.CLI(account), Subject: rules.RepoCrowdsec.String(),
+		rec.Add(audit_log.AuditEntry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: audit_log.CLI(account), Subject: rules.RepoCrowdsec.String(),
 			Before: map[string]any{"set": crowdsec.SetStored}, After: map[string]any{"set": crowdsec.SetImage}})
 		return nil
 	})

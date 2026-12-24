@@ -36,7 +36,7 @@ func (s *DashboardService) showSetupCode(ctx context.Context, req host_commands.
 	}
 	// Who saw the code is noted before it leaves; the entry never holds
 	// it. Without the entry the code is not shown.
-	entry := audit_log.Entry{Action: "password.setup_code_shown", Operation: "cli:dashboard setup-code", Actor: audit_log.CLI(req.HostUser)}
+	entry := audit_log.AuditEntry{Action: "password.setup_code_shown", Operation: "cli:dashboard setup-code", Actor: audit_log.CLI(req.HostUser)}
 	if err := s.audit.Write(ctx, entry); err != nil {
 		s.log.Error("setup code not shown: audit entry not written", "err", err)
 		return host_commands.Response{Error: "the setup code is not shown, because the audit entry could not be written: " + err.Error()}

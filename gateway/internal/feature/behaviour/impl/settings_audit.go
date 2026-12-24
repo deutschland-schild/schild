@@ -58,7 +58,7 @@ func limitState(l contractconfig.RateLimit) map[string]any {
 
 // limitEntries are the entries of a new list of dashboard rate limits: one
 // per limit that was added, changed or removed.
-func limitEntries(o audit_log.Origin, old, now []contractconfig.RateLimit) []audit_log.Entry {
+func limitEntries(o audit_log.Origin, old, now []contractconfig.RateLimit) []audit_log.AuditEntry {
 	byID := func(ls []contractconfig.RateLimit) map[string]contractconfig.RateLimit {
 		m := map[string]contractconfig.RateLimit{}
 		for _, l := range ls {
@@ -67,7 +67,7 @@ func limitEntries(o audit_log.Origin, old, now []contractconfig.RateLimit) []aud
 		return m
 	}
 	was, is := byID(old), byID(now)
-	var out []audit_log.Entry
+	var out []audit_log.AuditEntry
 	add := func(action, id string, before, after any) {
 		e := o.Entry(action)
 		e.Subject, e.Before, e.After = id, before, after

@@ -167,7 +167,7 @@ func (s *AllowlistService) readWebsiteEntries(ctx context.Context) ([]allowlist.
 
 // storeWebsiteEntries stores the own IPs of all websites with the audit entries of the
 // change and puts them in force. Called with websitesLock held.
-func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allowlist.WebsiteAllowlistEntry, auditEntries func(audit_log.Origin) []audit_log.Entry) error {
+func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allowlist.WebsiteAllowlistEntry, auditEntries func(audit_log.Origin) []audit_log.AuditEntry) error {
 	raw, err := json.Marshal(list)
 	if err != nil {
 		return err

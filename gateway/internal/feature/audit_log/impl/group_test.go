@@ -77,7 +77,7 @@ func TestAfterGoesThroughTheLogInAnswers(t *testing.T) {
 	a, b, c := open(t, t.TempDir()), open(t, t.TempDir()), open(t, t.TempDir())
 	ctx := context.Background()
 	const n = 2*audit_log.AskBatch + 10
-	entries := make([]audit_log.Entry, n)
+	entries := make([]audit_log.AuditEntry, n)
 	for i := range entries {
 		entries[i] = allow(fmt.Sprintf("al_%d", i), "203.0.113.7")
 	}

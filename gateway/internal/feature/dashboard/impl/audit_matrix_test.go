@@ -129,7 +129,7 @@ func moved(h *apptest.Harness) {
 }
 
 // dumpEntries logs entries when SCHILD_AUDIT_DUMP is set.
-func dumpEntries(t testing.TB, what string, es []audittest.Entry) {
+func dumpEntries(t testing.TB, what string, es []audittest.ListedEntry) {
 	if os.Getenv("SCHILD_AUDIT_DUMP") == "" {
 		return
 	}
@@ -162,7 +162,7 @@ func (m *matrix) call(t *testing.T, method, path string, body any, status int) [
 
 // entries checks the new entries of an operation: exactly the wanted ones,
 // each by the session of the harness from loopback.
-func (m *matrix) entries(t *testing.T, operation string, wants ...want) []audittest.Entry {
+func (m *matrix) entries(t *testing.T, operation string, wants ...want) []audittest.ListedEntry {
 	t.Helper()
 	m.covered[operation] = true
 	for i := range wants {
@@ -1048,7 +1048,7 @@ func TestAuditMatrixAgentAPISwitch(t *testing.T) {
 }
 
 // ids are the ids of entries, as a set.
-func ids(es []audittest.Entry) map[string]bool {
+func ids(es []audittest.ListedEntry) map[string]bool {
 	out := map[string]bool{}
 	for _, e := range es {
 		out[audittest.Str(e, "id")] = true
@@ -1057,7 +1057,7 @@ func ids(es []audittest.Entry) map[string]bool {
 }
 
 // sameIDs reports the entries that are in one list and not in the other.
-func sameIDs(t testing.TB, what string, got, wantEntries []audittest.Entry) {
+func sameIDs(t testing.TB, what string, got, wantEntries []audittest.ListedEntry) {
 	t.Helper()
 	g, w := ids(got), ids(wantEntries)
 	for _, e := range wantEntries {
@@ -1073,8 +1073,8 @@ func sameIDs(t testing.TB, what string, got, wantEntries []audittest.Entry) {
 }
 
 // refusedEntries are the refused calls of an action in the log.
-func refusedEntries(l *audittest.Log, action string) []audittest.Entry {
-	var out []audittest.Entry
+func refusedEntries(l *audittest.Log, action string) []audittest.ListedEntry {
+	var out []audittest.ListedEntry
 	for _, e := range l.All("class=refused") {
 		if audittest.Str(e, "action") == action {
 			out = append(out, e)
@@ -1309,8 +1309,8 @@ func TestAuditFiltersAndPaging(t *testing.T) {
 			t.Errorf("the list is not newest first: %s before %s", audittest.Str(all[i-1], "time"), audittest.Str(all[i], "time"))
 		}
 	}
-	pick := func(match func(e audittest.Entry) bool) []audittest.Entry {
-		var out []audittest.Entry
+	pick := func(match func(e audittest.ListedEntry) bool) []audittest.ListedEntry {
+		var out []audittest.ListedEntry
 		for _, e := range all {
 			if match(e) {
 				out = append(out, e)
@@ -1319,7 +1319,7 @@ func TestAuditFiltersAndPaging(t *testing.T) {
 		return out
 	}
 	str := audittest.Str
-	session := str(pick(func(e audittest.Entry) bool { return str(e, "operation") == "dashboard:setupPassword" })[0], "actor", "session")
+	session := str(pick(func(e audittest.ListedEntry) bool { return str(e, "operation") == "dashboard:setupPassword" })[0], "actor", "session")
 	tokID := contractapi.TokenID(tok)
 	times := map[string]bool{}
 	for _, e := range all {
@@ -1335,39 +1335,39 @@ func TestAuditFiltersAndPaging(t *testing.T) {
 	}
 	filters := []struct {
 		query string
-		match func(e audittest.Entry) bool
+		match func(e audittest.ListedEntry) bool
 	}{
-		{"website=" + auditSite, func(e audittest.Entry) bool { return str(e, "website") == auditSite }},
-		{"website=other.example", func(e audittest.Entry) bool { return false }},
-		{"class=change", func(e audittest.Entry) bool { return str(e, "class") == "change" }},
-		{"class=credential", func(e audittest.Entry) bool { return str(e, "class") == "credential" }},
-		{"class=privacy", func(e audittest.Entry) bool { return str(e, "class") == "privacy" }},
-		{"class=access", func(e audittest.Entry) bool { return str(e, "class") == "access" }},
-		{"class=refused", func(e audittest.Entry) bool { return str(e, "class") == "refused" }},
-		{"action=maintenance.set", func(e audittest.Entry) bool { return str(e, "action") == "maintenance.set" }},
-		{"action=rule.set", func(e audittest.Entry) bool { return str(e, "action") == "rule.set" }},
-		{"way=dashboard", func(e audittest.Entry) bool { return strings.HasPrefix(str(e, "operation"), "dashboard:") }},
-		{"way=agent", func(e audittest.Entry) bool { return strings.HasPrefix(str(e, "operation"), "agent:") }},
-		{"way=config", func(e audittest.Entry) bool { return strings.HasPrefix(str(e, "operation"), "config:") }},
-		{"way=system", func(e audittest.Entry) bool { return strings.HasPrefix(str(e, "operation"), "system:") }},
-		{"way=cli", func(e audittest.Entry) bool { return false }},
-		{"actor=" + tokID, func(e audittest.Entry) bool { return str(e, "actor", "id") == tokID }},
-		{"subject=rule&subject_id=crs/941100", func(e audittest.Entry) bool {
+		{"website=" + auditSite, func(e audittest.ListedEntry) bool { return str(e, "website") == auditSite }},
+		{"website=other.example", func(e audittest.ListedEntry) bool { return false }},
+		{"class=change", func(e audittest.ListedEntry) bool { return str(e, "class") == "change" }},
+		{"class=credential", func(e audittest.ListedEntry) bool { return str(e, "class") == "credential" }},
+		{"class=privacy", func(e audittest.ListedEntry) bool { return str(e, "class") == "privacy" }},
+		{"class=access", func(e audittest.ListedEntry) bool { return str(e, "class") == "access" }},
+		{"class=refused", func(e audittest.ListedEntry) bool { return str(e, "class") == "refused" }},
+		{"action=maintenance.set", func(e audittest.ListedEntry) bool { return str(e, "action") == "maintenance.set" }},
+		{"action=rule.set", func(e audittest.ListedEntry) bool { return str(e, "action") == "rule.set" }},
+		{"way=dashboard", func(e audittest.ListedEntry) bool { return strings.HasPrefix(str(e, "operation"), "dashboard:") }},
+		{"way=agent", func(e audittest.ListedEntry) bool { return strings.HasPrefix(str(e, "operation"), "agent:") }},
+		{"way=config", func(e audittest.ListedEntry) bool { return strings.HasPrefix(str(e, "operation"), "config:") }},
+		{"way=system", func(e audittest.ListedEntry) bool { return strings.HasPrefix(str(e, "operation"), "system:") }},
+		{"way=cli", func(e audittest.ListedEntry) bool { return false }},
+		{"actor=" + tokID, func(e audittest.ListedEntry) bool { return str(e, "actor", "id") == tokID }},
+		{"subject=rule&subject_id=crs/941100", func(e audittest.ListedEntry) bool {
 			return str(e, "subject", "kind") == "rule" && str(e, "subject", "id") == "crs/941100"
 		}},
-		{"subject=rule", func(e audittest.Entry) bool { return str(e, "subject", "kind") == "rule" }},
-		{"subject=website&subject_id=" + auditSite, func(e audittest.Entry) bool {
+		{"subject=rule", func(e audittest.ListedEntry) bool { return str(e, "subject", "kind") == "rule" }},
+		{"subject=website&subject_id=" + auditSite, func(e audittest.ListedEntry) bool {
 			return str(e, "subject", "kind") == "website" && str(e, "subject", "id") == auditSite
 		}},
-		{"session=" + session, func(e audittest.Entry) bool { return str(e, "actor", "session") == session }},
-		{"incident=" + block.Incident, func(e audittest.Entry) bool {
+		{"session=" + session, func(e audittest.ListedEntry) bool { return str(e, "actor", "session") == session }},
+		{"incident=" + block.Incident, func(e audittest.ListedEntry) bool {
 			return str(e, "cause", "incident") == block.Incident || str(e, "subject", "kind") == "block" && str(e, "subject", "id") == block.Incident
 		}},
-		{"from=" + newest, func(e audittest.Entry) bool { return str(e, "time") >= newest }},
-		{"to=" + newest, func(e audittest.Entry) bool { return str(e, "time") < newest }},
-		{"from=" + oldest + "&to=" + after(oldest, time.Second), func(e audittest.Entry) bool { return str(e, "time") == oldest }},
-		{"from=" + after(newest, time.Second), func(e audittest.Entry) bool { return false }},
-		{"way=dashboard&class=change&website=" + auditSite, func(e audittest.Entry) bool {
+		{"from=" + newest, func(e audittest.ListedEntry) bool { return str(e, "time") >= newest }},
+		{"to=" + newest, func(e audittest.ListedEntry) bool { return str(e, "time") < newest }},
+		{"from=" + oldest + "&to=" + after(oldest, time.Second), func(e audittest.ListedEntry) bool { return str(e, "time") == oldest }},
+		{"from=" + after(newest, time.Second), func(e audittest.ListedEntry) bool { return false }},
+		{"way=dashboard&class=change&website=" + auditSite, func(e audittest.ListedEntry) bool {
 			return strings.HasPrefix(str(e, "operation"), "dashboard:") && str(e, "class") == "change" && str(e, "website") == auditSite
 		}},
 	}
@@ -1379,7 +1379,7 @@ func TestAuditFiltersAndPaging(t *testing.T) {
 		}
 		sameIDs(t, "?"+f.query, log.All(f.query), wantEntries)
 		// The same through pages of two.
-		var paged []audittest.Entry
+		var paged []audittest.ListedEntry
 		for _, p := range log.Pages(f.query, 2) {
 			paged = append(paged, p...)
 		}
@@ -1387,7 +1387,7 @@ func TestAuditFiltersAndPaging(t *testing.T) {
 	}
 	// Every entry is on exactly one page, in the order of the whole list.
 	for _, limit := range []int{1, 3, 7} {
-		var paged []audittest.Entry
+		var paged []audittest.ListedEntry
 		for _, p := range log.Pages("", limit) {
 			paged = append(paged, p...)
 		}
@@ -1492,7 +1492,7 @@ func TestAuditSurvival(t *testing.T) {
 		if !have[id] {
 			t.Errorf("%s: the entry that waited in the outbox (%s) is gone", what, id)
 		}
-		byID := map[string]audittest.Entry{}
+		byID := map[string]audittest.ListedEntry{}
 		for _, e := range after {
 			byID[audittest.Str(e, "id")] = e
 		}
@@ -1550,8 +1550,8 @@ func TestAuditPrivacy(t *testing.T) {
 	expect(t, h, "PUT", "/websites/"+auditSite+"/access", map[string]any{"scope": "site", "addresses": []string{ip, "198.51.100.0/24"}, "own_networks": false}, 200, "")
 
 	before := log.All("")
-	naming := func(es []audittest.Entry, addr string) []audittest.Entry {
-		var out []audittest.Entry
+	naming := func(es []audittest.ListedEntry, addr string) []audittest.ListedEntry {
+		var out []audittest.ListedEntry
 		for _, e := range es {
 			// The address of the call is the operator's (loopback here);
 			// the entries that name the address hold it as a value.
@@ -1568,14 +1568,14 @@ func TestAuditPrivacy(t *testing.T) {
 
 	// The export lists the entries that name the address, and no other.
 	var export struct {
-		Audit []audittest.Entry `json:"audit"`
+		Audit []audittest.ListedEntry `json:"audit"`
 	}
 	raw := expect(t, h, "POST", "/privacy/export", map[string]any{"ip": ip}, 200, "")
 	if err := json.Unmarshal(raw, &export); err != nil {
 		t.Fatal(err)
 	}
 	sameIDs(t, "the audit entries of privacy/export", export.Audit, named)
-	byID := map[string]audittest.Entry{}
+	byID := map[string]audittest.ListedEntry{}
 	for _, e := range before {
 		byID[audittest.Str(e, "id")] = e
 	}
@@ -1700,7 +1700,7 @@ func TestAuditPrivacyExportIsWhole(t *testing.T) {
 	if err := json.Unmarshal(raw, &export); err != nil {
 		t.Fatal(err)
 	}
-	var entries []audittest.Entry
+	var entries []audittest.ListedEntry
 	_ = json.Unmarshal(export["audit"], &entries)
 	cut := false
 	for k := range export {

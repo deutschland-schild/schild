@@ -224,7 +224,7 @@ func TestAuditList(t *testing.T) {
 	// What an agent token did, with a reason that tries to move the cursor
 	// and to turn the direction of the text. The log replaces such
 	// characters when it writes; the command escapes what is left.
-	agent := audit_log.Entry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent(tokID, "Laptop"), Address: "198.51.100.9",
+	agent := audit_log.AuditEntry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent(tokID, "Laptop"), Address: "198.51.100.9",
 		Subject: "crs/942100", After: map[string]any{"disabled": true}, Reason: "false positive\x1b[2Jon \"/cart\""}
 	if err := h.Gateway.Audit.Write(ctx, agent); err != nil {
 		t.Fatal(err)

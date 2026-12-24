@@ -70,8 +70,8 @@ const (
 	startUnreadable = "unreadable"
 )
 
-// Options of NewLog.
-type Options struct {
+// logOptions of newLog.
+type logOptions struct {
 	// Node is the name of this gateway in its entries. "" is schild.
 	Node string
 	// KeepDays is audit.keep_days now; 0 is unlimited.
@@ -110,12 +110,12 @@ type Log struct {
 	budget  budget
 }
 
-// NewLog makes the log of a running gateway. The first entry can be written after UseStore,
+// newLog makes the log of a running gateway. The first entry can be written after UseStore,
 // and read after Open.
-func NewLog(opts Options) *Log {
+func newLog(opts logOptions) *Log {
 	l := &Log{stream: opts.Stream, log: opts.Log, kick: make(chan struct{}, 1)}
 	l.refused.wake = make(chan struct{}, 1)
-	l.Outbox = outbox.Outbox{NodeName: cmp.Or(opts.Node, "schild"), KeepDays: opts.KeepDays, Now: opts.Now, Written: func(entries []audit_log.Entry) {
+	l.Outbox = outbox.Outbox{NodeName: cmp.Or(opts.Node, "schild"), KeepDays: opts.KeepDays, Now: opts.Now, Written: func(entries []audit_log.AuditEntry) {
 		l.spend(entries)
 		l.wake()
 	}}
@@ -326,7 +326,7 @@ func (l *Log) finishOpen(ctx context.Context, s *openState) error {
 	if s.reason == "" {
 		return nil
 	}
-	return l.Write(ctx, audit_log.Entry{Action: "audit.start", Operation: "system:start", Actor: audit_log.System(), Subject: name,
+	return l.Write(ctx, audit_log.AuditEntry{Action: "audit.start", Operation: "system:start", Actor: audit_log.System(), Subject: name,
 		After: map[string]any{"reason": s.reason}})
 }
 

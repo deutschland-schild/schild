@@ -240,7 +240,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 
 // storeAndPutInForce writes next to schild.db with the audit entries of the change first,
 // and the file for the front last. Called with changeLock held.
-func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *PersistentAccessLockState, auditEntries func(o audit_log.Origin) []audit_log.Entry) error {
+func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *PersistentAccessLockState, auditEntries func(o audit_log.Origin) []audit_log.AuditEntry) error {
 	raw, err := json.Marshal(next)
 	if err == nil {
 		err = a.audit.Change(ctx, auditEntries, func(ctx context.Context) error { return a.store.Put(ctx, StoreKey, raw) })

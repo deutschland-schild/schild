@@ -188,7 +188,7 @@ func (s *HumanCheckService) RemovePolicy(ctx context.Context, website string) er
 
 // storeAndPutInForce writes next to schild.db with the audit entries of the change first.
 // Called with changeLock held.
-func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *PersistentHumanCheckState, auditEntries func(o audit_log.Origin) []audit_log.Entry) error {
+func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *PersistentHumanCheckState, auditEntries func(o audit_log.Origin) []audit_log.AuditEntry) error {
 	raw, err := json.Marshal(next)
 	if err != nil {
 		return err

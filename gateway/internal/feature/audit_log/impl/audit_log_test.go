@@ -54,7 +54,7 @@ func open(t *testing.T, dir string) *env {
 		t.Fatal(err)
 	}
 	e := &env{dir: dir, st: st, clock: &clock{t: time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)}, keep: 365, out: &bytes.Buffer{}}
-	e.l, err = openLog(context.Background(), st, filepath.Join(dir, audit_log.FileName), Options{Node: "gw-1", KeepDays: func() int64 { return e.keep }, Stream: e.out, Now: e.clock.now})
+	e.l, err = openLog(context.Background(), st, filepath.Join(dir, audit_log.FileName), logOptions{Node: "gw-1", KeepDays: func() int64 { return e.keep }, Stream: e.out, Now: e.clock.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,8 +62,8 @@ func open(t *testing.T, dir string) *env {
 	return e
 }
 
-func allow(id, ip string) audit_log.Entry {
-	return audit_log.Entry{Action: "allowlist.add", Operation: "dashboard:addAllowlistEntry", Actor: audit_log.Dashboard("admin", "0a1b2c3d"), Address: "198.51.100.20",
+func allow(id, ip string) audit_log.AuditEntry {
+	return audit_log.AuditEntry{Action: "allowlist.add", Operation: "dashboard:addAllowlistEntry", Actor: audit_log.Dashboard("admin", "0a1b2c3d"), Address: "198.51.100.20",
 		Subject: id, After: map[string]any{"ip": ip, "label": "Büro", "level": "no_block", "password": "MARKER-SECRET", "note": "MARKER-UNLISTED"}}
 }
 
@@ -107,7 +107,7 @@ func TestChangeAndEntryAreOneTransaction(t *testing.T) {
 	}
 	// An entry that cannot be written refuses the change.
 	err = e.l.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
-		rec.Add(audit_log.Entry{Action: "allowlist.add", Operation: "dashboard:noSuchOperation", Actor: audit_log.Dashboard("admin", "0a1b2c3d"), Subject: "al_1"})
+		rec.Add(audit_log.AuditEntry{Action: "allowlist.add", Operation: "dashboard:noSuchOperation", Actor: audit_log.Dashboard("admin", "0a1b2c3d"), Subject: "al_1"})
 		return e.st.Put(ctx, "x", []byte("1"))
 	})
 	if err == nil {
@@ -162,7 +162,7 @@ func TestFiltersAndCursor(t *testing.T) {
 		e.clock.add(time.Second)
 		en := allow(fmt.Sprintf("al_%d", i), "203.0.113.7")
 		if i%5 == 0 {
-			en = audit_log.Entry{Action: "rule_exception.set", Operation: "agent:createAgentException", Actor: audit_log.Agent("tok_0123456789ab", "coding-agent"),
+			en = audit_log.AuditEntry{Action: "rule_exception.set", Operation: "agent:createAgentException", Actor: audit_log.Agent("tok_0123456789ab", "coding-agent"),
 				Subject: fmt.Sprint(i), Website: "shop.example", Event: "0190a1b2-c3d4-4e5f-8a9b-0c1d2e3f4a5b",
 				After: map[string]any{"path": "/kontakt", "rules": []string{"942100"}}, Reason: "Contact form"}
 		}
@@ -246,14 +246,14 @@ func TestEntriesWaitInTheOutboxAndAreListed(t *testing.T) {
 	ctx := context.Background()
 	// A command on the host writes while the gateway is stopped.
 	cli := outbox.ForStore(ctx, st, "gw-1")
-	if err := cli.Write(ctx, audit_log.Entry{Action: "token.add", Operation: "cli:token add", Actor: audit_log.CLI("root"), Subject: "tok_0123456789ab",
+	if err := cli.Write(ctx, audit_log.AuditEntry{Action: "token.add", Operation: "cli:token add", Actor: audit_log.CLI("root"), Subject: "tok_0123456789ab",
 		After: map[string]any{"scope": "agent:read", "label": "x"}}); err != nil {
 		t.Fatal(err)
 	}
 	if n, _, _ := st.AuditOutboxLen(ctx); n != 1 {
 		t.Fatalf("outbox holds %d", n)
 	}
-	l, err := openLog(ctx, st, filepath.Join(dir, audit_log.FileName), Options{Node: "gw-1"})
+	l, err := openLog(ctx, st, filepath.Join(dir, audit_log.FileName), logOptions{Node: "gw-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestMissingAndUnreadableFileStartANewLog(t *testing.T) {
 	for _, p := range []string{path, path + "-wal", path + "-shm"} {
 		_ = os.Remove(p)
 	}
-	l, err := openLog(context.Background(), e.st, path, Options{Node: "gw-1"})
+	l, err := openLog(context.Background(), e.st, path, logOptions{Node: "gw-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func TestMissingAndUnreadableFileStartANewLog(t *testing.T) {
 	if err := os.WriteFile(path, []byte("this is not a database, but it is long enough to be read as a header of one"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	l, err = openLog(context.Background(), e.st, path, Options{Node: "gw-1"})
+	l, err = openLog(context.Background(), e.st, path, logOptions{Node: "gw-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +523,7 @@ func TestHolesAreNamed(t *testing.T) {
 func TestTokenBudget(t *testing.T) {
 	e := open(t, t.TempDir())
 	ctx := context.Background()
-	en := audit_log.Entry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent("tok_0123456789ab", "a"), Subject: "crs/942100", After: map[string]any{"disabled": true}}
+	en := audit_log.AuditEntry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent("tok_0123456789ab", "a"), Subject: "crs/942100", After: map[string]any{"disabled": true}}
 	for i := 0; i < audit.TokenEntriesPerHour; i++ {
 		if ok, _ := e.l.BudgetLeft("tok_0123456789ab"); !ok {
 			t.Fatalf("budget used up after %d entries", i)
@@ -560,7 +560,7 @@ func TestAnEntrySurvivesARestart(t *testing.T) {
 	}
 	before := ids(e.l)
 	e.l.Close()
-	l, err := openLog(context.Background(), e.st, filepath.Join(dir, audit_log.FileName), Options{Node: "gw-1"})
+	l, err := openLog(context.Background(), e.st, filepath.Join(dir, audit_log.FileName), logOptions{Node: "gw-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -571,8 +571,8 @@ func TestAnEntrySurvivesARestart(t *testing.T) {
 }
 
 // openLog is a log that is open.
-func openLog(ctx context.Context, st *store.Store, path string, opts Options) (*Log, error) {
-	l := NewLog(opts)
+func openLog(ctx context.Context, st *store.Store, path string, opts logOptions) (*Log, error) {
+	l := newLog(opts)
 	l.UseStore(st)
 	return l, l.Open(ctx, path)
 }

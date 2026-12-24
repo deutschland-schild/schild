@@ -79,8 +79,8 @@ func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser strin
 // the host account as the command saw it. The setup code and its hash are
 // no part of it. The numbers stand as removed, so a reset of an access
 // without a user (it still replaces the setup code) has its entry too.
-func ResetAuditEntry(account string, res store.AccessReset) audit_log.Entry {
-	return audit_log.Entry{Action: "password.reset", Operation: "cli:dashboard reset-password", Actor: audit_log.CLI(account),
+func ResetAuditEntry(account string, res store.AccessReset) audit_log.AuditEntry {
+	return audit_log.AuditEntry{Action: "password.reset", Operation: "cli:dashboard reset-password", Actor: audit_log.CLI(account),
 		Before: map[string]any{"users": res.UsersRemoved, "sessions": res.SessionsEnded}}
 }
 

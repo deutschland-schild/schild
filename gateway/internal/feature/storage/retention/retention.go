@@ -137,9 +137,9 @@ func (r *Retention) deleteOldAuditEntries(ctx context.Context) {
 // auditExpiredOwnIPs writes allowlist.remove for the own IPs whose time is over,
 // in the transaction that removes them (store.Retention.Expired).
 func (r *Retention) auditExpiredOwnIPs(ctx context.Context, gone []store.AllowEntry) error {
-	var entries []audit_log.Entry
+	var entries []audit_log.AuditEntry
 	for i := range gone {
-		entries = append(entries, audit_log.Entry{Action: "allowlist.remove", Operation: "system:expiry", Actor: audit_log.System(),
+		entries = append(entries, audit_log.AuditEntry{Action: "allowlist.remove", Operation: "system:expiry", Actor: audit_log.System(),
 			Subject: gone[i].ID, Before: gone[i].AuditState()})
 	}
 	return r.audit.Write(ctx, entries...)
@@ -169,7 +169,7 @@ func (r *Retention) auditExpiredTokens(ctx context.Context) {
 		}
 		err = r.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 			if len(have) == 0 {
-				rec.Add(audit_log.Entry{Action: "token.expire", Operation: "system:expiry", Actor: audit_log.System(), Subject: t.ID, Time: t.Expires,
+				rec.Add(audit_log.AuditEntry{Action: "token.expire", Operation: "system:expiry", Actor: audit_log.System(), Subject: t.ID, Time: t.Expires,
 					Before: map[string]any{"scope": t.Scope, "label": t.Label, "expires": t.Expires.UTC().Format(time.RFC3339)}})
 			}
 			return r.store.SetAuditState(ctx, mark, "1")

@@ -33,7 +33,7 @@ func TestRestoredStoreDrawsNoIDOfTheFile(t *testing.T) {
 	if err := e.st.AdoptAuditLog(ctx, name, map[string]int64{"k": 1}); err != nil {
 		t.Fatal(err)
 	}
-	l, err := openLog(ctx, e.st, filepath.Join(dir, audit_log.FileName), Options{Node: "gw-1", Now: e.clock.now})
+	l, err := openLog(ctx, e.st, filepath.Join(dir, audit_log.FileName), logOptions{Node: "gw-1", Now: e.clock.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestNoChangeSpendsNoBudget(t *testing.T) {
 	e := open(t, t.TempDir())
 	ctx := context.Background()
 	same := map[string]any{"disabled": true}
-	en := audit_log.Entry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent("tok_0123456789ab", "a"), Subject: "crs/942100",
+	en := audit_log.AuditEntry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent("tok_0123456789ab", "a"), Subject: "crs/942100",
 		Before: same, After: same, IfChanged: true}
 	for i := 0; i < audit.TokenEntriesPerHour+5; i++ {
 		if err := e.l.Write(ctx, en); err != nil {
@@ -81,7 +81,7 @@ func TestAnEntryTooOldLeavesNoHole(t *testing.T) {
 	ctx := context.Background()
 	old := allow("al_old", "203.0.113.9")
 	old.Time = e.clock.now().Add(-400 * 24 * time.Hour)
-	for _, en := range []audit_log.Entry{allow("al_1", "203.0.113.7"), old, allow("al_2", "203.0.113.7")} {
+	for _, en := range []audit_log.AuditEntry{allow("al_1", "203.0.113.7"), old, allow("al_2", "203.0.113.7")} {
 		if err := e.l.Write(ctx, en); err != nil {
 			t.Fatal(err)
 		}

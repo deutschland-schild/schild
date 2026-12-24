@@ -442,7 +442,7 @@ func (s *ClusterState) auditClusterJoined(ctx context.Context) {
 		return
 	}
 	err := s.auditLog.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
-		rec.Add(audit_log.Entry{Action: "cluster.join", Operation: "system:cluster", Actor: audit_log.System(), Subject: node.ID(),
+		rec.Add(audit_log.AuditEntry{Action: "cluster.join", Operation: "system:cluster", Actor: audit_log.System(), Subject: node.ID(),
 			After: map[string]any{"name": node.Name(), "version": buildinfo.String()}})
 		return s.store.SetAuditState(ctx, mark, "1")
 	})

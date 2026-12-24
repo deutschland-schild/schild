@@ -40,7 +40,7 @@ type Outbox struct {
 	KeepDays func() int64     // audit.keep_days now, 0 is unlimited; nil: 365
 	Now      func() time.Time // nil: time.Now
 	// Written, when set, gets the entries after their transaction.
-	Written func(entries []audit_log.Entry)
+	Written func(entries []audit_log.AuditEntry)
 }
 
 // ForStore returns the outbox of a command on the host. node is the node name of the entries;
@@ -75,7 +75,7 @@ func Open(cfgPath, data string) (*store.Store, *Outbox, error) {
 // without an origin (a member of the group handed it over, the start read it)
 // is written alone. The caller may hold its own lock: the transaction is
 // around this write only.
-func (b *Outbox) Change(ctx context.Context, entries func(o audit_log.Origin) []audit_log.Entry, write func(ctx context.Context) error) error {
+func (b *Outbox) Change(ctx context.Context, entries func(o audit_log.Origin) []audit_log.AuditEntry, write func(ctx context.Context) error) error {
 	origin, ok := audit_log.OriginOf(ctx)
 	if !ok || entries == nil {
 		return write(ctx)
@@ -102,7 +102,7 @@ func object(v any) (map[string]any, error) {
 }
 
 // build makes the entry with its id and checks it as the contract does.
-func (b *Outbox) build(e audit_log.Entry, id string, now time.Time) (map[string]any, []byte, error) {
+func (b *Outbox) build(e audit_log.AuditEntry, id string, now time.Time) (map[string]any, []byte, error) {
 	a := audit.Lookup(e.Action)
 	if a == nil {
 		return nil, nil, fmt.Errorf("audit: unknown action %q", e.Action)
@@ -179,7 +179,7 @@ var errNoChange = errors.New("audit: nothing changed")
 // error of f, or an entry that cannot be written, rolls the change back.
 // Inside f only the store is called (store.InTx).
 func (b *Outbox) Tx(ctx context.Context, f func(ctx context.Context, rec *audit_log.Rec) error) error {
-	var entries []audit_log.Entry
+	var entries []audit_log.AuditEntry
 	err := b.Store.InTx(ctx, func(ctx context.Context) error {
 		rec := &audit_log.Rec{}
 		if err := f(ctx, rec); err != nil {
@@ -198,11 +198,11 @@ func (b *Outbox) Tx(ctx context.Context, f func(ctx context.Context, rec *audit_
 // Write writes entries of a change that is not in schild.db (the rules of a
 // repository, a node removed from the group): before the answer, in a
 // transaction of their own.
-func (b *Outbox) Write(ctx context.Context, entries ...audit_log.Entry) error {
+func (b *Outbox) Write(ctx context.Context, entries ...audit_log.AuditEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
-	var written []audit_log.Entry
+	var written []audit_log.AuditEntry
 	err := b.Store.InTx(ctx, func(ctx context.Context) (err error) {
 		written, err = b.put(ctx, entries)
 		return err
@@ -215,12 +215,12 @@ func (b *Outbox) Write(ctx context.Context, entries ...audit_log.Entry) error {
 
 // put writes entries into the outbox, in the transaction of ctx. An entry
 // of a setting whose state is the same before and after is left out
-// (Entry.IfChanged), and so is one whose time is past what this node keeps:
+// (AuditEntry.IfChanged), and so is one whose time is past what this node keeps:
 // it would draw a number and be dropped at the move, which reads as a hole.
 // put returns the entries it wrote.
-func (b *Outbox) put(ctx context.Context, entries []audit_log.Entry) ([]audit_log.Entry, error) {
+func (b *Outbox) put(ctx context.Context, entries []audit_log.AuditEntry) ([]audit_log.AuditEntry, error) {
 	now := b.Time()
-	var written []audit_log.Entry
+	var written []audit_log.AuditEntry
 	for _, e := range entries {
 		a := audit.Lookup(e.Action)
 		if a == nil {
@@ -283,7 +283,7 @@ func (b *Outbox) OnChange(ctx context.Context, f func(c store.Change, rec *audit
 	})
 }
 
-func (b *Outbox) written(entries []audit_log.Entry) {
+func (b *Outbox) written(entries []audit_log.AuditEntry) {
 	if b.Written != nil {
 		b.Written(entries)
 	}

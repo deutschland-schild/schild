@@ -104,7 +104,7 @@ func removeFromAllowlist(ctx context.Context, st *store.Store, al audit_log.Reco
 		}
 		for i := range es {
 			if es[i].ID == pos[0] {
-				rec.Add(audit_log.Entry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: audit_log.CLI(command_line.Account()), Subject: es[i].ID, Before: allowState(&es[i])})
+				rec.Add(audit_log.AuditEntry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: audit_log.CLI(command_line.Account()), Subject: es[i].ID, Before: allowState(&es[i])})
 			}
 		}
 		return nil
@@ -138,7 +138,7 @@ func addToAllowlist(ctx context.Context, st *store.Store, al audit_log.RecordsCh
 		if err := st.AddAllow(ctx, e); err != nil {
 			return err
 		}
-		rec.Add(audit_log.Entry{Action: "allowlist.add", Operation: "cli:allow", Actor: audit_log.CLI(command_line.Account()), Subject: e.ID, After: allowState(e)})
+		rec.Add(audit_log.AuditEntry{Action: "allowlist.add", Operation: "cli:allow", Actor: audit_log.CLI(command_line.Account()), Subject: e.ID, After: allowState(e)})
 		return nil
 	}); err != nil {
 		return err

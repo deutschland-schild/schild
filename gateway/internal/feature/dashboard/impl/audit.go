@@ -46,8 +46,8 @@ func (s *DashboardService) caller(r *http.Request) (netip.Addr, string) {
 }
 
 // newAuditEntry starts the entry of an operation of the dashboard API.
-func (s *DashboardService) newAuditEntry(r *http.Request, action, operation string) audit_log.Entry {
-	return audit_log.Entry{Action: action, Operation: audit_log.WayDashboard + ":" + operation, Actor: s.auditActor(r), Address: s.callerAddress(r), Time: s.now()}
+func (s *DashboardService) newAuditEntry(r *http.Request, action, operation string) audit_log.AuditEntry {
+	return audit_log.AuditEntry{Action: action, Operation: audit_log.WayDashboard + ":" + operation, Actor: s.auditActor(r), Address: s.callerAddress(r), Time: s.now()}
 }
 
 // countRefusedCall counts a call that was refused: a failed sign-in, a wrong setup

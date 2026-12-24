@@ -21,8 +21,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/audit"
 )
 
-// Entry is one entry as an API returns it.
-type Entry = map[string]any
+// ListedEntry is one entry as an API returns it.
+type ListedEntry = map[string]any
 
 // Any stands for a value of a field that is there and not compared (a time
 // the gateway chose).
@@ -40,15 +40,15 @@ type Log struct {
 }
 
 type page struct {
-	Items      []Entry `json:"items"`
-	NextCursor *string `json:"next_cursor"`
+	Items      []ListedEntry `json:"items"`
+	NextCursor *string       `json:"next_cursor"`
 }
 
 // Pages reads the list page by page with a limit and returns the pages. An
 // entry on two pages fails the test.
-func (l *Log) Pages(query string, limit int) [][]Entry {
+func (l *Log) Pages(query string, limit int) [][]ListedEntry {
 	l.T.Helper()
-	var out [][]Entry
+	var out [][]ListedEntry
 	ids := map[string]bool{}
 	cursor := ""
 	for n := 0; ; n++ {
@@ -90,9 +90,9 @@ func (l *Log) Pages(query string, limit int) [][]Entry {
 }
 
 // All returns every entry of the list for a query, newest first.
-func (l *Log) All(query string) []Entry {
+func (l *Log) All(query string) []ListedEntry {
 	l.T.Helper()
-	var out []Entry
+	var out []ListedEntry
 	for _, p := range l.Pages(query, 200) {
 		out = append(out, p...)
 	}
@@ -102,13 +102,13 @@ func (l *Log) All(query string) []Entry {
 // Fresh returns the entries of Way that no call of Fresh returned before,
 // oldest first. Refused calls are left out: they are gathered and written
 // by a loop.
-func (l *Log) Fresh() []Entry {
+func (l *Log) Fresh() []ListedEntry {
 	l.T.Helper()
 	if l.seen == nil {
 		l.seen = map[string]bool{}
 	}
 	all := l.All("")
-	var out []Entry
+	var out []ListedEntry
 	for i := len(all) - 1; i >= 0; i-- {
 		e := all[i]
 		id := Str(e, "id")
@@ -154,10 +154,10 @@ type Want struct {
 // Expect reads the entries that are new and checks that they are exactly
 // the wanted ones. It returns them in the order of wants (nil for one that
 // is missing).
-func (l *Log) Expect(t testing.TB, wants ...Want) []Entry {
+func (l *Log) Expect(t testing.TB, wants ...Want) []ListedEntry {
 	t.Helper()
 	got := l.Fresh()
-	out := make([]Entry, len(wants))
+	out := make([]ListedEntry, len(wants))
 	used := make([]bool, len(got))
 	for i, w := range wants {
 		for j, e := range got {
@@ -193,7 +193,7 @@ func (l *Log) None(t testing.TB, what string) {
 	}
 }
 
-func brief(es []Entry) string {
+func brief(es []ListedEntry) string {
 	var s []string
 	for _, e := range es {
 		s = append(s, Str(e, "action")+" by "+Str(e, "operation")+" subject "+Str(e, "subject", "id"))
@@ -201,7 +201,7 @@ func brief(es []Entry) string {
 	return "[" + strings.Join(s, "; ") + "]"
 }
 
-func (w Want) check(t testing.TB, e Entry) {
+func (w Want) check(t testing.TB, e ListedEntry) {
 	t.Helper()
 	f := wantFail{t: t, name: w.Action + " by " + w.Operation, e: e}
 	if got := Str(e, "result"); got != audit.ResultDone {
@@ -219,7 +219,7 @@ func (w Want) check(t testing.TB, e Entry) {
 type wantFail struct {
 	t    testing.TB
 	name string
-	e    Entry
+	e    ListedEntry
 }
 
 func (f wantFail) text(what, want, got string) {
@@ -234,7 +234,7 @@ func (f wantFail) text(what, want, got string) {
 
 func (f wantFail) fields(want map[string]Field) {
 	for ptr, want := range want {
-		got, ok := FieldOf(f.e, ptr)
+		got, ok := fieldOf(f.e, ptr)
 		if !ok {
 			f.t.Errorf("%s: the change does not name %s: %s", f.name, ptr, JSON(f.e["change"]))
 			continue
@@ -287,7 +287,7 @@ func (f wantFail) value(ptr string, got map[string]any, side string, want any) {
 
 func (f wantFail) absent(absent []string) {
 	for _, ptr := range absent {
-		if got, ok := FieldOf(f.e, ptr); ok {
+		if got, ok := fieldOf(f.e, ptr); ok {
 			f.t.Errorf("%s: the change names %s, which did not change: %s", f.name, ptr, JSON(got))
 		}
 	}
@@ -324,7 +324,7 @@ func Str(e map[string]any, path ...string) string {
 }
 
 // Fields are the changed fields of an entry.
-func Fields(e Entry) []map[string]any {
+func Fields(e ListedEntry) []map[string]any {
 	c, _ := e["change"].(map[string]any)
 	fs, _ := c["fields"].([]any)
 	var out []map[string]any
@@ -336,8 +336,8 @@ func Fields(e Entry) []map[string]any {
 	return out
 }
 
-// FieldOf is the changed field with a pointer.
-func FieldOf(e Entry, pointer string) (map[string]any, bool) {
+// fieldOf is the changed field with a pointer.
+func fieldOf(e ListedEntry, pointer string) (map[string]any, bool) {
 	for _, f := range Fields(e) {
 		if Str(f, "field") == pointer {
 			return f, true
@@ -360,8 +360,8 @@ func SessionRE() *regexp.Regexp { return sessionRE }
 // check does not lean on the code it checks.
 var secretWords = []string{"password", "passwd", "secret", "token", "key", "hash", "cookie", "code", "seed", "credential", "credentials", "authorization"}
 
-// SecretPointer reports whether a pointer names a secret.
-func SecretPointer(pointer string) bool {
+// secretPointer reports whether a pointer names a secret.
+func secretPointer(pointer string) bool {
 	for _, seg := range strings.Split(pointer, "/") {
 		s := strings.NewReplacer("-", "", "_", "", ".", "").Replace(strings.ToLower(seg))
 		for _, w := range secretWords {
@@ -373,9 +373,9 @@ func SecretPointer(pointer string) bool {
 	return false
 }
 
-// Listed reports whether an action lists a pointer (* stands for one
+// listed reports whether an action lists a pointer (* stands for one
 // segment).
-func Listed(a *audit.Action, pointer string) bool {
+func listed(a *audit.Action, pointer string) bool {
 	got := strings.Split(pointer, "/")
 	for _, p := range a.Fields {
 		want := strings.Split(p, "/")
@@ -399,7 +399,7 @@ func Listed(a *audit.Action, pointer string) bool {
 // id, the class and the subject of its action, the pair of action and
 // operation, the website, and that a value stands only at a field the
 // action lists and never at a secret.
-func Check(t testing.TB, e Entry) {
+func Check(t testing.TB, e ListedEntry) {
 	t.Helper()
 	id := Str(e, "id")
 	fail := func(format string, args ...any) {
@@ -435,7 +435,7 @@ func Check(t testing.TB, e Entry) {
 var classLetters = map[string]string{audit.ClassChange: "k", audit.ClassCredential: "k", audit.ClassPrivacy: "k", audit.ClassAccess: "a", audit.ClassRefused: "r"}
 
 // checkResult checks the result: done or refused with count and last.
-func checkResult(fail func(format string, args ...any), e Entry, a *audit.Action, class, result string) {
+func checkResult(fail func(format string, args ...any), e ListedEntry, a *audit.Action, class, result string) {
 	switch result {
 	case audit.ResultDone:
 		if class != a.Class {
@@ -459,7 +459,7 @@ func checkResult(fail func(format string, args ...any), e Entry, a *audit.Action
 	}
 }
 
-func checkActionFields(fail func(format string, args ...any), e Entry, a *audit.Action, result string) {
+func checkActionFields(fail func(format string, args ...any), e ListedEntry, a *audit.Action, result string) {
 	op := Str(e, "operation")
 	found := false
 	for _, o := range a.Operations {
@@ -489,7 +489,7 @@ func checkActionFields(fail func(format string, args ...any), e Entry, a *audit.
 }
 
 // checkChangedFields checks the changed fields of an entry.
-func checkChangedFields(fail func(format string, args ...any), e Entry, a *audit.Action) {
+func checkChangedFields(fail func(format string, args ...any), e ListedEntry, a *audit.Action) {
 	seen := map[string]bool{}
 	for _, f := range Fields(e) {
 		ptr := Str(f, "field")
@@ -508,11 +508,11 @@ func checkChangedFields(fail func(format string, args ...any), e Entry, a *audit
 		}
 		hidden := Str(f, "hidden")
 		switch {
-		case SecretPointer(ptr):
+		case secretPointer(ptr):
 			if hidden != "secret" || hasValue {
 				fail("field %s is a secret and is not hidden as one", ptr)
 			}
-		case !Listed(a, ptr):
+		case !listed(a, ptr):
 			if hidden != "unlisted" || hasValue {
 				fail("field %s is not listed by the action and shows a value or is not marked unlisted", ptr)
 			}
@@ -524,7 +524,7 @@ func checkChangedFields(fail func(format string, args ...any), e Entry, a *audit
 
 // CheckDashboardActor checks the actor of an entry of the dashboard: the
 // user and the short id of the session, and the address of the call.
-func CheckDashboardActor(t testing.TB, e Entry, user, session, address string) {
+func CheckDashboardActor(t testing.TB, e ListedEntry, user, session, address string) {
 	t.Helper()
 	if k := Str(e, "actor", "kind"); k != "dashboard" {
 		t.Errorf("%s: actor kind %q, want dashboard", Str(e, "id"), k)
@@ -546,7 +546,7 @@ func CheckDashboardActor(t testing.TB, e Entry, user, session, address string) {
 
 // CheckAgentActor checks the actor of an entry of an agent token: its id
 // and label, and the address of the call.
-func CheckAgentActor(t testing.TB, e Entry, tokenID, label, address string) {
+func CheckAgentActor(t testing.TB, e ListedEntry, tokenID, label, address string) {
 	t.Helper()
 	if k := Str(e, "actor", "kind"); k != "agent" {
 		t.Errorf("%s: actor kind %q, want agent", Str(e, "id"), k)
@@ -619,7 +619,7 @@ func (m *Markers) Unlisted(field string) string { return put(&m.unlisted, field)
 
 // Check looks for the markers in the entries an API returned and in raw
 // stores (audit.db, the rows of the outbox) by name.
-func (m *Markers) Check(t testing.TB, entries []Entry, raw map[string][]byte) {
+func (m *Markers) Check(t testing.TB, entries []ListedEntry, raw map[string][]byte) {
 	t.Helper()
 	listed := JSON(entries)
 	where := map[string]string{"the list of the API": listed}

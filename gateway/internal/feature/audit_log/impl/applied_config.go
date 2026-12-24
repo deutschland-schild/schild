@@ -146,7 +146,7 @@ func (l *Log) recordSource(ctx context.Context, source string, keys map[string][
 				}
 			}
 		}
-		rec.Add(audit_log.Entry{Action: "config.apply", Operation: "config:" + source, Actor: audit_log.Config(), Subject: source, Before: before, After: after})
+		rec.Add(audit_log.AuditEntry{Action: "config.apply", Operation: "config:" + source, Actor: audit_log.Config(), Subject: source, Before: before, After: after})
 		return l.Store.SetAuditConfig(ctx, source, now)
 	})
 }

@@ -157,7 +157,7 @@ func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
 		if err := m.store.NoteLifts(ctx, m.group.state.Now(), incident); err != nil {
 			return err
 		}
-		rec.Add(audit_log.Entry{Action: "block.lift", Operation: "system:release", Actor: audit_log.System(), Subject: incident, Incident: incident,
+		rec.Add(audit_log.AuditEntry{Action: "block.lift", Operation: "system:release", Actor: audit_log.System(), Subject: incident, Incident: incident,
 			Before: map[string]any{"client": b.Key.Addr().String()}})
 		return nil
 	})

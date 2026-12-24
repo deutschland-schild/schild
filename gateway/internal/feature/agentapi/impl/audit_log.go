@@ -73,7 +73,7 @@ func originOf(r *http.Request, token *store.AgentToken, op string) audit_log.Ori
 }
 
 // entryOf starts the entry of the call of r from its origin.
-func entryOf(r *http.Request, action string) audit_log.Entry {
+func entryOf(r *http.Request, action string) audit_log.AuditEntry {
 	o, _ := audit_log.OriginOf(r.Context())
 	return o.Entry(action)
 }

@@ -139,7 +139,7 @@ func (s *BlockedAddressesService) Unblock(ctx context.Context, website, id strin
 
 // storeAndPutInForce stores list with its audit entry first.
 // Called with changeLock held.
-func (s *BlockedAddressesService) storeAndPutInForce(ctx context.Context, list []blocked_addresses.BlockedAddress, entry func(audit_log.Origin) []audit_log.Entry) error {
+func (s *BlockedAddressesService) storeAndPutInForce(ctx context.Context, list []blocked_addresses.BlockedAddress, entry func(audit_log.Origin) []audit_log.AuditEntry) error {
 	raw, err := json.Marshal(list)
 	if err != nil {
 		return err

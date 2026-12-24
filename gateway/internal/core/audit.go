@@ -12,17 +12,17 @@ import (
 // of the call put into ctx. A change without an origin (a member of the
 // group handed it over, the start read it) writes the value alone. The
 // caller may hold its own lock: the transaction is around this write only.
-func (gw *Gateway) putAudited(ctx context.Context, key string, raw []byte, entries func(o audit_log.Origin) []audit_log.Entry) error {
+func (gw *Gateway) putAudited(ctx context.Context, key string, raw []byte, entries func(o audit_log.Origin) []audit_log.AuditEntry) error {
 	return gw.writeAudited(ctx, entries, func(ctx context.Context) error { return gw.Store.Put(ctx, key, raw) })
 }
 
 // writeAudited is putAudited for any write of the store.
-func (gw *Gateway) writeAudited(ctx context.Context, entries func(o audit_log.Origin) []audit_log.Entry, write func(ctx context.Context) error) error {
+func (gw *Gateway) writeAudited(ctx context.Context, entries func(o audit_log.Origin) []audit_log.AuditEntry, write func(ctx context.Context) error) error {
 	return gw.Audit.Change(ctx, entries, write)
 }
 
 // one is the entries of a change with a single entry.
-func one(action, subject, website string, before, after any) func(o audit_log.Origin) []audit_log.Entry {
+func one(action, subject, website string, before, after any) func(o audit_log.Origin) []audit_log.AuditEntry {
 	return audit_log.One(action, subject, website, before, after)
 }
 

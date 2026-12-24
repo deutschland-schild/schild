@@ -171,7 +171,7 @@ func (s *CrawlersService) storePolicies(ctx context.Context, policies *Persisten
 	if change.Preset != "" && !reflect.DeepEqual(before, after) {
 		after["preset"] = change.Preset
 	}
-	auditEntries := func(origin audit_log.Origin) []audit_log.Entry {
+	auditEntries := func(origin audit_log.Origin) []audit_log.AuditEntry {
 		if origin.Reason == "" {
 			origin.Reason = change.Reason
 		}

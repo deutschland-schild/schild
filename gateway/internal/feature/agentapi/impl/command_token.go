@@ -119,7 +119,7 @@ func addToken(ctx context.Context, st *store.Store, al audit_log.RecordsChanges,
 		if err := st.AddAgentToken(ctx, t); err != nil {
 			return err
 		}
-		rec.Add(audit_log.Entry{Action: "token.add", Operation: "cli:token add", Actor: audit_log.CLI(command_line.Account()), Subject: t.ID, After: tokenState(t)})
+		rec.Add(audit_log.AuditEntry{Action: "token.add", Operation: "cli:token add", Actor: audit_log.CLI(command_line.Account()), Subject: t.ID, After: tokenState(t)})
 		return nil
 	}); err != nil {
 		return err
@@ -163,7 +163,7 @@ func revokeToken(ctx context.Context, st *store.Store, al audit_log.RecordsChang
 		}
 		for _, t := range ts {
 			if t.ID == pos[0] {
-				rec.Add(audit_log.Entry{Action: "token.revoke", Operation: "cli:token revoke", Actor: audit_log.CLI(command_line.Account()), Subject: t.ID, Before: tokenState(t)})
+				rec.Add(audit_log.AuditEntry{Action: "token.revoke", Operation: "cli:token revoke", Actor: audit_log.CLI(command_line.Account()), Subject: t.ID, Before: tokenState(t)})
 			}
 		}
 		return nil

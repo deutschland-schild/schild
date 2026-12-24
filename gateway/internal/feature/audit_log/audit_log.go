@@ -16,9 +16,9 @@ type RecordsChanges interface {
 	Tx(ctx context.Context, f func(ctx context.Context, rec *Rec) error) error
 	// Change is Tx for a change whose entries are known before. entries builds them from the
 	// origin in ctx (WithOrigin). Without an origin, or with nil entries, write runs alone.
-	Change(ctx context.Context, entries func(o Origin) []Entry, write func(ctx context.Context) error) error
+	Change(ctx context.Context, entries func(o Origin) []AuditEntry, write func(ctx context.Context) error) error
 	// Write writes the entries of a change that is not in schild.db. Called before the answer.
-	Write(ctx context.Context, entries ...Entry) error
+	Write(ctx context.Context, entries ...AuditEntry) error
 	// OnChange returns a context for code that changes a value of the store somewhere below:
 	// f gets the value before and after, and the entries it notes go into that transaction.
 	OnChange(ctx context.Context, f func(c store.Change, rec *Rec) error) context.Context
@@ -78,11 +78,11 @@ func (noAuditLog) Tx(ctx context.Context, f func(ctx context.Context, rec *Rec) 
 	return f(ctx, new(Rec))
 }
 
-func (noAuditLog) Change(ctx context.Context, _ func(o Origin) []Entry, write func(ctx context.Context) error) error {
+func (noAuditLog) Change(ctx context.Context, _ func(o Origin) []AuditEntry, write func(ctx context.Context) error) error {
 	return write(ctx)
 }
 
-func (noAuditLog) Write(context.Context, ...Entry) error { return nil }
+func (noAuditLog) Write(context.Context, ...AuditEntry) error { return nil }
 
 func (noAuditLog) OnChange(ctx context.Context, _ func(c store.Change, rec *Rec) error) context.Context {
 	return ctx

@@ -170,7 +170,7 @@ func (m *BehaviourService) DashboardLimits() []contractconfig.RateLimit {
 func (m *BehaviourService) ChangeScenarios(ctx context.Context, modes map[string]string, thresholds map[string]contractconfig.Thresholds, presetLimitModes map[string]string) error {
 	return m.changeSettings(ctx, func(next *config.BehaviourRuntimeConfig) error {
 		return next.ChangeScenarios(modes, thresholds, presetLimitModes)
-	}, func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.Entry {
+	}, func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.AuditEntry {
 		return audit_log.One("behaviour.set", "behaviour", "", scenarioState(was), scenarioState(is))
 	})
 }
@@ -178,14 +178,14 @@ func (m *BehaviourService) ChangeScenarios(ctx context.Context, modes map[string
 func (m *BehaviourService) ChangeDetectors(ctx context.Context, modes map[string]string, thresholds map[string]contractconfig.DetectorThresholds) error {
 	return m.changeSettings(ctx, func(next *config.BehaviourRuntimeConfig) error {
 		return next.ChangeDetectors(modes, thresholds)
-	}, func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.Entry {
+	}, func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.AuditEntry {
 		return audit_log.One("distributed.set", "distributed", "", detectorState(was), detectorState(is))
 	})
 }
 
 // changeSettings stores what change makes of the settings, with its audit entries.
 func (m *BehaviourService) changeSettings(ctx context.Context, change func(next *config.BehaviourRuntimeConfig) error,
-	entries func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.Entry) error {
+	entries func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.AuditEntry) error {
 	r := &m.runtime
 	r.mu.Lock()
 	defer m.settingsChanged(ctx) // after the unlock: the core asks for the settings
@@ -219,7 +219,7 @@ func (m *BehaviourService) SetDashboardLimits(ctx context.Context, limits []cont
 		return err
 	}
 	err = m.use(next, func(_, _ behaviour.SettingsInForce) error {
-		return m.audit.Change(ctx, func(o audit_log.Origin) []audit_log.Entry { return limitEntries(o, old, limits) },
+		return m.audit.Change(ctx, func(o audit_log.Origin) []audit_log.AuditEntry { return limitEntries(o, old, limits) },
 			func(ctx context.Context) error { return m.store.Put(ctx, rateLimitsKey, raw) })
 	})
 	if err == nil {

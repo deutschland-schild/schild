@@ -83,10 +83,10 @@ func (a Actor) Object() map[string]any {
 	return m
 }
 
-// Entry is one entry to write. The class, the kind of the subject and the
+// AuditEntry is one entry to write. The class, the kind of the subject and the
 // fields whose values are recorded come from the action
 // (contracts/audit-actions.json).
-type Entry struct {
+type AuditEntry struct {
 	Action    string
 	Operation string // <way>:<operation id, command or source>
 	Actor     Actor
@@ -122,19 +122,19 @@ func SessionID(tokenHash string) string {
 
 // Rec collects the entries of one change.
 type Rec struct {
-	entries []Entry
+	entries []AuditEntry
 }
 
 // Add notes an entry; it is written when the transaction of the change
 // ends.
-func (r *Rec) Add(e ...Entry) {
+func (r *Rec) Add(e ...AuditEntry) {
 	if r != nil {
 		r.entries = append(r.entries, e...)
 	}
 }
 
 // Entries are those of the change so far, for who writes them.
-func (r *Rec) Entries() []Entry { return r.entries }
+func (r *Rec) Entries() []AuditEntry { return r.entries }
 
 // Origin is where a change comes from: the call that asked for it. A
 // handler puts it into the context (WithOrigin); the code that makes the
@@ -168,17 +168,17 @@ func OriginOf(ctx context.Context) (Origin, bool) {
 }
 
 // Entry starts the entry of an action from this origin.
-func (o Origin) Entry(action string) Entry {
-	return Entry{Action: action, Operation: o.Operation, Actor: o.Actor, Address: o.Address, Reason: o.Reason, Event: o.Event, Incident: o.Incident}
+func (o Origin) Entry(action string) AuditEntry {
+	return AuditEntry{Action: action, Operation: o.Operation, Actor: o.Actor, Address: o.Address, Reason: o.Reason, Event: o.Event, Incident: o.Incident}
 }
 
 // One is the entries of a change with a single entry.
-func One(action, subject, website string, before, after any) func(o Origin) []Entry {
-	return func(o Origin) []Entry {
+func One(action, subject, website string, before, after any) func(o Origin) []AuditEntry {
+	return func(o Origin) []AuditEntry {
 		e := o.Entry(action)
 		e.Subject, e.Website, e.Before, e.After = subject, website, before, after
 		e.IfChanged = true
-		return []Entry{e}
+		return []AuditEntry{e}
 	}
 }
 

@@ -51,7 +51,7 @@ func NewAuditLogState(c modules.SchildCore) *AuditLogState {
 	if file, ok := stream.(*os.File); ok && file != os.Stdout {
 		s.streamFile = file
 	}
-	s.Log = NewLog(Options{Node: c.Config().NodeName, KeepDays: func() int64 { return c.Config().Audit.Days() }, Stream: stream, Log: c.Log})
+	s.Log = newLog(logOptions{Node: c.Config().NodeName, KeepDays: func() int64 { return c.Config().Audit.Days() }, Stream: stream, Log: c.Log})
 	return s
 }
 

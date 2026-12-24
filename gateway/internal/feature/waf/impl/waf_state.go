@@ -222,7 +222,7 @@ func (s *WAFState) auditRulesLoaded(ctx context.Context, repository rules.Reposi
 	if reflect.DeepEqual(before, after) && mark == s.ruleSetMark(repository) {
 		return
 	}
-	if err := s.auditLog.Write(ctx, audit_log.Entry{Action: "rule_repository.sync", Operation: operation, Actor: audit_log.System(), Subject: repository.String(),
+	if err := s.auditLog.Write(ctx, audit_log.AuditEntry{Action: "rule_repository.sync", Operation: operation, Actor: audit_log.System(), Subject: repository.String(),
 		Before: before, After: after}); err != nil {
 		s.core.Log.Error("audit log: loaded rules are not recorded; they run", "repository", repository, "err", err)
 	}

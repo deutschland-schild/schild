@@ -125,7 +125,7 @@ func (m *agentMatrix) call(t *testing.T, method, path, tok, body string, status 
 
 // entries checks the new entries of an operation: exactly the wanted ones,
 // each by the token from the address of the call.
-func (m *agentMatrix) entries(t *testing.T, operation, tok, label string, wants ...want) []audittest.Entry {
+func (m *agentMatrix) entries(t *testing.T, operation, tok, label string, wants ...want) []audittest.ListedEntry {
 	t.Helper()
 	m.covered[operation] = true
 	for i := range wants {
@@ -426,13 +426,13 @@ func TestAuditAgentView(t *testing.T) {
 	read := a.token(contractapi.ScopeAgentRead, "Leser")
 	view := agentLog(a, read)
 	seen := view.All("")
-	var wantEntries []audittest.Entry
+	var wantEntries []audittest.ListedEntry
 	for _, e := range all {
 		if c := audittest.Str(e, "class"); c == "change" || c == "credential" {
 			wantEntries = append(wantEntries, e)
 		}
 	}
-	have := map[string]audittest.Entry{}
+	have := map[string]audittest.ListedEntry{}
 	for _, e := range seen {
 		have[audittest.Str(e, "id")] = e
 	}
@@ -517,7 +517,7 @@ func TestAuditAgentView(t *testing.T) {
 	// A session filter would tell an agent which entries one person made.
 	if w := a.do("GET", auditPath+"?session="+audittest.Str(pickAction(all, "session.start"), "actor", "session"), read, "", ""); w.Code == 200 {
 		var p struct {
-			Items []audittest.Entry `json:"items"`
+			Items []audittest.ListedEntry `json:"items"`
 		}
 		_ = json.Unmarshal(w.Body.Bytes(), &p)
 		if len(p.Items) != len(seen) && len(p.Items) != 0 {
@@ -555,7 +555,7 @@ func TestAuditAgentView(t *testing.T) {
 	}
 }
 
-func countWay(es []audittest.Entry, prefixes ...string) int {
+func countWay(es []audittest.ListedEntry, prefixes ...string) int {
 	n := 0
 	for _, e := range es {
 		if audittest.Str(e, "class") != "change" {
@@ -570,7 +570,7 @@ func countWay(es []audittest.Entry, prefixes ...string) int {
 	return n
 }
 
-func pickAction(es []audittest.Entry, action string) audittest.Entry {
+func pickAction(es []audittest.ListedEntry, action string) audittest.ListedEntry {
 	for _, e := range es {
 		if audittest.Str(e, "action") == action {
 			return e
@@ -581,7 +581,7 @@ func pickAction(es []audittest.Entry, action string) audittest.Entry {
 
 // refusedOf sums the refused calls of an action, an operation and a token
 // in the log: the number of entries and their counts.
-func refusedOf(all []audittest.Entry, action, operation, tokenID string) (entries int, count float64, sample audittest.Entry) {
+func refusedOf(all []audittest.ListedEntry, action, operation, tokenID string) (entries int, count float64, sample audittest.ListedEntry) {
 	for _, e := range all {
 		if audittest.Str(e, "class") != "refused" || audittest.Str(e, "action") != action || audittest.Str(e, "operation") != operation || audittest.Str(e, "actor", "id") != tokenID {
 			continue

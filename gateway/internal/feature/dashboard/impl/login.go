@@ -40,7 +40,7 @@ var unknownUserHash = sync.OnceValue(func() string { return passhash.Hash("schil
 // password, a changed password. The actor is the new session. The subject
 // is the user without a name: every viewer sees a subject, the name of a
 // person stands with the actor alone.
-func (s *DashboardService) newSessionStartEntry(r *http.Request, operation string, session *store.Session) audit_log.Entry {
+func (s *DashboardService) newSessionStartEntry(r *http.Request, operation string, session *store.Session) audit_log.AuditEntry {
 	e := s.newAuditEntry(r, "session.start", operation)
 	e.Actor = audit_log.Dashboard(session.User, audit_log.SessionID(session.TokenHash))
 	return e

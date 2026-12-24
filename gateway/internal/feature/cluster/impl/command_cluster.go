@@ -107,7 +107,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		if err != nil {
 			return err
 		}
-		if err := al.Write(ctx, audit_log.Entry{Action: "cluster.remove", Operation: "cli:cluster remove", Actor: audit_log.CLI(command_line.Account()), Subject: e.ID,
+		if err := al.Write(ctx, audit_log.AuditEntry{Action: "cluster.remove", Operation: "cli:cluster remove", Actor: audit_log.CLI(command_line.Account()), Subject: e.ID,
 			Before: map[string]any{"name": e.Member.Name}}); err != nil {
 			return fmt.Errorf("cluster remove: %s (%s) is no member any more; the change stands, but it is not in the audit log: %w", e.Member.Name, e.ID, err)
 		}

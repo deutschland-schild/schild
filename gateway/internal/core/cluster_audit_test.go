@@ -15,8 +15,8 @@ import (
 )
 
 // auditEntry is a change as a handler of the dashboard writes it.
-func auditEntry(subject string, at time.Time) audit_log.Entry {
-	return audit_log.Entry{Action: "allowlist.add", Operation: "dashboard:addAllowlistEntry", Actor: audit_log.Dashboard("admin", "0a1b2c3d"),
+func auditEntry(subject string, at time.Time) audit_log.AuditEntry {
+	return audit_log.AuditEntry{Action: "allowlist.add", Operation: "dashboard:addAllowlistEntry", Actor: audit_log.Dashboard("admin", "0a1b2c3d"),
 		Subject: subject, After: map[string]any{"ip": "203.0.113.7", "level": "no_block"}, Time: at}
 }
 
