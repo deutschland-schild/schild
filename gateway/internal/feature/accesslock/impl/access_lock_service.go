@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
@@ -37,7 +38,8 @@ type AccessLockService struct {
 	*AccessLockState
 
 	// dependencies
-	core modules.SchildCore
+	core  modules.SchildCore
+	store *store.Store // of Connect
 }
 
 // setByCLI is who set a lock with `schild lock`.
@@ -49,18 +51,35 @@ func NewAccessLockService(core modules.SchildCore, state *AccessLockState) *Acce
 	return &AccessLockService{AccessLockState: state, core: core}
 }
 
-// LoadAccessLockState returns the state with what lies in schild.db. A gateway without
-// protections has one as well: it costs one map lookup per request.
-func LoadAccessLockState(ctx context.Context, core modules.SchildCore) (*AccessLockState, error) {
+// Connect finds the storage, which has the stored locks, and what counts the logins.
+func (a *AccessLockService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	a.store = found.Database()
+	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	if err != nil {
+		return err
+	}
+	a.useMetrics(with.Metrics())
+	return nil
+}
+
+// Load puts in force what lies in schild.db. At a reload the state has it already.
+func (a *AccessLockService) Load(ctx context.Context) error {
+	if a.loaded {
+		return nil
+	}
 	stored := NewPersistentAccessLockState()
-	raw, err := core.Store.Get(ctx, StoreKey)
+	raw, err := a.store.Get(ctx, StoreKey)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 	case err != nil:
-		return nil, fmt.Errorf("access lock: %w", err)
+		return fmt.Errorf("access lock: %w", err)
 	default:
 		if err := json.Unmarshal(raw, stored); err != nil {
-			return nil, fmt.Errorf("access lock: %w", err)
+			return fmt.Errorf("access lock: %w", err)
 		}
 		if stored.Entries == nil {
 			stored.Entries = map[string]*accesslock.StoredAccessProtection{}
@@ -81,38 +100,35 @@ func LoadAccessLockState(ctx context.Context, core modules.SchildCore) (*AccessL
 		}
 		if moved {
 			if b, err := json.Marshal(stored); err == nil {
-				if err := core.Store.Put(ctx, StoreKey, b); err != nil {
-					return nil, fmt.Errorf("access lock: %w", err)
+				if err := a.store.Put(ctx, StoreKey, b); err != nil {
+					return fmt.Errorf("access lock: %w", err)
 				}
 			}
 		}
 	}
-	state := NewAccessLockState()
-	state.PutInForce(stored)
-	state.onLogin = func(website string, prefix netip.Prefix, now time.Time) {
+	a.PutInForce(stored)
+	a.reportLogins()
+	writeActiveProtections(a.core, stored)
+	a.loaded = true
+	return nil
+}
+
+// reportLogins logs what happens at the login of a locked website.
+func (a *AccessLockService) reportLogins() {
+	core := a.core
+	a.onLogin = func(website string, prefix netip.Prefix, now time.Time) {
 		if prefix.IsValid() {
 			core.Events.Emit(events.AccessLogin, now, events.AccessLoginData{Website: website, AddressPrefix: prefix.String()},
 				eventlog.Index{Site: website, Summary: "access login " + website})
 		}
 	}
-	state.onLockout = func(website string, prefix netip.Prefix, until time.Time) {
+	a.onLockout = func(website string, prefix netip.Prefix, until time.Time) {
 		if prefix.IsValid() {
 			core.Events.Emit(events.AccessPrefixLocked, time.Now(), events.AccessPrefixLockedData{Website: website, AddressPrefix: prefix.String(), Until: until.UTC().Format(time.RFC3339)},
 				eventlog.Index{Site: website, Summary: "access login locked for " + prefix.String()})
 		}
 		core.Log.Warn("access lock: too many wrong passwords, prefix locked out", "website", website, "prefix", prefix.String(), "until", until)
 	}
-	writeActiveProtections(core, stored)
-	return state, nil
-}
-
-func (a *AccessLockService) Connect(others modules.Others) error {
-	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
-	if err != nil {
-		return err
-	}
-	a.useMetrics(with.Metrics())
-	return nil
 }
 
 func (*AccessLockService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
@@ -264,7 +280,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *PersistentAccessLockState, auditEntries func(o auditlog.Origin) []auditlog.Entry) error {
 	raw, err := json.Marshal(next)
 	if err == nil {
-		err = a.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return a.core.Store.Put(ctx, StoreKey, raw) })
+		err = a.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return a.store.Put(ctx, StoreKey, raw) })
 	}
 	if err != nil {
 		return fmt.Errorf("access lock not stored: %w", err)
@@ -293,7 +309,7 @@ func (a *AccessLockService) TakeLocks(ctx context.Context, old, value []byte) er
 	}
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
-	if err := a.core.Store.Swap(ctx, StoreKey, old, value); err != nil {
+	if err := a.store.Swap(ctx, StoreKey, old, value); err != nil {
 		return err
 	}
 	a.AccessLockState.PutInForce(shared)
@@ -356,6 +372,7 @@ func auditedMaintenance(maintenance *accesslock.StoredMaintenance) map[string]an
 var (
 	_ modules.SchildService                       = (*AccessLockService)(nil)
 	_ modules.ConnectsToOthers                    = (*AccessLockService)(nil)
+	_ modules.LoadsStoredState                    = (*AccessLockService)(nil)
 	_ modules.LocksWebsites                       = (*AccessLockService)(nil)
 	_ modules.PausesChangesDuringReload           = (*AccessLockService)(nil)
 	_ accesslock.AccessLocks                      = (*AccessLockService)(nil)

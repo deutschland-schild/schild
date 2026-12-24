@@ -3,6 +3,7 @@ package caddymodule
 
 import (
 	"context"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -26,11 +27,8 @@ func (*CrawlersServiceFactory) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.crawlers", New: func() caddy.Module { return new(CrawlersServiceFactory) }}
 }
 
-func (*CrawlersServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := crawlersStates.TakeOrLoad(c, func() (*impl.CrawlersState, error) { return impl.LoadCrawlersState(ctx, c) })
-	if err != nil {
-		return nil, err
-	}
+func (*CrawlersServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state := crawlersStates.Take(c, func() *impl.CrawlersState { return impl.NewCrawlersState(nil, time.Now()) })
 	return impl.NewCrawlersService(c, state), nil
 }
 

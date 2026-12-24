@@ -22,7 +22,7 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 	}
 	defer st.Close()
 	counters := metricsimpl.NewMetricsService(metricsimpl.NewMetricsState())
-	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	load := func() (end func(), state *impl.CrawlersState) {
 		t.Helper()
 		c, end := test_config.New(t, core)
@@ -30,7 +30,7 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.(modules.ConnectsToOthers).Connect(modules.Others{s, counters}); err != nil {
+		if err := test_config.Load(t, s, test_config.Storage(st), counters); err != nil {
 			t.Fatal(err)
 		}
 		return end, s.(*impl.CrawlersService).CrawlersState

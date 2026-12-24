@@ -152,7 +152,7 @@ func (s *AllowlistService) unexpiredWebsiteEntries(ctx context.Context) []store.
 }
 
 func (s *AllowlistService) readWebsiteEntries(ctx context.Context) ([]allowlist.WebsiteAllowlistEntry, error) {
-	raw, err := s.core.Store.Get(ctx, WebsiteAllowlistKey)
+	raw, err := s.store.Get(ctx, WebsiteAllowlistKey)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		// Not an empty list: the next change would store it over the real one.
 		return nil, err
@@ -174,7 +174,7 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allow
 	if err != nil {
 		return err
 	}
-	if err := s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.core.Store.Put(ctx, WebsiteAllowlistKey, raw) }); err != nil {
+	if err := s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, WebsiteAllowlistKey, raw) }); err != nil {
 		return err
 	}
 	_ = s.Reload(ctx)
@@ -194,7 +194,7 @@ func (s *AllowlistService) SharedTables() []cluster.SharedTable {
 func (s *AllowlistService) TakeWebsiteEntries(ctx context.Context, old, value []byte) error {
 	s.websitesLock.Lock()
 	defer s.websitesLock.Unlock()
-	if err := s.core.Store.Swap(ctx, WebsiteAllowlistKey, old, value); err != nil {
+	if err := s.store.Swap(ctx, WebsiteAllowlistKey, old, value); err != nil {
 		return err
 	}
 	_ = s.Reload(ctx)

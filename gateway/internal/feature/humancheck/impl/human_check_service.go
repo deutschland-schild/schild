@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -26,7 +27,8 @@ type HumanCheckService struct {
 	*HumanCheckState
 
 	// dependencies
-	core modules.SchildCore
+	core  modules.SchildCore
+	store *store.Store // of Connect
 }
 
 const keyRotationJob = "human_check_keys"
@@ -41,21 +43,34 @@ func NewHumanCheckService(core modules.SchildCore, state *HumanCheckState) *Huma
 	return &HumanCheckService{HumanCheckState: state, core: core}
 }
 
-// LoadHumanCheckState returns the state with what lies in schild.db, which it makes at the
-// first start. It rotates keys older than 24 h.
-func LoadHumanCheckState(ctx context.Context, core modules.SchildCore) (*HumanCheckState, error) {
+// Connect finds the storage, which has the policies and the keys.
+func (s *HumanCheckService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
+	return nil
+}
+
+// Load puts in force what lies in schild.db, and makes it at the first start. It rotates
+// keys older than 24 h. At a reload the state has all of it already.
+func (s *HumanCheckService) Load(ctx context.Context) error {
+	if s.loaded {
+		return nil
+	}
 	now := time.Now().UTC()
 	stored := NewPersistentHumanCheckState(now)
 	dirty := false
-	raw, err := core.Store.Get(ctx, StoreKey)
+	raw, err := s.store.Get(ctx, StoreKey)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		dirty = true
 	case err != nil:
-		return nil, fmt.Errorf("human check: %w", err)
+		return fmt.Errorf("human check: %w", err)
 	default:
 		if err := json.Unmarshal(raw, stored); err != nil {
-			return nil, fmt.Errorf("human check: %w", err)
+			return fmt.Errorf("human check: %w", err)
 		}
 		if stored.Entries == nil {
 			stored.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
@@ -73,7 +88,7 @@ func LoadHumanCheckState(ctx context.Context, core modules.SchildCore) (*HumanCh
 			}
 			stored.KeysRotatedAt = now
 			dirty = true
-		} else if now.Sub(stored.KeysRotatedAt) >= keyRotationInterval && !core.InGroup {
+		} else if now.Sub(stored.KeysRotatedAt) >= keyRotationInterval && !s.core.InGroup {
 			// A node of a group does not rotate at its start: the group
 			// rotates once for all (rotateKeys), or every node that restarts
 			// would put the visitors of the others through the check again.
@@ -81,14 +96,14 @@ func LoadHumanCheckState(ctx context.Context, core modules.SchildCore) (*HumanCh
 			dirty = true
 		}
 	}
-	service := NewHumanCheckService(core, NewHumanCheckState())
 	if dirty {
-		if err := service.storeAndPutInForce(ctx, stored, nil); err != nil {
-			return nil, fmt.Errorf("human check: %w", err)
+		if err := s.storeAndPutInForce(ctx, stored, nil); err != nil {
+			return fmt.Errorf("human check: %w", err)
 		}
 	}
-	service.HumanCheckState.PutInForce(stored)
-	return service.HumanCheckState, nil
+	s.HumanCheckState.PutInForce(stored)
+	s.loaded = true
+	return nil
 }
 
 func (*HumanCheckService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
@@ -148,7 +163,7 @@ func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *Persis
 	if err != nil {
 		return err
 	}
-	if err := s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.core.Store.Put(ctx, StoreKey, raw) }); err != nil {
+	if err := s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
 		return err
 	}
 	s.HumanCheckState.PutInForce(next)
@@ -179,7 +194,7 @@ func (s *HumanCheckService) TakeHumanCheck(ctx context.Context, old, value []byt
 	}
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
-	if err := s.core.Store.Swap(ctx, StoreKey, old, value); err != nil {
+	if err := s.store.Swap(ctx, StoreKey, old, value); err != nil {
 		return err
 	}
 	s.HumanCheckState.PutInForce(shared)
@@ -245,6 +260,8 @@ func auditedPolicy(stored *humancheck.StoredHumanCheckPolicy) map[string]any {
 
 var (
 	_ modules.SchildService                = (*HumanCheckService)(nil)
+	_ modules.ConnectsToOthers             = (*HumanCheckService)(nil)
+	_ modules.LoadsStoredState             = (*HumanCheckService)(nil)
 	_ modules.HasWebsiteSettings           = (*HumanCheckService)(nil)
 	_ humancheck.HumanCheckPolicies        = (*HumanCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)

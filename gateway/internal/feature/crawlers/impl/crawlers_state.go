@@ -1,10 +1,6 @@
 package impl
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"log/slog"
 	"sort"
 	"sync"
@@ -14,11 +10,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // CrawlersState has the policies in force and counts what they did. It outlives a reload:
@@ -31,6 +25,7 @@ type CrawlersState struct {
 
 	inForce    atomic.Pointer[policiesInForce]
 	changeLock sync.Mutex // held from reading the policies to storing the next ones
+	loaded     bool       // CrawlersService.Load has read schild.db
 
 	countsLock sync.Mutex // for countsOfWebsite, and held while policies are replaced
 	// countsOfWebsite are by bot id. The ids stay in a reload: the catalogue belongs to
@@ -56,28 +51,6 @@ type PersistentCrawlersState struct {
 
 // StoreKey is the schild.db row of the policies.
 const StoreKey = "crawler_policies_v1"
-
-// LoadCrawlersState reads the policies from schild.db. The policies are in force once a CrawlersService has started, with its
-// bot catalogue.
-func LoadCrawlersState(ctx context.Context, core modules.SchildCore) (*CrawlersState, error) {
-	policies := NewPersistentCrawlersState()
-	stored, err := core.Store.Get(ctx, StoreKey)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-	case err != nil:
-		return nil, fmt.Errorf("crawler policies: %w", err)
-	default:
-		if err := json.Unmarshal(stored, policies); err != nil {
-			return nil, fmt.Errorf("crawler policies: %w", err)
-		}
-		if policies.Entries == nil {
-			policies.Entries = map[string]*crawlers.StoredPolicy{}
-		}
-	}
-	state := NewCrawlersState(nil, time.Now())
-	state.ReplacePolicies(policies)
-	return state, nil
-}
 
 // NewCrawlersState has no policies yet. Without a botCatalogue (nil) nothing is blocked
 // until useBotCatalogue.

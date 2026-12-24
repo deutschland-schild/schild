@@ -26,12 +26,8 @@ func (*HumanCheckServiceFactory) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.humancheck", New: func() caddy.Module { return new(HumanCheckServiceFactory) }}
 }
 
-func (*HumanCheckServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := humanCheckStates.TakeOrLoad(c, func() (*impl.HumanCheckState, error) { return impl.LoadHumanCheckState(ctx, c) })
-	if err != nil {
-		return nil, err
-	}
-	return impl.NewHumanCheckService(c, state), nil
+func (*HumanCheckServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	return impl.NewHumanCheckService(c, humanCheckStates.Take(c, impl.NewHumanCheckState)), nil
 }
 
 var _ modules.SchildServiceFactory = (*HumanCheckServiceFactory)(nil)

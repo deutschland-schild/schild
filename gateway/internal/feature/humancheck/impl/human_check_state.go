@@ -24,6 +24,7 @@ type HumanCheckState struct {
 	// state
 	current    atomic.Pointer[PersistentHumanCheckState]
 	changeLock sync.Mutex // around changes of current and of schild.db
+	loaded     bool       // HumanCheckService.Load has read schild.db
 
 	served  atomic.Uint64
 	passed  atomic.Uint64

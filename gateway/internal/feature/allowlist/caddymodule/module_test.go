@@ -26,12 +26,15 @@ func TestConfigsShareTheList(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now()}
+	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.DiscardHandler), Started: time.Now()}
 	newConfig := func() (end func(), state *allowlist.AllowlistState) {
 		t.Helper()
 		c, end := test_config.New(t, core)
 		r, err := new(AllowlistServiceFactory).Build(context.Background(), c)
 		if err != nil {
+			t.Fatal(err)
+		}
+		if err := test_config.Load(t, r, test_config.Storage(st)); err != nil {
 			t.Fatal(err)
 		}
 		return end, r.(*allowlist.AllowlistService).AllowlistState
