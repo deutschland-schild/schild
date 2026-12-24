@@ -54,7 +54,7 @@ func (s *Store) DumpShared(ctx context.Context, name string) ([]byte, error) {
 	return dumpShared(ctx, s.q(ctx), t)
 }
 
-func dumpShared(ctx context.Context, q querier, t sharedTable) ([]byte, error) {
+func dumpShared(ctx context.Context, q Querier, t sharedTable) ([]byte, error) {
 	rows, err := q.QueryContext(ctx, "SELECT "+quoted(t.cols)+" FROM "+t.table+" ORDER BY "+t.order)
 	if err != nil {
 		return nil, err

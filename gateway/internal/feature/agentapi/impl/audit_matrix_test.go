@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audittest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
@@ -70,7 +71,7 @@ func agentLog(a *apptestAgent, tok string) *audittest.Log {
 func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	t.Helper()
 	h.WaitFor("the outbox to be moved to audit.db", func() bool {
-		n, _, err := h.Gateway.Store.AuditOutboxLen(context.Background())
+		n, _, err := outbox.CountWaiting(context.Background(), h.Gateway.Store)
 		return err == nil && n == 0
 	})
 	out := map[string][]byte{}
@@ -82,7 +83,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	if out[audit_log.FileName] == nil {
 		t.Fatalf("no %s in %s", audit_log.FileName, filepath.Join(h.Dir, "data"))
 	}
-	rows, err := h.Gateway.Store.AuditOutbox(context.Background(), 100000)
+	rows, err := outbox.Waiting(context.Background(), h.Gateway.Store, 100000)
 	if err != nil {
 		t.Fatal(err)
 	}

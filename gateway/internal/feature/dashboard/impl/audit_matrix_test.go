@@ -28,6 +28,7 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audittest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
@@ -78,7 +79,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	if !found {
 		t.Fatalf("no %s in %s", audit_log.FileName, filepath.Join(h.Dir, "data"))
 	}
-	rows, err := h.Gateway.Store.AuditOutbox(context.Background(), 100000)
+	rows, err := outbox.Waiting(context.Background(), h.Gateway.Store, 100000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +124,7 @@ func storedBodies(t testing.TB, h *apptest.Harness) map[string]string {
 func moved(h *apptest.Harness) {
 	h.T.Helper()
 	h.WaitFor("the outbox to be moved to audit.db", func() bool {
-		n, _, err := h.Gateway.Store.AuditOutboxLen(context.Background())
+		n, _, err := outbox.CountWaiting(context.Background(), h.Gateway.Store)
 		return err == nil && n == 0
 	})
 }
@@ -1441,7 +1442,7 @@ func TestAuditSurvival(t *testing.T) {
 
 	// An entry that waits in the outbox when the cap runs: the cap counts
 	// it and does not delete it.
-	id, err := h.Gateway.Store.NextAuditID(ctx, "k")
+	id, err := outbox.NextID(ctx, h.Gateway.Store, "k")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1455,7 +1456,7 @@ func TestAuditSurvival(t *testing.T) {
 	if waiting == "" {
 		t.Fatal("no entry to copy")
 	}
-	if err := h.Gateway.Store.PutAudit(ctx, store.AuditRow{ID: id, TimeMS: time.Now().UnixMilli(), Class: "change", Body: []byte(waiting)}); err != nil {
+	if err := outbox.Put(ctx, h.Gateway.Store, outbox.WaitingEntry{ID: id, TimeMS: time.Now().UnixMilli(), Class: "change", Body: []byte(waiting)}); err != nil {
 		t.Fatal(err)
 	}
 

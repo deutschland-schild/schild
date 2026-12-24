@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -30,7 +31,7 @@ func TestRestoredStoreDrawsNoIDOfTheFile(t *testing.T) {
 	before := len(list(t, e.l, audit_log.Filter{Action: "allowlist.add"}))
 	e.l.Close()
 	// The state of the backup: the same log, one change entry written.
-	if err := e.st.AdoptAuditLog(ctx, name, map[string]int64{"k": 1}); err != nil {
+	if err := outbox.AdoptLog(ctx, e.st, name, map[string]int64{"k": 1}); err != nil {
 		t.Fatal(err)
 	}
 	l, err := openLog(ctx, e.st, filepath.Join(dir, audit_log.FileName), logOptions{Node: "gw-1", Now: e.clock.now})

@@ -146,7 +146,7 @@ func (l *Log) flushRefused(ctx context.Context, final bool) {
 		e := j.e
 		fresh := e.id == ""
 		if fresh {
-			id, err := l.Store.NextAuditID(ctx, audit.LetterRefused)
+			id, err := outbox.NextID(ctx, l.Store, audit.LetterRefused)
 			if err != nil {
 				l.warn("audit log: a refused call is not written", err)
 				continue

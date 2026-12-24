@@ -82,20 +82,24 @@ func AfterCommit(ctx context.Context, g func()) {
 	g()
 }
 
-// querier is what a statement runs on: the database or a transaction.
-type querier interface {
+// Querier is what a statement runs on: the database or a transaction.
+type Querier interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 // q is the transaction of ctx, or the database.
-func (s *Store) q(ctx context.Context) querier {
+func (s *Store) q(ctx context.Context) Querier {
 	if st := txOf(ctx); st != nil {
 		return st.tx
 	}
 	return s.db
 }
+
+// Querier is where a feature runs the statements for its own tables: in the transaction of ctx
+// (InTx), or on the database without one.
+func (s *Store) Querier(ctx context.Context) Querier { return s.q(ctx) }
 
 // txn is a transaction of a method of the store: its own, or a savepoint in
 // the transaction of the context.

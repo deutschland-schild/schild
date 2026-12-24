@@ -199,6 +199,8 @@ What a reload must not lose goes into a `StatePool` (section 9).
 
 A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `impl/host_commands.go` instead. `feature/allowlist` is an example. A feature can consist of commands only, such as `feature/setup_wizard`, `feature/preflight` and `feature/status_command`: it has no service and stands in the list `commandsOnly` of the shape test. `cmd/schild` imports its `caddymodule`, because only the `schild` binary has these commands. A command about a part of the core or of the host, such as `schild ingress validate`, lies next to that part, below `internal/core` or `internal/host`, and `cmd/schild` lists it.
 
+**Tables of a feature:** The queries lie with the feature that owns the rows, and run on `Querier(ctx)` of the store: that is the transaction of the context (`InTx`), or the database without one. `feature/audit_log/outbox` is an example. The table itself is made in the list of migrations in `storage/store/migrate.go`, because `schild.db` has one version.
+
 **Entries of the audit log:** A service that changes something on behalf of a person finds the log in `Connect`, `modules.FindOrAbsent(others, audit_log.NoAuditLog)`, and makes the change inside `Tx` or `Change`, so that change and entry are one transaction. In a build without `schild.audit_log` the change is made without an entry, and nobody asks for nil. A command that changes `schild.db` itself, because the gateway may be stopped, opens it with `outbox.Open` of `feature/audit_log/outbox`.
 
 What to check, in this order:

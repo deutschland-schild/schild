@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/jsonx"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 )
 
 // where is a filter as the condition of a query of audit.db.
@@ -160,7 +161,7 @@ func (l *Log) List(ctx context.Context, f audit_log.Filter, cursor string, limit
 func (l *Log) outboxPage(ctx context.Context, f audit_log.Filter, before int64, limit int) ([]listItem, string, error) {
 	var items []listItem
 	for {
-		rows, err := l.Store.AuditOutboxBefore(ctx, before, outboxBatch)
+		rows, err := outbox.WaitingBefore(ctx, l.Store, before, outboxBatch)
 		if err != nil {
 			return nil, "", err
 		}
@@ -298,7 +299,7 @@ func (l *Log) Holes(ctx context.Context) ([]Hole, error) {
 		return nil, err
 	}
 	// The outbox holds the newest numbers of the running log.
-	if waiting, err := l.Store.AuditOutbox(ctx, 100000); err == nil {
+	if waiting, err := outbox.Waiting(ctx, l.Store, 100000); err == nil {
 		for _, r := range waiting {
 			if name, letter, n := splitID(r.ID); letter == audit.LetterKept {
 				nums[name] = append(nums[name], n)
@@ -351,7 +352,7 @@ func (l *Log) Naming(ctx context.Context, address string, limit int) ([]map[stri
 		}
 	}
 	for before := int64(math.MaxInt64); len(out) < limit; {
-		waiting, err := l.Store.AuditOutboxBefore(ctx, before, outboxBatch)
+		waiting, err := outbox.WaitingBefore(ctx, l.Store, before, outboxBatch)
 		if err != nil {
 			return nil, err
 		}

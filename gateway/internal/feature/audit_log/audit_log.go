@@ -29,6 +29,9 @@ type RecordsChanges interface {
 type AuditLog interface {
 	RecordsChanges
 
+	// Once writes entries one time for each key, also over a restart: for what the gateway finds
+	// again and again, such as a token that has ended. entries is called when the key is new.
+	Once(ctx context.Context, key string, entries func(ctx context.Context) ([]AuditEntry, error)) error
 	// Refused counts a call that was refused. It never waits for the database.
 	Refused(call RefusedCall)
 	// BudgetLeft reports whether a token of the agent API may write another entry, and after
@@ -86,6 +89,10 @@ func (noAuditLog) Write(context.Context, ...AuditEntry) error { return nil }
 
 func (noAuditLog) OnChange(ctx context.Context, _ func(c store.Change, rec *Rec) error) context.Context {
 	return ctx
+}
+
+func (noAuditLog) Once(context.Context, string, func(ctx context.Context) ([]AuditEntry, error)) error {
+	return nil
 }
 
 func (noAuditLog) Refused(RefusedCall) {}

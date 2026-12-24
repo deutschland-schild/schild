@@ -46,7 +46,7 @@ type Outbox struct {
 // ForStore returns the outbox of a command on the host. node is the node name of the entries;
 // the name the gateway stored at its last start wins.
 func ForStore(ctx context.Context, st *store.Store, node string) *Outbox {
-	if n, err := st.AuditState(ctx, NodeKey); err == nil && n != "" {
+	if n, err := State(ctx, st, NodeKey); err == nil && n != "" {
 		node = n
 	}
 	if node == "" {
@@ -240,7 +240,7 @@ func (b *Outbox) put(ctx context.Context, entries []audit_log.AuditEntry) ([]aud
 		if b.TooOld(a.Class, t.UnixMilli(), now) {
 			continue
 		}
-		id, err := b.Store.NextAuditID(ctx, audit.Letter(a.Class))
+		id, err := NextID(ctx, b.Store, audit.Letter(a.Class))
 		if err != nil {
 			return nil, err
 		}
@@ -248,7 +248,7 @@ func (b *Outbox) put(ctx context.Context, entries []audit_log.AuditEntry) ([]aud
 		if err != nil {
 			return nil, err
 		}
-		if err := b.Store.PutAudit(ctx, store.AuditRow{ID: id, TimeMS: t.UnixMilli(), Class: a.Class, Body: raw}); err != nil {
+		if err := Put(ctx, b.Store, WaitingEntry{ID: id, TimeMS: t.UnixMilli(), Class: a.Class, Body: raw}); err != nil {
 			return nil, err
 		}
 		written = append(written, e)
@@ -280,6 +280,21 @@ func (b *Outbox) OnChange(ctx context.Context, f func(c store.Change, rec *audit
 			b.written(entries)
 		})
 		return nil
+	})
+}
+
+// Once writes entries one time for each key.
+func (b *Outbox) Once(ctx context.Context, key string, entries func(ctx context.Context) ([]audit_log.AuditEntry, error)) error {
+	if done, err := State(ctx, b.Store, key); err != nil || done != "" {
+		return err
+	}
+	first, err := entries(ctx)
+	if err != nil {
+		return err
+	}
+	return b.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+		rec.Add(first...)
+		return SetState(ctx, b.Store, key, "1")
 	})
 }
 

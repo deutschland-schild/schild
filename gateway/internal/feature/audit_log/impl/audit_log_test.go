@@ -250,7 +250,7 @@ func TestEntriesWaitInTheOutboxAndAreListed(t *testing.T) {
 		After: map[string]any{"scope": "agent:read", "label": "x"}}); err != nil {
 		t.Fatal(err)
 	}
-	if n, _, _ := st.AuditOutboxLen(ctx); n != 1 {
+	if n, _, _ := outbox.CountWaiting(ctx, st); n != 1 {
 		t.Fatalf("outbox holds %d", n)
 	}
 	l, err := openLog(ctx, st, filepath.Join(dir, audit_log.FileName), logOptions{Node: "gw-1"})
@@ -258,7 +258,7 @@ func TestEntriesWaitInTheOutboxAndAreListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	if n, _, _ := st.AuditOutboxLen(ctx); n != 0 {
+	if n, _, _ := outbox.CountWaiting(ctx, st); n != 0 {
 		t.Fatalf("outbox holds %d after the start", n)
 	}
 	items := list(t, l, audit_log.Filter{})
@@ -386,7 +386,7 @@ func TestKeepDays14LeavesNothingOlder(t *testing.T) {
 	if items := list(t, e.l, audit_log.Filter{}); len(items) != 0 {
 		t.Fatalf("after 14 days %d entries are left: %v", len(items), items)
 	}
-	if n, _, _ := e.st.AuditOutboxLen(ctx); n != 0 {
+	if n, _, _ := outbox.CountWaiting(ctx, e.st); n != 0 {
 		t.Fatalf("the outbox holds %d", n)
 	}
 }
@@ -579,6 +579,6 @@ func openLog(ctx context.Context, st *store.Store, path string, opts logOptions)
 
 // logName is the name of the log that l writes.
 func logName(ctx context.Context, l *Log) string {
-	name, _ := l.Store.AuditLogName(ctx)
+	name, _ := outbox.LogName(ctx, l.Store)
 	return name
 }

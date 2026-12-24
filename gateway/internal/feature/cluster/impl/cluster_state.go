@@ -434,17 +434,12 @@ func (s *ClusterState) startCounts(ctx context.Context) {
 // the node entered the group.
 func (s *ClusterState) auditClusterJoined(ctx context.Context) {
 	node := s.node
-	if s.sharedEntries == nil || node.Removed() {
+	if node.Removed() {
 		return
 	}
-	mark := "joined:" + node.Group() + ":" + node.ID()
-	if v, err := s.store.AuditState(ctx, mark); err != nil || v != "" {
-		return
-	}
-	err := s.auditLog.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
-		rec.Add(audit_log.AuditEntry{Action: "cluster.join", Operation: "system:cluster", Actor: audit_log.System(), Subject: node.ID(),
-			After: map[string]any{"name": node.Name(), "version": buildinfo.String()}})
-		return s.store.SetAuditState(ctx, mark, "1")
+	err := s.auditLog.Once(ctx, "joined:"+node.Group()+":"+node.ID(), func(context.Context) ([]audit_log.AuditEntry, error) {
+		return []audit_log.AuditEntry{{Action: "cluster.join", Operation: "system:cluster", Actor: audit_log.System(), Subject: node.ID(),
+			After: map[string]any{"name": node.Name(), "version": buildinfo.String()}}}, nil
 	})
 	if err != nil {
 		s.core.Log.Warn("audit log: the entry into the group is not recorded", "err", err)

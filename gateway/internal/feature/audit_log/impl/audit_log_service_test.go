@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -69,7 +70,7 @@ func TestAReloadKeepsOneAuditLog(t *testing.T) {
 	if err := state.db.PingContext(t.Context()); err == nil {
 		t.Error("audit.db is open after the last config")
 	}
-	if n, _, err := database.AuditOutboxLen(context.Background()); err != nil || n != 0 {
+	if n, _, err := outbox.CountWaiting(context.Background(), database); err != nil || n != 0 {
 		t.Errorf("%d entries wait after the last move (%v)", n, err)
 	}
 }
@@ -112,6 +113,32 @@ func TestAnAppliedConfigIsRecordedOnce(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), "/storage/path") || strings.Contains(string(raw), "/mode") || strings.Contains(string(raw), "-place") {
 		t.Errorf("the entry names not just the key that changed: %s", raw)
+	}
+}
+
+// Once keeps its word over a restart, and a try that fails counts for nothing.
+func TestOnceWritesAnEntryOneTimeForAKey(t *testing.T) {
+	database := openTestStore(t)
+	l := serviceOf(t, newTestState(), database, t.TempDir())
+	defer l.Destruct()
+	broken := func(context.Context) ([]audit_log.AuditEntry, error) { return nil, store.ErrNotFound }
+	first := func(context.Context) ([]audit_log.AuditEntry, error) {
+		return []audit_log.AuditEntry{allow("al_1", "203.0.113.7")}, nil
+	}
+	if err := l.Once(t.Context(), "key", broken); err != store.ErrNotFound {
+		t.Errorf("a try that fails: %v", err)
+	}
+	for range 2 {
+		if err := l.Once(t.Context(), "key", first); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again := outbox.ForStore(t.Context(), database, "gw-1")
+	if err := again.Once(t.Context(), "key", first); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(entriesOf(t, l.Log, "allowlist.add")); n != 1 {
+		t.Errorf("%d entries, want 1", n)
 	}
 }
 

@@ -159,20 +159,13 @@ func (r *Retention) auditExpiredTokens(ctx context.Context) {
 		if !t.RevokedAt.IsZero() || now.Before(t.Expires) {
 			continue
 		}
-		mark := "token_expired:" + t.ID
-		if v, err := r.store.AuditState(ctx, mark); err != nil || v != "" {
-			continue
-		}
-		have, _, err := r.audit.List(ctx, audit_log.Filter{Action: "token.expire", Subject: "token", SubjectID: t.ID}, "", 1)
-		if err != nil {
-			continue
-		}
-		err = r.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
-			if len(have) == 0 {
-				rec.Add(audit_log.AuditEntry{Action: "token.expire", Operation: "system:expiry", Actor: audit_log.System(), Subject: t.ID, Time: t.Expires,
-					Before: map[string]any{"scope": t.Scope, "label": t.Label, "expires": t.Expires.UTC().Format(time.RFC3339)}})
+		err := r.audit.Once(ctx, "token_expired:"+t.ID, func(ctx context.Context) ([]audit_log.AuditEntry, error) {
+			have, _, err := r.audit.List(ctx, audit_log.Filter{Action: "token.expire", Subject: "token", SubjectID: t.ID}, "", 1)
+			if err != nil || len(have) > 0 {
+				return nil, err
 			}
-			return r.store.SetAuditState(ctx, mark, "1")
+			return []audit_log.AuditEntry{{Action: "token.expire", Operation: "system:expiry", Actor: audit_log.System(), Subject: t.ID, Time: t.Expires,
+				Before: map[string]any{"scope": t.Scope, "label": t.Label, "expires": t.Expires.UTC().Format(time.RFC3339)}}}, nil
 		})
 		if err != nil {
 			r.log.Warn("audit log: the end of a token is not recorded", "token", t.ID, "err", err)

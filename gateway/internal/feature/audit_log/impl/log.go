@@ -146,7 +146,7 @@ type openState struct {
 func (l *Log) Open(ctx context.Context, path string) error {
 	st := l.Store
 	l.path = path
-	if err := st.SetAuditState(ctx, outbox.NodeKey, l.NodeName); err != nil {
+	if err := outbox.SetState(ctx, st, outbox.NodeKey, l.NodeName); err != nil {
 		return fmt.Errorf("audit log: %w", err)
 	}
 	s := &openState{}
@@ -178,7 +178,7 @@ func (s *openState) checkPath(ctx context.Context, st *store.Store, path string)
 		return err
 	}
 	s.reason = startMissing
-	if had, _ := st.AuditState(ctx, store.AuditHadFile); had == "" {
+	if had, _ := outbox.State(ctx, st, outbox.HadFile); had == "" {
 		s.reason = startFirst
 	}
 	return nil
@@ -238,7 +238,7 @@ func (s *openState) resolveName(ctx context.Context, l *Log) (string, error) {
 	case startFirst:
 		// A command on the host may have written before the first start:
 		// its name stays.
-		return l.Store.AuditLogName(ctx)
+		return outbox.LogName(ctx, l.Store)
 	case startMissing, startUnreadable:
 		return l.freshName(ctx)
 	}
@@ -248,9 +248,9 @@ func (s *openState) resolveName(ctx context.Context, l *Log) (string, error) {
 // freshName starts a new log under a new name, with the configuration of
 // every source forgotten: a new log draws a new key (AuditConfigKey).
 func (l *Log) freshName(ctx context.Context) (string, error) {
-	name, err := l.Store.NewAuditLog(ctx)
+	name, err := outbox.StartNewLog(ctx, l.Store)
 	if err == nil {
-		err = l.Store.ClearAuditConfig(ctx)
+		err = outbox.ClearConfigDigests(ctx, l.Store)
 	}
 	if err != nil {
 		return "", err
@@ -263,7 +263,7 @@ func (l *Log) freshName(ctx context.Context) (string, error) {
 // this node. The numbers schild.db keeps follow the file when the two
 // disagree.
 func (l *Log) keptName(ctx context.Context, name string) (string, error) {
-	have, err := l.Store.AuditState(ctx, "log")
+	have, err := outbox.State(ctx, l.Store, "log")
 	if err != nil {
 		return "", err
 	}
@@ -272,7 +272,7 @@ func (l *Log) keptName(ctx context.Context, name string) (string, error) {
 	}
 	switch {
 	case name == "":
-		return l.Store.AuditLogName(ctx)
+		return outbox.LogName(ctx, l.Store)
 	case have != name:
 		// Another schild.db than the one that wrote this file: go on
 		// after the numbers the file holds.
@@ -290,7 +290,7 @@ func (l *Log) keptName(ctx context.Context, name string) (string, error) {
 func (l *Log) adoptNumbers(ctx context.Context, name string) error {
 	nums, err := l.highest(ctx, name)
 	if err == nil {
-		err = l.Store.AdoptAuditLog(ctx, name, nums)
+		err = outbox.AdoptLog(ctx, l.Store, name, nums)
 	}
 	return err
 }
@@ -301,7 +301,7 @@ func (l *Log) adoptNumbers(ctx context.Context, name string) error {
 func (l *Log) raiseNumbers(ctx context.Context, name string) error {
 	nums, err := l.highest(ctx, name)
 	if err == nil {
-		err = l.Store.RaiseAuditNumbers(ctx, nums)
+		err = outbox.RaiseNumbers(ctx, l.Store, nums)
 	}
 	return err
 }
@@ -317,7 +317,7 @@ func (l *Log) finishOpen(ctx context.Context, s *openState) error {
 	if _, err := l.db.ExecContext(ctx, `INSERT INTO meta(k, v) VALUES('log', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, name); err != nil {
 		return err
 	}
-	if err := l.Store.SetAuditState(ctx, store.AuditHadFile, "1"); err != nil {
+	if err := outbox.SetState(ctx, l.Store, outbox.HadFile, "1"); err != nil {
 		return err
 	}
 	if err := l.closeOpenRefused(ctx, true); err != nil {

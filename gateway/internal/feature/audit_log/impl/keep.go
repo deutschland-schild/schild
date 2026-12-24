@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 )
 
 const dayMS = int64(24 * 3600 * 1000)
@@ -55,7 +56,7 @@ func (l *Log) Retain(ctx context.Context) (int64, error) {
 		}
 	}
 	// The outbox: what waits there and is too old never reaches the file.
-	waiting, err := l.Store.AuditOutbox(ctx, 100000)
+	waiting, err := outbox.Waiting(ctx, l.Store, 100000)
 	if err != nil {
 		return deleted, err
 	}
@@ -66,7 +67,7 @@ func (l *Log) Retain(ctx context.Context) (int64, error) {
 		}
 	}
 	if len(old) > 0 {
-		if err := l.Store.DeleteAuditOutbox(ctx, old); err != nil {
+		if err := outbox.DeleteWaiting(ctx, l.Store, old); err != nil {
 			return deleted, err
 		}
 		deleted += int64(len(old))
