@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // A value that cannot be decoded is kept as a copy and the notes start

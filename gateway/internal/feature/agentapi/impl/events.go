@@ -13,7 +13,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // Events and incidents for agents: bounded time windows by index range,

@@ -10,8 +10,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // TestAllowRmHonoursConfig: flags after

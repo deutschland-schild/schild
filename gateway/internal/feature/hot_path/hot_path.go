@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // HotPath is the service of the module, as the core asks for it. The core finds it with

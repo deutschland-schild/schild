@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -25,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 

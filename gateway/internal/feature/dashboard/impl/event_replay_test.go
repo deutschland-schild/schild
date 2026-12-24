@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 type replayWriter struct {

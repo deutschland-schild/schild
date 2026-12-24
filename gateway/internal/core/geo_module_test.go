@@ -15,10 +15,10 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // blockedFrom is the country of the last blocked request of a gateway.

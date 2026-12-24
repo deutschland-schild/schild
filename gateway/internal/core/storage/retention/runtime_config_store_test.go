@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 var file = RetentionConfig{RawIPDays: 14, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}

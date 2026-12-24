@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 func (s *IntegrationAPIService) PortalKeys(ctx context.Context) ([]portal_api_keys.Key, error) {

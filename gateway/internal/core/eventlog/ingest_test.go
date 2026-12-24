@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 func TestIngestNotifiesOnlyNewCommittedEvents(t *testing.T) {

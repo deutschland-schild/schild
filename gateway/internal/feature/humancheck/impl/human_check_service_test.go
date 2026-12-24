@@ -8,8 +8,8 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // TestLoad: the keys last over a start until they are a day old. A gateway of a

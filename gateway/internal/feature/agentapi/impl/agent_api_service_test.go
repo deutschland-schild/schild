@@ -21,8 +21,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 const listen = "127.0.0.1:8789"

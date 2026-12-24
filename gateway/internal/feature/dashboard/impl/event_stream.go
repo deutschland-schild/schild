@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 func (s *DashboardService) streamEvents(w http.ResponseWriter, r *http.Request) {

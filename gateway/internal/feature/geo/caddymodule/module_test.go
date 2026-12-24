@@ -14,9 +14,9 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // Two configs at the same time, as during a reload, share the state, not the

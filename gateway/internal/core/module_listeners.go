@@ -1,6 +1,6 @@
 package core
 
-import "github.com/deutschland-schild/schild/gateway/internal/core/store"
+import "github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 
 // eventsWritten gives a batch of the event log to the modules that take events.
 func (gw *Gateway) eventsWritten(rows []*store.EventRow) {

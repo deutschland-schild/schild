@@ -9,8 +9,8 @@ import (
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 func form(limit int) contractconfig.RateLimit {

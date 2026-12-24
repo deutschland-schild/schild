@@ -1,7 +1,7 @@
 package modules
 
 import (
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // EventLogObserver is a service that gets the events this gateway writes, never those

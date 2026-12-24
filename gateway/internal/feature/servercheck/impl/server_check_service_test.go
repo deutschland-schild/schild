@@ -19,9 +19,9 @@ import (
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // testCore is what the service gets, with an agent in the config and the agent

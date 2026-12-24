@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // FEAT-02 finding 6: an incident folds a whole /64, so its unblock frees the /64.

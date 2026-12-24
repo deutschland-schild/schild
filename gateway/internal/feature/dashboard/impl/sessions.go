@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	dashboardconfig "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // Session is the answer of getSession, setupPassword and login.

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // kvOf is what a gateway stores under a key; "" when it stores nothing. A
