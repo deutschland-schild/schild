@@ -45,19 +45,8 @@ func (m *WAFServiceFactory) Provision(caddy.Context) error {
 
 func (m *WAFServiceFactory) Validate() error { return m.Check() }
 
-// Build compiles the rules for the first config only. The next ones take them over as
-// they are.
-func (m *WAFServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	settings := m.WAFConfig
-	state, err := wafStates.TakeOrLoad(c, func() (*impl.WAFState, error) { return impl.LoadWAFState(ctx, settings, c) })
-	if err != nil {
-		return nil, err
-	}
-	s, err := impl.NewWAFService(settings, state)
-	if err != nil {
-		return nil, err // not s: a nil pointer is no nil interface
-	}
-	return s, nil
+func (m *WAFServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	return impl.NewWAFService(m.WAFConfig, wafStates.Take(c, func() *impl.WAFState { return impl.NewWAFState(c) })), nil
 }
 
 // CheckStoredSettings needs no settings of the config: which changes are valid does not

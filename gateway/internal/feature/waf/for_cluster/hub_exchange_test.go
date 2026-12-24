@@ -37,14 +37,17 @@ func TestResetHoldsForTheGroup(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 	here := &resetHub{}
-	NewHubExchange(here, st, slog.New(slog.DiscardHandler)).GroupExchange().Begin(ctx, nil)
+	first := NewHubExchange(slog.New(slog.DiscardHandler))
+	first.Use(here, st)
+	first.GroupExchange().Begin(ctx, nil)
 	if len(here.followed) != 0 {
 		t.Fatalf("followed %v before any reset", here.followed)
 	}
 	here.onReset(at)
 
 	other := &resetHub{}
-	exchange := NewHubExchange(other, st, slog.New(slog.DiscardHandler))
+	exchange := NewHubExchange(slog.New(slog.DiscardHandler))
+	exchange.Use(other, st)
 	exchange.GroupExchange().Begin(ctx, nil)
 	followed := exchange.FollowedKeys()[0]
 	stored, err := st.Get(ctx, followed.Key)

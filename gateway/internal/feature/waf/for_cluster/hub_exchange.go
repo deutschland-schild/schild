@@ -39,9 +39,10 @@ const (
 // index at once.
 type HubExchange struct {
 	// dependencies
+	log *slog.Logger
+	// from Use
 	hub   HubOfGroup
 	store *store.Store
-	log   *slog.Logger
 
 	// state
 	taking atomic.Bool
@@ -60,9 +61,12 @@ type HubOfGroup interface {
 	ResetOfGroup(ctx context.Context, at time.Time) error
 }
 
-func NewHubExchange(hub HubOfGroup, st *store.Store, log *slog.Logger) *HubExchange {
-	return &HubExchange{hub: hub, store: st, log: log}
-}
+func NewHubExchange(log *slog.Logger) *HubExchange { return &HubExchange{log: log} }
+
+// Use names the source of the hub rules and the storage. The group takes the exchange when
+// the modules connect, and the rules exist only once they are loaded. Called before the
+// group starts.
+func (h *HubExchange) Use(hub HubOfGroup, st *store.Store) { h.hub, h.store = hub, st }
 
 func (h *HubExchange) GroupExchange() cluster.GroupExchange {
 	return cluster.GroupExchange{
