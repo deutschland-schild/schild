@@ -7,7 +7,7 @@ import (
 	"github.com/caddyserver/certmagic"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
@@ -22,7 +22,7 @@ type ClusterStorage struct {
 	Root string `json:"root"`
 
 	fs      *certmagic.FileStorage
-	gateway *caddymodule.Gateway // nil: no group
+	gateway *gateway_of_config.Gateway // nil: no group
 }
 
 func init() { caddy.RegisterModule(new(ClusterStorage)) }
@@ -35,7 +35,7 @@ func (*ClusterStorage) CaddyModule() caddy.ModuleInfo {
 // Provision finds the gateway of the config. Its group is there after its start.
 func (s *ClusterStorage) Provision(ctx caddy.Context) (err error) {
 	s.fs = &certmagic.FileStorage{Path: s.Root}
-	s.gateway, err = caddymodule.ConfiguredGateway(ctx)
+	s.gateway, err = gateway_of_config.IfConfigured(ctx)
 	return err
 }
 

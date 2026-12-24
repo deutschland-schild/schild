@@ -21,6 +21,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
 func withModules(cfg []byte, list string) []byte {

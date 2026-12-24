@@ -287,6 +287,8 @@ var moduleImportsForNow = map[string]string{
 	"cmd/schild -> internal/feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
 	"internal/apptest -> internal/feature/bots/impl":                      "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
 	"internal/apptest -> internal/feature/geo/impl":                       "when the database for tests is a package of its own",
+	"internal/apptest/embedded_caddy -> internal/feature/allowlist/impl":  "never: it runs a real gate behind Caddy for tests, no build has it",
+	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/engine": "never: it runs a real gate behind Caddy for tests, no build has it",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
 	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":   "when the crowdsec rules are a module",
 }

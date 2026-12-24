@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -31,8 +32,8 @@ func (m checking) CheckCaddyConfig(next, running []byte) ([]string, error) {
 // the whole way of a config there.
 func eachWay(t *testing.T, test func(t *testing.T, make func(loaded map[string]modules.SchildServiceFactory, running []byte) (next []byte, warnings []string, err error))) {
 	t.Run("Caddyfile", func(t *testing.T) {
-		dir := caddyDir(t)
-		p := writeFile(t, dir, "Caddyfile", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
+		dir := embedded_caddy.Dir(t)
+		p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 		cfg := siteOf(t, "ingress: {caddyfile: "+p+"}\n")
 		test(t, func(loaded map[string]modules.SchildServiceFactory, running []byte) ([]byte, []string, error) {
 			n, err := ConfigFor{Site: cfg, DataDir: dir, Loaded: loaded, RunningJSON: running}.CheckCaddyfile(nil, "")
@@ -153,8 +154,8 @@ func withoutSchild(v any) {
 // The admin API stays on the socket of the data directory, and the storage root the core
 // reports is the one a module has set (ADR-0018).
 func TestTheCoreHasTheLastWordOnTheAdminAPI(t *testing.T) {
-	dir := caddyDir(t)
-	p := writeFile(t, dir, "Caddyfile", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
+	dir := embedded_caddy.Dir(t)
+	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	n, err := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+p+"}\n"), DataDir: dir, Loaded: map[string]modules.SchildServiceFactory{"schild.a": changing{change: func(next map[string]any) error {
 		next["admin"] = map[string]any{"listen": ":2019"}
 		next["storage"] = map[string]any{"module": "file_system", "root": "/elsewhere"}

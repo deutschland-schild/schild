@@ -1,4 +1,4 @@
-package caddymodule
+package reload_socket
 
 import (
 	"net"

@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
 // hetznerAPI is a stand-in for the DNS part of the Hetzner Cloud API, written
@@ -335,7 +337,7 @@ func (h *hetznerAPI) serveDNS(t *testing.T, others []string, cnames map[string]s
 		}
 		_ = w.WriteMsg(m)
 	})
-	addr = freePort(t)
+	addr = testport.Free(t)
 	pc, err := net.ListenPacket("udp", addr)
 	if err != nil {
 		t.Fatal(err)

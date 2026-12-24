@@ -10,24 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the handler and the directive
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
-
-// freePort returns a loopback address for a server that binds it later
-// (testport: not a port the kernel hands out by itself, so nobody takes it
-// in between). The UDP port of the same number is free as well.
-func freePort(t testing.TB) string {
-	t.Helper()
-	return testport.Free(t)
-}
 
 // The proxy listener speaks HTTP/1 only: no h2c (security review 2.2).
 func TestProxyListenerHasNoH2C(t *testing.T) {
@@ -58,16 +50,6 @@ func TestBuildConfig(t *testing.T) {
 	}
 }
 
-// blocking is the module schild.waf with one instance and every repository in
-// block.
-type blocking struct{ inst *engine.Instance }
-
-func (b blocking) Instance() waf.Instance { return b.inst }
-
-func (blocking) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
-	return rules.Compute(rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()})
-}
-
 // TestEmbeddedCaddy runs the real Caddy server with the schild handler in
 // front of reverse_proxy.
 func TestEmbeddedCaddy(t *testing.T) {
@@ -86,15 +68,15 @@ func TestEmbeddedCaddy(t *testing.T) {
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: blocking{inst}})
+	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: embedded_caddy.Blocking{Rules: inst}})
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)
-	bind(t, g)
-	addr := freePort(t)
-	if err := Start(Options{Listen: addr, Upstream: backend.URL, TrustedProxies: []string{"127.0.0.1/32"}, DataDir: t.TempDir(), LogLevel: "ERROR"}); err != nil {
+	embedded_caddy.Bind(t, g)
+	addr := testport.Free(t)
+	if err := startProxy(Options{Listen: addr, Upstream: backend.URL, TrustedProxies: []string{"127.0.0.1/32"}, DataDir: t.TempDir(), LogLevel: "ERROR"}); err != nil {
 		t.Fatal(err)
 	}
-	defer Stop()
+	defer embedded_caddy.Stop()
 	base := "http://" + addr
 	get := func(path string, hdr map[string]string) (*http.Response, string) {
 		req, _ := http.NewRequest("GET", base+path, nil)
@@ -154,21 +136,21 @@ func BenchmarkCaddyPath(b *testing.B) {
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: blocking{inst}})
+	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: embedded_caddy.Blocking{Rules: inst}})
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)
-	bind(b, g)
+	embedded_caddy.Bind(b, g)
 	for _, without := range []bool{true, false} {
 		name := "caddy+schild"
 		if without {
 			name = "caddy-only"
 		}
 		b.Run(name, func(b *testing.B) {
-			addr := freePort(b)
-			if err := Start(Options{Listen: addr, Upstream: backend.URL, DataDir: b.TempDir(), LogLevel: "ERROR", WithoutGate: without}); err != nil {
+			addr := testport.Free(b)
+			if err := startProxy(Options{Listen: addr, Upstream: backend.URL, DataDir: b.TempDir(), LogLevel: "ERROR", WithoutGate: without}); err != nil {
 				b.Fatal(err)
 			}
-			defer Stop()
+			defer embedded_caddy.Stop()
 			client := &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 64}}
 			url := "http://" + addr + "/blog/2026/10/hello-world/?page=2"
 			for i := 0; i < 50; i++ {
@@ -196,4 +178,13 @@ func BenchmarkCaddyPath(b *testing.B) {
 			})
 		})
 	}
+}
+
+// startProxy loads the proxy-mode config into the embedded Caddy (non-blocking).
+func startProxy(o Options) error {
+	cfg, err := BuildConfig(o)
+	if err != nil {
+		return err
+	}
+	return embedded_caddy.Load(cfg)
 }

@@ -30,6 +30,8 @@ import (
 	// production binary registers it in cmd/schild so xcaddy builds importing
 	// gateway/caddyplugin never collide with an operator's own DNS plugin.
 	_ "github.com/caddy-dns/hetzner/v2"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
 // TEST ONLY: no Hetzner token looks like this.
@@ -64,8 +66,8 @@ func testRoot(t *testing.T, dir string) (cert, key string, pool *x509.CertPool) 
 		t.Fatal(err)
 	}
 	crt := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	cert = writeFile(t, dir, "root.crt", string(crt))
-	key = writeFile(t, dir, "root.key", string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb})))
+	cert = embedded_caddy.WriteFile(t, dir, "root.crt", string(crt))
+	key = embedded_caddy.WriteFile(t, dir, "root.key", string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb})))
 	pool = x509.NewCertPool()
 	pool.AppendCertsFromPEM(crt)
 	return cert, key, pool
@@ -143,13 +145,13 @@ func TestHetznerWildcard(t *testing.T) {
 			resolver := api.serveDNS(t, c.others, c.cnames)
 			backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("app ok")) }))
 			defer backend.Close()
-			bind(t, testGate(t))
+			embedded_caddy.Bind(t, embedded_caddy.NewGate(t))
 
-			dir := caddyDir(t)
+			dir := embedded_caddy.Dir(t)
 			rootCrt, rootKey, pool := testRoot(t, dir)
-			token := writeFile(t, dir, "hetzner.token", testToken+"\n")
-			caAddr, httpsAddr, httpAddr := freePort(t), freePort(t), freePort(t)
-			cf := writeFile(t, dir, "Caddyfile", fmt.Sprintf(`{
+			token := embedded_caddy.WriteFile(t, dir, "hetzner.token", testToken+"\n")
+			caAddr, httpsAddr, httpAddr := testport.Free(t), testport.Free(t), testport.Free(t)
+			cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf(`{
 	skip_install_trust
 	https_port %s
 	http_port %s
@@ -170,7 +172,7 @@ func TestHetznerWildcard(t *testing.T) {
 	schild
 	reverse_proxy %s
 }
-`, port(httpsAddr), port(httpAddr), c.site, port(caAddr), rootCrt, token, resolver, c.extra, strings.TrimPrefix(backend.URL, "http://")))
+`, embedded_caddy.Port(httpsAddr), embedded_caddy.Port(httpAddr), c.site, embedded_caddy.Port(caAddr), rootCrt, token, resolver, c.extra, strings.TrimPrefix(backend.URL, "http://")))
 			ca := adapt(t, caCaddyfile(rootCrt, rootKey, caAddr, resolver))
 			load := func() []byte {
 				ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy-data")})
@@ -191,17 +193,17 @@ func TestHetznerWildcard(t *testing.T) {
 			cfg := load()
 			// The CA alone first, so that its own certificate is there when
 			// the gateway asks for one: a failed order waits a minute.
-			if err := Load(withStorage(t, ca, filepath.Join(dir, "caddy-data"))); err != nil {
+			if err := embedded_caddy.Load(withStorage(t, ca, filepath.Join(dir, "caddy-data"))); err != nil {
 				t.Fatal(err)
 			}
 			waitFor(t, "the test CA", 15*time.Second, func() error {
 				_, _, _, err := getTLS(caAddr, pool, "localhost", "/acme/local/directory")
 				return err
 			})
-			if err := Load(cfg); err != nil {
+			if err := embedded_caddy.Load(cfg); err != nil {
 				t.Fatal(err)
 			}
-			defer Stop()
+			defer embedded_caddy.Stop()
 			host := "shop." + c.site
 			var names []string
 			waitFor(t, "the wildcard certificate", 45*time.Second, func() error {
@@ -245,11 +247,11 @@ func TestHetznerWildcard(t *testing.T) {
 
 			// A restart with the API down serves the stored certificate and
 			// asks nobody.
-			if err := Stop(); err != nil {
+			if err := embedded_caddy.Stop(); err != nil {
 				t.Fatal(err)
 			}
 			api.set(func() { api.failAll, api.calls = 503, nil })
-			if err := Load(load()); err != nil {
+			if err := embedded_caddy.Load(load()); err != nil {
 				t.Fatal(err)
 			}
 			waitFor(t, "the stored certificate", 10*time.Second, func() error {
@@ -276,11 +278,11 @@ func TestHetznerTokenMissing(t *testing.T) {
 	resolver := api.serveDNS(t, nil, nil)
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("app ok")) }))
 	defer backend.Close()
-	bind(t, testGate(t))
-	dir := caddyDir(t)
+	embedded_caddy.Bind(t, embedded_caddy.NewGate(t))
+	dir := embedded_caddy.Dir(t)
 	rootCrt, rootKey, pool := testRoot(t, dir)
-	caAddr, httpsAddr, httpAddr := freePort(t), freePort(t), freePort(t)
-	cf := writeFile(t, dir, "Caddyfile", fmt.Sprintf(`{
+	caAddr, httpsAddr, httpAddr := testport.Free(t), testport.Free(t), testport.Free(t)
+	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf(`{
 	skip_install_trust
 	https_port %s
 	http_port %s
@@ -304,7 +306,7 @@ http://other.test {
 	schild
 	reverse_proxy %s
 }
-`, port(httpsAddr), port(httpAddr), zone, port(caAddr), rootCrt, dir, resolver, strings.TrimPrefix(backend.URL, "http://"), strings.TrimPrefix(backend.URL, "http://")))
+`, embedded_caddy.Port(httpsAddr), embedded_caddy.Port(httpAddr), zone, embedded_caddy.Port(caAddr), rootCrt, dir, resolver, strings.TrimPrefix(backend.URL, "http://"), strings.TrimPrefix(backend.URL, "http://")))
 	ca := adapt(t, caCaddyfile(rootCrt, rootKey, caAddr, resolver))
 	storage := filepath.Join(dir, "caddy-data")
 	ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: storage})
@@ -314,17 +316,17 @@ http://other.test {
 	if p := DNSTokenProblems(ing.JSON); len(p) != 1 {
 		t.Fatalf("token problems: %v", p)
 	}
-	if err := Load(withStorage(t, ca, storage)); err != nil {
+	if err := embedded_caddy.Load(withStorage(t, ca, storage)); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the test CA", 15*time.Second, func() error {
 		_, _, _, err := getTLS(caAddr, pool, "localhost", "/acme/local/directory")
 		return err
 	})
-	if err := Load(withACMEServer(t, ing.JSON, ca)); err != nil {
+	if err := embedded_caddy.Load(withACMEServer(t, ing.JSON, ca)); err != nil {
 		t.Fatal(err)
 	}
-	defer Stop()
+	defer embedded_caddy.Stop()
 	// The module panics right after Caddy looked up the zone of the record.
 	waitFor(t, "the order at the DNS provider", 20*time.Second, func() error {
 		if !api.asked("_acme-challenge." + zone) {
@@ -333,7 +335,7 @@ http://other.test {
 		return nil
 	})
 	time.Sleep(time.Second)
-	if r := fetch(t, &http.Client{Timeout: 3 * time.Second}, "http://"+httpAddr+"/", "other.test", nil); r.status != 200 {
+	if r := embedded_caddy.Fetch(t, &http.Client{Timeout: 3 * time.Second}, "http://"+httpAddr+"/", "other.test", nil); r.Status != 200 {
 		t.Fatalf("other site: %+v", r)
 	}
 	if calls, _, _ := api.state(); len(calls) != 0 {
@@ -367,7 +369,7 @@ https://localhost:%s {
 		allow_wildcard_names
 	}
 }
-`, rootCrt, rootKey, port(addr), resolver)
+`, rootCrt, rootKey, embedded_caddy.Port(addr), resolver)
 }
 
 func withStorage(t *testing.T, cfg []byte, root string) []byte {
@@ -489,10 +491,10 @@ func TestHetznerProvider(t *testing.T) {
 
 func TestDNSTokenProblems(t *testing.T) {
 	dir := t.TempDir()
-	good := writeFile(t, dir, "good", testToken+"\n")
-	empty := writeFile(t, dir, "empty", "\n")
-	spaced := writeFile(t, dir, "spaced", testToken+" \n")
-	locked := writeFile(t, dir, "locked", testToken)
+	good := embedded_caddy.WriteFile(t, dir, "good", testToken+"\n")
+	empty := embedded_caddy.WriteFile(t, dir, "empty", "\n")
+	spaced := embedded_caddy.WriteFile(t, dir, "spaced", testToken+" \n")
+	locked := embedded_caddy.WriteFile(t, dir, "locked", testToken)
 	if err := os.Chmod(locked, 0); err != nil {
 		t.Fatal(err)
 	}

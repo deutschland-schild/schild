@@ -2,6 +2,7 @@ package caddymodule
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -11,6 +12,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // TestReloadWaitsForSlowServerGoroutine: net/http drops a request it has
@@ -20,30 +25,30 @@ import (
 // such a pause: here every connection pauses there for 150 ms.
 func TestReloadWaitsForSlowServerGoroutine(t *testing.T) {
 	if runtime.GOOS != "linux" {
-		t.Skip("the socket of an address is kept on Linux only (socket.go)")
+		t.Skip("the socket of an address is kept on Linux only (impl/reload_socket)")
 	}
 	afterActive = func() { time.Sleep(150 * time.Millisecond) }
 	t.Cleanup(func() { afterActive = nil })
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("app ok")) }))
 	defer backend.Close()
-	bind(t, testGate(t))
-	dir := caddyDir(t)
-	addr := freePort(t)
+	embedded_caddy.Bind(t, embedded_caddy.NewGate(t))
+	dir := embedded_caddy.Dir(t)
+	addr := testport.Free(t)
 	config := func(extra int) []byte {
 		text := "{\n\tauto_https off\n}\n"
 		for i := 0; i <= extra; i++ {
-			text += fmt.Sprintf("http://site%d.example:%s {\n\tschild\n\treverse_proxy %s\n}\n", i, port(addr), strings.TrimPrefix(backend.URL, "http://"))
+			text += fmt.Sprintf("http://site%d.example:%s {\n\tschild\n\treverse_proxy %s\n}\n", i, embedded_caddy.Port(addr), strings.TrimPrefix(backend.URL, "http://"))
 		}
-		ing, err := PrepareIngress(IngressOptions{Caddyfile: writeFile(t, dir, "Caddyfile", text), DefaultStorage: filepath.Join(dir, "caddy-data")})
+		ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", text), DefaultStorage: filepath.Join(dir, "caddy-data")})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return ing.JSON
 	}
-	if err := Load(config(0)); err != nil {
+	if err := embedded_caddy.Load(config(0)); err != nil {
 		t.Fatal(err)
 	}
-	defer Stop()
+	defer embedded_caddy.Stop()
 	var sent, failed atomic.Int64
 	var first atomic.Value
 	stop := make(chan struct{})
@@ -74,7 +79,7 @@ func TestReloadWaitsForSlowServerGoroutine(t *testing.T) {
 		})
 	}
 	for i := 1; i <= 10; i++ {
-		if err := Load(config(i)); err != nil {
+		if err := embedded_caddy.Load(config(i)); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -85,4 +90,10 @@ func TestReloadWaitsForSlowServerGoroutine(t *testing.T) {
 	if failed.Load() > 0 {
 		t.Fatalf("the first: %v", first.Load())
 	}
+}
+
+func drain(r io.ReadCloser) string {
+	b, _ := io.ReadAll(r)
+	r.Close()
+	return string(b)
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/ingress"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 )
 
 // TestIngressOrderVectorsAdapt: the `servers` of every valid ingress-order
@@ -50,7 +51,7 @@ func TestIngressOrderVectorsAdapt(t *testing.T) {
 			if in.Caddyfile == nil {
 				t.Skip("vector without caddyfile")
 			}
-			p := writeFile(t, t.TempDir(), "Caddyfile", *in.Caddyfile)
+			p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", *in.Caddyfile)
 			raw, _, err := ReadCaddyfile(p)
 			if err != nil {
 				t.Fatal(err)

@@ -7,13 +7,16 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
 // TestListenAddressesAreTheSockets loads Caddyfiles and compares what
 // ListenAddresses says with the sockets Caddy opened.
 func TestListenAddressesAreTheSockets(t *testing.T) {
 	port := func() string {
-		_, p, _ := net.SplitHostPort(freePort(t))
+		_, p, _ := net.SplitHostPort(testport.Free(t))
 		return p
 	}
 	httpPort, httpsPort, other := port(), port(), port()
@@ -50,18 +53,18 @@ func TestListenAddressesAreTheSockets(t *testing.T) {
 		{"automatic https off", global("\tauto_https off\n") + site("https", httpsPort), append(tcp(httpsPort), h3(httpsPort))},
 		{"automatic https off, http", global("\tauto_https off\n") + plain(other), tcp(other)},
 	}
-	bind(t, testGate(t))
+	embedded_caddy.Bind(t, embedded_caddy.NewGate(t))
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dir := caddyDir(t)
-			ing, err := PrepareIngress(IngressOptions{Caddyfile: writeFile(t, dir, "Caddyfile", c.caddyfile), DefaultStorage: filepath.Join(dir, "caddy")})
+			dir := embedded_caddy.Dir(t)
+			ing, err := PrepareIngress(IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", c.caddyfile), DefaultStorage: filepath.Join(dir, "caddy")})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := Load(ing.JSON); err != nil {
+			if err := embedded_caddy.Load(ing.JSON); err != nil {
 				t.Fatal(err)
 			}
-			defer func() { _ = Stop() }()
+			defer func() { _ = embedded_caddy.Stop() }()
 			var open []string
 			for _, p := range []string{httpPort, httpsPort, other} {
 				if conn, err := net.Dial("tcp", "127.0.0.1:"+p); err == nil {

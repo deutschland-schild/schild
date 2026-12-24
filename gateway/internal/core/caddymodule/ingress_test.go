@@ -18,175 +18,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
-
-// requestsSettled returns the request counter of the last hour once it has
-// reached atLeast and stands still. schild counts a request after its response
-// is written, so a client can be ahead of the counter.
-func requestsSettled(t testing.TB, g *gate.Gate, atLeast int64) int64 {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	last := int64(-1)
-	for {
-		n := g.Counters.Rolling.Sum(stats.Requests, time.Hour, time.Now())
-		if n >= atLeast && n == last {
-			return n
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("request counter at %d, want at least %d", n, atLeast)
-		}
-		last = n
-		time.Sleep(25 * time.Millisecond)
-	}
-}
-
-func testGate(t testing.TB) *gate.Gate {
-	t.Helper()
-	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
-	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: blocking{inst}})
-	g.Counters = stats.NewCounters()
-	g.SetReady(true)
-	return g
-}
-
-// caddyDir is t.TempDir for tests that load Caddy with a storage folder
-// in it: Caddy's TLS app cleans its storage in a goroutine that Stop does
-// not wait for, and it may still hold a lock file in the folder while the
-// test ends (TempDir cleanup: "directory not empty", evening measurement
-// 2026-10-29 6). The cleanup retries the removal for a few seconds.
-func caddyDir(t testing.TB) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("", "schild-caddymod-*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		var err error
-		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-			if err = os.RemoveAll(dir); err == nil {
-				return
-			}
-		}
-		t.Errorf("remove %s: %v", dir, err)
-	})
-	return dir
-}
-
-func writeFile(t testing.TB, dir, name, body string) string {
-	t.Helper()
-	p := filepath.Join(dir, name)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
 
 func adapt(t *testing.T, caddyfile string) []byte {
 	t.Helper()
-	p := writeFile(t, t.TempDir(), "Caddyfile", caddyfile)
+	p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", caddyfile)
 	b, _, err := ReadCaddyfile(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return b
-}
-
-func TestDirectiveOrder(t *testing.T) {
-	// Written after reverse_proxy and file_server, sorted before them all.
-	b := adapt(t, `
-http://a.example.test {
-	reverse_proxy 127.0.0.1:9
-	handle /files/* {
-		file_server
-	}
-	redir /old /new
-	rewrite /x /y
-	basic_auth /admin/* {
-		admin $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG
-	}
-	schild
-}`)
-	s := string(b)
-	i := strings.Index(s, `"handler":"schild"`)
-	if i < 0 {
-		t.Fatalf("no schild handler: %s", s)
-	}
-	for _, h := range []string{"reverse_proxy", "file_server", "static_response", "rewrite", "authentication", "subroute\",\"routes\":[{\"handle\":[{\"handler\":\"file_server"} {
-		if j := strings.Index(s, `"handler":"`+h); j >= 0 && j < i {
-			t.Errorf("%s before schild: %s", h, s)
-		}
-	}
-	c, err := CheckConfig(b, nil)
-	if err != nil || c.Err() != nil || !c.Sites[0].Schild {
-		t.Fatalf("check: %+v %v", c, err)
-	}
-}
-
-func TestDirectiveSyntax(t *testing.T) {
-	for _, bad := range []string{"schild on", "schild {\n\t\tmode observe\n\t}"} {
-		p := writeFile(t, t.TempDir(), "Caddyfile", "http://a.example.test {\n\t"+bad+"\n\treverse_proxy 127.0.0.1:9\n}\n")
-		if _, _, err := ReadCaddyfile(p); err == nil {
-			t.Errorf("%q accepted", bad)
-		}
-	}
-	// A matcher is allowed (every handler directive takes one) but does not
-	// protect the whole site.
-	b := adapt(t, "http://a.example.test {\n\tschild /api/*\n\treverse_proxy 127.0.0.1:9\n}\n")
-	c, _ := CheckConfig(b, nil)
-	if c.Err() == nil {
-		t.Fatal("schild with a matcher in front of an unconditional reverse_proxy accepted")
-	}
-}
-
-func port(addr string) string {
-	_, p, _ := net.SplitHostPort(addr)
-	return p
-}
-
-type served struct {
-	status int
-	body   string
-	header http.Header
-}
-
-func fetch(t testing.TB, c *http.Client, url, host string, hdr map[string]string) served {
-	t.Helper()
-	var resp *http.Response
-	var err error
-	for i := 0; i < 100; i++ {
-		req, _ := http.NewRequest("GET", url, nil)
-		req.Host = host
-		req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
-		req.Header.Set("Accept", "text/html")
-		for k, v := range hdr {
-			req.Header.Set(k, v)
-		}
-		resp, err = c.Do(req)
-		if err == nil {
-			break
-		}
-		time.Sleep(30 * time.Millisecond)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	return served{resp.StatusCode, string(b), resp.Header}
 }
 
 // TestIngressServes loads a Caddyfile with several sites, a probe-block
@@ -205,11 +48,11 @@ func TestIngressServes(t *testing.T) {
 		_, _ = io.WriteString(w, `{"ok":true}`)
 	}))
 	defer api.Close()
-	dir := caddyDir(t)
-	writeFile(t, dir, "storage/report.txt", "file from storage\n")
-	writeFile(t, dir, "static/index.html", "<p>static</p>\n")
-	addr := freePort(t)
-	p := port(addr)
+	dir := embedded_caddy.Dir(t)
+	embedded_caddy.WriteFile(t, dir, "storage/report.txt", "file from storage\n")
+	embedded_caddy.WriteFile(t, dir, "static/index.html", "<p>static</p>\n")
+	addr := testport.Free(t)
+	p := embedded_caddy.Port(addr)
 	accessLog := filepath.Join(dir, "log", "access.log")
 	caddyfile := fmt.Sprintf(`{
 	auto_https off
@@ -260,7 +103,7 @@ http://static.example.test:%[1]s {
 	file_server
 }
 `, p, accessLog, filepath.Join(dir, "storage"), strings.TrimPrefix(app.URL, "http://"), strings.TrimPrefix(api.URL, "http://"), filepath.Join(dir, "static"))
-	cf := writeFile(t, dir, "Caddyfile", caddyfile)
+	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile)
 	ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
 	if err != nil {
 		t.Fatal(err)
@@ -268,54 +111,54 @@ http://static.example.test:%[1]s {
 	if len(ing.Check.Sites) != 3 || len(ing.Check.Warnings) == 0 {
 		t.Fatalf("check: %+v", ing.Check)
 	}
-	g := testGate(t)
-	bind(t, g)
-	if err := Load(ing.JSON); err != nil {
+	g := embedded_caddy.NewGate(t)
+	embedded_caddy.Bind(t, g)
+	if err := embedded_caddy.Load(ing.JSON); err != nil {
 		t.Fatal(err)
 	}
-	defer Stop()
+	defer embedded_caddy.Stop()
 	c := &http.Client{}
 	base := "http://" + addr
 	host := "app.example.test:" + p
-	if r := fetch(t, c, base+"/hello", host, nil); r.status != 200 || r.body != "app /hello" || r.header.Get("X-Site") != "app" {
+	if r := embedded_caddy.Fetch(t, c, base+"/hello", host, nil); r.Status != 200 || r.Body != "app /hello" || r.Header.Get("X-Site") != "app" {
 		t.Fatalf("app: %+v", r)
 	}
-	if r := fetch(t, c, base+"/hello", "www.app.example.test:"+p, nil); r.status != 200 {
+	if r := embedded_caddy.Fetch(t, c, base+"/hello", "www.app.example.test:"+p, nil); r.Status != 200 {
 		t.Fatalf("www: %+v", r)
 	}
-	if r := fetch(t, c, base+"/storage/report.txt", host, nil); r.status != 200 || r.body != "file from storage\n" {
+	if r := embedded_caddy.Fetch(t, c, base+"/storage/report.txt", host, nil); r.Status != 200 || r.Body != "file from storage\n" {
 		t.Fatalf("storage: %+v", r)
 	}
 	// The probe snippet answers what schild lets through; schild runs first
 	// and stops what the CRS catches (autoblock).
-	if r := fetch(t, c, base+"/wp-login.php", host, nil); r.status != 404 {
-		t.Fatalf("probe: %d", r.status)
+	if r := embedded_caddy.Fetch(t, c, base+"/wp-login.php", host, nil); r.Status != 404 {
+		t.Fatalf("probe: %d", r.Status)
 	}
-	if r := fetch(t, c, base+"/.env", host, nil); r.status != 403 {
-		t.Fatalf("probe caught by schild: %d", r.status)
+	if r := embedded_caddy.Fetch(t, c, base+"/.env", host, nil); r.Status != 403 {
+		t.Fatalf("probe caught by schild: %d", r.Status)
 	}
 	// file_server 404 goes through handle_errors as in stock Caddy.
-	if r := fetch(t, c, base+"/storage/missing.txt", host, nil); r.status != 404 || r.body != "Fehler 404" {
+	if r := embedded_caddy.Fetch(t, c, base+"/storage/missing.txt", host, nil); r.Status != 404 || r.Body != "Fehler 404" {
 		t.Fatalf("handle_errors: %+v", r)
 	}
-	if r := fetch(t, c, base+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", host, nil); r.status != 403 || !strings.Contains(r.body, "Vorfallnummer") {
-		t.Fatalf("xss on app: %d", r.status)
+	if r := embedded_caddy.Fetch(t, c, base+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", host, nil); r.Status != 403 || !strings.Contains(r.Body, "Vorfallnummer") {
+		t.Fatalf("xss on app: %d", r.Status)
 	}
-	if r := fetch(t, c, base+"/v1/items", "api.example.test:"+p, map[string]string{"Accept": "application/json"}); r.status != 200 || r.body != `{"ok":true}` {
+	if r := embedded_caddy.Fetch(t, c, base+"/v1/items", "api.example.test:"+p, map[string]string{"Accept": "application/json"}); r.Status != 200 || r.Body != `{"ok":true}` {
 		t.Fatalf("api: %+v", r)
 	}
-	if r := fetch(t, c, base+"/v1/items?id=1%27%20OR%20%271%27=%271", "api.example.test:"+p, map[string]string{"Accept": "application/json"}); r.status != 403 ||
-		!strings.Contains(r.header.Get("Content-Type"), "problem+json") {
+	if r := embedded_caddy.Fetch(t, c, base+"/v1/items?id=1%27%20OR%20%271%27=%271", "api.example.test:"+p, map[string]string{"Accept": "application/json"}); r.Status != 403 ||
+		!strings.Contains(r.Header.Get("Content-Type"), "problem+json") {
 		t.Fatalf("sqli on api: %+v", r)
 	}
-	if r := fetch(t, c, base+"/", "static.example.test:"+p, nil); r.status != 200 || r.body != "<p>static</p>\n" {
+	if r := embedded_caddy.Fetch(t, c, base+"/", "static.example.test:"+p, nil); r.Status != 200 || r.Body != "<p>static</p>\n" {
 		t.Fatalf("static: %+v", r)
 	}
 	if appHits.Load() != 2 || apiHits.Load() != 1 {
 		t.Fatalf("backend hits app %d api %d", appHits.Load(), apiHits.Load())
 	}
 	// Everything of app and api passed the one gate (static has no schild).
-	if n := requestsSettled(t, g, 9); n != 9 {
+	if n := embedded_caddy.RequestsSettled(t, g, 9); n != 9 {
 		t.Fatalf("gate requests %d, want 9", n)
 	}
 	// The JSON access log is Caddy's, with the status schild answered.
@@ -366,160 +209,18 @@ func readJSONLines(t testing.TB, p string) []map[string]any {
 	return out
 }
 
-// TestSharedGateAcrossLoads: two config loads in one process keep one gate
-// and its counters.
-func TestSharedGateAcrossLoads(t *testing.T) {
-	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") }))
-	defer backend.Close()
-	g := testGate(t)
-	bind(t, g)
-	dir := caddyDir(t)
-	addr := freePort(t)
-	p := port(addr)
-	conf := func(sites ...string) []byte {
-		var b strings.Builder
-		fmt.Fprintf(&b, "{\n\tauto_https off\n}\n")
-		for _, s := range sites {
-			fmt.Fprintf(&b, "http://%s:%s {\n\tschild\n\treverse_proxy %s\n}\n", s, p, strings.TrimPrefix(backend.URL, "http://"))
-		}
-		ing, err := PrepareIngress(IngressOptions{Caddyfile: writeFile(t, dir, "Caddyfile", b.String()), DefaultStorage: filepath.Join(dir, "caddy")})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return ing.JSON
-	}
-	if err := Load(conf("a.example.test")); err != nil {
-		t.Fatal(err)
-	}
-	defer Stop()
-	c := &http.Client{}
-	if r := fetch(t, c, "http://"+addr+"/x", "a.example.test:"+p, nil); r.status != 200 || r.body != "ok" {
-		t.Fatalf("first load: %+v", r)
-	}
-	if err := Load(conf("a.example.test", "b.example.test")); err != nil {
-		t.Fatal(err)
-	}
-	// Load returns when the old servers have begun to shut down, not when
-	// they are gone: a connection the first request left open may still
-	// reach the old config, which has no site b and answers an empty 200
-	// past schild. So ask on a new connection until the new config answers;
-	// what the old one answered never came to the gate and is not counted.
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		c.CloseIdleConnections()
-		r := fetch(t, c, "http://"+addr+"/x", "b.example.test:"+p, nil)
-		if r.status == 200 && r.body == "ok" {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("second load: %+v", r)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if r := fetch(t, c, "http://"+addr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "a.example.test:"+p, nil); r.status != 403 {
-		t.Fatalf("second load blocks: %+v", r)
-	}
-	if n := requestsSettled(t, g, 3); n != 3 {
-		t.Fatalf("one gate across loads: requests %d, want 3", n)
-	}
-	if n := g.Counters.Rolling.Sum(stats.Blocked, time.Hour, time.Now()); n != 1 {
-		t.Fatalf("blocked %d", n)
-	}
-}
-
-// TestPanicRecovered: a panic in the schild handler answers that request
-// with 503 and Retry-After; the server keeps serving.
-func TestPanicRecovered(t *testing.T) {
-	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") }))
-	defer backend.Close()
-	g := testGate(t)
-	bind(t, g)
-	var boom atomic.Bool
-	g.Now = func() time.Time {
-		if boom.Load() {
-			panic("test panic in the gate")
-		}
-		return time.Now()
-	}
-	dir := caddyDir(t)
-	addr := freePort(t)
-	p := port(addr)
-	cf := writeFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n}\nhttp://a.example.test:%s {\n\tschild\n\treverse_proxy %s\n}\n", p, strings.TrimPrefix(backend.URL, "http://")))
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := Load(ing.JSON); err != nil {
-		t.Fatal(err)
-	}
-	defer Stop()
-	c := &http.Client{}
-	url, host := "http://"+addr+"/x", "a.example.test:"+p
-	if r := fetch(t, c, url, host, nil); r.status != 200 {
-		t.Fatalf("before: %+v", r)
-	}
-	boom.Store(true)
-	for i := 0; i < 3; i++ {
-		if r := fetch(t, c, url, host, nil); r.status != 503 || r.header.Get("Retry-After") == "" {
-			t.Fatalf("panic: %+v", r)
-		}
-	}
-	// FEAT-03: the reason panic keeps the block page (vector 028), also for a
-	// browser navigation that would get the waiting page under overload.
-	nav := map[string]string{"Accept": "text/html,application/xhtml+xml,*/*;q=0.8", "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate"}
-	if r := fetch(t, c, url, host, nav); r.status != 503 || r.header.Get("Retry-After") != "5" || r.header.Get("Content-Language") != "" ||
-		!strings.Contains(r.body, "Prüfung dauert gerade zu lange") {
-		t.Fatalf("panic, browser navigation: %+v", r)
-	}
-	boom.Store(false)
-	if r := fetch(t, c, url, host, nil); r.status != 200 {
-		t.Fatalf("after: %+v", r)
-	}
-}
-
-// TestIngressTimeoutFailClosed: a hanging WAF evaluation answers 503 with
-// Retry-After and never reaches the backend.
-func TestIngressTimeoutFailClosed(t *testing.T) {
-	var hits atomic.Int64
-	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
-	defer backend.Close()
-	g := testGate(t)
-	s := g.Settings()
-	s.EvalTimeout = 50 * time.Millisecond
-	g.SetSettings(s)
-	g.TestHook = func(string) { time.Sleep(300 * time.Millisecond) }
-	bind(t, g)
-	dir := caddyDir(t)
-	addr := freePort(t)
-	p := port(addr)
-	cf := writeFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n}\nhttp://a.example.test:%s {\n\timport %s\n\treverse_proxy %s\n}\n", p,
-		writeFile(t, dir, "schild.caddy", "schild\n"), strings.TrimPrefix(backend.URL, "http://")))
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := Load(ing.JSON); err != nil {
-		t.Fatal(err)
-	}
-	defer Stop()
-	r := fetch(t, &http.Client{Timeout: 5 * time.Second}, "http://"+addr+"/x", "a.example.test:"+p, nil)
-	if r.status != 503 || r.header.Get("Retry-After") == "" || hits.Load() != 0 {
-		t.Fatalf("timeout: %+v hits %d", r, hits.Load())
-	}
-}
-
 // TestIngressTLSInternal: Caddy's internal issuer (a local ACME-less CA)
 // issues the site certificate into ingress.storage; a restart with the same
 // storage reuses the certificate instead of issuing a new one.
 func TestIngressTLSInternal(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "tls ok") }))
 	defer backend.Close()
-	g := testGate(t)
-	bind(t, g)
-	dir := caddyDir(t)
+	g := embedded_caddy.NewGate(t)
+	embedded_caddy.Bind(t, g)
+	dir := embedded_caddy.Dir(t)
 	storage := filepath.Join(dir, "caddy-data")
-	httpsAddr, httpAddr := freePort(t), freePort(t)
-	cf := writeFile(t, dir, "Caddyfile", fmt.Sprintf(`{
+	httpsAddr, httpAddr := testport.Free(t), testport.Free(t)
+	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf(`{
 	servers {
 		protocols h1 h2
 	}
@@ -537,16 +238,16 @@ secure.example.test {
 	import schild
 	reverse_proxy %s
 }
-`, port(httpsAddr), port(httpAddr), strings.TrimPrefix(backend.URL, "http://")))
+`, embedded_caddy.Port(httpsAddr), embedded_caddy.Port(httpAddr), strings.TrimPrefix(backend.URL, "http://")))
 	serial := func() string {
 		ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, Storage: storage, DefaultStorage: filepath.Join(dir, "unused")})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := Load(ing.JSON); err != nil {
+		if err := embedded_caddy.Load(ing.JSON); err != nil {
 			t.Fatal(err)
 		}
-		defer Stop()
+		defer embedded_caddy.Stop()
 		var pool *x509.CertPool
 		var leaf string
 		deadline := time.Now().Add(20 * time.Second)
@@ -592,7 +293,7 @@ secure.example.test {
 	if second := serial(); second != first {
 		t.Fatalf("certificate reissued on restart: %s then %s", first, second)
 	}
-	if n := requestsSettled(t, g, 2); n != 2 {
+	if n := embedded_caddy.RequestsSettled(t, g, 2); n != 2 {
 		t.Fatalf("TLS requests through the gate: %d", n)
 	}
 }
@@ -618,10 +319,10 @@ func TestIngressHandleErrorsServerWide(t *testing.T) {
 		fmt.Fprintf(w, "backend %s", r.URL.Path)
 	}))
 	defer backend.Close()
-	dir := caddyDir(t)
-	writeFile(t, dir, "static/index.html", "<p>static</p>\n")
-	addr := freePort(t)
-	p := port(addr)
+	dir := embedded_caddy.Dir(t)
+	embedded_caddy.WriteFile(t, dir, "static/index.html", "<p>static</p>\n")
+	addr := testport.Free(t)
+	p := embedded_caddy.Port(addr)
 	be := strings.TrimPrefix(backend.URL, "http://")
 	caddyfile := fmt.Sprintf(`{
 	auto_https off
@@ -647,37 +348,37 @@ http://b.example.test:%[1]s {
 	file_server
 }
 `, p, be, filepath.Join(dir, "static"))
-	cf := writeFile(t, dir, "Caddyfile", caddyfile)
+	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile)
 	ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := testGate(t)
-	bind(t, g)
-	if err := Load(ing.JSON); err != nil {
+	g := embedded_caddy.NewGate(t)
+	embedded_caddy.Bind(t, g)
+	if err := embedded_caddy.Load(ing.JSON); err != nil {
 		t.Fatal(err)
 	}
-	defer Stop()
+	defer embedded_caddy.Stop()
 	c := &http.Client{}
 	base := "http://" + addr
 	bhost := "b.example.test:" + p
 	// Attack on a missing file of the static site: the error route's schild stops it.
-	if r := fetch(t, c, base+"/missing?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", bhost, nil); r.status != 403 {
-		t.Fatalf("attack through another site's error: %d %q", r.status, r.body)
+	if r := embedded_caddy.Fetch(t, c, base+"/missing?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", bhost, nil); r.Status != 403 {
+		t.Fatalf("attack through another site's error: %d %q", r.Status, r.Body)
 	}
 	if hits.Load() != 0 {
 		t.Fatalf("backend reached by an uninspected error: %d", hits.Load())
 	}
 	// A clean missing file is inspected once and proxied by handle_errors.
-	if r := fetch(t, c, base+"/missing", bhost, nil); r.status != 200 || r.body != "backend /missing" {
+	if r := embedded_caddy.Fetch(t, c, base+"/missing", bhost, nil); r.Status != 200 || r.Body != "backend /missing" {
 		t.Fatalf("clean error route: %+v", r)
 	}
-	before := requestsSettled(t, g, 0)
+	before := embedded_caddy.RequestsSettled(t, g, 0)
 	// The guarded site's own error: one evaluation (the site's), not two.
-	if r := fetch(t, c, base+"/boom", "a.example.test:"+p, nil); r.status != 200 || r.body != "backend /boom" {
+	if r := embedded_caddy.Fetch(t, c, base+"/boom", "a.example.test:"+p, nil); r.Status != 200 || r.Body != "backend /boom" {
 		t.Fatalf("own error: %+v", r)
 	}
-	if n := requestsSettled(t, g, before+1) - before; n != 1 {
+	if n := embedded_caddy.RequestsSettled(t, g, before+1) - before; n != 1 {
 		t.Fatalf("evaluations for one request: %d, want 1", n)
 	}
 	if hits.Load() != 2 {
@@ -696,9 +397,9 @@ func TestIngressRequestBodyLimit413(t *testing.T) {
 		fmt.Fprint(w, "ok")
 	}))
 	defer backend.Close()
-	dir := caddyDir(t)
-	addr := freePort(t)
-	p := port(addr)
+	dir := embedded_caddy.Dir(t)
+	addr := testport.Free(t)
+	p := embedded_caddy.Port(addr)
 	caddyfile := fmt.Sprintf(`{
 	auto_https off
 	http_port %[1]s
@@ -720,16 +421,16 @@ http://a.example.test:%[1]s {
 	}
 }
 `, p, strings.TrimPrefix(backend.URL, "http://"))
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: writeFile(t, dir, "Caddyfile", caddyfile), DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := PrepareIngress(IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile), DefaultStorage: filepath.Join(dir, "caddy")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := testGate(t)
-	bind(t, g)
-	if err := Load(ing.JSON); err != nil {
+	g := embedded_caddy.NewGate(t)
+	embedded_caddy.Bind(t, g)
+	if err := embedded_caddy.Load(ing.JSON); err != nil {
 		t.Fatal(err)
 	}
-	defer Stop()
+	defer embedded_caddy.Stop()
 	post := func(n int, chunked bool) int {
 		t.Helper()
 		var body io.Reader = strings.NewReader("text=" + strings.Repeat("a", n))

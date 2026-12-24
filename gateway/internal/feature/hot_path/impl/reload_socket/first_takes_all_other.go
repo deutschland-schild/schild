@@ -1,6 +1,6 @@
 //go:build !linux
 
-package caddymodule
+package reload_socket
 
 import (
 	"errors"

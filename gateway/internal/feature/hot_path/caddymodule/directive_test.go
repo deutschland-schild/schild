@@ -1,0 +1,66 @@
+package caddymodule
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+)
+
+func TestDirectiveOrder(t *testing.T) {
+	// Written after reverse_proxy and file_server, sorted before them all.
+	b := adapt(t, `
+http://a.example.test {
+	reverse_proxy 127.0.0.1:9
+	handle /files/* {
+		file_server
+	}
+	redir /old /new
+	rewrite /x /y
+	basic_auth /admin/* {
+		admin $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG
+	}
+	schild
+}`)
+	s := string(b)
+	i := strings.Index(s, `"handler":"schild"`)
+	if i < 0 {
+		t.Fatalf("no schild handler: %s", s)
+	}
+	for _, h := range []string{"reverse_proxy", "file_server", "static_response", "rewrite", "authentication", "subroute\",\"routes\":[{\"handle\":[{\"handler\":\"file_server"} {
+		if j := strings.Index(s, `"handler":"`+h); j >= 0 && j < i {
+			t.Errorf("%s before schild: %s", h, s)
+		}
+	}
+	c, err := caddy_config.CheckConfig(b, nil)
+	if err != nil || c.Err() != nil || !c.Sites[0].Schild {
+		t.Fatalf("check: %+v %v", c, err)
+	}
+}
+
+func TestDirectiveSyntax(t *testing.T) {
+	for _, bad := range []string{"schild on", "schild {\n\t\tmode observe\n\t}"} {
+		p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", "http://a.example.test {\n\t"+bad+"\n\treverse_proxy 127.0.0.1:9\n}\n")
+		if _, _, err := caddy_config.ReadCaddyfile(p); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	// A matcher is allowed (every handler directive takes one) but does not
+	// protect the whole site.
+	b := adapt(t, "http://a.example.test {\n\tschild /api/*\n\treverse_proxy 127.0.0.1:9\n}\n")
+	c, _ := caddy_config.CheckConfig(b, nil)
+	if c.Err() == nil {
+		t.Fatal("schild with a matcher in front of an unconditional reverse_proxy accepted")
+	}
+}
+
+func adapt(t *testing.T, caddyfile string) []byte {
+	t.Helper()
+	p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", caddyfile)
+	b, _, err := caddy_config.ReadCaddyfile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
