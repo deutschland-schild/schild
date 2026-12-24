@@ -1,8 +1,10 @@
 package impl
 
 import (
+	"context"
 	"errors"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/for_hot_path"
@@ -72,7 +74,13 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	return errors.Join(errs...)
 }
 
-func (s *ClusterService) TakeOver() { s.state.connected.Store(&s.connected) }
+// Load opens the node with the first config. A port that is taken refuses the config.
+func (s *ClusterService) Load(context.Context) error {
+	if !s.enabled || s.state.node != nil {
+		return nil
+	}
+	return s.state.open()
+}
 
 func (s *ClusterService) Identity() group.Identity { return s.state.identity }
 
@@ -104,11 +112,23 @@ func (*ClusterService) StartSlot() modules.StartSlot { return modules.StartSlotC
 
 func (*ClusterService) StopSlot() modules.StopSlot { return modules.StopSlotCluster }
 
-// Start starts the node with the first config. Every other one finds it running.
+// Start starts the node with the first config. Every other one finds it running, and the
+// node calls the modules of this config from then on.
 func (s *ClusterService) Start() {
 	if s.enabled {
 		s.started = true
+		s.state.connected.Store(&s.connected)
 		s.state.start()
+	}
+}
+
+// LeaveTraffic takes this gateway out of service, and lets it serve on until the balancer had
+// time to see it. Caddy then ends idle connections and lets running requests finish within
+// cluster.drain.grace_s.
+func (s *ClusterService) LeaveTraffic() {
+	if s.enabled {
+		s.state.Leave()
+		s.state.waitForBalancer()
 	}
 }
 
@@ -125,6 +145,9 @@ var (
 	_ modules.SchildService       = (*ClusterService)(nil)
 	_ group.HasGroup              = (*ClusterService)(nil)
 	_ modules.ConnectsToOthers    = (*ClusterService)(nil)
+	_ modules.LoadsStoredState    = (*ClusterService)(nil)
+	_ modules.LeavesTraffic       = (*ClusterService)(nil)
+	_ host_commands.HasCommands   = (*ClusterService)(nil)
 	_ group.HasJobsOfGroup        = (*ClusterService)(nil)
 	_ hot_path.ProvidesGroupStage = (*ClusterService)(nil)
 )

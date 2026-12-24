@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -35,7 +34,7 @@ func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	go func() { gw.eventsWritten(nil); close(given) }()
 	<-old.busy
 	go func() {
-		gw.replaceModules(t.Context(), &moduleSet{group: group.Alone, hotPath: hotPathStub{}})
+		gw.replaceModules(t.Context(), &moduleSet{hotPath: hotPathStub{}})
 		close(replaced)
 	}()
 	select {
@@ -73,7 +72,7 @@ func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	replaced := make(chan struct{})
 	go func() {
-		gw.replaceModules(t.Context(), &moduleSet{group: group.Alone, hotPath: hotPathStub{}})
+		gw.replaceModules(t.Context(), &moduleSet{hotPath: hotPathStub{}})
 		close(replaced)
 	}()
 	select {

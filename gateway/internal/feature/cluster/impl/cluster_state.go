@@ -36,10 +36,9 @@ type ClusterState struct {
 	store    *store.Store // from the Connect of the first config
 	settings config.ClusterConfig
 	identity group.Identity // of the join; empty without cluster.enabled
-	gateway  group.Gateway  // empty before Open
-	// connected are the modules of the config in force (ClusterService.TakeOver).
+	// connected are the modules of the config in force (ClusterService.Start).
 	connected atomic.Pointer[connectedModules]
-	node      *mesh.Node // nil before Open
+	node      *mesh.Node // nil before the first ClusterService.Load
 
 	// lifecycleLock guards the count of the configs that are started. The node ends with
 	// the last one: a config that follows starts before the one before it stops.
@@ -63,7 +62,7 @@ type ClusterState struct {
 	groupData *groupData
 	erased    erasedSet
 	// groupVersions: the config and build versions the other gateways of
-	// the group told; groupConfig is this node's (status.go).
+	// the group told (status.go).
 	groupVersions groupVersions
 	// firstKeysSince, firstKeysLead: since when this node keeps back a thing
 	// made once for the group, and since when it keeps the group's tasks
@@ -102,8 +101,7 @@ type ClusterState struct {
 	// alone (tests: parallel warm-start tests on slow CI runners).
 	firstSyncWaitNS atomic.Int64
 	// testClocks stands in for the clocks of the members in reach (tests).
-	testClocks  atomic.Pointer[func() []time.Duration]
-	groupConfig atomic.Pointer[string]
+	testClocks atomic.Pointer[func() []time.Duration]
 	// shared are the whole values the group shares (shared.go);
 	// sharedMu around taking and publishing them.
 	shared   []sharedThing
@@ -134,11 +132,10 @@ func newClusterState(core modules.SchildCore, settings config.ClusterConfig) *Cl
 	return &ClusterState{core: core, settings: settings, loops: background_loops.BackgroundLoops{Log: core.Log}}
 }
 
-// Open opens the node and binds the port of the mesh. A node that cannot run (its port
+// open opens the node and binds the port of the mesh. A node that cannot run (its port
 // is taken, its key does not load, it belongs to no group) refuses the start, so no
 // gateway of a group runs alone while its readiness answer says 200.
-func (s *ClusterState) Open(gateway group.Gateway) error {
-	s.gateway = gateway
+func (s *ClusterState) open() error {
 	dir := mesh.Dir(s.core.DataDir)
 	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: s.settings.Listen, Log: s.core.Log, Peers: s.settings.Peers})
 	if errors.Is(err, mesh.ErrNoGroup) {
@@ -193,7 +190,7 @@ func (s *ClusterState) startNode() {
 	s.startGroupVersions(ctx)
 	s.startClockWatch(ctx)
 	if s.core.Config().CaddyIngress() {
-		s.startGroupFiles(ctx, s.gateway.StorageRoot())
+		s.startGroupFiles(ctx, s.core.ForCluster.StorageRoot())
 	}
 	if f := testBeforeMesh; f != nil {
 		f(s)

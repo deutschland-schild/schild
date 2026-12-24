@@ -22,13 +22,21 @@ func init() { setGroupHashKey = clusterimpl.SetHashKey }
 
 // State is the group of this gateway, as the tests look into it.
 func (gw *Gateway) State() *clusterimpl.ClusterState {
-	s, _ := gw.Group().(*clusterimpl.ClusterState)
-	return s
+	for _, m := range gw.RunningModules() {
+		if m, ok := m.(*clusterimpl.ClusterService); ok {
+			s, _ := m.Group().(*clusterimpl.ClusterState)
+			return s
+		}
+	}
+	return nil
 }
+
+// Group is State under the name the tests of the traffic use, nil without cluster.enabled.
+func (gw *Gateway) Group() *clusterimpl.ClusterState { return gw.State() }
 
 // StateAlone knows what a group would share of this gateway. It has no node.
 func (gw *Gateway) StateAlone() *clusterimpl.ClusterState {
-	state, err := clusterimpl.StateWithoutNode(gw.core(), gw.forGroup(), gw.modules.Load().running)
+	state, err := clusterimpl.StateWithoutNode(gw.core(), gw.modules.Load().running)
 	if err != nil {
 		panic(err) // the gateway runs with these modules
 	}

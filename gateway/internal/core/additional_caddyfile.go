@@ -38,7 +38,7 @@ func (gw *Gateway) readAdditional(additional string) (next *caddy_config.Checked
 	// starts from what runs then.
 	defer resumeChanges(gw.pauseChanges())
 	running := gw.ingress.Now()
-	if running.JSON == nil || gw.Draining() {
+	if running.JSON == nil || gw.leaving.Load() {
 		return nil, "", errors.New("this gateway is starting or stopping")
 	}
 	if additional == running.Additional {

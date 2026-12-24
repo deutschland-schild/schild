@@ -13,12 +13,14 @@
 // in the folder for_cluster of the feature.
 //
 // The node starts with the first config and ends with the last one. Others find it with
-// HasGroup, nil on a gateway that runs alone:
+// HasGroup. Identity says who this gateway is in its group, and is empty for one that runs
+// alone. Group is nil there:
 //
 //   - Records, Routes, Files: what is shared as records, and the certificates
 //   - Status, Reasons, Erased: what the dashboard shows of the group
 //
-// HasJobsOfGroup is for work that one gateway does for all.
+// HasJobsOfGroup is for work that one gateway does for all. The hot path gets its GroupStage
+// from here: the balancer sends no request to a gateway that is not in step or that leaves.
 //
 // for_caddy_config has what a group changes in the config of Caddy: the certificates and the
 // keys of TLS session tickets lie in the storage of the group, and a stop waits for running
@@ -36,6 +38,12 @@
 // ClusterState holds the node and all that is known of the others. It outlives a reload.
 // ClusterService is what one config has of it. The node with its key, its store cluster.db and
 // its connections is the package mesh, which knows records and not what they mean.
+//
+//	Build of the first config   the gateway joins its group (JoinGroup)
+//	Load of the first config    the node opens cluster.db and binds its port
+//	Start of the first config   the node takes part
+//	LeaveTraffic                the balancer sees 503, and the gateway serves on for a while
+//	Stop of the last config     the node ends
 //
 // # Implementation details
 //

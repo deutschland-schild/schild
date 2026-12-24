@@ -54,7 +54,7 @@ func (s *ClusterState) syncShared(ctx context.Context) {
 	defer s.sharedMu.Unlock()
 	synced := node.Synced()
 	now := time.Now()
-	s.gateway.RetryRules(ctx)
+	s.core.ForCluster.RetryRules(ctx)
 	if !s.sharedDue.Swap(false) && len(s.sharedPending) == 0 && s.sharedRepair == nil && synced == s.sharedWasSynced && now.Sub(s.sharedRan) < sharedSafety {
 		return
 	}

@@ -9,22 +9,19 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
-// coreShares is what the core shares with the group, said as a module says it.
-type coreShares struct{ gw *Gateway }
-
 // agentPseudonymKey is the key behind the pseudonyms of clients in the agent API.
 const agentPseudonymKey = "agent_pseudonym_key_v1"
 
-// SharedValues are the settings the dashboard changes and the rule exceptions.
-func (c coreShares) SharedValues() []group.SharedValue {
-	return append(c.gw.rulesWithoutModule(), []group.SharedValue{
-		{Key: retention.StoreKey, Depth: 1, Take: c.gw.takeRetention},
-		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: c.gw.takeRuleExceptions},
+// sharedValues are the settings the dashboard changes and the rule exceptions.
+func (gw *Gateway) sharedValues() []modules.ValueForGroup {
+	return append(gw.rulesWithoutModule(), []modules.ValueForGroup{
+		{Key: retention.StoreKey, Depth: 1, Take: gw.takeRetention},
+		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: gw.takeRuleExceptions},
 
 		// The agent API reads this key at its first call: a node that served agents
 		// before it joined names clients its own way until its next start.
@@ -32,10 +29,9 @@ func (c coreShares) SharedValues() []group.SharedValue {
 	}...)
 }
 
-// SharedTables are the tables of schild.db that a group has in common.
-func (c coreShares) SharedTables() []group.SharedTable {
-	gw := c.gw
-	return []group.SharedTable{
+// sharedTables are the tables of schild.db that a group has in common.
+func (gw *Gateway) sharedTables() []modules.TableForGroup {
+	return []modules.TableForGroup{
 		// Of modules, which put them in force (sharedTables). A build without the
 		// module shares them all the same: its state would differ from that of its
 		// group otherwise.
@@ -148,5 +144,3 @@ func (gw *Gateway) takeRuleExceptions(ctx context.Context, old, v []byte) error 
 	gw.grants, gw.exceptions, gw.exceptionNums = next, view, nums
 	return nil
 }
-
-var _ group.SharesOfGateway = coreShares{}

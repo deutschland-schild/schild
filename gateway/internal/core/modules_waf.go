@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -30,7 +29,7 @@ func (gw *Gateway) forWAF() modules.ForWAF {
 // a build without it: its state would differ from that of its group otherwise. When the
 // group switches a rule repository on, the gate refuses the requests, because nothing here
 // inspects them.
-func (gw *Gateway) rulesWithoutModule() []group.SharedValue {
+func (gw *Gateway) rulesWithoutModule() []modules.ValueForGroup {
 	if gw.rules() != nil {
 		return nil
 	}
@@ -41,7 +40,7 @@ func (gw *Gateway) rulesWithoutModule() []group.SharedValue {
 		gw.rulesOn.Store(len(waf.SwitchedOn(shared)) > 0)
 		return nil
 	}
-	return []group.SharedValue{{Key: waf.RuntimeConfigKey, Depth: 2, Take: take}, {Key: waf.RuleOwnersKey, Depth: 1}}
+	return []modules.ValueForGroup{{Key: waf.RuntimeConfigKey, Depth: 2, Take: take}, {Key: waf.RuleOwnersKey, Depth: 1}}
 }
 
 // rulesChanged notes the settings the module has now for the annotations of the charts.

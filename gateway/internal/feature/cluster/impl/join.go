@@ -61,7 +61,7 @@ func join(core modules.SchildCore, settings *config.ClusterConfig) (who group.Id
 	node, err := mesh.ReadIdentity(dir)
 	switch {
 	case errors.Is(err, mesh.ErrNoGroup):
-		// ClusterState.Open refuses it, and says how to set the node up.
+		// ClusterState.open refuses it, and says how to set the node up.
 	case err != nil:
 		return who, errDoesNotOpen(err, dir)
 	default:

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // orderedModule tells when it starts and stops. Its slots have the same number.
@@ -45,7 +44,7 @@ func TestReloadFollowsTheSlots(t *testing.T) {
 	}
 	gw := &Gateway{loopsCtx: t.Context()}
 	gw.modules.Store(&moduleSet{running: modulesOf("old")})
-	gw.replaceModules(t.Context(), &moduleSet{running: modulesOf("new"), group: group.Alone, hotPath: hotPathStub{}})
+	gw.replaceModules(t.Context(), &moduleSet{running: modulesOf("new"), hotPath: hotPathStub{}})
 	if gw.loops.Wait(5*time.Second) != nil {
 		t.Fatal("the listeners do not end")
 	}

@@ -29,8 +29,8 @@ func TestSettingsFromCaddy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g := m.Membership(); g == nil || g.Listen != "10.0.0.2:8790" || g.DrainDelay != 0 || g.DrainGrace != 30*time.Second {
-		t.Errorf("membership %+v", g)
+	if g := m.Membership(); g == nil || m.Listen != "10.0.0.2:8790" || m.Drain.Delay() != 0 || g.DrainGrace != 30*time.Second {
+		t.Errorf("settings %+v, membership %+v", m.ClusterConfig, g)
 	}
 	if m, err = load(t, `{}`); err != nil || m.Membership() != nil {
 		t.Errorf("without settings the gateway is in a group: %v", err)

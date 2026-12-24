@@ -9,7 +9,6 @@ import (
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
@@ -35,7 +34,7 @@ func TestDestructLeavesARunningNode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Open(group.Gateway{}); err != nil {
+		if err := s.open(); err != nil {
 			t.Fatal(err)
 		}
 		s.running.Store(running)

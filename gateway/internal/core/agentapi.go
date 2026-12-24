@@ -82,7 +82,11 @@ func (gw *Gateway) setConfigHash(localRules string) {
 	h.Write([]byte(localRules))
 	hash := hex.EncodeToString(h.Sum(nil))
 	gw.configHash.Store(&hash)
-	if g := gw.Group(); g != nil {
-		g.SetConfig(raw, localRules)
-	}
+	gw.loaded.Store(&loadedConfig{schildYAML: raw, localRules: localRules})
+}
+
+// loadedConfig are schild.yaml and the rules of rules.d.
+type loadedConfig struct {
+	schildYAML []byte
+	localRules string
 }

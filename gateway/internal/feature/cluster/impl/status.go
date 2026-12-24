@@ -212,6 +212,17 @@ func (s *ClusterState) tellVersions(ctx context.Context) {
 	node.Tell(ctx, tellConfig, body)
 }
 
+// waitForBalancer waits for cluster.drain.delay_s. The balancer sees the readiness in that
+// time and sends new connections elsewhere, before a single one is refused.
+func (s *ClusterState) waitForBalancer() {
+	delay := s.settings.Drain.Delay()
+	if delay <= 0 {
+		return
+	}
+	s.core.Log.Info("cluster: this node left traffic (readiness 503), it stops when the balancer had time to see it", "delay", delay.String(), "grace", s.settings.Drain.Grace().String())
+	<-time.After(delay)
+}
+
 // Leave marks this node as leaving traffic and says so to the group
 // at once: the loop that tells every five seconds may have ended by then.
 func (s *ClusterState) Leave() {
@@ -233,10 +244,7 @@ func hexText(s string, n int) bool {
 
 func (s *ClusterState) ownVersions() nodeVersions {
 	now := time.Now()
-	v := nodeVersions{Version: buildinfo.String(), Vitals: s.ownVitals(now), Now: now.UTC().Format(time.RFC3339Nano)}
-	if p := s.groupConfig.Load(); p != nil {
-		v.Config = *p
-	}
+	v := nodeVersions{Version: buildinfo.String(), Config: s.ownConfigVersion(), Vitals: s.ownVitals(now), Now: now.UTC().Format(time.RFC3339Nano)}
 	s.stateWatch.mu.Lock()
 	if own := s.stateWatch.own; own != nil {
 		v.State = make(map[string]string, len(own.hashes))
@@ -260,7 +268,7 @@ func (s *ClusterState) ownVitals(now time.Time) *group.GroupVitals {
 	switch {
 	case s.draining.Load():
 		v.Service = "draining"
-	case s.gateway.Ready():
+	case s.core.ForCluster.Ready():
 		v.Service = "ready"
 	}
 	for _, module := range s.connected.Load().vitals {
@@ -506,10 +514,11 @@ func (s *ClusterState) Reasons() []string {
 	return out
 }
 
-// SetConfig keeps the version of the configuration for the others.
-func (s *ClusterState) SetConfig(schildYAML []byte, localRules string) {
-	version := groupConfigVersion(withClusterSettings(schildYAML, s.settings), localRules)
-	s.groupConfig.Store(&version)
+// ownConfigVersion is the version of the configuration of this gateway. The group compares
+// it, and nothing of the files leaves this gateway.
+func (s *ClusterState) ownConfigVersion() string {
+	schildYAML, localRules := s.core.ForCluster.LoadedConfig()
+	return groupConfigVersion(withClusterSettings(schildYAML, s.settings), localRules)
 }
 
 // withClusterSettings is schild.yaml with the settings of the group as its section

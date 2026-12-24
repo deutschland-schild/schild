@@ -226,7 +226,7 @@ func (s *ClusterState) genericSeed() {
 		// (rule_exceptions_v3, while other gateways already ran
 		// this build) as a key of the store. Kept, the thing
 		// would be shared twice, once without its codec.
-		if !s.gateway.Retired[id] && !s.sharedNamed[contract.ClassSettings+"/"+id] {
+		if !s.core.ForCluster.Retired[id] && !s.sharedNamed[contract.ClassSettings+"/"+id] {
 			s.sharedGeneric[id] = true
 		}
 	}
@@ -236,7 +236,7 @@ func (s *ClusterState) genericSeed() {
 // unless it is named, retired or per node. A key that cannot be shared is
 // named with its reason, at most once per round.
 func (s *ClusterState) addGenericKey(id string) {
-	if s.sharedGeneric[id] || s.sharedNamed[contract.ClassSettings+"/"+id] || s.gateway.Retired[id] {
+	if s.sharedGeneric[id] || s.sharedNamed[contract.ClassSettings+"/"+id] || s.core.ForCluster.Retired[id] {
 		return
 	}
 	if !contract.SettingKey(id) {

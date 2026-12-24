@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	contractcluster "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
@@ -70,12 +71,50 @@ type ForHotPath struct {
 	Summary func(outcome, country string, t time.Time)
 }
 
-// ForCluster is what the core does for the group of gateways. TEMPORARY: until the events
-// and the audit log are modules, which ask the group themselves who this gateway is.
+// ForCluster is what the core does for the group of gateways. TEMPORARY: until the events,
+// the audit log, the rule exceptions, the released clients and the retention are modules,
+// which share and erase what is theirs, and ask the group themselves who this gateway is.
 type ForCluster struct {
+	// SharedValues and SharedTables are what the core shares, said as a module says it.
+	SharedValues func() []ValueForGroup
+	SharedTables func() []TableForGroup
+	// Retired are values an earlier build shared. This one neither hands them over nor
+	// takes them.
+	Retired map[string]bool
+	// RetryRules builds the rules again when they did not build with what the group sent.
+	// It is called before each look at the shared values.
+	RetryRules func(ctx context.Context)
+	// Ready: the gate is ready and this gateway is in service.
+	Ready func() bool
+	// Erase deletes what the core holds of a client that another gateway erased.
+	Erase func(ctx context.Context, client netip.Addr, e *contractcluster.Erasure)
+	// InstalledAt names the data directory by its first start, "" when unknown.
+	InstalledAt func(ctx context.Context) string
+	// StorageRoot is where Caddy keeps its certificates.
+	StorageRoot func() string
+	// LoadedConfig are schild.yaml and the rules of rules.d as they were loaded last.
+	LoadedConfig func() (schildYAML []byte, localRules string)
+	// EndProcess ends the process as SIGTERM does. It returns at once.
+	EndProcess func()
 	// NameGateway gives this gateway another name in its events and in the audit log than
 	// node_name. Called in the Connect of the first config, before either is written.
 	NameGateway func(name string)
+}
+
+// ValueForGroup is a cluster.SharedValue, which says what its fields mean.
+type ValueForGroup struct {
+	Key      string
+	Depth    int
+	NameItem func(item []byte) (name string, valid bool, err error)
+	Whole    bool
+	Take     func(ctx context.Context, old, value []byte) error
+}
+
+// TableForGroup is a cluster.SharedTable.
+type TableForGroup struct {
+	Class string
+	Name  string
+	Taken func(ctx context.Context)
 }
 
 // ForMonitoring is what the monitoring reads of the gate. TEMPORARY: until the evaluation

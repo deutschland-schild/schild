@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
@@ -237,7 +238,7 @@ func TestAuditClusterDrain(t *testing.T) {
 
 // nodeOf is the node of a gateway in its group, nil without one.
 func nodeOf(h *apptest.Harness) *mesh.Node {
-	g := h.Gateway.Group()
+	g := apptest.Module[cluster.HasGroup](h).Group()
 	if g == nil {
 		return nil
 	}

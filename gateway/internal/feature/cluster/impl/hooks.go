@@ -445,14 +445,13 @@ func (s *ClusterState) BetweenRounds(f func()) {
 
 // StateWithoutNode is a group without a node: what it would share of the gateway with these
 // modules (tests).
-func StateWithoutNode(core modules.SchildCore, gateway group.Gateway, others modules.Others) (*ClusterState, error) {
+func StateWithoutNode(core modules.SchildCore, others modules.Others) (*ClusterState, error) {
 	state := newClusterState(core, config.ClusterConfig{})
-	state.gateway = gateway
 	service := NewClusterService(false, state)
 	if err := service.Connect(others); err != nil {
 		return nil, err
 	}
-	service.TakeOver()
+	state.connected.Store(&service.connected)
 	return state, nil
 }
 

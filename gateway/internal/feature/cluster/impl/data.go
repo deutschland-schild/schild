@@ -144,7 +144,7 @@ type groupData struct {
 }
 
 func (s *ClusterState) dataEpoch(ctx context.Context) string {
-	return s.node.ID() + "@" + s.gateway.InstalledAt(ctx)
+	return s.node.ID() + "@" + s.core.ForCluster.InstalledAt(ctx)
 }
 
 // startGroupData shares events, incidents and requests: every node of a
