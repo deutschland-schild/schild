@@ -17,7 +17,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
@@ -28,6 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"

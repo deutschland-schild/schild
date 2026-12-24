@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 

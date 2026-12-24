@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
 // A checked body waits for the backend outside its transaction (ADR-0003,

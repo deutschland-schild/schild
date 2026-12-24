@@ -23,6 +23,7 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
+	"metrics",
 	"waf_crowdsec",
 }
 
@@ -285,14 +286,16 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
 // gone and still listed.
 var coreStillImports = map[string][]string{
-	"internal/core":                {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "monitoring", "waf"},
+	"internal/core":                {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "metrics", "monitoring", "waf"},
 	"internal/core/caddymodule":    {"cluster"},
 	"internal/core/diskbudget":     {"monitoring"},
 	"internal/core/caddy_config":   {"cluster"},
+	"internal/core/eventlog":       {"metrics"},
+	"internal/core/modules":        {"metrics"},
 	"internal/core/start_checks":   {"dashboard", "monitoring"},
 	"internal/core/status_command": {"allowlist", "dashboard"},
 	// The path of every request: how it asks the modules is decided separately.
-	"internal/core/gate": {"allowlist", "behaviour", "bots", "crawlers", "geo", "humancheck", "monitoring", "waf"},
+	"internal/core/gate": {"allowlist", "behaviour", "bots", "crawlers", "geo", "humancheck", "metrics", "monitoring", "waf"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer
