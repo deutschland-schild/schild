@@ -1,4 +1,4 @@
-package jobs
+package impl
 
 import (
 	"context"
@@ -8,47 +8,14 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 )
 
-// Store keeps the notes of the tasks: for a single gateway rows of its own
-// database, for a group records every node holds (class jobs). A note is a
-// time under an id; ids are the task's name and names derived from it:
-//
-//	<name>          when the latest run started or last said it is alive
-//	<name>.period   the period of the latest run (the instant it was due)
-//	<name>.done     the latest period that was finished
-//	<name>.i.<h>    the period for which the item with hash h is done
-type Store interface {
-	// Get returns the note under id; ok false: none.
-	Get(id string) (at time.Time, ok bool)
-	// Put writes the note; expires zero: it is kept.
-	Put(id string, at time.Time, expires time.Time) error
-}
-
-// Lead says whether this process may run tasks now, and serialises a run
-// against the others that may. A single gateway always leads.
-type Lead interface {
-	// Leads reports whether this process is the one that runs tasks.
-	Leads() bool
-	// Lock and Unlock hold the task's run against every other process.
-	Lock(ctx context.Context, name string) error
-	Unlock(ctx context.Context, name string)
-	// Settle is how long Leads has to hold without a break before a run.
-	Settle() time.Duration
-}
-
-// Task is one named task.
+// Task is a job with the clock it runs by.
 type Task struct {
-	// Name: 1 to MaxName of a-z, 0-9, "_", "-". The same on every node.
-	Name string
-	// Schedule is asked at every look, so a schedule changed while the
-	// process runs holds from the next look on.
-	Schedule func() Schedule
-	// Run does the work of one period. It may be called again for the same
-	// period after a failure or a takeover: it asks run.Done before each
-	// item and calls run.Note after it. An error leaves the period
-	// unfinished; it is taken up again after the grace time.
-	Run func(ctx context.Context, run *Run) error
+	jobs.GroupJob
 	// Now is the clock (tests); nil: time.Now.
 	Now func() time.Time
 	// Look is how often the task is looked at; 0: one second.
@@ -56,53 +23,49 @@ type Task struct {
 	Log  *slog.Logger
 }
 
-// ErrTooManyItems: a run noted more than MaxItems items.
-var ErrTooManyItems = errors.New("jobs: a run notes at most 256 items")
-
-// Run is one run of a task for one period.
-type Run struct {
-	// Period is the instant the period was due (UTC, whole seconds). The
-	// same for every run of the period, on every node.
-	Period time.Time
-	// Resumed: the period was started before and not finished.
-	Resumed bool
-
-	st      Store
-	name    string
-	expires time.Time
-	mu      sync.Mutex
-	noted   int
-}
+// errTooManyItems: a run noted more than maxItems items.
+var errTooManyItems = errors.New("jobs: a run notes at most 256 items")
 
 func itemID(name, item string) string {
 	h := sha256.Sum256([]byte(item))
 	return name + ".i." + hex.EncodeToString(h[:8])
 }
 
-// Done reports whether item was noted as done for this period, by this
-// run or by a run before it, on whichever node.
-func (r *Run) Done(item string) bool {
-	at, ok := r.st.Get(itemID(r.name, item))
-	return ok && at.Equal(r.Period)
+// itemNotes are the notes of one run about its items.
+type itemNotes struct {
+	store   cluster.JobNotes
+	job     string
+	period  time.Time
+	expires time.Time
+
+	lock  sync.Mutex
+	noted int
 }
 
-// Note records that item is done for this period. Call it after the item's
-// work succeeded: between the work and the note the run may break off, and
-// then the item is done once more (at least once, not exactly once).
-func (r *Run) Note(item string) error {
-	r.mu.Lock()
-	if r.noted >= MaxItems {
-		r.mu.Unlock()
-		return ErrTooManyItems
+func newRun(store cluster.JobNotes, job string, period time.Time, resumed bool, expires time.Time) *jobs.Run {
+	notes := &itemNotes{store: store, job: job, period: period, expires: expires}
+	return &jobs.Run{Period: period, Resumed: resumed, Done: notes.isDone, Note: notes.note}
+}
+
+func (n *itemNotes) isDone(item string) bool {
+	at, ok := n.store.Get(itemID(n.job, item))
+	return ok && at.Equal(n.period)
+}
+
+func (n *itemNotes) note(item string) error {
+	n.lock.Lock()
+	if n.noted >= maxItems {
+		n.lock.Unlock()
+		return errTooManyItems
 	}
-	r.noted++
-	r.mu.Unlock()
-	return r.st.Put(itemID(r.name, item), r.Period, r.expires)
+	n.noted++
+	n.lock.Unlock()
+	return n.store.Put(itemID(n.job, item), n.period, n.expires)
 }
 
-// ValidName reports whether s names a task.
-func ValidName(s string) bool {
-	if s == "" || len(s) > MaxName {
+// validName reports whether s names a task.
+func validName(s string) bool {
+	if s == "" || len(s) > maxName {
 		return false
 	}
 	for _, c := range s {
@@ -125,7 +88,13 @@ const (
 )
 
 // decide says what a look at the task's notes asks for at now.
-func decide(name string, s Schedule, st Store, now time.Time) (action, time.Time) {
+// The ids of the notes are the name of the job and names derived from it:
+//
+//	<name>          when the latest run started or last said it is alive
+//	<name>.period   the period of the latest run (the instant it was due)
+//	<name>.done     the latest period that was finished
+//	<name>.i.<h>    the period for which the item with hash h is done
+func decide(name string, s schedule, st cluster.JobNotes, now time.Time) (action, time.Time) {
 	if s.off() || s.check() != nil {
 		return actNone, time.Time{}
 	}
@@ -175,12 +144,12 @@ func decide(name string, s Schedule, st Store, now time.Time) (action, time.Time
 
 // Loop looks at the task until ctx ends and runs it when it is due and
 // this process leads. Call it on every node with the same task.
-func Loop(ctx context.Context, st Store, lead Lead, t Task) {
+func Loop(ctx context.Context, st cluster.JobNotes, lead cluster.JobLead, t Task) {
 	log := t.Log
 	if log == nil {
 		log = slog.Default()
 	}
-	if !ValidName(t.Name) || t.Schedule == nil || t.Run == nil {
+	if !validName(t.Name) || t.Schedule == nil || t.Run == nil {
 		log.Error("job not started: it needs a name of a-z, 0-9, _ and -, a schedule and a task", "job", t.Name)
 		return
 	}
@@ -201,7 +170,7 @@ func Loop(ctx context.Context, st Store, lead Lead, t Task) {
 			return
 		case <-tick.C:
 		}
-		s := t.Schedule()
+		s := schedule{t.Schedule()}
 		if err := s.check(); err != nil {
 			continue
 		}
@@ -230,7 +199,7 @@ func Loop(ctx context.Context, st Store, lead Lead, t Task) {
 }
 
 // once does what the notes ask for, under the task's lock.
-func once(ctx context.Context, st Store, lead Lead, t Task, s Schedule, now func() time.Time, log *slog.Logger) {
+func once(ctx context.Context, st cluster.JobNotes, lead cluster.JobLead, t Task, s schedule, now func() time.Time, log *slog.Logger) {
 	// Under the lock: another process may have run it in the meantime.
 	act, period := decide(t.Name, s, st, now())
 	if act == actNone || !lead.Leads() {
@@ -272,7 +241,7 @@ func once(ctx context.Context, st Store, lead Lead, t Task, s Schedule, now func
 	}()
 	// The notes of the items are dropped when two periods have passed.
 	expires := now().UTC().Add(min(2*s.nominal()+24*time.Hour, 40*24*time.Hour)).Truncate(time.Second)
-	run := &Run{Period: period, Resumed: act == actResume, st: st, name: t.Name, expires: expires}
+	run := newRun(st, t.Name, period, act == actResume, expires)
 	err := t.Run(rctx, run)
 	stop()
 	wg.Wait()
@@ -288,10 +257,10 @@ func once(ctx context.Context, st Store, lead Lead, t Task, s Schedule, now func
 	}
 }
 
-// Alone is the Lead of a single gateway.
-type Alone struct{}
+// alone is the cluster.JobLead of a single gateway.
+type alone struct{}
 
-func (Alone) Leads() bool                        { return true }
-func (Alone) Lock(context.Context, string) error { return nil }
-func (Alone) Unlock(context.Context, string)     {}
-func (Alone) Settle() time.Duration              { return 0 }
+func (alone) Leads() bool                        { return true }
+func (alone) Lock(context.Context, string) error { return nil }
+func (alone) Unlock(context.Context, string)     {}
+func (alone) Settle() time.Duration              { return 0 }

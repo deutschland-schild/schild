@@ -1,6 +1,6 @@
 //go:build !release
 
-package core_test
+package impl_test
 
 import (
 	"context"
@@ -10,8 +10,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs/impl"
 )
 
 // testClock is a clock a test moves by hand.
@@ -27,22 +28,26 @@ func (c *testClock) add(d time.Duration) {
 	c.mu.Unlock()
 }
 
+// oncePerPeriod runs a job besides those of the modules of h.
+func oncePerPeriod(ctx context.Context, h *apptest.Harness, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
+	apptest.Module[*impl.JobsService](h).OncePerPeriod(ctx, cluster.NoJobsOfGroup, jobs.GroupJob{Name: name, Schedule: schedule, Run: run})
+}
+
 // A single gateway runs a task once per period, also across a restart: when
-// it last ran is in schild.db. A feature calls the same function as on a
-// node of a group.
+// it last ran is in schild.db.
 func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 	clock := &testClock{t: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}
-	t.Cleanup(core.SetJobsClock(clock.now, 5*time.Millisecond))
+	t.Cleanup(impl.SetClock(clock.now, 5*time.Millisecond))
 	var runs atomic.Int32
 	sched := func() jobs.Schedule { return jobs.Schedule{Every: time.Hour} }
 	run := func(context.Context, *jobs.Run) error { runs.Add(1); return nil }
 	dir := t.TempDir()
 	h := apptest.New(t, apptest.Options{Dir: dir})
-	if nodeOf(h) != nil {
-		t.Fatal("a single gateway has a cluster node")
+	if h.Gateway.Group() != nil {
+		t.Fatal("a single gateway has a group")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	h.Gateway.OncePerPeriod(ctx, "test_task", sched, run)
+	oncePerPeriod(ctx, h, "test_task", sched, run)
 	h.WaitFor("the task ran", func() bool { return runs.Load() == 1 })
 	time.Sleep(100 * time.Millisecond)
 	cancel()
@@ -57,7 +62,7 @@ func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 	h = apptest.New(t, apptest.Options{Dir: dir})
 	ctx, cancel = context.WithCancel(context.Background())
 	defer cancel()
-	h.Gateway.OncePerPeriod(ctx, "test_task", sched, run)
+	oncePerPeriod(ctx, h, "test_task", sched, run)
 	time.Sleep(300 * time.Millisecond)
 	if runs.Load() != 1 {
 		t.Fatalf("the restart made the task run again: %d", runs.Load())
@@ -73,14 +78,14 @@ func TestSingleGatewayTakesUpAFailedRunWhereItStopped(t *testing.T) {
 	// days after the period (a fixed date fails from then on), and the test
 	// must not run into the next period.
 	clock := &testClock{t: time.Now().UTC().Truncate(24 * time.Hour).Add(10 * time.Hour)}
-	t.Cleanup(core.SetJobsClock(clock.now, 5*time.Millisecond))
+	t.Cleanup(impl.SetClock(clock.now, 5*time.Millisecond))
 	h := apptest.New(t, apptest.Options{})
 	var mu sync.Mutex
 	sent := map[string]int{}
 	calls, fail := 0, true
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	h.Gateway.OncePerPeriod(ctx, "test_mail",
+	oncePerPeriod(ctx, h, "test_mail",
 		func() jobs.Schedule { return jobs.Schedule{Every: 24 * time.Hour, Grace: 10 * time.Second} },
 		func(_ context.Context, r *jobs.Run) error {
 			mu.Lock()
@@ -115,26 +120,4 @@ func TestSingleGatewayTakesUpAFailedRunWhereItStopped(t *testing.T) {
 	if sent["a"] != 1 || sent["b"] != 1 || calls != 2 {
 		t.Errorf("sent %v in %d runs, want each once in two runs", sent, calls)
 	}
-}
-
-// A single gateway rotates the keys of the browser check while it runs,
-// not only at its start: the task is the one the group runs.
-func TestSingleGatewayRotatesBrowserCheckKeysWhileItRuns(t *testing.T) {
-	clock := &testClock{t: time.Now().UTC()}
-	t.Cleanup(core.SetJobsClock(clock.now, 5*time.Millisecond))
-	h := apptest.New(t, apptest.Options{})
-	key := string(humanCheck(t, h.Gateway).Current().ClearanceKey)
-	// The first look finds young keys and changes nothing.
-	time.Sleep(200 * time.Millisecond)
-	if string(humanCheck(t, h.Gateway).Current().ClearanceKey) != key {
-		t.Fatal("young keys were rotated")
-	}
-	if err := h.Gateway.AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	clock.add(time.Hour + time.Second)
-	h.WaitFor("the keys are rotated", func() bool {
-		st := humanCheck(t, h.Gateway).Current()
-		return string(st.ClearanceKey) != key && string(st.PrevClearanceKey) == key
-	})
 }

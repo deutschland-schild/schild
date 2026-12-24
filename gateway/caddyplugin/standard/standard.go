@@ -21,6 +21,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/geo/caddymodule"            // schild.geo
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/caddymodule"     // schild.humancheck
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/caddymodule" // schild.integrationapi
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/jobs/caddymodule"           // schild.jobs
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/caddymodule"        // schild.metrics
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"     // schild.monitoring
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/caddymodule"    // schild.servercheck

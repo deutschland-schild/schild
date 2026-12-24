@@ -1,4 +1,4 @@
-package jobs
+package impl
 
 import (
 	"context"
@@ -7,9 +7,12 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 )
 
-// memStore is a Store in memory, shared by "processes" of a test.
+// memStore is a cluster.JobNotes in memory, shared by "processes" of a test.
 type memStore struct {
 	mu sync.Mutex
 	m  map[string]time.Time
@@ -64,7 +67,7 @@ func utc(s string) time.Time {
 
 func TestTimeOfDayAcrossTheChangesOfTheClockInBerlin(t *testing.T) {
 	berlin(t)
-	s := Schedule{Daily: true, Hour: 2, Minute: 30, Zone: "Europe/Berlin"}
+	s := schedule{jobs.Schedule{Daily: true, Hour: 2, Minute: 30, Zone: "Europe/Berlin"}}
 	for _, c := range []struct{ now, want, why string }{
 		// A usual winter day: 02:30 CET is 01:30 UTC.
 		{"2026-03-28T12:00:00Z", "2026-03-28T01:30:00Z", "winter"},
@@ -88,7 +91,7 @@ func TestTimeOfDayAcrossTheChangesOfTheClockInBerlin(t *testing.T) {
 	}
 	// One day of the week only.
 	mon := time.Monday
-	w := Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin", Weekday: &mon}
+	w := schedule{jobs.Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin", Weekday: &mon}}
 	if got := w.latest(utc("2026-11-22T12:00:00Z")); !got.Equal(utc("2026-11-16T06:00:00Z")) { // a Sunday: last Monday
 		t.Errorf("weekly: %s", got.Format(time.RFC3339))
 	}
@@ -99,21 +102,21 @@ func TestTimeOfDayAcrossTheChangesOfTheClockInBerlin(t *testing.T) {
 
 func TestScheduleIsChecked(t *testing.T) {
 	day := time.Weekday(9)
-	for _, s := range []Schedule{
+	for _, s := range []jobs.Schedule{
 		{Every: time.Hour, Daily: true},
 		{Daily: true, Hour: 24},
 		{Daily: true, Minute: 60},
 		{Daily: true, Zone: "Mars/Olympus"},
 		{Daily: true, Weekday: &day},
 	} {
-		if s.check() == nil {
+		if (schedule{s}).check() == nil {
 			t.Errorf("schedule %+v accepted", s)
 		}
 	}
-	if (Schedule{}).check() != nil || !(Schedule{}).off() {
+	if (schedule{}).check() != nil || !(schedule{}).off() {
 		t.Error("the zero schedule has to be valid and off")
 	}
-	if (Schedule{Grace: time.Nanosecond}).grace() != MinGrace || (Schedule{Grace: 48 * time.Hour}).grace() != MaxGrace || (Schedule{}).grace() != DefaultGrace {
+	if (schedule{jobs.Schedule{Grace: time.Nanosecond}}).grace() != MinGrace || (schedule{jobs.Schedule{Grace: 48 * time.Hour}}).grace() != maxGrace || (schedule{}).grace() != defaultGrace {
 		t.Error("grace not bounded")
 	}
 }
@@ -126,12 +129,12 @@ type runner struct {
 
 // start runs the loop of a task and stops it when the test ends. A test that
 // fails before its own stop then leaves no goroutine in the synctest bubble.
-func start(t *testing.T, st Store, lead Lead, c *clock, name string, sched func() Schedule, run func(context.Context, *Run) error) *runner {
+func start(t *testing.T, st cluster.JobNotes, lead cluster.JobLead, c *clock, name string, sched func() jobs.Schedule, run func(context.Context, *jobs.Run) error) *runner {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &runner{cancel: cancel, done: make(chan struct{})}
 	go func() {
 		defer close(r.done)
-		Loop(ctx, st, lead, Task{Name: name, Schedule: sched, Run: run, Now: c.now, Look: 2 * time.Millisecond})
+		Loop(ctx, st, lead, Task{GroupJob: jobs.GroupJob{Name: name, Schedule: sched, Run: run}, Now: c.now, Look: 2 * time.Millisecond})
 	}()
 	t.Cleanup(r.stop)
 	return r
@@ -144,7 +147,7 @@ type counter struct {
 	periods []time.Time
 }
 
-func (c *counter) run(_ context.Context, r *Run) error {
+func (c *counter) run(_ context.Context, r *jobs.Run) error {
 	c.mu.Lock()
 	c.periods = append(c.periods, r.Period)
 	c.mu.Unlock()
@@ -172,8 +175,8 @@ func waitFor(t *testing.T, what string, f func() bool) {
 func TestIntervalRunsOncePerPeriodAlsoAcrossARestartAndAClockPutBack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T10:00:00Z")}, &counter{}
-		sched := func() Schedule { return Schedule{Every: time.Hour} }
-		r := start(t, st, Alone{}, c, "task", sched, cnt.run)
+		sched := func() jobs.Schedule { return jobs.Schedule{Every: time.Hour} }
+		r := start(t, st, alone{}, c, "task", sched, cnt.run)
 		waitFor(t, "the first run", func() bool { return cnt.n() == 1 })
 		settle()
 		if cnt.n() != 1 {
@@ -181,7 +184,7 @@ func TestIntervalRunsOncePerPeriodAlsoAcrossARestartAndAClockPutBack(t *testing.
 		}
 		// The process ends and starts again: the notes say the period ran.
 		r.stop()
-		r = start(t, st, Alone{}, c, "task", sched, cnt.run)
+		r = start(t, st, alone{}, c, "task", sched, cnt.run)
 		settle()
 		c.add(59 * time.Minute)
 		settle()
@@ -207,17 +210,17 @@ func TestTimeOfDayStartsWithItsNextOccurrenceAndASwitchedOffTaskNeverRuns(t *tes
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T14:00:00Z")}, &counter{} // 15:00 in Berlin
 		var mu sync.Mutex
-		s := Schedule{}
-		sched := func() Schedule { mu.Lock(); defer mu.Unlock(); return s }
-		set := func(n Schedule) { mu.Lock(); s = n; mu.Unlock() }
-		r := start(t, st, Alone{}, c, "summary", sched, cnt.run)
+		s := jobs.Schedule{}
+		sched := func() jobs.Schedule { mu.Lock(); defer mu.Unlock(); return s }
+		set := func(n jobs.Schedule) { mu.Lock(); s = n; mu.Unlock() }
+		r := start(t, st, alone{}, c, "summary", sched, cnt.run)
 		defer r.stop()
 		settle()
 		if cnt.n() != 0 {
 			t.Fatal("a task that is switched off ran")
 		}
 		// Set up at 15:00 for 07:00: it does not send for this morning.
-		set(Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"})
+		set(jobs.Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"})
 		settle()
 		if cnt.n() != 0 {
 			t.Fatal("a task set up after its time of day ran at once")
@@ -240,10 +243,10 @@ func TestAChangedTimeOfDayBringsNoSecondRunOfAPeriodThatRan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T14:00:00Z")}, &counter{}
 		var mu sync.Mutex
-		s := Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"}
-		sched := func() Schedule { mu.Lock(); defer mu.Unlock(); return s }
-		set := func(n Schedule) { mu.Lock(); s = n; mu.Unlock() }
-		r := start(t, st, Alone{}, c, "summary", sched, cnt.run)
+		s := jobs.Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"}
+		sched := func() jobs.Schedule { mu.Lock(); defer mu.Unlock(); return s }
+		set := func(n jobs.Schedule) { mu.Lock(); s = n; mu.Unlock() }
+		r := start(t, st, alone{}, c, "summary", sched, cnt.run)
 		defer r.stop()
 		settle()
 		c.set(utc("2026-11-23T06:00:00Z")) // 07:00: runs
@@ -251,7 +254,7 @@ func TestAChangedTimeOfDayBringsNoSecondRunOfAPeriodThatRan(t *testing.T) {
 		// At noon the time is changed to 18:00. Today ran: 18:00 today is the
 		// same day's summary again and is left out.
 		c.set(utc("2026-11-23T11:00:00Z"))
-		set(Schedule{Daily: true, Hour: 18, Zone: "Europe/Berlin"})
+		set(jobs.Schedule{Daily: true, Hour: 18, Zone: "Europe/Berlin"})
 		settle()
 		c.set(utc("2026-11-23T17:00:00Z")) // 18:00 the same day
 		settle()
@@ -262,7 +265,7 @@ func TestAChangedTimeOfDayBringsNoSecondRunOfAPeriodThatRan(t *testing.T) {
 		waitFor(t, "the run at 18:00 the next day", func() bool { return cnt.n() == 2 })
 		// Back to 07:00 in the evening: the next morning is 13 hours later and runs.
 		c.set(utc("2026-11-24T19:00:00Z"))
-		set(Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"})
+		set(jobs.Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"})
 		settle()
 		if cnt.n() != 2 {
 			t.Fatal("a change back ran at once")
@@ -276,14 +279,14 @@ func TestAPeriodNobodyWasUpForRunsOnceWhenStillCurrentAndIsNeverMadeUpInARow(t *
 	berlin(t)
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T14:00:00Z")}, &counter{}
-		sched := func() Schedule { return Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"} }
-		r := start(t, st, Alone{}, c, "summary", sched, cnt.run)
+		sched := func() jobs.Schedule { return jobs.Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin"} }
+		r := start(t, st, alone{}, c, "summary", sched, cnt.run)
 		settle() // first seen: starts with the next occurrence
 		r.stop()
 		// Nobody is up for three mornings. At the next start, in the afternoon
 		// of the third day, the summary of that day runs, once.
 		c.set(utc("2026-11-25T13:00:00Z"))
-		r = start(t, st, Alone{}, c, "summary", sched, cnt.run)
+		r = start(t, st, alone{}, c, "summary", sched, cnt.run)
 		waitFor(t, "the late run", func() bool { return cnt.n() == 1 })
 		settle()
 		if cnt.n() != 1 || !cnt.periods[0].Equal(utc("2026-11-25T06:00:00Z")) {
@@ -294,12 +297,14 @@ func TestAPeriodNobodyWasUpForRunsOnceWhenStillCurrentAndIsNeverMadeUpInARow(t *
 		// With MaxLate a period that is too old is left out.
 		st, cnt = newMem(), &counter{}
 		c.set(utc("2026-11-22T14:00:00Z"))
-		late := func() Schedule { return Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin", MaxLate: 2 * time.Hour} }
-		r = start(t, st, Alone{}, c, "summary", late, cnt.run)
+		late := func() jobs.Schedule {
+			return jobs.Schedule{Daily: true, Hour: 7, Zone: "Europe/Berlin", MaxLate: 2 * time.Hour}
+		}
+		r = start(t, st, alone{}, c, "summary", late, cnt.run)
 		settle()
 		r.stop()
 		c.set(utc("2026-11-25T13:00:00Z")) // 7 hours after 07:00
-		r = start(t, st, Alone{}, c, "summary", late, cnt.run)
+		r = start(t, st, alone{}, c, "summary", late, cnt.run)
 		settle()
 		if cnt.n() != 0 {
 			t.Fatal("a period older than MaxLate ran")
@@ -315,13 +320,13 @@ func TestAPeriodNobodyWasUpForRunsOnceWhenStillCurrentAndIsNeverMadeUpInARow(t *
 func TestABrokenRunIsTakenUpAgainAndDoesOnlyWhatIsMissing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st, c := newMem(), &clock{t: utc("2026-11-22T10:00:00Z")}
-		sched := func() Schedule { return Schedule{Every: 24 * time.Hour, Grace: 10 * time.Second} }
+		sched := func() jobs.Schedule { return jobs.Schedule{Every: 24 * time.Hour, Grace: 10 * time.Second} }
 		var mu sync.Mutex
 		sent := map[string]int{}
 		var periods []time.Time
 		var resumed []bool
 		fail := true
-		run := func(_ context.Context, r *Run) error {
+		run := func(_ context.Context, r *jobs.Run) error {
 			mu.Lock()
 			periods = append(periods, r.Period)
 			resumed = append(resumed, r.Resumed)
@@ -343,7 +348,7 @@ func TestABrokenRunIsTakenUpAgainAndDoesOnlyWhatIsMissing(t *testing.T) {
 			}
 			return nil
 		}
-		r := start(t, st, Alone{}, c, "summary", sched, run)
+		r := start(t, st, alone{}, c, "summary", sched, run)
 		defer r.stop()
 		waitFor(t, "the first run", func() bool { mu.Lock(); defer mu.Unlock(); return len(periods) == 1 })
 		settle()
@@ -375,7 +380,7 @@ func TestABrokenRunIsTakenUpAgainAndDoesOnlyWhatIsMissing(t *testing.T) {
 	})
 }
 
-// lead is a Lead a test switches.
+// lead is a cluster.JobLead a test switches.
 type lead struct {
 	mu    sync.Mutex
 	leads bool
@@ -397,14 +402,14 @@ func (l *lead) Settle() time.Duration          { return 0 }
 func TestATakeOverFinishesTheRunOfTheProcessThatDied(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st, c := newMem(), &clock{t: utc("2026-11-22T10:00:00Z")}
-		sched := func() Schedule { return Schedule{Every: 24 * time.Hour, Grace: 9 * time.Second} }
+		sched := func() jobs.Schedule { return jobs.Schedule{Every: 24 * time.Hour, Grace: 9 * time.Second} }
 		lk := &sync.Mutex{}
 		first, second := &lead{leads: true, lock: lk}, &lead{lock: lk}
 		var mu sync.Mutex
 		sent := map[string][]string{}
 		hang := make(chan struct{})
-		run := func(who string, stall bool) func(context.Context, *Run) error {
-			return func(ctx context.Context, r *Run) error {
+		run := func(who string, stall bool) func(context.Context, *jobs.Run) error {
+			return func(ctx context.Context, r *jobs.Run) error {
 				for _, to := range []string{"a", "b", "c"} {
 					if r.Done(to) {
 						continue
@@ -458,7 +463,7 @@ func TestATakeOverFinishesTheRunOfTheProcessThatDied(t *testing.T) {
 func TestTwoProcessesRunAPeriodOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T10:00:00Z")}, &counter{}
-		sched := func() Schedule { return Schedule{Every: time.Hour} }
+		sched := func() jobs.Schedule { return jobs.Schedule{Every: time.Hour} }
 		lk := &sync.Mutex{}
 		var rs []*runner
 		for i := 0; i < 4; i++ {
@@ -480,25 +485,25 @@ func TestTwoProcessesRunAPeriodOnce(t *testing.T) {
 
 func TestARunNotesABoundedNumberOfItemsAndNamesAreChecked(t *testing.T) {
 	st := newMem()
-	r := &Run{Period: utc("2026-11-22T10:00:00Z"), st: st, name: "task"}
-	for i := 0; i < MaxItems; i++ {
+	r := newRun(st, "task", utc("2026-11-22T10:00:00Z"), false, time.Time{})
+	for i := 0; i < maxItems; i++ {
 		if err := r.Note(string(rune('a'+i%26)) + time.Duration(i).String()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := r.Note("one more"); !errors.Is(err, ErrTooManyItems) {
-		t.Errorf("item %d: %v", MaxItems+1, err)
+	if err := r.Note("one more"); !errors.Is(err, errTooManyItems) {
+		t.Errorf("item %d: %v", maxItems+1, err)
 	}
 	// The same item of another period is not done.
-	if (&Run{Period: utc("2026-11-23T10:00:00Z"), st: st, name: "task"}).Done("a0s") {
+	if newRun(st, "task", utc("2026-11-23T10:00:00Z"), false, time.Time{}).Done("a0s") {
 		t.Error("an item noted for one period counts for the next")
 	}
 	for _, n := range []string{"", "Upper", "with.dot", "with space", "abcdefghijklmnopqrstuvwxyzabcdefghijklmno"} {
-		if ValidName(n) {
+		if validName(n) {
 			t.Errorf("name %q accepted", n)
 		}
 	}
-	if !ValidName("daily_summary") || len(itemID("abcdefghijklmnopqrstuvwxyzabcdefghijklmn", "x")) > 64 {
+	if !validName("daily_summary") || len(itemID("abcdefghijklmnopqrstuvwxyzabcdefghijklmn", "x")) > 64 {
 		t.Error("a valid name refused, or an item id longer than a job record's id")
 	}
 }
@@ -509,7 +514,7 @@ func TestNotesOfTheBuildBeforeCountAsAFinishedPeriod(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st, c, cnt := newMem(), &clock{t: utc("2026-11-22T10:00:00Z")}, &counter{}
 		_ = st.Put("task", utc("2026-11-22T09:30:00Z"), time.Time{})
-		r := start(t, st, Alone{}, c, "task", func() Schedule { return Schedule{Every: time.Hour} }, cnt.run)
+		r := start(t, st, alone{}, c, "task", func() jobs.Schedule { return jobs.Schedule{Every: time.Hour} }, cnt.run)
 		defer r.stop()
 		settle()
 		if cnt.n() != 0 {

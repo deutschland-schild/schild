@@ -37,7 +37,7 @@ const (
 type StopSlot int
 
 const (
-	StopSlotFeatures   StopSlot = iota + 1 // they answer nobody any more
+	StopSlotFeatures   StopSlot = iota + 1 // they answer nobody any more, and no job runs
 	StopSlotEvents                         // writes the last event
 	StopSlotListeners                      // have seen the last event and the last request
 	StopSlotCluster                        // its loops read the numbers of the monitoring

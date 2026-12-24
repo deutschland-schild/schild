@@ -188,8 +188,8 @@ func (s *HumanCheckService) TakeHumanCheck(ctx context.Context, old, value []byt
 
 // GroupJobs looks at the keys every hour and rotates them when they are older
 // than a day.
-func (s *HumanCheckService) GroupJobs() []modules.GroupJob {
-	return []modules.GroupJob{{Name: keyRotationJob,
+func (s *HumanCheckService) GroupJobs() []jobs.GroupJob {
+	return []jobs.GroupJob{{Name: keyRotationJob,
 		Schedule: func() jobs.Schedule {
 			d := lookAtKeysEvery()
 			if d <= 0 {
@@ -249,5 +249,5 @@ var (
 	_ humancheck.HumanCheckPolicies        = (*HumanCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)
 	_ cluster.HasSharedValues              = (*HumanCheckService)(nil)
-	_ modules.HasGroupJobs                 = (*HumanCheckService)(nil)
+	_ jobs.HasGroupJobs                    = (*HumanCheckService)(nil)
 )

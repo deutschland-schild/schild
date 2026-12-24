@@ -23,7 +23,6 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
-	"jobs",
 	"waf_crowdsec",
 }
 
@@ -181,7 +180,6 @@ var askedOfAnyModule = map[string]string{
 	"ConnectsToOthers":          "any module may call others",
 	"EventLogObserver":          "any module may follow the event log",
 	"Guard":                     "any module may answer a request itself, today only accesslock does",
-	"HasGroupJobs":              "any module may have work for its group, today only humancheck does",
 	"HasOwnListener":            "agentapi and integrationapi",
 	"HasPreflightLines":         "any module may check its host, today only geo does",
 	"HasWebsiteSettings":        "crawlers and humancheck",
@@ -286,12 +284,11 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
 // gone and still listed.
 var coreStillImports = map[string][]string{
-	"internal/core":                {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "jobs", "metrics", "monitoring", "waf"},
+	"internal/core":                {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "metrics", "monitoring", "waf"},
 	"internal/core/caddymodule":    {"cluster"},
 	"internal/core/diskbudget":     {"monitoring"},
 	"internal/core/caddy_config":   {"cluster"},
 	"internal/core/eventlog":       {"metrics"},
-	"internal/core/modules":        {"jobs"},
 	"internal/core/start_checks":   {"dashboard", "monitoring"},
 	"internal/core/status_command": {"allowlist", "dashboard"},
 	// The path of every request: how it asks the modules is decided separately.
