@@ -177,14 +177,14 @@ func hasHandler(v any, name string) bool {
 	return false
 }
 
-// ValidateIngress provisions the prepared config without starting it, as
+// Validate provisions the prepared config without starting it, as
 // `caddy validate` does (modules, TLS policies, log writers), with a
 // temporary storage root so that validation never touches certificates.
 // The temporary directory is made in the system's temp directory, else in
 // the first of fallbackDirs that allows it (a container with a read-only
 // root file system has no writable /tmp, but a data volume); it is removed
 // again.
-func ValidateIngress(ing *Ingress, fallbackDirs ...string) error {
+func (ing *Ingress) Validate(fallbackDirs ...string) error {
 	var m map[string]any
 	if err := json.Unmarshal(ing.JSON, &m); err != nil {
 		return err

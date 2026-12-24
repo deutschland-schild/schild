@@ -92,7 +92,7 @@ func TestClusterIngressSharesStorageAndTicketKeys(t *testing.T) {
 		t.Errorf("session ticket keys are not shared: %v", m.Apps.TLS.SessionTickets.KeySource)
 	}
 	// The config provisions: both modules exist in this build.
-	if err := caddy_config.ValidateIngress(ing, t.TempDir()); err != nil {
+	if err := ing.Validate(t.TempDir()); err != nil {
 		t.Errorf("the group's ingress does not validate: %v", err)
 	}
 	// A single gateway keeps the file storage and its own ticket keys.

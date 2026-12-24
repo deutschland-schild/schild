@@ -91,8 +91,8 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	sites, inPart := srv.Routes, partsAroundBareRoutes(srv.Routes)
 	for i, r := range sites {
 		w := &walker{named: srv.NamedRoutes, inPart: inPart[i]}
-		g := w.routes([]route{siteRoute(r)}, false)
-		s := SiteRoute{Server: name, Hosts: routeHosts(r), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files, PluginConfig: w.pluginConfig,
+		g := w.routes([]route{r.withoutMatcher()}, false)
+		s := SiteRoute{Server: name, Hosts: r.hosts(), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files, PluginConfig: w.pluginConfig,
 			Off: w.off, OffForAPart: w.offForAPart, RunsSchild: w.schild, Names: w.names}
 		s.Guarded = w.schild && len(w.backends) == 0
 		if w.slashStar && !g {
@@ -114,8 +114,8 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	inPart = partsAroundBareRoutes(srv.Errors.Routes)
 	for i, r := range srv.Errors.Routes {
 		w := &walker{named: srv.NamedRoutes, inPart: inPart[i]}
-		w.routes([]route{siteRoute(r)}, false)
-		off := ofSiteThatIsOff(r, sites, found)
+		w.routes([]route{r.withoutMatcher()}, false)
+		off := r.ofSiteThatIsOff(sites, found)
 		for j := range sites {
 			if sameBlock(sites[j], r) {
 				found[j].Names = withNames(found[j].Names, w.names)
@@ -125,7 +125,7 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 		if len(w.backends) == 0 && !w.pluginConfig && !offForAPart {
 			continue
 		}
-		s := SiteRoute{Server: name, Hosts: routeHosts(r), Backends: w.backends, Errors: true, PluginConfig: w.pluginConfig,
+		s := SiteRoute{Server: name, Hosts: r.hosts(), Backends: w.backends, Errors: true, PluginConfig: w.pluginConfig,
 			Off: off, OffForAPart: offForAPart, RunsSchild: w.schild}
 		for i := range s.Backends {
 			s.Backends[i] += " (handle_errors)"
@@ -189,7 +189,7 @@ func withNames(names, more []string) []string {
 // off`. It may get errors of another
 // site too, when its matchers cover the host of that one. That opens nothing: everyone
 // reaches the same backend without schild through the site that is off.
-func ofSiteThatIsOff(errors route, sites []route, found []SiteRoute) bool {
+func (errors route) ofSiteThatIsOff(sites []route, found []SiteRoute) bool {
 	some := false
 	for i, r := range sites {
 		if !sameBlock(r, errors) {
@@ -357,7 +357,7 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 		}
 	case "reverse_proxy":
 		if !p {
-			w.backends = append(w.backends, describeBackend(h))
+			w.backends = append(w.backends, h.describeBackend())
 		}
 	case "file_server":
 		if !p {
@@ -471,7 +471,7 @@ func nestedRoutes(raw json.RawMessage, skipTop bool) []nestedList {
 	return out
 }
 
-func describeBackend(h handler) string {
+func (h handler) describeBackend() string {
 	kind := "reverse_proxy"
 	if h.Transport != nil && h.Transport.Protocol == "fastcgi" {
 		kind = "php_fastcgi"
@@ -489,15 +489,15 @@ func describeBackend(h handler) string {
 	return kind
 }
 
-// siteRoute drops the matcher of a top-level route: it selects the site
+// withoutMatcher drops the matcher of a top-level route: it selects the site
 // (host, and a path for addresses like example.de/api), so within the site
 // its handlers run unconditionally.
-func siteRoute(r route) route {
+func (r route) withoutMatcher() route {
 	r.Match = nil
 	return r
 }
 
-func routeHosts(r route) []string {
+func (r route) hosts() []string {
 	var hosts []string
 	for _, set := range r.Match {
 		if raw, ok := set["host"]; ok {

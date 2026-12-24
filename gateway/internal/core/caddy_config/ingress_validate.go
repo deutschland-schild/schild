@@ -9,7 +9,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 )
 
-// Validation of a prepared config: ValidateIngress provisions everything
+// Validation of a prepared config: Ingress.Validate provisions everything
 // Caddy would provision (`caddy validate`), but must leave no side effects
 // behind in the operator's file system. The helpers here replace the log
 // writers of the adapted config before Caddy opens them.

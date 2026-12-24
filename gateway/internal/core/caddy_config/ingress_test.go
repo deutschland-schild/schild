@@ -92,7 +92,7 @@ func TestValidateIngress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ValidateIngress(ing); err != nil {
+	if err := ing.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"caddy", "sub", "global"} {
@@ -122,16 +122,16 @@ func TestValidateIngress(t *testing.T) {
 	// fallback directory (the data volume) takes it and is left clean.
 	fallback := t.TempDir()
 	t.Setenv("TMPDIR", filepath.Join(fallback, "missing"))
-	if err := ValidateIngress(ing); err == nil || !strings.Contains(err.Error(), "no writable place") {
+	if err := ing.Validate(); err == nil || !strings.Contains(err.Error(), "no writable place") {
 		t.Fatalf("no temp directory, no fallback: %v", err)
 	}
-	if err := ValidateIngress(ing, "", filepath.Join(fallback, "missing-too"), fallback); err != nil {
+	if err := ing.Validate("", filepath.Join(fallback, "missing-too"), fallback); err != nil {
 		t.Fatalf("fallback directory: %v", err)
 	}
 	if left, _ := os.ReadDir(fallback); len(left) != 0 {
 		t.Fatalf("validation left %v in the fallback directory", left)
 	}
-	if err := ValidateIngress(&Ingress{JSON: broken}, fallback); err == nil || !strings.Contains(err.Error(), "no_such_option") {
+	if err := (&Ingress{JSON: broken}).Validate(fallback); err == nil || !strings.Contains(err.Error(), "no_such_option") {
 		t.Fatalf("broken log writer: %v", err)
 	}
 	if _, err := os.Stat("x.log"); err == nil {

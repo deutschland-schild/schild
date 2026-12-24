@@ -88,7 +88,7 @@ func TestValidateWithTheWrapper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := caddy_config.ValidateIngress(ing); err != nil {
+	if err := ing.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	var m struct {

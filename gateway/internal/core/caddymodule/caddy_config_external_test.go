@@ -33,7 +33,7 @@ func init() {
 		return &caddymodule.Ingress{JSON: n.Ingress.JSON, Check: checkOf(n.Ingress.Check)}, err
 	}
 	caddymodule.ValidateIngress = func(ing *caddymodule.Ingress, fallbackDirs ...string) error {
-		return caddy_config.ValidateIngress(&caddy_config.Ingress{JSON: ing.JSON}, fallbackDirs...)
+		return (&caddy_config.Ingress{JSON: ing.JSON}).Validate(fallbackDirs...)
 	}
 }
 

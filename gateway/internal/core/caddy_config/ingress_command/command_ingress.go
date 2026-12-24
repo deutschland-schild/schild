@@ -143,7 +143,7 @@ func validateStorage(ing *caddy_config.Ingress, dataDir string) error {
 func validateProvisioning(ing *caddy_config.Ingress, dataDir string) error {
 	// The temporary directory of the provisioning: the system's, else the
 	// data directory, which was just checked (read-only container).
-	if err := caddy_config.ValidateIngress(ing, dataDir); err != nil {
+	if err := ing.Validate(dataDir); err != nil {
 		fmt.Printf("  REFUSE    caddy: %v\n", err)
 		return refuse("Caddy provisioning", "schild would not start", []string{"caddy: " + err.Error()})
 	}
