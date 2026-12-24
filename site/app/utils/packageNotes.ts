@@ -37,6 +37,7 @@ export const packageNotes: Record<string, string> = {
   'feature/audit_log': 'Records administrative actions so operators can review changes.',
   'feature/audit_log/audittest': 'Checks audit entries from the perspective of a reader.',
   'feature/audit_log/caddymodule': 'Registers the audit log as a Caddy module, with its command.',
+  'feature/audit_log/for_storage': 'Defines the tables of the audit log in the main database.',
   'feature/audit_log/impl': 'Keeps the audit log in a file of its own and prints it on the host.',
   'feature/audit_log/outbox': 'Writes an audit entry in the same transaction as its change.',
   'feature/behaviour': 'Contract for the blocks, scenarios, rate limits and waves as other features see and change them.',

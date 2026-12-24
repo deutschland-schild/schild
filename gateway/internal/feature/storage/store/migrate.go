@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	audit_log_tables "github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/for_storage"
 )
 
 // Schema versions of schild.db (ADR-0011).
@@ -37,7 +39,7 @@ type migration struct {
 // the first has version baselineVersion+1. Tests replace the list.
 var migrations = []migration{
 	{version: 2, name: "cluster_outbox", sql: outboxMigration},
-	{version: 3, name: "audit_log", sql: auditMigration},
+	{version: 3, name: "audit_log", sql: audit_log_tables.Tables},
 }
 
 const migrationsSchema = `
