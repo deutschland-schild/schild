@@ -3,7 +3,7 @@ package modules
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 )
 
 // HasGroupJobs is a module with work that is done once per period: by one

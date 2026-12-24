@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 )
 
 // testClock is a clock a test moves by hand.

@@ -3,7 +3,6 @@ package impl
 import (
 	"errors"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
@@ -67,7 +66,7 @@ func (s *ClusterService) Group() group.Group {
 }
 
 // JobsOfGroup are the notes in the records of the group and the node that keeps its locks.
-func (s *ClusterService) JobsOfGroup() (jobs.Store, jobs.Lead, bool) {
+func (s *ClusterService) JobsOfGroup() (group.JobNotes, group.JobLead, bool) {
 	if !s.enabled {
 		return nil, nil, false
 	}
@@ -100,5 +99,5 @@ var (
 	_ modules.SchildService    = (*ClusterService)(nil)
 	_ group.HasGroup           = (*ClusterService)(nil)
 	_ modules.ConnectsToOthers = (*ClusterService)(nil)
-	_ jobs.SharesJobs          = (*ClusterService)(nil)
+	_ group.HasJobsOfGroup     = (*ClusterService)(nil)
 )

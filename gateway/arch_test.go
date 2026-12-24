@@ -95,6 +95,7 @@ var (
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/integrationapi/portal_api_keys",
+		"internal/feature/jobs",
 		"internal/feature/metrics",
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
@@ -128,6 +129,7 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
+		"internal/feature/jobs",
 		"internal/feature/waf_crowdsec",
 	}
 )

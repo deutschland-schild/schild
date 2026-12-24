@@ -5,7 +5,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // Tasks that run once per period for the whole group: a rotation of keys, a
@@ -51,8 +51,8 @@ func (n *Node) LastRun(name string) (at time.Time, node string, ok bool) {
 type groupJobs struct{ n *Node }
 
 // Jobs returns where the tasks of the group keep their notes and who may
-// run them (jobs.Loop).
-func (n *Node) Jobs() (jobs.Store, jobs.Lead) {
+// run them (group.HasJobsOfGroup).
+func (n *Node) Jobs() (group.JobNotes, group.JobLead) {
 	g := groupJobs{n}
 	return g, g
 }
