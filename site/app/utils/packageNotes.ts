@@ -1,7 +1,9 @@
 // Explanations for the package browser. Discovery and relationships come from the Go files.
 export const packageNotes: Record<string, string> = {
   apptest: 'Builds a complete gateway with a test backend for integration tests.',
+  'apptest/api_schema': 'Checks answers in tests against the schemas of the dashboard API.',
   'apptest/embedded_caddy': 'Runs configs of Caddy in a test, with one gate behind them.',
+  'apptest/server_files': 'Makes the files of a server in a test, for the monitoring to read.',
   'apptest/test_commands': 'Runs the commands of the host against a gateway and reads their audit entries.',
   'apptest/test_config': 'Plays one config of a gateway for the test of a module.',
   'apptest/testport': 'Reserves TCP ports for tests.',
