@@ -38,3 +38,7 @@ When a website faces automated scraping or HTTP floods, operators need a lightwe
 - Feature Specs: [`FEAT-08`](../features/browser-check.md), [`FEAT-07`](../features/bots-and-crawlers.md)
 - Contract: [`contracts/human-check.md`](../../contracts/human-check.md)
 - Related ADRs: [`ADR-0002`](0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](0008-operator-boundary-data-minimization.md), [`ADR-0010`](0010-storeless-p2p-cluster.md)
+
+## Notes
+
+- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. The test is `gateway/internal/feature/hot_path/impl/request_path/humancheck_test.go`, the page is in `gateway/internal/feature/humancheck/impl/interstitial_page`.

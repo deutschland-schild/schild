@@ -33,3 +33,7 @@ Early prototypes had a global gateway `mode` (`observe` | `review` | `autoblock`
 
 - **Global `observe`/`review`/`autoblock` mode plus per-source overrides:** Rejected due to combinatorial confusion in the UI and config.
 - **Manual approval queue for CrowdSec virtual patches:** Rejected because time-sensitive CVE patches lost value waiting for manual review; settling time (`settling_s`) provides safer automatic rollout.
+
+## Notes
+
+- **2026-12-24:** The code moved with [RFC-0153](../rfcs/0153-schild-core-caddy-module.md) and [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. The rules are the module `schild.waf` (`gateway/internal/feature/waf`), with `gateway/internal/ruleset` in its `ruleset/` and `impl/registry/`. Its settings lie in Caddy's JSON (`apps.schild.modules.waf`), so `rules.local.dir` is `local.dir` there. `TestAtomicSwapUnderLoad` is in `gateway/internal/feature/hot_path/impl/request_path`, `TestStartRefusesRulesThatTakeTheBodyAway` in `gateway/internal/core`.

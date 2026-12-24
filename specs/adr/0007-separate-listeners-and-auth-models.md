@@ -38,3 +38,7 @@ Every operational surface uses its own listener, URL prefix, bind policy, and au
 
 - **Single HTTP server with path-based routing for `/api/v0` and `/agent/v0`:** Rejected because a single reverse-proxy misconfiguration could expose admin APIs to the public internet.
 - **Allowing plain-HTTP dashboard on VPN interfaces:** Rejected because VPN interfaces can span shared networks and session cookies require TLS transport confidentiality.
+
+## Notes
+
+- **2026-12-24:** The bind checks are no longer in `gateway/internal/core/gateway.go`. They are in `gateway/internal/core/caddy_config/listen.go` and `own_listeners.go`, and for the dashboard in `gateway/internal/feature/dashboard/listen.go`. The decision stands.

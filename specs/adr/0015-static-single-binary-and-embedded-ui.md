@@ -36,3 +36,7 @@ Schild targets small organizations, agencies, and hosters running on everything 
 
 - Feature Specs: [`FEAT-01`](../features/ingress-and-proxy.md), [`FEAT-12`](../features/gateway-dashboard.md), [`FEAT-16`](../features/audit-log-and-server-check.md)
 - Related ADRs: [`ADR-0002`](0002-no-sync-storage-in-hot-path.md), [`ADR-0011`](0011-forward-only-migrations-and-disk-budget.md), [`ADR-0012`](0012-release-build-hardening.md)
+
+## Notes
+
+- **2026-12-24:** The dashboard is embedded in `gateway/internal/feature/dashboard/webui/dist/`, no longer in `gateway/internal/webui/dist/`. The changed settings in `schild.db` are no single config overlay any more: each module keeps its own. The decision stands.

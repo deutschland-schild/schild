@@ -37,3 +37,7 @@ Small and medium German operators need a single-command web firewall that termin
 - Feature Spec: [`FEAT-01`](../features/ingress-and-proxy.md)
 - Contract: [`contracts/ingress-order.md`](../../contracts/ingress-order.md)
 - Related ADRs: [`ADR-0002`](0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](0003-bounded-waf-and-fail-closed.md), [`ADR-0015`](0015-static-single-binary-and-embedded-ui.md)
+
+## Notes
+
+- **2026-12-24:** `ingress.unprotected_sites` is gone with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md): a site block without Schild on purpose says `schild off` in the Caddyfile. A site block that reaches a backend with neither `schild` nor `schild off` is refused as before. `schild ingress reload` and `schild ingress load` are `schild reload`. `gateway/internal/hotpath/caddymod` is `gateway/internal/core/caddymodule` and `gateway/internal/feature/hot_path/caddymodule`, the validation is in `gateway/internal/feature/hot_path/impl/no_backend_without_schild`, and `internal/gate` is `gateway/internal/feature/hot_path/impl/request_path`.
