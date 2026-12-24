@@ -7,7 +7,6 @@ import (
 	"github.com/caddyserver/certmagic"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/for_caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
@@ -43,7 +42,7 @@ func (s *ClusterStorage) Provision(ctx caddy.Context) (err error) {
 // writes the local CA and the keys of session tickets while it provisions a
 // config; the group gets them with the rest of the storage when this node
 // enters it (groupFiles.seed in impl).
-func (s *ClusterStorage) group() cluster.Files {
+func (s *ClusterStorage) group() gateway_of_config.SharesFiles {
 	if s.gateway == nil {
 		return nil
 	}

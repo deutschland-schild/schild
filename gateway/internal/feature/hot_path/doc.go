@@ -12,7 +12,7 @@
 //
 // # API
 //
-// HotPath is what the core asks of the module. A build without the module is refused.
+// HotPath is what the app module schild asks of the module. A build without it is refused.
 //
 // A feature that has a say in a request brings a stage: GeoStage, AllowlistStage,
 // AccessLockStage, BlockedAddressesStage, CrawlerStage, HumanCheckStage, BehaviourStage,

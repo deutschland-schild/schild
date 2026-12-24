@@ -20,7 +20,7 @@ func TestBodyMetricNames(t *testing.T) {
 	m.BodyRate.Observe(1)
 	m.BodyReadSeconds.Observe(1)
 	w := httptest.NewRecorder()
-	service.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics", nil).WithContext(context.Background()))
+	service.MetricsHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics", nil).WithContext(context.Background()))
 	body := w.Body.String()
 	for _, name := range []string{bodylimit.PromBodiesInFlight, bodylimit.PromBodyBytesInFlight, bodylimit.PromBodySpoolBytes, bodylimit.PromBodiesBelowMinRate,
 		bodylimit.PromBodyReadSeconds + "_bucket", bodylimit.PromBodyRate + "_bucket", bodylimit.PromBodiesAborted + `{reason="too_slow"} 0`,

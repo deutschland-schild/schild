@@ -18,10 +18,14 @@
 //   - AddsSiteBlocks, ChangesCaddyConfig, ChecksCaddyConfig, ChecksUnknownSites: its part in
 //     the config of Caddy, all of the factory, because a config is checked before there is a
 //     service.
-//   - PausesChangesDuringReload, HasWebsiteSettings: what a reload has to know.
+//   - PausesChangesDuringReload, HasWebsiteSettings, ChecksChangedSettings: what a reload has
+//     to know.
+//   - TakesRequests: who takes the requests of the websites, and whether it is ready.
+//   - ReloadsOnSignal: who reads files again after SIGHUP.
+//   - ServesMetrics: who answers on listen.metrics.
 //   - ChangesSettings, TakesSettings: who changes settings of schild.yaml while the gateway
 //     runs, and who prepares them.
-//   - HasOwnListener, HasGroupJobs: what it opens, and does once for its group.
+//   - HasOwnListener, ChecksOwnListener: what it opens, and whether that would work.
 //
 // # What a module gets
 //

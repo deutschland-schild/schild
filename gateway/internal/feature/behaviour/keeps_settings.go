@@ -27,9 +27,6 @@ type KeepsSettings interface {
 	// SettingsDropped: what people changed before did not fit the config at the start and
 	// is not applied, and nobody has saved it again since.
 	SettingsDropped() bool
-	// CheckSettings returns an error when what people changed does not fit the config of
-	// this module. A reload asks before it replaces the running module.
-	CheckSettings() error
 }
 
 // StoredValues are the values of schild.db by their key.

@@ -23,7 +23,6 @@
 //     calls them after it checked the session
 //   - Pages: answers that the agent API and the integration API give too, also while the
 //     dashboard is switched off
-//   - HasListener: the core checks the address before a config is in force
 //   - ReadsListener: commands on the host ask where it listens
 //
 // # Implementation idea

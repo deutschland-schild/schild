@@ -17,6 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -140,10 +142,15 @@ func (a *App) hold() error {
 	a.st = v.(*state)
 	// At a reload the new modules take over later (loaded), but the handlers of this
 	// config are bound now.
-	a.gateway.HotPath = a.st.app.HotPath()
+	ofConfig := a.st.app.RunningModules()
 	if a.change != nil {
-		a.gateway.HotPath = a.change.HotPath()
+		ofConfig = a.change.Modules()
 	}
+	hotPath, err := modules.FindRequired[hot_path.HotPath](ofConfig)
+	if err != nil {
+		return err
+	}
+	a.gateway.HotPath = hotPath
 	with, err := modules.FindOrAbsent(a.st.app.RunningModules(), cluster.Alone)
 	if err != nil {
 		return err
@@ -191,7 +198,10 @@ func newState(inst *instance, file *caddy_config.Caddyfile, loaded core.LoadedMo
 	if err != nil {
 		return nil, err
 	}
-	if err = gw.Start(); err == nil {
+	if err = requiredModules(gw); err == nil {
+		err = gw.Start()
+	}
+	if err == nil {
 		err = inspects(gw)
 	}
 	if err != nil {
@@ -233,10 +243,24 @@ func (s stopping) Handle(context.Context, caddy.Event) error {
 	return nil
 }
 
+// requiredModules refuses a build no gateway can work with: without the hot path nothing
+// checks the requests, and without the storage nothing is kept.
+func requiredModules(gw *core.Gateway) error {
+	if _, err := modules.FindRequired[hot_path.HotPath](gw.RunningModules()); err != nil {
+		return err
+	}
+	_, err := modules.FindRequired[storage.Storage](gw.RunningModules())
+	return err
+}
+
 // inspects refuses a config whose gate cannot inspect requests. A node of a
 // group that is out of service can: it answers 503 to the balancer.
 func inspects(gw *core.Gateway) error {
-	if !gw.HotPath().Loaded() {
+	hotPath, err := modules.FindRequired[hot_path.HotPath](gw.RunningModules())
+	if err != nil {
+		return err
+	}
+	if !hotPath.Loaded() {
 		return errors.New("the gate is not ready (no WAF instance loaded); see the log of schild")
 	}
 	return nil

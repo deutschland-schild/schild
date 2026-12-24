@@ -3,16 +3,14 @@
 //
 //	caddyplugin   the Caddy app and the directive schild
 //	     |
-//	  Gateway     store, audit log, websites, limits, background loops
-//	     |  \
-//	     |   modules    one service of each feature in the build (package modules)
+//	  Gateway     schild.yaml, listeners, reloads, background loops
 //	     |
-//	    Gate      asks them about each request
+//	  modules     one service of each feature in the build (package modules). One of them
+//	              takes the requests, and asks others about each
 //
 // To read it, begin with gateway.go (what a gateway is made of), init.go (in which order),
-// run.go (start and stop), reload.go and modules.go. The files modules_*.go and those
-// named after a feature are what the core still does for it.
+// run.go (start and stop), reload.go and modules.go.
 //
-// The parts of a gateway lie in the packages below. The core knows a feature by its
-// contract only, so a build can leave each of them out.
+// The core imports no feature. It asks the modules only what any module could answer, and
+// does not know who does.
 package core

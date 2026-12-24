@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -51,7 +53,7 @@ func (gw *Gateway) Start() error {
 // address that cannot be bound is an error of Start.
 func (gw *Gateway) openListeners(ctx context.Context, cfg *config.Site) error {
 	mux := http.NewServeMux()
-	mux.Handle("GET /metrics", gw.modules.Load().metrics.Handler())
+	mux.Handle("GET /metrics", gw.modules.Load().servesMetrics.MetricsHandler())
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /readyz", gw.readiness)
 	if err := gw.serve("metrics", cfg.Listen.Metrics, mux, func() (net.Listener, error) { return listenMetrics(cfg.Listen.Metrics, gw.log) }); err != nil {
@@ -161,9 +163,11 @@ func ValidateCaddySite(cfg *config.Site, loaded map[string]modules.SchildService
 			return err
 		}
 	}
-	for _, l := range dashboardListeners(loaded) {
-		if err := l.Check(); err != nil {
-			return err
+	for _, id := range slices.Sorted(maps.Keys(loaded)) {
+		if m, ok := loaded[id].(modules.ChecksOwnListener); ok {
+			if err := m.CheckOwnListener(); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

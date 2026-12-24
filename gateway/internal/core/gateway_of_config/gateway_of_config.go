@@ -5,13 +5,13 @@
 package gateway_of_config
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // Gateway is the gateway of a config for the Caddy modules of that config. The app
@@ -20,13 +20,28 @@ import (
 // the fields after Started only.
 type Gateway struct {
 	Started chan struct{}
-	HotPath hot_path.HotPath // of this config; nil: the start failed
-	Group   cluster.Files    // nil: this gateway is alone
+	// HotPath takes the requests of this config; nil: the start failed.
+	HotPath modules.TakesRequests
+	// Group shares the files of Caddy's storage; nil: this gateway is alone.
+	Group SharesFiles
 
 	// OwnSites is set when the operator wrote the sites for a Caddy of his own (gateway/
 	// caddyplugin). Schild does not read them: all of them are one website. It holds before
 	// Started already.
 	OwnSites bool
+}
+
+// SharesFiles is a group of gateways with the same certificates.
+type SharesFiles interface {
+	// Changed: the file key of the storage was written or deleted on this gateway. It
+	// returns at once.
+	Changed(key string)
+	// ChangedNow is Changed for a file the others need now. It returns when they have it, or
+	// after a short time.
+	ChangedNow(ctx context.Context, key string)
+	// Lock and Unlock hold for the whole group.
+	Lock(ctx context.Context, name string) error
+	Unlock(ctx context.Context, name string)
 }
 
 // GatewayProvider is implemented by the app module `schild` of gateway/caddyplugin,

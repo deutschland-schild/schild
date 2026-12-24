@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
 // Ways an entry is made through.
@@ -161,10 +162,16 @@ func WithOrigin(ctx context.Context, o Origin) context.Context {
 	return context.WithValue(ctx, originKey{}, o)
 }
 
-// OriginOf returns the origin of a change, false without one.
+// OriginOf returns the origin of a change, false without one. A command of the host is one by
+// itself (host_commands.WithCaller).
 func OriginOf(ctx context.Context) (Origin, bool) {
-	o, ok := ctx.Value(originKey{}).(Origin)
-	return o, ok
+	if o, ok := ctx.Value(originKey{}).(Origin); ok {
+		return o, true
+	}
+	if caller, ok := host_commands.CallerOf(ctx); ok {
+		return Origin{Operation: "cli:" + caller.Operation, Actor: CLI(caller.HostUser)}, true
+	}
+	return Origin{}, false
 }
 
 // Entry starts the entry of an action from this origin.

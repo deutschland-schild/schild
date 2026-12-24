@@ -254,7 +254,6 @@ func (*DashboardState) Destruct() error { return nil }
 var (
 	_ modules.SchildService    = (*DashboardService)(nil)
 	_ dashboard.Pages          = (*DashboardService)(nil)
-	_ dashboard.HasListener    = (*DashboardService)(nil)
 	_ modules.ConnectsToOthers = (*DashboardService)(nil)
 	_ modules.LoadsStoredState = (*DashboardService)(nil)
 	_ modules.AnswersCalls     = (*DashboardService)(nil)

@@ -19,6 +19,13 @@ type HasOwnListener interface {
 	OwnListener() OwnListener
 }
 
+// ChecksOwnListener is a SchildServiceFactory that knows before Build whether its listener
+// would open, such as one with a certificate. A check of a config alone binds no address.
+type ChecksOwnListener interface {
+	// CheckOwnListener refuses the config. It is asked with the settings checked.
+	CheckOwnListener() error
+}
+
 // OwnListener is a listener schild opens for itself, besides the ones of the websites.
 type OwnListener struct {
 	// Setting is the key of the address, as an error names it.

@@ -78,8 +78,8 @@ func (gw *Gateway) putInForce(n *caddy_config.CheckedCaddyfile) {
 func (gw *Gateway) FirstConfigRuns(ctx context.Context) {
 	cfg := gw.Config()
 	if gw.first == nil {
-		gw.log.Info("schild running", "profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
-			"dashboard", gw.dashboardListener().Address, "metrics", cfg.Listen.Metrics, "version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
+		gw.log.Info("schild running", append([]any{"profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
+			"metrics", cfg.Listen.Metrics, "version", buildinfo.String(), "caddy", caddymodule.CaddyVersion()}, gw.listenersOfModules()...)...)
 		return
 	}
 	n := gw.first
@@ -93,9 +93,23 @@ func (gw *Gateway) logIngressRuns(cfg *config.Site, ing *caddy_config.Ingress) {
 	for _, s := range ing.Check.Sites {
 		names = append(names, s.Name())
 	}
-	gw.log.Info("schild running as ingress", "profile", cfg.Profile, "caddyfile", cfg.Ingress.Caddyfile,
-		"storage", ing.StorageRoot, "sites", strings.Join(names, "; "), "dashboard", gw.dashboardListener().Address, "metrics", cfg.Listen.Metrics,
-		"version", buildinfo.String(), "caddy", caddymodule.CaddyVersion())
+	gw.log.Info("schild running as ingress", append([]any{"profile", cfg.Profile, "caddyfile", cfg.Ingress.Caddyfile,
+		"storage", ing.StorageRoot, "sites", strings.Join(names, "; "), "metrics", cfg.Listen.Metrics,
+		"version", buildinfo.String(), "caddy", caddymodule.CaddyVersion()}, gw.listenersOfModules()...)...)
+}
+
+// listenersOfModules are the addresses the modules listen on, for the log: each after the name
+// of its module.
+func (gw *Gateway) listenersOfModules() (args []any) {
+	set := gw.modules.Load()
+	for _, id := range set.ids {
+		if m, ok := set.factories[id].(modules.HasOwnListener); ok {
+			if l := m.OwnListener(); l.Opens {
+				args = append(args, strings.TrimPrefix(id, "schild."), l.Address)
+			}
+		}
+	}
+	return args
 }
 
 // loadThroughCaddy gives Caddy the whole config with n in it. The module

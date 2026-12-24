@@ -73,6 +73,9 @@ func (m *DashboardServiceFactory) OwnListener() modules.OwnListener {
 	return modules.OwnListener{Setting: "dashboard.listen", Address: l.Address, Opens: l.Enabled}
 }
 
+// CheckOwnListener refuses an address and a certificate the dashboard could not open.
+func (m *DashboardServiceFactory) CheckOwnListener() error { return m.Listener().Check() }
+
 // Build makes the dashboard of one config. It has its address from here on, and
 // serves it from Start on.
 func (m *DashboardServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
@@ -89,10 +92,10 @@ func (m *DashboardServiceFactory) Build(_ context.Context, c modules.SchildCore)
 
 var (
 	_ modules.SchildServiceFactory = (*DashboardServiceFactory)(nil)
-	_ dashboard.HasListener        = (*DashboardServiceFactory)(nil)
 	_ dashboard.ReadsListener      = (*DashboardServiceFactory)(nil)
 	_ preflight.HasPreflightChecks = (*DashboardServiceFactory)(nil)
 	_ modules.HasOwnListener       = (*DashboardServiceFactory)(nil)
+	_ modules.ChecksOwnListener    = (*DashboardServiceFactory)(nil)
 	_ caddy.Provisioner            = (*DashboardServiceFactory)(nil)
 	_ caddy.Validator              = (*DashboardServiceFactory)(nil)
 )

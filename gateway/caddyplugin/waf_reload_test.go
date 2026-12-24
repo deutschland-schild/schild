@@ -204,7 +204,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 					t.Error(err)
 				}
 				s.write(filepath.Join(dir, "a.conf"), `SecRule REQUEST_URI "@beginsWith /stop-here" "id:1000001,phase:1,deny,status:403,log"`+"\n")
-				before.ReloadLocal(t.Context())
+				before.ReloadOnSignal(t.Context())
 				before.RuleRegistry.Hub().Check(t.Context())
 			}
 			if fails {

@@ -183,6 +183,8 @@ var askedOfAnyModule = map[string]string{
 	"ChangesCaddyConfig":        "any module may have a part in the config of Caddy",
 	"ChangesSettings":           "any module may let people change settings of schild.yaml, today only storage does",
 	"ChecksCaddyConfig":         "any module may refuse a config of Caddy",
+	"ChecksChangedSettings":     "any module may let people change its settings while the gateway runs, today only behaviour does",
+	"ChecksOwnListener":         "any module may refuse the listener it would open, today only dashboard does",
 	"ChecksUnknownSites":        "any module may refuse a config with sites schild does not know, today only accesslock does",
 	"ConnectsToOthers":          "any module may call others",
 	"HasOwnListener":            "agentapi and integrationapi",
@@ -193,7 +195,10 @@ var askedOfAnyModule = map[string]string{
 	"LoadsStoredState":          "any module may have stored something",
 	"PausesChangesDuringReload": "any module may have changes that a reload must not meet, today only accesslock does",
 	"RecordsAppliedConfig":      "any module may note which config runs, today only audit_log does",
+	"ReloadsOnSignal":           "any module may read files of the operator, today only waf does",
 	"RunningCaddyfile":          "the core fulfils it",
+	"ServesMetrics":             "the core opens the listener for it, and hands on what comes there",
+	"TakesRequests":             "the core puts it in force after a reload and asks it for /readyz, whatever the requests meet there",
 	"TakesSettings":             "behaviour and monitoring",
 }
 
@@ -283,47 +288,23 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 	}
 }
 
-// coreStillImports are the features each package of the core still imports.
-//
-// TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
-// gone and still listed.
-//
-// The storage is on it for each package that keeps something of its own in schild.db. It
-// goes with the tables, which go to their owners.
-var coreStillImports = map[string][]string{
-	"internal/core":                   {"agentapi", "audit_log", "behaviour", "bots", "dashboard", "hot_path", "metrics", "storage", "waf"},
-	"internal/core/gateway_of_config": {"cluster", "hot_path"},
-}
-
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer
 // (internal/core/modules). What only one feature can do, that feature does itself.
 func TestCoreImportsNoFeature(t *testing.T) {
-	imported := map[string]map[string]bool{}
+	seen := false
 	for _, file := range parseGateway(t).files {
 		if file.isTest || file.folder != "internal/core" && !strings.HasPrefix(file.folder, "internal/core/") {
 			continue
 		}
+		seen = true
 		for _, spec := range file.syntax.Imports {
-			feature, ok := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix+"internal/feature/")
-			if !ok {
-				continue
-			}
-			feature, _, _ = strings.Cut(feature, "/")
-			if imported[file.folder] == nil {
-				imported[file.folder] = map[string]bool{}
-			}
-			imported[file.folder][feature] = true
-			if !slices.Contains(coreStillImports[file.folder], feature) {
+			if feature, ok := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix+"internal/feature/"); ok {
 				t.Errorf("%s: the core imports the feature %s (CODING_GUIDELINES.md, section 8)", file.position(spec), feature)
 			}
 		}
 	}
-	for folder, features := range coreStillImports {
-		for _, feature := range features {
-			if !imported[folder][feature] {
-				t.Errorf("%s does not import %s any more: take it off the list coreStillImports", folder, feature)
-			}
-		}
+	if !seen {
+		t.Fatal("no code in internal/core: the test does not see it any more")
 	}
 }
 

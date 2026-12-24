@@ -56,5 +56,20 @@ type ChangesSettings interface {
 	ChangeSettings(settings *config.Site)
 }
 
+// ChecksChangedSettings is a service with settings of its own that people change while the
+// gateway runs. They may do so between the check of a new config and its start.
+type ChecksChangedSettings interface {
+	// CheckSettings returns an error when what people changed does not fit the config of
+	// this service. The core asks right before the service takes over, and an error keeps the
+	// config before in force.
+	CheckSettings() error
+}
+
+// ReloadsOnSignal is a service that reads files of the operator again after SIGHUP (ADR-0003).
+type ReloadsOnSignal interface {
+	// ReloadOnSignal says in the log what came of it: nobody is there to read an error.
+	ReloadOnSignal(ctx context.Context)
+}
+
 // Settings are the settings in force.
 type Settings struct{ *config.Site }

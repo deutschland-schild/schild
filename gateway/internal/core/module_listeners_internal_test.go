@@ -25,7 +25,7 @@ func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}})
 	replaced := make(chan struct{})
 	go func() {
-		gw.replaceModules(t.Context(), &moduleSet{hotPath: hotPathStub{}})
+		gw.replaceModules(t.Context(), &moduleSet{takesRequests: hotPathStub{}})
 		close(replaced)
 	}()
 	select {

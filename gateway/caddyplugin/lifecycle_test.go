@@ -239,7 +239,7 @@ func gateOf(t *testing.T, a *App) *request_path.Gate {
 
 // gateIn is the gate of a running gateway.
 func gateIn(gw *core.Gateway) *request_path.Gate {
-	return gw.HotPath().(*hot_path.HotPathService).Gate()
+	return moduleIn[*hot_path.HotPathService](gw).Gate()
 }
 
 // moduleIn is the module of a running gateway that is an M. The test binary has all of them.

@@ -219,8 +219,9 @@ the `schild` binary imports it.
   interfaces. A service that needs another one has a method `Connect`, which the core
   calls once after every module was built. There `modules.All` finds every module that
   does. `modules.FindRequired` finds the one, and a build without it is refused.
-  The core itself requires `schild.hot_path` this way, because nothing else checks the
-  requests. `modules.FindOrAbsent` finds the one or returns the value for "not there", which the
+  The app module `schild` requires `schild.hot_path` and `schild.storage` this way before the
+  gateway starts, because nothing else checks the requests, and nothing is kept without the
+  storage. `modules.FindOrAbsent` finds the one or returns the value for "not there", which the
   package of the interface offers and which does nothing, such as `cluster.Alone`.
 - *Without its module* a feature does not run. Only a build can lack one, a config
   cannot leave it out. The core does not look for what is stored and would need the
@@ -265,8 +266,8 @@ the `schild` binary imports it.
   `caddyplugin/standard` imports a module, a module imports of other features
   the contracts only and not `internal/core` itself, and only its package `caddymodule` imports Caddy.
   `moduleImportsForNow` lists the exceptions and what ends each.
-- **The core imports fewer and fewer features** (`TestCoreImportsNoFeature`): the list
-  `coreStillImports` only shrinks.
+- **The core imports no feature** (`TestCoreImportsNoFeature`), without an exception. The rule
+  is about the code: the tests of `internal/core` run a whole gateway with its features.
 - **The hot path imports no feature that brings a stage** (`TestHotPathImportsNoStage`).
   `hotPathAsks` names the two features it asks besides, `events` and `metrics`, and it imports
   their contracts only. A folder `for_hot_path` imports no `impl`, nothing of the storage and no

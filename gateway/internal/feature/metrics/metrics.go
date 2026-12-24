@@ -1,8 +1,6 @@
 package metrics
 
 import (
-	"net/http"
-
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
@@ -15,8 +13,6 @@ type HasMetrics interface {
 	// Metrics are the counters to increment. They are the same in every config of a
 	// gateway, and never nil.
 	Metrics() *Metrics
-	// Handler answers GET /metrics.
-	Handler() http.Handler
 }
 
 // NoMetrics stands in when the build has no metrics. Its counters can be incremented, and
@@ -138,5 +134,3 @@ func NewMetrics() *Metrics {
 // Metrics are new ones for each caller, so that two gateways in one process never register
 // at the same registry.
 func (noMetrics) Metrics() *Metrics { return NewMetrics() }
-
-func (noMetrics) Handler() http.Handler { return http.NotFoundHandler() }

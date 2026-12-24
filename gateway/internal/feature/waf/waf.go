@@ -1,7 +1,6 @@
 package waf
 
 import (
-	"context"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -34,6 +33,4 @@ type Rules interface {
 	SettingsDropped() bool
 	// LocalText is the text of the running rules of rules.d.
 	LocalText() string
-	// ReloadLocal reads rules.d again, after SIGHUP.
-	ReloadLocal(ctx context.Context)
 }

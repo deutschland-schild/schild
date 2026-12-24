@@ -9,21 +9,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
-// HotPath is the service of the module, as the core asks for it. The core finds it with
+// HotPath is the service of the module. The app module schild finds it with
 // modules.FindRequired, so a build without the module is refused: nothing would check the
 // requests.
 type HotPath interface {
 	modules.SchildService
-	// TakeOver is called when the config of this service comes into force, after every
-	// service got its settings. The requests that come from then on meet the modules of
-	// this config. One that is on its way keeps those it began with.
-	TakeOver()
+	modules.TakesRequests
 
 	// Loaded reports whether requests can be inspected: there are rules, or the operator
 	// wants none.
 	Loaded() bool
-	// Ready is Loaded, and in a group this gateway is in service.
-	Ready() bool
 
 	// MemoryLimit is the memory limit of the process in bytes, 0 without one. It is set
 	// before the first Connect and stays.

@@ -22,6 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // ConfigHash is the config version the agent API shows (tests).
@@ -38,6 +39,12 @@ func (gw *Gateway) SettingsDropped() bool {
 	stored, _ := modules.FindRequired[storage.Storage](gw.modules.Load().running)
 	r := gw.rules()
 	return stored.RetentionNotApplied() || r != nil && r.SettingsDropped()
+}
+
+// rules is the module that inspects the requests, nil in a build without it.
+func (gw *Gateway) rules() waf.Rules {
+	m, _ := modules.FindOrAbsent[waf.Rules](gw.modules.Load().running, nil)
+	return m
 }
 
 // EventLog is the one of the config that runs.

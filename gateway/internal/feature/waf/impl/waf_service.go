@@ -107,6 +107,7 @@ var (
 	_ modules.SchildService          = (*WAFService)(nil)
 	_ modules.ConnectsToOthers       = (*WAFService)(nil)
 	_ modules.LoadsStoredState       = (*WAFService)(nil)
+	_ modules.ReloadsOnSignal        = (*WAFService)(nil)
 	_ waf.Rules                      = (*WAFService)(nil)
 	_ waf.Inspections                = (*WAFService)(nil)
 	_ hot_path.ProvidesInspectStage  = (*WAFService)(nil)

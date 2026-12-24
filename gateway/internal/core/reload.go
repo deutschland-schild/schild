@@ -14,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
 // liveKeys are the keys of schild.yaml a running gateway takes over at a
@@ -153,9 +152,9 @@ func (gw *Gateway) settingsFile() map[string]any {
 	return gw.base
 }
 
-// HotPath is that of the new config. The handlers of the config keep it, so it is not the
-// one that runs now.
-func (c *SiteChange) HotPath() hot_path.HotPath { return c.modules.hotPath }
+// Modules are those of the new config. Its handlers keep them, so they are not the ones that
+// run now.
+func (c *SiteChange) Modules() modules.Others { return c.modules.running }
 
 // Discard ends the change, applied or not.
 func (c *SiteChange) Discard() { c.resumeChanges() }
@@ -205,7 +204,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	}
 	if c.modules != nil {
 		// The dashboard may have changed them since CheckLoad.
-		if m := c.modules.behaviour; m != nil {
+		for _, m := range c.modules.checksSettings {
 			if err := m.CheckSettings(); err != nil {
 				return err
 			}

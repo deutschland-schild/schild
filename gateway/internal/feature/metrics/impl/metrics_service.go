@@ -40,11 +40,13 @@ func (*MetricsService) Start() {}
 
 func (*MetricsService) Stop() {}
 
-func (s *MetricsService) Handler() http.Handler {
+// MetricsHandler answers GET /metrics.
+func (s *MetricsService) MetricsHandler() http.Handler {
 	return promhttp.HandlerFor(s.counters.Reg, promhttp.HandlerOpts{})
 }
 
 var (
 	_ modules.SchildService = (*MetricsService)(nil)
+	_ modules.ServesMetrics = (*MetricsService)(nil)
 	_ metrics.HasMetrics    = (*MetricsService)(nil)
 )

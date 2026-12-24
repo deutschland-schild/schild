@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
@@ -249,4 +250,7 @@ func (m *BehaviourService) use(next config.BehaviourRuntimeConfig, store func(wa
 	return nil
 }
 
-var _ behaviour.KeepsSettings = (*BehaviourService)(nil)
+var (
+	_ behaviour.KeepsSettings       = (*BehaviourService)(nil)
+	_ modules.ChecksChangedSettings = (*BehaviourService)(nil)
+)

@@ -14,14 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // LoadedModules are the modules Caddy loaded for one config.
@@ -42,24 +34,19 @@ type moduleSet struct {
 	ids []string
 	// factories are LoadedModules.Factories: a config made while the gateway runs goes
 	// through them.
-	factories map[string]modules.SchildServiceFactory
-	running   modules.Others
-	hotPath   hot_path.HotPath
-	bots      bots.Bots // the bot catalogue, nil without its module
-	rules     waf.Rules // schild.waf, nil without it
-	// behaviour is schild.behaviour as the core asks it for its settings, nil without it.
-	behaviour behaviour.KeepsSettings
-	// metrics is schild.metrics.
-	metrics metrics.HasMetrics
+	factories     map[string]modules.SchildServiceFactory
+	running       modules.Others
+	takesRequests modules.TakesRequests
+	servesMetrics modules.ServesMetrics
 	// recordsAppliedConfig is told which config came into force.
 	recordsAppliedConfig modules.RecordsAppliedConfig
-	// dashboard listens for the dashboard.
-	dashboard     dashboard.HasListener
-	leavesTraffic []modules.LeavesTraffic
+	leavesTraffic        []modules.LeavesTraffic
 	// loadsSiteBlocks are those that change their site blocks while the gateway runs, by ID.
 	loadsSiteBlocks    map[string]modules.LoadsSiteBlocks
 	takeSettings       []modules.TakesSettings
 	changesSettings    []modules.ChangesSettings
+	checksSettings     []modules.ChecksChangedSettings
+	reloadsOnSignal    []modules.ReloadsOnSignal
 	pausesChanges      []modules.PausesChangesDuringReload
 	hasWebsiteSettings []modules.HasWebsiteSettings
 	hasCommands        []host_commands.HasCommands
@@ -75,10 +62,6 @@ type moduleSet struct {
 func (set *moduleSet) sameSettings(settings map[string]json.RawMessage) bool {
 	return maps.EqualFunc(set.settings, settings, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) })
 }
-
-// HotPath is the module of the config that runs. Every config has one: connect refuses
-// others.
-func (gw *Gateway) HotPath() hot_path.HotPath { return gw.modules.Load().hotPath }
 
 // RunningModules are the modules of the config that runs.
 func (gw *Gateway) RunningModules() modules.Others { return gw.modules.Load().running }
@@ -131,10 +114,6 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if err := set.connect(); err != nil {
 		return nil, err
 	}
-	// The core needs it too. After connect, whose error names the module that lacks it.
-	if _, err := modules.FindRequired[storage.Storage](set.running); err != nil {
-		return nil, err
-	}
 	if gw.modules.Load() == nil {
 		set.changeSettings(next) // the check of a reload has done it
 	}
@@ -147,35 +126,19 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 // connect looks up who does what among the modules that were built: for the core in the
 // fields of set, and for the modules that call others. Nobody searches later.
 func (set *moduleSet) connect() (err error) {
-	if set.hotPath, err = modules.FindRequired[hot_path.HotPath](set.running); err != nil {
+	if set.takesRequests, err = modules.FindOrAbsent(set.running, modules.NobodyTakesRequests); err != nil {
 		return err
 	}
-	if set.behaviour, err = modules.FindOrAbsent[behaviour.KeepsSettings](set.running, nil); err != nil {
-		return err
-	}
-	if set.bots, err = modules.FindOrAbsent[bots.Bots](set.running, nil); err != nil {
-		return err
-	}
-	if set.rules, err = modules.FindOrAbsent[waf.Rules](set.running, nil); err != nil {
-		return err
-	}
-	if set.metrics, err = modules.FindOrAbsent(set.running, metrics.NoMetrics); err != nil {
+	if set.servesMetrics, err = modules.FindOrAbsent(set.running, modules.NobodyServesMetrics); err != nil {
 		return err
 	}
 	if set.recordsAppliedConfig, err = modules.FindOrAbsent(set.running, modules.NeverRecordsAppliedConfig); err != nil {
 		return err
 	}
-	if set.dashboard, err = modules.FindOrAbsent(set.running, dashboard.NoListener); err != nil {
-		return err
-	}
-	if _, err = modules.FindOrAbsent[agentapi.HasSwitch](set.running, nil); err != nil {
-		return err
-	}
-	if _, err = modules.FindOrAbsent[dashboard.Pages](set.running, nil); err != nil {
-		return err
-	}
 	set.takeSettings = modules.All[modules.TakesSettings](set.running)
 	set.changesSettings = modules.All[modules.ChangesSettings](set.running)
+	set.checksSettings = modules.All[modules.ChecksChangedSettings](set.running)
+	set.reloadsOnSignal = modules.All[modules.ReloadsOnSignal](set.running)
 	set.pausesChanges = modules.All[modules.PausesChangesDuringReload](set.running)
 	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
 	set.leavesTraffic = modules.All[modules.LeavesTraffic](set.running)
@@ -227,7 +190,7 @@ func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
 	gw.tellSettings(ctx, set, gw.Config())
 	set.next.Store(nil)
 	gw.modules.Store(set)
-	set.hotPath.TakeOver()
+	set.takesRequests.TakeOver()
 }
 
 // start starts all modules, in the order of their StartSlot.

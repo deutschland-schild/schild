@@ -44,7 +44,7 @@ func TestReloadFollowsTheSlots(t *testing.T) {
 	}
 	gw := &Gateway{loopsCtx: t.Context()}
 	gw.modules.Store(&moduleSet{running: modulesOf("old")})
-	gw.replaceModules(t.Context(), &moduleSet{running: modulesOf("new"), hotPath: hotPathStub{}})
+	gw.replaceModules(t.Context(), &moduleSet{running: modulesOf("new"), takesRequests: hotPathStub{}})
 	if gw.loops.Wait(5*time.Second) != nil {
 		t.Fatal("the listeners do not end")
 	}

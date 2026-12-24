@@ -180,9 +180,9 @@ func (s *WAFState) EvaluationSlots() waf.EvaluationSlots {
 	return waf.EvaluationSlots{Running: s.inspectStage.EvalStats().InFlight, Most: limits.MaxConcurrent, QueueWait: limits.QueueWait}
 }
 
-// ReloadLocal takes the files of rules.d after SIGHUP. The result is logged,
+// ReloadOnSignal takes the files of rules.d after SIGHUP. The result is logged,
 // counted and an event: nobody is there to read an error.
-func (s *WAFState) ReloadLocal(ctx context.Context) {
+func (s *WAFState) ReloadOnSignal(ctx context.Context) {
 	s.auditRulesLoaded(ctx, rules.RepoLocal, "system:sighup", func() { _, _ = s.Sync(ctx, rules.RepoLocal) })
 }
 

@@ -94,7 +94,7 @@ func SetInstalledAt(ctx context.Context, gw *core.Gateway, at time.Time) error {
 
 // HotPathOf is the hot path of the config that runs in gw.
 func HotPathOf(gw *core.Gateway) *hot_path.HotPathService {
-	return gw.HotPath().(*hot_path.HotPathService)
+	return ModuleOf[*hot_path.HotPathService](gw)
 }
 
 // InspectStageOf is the stage of schild.waf in gw.
