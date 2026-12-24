@@ -51,7 +51,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/core/sites/`, `gateway/internal/feature/allowlist/impl/`, `gateway/internal/feature/blocked_addresses/` (module `schild.blocked_addresses`), `gateway/internal/feature/hot_path/impl/gate/gate.go`, `gateway/internal/feature/dynamic_routes/` (module `schild.dynamic_routes`), `gateway/internal/feature/cluster/impl/routes.go`
+- **Implementation:** `gateway/internal/core/modules/` (`WebsitesOfConfig`), `gateway/internal/feature/monitoring/impl/website_slots.go` (the counters per website), `gateway/internal/feature/allowlist/impl/`, `gateway/internal/feature/blocked_addresses/` (module `schild.blocked_addresses`), `gateway/internal/feature/hot_path/impl/gate/gate.go`, `gateway/internal/feature/dynamic_routes/` (module `schild.dynamic_routes`), `gateway/internal/feature/cluster/impl/routes.go`
 - **Contracts:** `contract/websites/`, `contract/routes/`, `contracts/vectors/website-*`
 - **Tests:** `gateway/internal/feature/hot_path/impl/gate/humancheck_test.go`, `gateway/internal/core/caddy_config` (`FuzzResolveFollowsCaddy`), `gateway/internal/feature/dynamic_routes/impl/*_test.go`, `gateway/internal/core/routes*_test.go`, `gateway/internal/core/cluster_*routes*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)
