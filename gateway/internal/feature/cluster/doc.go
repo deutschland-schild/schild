@@ -24,7 +24,7 @@
 // HasJobsOfGroup is for work that one gateway does for all. The hot path gets its GroupStage
 // from here: the balancer sends no request to a gateway that is not in step or that leaves.
 //
-// for_caddy_config has what a group changes in the config of Caddy: the certificates and the
+// A group also changes the config of Caddy (impl/for_caddy_config.go): the certificates and the
 // keys of TLS session tickets lie in the storage of the group, and a stop waits for running
 // requests for a limited time. It refuses a listener that takes a PROXY header from anybody.
 //

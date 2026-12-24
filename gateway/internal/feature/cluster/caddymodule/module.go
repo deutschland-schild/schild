@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/for_caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 
@@ -65,25 +64,12 @@ func (m *ClusterServiceFactory) OwnListener() modules.OwnListener {
 	return modules.OwnListener{Setting: "cluster.listen", Address: m.Listen, Opens: true}
 }
 
-// ChangeCaddyConfig lets a gateway of a group share its certificates. Behind upstream.url
-// it has none: TLS ends in front of it.
 func (m *ClusterServiceFactory) ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) error {
-	membership := m.Membership()
-	if membership == nil {
-		return nil
-	}
-	for_caddy_config.SetGracePeriod(next, membership.DrainGrace)
-	if !of.Site.CaddyIngress() {
-		return nil
-	}
-	return for_caddy_config.ShareCertificates(next)
+	return impl.ChangeCaddyConfig(next, of, m.Membership())
 }
 
 func (m *ClusterServiceFactory) CheckCaddyConfig(next, _ []byte, _ modules.CaddyConfigFor) ([]string, error) {
-	if m.Membership() == nil {
-		return nil, nil
-	}
-	return nil, for_caddy_config.CheckProxyProtocol(next)
+	return nil, impl.CheckCaddyConfig(next, m.Membership())
 }
 
 // Build joins the group with the first config. Every other one gets the gateway as the
