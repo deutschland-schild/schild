@@ -618,10 +618,17 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - Deviation: the contract of a feature may import `storage/store` for now, and `core/start_checks` may import `storage/diskbudget`.
   - Left for later steps:
     - `Gateway.Store` and `useStorage` shrink with `events`, `audit_log` and the incidents.
-    - The tables of all features still lie in `feature/storage/store`. Each goes to its owner.
+    - The tables of all features still lay in `feature/storage/store`. Those with one owner have gone to it since; see the next bullets.
     - The commands of the host still open the database with `store.Open`: `schild status`, `audit`, `rules`, `cluster` and `dashboard`. `schild status` creates a missing database that way, as before.
     - `start_checks` computes the disk budget itself, until the preflight asks the storage for it.
   - Not run yet: the integration tests. Of `internal/core` only selected tests ran, and the long tests of a group are not among them; the group takes the store in `Connect` now. The test lab did not run either. Not tried: the upgrade of a `schild.db` of an older release with a real `schild run`, the end of a gateway under load, a reload of the binary, a group of real gateways, and `schild preflight` next to a running gateway in a container or on a read-only mount. The race detector ran only on `feature/storage`, and not on the new `Load` of the other features. The rules are compiled and the audit log is opened later than before, so a test that reads the order of the log lines at the start is worth a look.
+  - The tables of one feature lie with it: users and sessions with `dashboard`, the kept blocks with `behaviour`, the decisions about rules with `waf`, the hourly summaries with `events`. The feature describes them in `for_storage` as plain data (`storage/table_definitions.TablesOfFeature`), and its queries lie in its `impl`. The schema of a new `schild.db` has not changed.
+  - `storage/store` keeps the opening, the transaction, the order of the upgrades, the clean-up and the disk budget. It has one list of the tables of all features, in every build, because `schild.db` has one version. A migration that belongs to a feature is a constant of that feature, and `migrate.go` says when it runs.
+  - The date of the first start is in `schild.db` too (`InstalledAt`). The storage notes it when it opens the database.
+  - Deviation: these tables stay in the storage, because several modules read or write them: the allowlist, the tokens and calls of agents, the log of config changes, the released clients, `kv` and `cluster_outbox`.
+  - Deviation: the clean-up by age and by the size limit stays in the storage for all tables, also for the hourly summaries. It works over all of them in one transaction.
+  - Deviation: the settings of the retention stay in the core. Their base values come from `schild.yaml`, and `Config()` contains them.
+  - Not run yet: the integration tests. The upgrade of a real older `schild.db` in a group was not tried.
 - [x] `feature/jobs`, `feature/metrics`; `Loop`, `Listen` and `StopServer`, `ratelog` in `lib`
   - The modules are `schild.jobs` and `schild.metrics`. In `lib` lie `background_loops`, `own_listener` (`Listen`, `StopServer`) and `ratelog`. `Loop`, `Listen` and `Metrics` are gone from `SchildCore`. `SchildCore.NoListeners` is new: with it a gateway in a test opens no port.
   - Deviation: nobody looks up `schild.jobs`. A module offers its jobs (`jobs.HasGroupJobs`), and `schild.jobs` collects them in `Connect`. A build without it does no such work: the keys of `humancheck` then change only when a single gateway starts, and never in a group.
@@ -648,7 +655,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - A feature runs its own queries on `Store.Querier(ctx)`, which is the transaction of the context. Every write of `stored_events` goes through `Store.InTx`. A nested call joins the outer transaction and has no savepoint of its own.
   - Deviation: the tables are defined in `feature/events/for_storage`, and `storage/store` puts them into `schild.db`, because the file has one version and one list of migrations. `arch_test.go` allows `storage/store` exactly this import (`definesTables`). `for_storage` stays a folder, because `storage/store` imports it.
   - Deviation: the clean-up of these tables (retention, size limit, shortening of addresses) stays in the storage, as section 3.3 says. The table of the lifts that wait for the group (`cluster_outbox`) stays in `storage/store` too.
-  - Deviation: `Gateway.Events` stays in the core as an interface, marked as temporary, until the rule exceptions are a module.
+  - `Gateway.Events` stayed in the core as an interface for a while. It is gone since the rule exceptions belong to `waf`.
   - Deviation: the hot path still builds the event of a request. Section 3.8 moves this to `events`; it comes with the listeners at the end.
   - Deviation: `cluster` still exchanges the events and incidents itself, so `TestClusterNamesNoFeature` allows `events`.
   - Left for later steps:
@@ -699,6 +706,24 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The factory of the dashboard says where it listens by a config file (`dashboard.ReadsListener`). This takes the place of `core.DashboardListenerInFile`.
   - Not run yet: the integration tests. Of `internal/core` and `caddyplugin` only selected tests ran, among them the ones for the dashboard, the setup code, the logins of a group, the stored settings, the listeners and the reload. The line `FIRST START` and the line after a reset now come from the start of the dashboard module, once per gateway. No unit test reads them or checks that a reload does not repeat them, so the scripts of the test lab that look for `setup_code` in the log are worth a run. That logins from another gateway end the setup code was not tried with a group of real gateways.
 - [ ] `SchildCore` without `Store`, `Audit`, `Events`, `Sites`, `Metrics`, `Loop`, `Listen` and the `For…` structs
+  - Of the names in this step, `Store`, `Audit`, `Events`, `Sites`, `Metrics`, `Loop` and `Listen` are gone from `SchildCore`. So is `ForIntegrationAPI`. The other `For…` structs are still there with fewer fields, so this step stays open.
+  - What moved to its owner:
+    - `hot_path` says who the client of a request is, which proxies are trusted too broadly and which addresses are the gateway's own (`ClientOf`, `ProxiesTooBroad`, `GatewayAddresses`). `dashboard`, `agentapi` and `cluster` find it in `Connect`.
+    - `events` counts the requests of each hour, at the end of every request (`impl/for_hot_path.go`). The counts lie in the `state_pool`. A build without `schild.events` counts no hours.
+    - `waf` has the exceptions from rules (`waf/impl/rule_exceptions`). The APIs find them as `ruleset.RuleExceptions`, with `ruleset.NoRuleExceptions` as the value for "not there".
+    - `waf` tries again to build the rules of the group that did not build. This runs in an exchange of the group that looks every second, and no longer in each round of the sync.
+  - Deviation: a build without `schild.waf` still shares the exceptions of its group. The names of these shared values lie in the contract of `waf` for that. Such a build takes over the list of exceptions of 0.1.0-alpha.15 only at a start with the module. It answers a new exception with "this rule does not run" and does not check the website first.
+  - Deviation: a build without `schild.behaviour` shows no kept blocks in the charts of the dashboard.
+  - Deviation: the list `notHotPath` in `arch_test.go` got longer by `behaviour/impl/stored_blocks` and `waf/impl/rule_exceptions`. Both store what a person or an agent changes, and no request goes through them.
+  - Left for later steps:
+    - `Gateway.Store` and `Gateway.Audit`, and in `ForDashboard` the settings: they go when the retention leaves `schild.yaml`.
+    - `Released` in `ForWAF`, `ForBehaviour` and `ForAgentAPI`, `ForDashboard.Releases` and most of `ForCluster.Erase`: the released clients have no module that owns them yet.
+    - `SettingsChanged` in `ForWAF` and `ForBehaviour`: the log of config changes has no owner yet.
+    - `ForAgentAPI.ConfigVersion`, `ForCluster.LoadedConfig` and `ForWAF.OnLocal`: they go with `schild.yaml`.
+    - `ForHotPath.RulesOff`, `ForCluster.SharedValues` and `ForCluster.SharedTables`: they stay until a build without a module can share the values of that module in another way.
+    - `ForCluster.Retired`: it goes when no group has a gateway of 0.1.0-alpha.15 any more.
+    - `ForCluster.StorageRoot` and `ForCluster.EndProcess` belong to the core and can become plain fields of `SchildCore`. `ForWAF.Now` is the clock of the tests.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran. Not tried: a group of gateways of different versions that shares exceptions, and the new attempt at the rules of the group with real gateways. `internal/apptest` does not compile with the build tag `release`, and did not before this step either.
 
 **The hot path**
 
