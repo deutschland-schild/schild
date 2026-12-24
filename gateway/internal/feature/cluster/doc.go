@@ -11,8 +11,8 @@
 // What a feature shares it says itself, and this module asks it: HasSharedValues,
 // HasSharedTables, SharesBlocks, SharesCounts and the like.
 //
-// The gateway starts and ends the group. Others find it with Of, nil on a gateway that runs
-// alone:
+// The node starts with the first config and ends with the last one. Others find it with
+// HasGroup, nil on a gateway that runs alone:
 //
 //   - Records, Routes, Files: what is shared as records, and the certificates
 //   - Jobs: work that one gateway does for all

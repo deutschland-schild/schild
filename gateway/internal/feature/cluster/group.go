@@ -60,24 +60,20 @@ func (alone) Group() Group { return nil }
 
 func (alone) TakeOver() {}
 
-// Group is this gateway as a node of its group. It goes on through a reload, so the
-// gateway starts and ends it, and not the service of a config: Open and Start when it
-// starts, before the other services start; Leave, Stop with the other background work,
-// and Close when it ends.
+// Group is this gateway as a node of its group. It goes on through a reload: it takes part
+// from the Start of the first service of the module to the Stop of the last one. The gateway
+// calls Open before that, and Leave when it is about to end.
 type Group interface {
 	// Open binds the port of the mesh. gateway is what the group asks of this one.
 	Open(gateway Gateway) error
-	Start()
-	// Stop returns at once. The gateway waits for all background work together.
-	Stop()
 
-	// Records and Routes are nil before Start.
+	// Records and Routes are nil before the node has started.
 	Records() GroupRecords
 	Routes() GroupRoutes
 	// Jobs are the notes and the lock for work that one gateway does for all.
 	Jobs() (jobs.Store, jobs.Lead)
 
-	// Files is nil before Start, and without a Caddyfile.
+	// Files is nil before the node has started, and without a Caddyfile.
 	Files() Files
 
 	// InService: the balancer may send requests. False until this gateway has what
@@ -98,10 +94,6 @@ type Group interface {
 	// The group compares a hash of them and of its own settings, and nothing of them
 	// leaves this gateway.
 	SetConfig(schildYAML []byte, localRules string)
-
-	// Close closes the store of the group. The behaviour, the audit log and the
-	// monitoring have ended before.
-	Close()
 }
 
 // Files are the certificates of the group, for the storage of Caddy.

@@ -14,8 +14,8 @@ import (
 )
 
 // TestDestructLeavesARunningNode: when Caddy ends it can clean up the module before the
-// gateway stops. The gateway closes the node it started, and the module one that never
-// started, because nobody else would.
+// gateway stops. The last Stop closes a node that was started, and Destruct one that never
+// was, because nobody else would.
 func TestDestructLeavesARunningNode(t *testing.T) {
 	t.Parallel()
 	secret, err := mesh.NewSecret()
@@ -43,6 +43,6 @@ func TestDestructLeavesARunningNode(t *testing.T) {
 		if open := s.node.CanWrite() == nil; open != running {
 			t.Errorf("a node with running %v: open %v after Destruct", running, open)
 		}
-		s.Close()
+		s.closeNode()
 	}
 }

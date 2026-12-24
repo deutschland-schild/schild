@@ -177,6 +177,30 @@ func TestReloadKeepsTheGroup(t *testing.T) {
 	g.share("test_after_v1")
 }
 
+// TestTheNodeEndsWithTheGateway: the node outlives the config it started with, and ends
+// once, with the last one. It gives its port back and closes its store.
+func TestTheNodeEndsWithTheGateway(t *testing.T) {
+	g := startGroupOfTwo(t)
+	if err := g.reload(); err != nil {
+		t.Fatal(err)
+	}
+	node := g.state.Node()
+	if err := node.CanWrite(); err != nil {
+		t.Fatalf("the node after a reload: %v", err)
+	}
+	if err := caddy.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if node.CanWrite() == nil {
+		t.Error("the store of the node is open after the gateway ended")
+	}
+	port, err := net.Listen("tcp", node.Addr())
+	if err != nil {
+		t.Fatalf("the port of the mesh is taken after the gateway ended: %v", err)
+	}
+	_ = port.Close()
+}
+
 // TestRefusedReloadKeepsTheGroup: neither a reload that Caddy gives up after the modules
 // were built, nor one that changes the group, touches the node that runs.
 func TestRefusedReloadKeepsTheGroup(t *testing.T) {

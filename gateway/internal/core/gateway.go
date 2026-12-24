@@ -302,16 +302,16 @@ func (gw *Gateway) summariesDropped(s map[store.SummaryKey]int) {
 // the modules in the order of their StartSlot.
 func (gw *Gateway) Loops(ctx context.Context) {
 	gw.loopsCtx = ctx
+	gw.letGroupDecideOnTraffic()
 	set := gw.modules.Load()
 	for slot := range modules.StartSlots() {
-		switch slot {
-		case modules.StartSlotEvents:
+		if slot == modules.StartSlotEvents {
 			gw.startComponents(ctx)
-		case modules.StartSlotCluster:
-			gw.startGroup()
-			gw.startJobs(ctx) // a group keeps their notes and their lock
 		}
 		set.startSlot(slot)
+		if slot == modules.StartSlotCluster {
+			gw.startJobs(ctx) // a group keeps their notes and their lock
+		}
 	}
 }
 

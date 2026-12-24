@@ -30,7 +30,7 @@ func Join(settings *config.ClusterConfig, nodeName, dataDir string, log *slog.Lo
 		switch {
 		case errors.Is(err, mesh.ErrRemovedSelf):
 			// A removed node serves with the state it has and shares
-			// nothing, as it did before its stop (ClusterState.Start).
+			// nothing, as it did before its stop (ClusterState.startNode).
 		case err != nil:
 			return who, fmt.Errorf("cluster: the node is not set up from cluster.secret_file (%w); the cluster directory %s stays as it was. Fix the cause, or set cluster.enabled false", err, dir)
 		}
