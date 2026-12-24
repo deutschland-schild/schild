@@ -103,7 +103,7 @@ func (e *tenv) incidents(t *testing.T) int {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	e.g.FlushIncidents(ctx) // the incident writer stores what is queued
+	e.ev.FlushIncidents(ctx) // the incident writer stores what is queued
 	n, err := e.st.CountIncidents(context.Background(), time.Now().Add(-time.Hour), time.Now().Add(time.Hour), "")
 	if err != nil {
 		t.Fatal(err)

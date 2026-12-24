@@ -200,8 +200,8 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	incident := bi.Incident
-	s.core.ForBehaviour.Incident(&store.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
-		Sources: []string{behaviour.BlockByHand}})
+	s.events.QueueIncident(&store.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
+		Sources: []string{behaviour.BlockByHand}}, event_log.IncidentKey{})
 	key := behaviour.BlockKey(ip)
 	until := timeText(bi.Until)
 	// The block runs in the engine and is kept by its writer, not by this

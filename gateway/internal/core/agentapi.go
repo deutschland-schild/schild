@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net"
@@ -22,8 +21,7 @@ func (gw *Gateway) forAgentAPI() modules.ForAgentAPI {
 		OwnAddresses:  gw.ownFilter,
 		Released:      func(ip netip.Addr) bool { return gw.Released.Running(ip, time.Now()) },
 
-		FlushIncidents: func(ctx context.Context) { gw.HotPath().FlushIncidents(ctx) },
-		Exceptions:     modules.AgentExceptions{List: gw.listRuleExceptions, Create: gw.createRuleException, Remove: gw.removeRuleException},
+		Exceptions: modules.AgentExceptions{List: gw.listRuleExceptions, Create: gw.createRuleException, Remove: gw.removeRuleException},
 	}
 }
 

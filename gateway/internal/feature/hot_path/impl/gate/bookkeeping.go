@@ -21,7 +21,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -116,7 +115,7 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	}
 	g.tellFinished(ri, dur)
 	ruleIDs := ri.found.RuleKeys
-	if ri.decision.Outcome == decide.Blocked && !ri.stopped && !ri.waiting && !ri.quiet && !ri.joined {
+	if ri.decision.Outcome == decide.Blocked && !ri.stopped && !ri.waiting && !ri.quiet && !ri.joined && g.Events != nil {
 		g.writeIncident(ri, ruleIDs, r.Host)
 	}
 	if !emitted {
@@ -180,16 +179,6 @@ func (g *Gate) sample(now time.Time, set *Settings) bool {
 	return mrand.Float64() < set.SampleRate
 }
 
-// QueueIncident stores an incident in the background (FEAT-05 behaviour
-// blocks create one incident per block, not per request). Never blocks.
-func (g *Gate) QueueIncident(in *store.Incident) {
-	select {
-	case g.incidents <- in:
-	default:
-		g.dropIncident(in.Incident)
-	}
-}
-
 func (g *Gate) writeIncident(ri *reqInfo, ruleIDs []string, host string) {
 	reason := ""
 	sources := ri.decision.Sources
@@ -208,29 +197,8 @@ func (g *Gate) writeIncident(ri *reqInfo, ruleIDs []string, host string) {
 	if ri.facts.Client.IsValid() {
 		ip = ri.facts.Client.String()
 	}
-	in := &store.Incident{Incident: ri.incident, EventID: ri.facts.EventID, Time: ri.facts.Start.UTC(), IP: ip, Status: "blocked",
-		Reason: redact.Text(reason), Sources: sources, Host: host}
-	select {
-	case g.incidents <- in:
-	default:
-		g.dropIncident(ri.incident)
-		if g.agg != nil && ri.aggKey.client != "" {
-			g.agg.forget(ri.aggKey, ri.incident)
-		}
-	}
-}
-
-// msgIncidentQueueFull is the rate-limited warning of a full incident queue.
-const msgIncidentQueueFull = "incident queue full, incidents not stored"
-
-// dropIncident counts an incident that was not stored and logs it at most
-// once per ratelog.Interval with the number suppressed (FEAT-04 fix round 2,
-// re-measurement C: a flood wrote 589,781 lines, 89 MB in 3 min; ADR-0011
-// section 5). Lock-free and allocation-free when suppressed.
-func (g *Gate) dropIncident(incident string) {
-	if n, ok := g.drops.Allow(g.Now()); ok && g.Log != nil {
-		g.Log.Warn(ratelog.Msg(msgIncidentQueueFull, n), "incident", incident)
-	}
+	g.Events.QueueIncident(&store.Incident{Incident: ri.incident, EventID: ri.facts.EventID, Time: ri.facts.Start.UTC(), IP: ip, Status: "blocked",
+		Reason: redact.Text(reason), Sources: sources, Host: host}, ri.incidentKey)
 }
 
 // maxEventRules is what the schema of the events allows.

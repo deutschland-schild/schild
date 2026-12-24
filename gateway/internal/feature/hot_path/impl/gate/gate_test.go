@@ -97,7 +97,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	g.Events = e.ev
 	g.Log = quiet
 	g.SetReady(true)
-	go g.RunIncidents(ctx, st)
+	go e.ev.RunIncidents(ctx)
 	e.g = g
 	target := e.backend.URL
 	proxy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -158,7 +158,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		var bg sync.WaitGroup
 		bg.Add(2)
 		go func() { defer bg.Done(); e.ev.Run(ctx) }()
-		go func() { defer bg.Done(); g.RunIncidents(ctx, st) }()
+		go func() { defer bg.Done(); e.ev.RunIncidents(ctx) }()
 		e.g = g
 		e.h = g.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			e.hits.Add(1)

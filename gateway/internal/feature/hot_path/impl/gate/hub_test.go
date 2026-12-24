@@ -183,7 +183,7 @@ func TestHubBlockMakesAnIncidentWithItsSource(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	e.g.FlushIncidents(ctx)
+	e.ev.FlushIncidents(ctx)
 	rows := e.events(t, store.EventFilter{Outcome: decide.Blocked})
 	if len(rows) != 1 || rows[0].Incident == "" {
 		t.Fatalf("%+v", rows)
@@ -206,7 +206,7 @@ func TestHubDetectIsNoCauseOfAnotherBlock(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	e.g.FlushIncidents(ctx)
+	e.ev.FlushIncidents(ctx)
 	rows := e.events(t, store.EventFilter{Outcome: decide.Blocked})
 	if len(rows) != 1 {
 		t.Fatalf("%d", len(rows))

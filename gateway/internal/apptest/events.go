@@ -26,9 +26,10 @@ func checkEvents(gw *core.Gateway) {
 	}
 }
 
-// flushEvents waits until the events in the queue are stored.
+// flushEvents waits until the events and incidents in the queue are stored.
 func flushEvents(ctx context.Context, gw *core.Gateway) {
 	if log := EventsOf(gw); log != nil {
 		log.Flush(ctx)
+		log.FlushIncidents(ctx)
 	}
 }

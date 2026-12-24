@@ -15,9 +15,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
-// EventsState is the queue of the events and the loop that stores them. It outlives a reload: a
+// EventsState is the queues of the events and the incidents and the loops that store them. It outlives a reload: a
 // request that ends on a config that was replaced still lands its event, and no event waits for
-// the loop of the next config.
+// the loops of the next config.
 type EventsState struct {
 	*Log
 
@@ -30,7 +30,7 @@ type EventsState struct {
 	// those of another config take their place.
 	observersLock sync.RWMutex
 	observers     []events.EventLogObserver
-	// lifecycleLock guards the count of the configs that are started. The loop ends with the
+	// lifecycleLock guards the count of the configs that are started. The loops end with the
 	// last one: a config that follows starts before the one before it stops.
 	lifecycleLock  sync.Mutex
 	startedConfigs int
@@ -47,6 +47,7 @@ const maxMirrorBytes = 256 << 20
 func NewEventsState(c modules.SchildCore) *EventsState {
 	s := &EventsState{Log: NewLog(nil, c.Config().NodeName, nil, c.Log), loops: background_loops.BackgroundLoops{Log: c.Log}}
 	s.WebsiteOfHost = func(host string) string { return c.Websites().Resolve(host) }
+	s.incidents.websiteOfHost = s.WebsiteOfHost
 	s.OnWritten = s.tellObservers
 	// Test lab evaluation: mirror local events as an NDJSON file for the
 	// evaluator. Never in release builds (the file is outside retention).
@@ -68,10 +69,13 @@ func NewEventsState(c modules.SchildCore) *EventsState {
 	return s
 }
 
-// connect is called by every config. The first one comes before the loop runs.
+// connect is called by every config. The first one comes before the loops run.
 // The name of this gateway in its events stays the one of that config.
 func (s *EventsState) connect(database *store.Store, m *metrics.Metrics, identity cluster.Identity) {
-	s.connected.Do(func() { s.st, s.m, s.node = database, m, identity.NameInEvents(s.node) })
+	s.connected.Do(func() {
+		s.st, s.m, s.incidents.metrics = database, m, m
+		s.node = identity.NameInEvents(s.node)
+	})
 }
 
 // tellObservers hands a batch to the observers of the config that runs.
@@ -96,9 +100,10 @@ func (s *EventsState) start(observers []events.EventLogObserver) {
 	var ctx context.Context
 	ctx, s.endLoops = context.WithCancel(context.Background())
 	s.loops.Start(ctx, "events", s.Run)
+	s.loops.Start(ctx, "incidents", s.RunIncidents)
 }
 
-// stop ends the loop with the last config. Everything emitted before is stored then, and the
+// stop ends the loops with the last config. Everything queued before is stored then, and the
 // observers have it.
 func (s *EventsState) stop() {
 	s.lifecycleLock.Lock()

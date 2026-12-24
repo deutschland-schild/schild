@@ -9,14 +9,14 @@
 //
 // # API
 //
-//   - EventLog: a module finds it in Connect, and emits events. In a build without this module
+//   - EventLog: a module finds it in Connect, emits events and has incidents stored. In a build without this module
 //     it is NoEventLog, and nothing is written down.
 //   - EventLogObserver: a module that wants every event registers in Connect
 //     (HasObservers.ObserveEvents). For now this is feature/export.
 //   - Index has the columns to search an event by, and RowOf makes a stored event, for a
 //     command of the host that writes one without a gateway.
 //
-// The events lie in schild.db. Their table and its queries are part of storage/store.
+// Both lie in schild.db. Their tables and the queries are part of storage/store.
 //
 // # Implementation idea
 //
@@ -24,7 +24,12 @@
 //	the loop  stores what is in the queue every 200 ms, all in one transaction
 //	then      it wakes the live streams, and hands the events to the observers
 //
-// The queue and the loop are in EventsState, which outlives a reload. A request that began
+// An incident is what somebody who was blocked can name: its number stands on the block page.
+// It has a queue and a loop of its own. Blocked requests of one client with one rule in one
+// minute share a number: the first one makes the incident, and each later one only adds to its
+// count, twice a second in one transaction for all (ADR-0011).
+//
+// The queues and the loops are in EventsState, which outlives a reload. A request that began
 // before a reload ends with the modules it began with, and its event gets into the same queue
 // as all others.
 //
@@ -33,7 +38,7 @@
 //   - The observers belong to one config. They change when EventsService starts: every batch
 //     goes to those of one config, and the change waits for a batch on its way. So none is lost
 //     and none comes after Stop.
-//   - The loop ends with the last config, in StopSlotEvents. It writes what is left first, so
+//   - The loops end with the last config, in StopSlotEvents. They write what is left first, so
 //     the observers, which stop later, see the last event.
 //   - The events of the other gateways of a group come in through Ingest. They are stored and
 //     shown, and go to no observer: the gateway that wrote them sends them on.

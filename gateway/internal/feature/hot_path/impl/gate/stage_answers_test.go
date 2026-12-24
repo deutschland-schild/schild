@@ -59,7 +59,7 @@ func TestStageAnswers(t *testing.T) {
 	if n := e.hits.Load(); n != 0 {
 		t.Errorf("%d answered requests reached the website", n)
 	}
-	e.g.FlushIncidents(t.Context())
+	e.ev.FlushIncidents(t.Context())
 	if n, err := e.st.CountIncidents(t.Context(), time.Now().Add(-time.Hour), time.Now().Add(time.Hour), ""); err != nil || n != 0 {
 		t.Errorf("answers of modules made %d incidents (%v), want none", n, err)
 	}

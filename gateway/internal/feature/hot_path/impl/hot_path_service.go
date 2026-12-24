@@ -12,8 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // HotPathService is the way of a request in one config:
@@ -27,8 +25,7 @@ type HotPathService struct {
 	state *HotPathState
 
 	// dependencies
-	asks  gate.Modules // of Connect
-	store *store.Store // of Connect, for the incidents
+	asks gate.Modules // of Connect
 
 	started bool
 }
@@ -40,11 +37,6 @@ func NewHotPathService(state *HotPathState) *HotPathService {
 // Connect finds what the gate asks. TEMPORARY: the monitoring has no stage yet
 // and is nil when the build lacks it (RFC-0174).
 func (s *HotPathService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
-	if err != nil {
-		return err
-	}
-	s.store = found.Database()
 	geo, err := modules.FindOrAbsent(others, hot_path.NoGeoStage)
 	if err != nil {
 		return err
@@ -115,8 +107,7 @@ func (s *HotPathService) Connect(others modules.Others) error {
 
 func (*HotPathService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
 
-// StopSlot is after the features, which may still queue an incident.
-func (*HotPathService) StopSlot() modules.StopSlot { return modules.StopSlotEvents }
+func (*HotPathService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
 
 func (s *HotPathService) TakeOver() {
 	s.state.inForce.Do(func() { s.state.Gate.SetReady(true) })
@@ -133,7 +124,7 @@ func (s *HotPathService) UseSettings(_ context.Context, settings modules.Setting
 
 func (s *HotPathService) Start() {
 	s.started = true
-	s.state.start(s.store)
+	s.state.start()
 }
 
 // Stop also comes for a config that never started: it must not count that one. Requests
@@ -165,12 +156,6 @@ func (s *HotPathService) RequestCounts(now time.Time) hot_path.RequestCounts {
 }
 
 func (s *HotPathService) ProxyMissing(now time.Time) bool { return s.state.Gate.Proxies.Missing(now) }
-
-func (s *HotPathService) QueueIncident(incident *store.Incident) {
-	s.state.Gate.QueueIncident(incident)
-}
-
-func (s *HotPathService) FlushIncidents(ctx context.Context) { s.state.Gate.FlushIncidents(ctx) }
 
 var (
 	_ modules.SchildService    = (*HotPathService)(nil)

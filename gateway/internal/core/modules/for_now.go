@@ -43,11 +43,9 @@ type ForWAF struct {
 }
 
 // ForBehaviour is what the gate does for the module. TEMPORARY: until the
-// incidents and the releases are a part of the core of their own.
+// releases are a part of the core of their own.
 type ForBehaviour struct {
 	Released ReleasedClients
-	// Incident stores an incident in the background.
-	Incident func(*store.Incident)
 	// SettingsChanged notes in the log of config changes that the module changed its
 	// settings. The core asks the module for them.
 	SettingsChanged func(ctx context.Context)
@@ -123,11 +121,8 @@ type ForAgentAPI struct {
 	// reads the addresses of this host once, so ask one test for many keys.
 	OwnAddresses func() func(client netip.Prefix) bool
 	// Released: the operator released this client with an exception that runs.
-	Released func(client netip.Addr) bool
-	// FlushIncidents stores the incidents that ForBehaviour.Incident queued, until
-	// ctx ends.
-	FlushIncidents func(ctx context.Context)
-	Exceptions     AgentExceptions
+	Released   func(client netip.Addr) bool
+	Exceptions AgentExceptions
 }
 
 // AgentExceptions are the rule exceptions (ADR-0006) as a token of the agent API

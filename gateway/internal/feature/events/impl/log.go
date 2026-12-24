@@ -13,17 +13,18 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
-// Log is the queue of the events and its writer. The request path only does a non-blocking
+// Log is the queue of the events and its writer, and has the one of the incidents. The request path only does a non-blocking
 // channel send; when the writer falls behind, events are dropped and
 // counted, requests are never slowed down.
 type Log struct {
-	st      *store.Store
-	node    string
-	ch      chan *store.EventRow
-	m       *metrics.Metrics
-	log     *slog.Logger
-	bus     *bus
-	flushed chan chan struct{}
+	st        *store.Store
+	node      string
+	ch        chan *store.EventRow
+	m         *metrics.Metrics
+	log       *slog.Logger
+	bus       *bus
+	flushed   chan chan struct{}
+	incidents *incidentLog
 	// Validate checks each event against events.schema.json before it is
 	// written (on in tests; costs ~50 µs per event).
 	Validate bool
@@ -44,7 +45,7 @@ type Log struct {
 // NewLog returns a log for node; call Run to start writing. st may be nil until then. m may be
 // nil.
 func NewLog(st *store.Store, node string, m *metrics.Metrics, log *slog.Logger) *Log {
-	return &Log{st: st, node: node, ch: make(chan *store.EventRow, 8192), m: m, log: log, bus: newBus(), flushed: make(chan chan struct{})}
+	return &Log{st: st, node: node, ch: make(chan *store.EventRow, 8192), m: m, log: log, bus: newBus(), flushed: make(chan chan struct{}), incidents: newIncidentLog(m, log)}
 }
 
 // Queue returns the writer queue fill (schild internals).

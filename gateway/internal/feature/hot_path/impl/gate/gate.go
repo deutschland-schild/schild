@@ -1,29 +1,23 @@
 package gate
 
 import (
-	"context"
 	"crypto/rand"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"slices"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
-// New returns a gate. Call Run to start the incident writer.
+// New returns a gate.
 func New(s Settings) *Gate {
-	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}), Counters: new(request_counters.RequestCounters),
-		agg: newAggregator(storage.MaxOpenAggregates)}
+	g := &Gate{Now: time.Now, Counters: new(request_counters.RequestCounters)}
 	g.UseModules(NoModules())
 	g.sessionKey = make([]byte, 32)
 	_, _ = rand.Read(g.sessionKey)
@@ -65,71 +59,6 @@ func (g *Gate) Loaded() bool {
 // Ready reports readiness: Loaded, and in a group the node is in service. A node is out
 // of service until its first sync and while it drains (ADR-0010).
 func (g *Gate) Ready() bool { return g.Loaded() && g.mods.Load().Group.InService() }
-
-// RunIncidents writes incidents until ctx ends.
-func (g *Gate) RunIncidents(ctx context.Context, st *store.Store) {
-	tick := time.NewTicker(ratelog.Interval)
-	defer tick.Stop()
-	hits := time.NewTicker(aggFlushInterval)
-	defer hits.Stop()
-	insert := func(ctx context.Context, in *store.Incident) {
-		if in.Site == "" && in.Host != "" && g.WebsiteOfHost != nil {
-			in.Site = g.WebsiteOfHost(in.Host)
-		}
-		if err := st.InsertIncident(ctx, in); err != nil {
-			g.storeErrs.LogAt(g.Log, g.Now(), slog.LevelError, "store incident", "err", err)
-		}
-	}
-	// drain inserts what is queued now, so the hits of a flush find the
-	// rows of their incidents.
-	drain := func(ctx context.Context) {
-		for {
-			select {
-			case in := <-g.incidents:
-				insert(ctx, in)
-			default:
-				return
-			}
-		}
-	}
-	for {
-		select {
-		case <-tick.C:
-			g.drops.Flush(g.Log, g.Now(), slog.LevelWarn, msgIncidentQueueFull)
-		case <-hits.C:
-			drain(ctx)
-			g.flushHits(ctx, st)
-		case done := <-g.flushes:
-			drain(ctx)
-			g.flushHits(ctx, st)
-			close(done)
-		case <-ctx.Done():
-			g.drops.Flush(g.Log, g.Now().Add(ratelog.Interval), slog.LevelWarn, msgIncidentQueueFull)
-			drain(context.Background())
-			g.flushHits(context.Background(), st)
-			return
-		case in := <-g.incidents:
-			insert(ctx, in)
-		}
-	}
-}
-
-// FlushIncidents has the incident writer (RunIncidents) store every queued
-// incident and fold every pending aggregation hit now, and waits for it
-// or ctx. Tests and harnesses use it instead of waiting for the next
-// aggFlushInterval tick.
-func (g *Gate) FlushIncidents(ctx context.Context) {
-	done := make(chan struct{})
-	select {
-	case g.flushes <- done:
-	case <-ctx.Done():
-		return
-	}
-	select {
-	case <-done:
-	case <-ctx.Done():
-	}
-}
 
 // Health paths answered on the proxy port without inspection.
 const (

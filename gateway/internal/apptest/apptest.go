@@ -611,7 +611,6 @@ func (h *Harness) Flush() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	flushEvents(ctx, h.Gateway)
-	h.Gateway.HotPath().FlushIncidents(ctx)
 }
 
 // API calls the dashboard API and returns status and raw body.

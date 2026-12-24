@@ -15,15 +15,17 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/events/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
-// This build has the hot path, which every one needs, and nobody has the storage. The load
+// This build has the hot path, which every one needs, and the event log, and nobody has the
+// storage. The load
 // is refused with the name of the module that needs it and of what is missing, and no file
 // is made for a database (RFC-0174, AC-3).
 func TestABuildWithoutTheStorageIsRefused(t *testing.T) {
-	if ids := slices.Collect(maps.Keys(caddyplugin.Modules())); !slices.Equal(ids, []string{"schild.hot_path"}) {
-		t.Fatalf("the build has %v, want the hot path alone", ids)
+	if ids := slices.Sorted(maps.Keys(caddyplugin.Modules())); !slices.Equal(ids, []string{"schild.events", "schild.hot_path"}) {
+		t.Fatalf("the build has %v, want the event log and the hot path alone", ids)
 	}
 	dir := t.TempDir()
 	t.Setenv("SCHILD_DATA_DIR", dir)
@@ -34,7 +36,7 @@ func TestABuildWithoutTheStorageIsRefused(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = caddy.Stop() })
 	err = caddy.Load(cfg, true)
-	if err == nil || !strings.Contains(err.Error(), "module schild.hot_path: ") || !strings.Contains(err.Error(), "storage.Storage") {
+	if err == nil || !strings.Contains(err.Error(), "module schild.events: ") || !strings.Contains(err.Error(), "storage.Storage") {
 		t.Fatalf("%v, want an error that names the module and the storage", err)
 	}
 	if files, _ := filepath.Glob(filepath.Join(dir, "schild.db*")); len(files) != 0 {

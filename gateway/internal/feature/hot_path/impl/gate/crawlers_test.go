@@ -114,7 +114,7 @@ func TestCrawlerBlockedInAutoblock(t *testing.T) {
 		t.Fatalf("crawler counts: %+v", got)
 	}
 	// No incident for a blocked crawler.
-	e.g.FlushIncidents(t.Context())
+	e.ev.FlushIncidents(t.Context())
 	n, err := e.st.CountIncidents(t.Context(), time.Now().Add(-time.Hour), time.Now().Add(time.Hour), "")
 	if err != nil || n != 0 {
 		t.Fatalf("%d incidents (%v)", n, err)

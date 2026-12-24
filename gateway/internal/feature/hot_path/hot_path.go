@@ -1,11 +1,9 @@
 package hot_path
 
 import (
-	"context"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // HotPath is the service of the module, as the core asks for it. The core finds it with
@@ -32,12 +30,6 @@ type HotPath interface {
 	// ProxyMissing: requests come through a proxy that ingress.trusted_proxies does not
 	// name (FEAT-01).
 	ProxyMissing(now time.Time) bool
-
-	// QueueIncident has an incident stored in the background. TEMPORARY, as
-	// FlushIncidents: until a module holds the incidents (RFC-0174).
-	QueueIncident(incident *store.Incident)
-	// FlushIncidents stores the incidents in the queue, until ctx ends.
-	FlushIncidents(ctx context.Context)
 }
 
 // RequestCounts are numbers of requests by what became of them.

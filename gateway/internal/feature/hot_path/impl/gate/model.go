@@ -22,10 +22,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // Settings can change at runtime (dashboard) and are swapped atomically.
@@ -107,8 +105,8 @@ type Gate struct {
 	Now     func() time.Time
 	// Summary counts every request into hourly summaries without IPs.
 	Summary func(outcome, country string, t time.Time)
-	// WebsiteOfHost is the website of a request whose site block names none, and of an
-	// incident without a request (FEAT-04). nil: they have none.
+	// WebsiteOfHost is the website of a request whose site block names none (FEAT-04). nil: it
+	// has none.
 	WebsiteOfHost func(host string) string
 	// mods are the modules of the config that runs (UseModules).
 	mods atomic.Pointer[Modules]
@@ -119,12 +117,6 @@ type Gate struct {
 	jitter func() uint32
 
 	settings   atomic.Pointer[Settings]
-	incidents  chan *store.Incident
-	flushes    chan chan struct{} // FlushIncidents requests
-	agg        *aggregator        // ADR-0011 incident aggregation
-	drops      ratelog.Limiter    // "incident queue full" (ADR-0011 section 5)
-	storeErrs  ratelog.Limiter    // "store incident"
-	hitErrs    ratelog.Limiter    // "store incident hits"
 	bodies     bodyLimiter
 	sessionKey []byte
 	ready      atomic.Bool
@@ -182,8 +174,8 @@ type reqInfo struct {
 	waitAdmission *requestAdmission
 	// ADR-0011: joined is a WAF or limit block that joined the open incident of
 	// its aggregate key (no row of its own).
-	joined bool
-	aggKey aggKey
+	joined      bool
+	incidentKey events.IncidentKey
 	// FEAT-11, FEAT-13 amendment: the request's re-check state (Caddy adapter; nil in
 	// proxy mode), this evaluation's place in it and whether it left it;
 	// the request as inspected; rechecked and checkedPaths of the combined

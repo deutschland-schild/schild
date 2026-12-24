@@ -31,8 +31,7 @@ from an `atomic.Pointer`; a rule swap is compile-once, swap-once in the
 background. Management packages never wrap the hot path. The hot-path packages
 (`hotPathPackages` in `arch_test.go`) never import `store` or a management package. The request path
 never reads or writes SQLite: events and incidents reach `store` only through
-non-blocking sends to background writers (`gate.RunIncidents`, the
-module `schild.events`), and `gate`/`feature/*` import `store` for record types
+non-blocking sends to the background writers of the module `schild.events`, and `gate`/`feature/*` import `store` for record types
 and injected callbacks, not for queries during a request.
 
 ## 2. Where new code goes

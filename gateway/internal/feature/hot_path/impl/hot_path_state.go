@@ -14,12 +14,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
-// HotPathState outlives a reload: the gate with its counts and its queue of incidents, and
-// the open connections. A request on its way belongs to it and to no config.
+// HotPathState outlives a reload: the gate with its counts, and the open
+// connections. A request on its way belongs to it and to no config.
 type HotPathState struct {
 	Gate *gate.Gate
 	// Connections bounds the open connections (ADR-0003).
@@ -73,7 +72,7 @@ func (s *HotPathState) connect(m *metrics.Metrics, eventLog events.EventLog) {
 func (*HotPathState) Destruct() error { return nil }
 
 // start begins the background work with the first config. It goes on over every reload.
-func (s *HotPathState) start(database *store.Store) {
+func (s *HotPathState) start() {
 	s.lifecycleLock.Lock()
 	defer s.lifecycleLock.Unlock()
 	if s.startedConfigs++; s.startedConfigs > 1 {
@@ -81,13 +80,11 @@ func (s *HotPathState) start(database *store.Store) {
 	}
 	var ctx context.Context
 	ctx, s.endLoops = context.WithCancel(context.Background())
-	s.loops.Start(ctx, "incidents", func(ctx context.Context) { s.Gate.RunIncidents(ctx, database) })
 	s.loops.Start(ctx, "body-spool", s.measureSpool)
 	s.loops.Start(ctx, "memory", s.watchMemory)
 }
 
-// stop ends the background work with the last config that started. The incidents that are
-// still in the queue are stored before it returns.
+// stop ends the background work with the last config that started.
 func (s *HotPathState) stop() {
 	s.lifecycleLock.Lock()
 	defer s.lifecycleLock.Unlock()

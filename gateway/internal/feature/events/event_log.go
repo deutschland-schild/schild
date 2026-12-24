@@ -25,6 +25,18 @@ type EventLog interface {
 	// NotifySubscribers wakes the live streams, for who has stored an event by itself.
 	NotifySubscribers()
 
+	// DrawIncident returns the number of the incident of a request that was blocked at that
+	// time. Requests with the same key share one number for a minute (ADR-0011). joined says
+	// that the request has the number of one before it: it is counted there already, and its
+	// incident must not be queued.
+	DrawIncident(key IncidentKey, at time.Time) (number string, joined bool)
+	// QueueIncident has an incident stored in the background and never waits, as Emit. key is
+	// that of DrawIncident, or the zero value for an incident that shares its number with none.
+	QueueIncident(incident *store.Incident, key IncidentKey)
+	// FlushIncidents stores the incidents in the queue, until ctx ends: for an answer that
+	// shows one.
+	FlushIncidents(ctx context.Context)
+
 	// Ingest stores events another gateway of the group wrote (ADR-0010) and shows them to
 	// the live streams. An event this gateway holds already stays as it is.
 	Ingest(ctx context.Context, rows []*store.EventRow) error
@@ -36,6 +48,10 @@ type EventLog interface {
 	// LastDropped is when the last one was lost, zero for never since the start.
 	LastDropped() time.Time
 }
+
+// IncidentKey says which blocked requests are one incident: those of one client (an IPv4
+// address, a /64 of IPv6) with one rule key (storage.RuleKey).
+type IncidentKey struct{ Client, Rule string }
 
 // NoEventLog is the event log of a build without this module: nothing is written down.
 var NoEventLog EventLog = noEventLog{}
@@ -102,6 +118,14 @@ func (noEventLog) EmitWithID(id, _ string, _ time.Time, _ any, _ Index) string {
 func (noEventLog) Subscribe() (changed <-chan struct{}, end func()) { return nil, func() {} }
 
 func (noEventLog) NotifySubscribers() {}
+
+func (noEventLog) DrawIncident(IncidentKey, time.Time) (number string, joined bool) {
+	return events.NewIncident(), false
+}
+
+func (noEventLog) QueueIncident(*store.Incident, IncidentKey) {}
+
+func (noEventLog) FlushIncidents(context.Context) {}
 
 func (noEventLog) Ingest(context.Context, []*store.EventRow) error { return nil }
 

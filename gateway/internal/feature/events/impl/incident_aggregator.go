@@ -1,16 +1,12 @@
-package gate
+package impl
 
 import (
-	"context"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/contract/storage"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // Incident aggregation (v0.5, ADR-0011, contracts/storage-bounds.md section 3):
@@ -31,8 +27,6 @@ const aggFlushInterval = 500 * time.Millisecond
 // deleted).
 const aggMaxTries = 3
 
-type aggKey struct{ client, rule string }
-
 type aggHits struct {
 	store.IncidentHits
 	tries int
@@ -42,7 +36,7 @@ type aggregator struct {
 	mu      sync.Mutex
 	max     int
 	newest  int64 // newest UTC minute seen (unix ms), -1 before the first
-	open    map[aggKey]string
+	open    map[event_log.IncidentKey]string
 	pending map[string]*aggHits
 	// dropped counts hits lost because pending was full or their row never
 	// appeared; the block page keeps the incident number either way.
@@ -50,7 +44,7 @@ type aggregator struct {
 }
 
 func newAggregator(max int) *aggregator {
-	return &aggregator{max: max, newest: -1, open: map[aggKey]string{}, pending: map[string]*aggHits{}}
+	return &aggregator{max: max, newest: -1, open: map[event_log.IncidentKey]string{}, pending: map[string]*aggHits{}}
 }
 
 // assign returns the incident number of a blocked request at tMS (unix
@@ -58,7 +52,7 @@ func newAggregator(max int) *aggregator {
 // no row must be inserted). A request of a later minute than any before
 // closes every open aggregate; a request of an earlier minute, or a new key
 // with every slot taken, gets a single-request incident.
-func (a *aggregator) assign(k aggKey, tMS int64, draw func() string) (string, bool) {
+func (a *aggregator) assign(k event_log.IncidentKey, tMS int64, draw func() string) (string, bool) {
 	minute := tMS - tMS%60000
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -94,7 +88,7 @@ func (a *aggregator) assign(k aggKey, tMS int64, draw func() string) (string, bo
 
 // forget closes the aggregate of k when it is incident id (its row was not
 // stored, so later requests must not point at it).
-func (a *aggregator) forget(k aggKey, id string) {
+func (a *aggregator) forget(k event_log.IncidentKey, id string) {
 	a.mu.Lock()
 	if a.open[k] == id {
 		delete(a.open, k)
@@ -146,47 +140,4 @@ func (a *aggregator) retry(missing []store.IncidentHits, tries map[string]int) {
 		h.LastMS = max(h.LastMS, m.LastMS)
 		h.tries = max(h.tries, n)
 	}
-}
-
-// drawIncident sets the incident number of a request blocked by the WAF or
-// a request limit (ADR-0011 aggregation). Without a client address the request
-// gets its own incident.
-func (g *Gate) drawIncident(ri *reqInfo) {
-	ck := clientip.ClientKey(ri.facts.Client)
-	if ck == "" || g.agg == nil {
-		ri.incident = events.NewIncident()
-		return
-	}
-	limit := ""
-	var rules []string
-	if ri.limit != nil {
-		limit = ri.limit.Code
-	} else {
-		rules = ri.found.BlockingRules
-	}
-	ri.aggKey = aggKey{client: ck, rule: storage.RuleKey(rules, limit)}
-	ri.incident, ri.joined = g.agg.assign(ri.aggKey, ri.facts.Start.UnixMilli(), events.NewIncident)
-}
-
-// flushHits folds the pending hits into their rows (one transaction).
-func (g *Gate) flushHits(ctx context.Context, st *store.Store) {
-	if g.agg == nil {
-		return
-	}
-	if n := g.agg.dropped.Swap(0); n > 0 {
-		if g.Metrics != nil {
-			g.Metrics.IncidentHitsDropped.Add(float64(n))
-		}
-		g.hitErrs.LogAt(g.Log, g.Now(), slog.LevelWarn, "incident hits dropped: their count stays too low", "hits", n)
-	}
-	hits, tries := g.agg.take()
-	if len(hits) == 0 {
-		return
-	}
-	missing, err := st.AddIncidentHits(ctx, hits)
-	if err != nil {
-		g.hitErrs.LogAt(g.Log, g.Now(), slog.LevelError, "store incident hits", "err", err)
-		missing = hits
-	}
-	g.agg.retry(missing, tries)
 }
