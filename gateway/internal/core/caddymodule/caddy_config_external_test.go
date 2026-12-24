@@ -16,12 +16,12 @@ func init() {
 	caddymodule.ReadCaddyfile = caddy_config.ReadCaddyfile
 	caddymodule.ListenAddresses = caddy_config.ListenAddresses
 	caddymodule.DNSTokenProblems = caddy_config.DNSTokenProblems
-	caddymodule.CheckConfig = func(cfgJSON []byte, unprotected []string) (caddymodule.CaddyfileCheck, error) {
-		found, err := for_caddy_config.CheckConfig(cfgJSON, unprotected)
+	caddymodule.CheckConfig = func(cfgJSON []byte) (caddymodule.CaddyfileCheck, error) {
+		found, err := for_caddy_config.CheckConfig(cfgJSON)
 		if err != nil {
 			return caddymodule.CaddyfileCheck{}, err
 		}
-		sites, err := site_routes.Read(cfgJSON, unprotected)
+		sites, err := site_routes.Read(cfgJSON)
 		return checkOf(caddy_config.CaddyfileCheck{Sites: sites, Errors: found.Errors, Warnings: found.Warnings}), err
 	}
 	caddymodule.PrepareIngress = func(o caddymodule.IngressOptions) (*caddymodule.Ingress, error) {

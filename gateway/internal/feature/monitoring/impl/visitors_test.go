@@ -181,9 +181,9 @@ func ownSites(t *testing.T) *sites.Registry {
 		{Addresses: []string{"*.kunden.example.org"}, Schild: true, Proxies: true},
 		{Addresses: []string{"192.0.2.10"}, Schild: true, Proxies: true},
 		{Addresses: []string{"[2001:db8::1]"}, Schild: true, Proxies: true},
-		{Addresses: []string{"legacy.example.net"}, Proxies: true},
+		{Addresses: []string{"legacy.example.net"}, Proxies: true, Off: true},
 		{Addresses: []string{":8080"}, Schild: true, Proxies: true},
-	}, UnprotectedSites: []string{"legacy.example.net"}})
+	}})
 	if v.Err != nil {
 		t.Fatal(v.Err)
 	}

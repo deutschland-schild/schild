@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # No error path: route saves the URI in a var, hides the query from schild, restores the saved URI after schild and proxies.
 http://a.example.test:18080 {

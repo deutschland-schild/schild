@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # The use case's encode before schild in route form with handle_errors proxy.
 http://a.example.test:18080 {

@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Second listener with a site that raises errors and a handle_errors proxy without schild.
 http://a.example.test:18080 {

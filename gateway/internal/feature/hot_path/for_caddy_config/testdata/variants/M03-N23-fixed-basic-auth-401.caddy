@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # N23 after the advice: basic_auth 401 of a site without schild reaches a handle_errors with schild.
 http://:18080 {

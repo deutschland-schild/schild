@@ -1,7 +1,4 @@
 {
- "unprotected_sites": [
-  "legacy.test"
- ],
  "resolve": [
   "shop.test",
   "www.shop.test:19190",
@@ -51,7 +48,8 @@
     "http://legacy.test:19190"
    ],
    "Schild": false,
-   "Proxies": true
+   "Proxies": true,
+   "Off": true
   }
  ]
 }

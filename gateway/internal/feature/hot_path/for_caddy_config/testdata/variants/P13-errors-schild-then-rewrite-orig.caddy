@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # M18 shape: handle_errors runs schild (original URI) then restores orig_uri; schild must have inspected the original.
 http://a.example.test:18080 {

@@ -1,5 +1,5 @@
-# unprotected: ["*.example.test"]
 # expect: pass
 http://app.example.test:18080 {
+	schild off
 	reverse_proxy 127.0.0.1:18081
 }

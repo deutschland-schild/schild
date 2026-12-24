@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # P15 with nested restore: site hides the query and fails; handle_errors rewrites to the inspected URI (marker matches), restores the saved original in a nested route and proxies.
 http://a.example.test:18080 {

@@ -42,7 +42,7 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, loaded map[string]module
 // websitesOf derives the websites of the Caddyfile text body (nil: the file) from ing and
 // err, which ConfigFor.prepare made of it.
 func websitesOf(cfg *config.Site, body []byte, ing *Ingress, err error, prev *sites.View, maxTracked int) *sites.View {
-	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites, MaxTracked: maxTracked}
+	in := websites.Input{Mode: websites.ModeIngress, MaxTracked: maxTracked}
 	if ing != nil {
 		in.Blocks, err = SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
 	}
@@ -71,7 +71,7 @@ func WebsiteCount(cfg *config.Site, dataDir string) int {
 // WebsiteSettingsLeft lists the ids under websites of schild.yaml that no
 // website of the view has, sorted (FEAT-02, FEAT-04, contracts/website-scope.md section
 // 3: a warning at the start and at every load, never an error). A website
-// that is only in ingress.unprotected_sites counts as none: schild sees no
+// that says `schild off` in all its site blocks counts as none: schild sees no
 // request of it.
 func WebsiteSettingsLeft(cfg *config.Site, v *sites.View) []string {
 	var left []string

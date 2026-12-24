@@ -180,6 +180,8 @@ func main() {
 	genEventsRuleExceptionKey(g)
 	// Class routes of the group records (review of 2026-12-14).
 	genClusterRoutes(g)
+	// RFC-0174 (2026-12-24): the name of a website in the Caddyfile.
+	genWebsiteDeriveNames(g)
 	clusterRecordLate()
 	g.summary()
 }

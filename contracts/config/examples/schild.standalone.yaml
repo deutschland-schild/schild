@@ -7,5 +7,3 @@ node_name: web-1
 ingress:
   caddyfile: /etc/caddy/Caddyfile
   storage: /data/caddy
-  unprotected_sites:
-    - static.example.net

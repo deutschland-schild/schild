@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # handle_path strips /app before schild; error; handle_errors with schild sees /app/... again (re-inspection, event count).
 http://a.example.test:18080 {

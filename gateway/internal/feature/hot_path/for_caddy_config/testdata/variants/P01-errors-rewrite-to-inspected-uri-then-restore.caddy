@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Site hides the query from schild; handle_errors rewrites to the same hidden URI before its schild (marker matches), then restores the original URI and proxies.
 http://a.example.test:18080 {

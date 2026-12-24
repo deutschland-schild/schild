@@ -35,11 +35,11 @@ http://a.example.test {
 			t.Errorf("%s before schild: %s", h, s)
 		}
 	}
-	c, err := for_caddy_config.CheckConfig(b, nil)
+	c, err := for_caddy_config.CheckConfig(b)
 	if err != nil || c.Err() != nil {
 		t.Fatalf("check: %+v %v", c, err)
 	}
-	if sites, err := site_routes.Read(b, nil); err != nil || !sites[0].Schild {
+	if sites, err := site_routes.Read(b); err != nil || !sites[0].Schild {
 		t.Fatalf("sites: %+v %v", sites, err)
 	}
 }
@@ -54,7 +54,7 @@ func TestDirectiveSyntax(t *testing.T) {
 	// A matcher is allowed (every handler directive takes one) but does not
 	// protect the whole site.
 	b := adapt(t, "http://a.example.test {\n\tschild /api/*\n\treverse_proxy 127.0.0.1:9\n}\n")
-	c, _ := for_caddy_config.CheckConfig(b, nil)
+	c, _ := for_caddy_config.CheckConfig(b)
 	if c.Err() == nil {
 		t.Fatal("schild with a matcher in front of an unconditional reverse_proxy accepted")
 	}

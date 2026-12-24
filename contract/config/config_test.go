@@ -56,7 +56,7 @@ func TestSiteExampleStandalone(t *testing.T) {
 	if s.Listen.Proxy != "" || !s.Upstream.IsZero() {
 		t.Fatalf("plain proxy defaults applied with a Caddyfile: %+v %+v", s.Listen, s.Upstream)
 	}
-	if s.Ingress.CaddyStorage != "/data/caddy" || len(s.Ingress.UnprotectedSites) != 1 {
+	if s.Ingress.CaddyStorage != "/data/caddy" {
 		t.Fatal("ingress values")
 	}
 }

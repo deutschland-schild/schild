@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # The only schild of the server runs inside handle_errors; site b raises errors on every path, site c serves files.
 http://b.example.test:18080 {

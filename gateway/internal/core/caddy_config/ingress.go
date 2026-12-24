@@ -85,7 +85,7 @@ func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
 	for _, p := range ing.Check.RollDisabled {
 		ing.Check.Warnings = append(ing.Check.Warnings, LogRollWarning(p))
 	}
-	if ing.Check.Sites, err = site_routes.Read(raw, f.Site.Ingress.UnprotectedSites); err != nil {
+	if ing.Check.Sites, err = site_routes.Read(raw); err != nil {
 		return nil, err
 	}
 	var m map[string]any

@@ -37,7 +37,7 @@ func (c *CaddyfileCheck) Err() error {
 
 var (
 	ReadCaddyfile    func(path string) ([]byte, []string, error)
-	CheckConfig      func(config []byte, unprotected []string) (CaddyfileCheck, error)
+	CheckConfig      func(config []byte) (CaddyfileCheck, error)
 	PrepareIngress   func(IngressOptions) (*Ingress, error)
 	ListenAddresses  func(config []byte) ([]string, error)
 	DNSTokenProblems func(config []byte) []string

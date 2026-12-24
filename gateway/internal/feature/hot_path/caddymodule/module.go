@@ -53,13 +53,13 @@ func (*HotPathServiceFactory) CheckCaddyConfig(next, running []byte, of modules.
 		return nil, err
 	}
 	if !of.Site.CaddyIngress() {
-		found, err := for_caddy_config.CheckConfig(next, nil)
+		found, err := for_caddy_config.CheckConfig(next)
 		if err != nil {
 			return nil, err
 		}
 		return nil, found.Err()
 	}
-	found, err := for_caddy_config.CheckConfig(next, of.Site.Ingress.UnprotectedSites)
+	found, err := for_caddy_config.CheckConfig(next)
 	if err != nil {
 		return nil, err
 	}

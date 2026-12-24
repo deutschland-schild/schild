@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Try to forge the passed marker with map (output variable schild.passed).
 http://:18080 {

@@ -5,6 +5,7 @@
 }
 
 legacy.example.org {
+	schild off
 	reverse_proxy 127.0.0.1:19101
 }
 
@@ -14,10 +15,12 @@ mixed.example.org {
 }
 
 http://mixed.example.org {
+	schild off
 	reverse_proxy 127.0.0.1:19101
 }
 
 old.legacy.example.org {
+	schild off
 	reverse_proxy 127.0.0.1:19101
 }
 

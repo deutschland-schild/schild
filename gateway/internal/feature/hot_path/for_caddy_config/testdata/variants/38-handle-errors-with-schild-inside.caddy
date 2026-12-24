@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Fix round 2: the accepted form of a proxying handle_errors. schild runs inside handle_errors, so errors of any site on the server are inspected before they reach the backend.
 http://:18080 {

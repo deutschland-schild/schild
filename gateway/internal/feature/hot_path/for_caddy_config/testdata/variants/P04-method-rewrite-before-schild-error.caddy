@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # route changes the method to GET before schild, then an error; Caddy restores the original method (POST) for handle_errors, so its schild must inspect again.
 http://a.example.test:18080 {

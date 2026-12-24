@@ -34,7 +34,7 @@
 // into every server of a config itself.
 //
 // for_caddy_config has the rules of the module for that config. It refuses one with a site
-// that reaches a backend without schild, unless ingress.unprotected_sites lists the site.
+// that reaches a backend without schild, unless its site block says `schild off`.
 //
 // # Implementation idea
 //

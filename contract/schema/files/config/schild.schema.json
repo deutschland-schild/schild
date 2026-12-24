@@ -75,20 +75,13 @@
     },
     "ingress": {
       "x-scope": "gateway",
-      "description": "Client address handling, and since v0.4 (MVP-19, D31) optionally the operator's Caddyfile: with ingress.caddyfile `schild run` loads that Caddyfile into the embedded Caddy (TLS and ACME by Caddy, the `schild` directive per site) instead of proxying listen.proxy to upstream. ingress.storage and ingress.unprotected_sites need ingress.caddyfile.",
+      "description": "Client address handling, and since v0.4 (MVP-19, D31) optionally the operator's Caddyfile: with ingress.caddyfile `schild run` loads that Caddyfile into the embedded Caddy (TLS and ACME by Caddy, the `schild` directive per site) instead of proxying listen.proxy to upstream. A site that reaches a backend without schild on purpose says `schild off` in the Caddyfile. ingress.storage needs ingress.caddyfile.",
       "type": "object",
       "additionalProperties": false,
-      "dependentRequired": { "storage": ["caddyfile"], "unprotected_sites": ["caddyfile"] },
+      "dependentRequired": { "storage": ["caddyfile"] },
       "properties": {
         "caddyfile": { "description": "v0.4 (MVP-19): absolute path of the operator's Caddyfile, adapted with the stock Caddyfile adapter of the embedded Caddy version.", "$ref": "#/$defs/path" },
         "storage": { "description": "v0.4 (MVP-19): Caddy storage root for certificates and ACME state; may point at an existing Caddy data directory so certificates are reused. Default: Caddy's default storage below storage.path.", "$ref": "#/$defs/path" },
-        "unprotected_sites": {
-          "description": "v0.4 (MVP-19): site host names of the Caddyfile that may proxy to a backend without the `schild` directive (explicit opt-out; any other such site is refused).",
-          "type": "array",
-          "maxItems": 256,
-          "uniqueItems": true,
-          "items": { "$ref": "#/$defs/siteHost" }
-        },
         "trusted_proxies": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/cidr" }, "default": ["127.0.0.1/32", "::1/128"] },
         "client_ip_headers": { "type": "array", "maxItems": 4, "items": { "type": "string", "enum": ["X-Forwarded-For", "X-Real-IP", "Forwarded", "CF-Connecting-IP"] } },
         "expose_server_headers": { "description": "v0.5 (D47): keep the response headers Server and Via. Default false: both are removed on every server of the Caddyfile, the backend's Server included.", "type": "boolean", "default": false }

@@ -29,6 +29,9 @@ func init() {
 //	schild {
 //	    config /etc/schild/schild.yaml
 //	}
+//	schild off
+//
+// `schild off` is a handler of its own, see OffHandler.
 //
 // Without a block the settings are the schild.yaml `schild run` loaded (or,
 // in an external Caddy built with gateway/caddyplugin, the default
@@ -36,12 +39,12 @@ func init() {
 // the schild.yaml of the schild instance of the site block; it is for the
 // plugin: in the standalone `schild` binary the ingress check refuses it,
 // because the configuration is the schild.yaml that started the process.
-// The directive does not take positional arguments (a matcher before it is
-// allowed, as for every handler directive).
+// The directive takes no argument but off (a matcher before it is allowed, as
+// for every handler directive).
 func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 	d.Next() // directive name
 	if d.NextArg() {
-		return d.ArgErr()
+		return d.Errf("schild has no argument %q: it is `schild`, a block with options, or `schild off`", d.Val())
 	}
 	for d.NextBlock(0) {
 		switch d.Val() {
@@ -61,9 +64,10 @@ func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 }
 
 func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error) {
+	if isOff(h) {
+		m := new(OffHandler)
+		return m, m.UnmarshalCaddyfile(h.Dispenser)
+	}
 	m := new(Handler)
-	err := m.UnmarshalCaddyfile(h.Dispenser)
-	return m, err
+	return m, m.UnmarshalCaddyfile(h.Dispenser)
 }
-
-var _ caddyfile.Unmarshaler = (*Handler)(nil)

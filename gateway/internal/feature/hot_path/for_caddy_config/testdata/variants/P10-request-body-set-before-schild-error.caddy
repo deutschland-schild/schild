@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # request_body set replaces the body before schild; error; handle_errors with schild and proxy (does the backend get the original body?).
 http://a.example.test:18080 {

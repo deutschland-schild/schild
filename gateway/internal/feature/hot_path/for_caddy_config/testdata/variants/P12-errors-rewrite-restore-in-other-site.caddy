@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Like P01 but the restoring handle_errors is written in another site.
 http://a.example.test:18080 {

@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # vars schild.passed set inside handle_errors itself (vars runs before schild by directive order).
 http://:18080 {

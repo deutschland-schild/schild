@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 http://a.example.test:18080 {
 	error 404

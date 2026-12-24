@@ -1,7 +1,4 @@
 {
- "unprotected_sites": [
-  "part.example.org"
- ],
  "resolve": [
   "part.example.org",
   "ok.example.org"
@@ -12,7 +9,8 @@
     "part.example.org"
    ],
    "Schild": false,
-   "Proxies": true
+   "Proxies": true,
+   "Off": true
   },
   {
    "Addresses": [

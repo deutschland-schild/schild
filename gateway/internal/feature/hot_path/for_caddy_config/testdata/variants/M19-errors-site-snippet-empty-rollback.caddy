@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Recommended form for several sites: shared error snippet with import schild inside.
 (errors) {

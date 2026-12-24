@@ -1,0 +1,26 @@
+{
+  "contract": "website-derive",
+  "description": "RFC-0174: a block has schild or says schild off, never both.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"admin.example.org\",\"example.org\"],\"off\":true,\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\"}",
+  "input_decoded": {
+    "blocks": [
+      {
+        "addresses": [
+          "admin.example.org",
+          "example.org"
+        ],
+        "off": true,
+        "proxies": true,
+        "schild": true
+      }
+    ],
+    "mode": "ingress"
+  },
+  "expect": {
+    "valid": false,
+    "error": "config"
+  }
+}

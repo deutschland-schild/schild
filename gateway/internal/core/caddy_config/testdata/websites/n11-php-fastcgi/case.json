@@ -1,7 +1,4 @@
 {
- "unprotected_sites": [
-  "old.example.org"
- ],
  "resolve": [
   "wp.example.org",
   "old.example.org"
@@ -26,7 +23,8 @@
     "old.example.org"
    ],
    "Schild": false,
-   "Proxies": true
+   "Proxies": true,
+   "Off": true
   }
  ]
 }

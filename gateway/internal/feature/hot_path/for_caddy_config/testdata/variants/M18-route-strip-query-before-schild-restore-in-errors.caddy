@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Operator-written route that hides the query from schild and restores the original URI in handle_errors (marker skips the second evaluation).
 http://a.example.test:18080 {

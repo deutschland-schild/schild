@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Natural form of N01: a static site (file_server, 404 for missing files) next to a guarded catch-all with handle_errors proxy.
 http://:18080 {

@@ -33,7 +33,7 @@ export const WEBSITE_COPY = {
   p95Explain: '95 von 100 Anfragen waren schneller.',
   runsOnThis: 'läuft auf diesem Server',
   runsOnN: (n: number) => `läuft auf ${n} Servern`,
-  unprotected: 'Schild prüft diese Website nicht (ingress.unprotected_sites). Darum gibt es hier keine Zahlen.',
+  unprotected: 'Schild prüft diese Website nicht (schild off im Caddyfile). Darum gibt es hier keine Zahlen.',
   untracked: 'Mehr als 32 Websites: Diese zählt Schild zusammen mit den übrigen unter „Weitere Websites“.',
   noNumbers: 'Noch keine Messwerte.',
   otherWebsites: (n: number) => `${n} weitere ${n === 1 ? 'Website wird' : 'Websites werden'} zusammen gezählt.`,

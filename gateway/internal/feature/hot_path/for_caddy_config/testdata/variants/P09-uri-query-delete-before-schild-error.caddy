@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # uri query -q (delete one argument) before schild in route, error, handle_errors with schild.
 http://a.example.test:18080 {

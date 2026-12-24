@@ -70,7 +70,7 @@ rewrite_before_schild: site a.example.test runs `rewrite` before schild inspects
 header_hidden_from_schild: site a.example.test changes request header referer before schild inspects the request and writes it again behind schild (<hide pointer> before <schild pointer>, written at <restore pointer>); a value schild never saw could reach the backend. Put `schild` (or `import schild`) before the first change of the header
 ```
 
-For a `handle_errors` route it says `handle_errors of <hosts>` instead of `site <hosts>`. `ingress.unprotected_sites` does not lift this rule for a site that runs schild: a listed site without schild has no schild to precede.
+For a `handle_errors` route it says `handle_errors of <hosts>` instead of `site <hosts>`. `schild off` does not lift this rule: a site that says it runs no schild that something could precede, and a site that runs schild cannot say it.
 
 ## 3. Effect on earlier measurement variants
 

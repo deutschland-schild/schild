@@ -33,9 +33,8 @@ func TestSiteBlocksRealWorld(t *testing.T) {
 	for _, d := range dirs {
 		t.Run(filepath.Base(d), func(t *testing.T) {
 			var c struct {
-				Unprotected []string         `json:"unprotected_sites"`
-				Resolve     []string         `json:"resolve"`
-				Blocks      []websites.Block `json:"blocks"`
+				Resolve []string         `json:"resolve"`
+				Blocks  []websites.Block `json:"blocks"`
 			}
 			raw, err := os.ReadFile(filepath.Join(d, "case.json"))
 			if err != nil {
@@ -45,7 +44,7 @@ func TestSiteBlocksRealWorld(t *testing.T) {
 				t.Fatal(err)
 			}
 			p, _ := filepath.Abs(filepath.Join(d, "Caddyfile"))
-			ing, err := checkedIngress(config.Ingress{Caddyfile: p, UnprotectedSites: c.Unprotected}, t.TempDir())
+			ing, err := checkedIngress(config.Ingress{Caddyfile: p}, t.TempDir())
 			if ing == nil {
 				t.Fatal(err)
 			}
@@ -56,8 +55,8 @@ func TestSiteBlocksRealWorld(t *testing.T) {
 			if !reflect.DeepEqual(got, c.Blocks) {
 				t.Fatalf("blocks\n got %+v\nwant %+v", got, c.Blocks)
 			}
-			gs, gerr := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: got, UnprotectedSites: c.Unprotected})
-			ws, werr := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: c.Blocks, UnprotectedSites: c.Unprotected})
+			gs, gerr := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: got})
+			ws, werr := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: c.Blocks})
 			if (gerr == nil) != (werr == nil) {
 				t.Fatalf("derive: %v vs %v", gerr, werr)
 			}
@@ -82,7 +81,6 @@ func TestSiteBlocksRealWorld(t *testing.T) {
 func TestSiteBlocksRedirectAndApp(t *testing.T) {
 	cases := []struct {
 		name, caddyfile string
-		unprotected     []string
 		want            []string // id/protection
 	}{
 		{"http redirect plus https app", `
@@ -92,7 +90,7 @@ http://shop.example.org {
 shop.example.org {
 	schild
 	reverse_proxy 127.0.0.1:9
-}`, nil, []string{"shop.example.org/protected"}},
+}`, []string{"shop.example.org/protected"}},
 		{"www redirect", `
 www.example.org {
 	redir https://example.org{uri}
@@ -100,7 +98,7 @@ www.example.org {
 example.org {
 	schild
 	reverse_proxy 127.0.0.1:9
-}`, nil, []string{"example.org/protected"}},
+}`, []string{"example.org/protected"}},
 		{"several apps on one server with redirects", `
 http://a.example.org, http://b.example.org {
 	redir https://{host}{uri}
@@ -116,15 +114,16 @@ b.example.org {
 c.example.org {
 	schild
 	php_fastcgi 127.0.0.1:9000
-}`, nil, []string{"a.example.org/protected", "b.example.org/protected", "c.example.org/protected"}},
+}`, []string{"a.example.org/protected", "b.example.org/protected", "c.example.org/protected"}},
 		{"mixed protection is partial", `
 mixed.example.org {
 	schild
 	reverse_proxy 127.0.0.1:9
 }
 http://mixed.example.org {
+	schild off
 	reverse_proxy 127.0.0.1:9
-}`, []string{"mixed.example.org"}, []string{"mixed.example.org/partial"}},
+}`, []string{"mixed.example.org/partial"}},
 		{"ipv6 in any textual form", `
 [2001:DB8:0:0::1]:8443 {
 	schild
@@ -132,7 +131,7 @@ http://mixed.example.org {
 }
 http://[2001:db8::1] {
 	redir https://[2001:db8::1]:8443{uri}
-}`, nil, []string{"ipv6-2001-db8--1/protected"}},
+}`, []string{"ipv6-2001-db8--1/protected"}},
 		// FEAT-04 fix round 2 (re-measurement B 3.1, n06c/n15): schild in every
 		// handle branch instead of at the top; the validator accepts it.
 		{"schild in every handle branch", `
@@ -153,7 +152,7 @@ full.example.org {
 blog.example.org {
 	schild
 	reverse_proxy 127.0.0.1:9
-}`, nil, []string{"full.example.org/protected", "blog.example.org/protected"}},
+}`, []string{"full.example.org/protected", "blog.example.org/protected"}},
 		{"named route with a matcher reaches its backend", `
 &(app) {
 	schild
@@ -162,12 +161,12 @@ blog.example.org {
 }
 a.example.org {
 	invoke app
-}`, nil, []string{"a.example.org/protected"}},
+}`, []string{"a.example.org/protected"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", "{\n\tadmin off\n}\n"+tc.caddyfile+"\n")
-			ing, err := checkedIngress(config.Ingress{Caddyfile: p, UnprotectedSites: tc.unprotected}, t.TempDir())
+			ing, err := checkedIngress(config.Ingress{Caddyfile: p}, t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -175,7 +174,7 @@ a.example.org {
 			if err != nil {
 				t.Fatal(err)
 			}
-			set, err := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: blocks, UnprotectedSites: tc.unprotected})
+			set, err := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: blocks})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -230,13 +229,14 @@ verein.example {
 	reverse_proxy 127.0.0.1:10
 }
 legacy.example.org {
+	schild off
 	reverse_proxy 127.0.0.1:11
 }
 www.verein.example {
 	redir https://verein.example{uri}
 }
 `)
-	ing, err := checkedIngress(config.Ingress{Caddyfile: p, UnprotectedSites: []string{"legacy.example.org"}}, t.TempDir())
+	ing, err := checkedIngress(config.Ingress{Caddyfile: p}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,10 +244,10 @@ www.verein.example {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(blocks) != 5 || !blocks[0].Schild || !blocks[1].Schild || blocks[3].Schild || !blocks[3].Proxies || blocks[4].Schild || blocks[4].Proxies {
+	if len(blocks) != 5 || !blocks[0].Schild || !blocks[1].Schild || blocks[3].Schild || !blocks[3].Proxies || !blocks[3].Off || blocks[4].Schild || blocks[4].Proxies {
 		t.Fatalf("blocks: %+v", blocks)
 	}
-	set, err := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: blocks, UnprotectedSites: []string{"legacy.example.org"}})
+	set, err := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: blocks})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +354,7 @@ http://shared.example.org {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, err := site_routes.Read(raw, nil)
+	found, err := site_routes.Read(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

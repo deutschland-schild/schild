@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # handle_errors that only answers (no backend) next to a static site: must stay accepted.
 http://:18080 {

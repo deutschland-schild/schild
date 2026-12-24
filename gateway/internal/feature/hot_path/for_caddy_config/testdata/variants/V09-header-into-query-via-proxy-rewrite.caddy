@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # schild first; reverse_proxy's own rewrite builds the upstream query from a header CRS does not read.
 http://a.example.test:26080 {

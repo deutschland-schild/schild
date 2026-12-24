@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Plain static site with a 404 handed to the app through handle_errors (same URI): one evaluation, one event expected.
 http://a.example.test:18080 {

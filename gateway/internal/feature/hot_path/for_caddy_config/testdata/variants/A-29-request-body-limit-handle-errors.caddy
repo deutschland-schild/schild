@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 http://a.example.test:18080 {
 	request_body {

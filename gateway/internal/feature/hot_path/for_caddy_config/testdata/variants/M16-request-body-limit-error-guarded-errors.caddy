@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # request_body limit raises 413 when the backend reads the body; handle_errors runs schild.
 http://a.example.test:18080 {

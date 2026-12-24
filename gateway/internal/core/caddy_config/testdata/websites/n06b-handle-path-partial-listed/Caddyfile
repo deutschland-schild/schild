@@ -3,6 +3,7 @@
 }
 
 part.example.org {
+	schild off
 	handle_path /api/* {
 		schild
 		reverse_proxy 127.0.0.1:19101

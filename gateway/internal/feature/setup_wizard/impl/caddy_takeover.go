@@ -60,7 +60,6 @@ ingress:
 # Defaults you may want to change (remove the "#" of a whole block):
 #
 # ingress:
-#   unprotected_sites: []        # sites that may reach a backend without schild
 #   trusted_proxies: []          # only with a CDN or load balancer in front
 #
 # storage:

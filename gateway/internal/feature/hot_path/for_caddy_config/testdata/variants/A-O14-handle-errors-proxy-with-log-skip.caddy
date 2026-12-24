@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Like the use case (handle_errors) plus a log_skip line, ordered before schild.
 http://a.example.test:18080 {

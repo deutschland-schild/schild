@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # The hiding rewrite sits in a named route reached through invoke before schild.
 &(hide) {

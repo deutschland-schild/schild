@@ -31,8 +31,8 @@ func PrintCaddyfileFindings(w io.Writer, cfg *config.Site, ing *Ingress, err err
 			state := "schild"
 			switch {
 			case s.Schild:
-			case s.Listed:
-				state = "unprotected (ingress.unprotected_sites)"
+			case s.Off:
+				state = "unprotected (schild off)"
 			case len(s.Backends) > 0:
 				state = "WITHOUT schild: " + strings.Join(s.Backends, ", ")
 			case s.Files:
@@ -85,7 +85,7 @@ func printImportAdvice(w io.Writer, caddyfile string, sites []site_routes.SiteRo
 	var need, optional []string
 	for _, s := range sites {
 		switch {
-		case s.Schild || s.Listed:
+		case s.Schild || s.Off:
 		case s.Errors:
 			need = append(need, s.Name()+" (its handle_errors block)")
 		case len(s.Backends) > 0:
@@ -111,4 +111,6 @@ func printImportAdvice(w io.Writer, caddyfile string, sites []site_routes.SiteRo
 	for _, n := range need {
 		fmt.Fprintf(w, "      - %s\n", n)
 	}
+	fmt.Fprintln(w, "    a site that shall stay without schild on purpose has this line instead:")
+	fmt.Fprintln(w, "        schild off")
 }

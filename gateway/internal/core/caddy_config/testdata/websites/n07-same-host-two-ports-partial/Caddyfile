@@ -8,6 +8,7 @@ app.example.org {
 }
 
 app.example.org:8443 {
+	schild off
 	reverse_proxy 127.0.0.1:19101
 }
 
