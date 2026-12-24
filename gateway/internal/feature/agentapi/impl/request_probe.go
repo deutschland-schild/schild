@@ -49,7 +49,7 @@ var sampleHeaders = map[string]string{
 
 func (s *AgentAPIService) probeDependencies() *probeDependencies {
 	c := s.core
-	return &probeDependencies{mode: c.ForAgentAPI.Mode,
+	return &probeDependencies{mode: func() string { return c.Config().Mode },
 		waf: func() waf.Instance {
 			if s.wafRules != nil {
 				return s.wafRules.Instance()
@@ -61,7 +61,7 @@ func (s *AgentAPIService) probeDependencies() *probeDependencies {
 			return w.Hosts, ok
 		},
 		effect: func(website string, repository rules.Repository, id int) rules.Rule {
-			return s.wafRules.Effect(website, repository, id, c.ForAgentAPI.Mode(), time.Now())
+			return s.wafRules.Effect(website, repository, id, c.Config().Mode, time.Now())
 		}}
 }
 

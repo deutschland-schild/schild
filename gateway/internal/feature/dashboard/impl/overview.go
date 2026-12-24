@@ -69,7 +69,7 @@ type overviewRules struct {
 // reasons are the codes of what is wrong with the baseline protection now.
 func (s *DashboardService) reasons(now time.Time) []string {
 	var out []string
-	if !s.Ready() {
+	if !s.hotPath.Ready() {
 		out = append(out, "waf_down")
 	}
 	switch state, _ := waf.CRSInForce(s.wafRules); state {
@@ -81,10 +81,10 @@ func (s *DashboardService) reasons(now time.Time) []string {
 	if g := s.geoSource(); !g.Loaded || g.Source == "" || now.Sub(g.BuiltAt) > 60*24*time.Hour {
 		out = append(out, "geo_db_old")
 	}
-	if s.ProxiesTooBroad {
+	if s.hotPath.ProxiesTooBroad() {
 		out = append(out, "trusted_proxies_too_broad")
 	}
-	if s.ProxyMissing(now) {
+	if s.hotPath.ProxyMissing(now) {
 		out = append(out, "trusted_proxies_missing")
 	}
 	if r := s.rules; s.SettingsDropped() || r != nil && r.SettingsDropped() {

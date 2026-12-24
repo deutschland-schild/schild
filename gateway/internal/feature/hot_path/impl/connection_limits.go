@@ -18,7 +18,7 @@ func (s *HotPathState) newConnectionLimits(c modules.SchildCore, requests bodyli
 	if lim.MaxPerClient < requests.MaxPerClient || lim.MaxPerNetwork < requests.MaxPerNetwork || lim.Max < requests.Max {
 		c.Log.Warn("waf.connections is below waf.requests: clients on HTTP/1.1 meet the connection limit first and get a closed connection, not a page")
 	}
-	return connlimit.New(connlimit.Options{Limits: lim, Trusted: c.ForHotPath.Resolver.Trusted, Log: c.Log,
+	return connlimit.New(connlimit.Options{Limits: lim, Trusted: s.resolver.Trusted, Log: c.Log,
 		NetClass: s.netClass,
 		Open:     func(change float64) { s.metrics.ConnectionsOpen.Add(change) },
 		Refused:  func(scope string) { s.metrics.ConnsRefused.WithLabelValues(scope).Inc() },

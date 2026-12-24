@@ -1,9 +1,12 @@
 package hot_path
 
 import (
+	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // HotPath is the service of the module, as the core asks for it. The core finds it with
@@ -27,6 +30,16 @@ type HotPath interface {
 	MemoryLimit() int64
 	// RequestCounts are the requests of the last 24 hours, as far as this process runs.
 	RequestCounts(now time.Time) RequestCounts
+	// ClientOf tells the client of a request from the proxies in front (FEAT-01).
+	ClientOf(r *http.Request) clientip.Result
+	// GatewayAddresses returns the test for clients that are this host or a trusted proxy:
+	// true when the key, an IPv4 address or an IPv6 /64, shares an address with one. Nobody
+	// blocks them, because blocking a proxy would block everyone behind it (FEAT-13). It
+	// reads the addresses of this host once, so ask one test for many keys.
+	GatewayAddresses() func(client netip.Prefix) bool
+	// ProxiesTooBroad: ingress.trusted_proxies is too broad, so forwarding headers are
+	// ignored (FEAT-01).
+	ProxiesTooBroad() bool
 	// ProxyMissing: requests come through a proxy that ingress.trusted_proxies does not
 	// name (FEAT-01).
 	ProxyMissing(now time.Time) bool

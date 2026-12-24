@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // The phase helpers of New, in the order it calls them. Wiring stays
@@ -41,24 +40,6 @@ func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Websites()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
 	}
-	return nil
-}
-
-// makeResolver sets up who the client of a request is, for the hot path, the dashboard and
-// the agent API.
-func (gw *Gateway) makeResolver(cfg *config.Site) error {
-	resolver, err := clientip.New(cfg.Ingress.TrustedProxies, cfg.Ingress.ClientIPHeaders)
-	if err != nil {
-		return err
-	}
-	if broad := resolver.TooBroad(); len(broad) > 0 {
-		// G5, FEAT-01: a too broad trusted proxy list would let anybody pick the
-		// client address, so forwarding headers are ignored and every client
-		// counts as its TCP peer until it is fixed.
-		gw.proxiesTooBroad = true
-		gw.log.Error("ingress.trusted_proxies is too broad: forwarding headers are ignored, every client counts as its TCP peer", "ranges", strings.Join(broad, ","))
-	}
-	gw.resolver = resolver
 	return nil
 }
 

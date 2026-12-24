@@ -265,13 +265,14 @@ func (s *ClusterState) ownVersions() nodeVersions {
 // stored or decided on.
 func (s *ClusterState) ownVitals(now time.Time) *group.GroupVitals {
 	v := &group.GroupVitals{At: stamp(now), Service: "not_ready", StartedAt: stamp(s.core.Started)}
+	connected := s.connected.Load()
 	switch {
 	case s.draining.Load():
 		v.Service = "draining"
-	case s.core.ForCluster.Ready():
+	case connected.hotPath.Ready():
 		v.Service = "ready"
 	}
-	for _, module := range s.connected.Load().vitals {
+	for _, module := range connected.vitals {
 		module.AddVitals(v, now)
 	}
 	return cleanVitals(v, now)

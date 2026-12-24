@@ -62,14 +62,17 @@ func withoutBrokenBlocks(in websites.Input) *websites.Set {
 	return set
 }
 
-// SeenBySchild is the number of websites whose requests reach schild: not those that say
-// `schild off` in every site block.
-func (w *WebsitesOfConfig) SeenBySchild() int {
-	n := 0
+// ProtectedIDs are the ids of the websites whose requests schild sees.
+func (w *WebsitesOfConfig) ProtectedIDs() []string {
+	var ids []string
 	for _, website := range w.Websites {
 		if website.Protection != websites.Unprotected {
-			n++
+			ids = append(ids, website.ID)
 		}
 	}
-	return n
+	return ids
 }
+
+// SeenBySchild is the number of websites whose requests reach schild: not those that say
+// `schild off` in every site block.
+func (w *WebsitesOfConfig) SeenBySchild() int { return len(w.ProtectedIDs()) }

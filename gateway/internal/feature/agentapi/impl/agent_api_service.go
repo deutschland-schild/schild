@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
@@ -20,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -72,6 +74,8 @@ type AgentAPIService struct {
 	botDirectory       reqring.BotDirectory
 	pages              dashboard.Pages
 	geo                geo.Geo
+	hotPath            hot_path.HotPath
+	allowlist          allowlist.Allowlist
 	wafRules           waf.Rules
 	inspections        waf.Inspections
 	behaviourRules     behaviour.Rules
@@ -106,7 +110,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 11)
+	errs := make([]error, 13)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitoringSettings = counting.Settings()
@@ -124,6 +128,8 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	s.inspections, errs[8] = modules.FindOrAbsent(others, waf.NoInspections)
 	s.eventLog, errs[9] = modules.FindOrAbsent(others, events.NoEventLog)
 	s.auditLog, errs[10] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
+	s.allowlist, errs[12] = modules.FindOrAbsent[allowlist.Allowlist](others, allowlist.NoAllowlist)
 	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
 	return errors.Join(errs...)
 }

@@ -168,13 +168,13 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	ip = ip.Unmap()
 	refuse := func(code string) { problem(w, http.StatusConflict, code, blockRefusals[code], nil) }
 	switch {
-	case s.Mode() == decide.ModeObserve:
+	case s.config().Mode == decide.ModeObserve:
 		refuse("test_profile")
 		return
 	case contractapi.ProtectedAddress(ip):
 		refuse("private_address")
 		return
-	case s.OwnAddress(ip):
+	case s.isOwnAddress(ip):
 		refuse("own_address")
 		return
 	}
@@ -221,6 +221,12 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, runningBlock{Client: firewall.ClientOf(key), Source: "dashboard", Since: timeText(now), Until: until, DurationS: req.DurationS, Level: 1,
 		NetClass: geo.NetClass, Incident: incident, Kept: bi.Persisted, Firewall: s.firewallStateOf(firewall.ClientOf(key))})
+}
+
+// isOwnAddress: nobody blocks the allowlist, this host or a trusted proxy (FEAT-10).
+func (s *DashboardService) isOwnAddress(ip netip.Addr) bool {
+	client := netip.PrefixFrom(ip, ip.BitLen())
+	return s.allowlist.Overlaps(client, time.Now()) || s.hotPath.GatewayAddresses()(client)
 }
 
 // firewallStateOf is the firewall state of one client now, as listBlocks says it.

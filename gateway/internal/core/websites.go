@@ -2,7 +2,6 @@ package core
 
 import (
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
@@ -36,15 +35,4 @@ func (gw *Gateway) firstWebsites(cfg *config.Site) *modules.WebsitesOfConfig {
 		gw.log.Info("websites", "count", len(w.Websites))
 	}
 	return w
-}
-
-// protectedWebsites are the ids of the websites whose requests schild sees.
-func (gw *Gateway) protectedWebsites() []string {
-	var ids []string
-	for _, w := range gw.Websites().Websites {
-		if w.Protection != websites.Unprotected {
-			ids = append(ids, w.ID)
-		}
-	}
-	return ids
 }

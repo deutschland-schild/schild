@@ -16,8 +16,8 @@ func (gw *Gateway) forWAF() modules.ForWAF {
 	if now == nil {
 		now = time.Now
 	}
-	return modules.ForWAF{Config: gw.Config, SettingsChanged: gw.rulesChanged, Mode: func() string { return gw.Config().Mode }, Released: gw.Released,
-		Websites: gw.protectedWebsites, OnLocal: gw.setConfigHash, ReloadShared: gw.reloadSharedRules, Now: now,
+	return modules.ForWAF{SettingsChanged: gw.rulesChanged, Released: gw.Released,
+		OnLocal: gw.setConfigHash, ReloadShared: gw.reloadSharedRules, Now: now,
 		Exceptions: func() (string, error) {
 			gw.exceptionsMu.Lock()
 			defer gw.exceptionsMu.Unlock()

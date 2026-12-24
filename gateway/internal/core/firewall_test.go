@@ -41,10 +41,8 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 		{ID: "allow-2", CIDR: "2001:db8:1:2::5/128", Level: allowlist_contract.AllowNoBlock},
 	})
 
-	gw := &Gateway{
-		resolver: res,
-	}
-	set := &moduleSet{running: modules.Others{hotPathStub{}, allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al), engineBlocks{e: eng}, test_config.Storage(nil)}}
+	gw := new(Gateway)
+	set := &moduleSet{running: modules.Others{hotPathBehindProxy{proxies: res}, allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al), engineBlocks{e: eng}, test_config.Storage(nil)}}
 	if err := set.connect(); err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +104,16 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	if again := api.Firewall.Blocks(); firewall.Revision(again) != firewall.Revision(got) {
 		t.Fatal("the cut differs between two calls: the revision would never settle")
 	}
+}
+
+// hotPathBehindProxy is the module schild.hot_path as far as the firewall asks it.
+type hotPathBehindProxy struct {
+	hotPathStub
+	proxies *clientip.Resolver
+}
+
+func (h hotPathBehindProxy) GatewayAddresses() func(netip.Prefix) bool {
+	return h.proxies.TrustedOverlaps
 }
 
 // engineBlocks is the module schild.behaviour as far as the firewall asks it.

@@ -30,6 +30,7 @@ type ClusterService struct {
 
 // connectedModules are the modules of one config that the group calls.
 type connectedModules struct {
+	hotPath      hot_path.HotPath
 	blocks       group.SharesBlocks
 	counts       group.SharesCounts
 	routes       group.TakesGroupRoutes
@@ -73,12 +74,13 @@ func (s *ClusterService) Connect(others modules.Others) error {
 		}
 	}
 	c := &s.connected
-	errs := make([]error, 5)
+	errs := make([]error, 6)
 	c.blocks, errs[0] = modules.FindOrAbsent(others, group.NoSharedBlocks)
 	c.counts, errs[1] = modules.FindOrAbsent(others, group.NoSharedCounts)
 	c.routes, errs[2] = modules.FindOrAbsent(others, group.NoTakerOfGroupRoutes)
 	requests, err := modules.FindOrAbsent(others, group.NoSharedRequests)
 	c.requests, errs[3] = requests.SharedRequests(), err
+	c.hotPath, errs[5] = modules.FindRequired[hot_path.HotPath](others)
 	c.vitals = modules.All[group.AddsVitals](others)
 	c.exchanges, errs[4] = exchangesOf(modules.All[group.HasGroupExchanges](others))
 	c.sharedValues = modules.All[group.HasSharedValues](others)

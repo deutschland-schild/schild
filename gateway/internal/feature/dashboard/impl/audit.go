@@ -37,7 +37,7 @@ func (s *DashboardService) callerAddress(r *http.Request) string {
 
 // caller is who sent the request, and how that is known (dashboard.Call.Attribution).
 func (s *DashboardService) caller(r *http.Request) (netip.Addr, string) {
-	res := s.ClientOf(r)
+	res := s.hotPath.ClientOf(r)
 	attr := res.Attribution
 	if res.IP.IsLoopback() {
 		attr = "localhost"

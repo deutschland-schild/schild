@@ -120,7 +120,6 @@ func forCluster() modules.ForCluster {
 		SharedValues: func() []modules.ValueForGroup { return nil },
 		SharedTables: func() []modules.TableForGroup { return nil },
 		RetryRules:   func(context.Context) {},
-		Ready:        func() bool { return true },
 		InstalledAt:  func(context.Context) string { return "" },
 		LoadedConfig: func() ([]byte, string) { return nil, "" },
 	}
@@ -143,7 +142,7 @@ func TestLeaveTraffic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := test_config.Load(t, service, test_config.Storage(db)); err != nil {
+	if err := test_config.Load(t, service, test_config.Storage(db), test_config.HotPath()); err != nil {
 		t.Fatal(err)
 	}
 	service.Start()
@@ -179,7 +178,7 @@ func TestLoadHoldsThePort(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return end, test_config.Load(t, service, test_config.Storage(db))
+		return end, test_config.Load(t, service, test_config.Storage(db), test_config.HotPath())
 	}
 
 	taken, err := net.Listen("tcp", address)

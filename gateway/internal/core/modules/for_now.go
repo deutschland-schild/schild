@@ -2,7 +2,6 @@ package modules
 
 import (
 	"context"
-	"net/http"
 	"net/netip"
 	"time"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // What the core still does for single features, because the job has no place of its
@@ -22,18 +20,12 @@ import (
 // ForWAF is what the app does for the module schild.waf. TEMPORARY: until the
 // settings and the rule exceptions have a place of their own.
 type ForWAF struct {
-	// Config is the content of schild.yaml now, with the states single websites set.
-	Config func() *config.Site
 	// SettingsChanged is called after a change of the settings of the rules.
 	SettingsChanged func(ctx context.Context)
 	// Exceptions are the rule exceptions in force as SecLang (ADR-0006).
 	Exceptions func() (string, error)
-	// Mode is the mode the gate runs in.
-	Mode func() string
 	// Released are the clients the operator released for a time.
 	Released ReleasedClients
-	// Websites are the ids of the websites schild serves.
-	Websites func() []string
 	// OnLocal is called with the text of rules.d after it changed.
 	OnLocal func(text string)
 	// ReloadShared calls Rules.ReloadShared, and again when the rules did not
@@ -54,8 +46,6 @@ type ForBehaviour struct {
 // ForHotPath is what the core keeps for the gate. TEMPORARY: until the summaries
 // belong to a module, and the rules answer for themselves in a build without them (RFC-0174).
 type ForHotPath struct {
-	// Resolver tells the client of a request from the proxies in front.
-	Resolver *clientip.Resolver
 	// RulesOff: the operator switched every rule repository off, in a build without the
 	// module that has them.
 	RulesOff func() bool
@@ -76,8 +66,6 @@ type ForCluster struct {
 	// RetryRules builds the rules again when they did not build with what the group sent.
 	// It is called before each look at the shared values.
 	RetryRules func(ctx context.Context)
-	// Ready: the gate is ready and this gateway is in service.
-	Ready func() bool
 	// Erase deletes what the core holds of a client that another gateway erased.
 	Erase func(ctx context.Context, client netip.Addr, e *contractcluster.Erasure)
 	// InstalledAt names the data directory by its first start, "" when unknown.
@@ -107,16 +95,10 @@ type TableForGroup struct {
 }
 
 // ForAgentAPI is what the app does for the agent API in place of features that
-// are no modules yet: the rule exceptions and the settings of the gate. TEMPORARY (RFC-0153, phase 4), as ForIntegrationAPI.
+// are no modules yet: the rule exceptions and the released clients. TEMPORARY (RFC-0153, phase 4), as ForIntegrationAPI.
 type ForAgentAPI struct {
-	// Mode is the mode the gate runs in.
-	Mode func() string
 	// ConfigVersion is the hash of schild.yaml and rules.d as loaded.
 	ConfigVersion func() string
-	// OwnAddresses returns the test for clients nobody may block: true when the
-	// key shares an address with the allowlist, a trusted proxy or this host. It
-	// reads the addresses of this host once, so ask one test for many keys.
-	OwnAddresses func() func(client netip.Prefix) bool
 	// Released: the operator released this client with an exception that runs.
 	Released   func(client netip.Addr) bool
 	Exceptions AgentExceptions
@@ -165,24 +147,11 @@ type ErrExceptionRefused struct {
 func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
 
 // ForDashboard is what the app does for the dashboard in place of features that
-// are no modules yet: the settings, the rule exceptions, the gate. TEMPORARY
+// are no modules yet: the settings, the rule exceptions, the released clients. TEMPORARY
 // (RFC-0153, phase 4), as ForAgentAPI.
 type ForDashboard struct {
-	// Of the gate: whether it is in service, its mode, who sent a request, and
-	// the clients the operator released.
-	Ready    func() bool
-	Mode     func() string
-	ClientOf func(r *http.Request) clientip.Result
+	// Releases are the clients the operator released.
 	Releases EditsReleasedClients
-	// OwnAddress: nobody blocks this address (FEAT-10).
-	OwnAddress func(ip netip.Addr) bool
-
-	// ProxiesTooBroad: ingress.trusted_proxies is too broad, forwarding
-	// headers are ignored (trusted_proxies_too_broad, FEAT-01).
-	ProxiesTooBroad bool
-	// ProxyMissing: a proxy in front is not trusted (trusted_proxies_missing,
-	// FEAT-01).
-	ProxyMissing func(time.Time) bool
 	// SettingsDropped: settings stored by the dashboard did not fit
 	// the configuration at start and are not applied (dashboard_settings_dropped,
 	// FEAT-12).

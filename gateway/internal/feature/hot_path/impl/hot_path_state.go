@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // HotPathState outlives a reload: the gate with its counts, and the open
@@ -23,10 +24,11 @@ type HotPathState struct {
 	// Connections bounds the open connections (ADR-0003).
 	Connections *connlimit.Limiter
 
-	memory  memlimit.Result
-	metrics *metrics.Metrics // of the first config, see connect
-	dataDir string
-	log     *slog.Logger
+	resolver *clientip.Resolver
+	memory   memlimit.Result
+	metrics  *metrics.Metrics // of the first config, see connect
+	dataDir  string
+	log      *slog.Logger
 	// inForce and connected make sure that only the first config sets up the gate.
 	inForce, connected sync.Once
 
@@ -46,11 +48,15 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	mem := memlimit.Apply()
 	c.Log.Info("go memory limit", "limit_mib", mem.Limit>>20, "source", mem.Source, "total_mib", mem.Total>>20,
 		"rule", mem.Rule, "headroom_mib", max(mem.Total-mem.Limit, 0)>>20)
-	s := &HotPathState{memory: mem, metrics: metrics.NoMetrics.Metrics(), dataDir: c.DataDir, log: c.Log, loops: background_loops.BackgroundLoops{Log: c.Log}}
+	resolver, err := newResolver(c)
+	if err != nil {
+		return nil, err
+	}
+	s := &HotPathState{resolver: resolver, memory: mem, metrics: metrics.NoMetrics.Metrics(), dataDir: c.DataDir, log: c.Log, loops: background_loops.BackgroundLoops{Log: c.Log}}
 	bodies, requests := bodyLimits(cfg, mem, c.Log)
 	s.Connections = s.newConnectionLimits(c, requests)
 	s.Gate = request_path.New(request_path.Settings{Mode: cfg.Mode, Limits: hard_limits.Limits{Body: int64(cfg.WAF.RequestBodyLimitBytes), Raw: cfg.WAF.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
-		Body: bodies, Requests: requests, Resolver: c.ForHotPath.Resolver})
+		Body: bodies, Requests: requests, Resolver: s.resolver})
 	s.Gate.RulesOff = c.ForHotPath.RulesOff
 	s.Gate.Metrics = s.metrics
 	s.Gate.Log = c.Log

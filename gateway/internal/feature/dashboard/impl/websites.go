@@ -128,7 +128,7 @@ func (s *DashboardService) serverState(now time.Time) (websites.Server, websites
 		}
 	}
 	state := "ok"
-	if !s.Ready() {
+	if !s.hotPath.Ready() {
 		state = websites.ReasonNotReady
 	}
 	gs := baselineOf(s.reasons(now), false)

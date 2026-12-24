@@ -2,6 +2,7 @@ package impl
 
 import (
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -56,7 +57,7 @@ func (s *AgentAPIService) firewallBlocks() []firewall.Block {
 		return nil
 	}
 	run := s.Blocks.blocks.Running()
-	own := s.core.ForAgentAPI.OwnAddresses()
+	own := s.ownAddresses()
 	out := make([]firewall.Block, 0, len(run))
 	for _, b := range run {
 		if own(b.Key) {
@@ -76,6 +77,14 @@ func (s *AgentAPIService) firewallBlocks() []firewall.Block {
 	}
 	slices.SortFunc(out, byClient)
 	return out
+}
+
+// ownAddresses returns the test for clients nobody may block: true when the key, an IPv4
+// address or an IPv6 /64, shares an address with the allowlist, a trusted proxy or this host.
+// Ask one test for many keys (hot_path.HotPath.GatewayAddresses).
+func (s *AgentAPIService) ownAddresses() func(client netip.Prefix) bool {
+	now, ofGateway := time.Now(), s.hotPath.GatewayAddresses()
+	return func(client netip.Prefix) bool { return s.allowlist.Overlaps(client, now) || ofGateway(client) }
 }
 
 func (d *firewallHandoff) remember(rev string, blocks []firewall.Block) {

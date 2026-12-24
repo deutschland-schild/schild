@@ -43,10 +43,10 @@ type blockWrites struct {
 func (s *AgentAPIService) blockDependencies() *blockDependencies {
 	c := s.core
 	return &blockDependencies{blockWrites: &s.AgentAPIState.blockWrites,
-		mode: c.ForAgentAPI.Mode,
+		mode: func() string { return c.Config().Mode },
 		isOwn: func(ip netip.Addr) bool {
 			ip = ip.Unmap()
-			return ip.IsValid() && c.ForAgentAPI.OwnAddresses()(netip.PrefixFrom(ip, ip.BitLen()))
+			return ip.IsValid() && s.ownAddresses()(netip.PrefixFrom(ip, ip.BitLen()))
 		},
 		isReleased: c.ForAgentAPI.Released,
 		NetClass:   func(ip netip.Addr) string { return s.geo.Lookup(ip).NetClass },

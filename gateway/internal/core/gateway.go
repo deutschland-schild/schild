@@ -20,7 +20,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // Options of a run.
@@ -111,10 +110,6 @@ type Gateway struct {
 	modules atomic.Pointer[moduleSet]
 	// websites are those of the config that runs (Websites, UseWebsites).
 	websites atomic.Pointer[modules.WebsitesOfConfig]
-	// resolver tells the client of a request from the proxies in front (FEAT-01).
-	resolver *clientip.Resolver
-	// proxiesTooBroad: forwarding headers are ignored (G5, FEAT-01).
-	proxiesTooBroad bool
 	// configHash is the config version of the agent API (ADR-0003).
 	configHash atomic.Pointer[string]
 	// loaded are the files configHash was made of.
@@ -151,8 +146,8 @@ const (
 func (gw *Gateway) Config() *config.Site { return gw.cfg.Load() }
 
 // NewGateway builds the gateway without starting listeners or loops. The phase helpers
-// in init.go run in order: configuration, shared services, who the client of a request is,
-// the modules with what is stored, then the mesh listener.
+// in init.go run in order: configuration, shared services, then the
+// modules with what is stored.
 func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	log := opts.Log
 	if log == nil {
@@ -193,9 +188,6 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 		}
 	}
 	if err := gw.prepareServices(cfg); err != nil {
-		return nil, err
-	}
-	if err := gw.makeResolver(cfg); err != nil {
 		return nil, err
 	}
 	if err := gw.wireManagement(ctx, cfg); err != nil {
