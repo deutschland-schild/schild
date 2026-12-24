@@ -52,10 +52,7 @@ func (l *accessLockStage) Answer(r *http.Request, facts hot_path.RequestFacts) h
 		return answerWithPage(decision, facts.Start)
 	}
 	if r.URL.Path == LoginPath {
-		// The login reads its small form itself (at most 4 KiB).
-		return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"access:login"}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
-			return l.answerLogin(w, r, facts)
-		}}
+		return l.answerWithLogin(facts)
 	}
 	decision, ok := l.decide(r, facts)
 	if !ok {
@@ -118,6 +115,15 @@ func (l *accessLockStage) decide(r *http.Request, facts hot_path.RequestFacts) (
 		}
 	}
 	return AccessDecision{Result: first, Stored: stored}, true
+}
+
+// answerWithLogin is a function of its own because Write holds facts: inside Answer, every
+// request would allocate them.
+func (l *accessLockStage) answerWithLogin(facts hot_path.RequestFacts) hot_path.StageResult {
+	// The login reads its small form itself (at most 4 KiB).
+	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"access:login"}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
+		return l.answerLogin(w, r, facts)
+	}}
 }
 
 func answerWithPage(decision AccessDecision, now time.Time) hot_path.StageResult {

@@ -78,3 +78,16 @@ func TestStripCookie(t *testing.T) {
 		t.Fatal("cookie kept")
 	}
 }
+
+// A website without a lock costs a request no allocation.
+func TestOpenWebsiteAllocatesNothing(t *testing.T) {
+	l, r := NewAccessLockStage(locksOfTest{}), httptest.NewRequest("GET", "/", nil)
+	facts := hot_path.RequestFacts{Website: site, Client: netip.MustParseAddr("198.51.100.20"), Start: time.Now()}
+	if n := testing.AllocsPerRun(100, func() {
+		if l.Answer(r, facts).Outcome != hot_path.GoesOn {
+			t.Fatal("answered")
+		}
+	}); n != 0 {
+		t.Errorf("%v allocations", n)
+	}
+}
