@@ -193,7 +193,7 @@ The core takes each of the steps 2 to 5 with every module before it begins the n
 
 What a reload must not lose goes into a `StatePool` (section 9).
 
-A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `impl/host_commands.go` instead. `feature/allowlist` is an example. A feature can consist of commands only, such as `feature/setup_wizard` and `feature/preflight`: it has no service and stands in the list `commandsOnly` of the shape test. Commands about the gateway as a whole, such as `schild status`, lie next to what they show or run, below `internal/core` or `internal/host`. `cmd/schild` only lists them.
+A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `impl/host_commands.go` instead. `feature/allowlist` is an example. A feature can consist of commands only, such as `feature/setup_wizard`, `feature/preflight` and `feature/status_command`: it has no service and stands in the list `commandsOnly` of the shape test. `cmd/schild` imports its `caddymodule`, because only the `schild` binary has these commands. A command about a part of the core or of the host, such as `schild audit` or `schild ingress validate`, lies next to that part, below `internal/core` or `internal/host`, and `cmd/schild` lists it.
 
 What to check, in this order:
 

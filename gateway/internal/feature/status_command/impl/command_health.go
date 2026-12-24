@@ -1,4 +1,4 @@
-package status_command
+package impl
 
 import (
 	"flag"

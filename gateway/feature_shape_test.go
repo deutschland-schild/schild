@@ -54,6 +54,7 @@ var otherCaddyModules = map[string]string{
 var commandsOnly = []string{
 	"preflight",
 	"setup_wizard",
+	"status_command",
 }
 
 // forFolders are what a feature can add something to: the APIs, the group of gateways,
@@ -316,7 +317,6 @@ var coreStillImports = map[string][]string{
 	"internal/core/gateway_of_config":      {"cluster", "hot_path"},
 	"internal/core/modules":                {"storage"},
 	"internal/core/released_clients":       {"storage"},
-	"internal/core/status_command":         {"allowlist", "dashboard", "preflight", "storage"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer
