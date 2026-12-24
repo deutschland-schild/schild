@@ -1,4 +1,4 @@
-package for_hot_path
+package impl
 
 import (
 	"bufio"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/access_page"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
@@ -21,7 +22,7 @@ import (
 func TestLoginFormReadEnds(t *testing.T) {
 	defer func(d time.Duration) { formWait = d }(formWait)
 	formWait = 200 * time.Millisecond
-	l := newAccessLockStage(locksOfTest{entries: map[string]*accesslock.StoredAccessProtection{
+	l := locksOfTest(&PersistentAccessLockState{Entries: map[string]*accesslock.StoredAccessProtection{
 		"a": {Protection: access.Protection{Website: "a", Scope: access.ScopeSite, Password: true}, Hash: passhash.Hash("secret")}}})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		l.answerLogin(w, r, hot_path.RequestFacts{Website: "a", Client: netip.MustParseAddr("192.0.2.1"), Start: time.Now()})
@@ -32,7 +33,7 @@ func TestLoginFormReadEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	fmt.Fprintf(c, "POST %s HTTP/1.1\r\nHost: a\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 100\r\n\r\npassword=", LoginPath)
+	fmt.Fprintf(c, "POST %s HTTP/1.1\r\nHost: a\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 100\r\n\r\npassword=", access_page.LoginPath)
 	_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
 	start := time.Now()
 	res, err := http.ReadResponse(bufio.NewReader(c), nil)

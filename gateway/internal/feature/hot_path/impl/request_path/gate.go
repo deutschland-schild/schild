@@ -210,7 +210,7 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, state *requestState) bool {
 	// The access lock comes before everything that could pass a request on (FEAT-09):
 	// nothing of a locked website reaches the app without a way in.
-	if g.answered(w, r, state, state.mods.AccessLock.Answer(r, state.Facts)) {
+	if g.answered(w, r, state, state.mods.AccessLock.AnswerLockedWebsite(r, state.Facts)) {
 		return true
 	}
 	// Browser verification endpoints ({prefix}verify and {prefix}continue).

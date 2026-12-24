@@ -23,7 +23,6 @@ func TestAbsentStagesHaveNothingToSay(t *testing.T) {
 		t.Fatal("behaviour: no WatchedRequest")
 	}
 	for stage, result := range map[string]StageResult{
-		"access lock":         NoAccessLockStage.AccessLockStage().Answer(r, facts),
 		"human check address": NoHumanCheckStage.HumanCheckStage().AnswerEndpoint(r, facts),
 		"human check":         NoHumanCheckStage.HumanCheckStage().Answer(r, facts, true),
 		"behaviour":           behaviour,

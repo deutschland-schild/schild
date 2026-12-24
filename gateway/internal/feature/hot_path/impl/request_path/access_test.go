@@ -8,8 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_hot_path"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/access_page"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -32,7 +32,7 @@ func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.AccessLockSt
 	}
 	st.Entries["shop.example"] = en
 	l.PutInForce(st)
-	alsoUse(e.g, Modules{AccessLock: l.AccessLockStage()})
+	alsoUse(e.g, Modules{AccessLock: l})
 	return e, l
 }
 
@@ -86,7 +86,7 @@ func TestAccessPathTricks(t *testing.T) {
 func login(t *testing.T, e *tenv, pw, ret, xff string) *http.Response {
 	t.Helper()
 	form := url.Values{"password": {pw}, "return": {ret}}.Encode()
-	req, _ := http.NewRequest("POST", e.srv.URL+for_hot_path.LoginPath, strings.NewReader(form))
+	req, _ := http.NewRequest("POST", e.srv.URL+access_page.LoginPath, strings.NewReader(form))
 	req.Host = "shop.example"
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "text/html")
@@ -140,7 +140,7 @@ func TestAccessLockout(t *testing.T) {
 	e, l := lockEnv(t, access.Protection{Scope: access.ScopePaths, Paths: []string{"/wp-admin/*"}, Password: true})
 	results := map[string]int{}
 	l.OnLoginResult = func(r string) { results[r]++ }
-	for i := 0; i < for_hot_path.WrongPasswordLimit; i++ {
+	for i := 0; i < accesslock.WrongPasswordLimit; i++ {
 		if r := login(t, e, "falsch", "/wp-admin/", "198.51.100.20"); r.StatusCode != 403 {
 			t.Fatalf("wrong %d: %d", i, r.StatusCode)
 		}
@@ -152,7 +152,7 @@ func TestAccessLockout(t *testing.T) {
 	if r := login(t, e, lockPassword, "/wp-admin/", "203.0.113.5"); r.StatusCode != 303 {
 		t.Fatalf("other prefix: %d", r.StatusCode)
 	}
-	if results[for_hot_path.LoginResultWrong] != for_hot_path.WrongPasswordLimit || results[for_hot_path.LoginResultLockedOut] != 1 || results[for_hot_path.LoginResultOK] != 1 {
+	if results[accesslock.LoginResultWrong] != accesslock.WrongPasswordLimit || results[accesslock.LoginResultLockedOut] != 1 || results[accesslock.LoginResultOK] != 1 {
 		t.Fatalf("results %v", results)
 	}
 	if n := e.hits.Load(); n != 0 {

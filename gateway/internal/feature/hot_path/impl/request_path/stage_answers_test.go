@@ -11,10 +11,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// stageFunc is a stage that answers what it says.
+// stageFunc stands for the access lock and answers what it says.
 type stageFunc func(r *http.Request) hot_path.StageResult
 
-func (f stageFunc) Answer(r *http.Request, _ hot_path.RequestFacts) hot_path.StageResult { return f(r) }
+func (f stageFunc) AnswerLockedWebsite(r *http.Request, _ hot_path.RequestFacts) hot_path.StageResult {
+	return f(r)
+}
 
 // TestStageAnswers: the first stage that answers ends the request. The gate reads
 // the body of a refused request to its end, an endpoint reads it itself, and

@@ -51,26 +51,6 @@ const (
 	WouldHaveBlocked
 )
 
-// AccessLockStage keeps strangers out of a locked website. It comes before everything that
-// could let a request pass.
-type AccessLockStage interface {
-	// Answer may take from r what the website must not see.
-	Answer(r *http.Request, facts RequestFacts) StageResult
-}
-
-type ProvidesAccessLockStage interface {
-	AccessLockStage() AccessLockStage
-}
-
-// NoAccessLockStage locks no website.
-var NoAccessLockStage ProvidesAccessLockStage = noAccessLockStage{}
-
-type noAccessLockStage struct{}
-
-func (s noAccessLockStage) AccessLockStage() AccessLockStage { return s }
-
-func (noAccessLockStage) Answer(*http.Request, RequestFacts) StageResult { return StageResult{} }
-
 // HumanCheckStage checks that a browser asks, and not a program. The hot path asks it
 // twice.
 type HumanCheckStage interface {
@@ -181,7 +161,6 @@ func (noGroupStage) InService() bool { return true }
 func (noGroupStage) Leaving() bool { return false }
 
 var (
-	_ AccessLockStage = noAccessLockStage{}
 	_ HumanCheckStage = noHumanCheckStage{}
 	_ BehaviourStage  = noBehaviourStage{}
 	_ WatchedRequest  = notWatched{}

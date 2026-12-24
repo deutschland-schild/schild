@@ -28,7 +28,7 @@
 //
 // # Implementation idea
 //
-// A request to a closed website is decided before anything else looks at it (for_hot_path):
+// A request to a closed website is decided before anything else looks at it (AnswerLockedWebsite):
 //
 //	request --> maintenance mode --> login form --> access lock --> other checks, website
 //	                  |                  |               |

@@ -7,24 +7,24 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
-// AccessLockState holds the protections in force, and the stage of the hot path with the
-// wrong passwords it has counted. It outlives a reload of the config: a lock set through
-// the service of one config is in force for both.
+// AccessLockState holds the protections in force, and the wrong passwords it has counted. It
+// outlives a reload of the config: a lock set through the service of one config is in force
+// for both, and a reload gives nobody new attempts.
 type AccessLockState struct {
 	// dependencies
 
 	// Called after an attempt to log in, for events and metrics. Each may be nil.
 	onLogin       func(website string, prefix netip.Prefix, now time.Time)
 	onLockout     func(website string, prefix netip.Prefix, until time.Time)
-	OnLoginResult func(result string) // for_hot_path.LoginResult..., set by useMetrics
+	OnLoginResult func(result string) // LoginResult..., set by useMetrics
 
 	// instantiated
-	stage hot_path.AccessLockStage
+	wrongPasswords *wrongPasswordLimiter
+	hashSlots      chan struct{}
+	hashWait       time.Duration // for a free hash slot
 
 	// state
 	usesMetrics sync.Once
@@ -33,11 +33,16 @@ type AccessLockState struct {
 	loaded      bool       // AccessLockService.Load has read schild.db
 }
 
+// A hash takes much memory by design (FEAT-09).
+const (
+	maxHashesAtOnce = 2
+	defaultHashWait = 2 * time.Second
+)
+
 // NewAccessLockState has no protections until AccessLockService.Load. A gateway without any
 // has one as well: it costs one map lookup per request.
 func NewAccessLockState() *AccessLockState {
-	state := &AccessLockState{}
-	state.stage = for_hot_path.NewAccessLockStage(state)
+	state := &AccessLockState{wrongPasswords: newWrongPasswordLimiter(), hashSlots: make(chan struct{}, maxHashesAtOnce), hashWait: defaultHashWait}
 	state.current.Store(&PersistentAccessLockState{Entries: map[string]*accesslock.StoredAccessProtection{}})
 	return state
 }
@@ -77,31 +82,25 @@ func (l *AccessLockState) MaintenanceOf(website string) *accesslock.StoredMainte
 // SessionKey signs the session cookies of this gateway.
 func (l *AccessLockState) SessionKey() []byte { return l.current.Load().Key }
 
-func (l *AccessLockState) LoggedIn(website string, prefix netip.Prefix, at time.Time) {
+func (l *AccessLockState) loggedIn(website string, prefix netip.Prefix, at time.Time) {
 	if l.onLogin != nil {
 		l.onLogin(website, prefix, at)
 	}
 }
 
-func (l *AccessLockState) LockedOut(website string, prefix netip.Prefix, until time.Time) {
+func (l *AccessLockState) lockedOut(website string, prefix netip.Prefix, until time.Time) {
 	if l.onLockout != nil {
 		l.onLockout(website, prefix, until)
 	}
 }
 
-func (l *AccessLockState) CountLogin(result string) {
+func (l *AccessLockState) countLogin(result string) {
 	if l.OnLoginResult != nil {
 		l.OnLoginResult(result)
 	}
 }
 
-// AccessLockStage is the same one for every config.
-func (l *AccessLockState) AccessLockStage() hot_path.AccessLockStage { return l.stage }
-
 // Destruct has nothing to close. A StatePool takes only states that have it.
 func (*AccessLockState) Destruct() error { return nil }
 
-var (
-	_ accesslock.CalledFromHotPath     = (*AccessLockState)(nil)
-	_ hot_path.ProvidesAccessLockStage = (*AccessLockState)(nil)
-)
+var _ accesslock.CalledFromHotPath = (*AccessLockState)(nil)

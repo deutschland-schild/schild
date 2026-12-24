@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
@@ -46,11 +47,9 @@ func (s *HotPathService) Connect(others modules.Others) error {
 	if s.asks.Allowlist, err = modules.FindOrAbsent[allowlist.CalledFromHotPath](others, allowlist.NoAllowlist); err != nil {
 		return err
 	}
-	accessLock, err := modules.FindOrAbsent(others, hot_path.NoAccessLockStage)
-	if err != nil {
+	if s.asks.AccessLock, err = modules.FindOrAbsent(others, accesslock.NoAccessLocks); err != nil {
 		return err
 	}
-	s.asks.AccessLock = accessLock.AccessLockStage()
 	if s.asks.Crawlers, err = modules.FindOrAbsent(others, crawlers.NoCrawlers); err != nil {
 		return err
 	}

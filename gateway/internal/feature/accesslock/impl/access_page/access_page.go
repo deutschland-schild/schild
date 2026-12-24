@@ -1,4 +1,4 @@
-package for_hot_path
+package access_page
 
 import (
 	"encoding/json"
@@ -10,9 +10,20 @@ import (
 	"unicode"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pagekit"
 )
+
+// LoginPath is answered by schild itself, below the prefix of the health
+// checks; it never reaches the app or the WAF.
+const LoginPath = "/.schild/access/login"
+
+// AccessDecision says whether a request to a website passes, and why not.
+type AccessDecision struct {
+	access.Result
+	Stored *accesslock.StoredAccessProtection
+}
 
 // accessPage is what the maintenance, login and "Kein Zugriff" page shows.
 type accessPage struct {
@@ -47,11 +58,11 @@ var pageTexts = map[string]pageText{
 	access.AnswerDenied:      {Title: "Kein Zugriff", Lead: "Dieser Bereich ist nur aus bestimmten Netzwerken erreichbar."},
 }
 
-// Notes under the form.
+// Notes under the form, and its texts.
 const (
-	noteWrong     = "Das Passwort stimmt nicht."
-	noteLockedOut = "Zu viele Versuche. Versuch es in 15 Minuten noch einmal."
-	noteBusy      = "Gerade melden sich viele an. Versuch es bitte gleich noch einmal."
+	NoteWrong     = "Das Passwort stimmt nicht."
+	NoteLockedOut = "Zu viele Versuche. Versuch es in 15 Minuten noch einmal."
+	NoteBusy      = "Gerade melden sich viele an. Versuch es bitte gleich noch einmal."
 	formTitle     = "Mit Passwort weiter"
 	formLeadSite  = "Wenn du ein Passwort für diese Website hast, meld dich hier an."
 )
@@ -88,10 +99,11 @@ var pageTemplate = template.Must(template.New("p").Parse(`<!doctype html>
 // browser, problem details for an API client, 503 with Retry-After for the
 // maintenance page. note is shown under the form (wrong password, lockout).
 func WriteAccessPage(w http.ResponseWriter, r *http.Request, decision AccessDecision, note string, now time.Time) {
-	writePageWithStatus(w, r, decision, decision.Status, note, now)
+	WriteAccessPageWithStatus(w, r, decision, decision.Status, note, now)
 }
 
-func writePageWithStatus(w http.ResponseWriter, r *http.Request, decision AccessDecision, status int, note string, now time.Time) {
+// WriteAccessPageWithStatus is WriteAccessPage with another status than that of the decision.
+func WriteAccessPageWithStatus(w http.ResponseWriter, r *http.Request, decision AccessDecision, status int, note string, now time.Time) {
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -118,17 +130,17 @@ func writePageWithStatus(w http.ResponseWriter, r *http.Request, decision Access
 	if r.Method == http.MethodHead {
 		return
 	}
-	page := accessPage{pageText: text, Form: decision.LoginForm, Return: returnPath(r.URL.RequestURI()), Note: note}
+	page := accessPage{pageText: text, Form: decision.LoginForm, Return: ReturnPath(r.URL.RequestURI()), Note: note}
 	if decision.Answer == access.AnswerMaintenance {
 		page.FormTitle, page.FormLead = formTitle, formLeadSite
 	}
 	_ = pageTemplate.Execute(w, page)
 }
 
-// returnPath keeps a same-origin path with its query; anything else is /.
+// ReturnPath keeps a same-origin path with its query; anything else is /.
 // No control character either: a browser drops tabs and line breaks from a
 // URL, so "/<TAB>/evil.example" would leave the origin as "//evil.example".
-func returnPath(path string) string {
+func ReturnPath(path string) string {
 	if len(path) > 2048 || !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.HasPrefix(path, `/\`) ||
 		strings.IndexFunc(path, unicode.IsControl) >= 0 || strings.HasPrefix(path, LoginPath) {
 		return "/"

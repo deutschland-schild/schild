@@ -1,4 +1,4 @@
-package for_hot_path
+package impl
 
 import (
 	"net/http"
@@ -7,51 +7,20 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/access_page"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
-// accessLockStage keeps the wrong passwords it has counted, so it has to outlive a reload of
-// the config: else each one would give new attempts.
-type accessLockStage struct {
-	// dependencies
-	locks accesslock.CalledFromHotPath
-
-	// instantiated
-	wrongPasswords *wrongPasswordLimiter
-	hashSlots      chan struct{}
-	hashWait       time.Duration // for a free hash slot
-}
-
-// AccessDecision says whether a request to a website passes, and why not.
-type AccessDecision struct {
-	access.Result
-	Stored *accesslock.StoredAccessProtection
-}
-
-// A hash takes much memory by design (FEAT-09).
-const (
-	maxHashesAtOnce = 2
-	defaultHashWait = 2 * time.Second
-)
-
-func NewAccessLockStage(locks accesslock.CalledFromHotPath) hot_path.AccessLockStage {
-	return newAccessLockStage(locks)
-}
-
-func newAccessLockStage(locks accesslock.CalledFromHotPath) *accessLockStage {
-	return &accessLockStage{locks: locks, wrongPasswords: newWrongPasswordLimiter(), hashSlots: make(chan struct{}, maxHashesAtOnce), hashWait: defaultHashWait}
-}
-
-// Answer answers a request to a locked website (FEAT-09): the login form at
-// LoginPath, or the maintenance, login or "Kein Zugriff" page. A request that
+// AnswerLockedWebsite answers a request to a locked website (FEAT-09): the login form at
+// access_page.LoginPath, or the maintenance, login or "Kein Zugriff" page. A request that
 // passes loses the session cookie before the WAF and the app.
-func (l *accessLockStage) Answer(r *http.Request, facts hot_path.RequestFacts) hot_path.StageResult {
+func (l *AccessLockState) AnswerLockedWebsite(r *http.Request, facts hot_path.RequestFacts) hot_path.StageResult {
 	// Maintenance mode first (FEAT-09): it closes the whole website, the login
 	// form included, for everyone outside the own networks.
 	if decision, stopped := l.decideMaintenance(r, facts); stopped {
 		return answerWithPage(decision, facts.Start)
 	}
-	if r.URL.Path == LoginPath {
+	if r.URL.Path == access_page.LoginPath {
 		return l.answerWithLogin(facts)
 	}
 	decision, ok := l.decide(r, facts)
@@ -71,35 +40,35 @@ func (l *accessLockStage) Answer(r *http.Request, facts hot_path.RequestFacts) h
 // stopped is true when the website is in maintenance and the client is not
 // from an own network: the answer is the maintenance page. It comes before
 // the login form and the protection of the website.
-func (l *accessLockStage) decideMaintenance(r *http.Request, facts hot_path.RequestFacts) (decision AccessDecision, stopped bool) {
-	maintenance := l.locks.MaintenanceOf(facts.Website)
+func (l *AccessLockState) decideMaintenance(r *http.Request, facts hot_path.RequestFacts) (decision access_page.AccessDecision, stopped bool) {
+	maintenance := l.MaintenanceOf(facts.Website)
 	if maintenance == nil {
-		return AccessDecision{}, false
+		return access_page.AccessDecision{}, false
 	}
 	stored := &accesslock.StoredAccessProtection{Protection: maintenance.AsProtection(facts.Website)}
 	in := access.Input{Protection: stored.Protection, Client: facts.Client, Allowlisted: facts.FromOwnAddress(), Session: access.SessionNone}
 	for _, path := range requestPaths(r) {
 		in.Path = path
 		if result := access.Decide(in); result.Answer != access.AnswerPass {
-			return AccessDecision{Result: result, Stored: stored}, true
+			return access_page.AccessDecision{Result: result, Stored: stored}, true
 		}
 	}
-	return AccessDecision{}, false
+	return access_page.AccessDecision{}, false
 }
 
 // decide decides r for its website. ok is false when the website has no
 // protection. A request passes only when every spelling of its path
 // passes (the path as received and the path Caddy hands on, which differ
 // after a rewrite).
-func (l *accessLockStage) decide(r *http.Request, facts hot_path.RequestFacts) (AccessDecision, bool) {
-	stored := l.locks.Lookup(facts.Website)
+func (l *AccessLockState) decide(r *http.Request, facts hot_path.RequestFacts) (access_page.AccessDecision, bool) {
+	stored := l.Lookup(facts.Website)
 	if stored == nil {
-		return AccessDecision{}, false
+		return access_page.AccessDecision{}, false
 	}
 	session := access.SessionNone
 	if stored.Protection.Password {
 		if c, err := r.Cookie(access.CookieName); err == nil {
-			session = access.VerifySession(l.locks.SessionKey(), c.Value, facts.Website, stored.Epoch, facts.Start)
+			session = access.VerifySession(l.SessionKey(), c.Value, facts.Website, stored.Epoch, facts.Start)
 		}
 	}
 	in := access.Input{Protection: stored.Protection, Client: facts.Client, Allowlisted: facts.FromOwnAddress(), Session: session}
@@ -108,27 +77,27 @@ func (l *accessLockStage) decide(r *http.Request, facts hot_path.RequestFacts) (
 		in.Path = path
 		result := access.Decide(in)
 		if result.Answer != access.AnswerPass {
-			return AccessDecision{Result: result, Stored: stored}, true
+			return access_page.AccessDecision{Result: result, Stored: stored}, true
 		}
 		if i == 0 {
 			first = result
 		}
 	}
-	return AccessDecision{Result: first, Stored: stored}, true
+	return access_page.AccessDecision{Result: first, Stored: stored}, true
 }
 
-// answerWithLogin is a function of its own because Write holds facts: inside Answer, every
+// answerWithLogin is a function of its own because Write holds facts: inside AnswerLockedWebsite, every
 // request would allocate them.
-func (l *accessLockStage) answerWithLogin(facts hot_path.RequestFacts) hot_path.StageResult {
+func (l *AccessLockState) answerWithLogin(facts hot_path.RequestFacts) hot_path.StageResult {
 	// The login reads its small form itself (at most 4 KiB).
 	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"access:login"}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
 		return l.answerLogin(w, r, facts)
 	}}
 }
 
-func answerWithPage(decision AccessDecision, now time.Time) hot_path.StageResult {
+func answerWithPage(decision access_page.AccessDecision, now time.Time) hot_path.StageResult {
 	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"access:" + decision.Answer}, Write: func(w http.ResponseWriter, r *http.Request) int {
-		WriteAccessPage(w, r, decision, "", now)
+		access_page.WriteAccessPage(w, r, decision, "", now)
 		return decision.Status
 	}}
 }

@@ -50,8 +50,7 @@ func (m allowlistModule) Lookup(netip.Addr, string, time.Time) allowlist.OwnAddr
 	return allowlist.OwnAddress{}
 }
 
-func (m accessLockModule) AccessLockStage() hot_path.AccessLockStage { return m }
-func (m accessLockModule) Answer(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
+func (m accessLockModule) AnswerLockedWebsite(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
 	m.note("accesslock")
 	return hot_path.StageResult{}
 }

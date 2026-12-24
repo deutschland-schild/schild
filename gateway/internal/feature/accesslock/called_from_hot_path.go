@@ -1,22 +1,24 @@
 package accesslock
 
 import (
-	"net/netip"
-	"time"
+	"net/http"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
-// CalledFromHotPath is what runs with every request. for_hot_path calls it.
+// CalledFromHotPath is what runs with every request.
 type CalledFromHotPath interface {
-	// Lookup and MaintenanceOf are those of AccessLocks.
-	Lookup(website string) *StoredAccessProtection
-	MaintenanceOf(website string) *StoredMaintenance
-	// SessionKey signs the session cookies.
-	SessionKey() []byte
+	// AnswerLockedWebsite keeps strangers out of a locked website. The hot path asks before
+	// everything that could let a request pass. It may take from r what the website must not
+	// see.
+	AnswerLockedWebsite(r *http.Request, facts hot_path.RequestFacts) hot_path.StageResult
+}
 
-	// LoggedIn, LockedOut and CountLogin hear of an attempt to log in. prefix is that of
-	// the client (/24, /48), and result is ok, wrong, locked_out or busy
-	// (schild_access_logins_total). None of them waits for the database.
-	LoggedIn(website string, prefix netip.Prefix, at time.Time)
-	LockedOut(website string, prefix netip.Prefix, until time.Time)
-	CountLogin(result string)
+// NoAccessLocks locks no website. It stands for the module in a build without it.
+var NoAccessLocks CalledFromHotPath = noAccessLocks{}
+
+type noAccessLocks struct{}
+
+func (noAccessLocks) AnswerLockedWebsite(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
+	return hot_path.StageResult{}
 }

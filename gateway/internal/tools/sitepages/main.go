@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/access_page"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 
@@ -40,12 +40,12 @@ func main() {
 			blockpage.Write(w, r, http.StatusForbidden, *incident, now)
 		},
 		"login.html": func(w http.ResponseWriter, r *http.Request) {
-			v := accesslock.AccessDecision{Result: access.Result{Answer: access.AnswerLogin, Status: http.StatusUnauthorized, LoginForm: true}}
-			accesslock.WriteAccessPage(w, r, v, "", now)
+			v := access_page.AccessDecision{Result: access.Result{Answer: access.AnswerLogin, Status: http.StatusUnauthorized, LoginForm: true}}
+			access_page.WriteAccessPage(w, r, v, "", now)
 		},
 		"maintenance.html": func(w http.ResponseWriter, r *http.Request) {
-			v := accesslock.AccessDecision{Result: access.Result{Answer: access.AnswerMaintenance, Status: http.StatusServiceUnavailable}, Stored: &accesslock_contract.StoredAccessProtection{}}
-			accesslock.WriteAccessPage(w, r, v, "", now)
+			v := access_page.AccessDecision{Result: access.Result{Answer: access.AnswerMaintenance, Status: http.StatusServiceUnavailable}, Stored: &accesslock.StoredAccessProtection{}}
+			access_page.WriteAccessPage(w, r, v, "", now)
 		},
 	}
 	for name, write := range pages {

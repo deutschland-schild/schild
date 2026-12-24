@@ -1,4 +1,4 @@
-package for_hot_path
+package impl
 
 import (
 	"net/netip"
