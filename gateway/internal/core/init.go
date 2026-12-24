@@ -52,12 +52,7 @@ func (gw *Gateway) wireManagement(ctx context.Context) error {
 	gw.useMetrics(set.metrics.Metrics())
 	gw.useModules(ctx, set)
 	gw.showMonitoring(set)
-	localRules := ""
-	if set.rules != nil {
-		localRules = set.rules.LocalText()
-	}
 	gw.recordSchildYAML(ctx)
-	gw.setConfigHash(localRules)
 	return nil
 }
 

@@ -92,7 +92,7 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, stored s
 	s.Composer.UseMetrics(s.metrics)
 	start := time.Now()
 	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.Config, Audit: auditLog, SettingsChanged: stored.RecordSettings, Events: eventLog, Log: c.Log,
-		Mode: func() string { return c.Config().Mode }, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: func() []string { return c.Websites().ProtectedIDs() }})
+		Mode: func() string { return c.Config().Mode }, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, Websites: func() []string { return c.Websites().ProtectedIDs() }})
 	if err != nil {
 		return err
 	}

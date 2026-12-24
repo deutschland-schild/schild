@@ -108,10 +108,8 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			return gw.Config()
 		},
 		UpdateSettings: gw.updateSettings,
-		ForWAF:         gw.forWAF(),
-		ForHotPath:     modules.ForHotPath{RulesOff: func() bool { return !gw.rulesOn.Load() }},
-		ForCluster:     gw.forCluster(),
-		ForAgentAPI:    gw.forAgentAPI()}
+		SchildYAML:     gw.schildYAML,
+	}
 }
 
 // makeModules takes the modules of a config with the settings next through Build, Connect

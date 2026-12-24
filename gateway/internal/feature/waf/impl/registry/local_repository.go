@@ -179,9 +179,6 @@ func (l *localRepository) sync() (ruleset.SyncResult, error) {
 	l.setLock.Lock()
 	l.set, l.loaded, l.lastReload, l.lastError = set, true, now, ""
 	l.setLock.Unlock()
-	if reg.options.OnLocal != nil {
-		reg.options.OnLocal(set.text)
-	}
 	added, removed := diffIDs(old.rules, set.rules)
 	reg.emitUpdated(now, events.RepositoryUpdated{Repository: rules.RepoLocal.String(), Outcome: "reloaded", RulesLoaded: len(set.rules)}, added, nil, removed,
 		"local rules reloaded")

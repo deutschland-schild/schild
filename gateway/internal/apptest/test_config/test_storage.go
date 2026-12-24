@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -27,6 +28,9 @@ func (testStorage) RetentionNotApplied() bool { return false }
 
 func (testStorage) RecordSettings(context.Context) {}
 
+// RulesOff: as with schild.storage, the group switched no rules on.
+func (testStorage) RulesOff() bool { return true }
+
 func (testStorage) StartSlot() modules.StartSlot { return modules.StartSlotStorage }
 
 func (testStorage) StopSlot() modules.StopSlot { return modules.StopSlotStorage }
@@ -36,6 +40,7 @@ func (testStorage) Start() {}
 func (testStorage) Stop() {}
 
 var (
-	_ modules.SchildService = testStorage{}
-	_ storage.Storage       = testStorage{}
+	_ modules.SchildService   = testStorage{}
+	_ storage.Storage         = testStorage{}
+	_ hot_path.HasRulesSwitch = testStorage{}
 )

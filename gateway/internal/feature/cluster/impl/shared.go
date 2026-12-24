@@ -90,6 +90,10 @@ var firstSync = struct{ first, last []string }{
 	},
 }
 
+// retiredSettings are keys of schild.db an earlier build shared. This one neither hands them
+// over nor takes them: their owners read them once, to take over what an older version stored.
+var retiredSettings = map[string]bool{"rule_exceptions_v2": true, "settings_overlay_v1": true}
+
 // acceptedID is the thing of the accepted findings of the server check
 // (servercheck.Service.SharedValues). It lies in a table of its module, never in
 // the kv table.
@@ -114,28 +118,36 @@ func (s *ClusterState) sharedThings() []sharedThing {
 	return things
 }
 
-// sharedValues are what the core and the modules that run now share, the modules by
-// their id.
+// sharedValues are what the modules that run now share, by the id of the module, and then
+// what those would share that this build lacks.
 func (s *ClusterState) sharedValues() []group.SharedValue {
 	var out []group.SharedValue
-	for _, v := range s.core.ForCluster.SharedValues() {
-		out = append(out, group.SharedValue{Key: v.Key, Depth: v.Depth, NameItem: v.NameItem, Whole: v.Whole, Take: v.Take})
-	}
-	for _, m := range s.connected.Load().sharedValues {
+	connected := s.connected.Load()
+	for _, m := range connected.sharedValues {
 		out = append(out, m.SharedValues()...)
+	}
+	for _, m := range connected.absent {
+		for _, v := range m.ValuesOfAbsentModules() {
+			if !slices.ContainsFunc(out, func(of group.SharedValue) bool { return of.Key == v.Key }) {
+				out = append(out, v)
+			}
+		}
 	}
 	return out
 }
 
-// sharedTables: that of a module takes the place of the one the core lists.
+// sharedTables are as sharedValues.
 func (s *ClusterState) sharedTables() []group.SharedTable {
 	var out []group.SharedTable
-	for _, t := range s.core.ForCluster.SharedTables() {
-		out = append(out, group.SharedTable(t))
+	connected := s.connected.Load()
+	for _, m := range connected.sharedTables {
+		out = append(out, m.SharedTables()...)
 	}
-	for _, m := range s.connected.Load().sharedTables {
-		for _, t := range m.SharedTables() {
-			out = append(slices.DeleteFunc(out, func(of group.SharedTable) bool { return of.Name == t.Name }), t)
+	for _, m := range connected.absent {
+		for _, t := range m.TablesOfAbsentModules() {
+			if !slices.ContainsFunc(out, func(of group.SharedTable) bool { return of.Name == t.Name }) {
+				out = append(out, t)
+			}
 		}
 	}
 	return out

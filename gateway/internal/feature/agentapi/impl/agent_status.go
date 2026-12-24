@@ -2,6 +2,8 @@ package impl
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"maps"
 	"net/http"
 	"time"
@@ -79,7 +81,7 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 	slots := s.inspections.EvaluationSlots()
 	allowed, _ := s.store.ListAllow(ctx)
 	return agentSettings{
-		Profile: profileOf(c), ConfigSHA256: s.core.ForAgentAPI.ConfigVersion(),
+		Profile: profileOf(c), ConfigSHA256: s.configVersion(),
 		Retention: retentionSettings{RawIPDays: c.Retention.RawIPDays, EventsDays: c.Retention.EventsDays, MaxSizeMB: c.Retention.MaxSizeMB, SummariesDays: c.Retention.SummariesDays},
 		WAF: wafSettings{CRSEnabled: crsState != rules.StateOff, ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
 			EvalTimeoutMS: c.WAF.EvalTimeoutMS, MaxConcurrentEvals: max(1, slots.Most), QueueWaitMS: max(1, int(slots.QueueWait/time.Millisecond))},
@@ -87,6 +89,22 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 		Monitoring:       monitoringSettings{Enabled: s.monitoringSettings.Enabled, Host: s.monitoringSettings.Host, Keep: s.monitoringSettings.Keep},
 		AllowlistEntries: len(allowed),
 	}
+}
+
+func (s *AgentAPIService) configVersion() string {
+	if s.wafRules == nil {
+		return ConfigVersion(s.core.SchildYAML(), "")
+	}
+	return ConfigVersion(s.core.SchildYAML(), s.wafRules.LocalText())
+}
+
+// ConfigVersion is the hash of schild.yaml and rules.d as loaded (ADR-0003).
+func ConfigVersion(schildYAML []byte, localRules string) string {
+	sum := sha256.New()
+	sum.Write(schildYAML)
+	sum.Write([]byte{0})
+	sum.Write([]byte(localRules))
+	return hex.EncodeToString(sum.Sum(nil))
 }
 
 // behaviourSettings says off for every scenario in a build without the module: nothing

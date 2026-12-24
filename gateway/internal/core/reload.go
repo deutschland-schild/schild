@@ -214,6 +214,9 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	gw.modules.Load().changeSettings(next)
 	prev := gw.Config()
 	gw.base = c.base
+	if !c.routes { // the file may have changes nobody loaded yet
+		gw.readSchildYAML()
+	}
 	if c.modules != nil {
 		// After the settings: the new modules read them, the old ones may
 		// still answer requests on their way.

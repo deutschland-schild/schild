@@ -115,6 +115,7 @@ var (
 	_ cluster.HasFollowedKeys        = (*WAFService)(nil)
 	_ cluster.HasSharedTables        = (*WAFService)(nil)
 	_ cluster.HasSharedValues        = (*WAFService)(nil)
+	_ cluster.HasLocalRules          = (*WAFService)(nil)
 	_ ruleset.RuleRepositories       = (*WAFService)(nil)
 	_ ruleset.RuleExceptions         = (*WAFService)(nil)
 )

@@ -39,6 +39,8 @@ type connectedModules struct {
 	exchanges    []group.GroupExchange
 	sharedValues []group.HasSharedValues
 	sharedTables []group.HasSharedTables
+	absent       []group.SharesForAbsentModules
+	localRules   group.HasLocalRules
 	followedKeys []group.FollowedKey
 	forgets      []group.ForgetsErasedClients
 }
@@ -75,17 +77,19 @@ func (s *ClusterService) Connect(others modules.Others) error {
 		}
 	}
 	c := &s.connected
-	errs := make([]error, 6)
+	errs := make([]error, 7)
 	c.blocks, errs[0] = modules.FindOrAbsent(others, group.NoSharedBlocks)
 	c.counts, errs[1] = modules.FindOrAbsent(others, group.NoSharedCounts)
 	c.routes, errs[2] = modules.FindOrAbsent(others, group.NoTakerOfGroupRoutes)
 	requests, err := modules.FindOrAbsent(others, group.NoSharedRequests)
 	c.requests, errs[3] = requests.SharedRequests(), err
 	c.hotPath, errs[5] = modules.FindRequired[hot_path.HotPath](others)
+	c.localRules, errs[6] = modules.FindOrAbsent(others, group.NoLocalRules)
 	c.vitals = modules.All[group.AddsVitals](others)
 	c.exchanges, errs[4] = exchangesOf(modules.All[group.HasGroupExchanges](others))
 	c.sharedValues = modules.All[group.HasSharedValues](others)
 	c.sharedTables = modules.All[group.HasSharedTables](others)
+	c.absent = modules.All[group.SharesForAbsentModules](others)
 	c.forgets = modules.All[group.ForgetsErasedClients](others)
 	for _, module := range modules.All[group.HasFollowedKeys](others) {
 		c.followedKeys = append(c.followedKeys, module.FollowedKeys()...)

@@ -518,8 +518,7 @@ func (s *ClusterState) Reasons() []string {
 // ownConfigVersion is the version of the configuration of this gateway. The group compares
 // it, and nothing of the files leaves this gateway.
 func (s *ClusterState) ownConfigVersion() string {
-	schildYAML, localRules := s.core.ForCluster.LoadedConfig()
-	return groupConfigVersion(withClusterSettings(schildYAML, s.settings), localRules)
+	return groupConfigVersion(withClusterSettings(s.core.SchildYAML(), s.settings), s.connected.Load().localRules.LocalText())
 }
 
 // withClusterSettings is schild.yaml with the settings of the group as its section

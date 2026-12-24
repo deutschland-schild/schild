@@ -68,8 +68,6 @@ type RuleRegistryOptions struct {
 	// Websites are the ids of the websites schild serves, for the states a
 	// website sets of its own (FEAT-02, FEAT-04); nil: none is listed.
 	Websites func() []string
-	// OnLocal is called with the text of rules.d after a sync changed it.
-	OnLocal func(text string)
 	// Hub are the options of the crowdsec source; Store, Settings, Events,
 	// Log, Now, Builder and Decisions are set here.
 	Hub waf_crowdsec.Options

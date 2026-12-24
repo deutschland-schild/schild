@@ -114,7 +114,6 @@ func TestGroupDecidesAboutTraffic(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
 			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
-			g.RulesOff = func() bool { return true }
 			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
 			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {
 				t.Fatal(err)
@@ -145,6 +144,23 @@ func (nothingFound) BodyBytes() int64                      { return 0 }
 func (nothingFound) Duration() time.Duration               { return 0 }
 func (nothingFound) Close() error                          { return nil }
 
+// TestNobodyInspectsAndNobodyKnows: a build without rules where nobody says that the operator
+// wants none passes no request.
+func TestNobodyInspectsAndNobodyKnows(t *testing.T) {
+	resolver, _ := clientip.New(nil, nil)
+	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
+	s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
+	if err := s.Connect(nil); err != nil {
+		t.Fatal(err)
+	}
+	s.TakeOver()
+	w := httptest.NewRecorder()
+	g.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("the request reached the website") })).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	if w.Code != http.StatusServiceUnavailable || s.Loaded() {
+		t.Errorf("status %d, loaded %v", w.Code, s.Loaded())
+	}
+}
+
 // TestBuildWithoutAStage: a build without one of the modules, or without any, passes its
 // stage as if it had nothing to say. The others are asked in the same order.
 func TestBuildWithoutAStage(t *testing.T) {
@@ -172,7 +188,6 @@ func TestBuildWithoutAStage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
 			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
-			g.RulesOff = func() bool { return true }
 			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
 			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {
 				t.Fatal(err)

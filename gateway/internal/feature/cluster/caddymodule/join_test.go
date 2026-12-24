@@ -113,15 +113,6 @@ func TestBuildWithoutAGroup(t *testing.T) {
 	}
 }
 
-// forCluster is a core that shares nothing.
-func forCluster() modules.ForCluster {
-	return modules.ForCluster{
-		SharedValues: func() []modules.ValueForGroup { return nil },
-		SharedTables: func() []modules.TableForGroup { return nil },
-		LoadedConfig: func() ([]byte, string) { return nil, "" },
-	}
-}
-
 // TestLeaveTraffic: the node is out of service at once, and goes on for cluster.drain.delay_s,
 // so that the balancer sees it before a connection is refused.
 func TestLeaveTraffic(t *testing.T) {
@@ -131,7 +122,7 @@ func TestLeaveTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	core.ForCluster = forCluster()
+	core.SchildYAML = func() []byte { return nil }
 	config, end := test_config.New(t, core)
 	defer end()
 	settings := strings.TrimSuffix(settingsWithSecret(t, testport.Free(t)), "}") + `, "drain": {"delay_s": 1}}`
@@ -168,7 +159,7 @@ func TestLoadHoldsThePort(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	core.ForCluster = forCluster()
+	core.SchildYAML = func() []byte { return nil }
 	load := func() (end func(), err error) {
 		config, end := test_config.New(t, core)
 		service, err := build(t, config, settings)

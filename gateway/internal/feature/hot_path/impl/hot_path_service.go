@@ -92,7 +92,11 @@ func (s *HotPathService) Connect(others modules.Others) error {
 	if err != nil {
 		return err
 	}
-	s.state.connect(with.Metrics())
+	rules, err := modules.FindOrAbsent(others, hot_path.NoRulesSwitch)
+	if err != nil {
+		return err
+	}
+	s.state.connect(with.Metrics(), rules)
 	return nil
 }
 

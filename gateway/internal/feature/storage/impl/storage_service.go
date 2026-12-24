@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
@@ -82,9 +83,12 @@ func (s *StorageService) Stop() {
 }
 
 var (
-	_ modules.SchildService    = (*StorageService)(nil)
-	_ modules.ConnectsToOthers = (*StorageService)(nil)
-	_ modules.ChangesSettings  = (*StorageService)(nil)
-	_ storage.Storage          = (*StorageService)(nil)
-	_ cluster.HasSharedValues  = (*StorageService)(nil)
+	_ modules.SchildService          = (*StorageService)(nil)
+	_ modules.ConnectsToOthers       = (*StorageService)(nil)
+	_ modules.ChangesSettings        = (*StorageService)(nil)
+	_ storage.Storage                = (*StorageService)(nil)
+	_ hot_path.HasRulesSwitch        = (*StorageService)(nil)
+	_ cluster.HasSharedValues        = (*StorageService)(nil)
+	_ cluster.HasSharedTables        = (*StorageService)(nil)
+	_ cluster.SharesForAbsentModules = (*StorageService)(nil)
 )

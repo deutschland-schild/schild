@@ -185,20 +185,21 @@ func (s *Store) PruneAgentCalls(ctx context.Context, before time.Time) error {
 	return err
 }
 
-const pseudonymKey = "agent_pseudonym_key_v1"
+// AgentPseudonymKey is the key of schild.db with that of the client pseudonyms.
+const AgentPseudonymKey = "agent_pseudonym_key_v1"
 
 // PseudonymKey returns the gateway-local key of client pseudonyms, creating
-// it on first use. It never leaves the gateway.
+// it on first use. It never leaves the gateway, but for the others of its group.
 func (s *Store) PseudonymKey(ctx context.Context) ([]byte, error) {
-	if v, err := s.Get(ctx, pseudonymKey); err == nil && len(v) == 32 {
+	if v, err := s.Get(ctx, AgentPseudonymKey); err == nil && len(v) == 32 {
 		return v, nil
 	}
 	k := make([]byte, 32)
 	if _, err := rand.Read(k); err != nil {
 		return nil, err
 	}
-	if _, err := s.q(ctx).ExecContext(ctx, `INSERT OR IGNORE INTO kv(k, v) VALUES(?, ?)`, pseudonymKey, k); err != nil {
+	if _, err := s.q(ctx).ExecContext(ctx, `INSERT OR IGNORE INTO kv(k, v) VALUES(?, ?)`, AgentPseudonymKey, k); err != nil {
 		return nil, err
 	}
-	return s.Get(ctx, pseudonymKey)
+	return s.Get(ctx, AgentPseudonymKey)
 }

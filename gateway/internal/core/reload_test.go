@@ -79,6 +79,32 @@ func TestReloadOfSettings(t *testing.T) {
 	}
 }
 
+// TestConfigVersionOfAReload: the config version the agent API shows is that of the
+// schild.yaml in force. A changed file counts once it is loaded.
+func TestConfigVersionOfAReload(t *testing.T) {
+	t.Parallel()
+	h := apptest.New(t, apptest.Options{})
+	path, text := siteFile(t, h)
+	before := h.Gateway.ConfigHash()
+	next := []byte(text + "waiting_page: {enabled: false}\n")
+	if err := os.WriteFile(path, next, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	change, err := h.Gateway.CheckLoad(t.Context(), path, next, nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Gateway.ConfigHash() != before {
+		t.Error("a file that is not in force counts")
+	}
+	if err := change.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if h.Gateway.ConfigHash() == before {
+		t.Error("the config version stayed")
+	}
+}
+
 // TestReloadNamesStartOnlySettings: a reload never drops a change silently.
 // It refuses keys that only a start reads and names each.
 func TestReloadNamesStartOnlySettings(t *testing.T) {

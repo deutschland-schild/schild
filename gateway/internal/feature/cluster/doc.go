@@ -11,7 +11,8 @@
 // What a feature shares it says itself, and this module asks it: HasSharedValues,
 // HasSharedTables, HasGroupExchanges, SharesBlocks, SharesCounts and the like. Most of it lies
 // in impl/for_cluster.go of the feature. ForgetsErasedClients is told when another gateway
-// erased a client.
+// erased a client. SharesForAbsentModules names what a build lacks and its group has, and
+// HasLocalRules what the group compares and never shares.
 //
 // The node starts with the first config and ends with the last one. Others find it with
 // HasGroup. Identity says who this gateway is in its group, and is empty for one that runs

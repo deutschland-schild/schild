@@ -10,6 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
@@ -23,10 +24,10 @@ import (
 
 // ConfigHash is the config version the agent API shows (tests).
 func (gw *Gateway) ConfigHash() string {
-	if p := gw.configHash.Load(); p != nil {
-		return *p
+	if r := gw.rules(); r != nil {
+		return agentapi.ConfigVersion(gw.schildYAML(), r.LocalText())
 	}
-	return ""
+	return agentapi.ConfigVersion(gw.schildYAML(), "")
 }
 
 // SettingsDropped: settings stored by the dashboard were not applied at the start, and have

@@ -34,6 +34,8 @@ type StorageState struct {
 	budget       atomic.Pointer[diskbudget.Figures]
 	// settingsLogLock is held from the last entry of the log of settings to the next one.
 	settingsLogLock sync.Mutex
+	// rulesSwitchedOn: the group switched a rule repository on, in a build without schild.waf.
+	rulesSwitchedOn atomic.Bool
 	// latest is the service that was started last.
 	latest atomic.Pointer[StorageService]
 	// lifecycleLock guards the count of the configs that are started. The database closes

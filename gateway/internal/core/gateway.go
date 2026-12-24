@@ -86,10 +86,8 @@ type Gateway struct {
 	modules atomic.Pointer[moduleSet]
 	// websites are those of the config that runs (Websites, UseWebsites).
 	websites atomic.Pointer[modules.WebsitesOfConfig]
-	// configHash is the config version of the agent API (ADR-0003).
-	configHash atomic.Pointer[string]
-	// loaded are the files configHash was made of.
-	loaded atomic.Pointer[loadedConfig]
+	// loadedYAML is the text behind SchildCore.SchildYAML.
+	loadedYAML atomic.Pointer[[]byte]
 	// leaving: the process is about to end (DrainTraffic).
 	leaving atomic.Bool
 	// loops are the background loops of the gateway itself. Stop waits for them before it
@@ -97,9 +95,6 @@ type Gateway struct {
 	loops background_loops.BackgroundLoops
 	// loopsCtx is the context of Loops, which ends them.
 	loopsCtx context.Context
-	// rulesOn: people switched a rule repository on, in a build without the module that
-	// has them (modules_waf.go).
-	rulesOn atomic.Bool
 	// drainCh is closed by Drain.
 	drainCh   chan struct{}
 	drainOnce sync.Once
@@ -107,12 +102,6 @@ type Gateway struct {
 	// (lifecycle.go: startComponents, applyComponents, cleanupComponents).
 	components []Component
 }
-
-const (
-	// overlayKey held all settings of the dashboard before the storage and the modules
-	// had keys of their own. They take over what it holds at their first start.
-	overlayKey = "settings_overlay_v1"
-)
 
 // Config returns the effective configuration.
 func (gw *Gateway) Config() *config.Site { return gw.cfg.Load() }
@@ -151,6 +140,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 		return nil, err
 	}
 	gw.cfg.Store(cfg)
+	gw.readSchildYAML()
 	if opts.Caddyfile != nil {
 		if err := caddy_config.DropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
 			return nil, err

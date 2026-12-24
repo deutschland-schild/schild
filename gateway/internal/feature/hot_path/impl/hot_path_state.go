@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
@@ -57,7 +58,6 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	s.Connections = s.newConnectionLimits(c, requests)
 	s.Gate = request_path.New(request_path.Settings{Mode: cfg.Mode, Limits: hard_limits.Limits{Body: int64(cfg.WAF.RequestBodyLimitBytes), Raw: cfg.WAF.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
 		Body: bodies, Requests: requests, Resolver: s.resolver})
-	s.Gate.RulesOff = c.ForHotPath.RulesOff
 	s.Gate.Metrics = s.metrics
 	s.Gate.Log = c.Log
 	s.Gate.Attribution.WebsiteOfHost = func(host string) string { return c.Websites().Resolve(host) }
@@ -65,10 +65,10 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	return s, nil
 }
 
-// connect is called by every config. The metrics are the same in each, and requests already
-// use them after the first.
-func (s *HotPathState) connect(m *metrics.Metrics) {
-	s.connected.Do(func() { s.metrics, s.Gate.Metrics = m, m })
+// connect is called by every config. Both are the same in each, and requests already use them
+// after the first.
+func (s *HotPathState) connect(m *metrics.Metrics, rules hot_path.HasRulesSwitch) {
+	s.connected.Do(func() { s.metrics, s.Gate.Metrics, s.Gate.RulesOff = m, m, rules.RulesOff })
 }
 
 // Destruct has nothing to close: the last stop ended the background work.

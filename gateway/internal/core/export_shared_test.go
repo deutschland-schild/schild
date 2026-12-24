@@ -11,6 +11,7 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -19,7 +20,7 @@ import (
 // and the integration API that write them, for the group tests of
 // cluster_shared_*_test.go.
 const (
-	OverlayKey          = overlayKey
+	OverlayKey          = "settings_overlay_v1"
 	RulesKey            = waf.RuntimeConfigKey
 	RuleStateByKey      = waf.RuleOwnersKey
 	RuleExceptionsKey   = waf.RuleExceptionsKey
@@ -31,7 +32,11 @@ const (
 // without the module schild.waf.
 func (gw *Gateway) TakeRulesOfGroup(ctx context.Context, value string) error {
 	old, _ := gw.Store.Get(ctx, RulesKey) // nil without one
-	return gw.rulesWithoutModule()[0].Take(ctx, old, []byte(value))
+	stored, err := modules.FindRequired[cluster.SharesForAbsentModules](gw.RunningModules())
+	if err != nil {
+		return err
+	}
+	return stored.ValuesOfAbsentModules()[0].Take(ctx, old, []byte(value))
 }
 
 // ruleExceptions are those of the module schild.waf; without it there are none.

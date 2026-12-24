@@ -44,6 +44,8 @@
 //   - The log of settings has an entry for each start and each change, by a sum over the
 //     settings of schild.yaml, of schild.behaviour and of schild.waf. One that changes nothing
 //     has none.
+//   - A group shares the values and tables of schild.db also with a gateway whose build lacks
+//     the module they belong to (impl/for_cluster.go).
 //   - diskbudget adds up all bounded files of the gateway and compares them with the
 //     space on the disk. The monitoring shows the result as a hint.
 //   - A config that is refused never comes to Stop. The StatePool closes the database then.

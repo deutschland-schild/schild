@@ -83,6 +83,9 @@ type SchildCore struct {
 	// Config are the settings of the config the module was made for, with the
 	// changes made in the dashboard since.
 	Config func() *config.Site
+	// SchildYAML is the text of schild.yaml, as the start or the last reload loaded it. Nobody
+	// changes it.
+	SchildYAML func() []byte
 	// UpdateSettings is for a module that ChangesSettings. It runs update, which gets the
 	// values of the config file, and puts the settings in force that the modules make of them
 	// then. No reload and no other update runs meanwhile. An error of update changes nothing.
@@ -102,9 +105,5 @@ type SchildCore struct {
 	// CaddyStorage is the directory where Caddy keeps its certificates.
 	CaddyStorage func() string
 	// EndProcess ends the process as SIGTERM does. It returns at once.
-	EndProcess  func()
-	ForWAF      ForWAF
-	ForHotPath  ForHotPath
-	ForCluster  ForCluster
-	ForAgentAPI ForAgentAPI
+	EndProcess func()
 }

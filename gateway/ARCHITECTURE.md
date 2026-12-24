@@ -187,8 +187,16 @@ the `schild` binary imports it.
   `storage.OpenForReading`, which changes no file. The gateway does not start without this
   module, and the error names the module that needs it.
 - *What the core asks any module* lies in `core/modules`: `reload.go` holds
-  what a reload asks. `for_now.go` holds what the core still does for single
-  features. TEMPORARY (RFC-0153, phase 4).
+  what a reload asks. `SchildCore` has nothing for a single feature: who needs the
+  database, the audit log, the events or the counters finds their module in `Connect`.
+- *Settings people change while the gateway runs* belong to the module they are for. One that
+  changes settings of `schild.yaml` implements `modules.ChangesSettings`, and puts a change
+  in force with `SchildCore.UpdateSettings`. Afterwards it calls `RecordSettings` of the
+  storage, which keeps the log of settings behind the charts.
+- *What a build lacks and its group has.* A gateway shares the settings and tables of a module
+  it was built without all the same. The storage names them (`cluster.SharesForAbsentModules`),
+  because they lie in `schild.db`. Without `schild.waf` it also answers whether the group
+  switched the rules on (`hot_path.HasRulesSwitch`): then no request passes.
 - *What only one feature can fulfil* lies in the folder of that feature, also when the
   core or the gate asks it: `feature/waf` how a request is inspected, `feature/bots` the
   bot catalogue, `feature/dashboard`, `feature/agentapi` and `feature/integrationapi`

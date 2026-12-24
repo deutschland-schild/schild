@@ -2,22 +2,7 @@ package core
 
 import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
-
-// What the gateway and the group of gateways (ADR-0010) do for each other.
-
-// forCluster is TEMPORARY, see modules.ForCluster.
-func (gw *Gateway) forCluster() modules.ForCluster {
-	return modules.ForCluster{
-		SharedValues: gw.sharedValues,
-		SharedTables: gw.sharedTables,
-		Retired:      retiredSettings,
-		LoadedConfig: func() ([]byte, string) {
-			loaded := gw.loaded.Load()
-			return loaded.schildYAML, loaded.localRules
-		}}
-}
 
 // caddyStorage is SchildCore.CaddyStorage: the one of the Caddyfile, or that below the data
 // directory.
