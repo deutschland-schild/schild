@@ -87,10 +87,21 @@ the Caddy-style `init()` calls because they only register with Caddy.
 the `schild` binary imports it.
 
 - *Lifetime.* The Caddy app `schild` loads the modules as its guests with every
-  config, a reload included. All are made first, then all are started. The new
-  instances take the place of the old ones once Caddy has started the config
-  (`internal/core/modules.go`), and the old ones stop after that. During a reload
-  both have their port open (`SchildCore.Listen`, `modules.StopServer`).
+  config, a reload included. The new instances take the place of the old ones once
+  Caddy has started the config (`internal/core/modules.go`), and the old ones stop
+  after that. During a reload both have their port open (`SchildCore.Listen`,
+  `modules.StopServer`).
+- *Four steps until a module works.* The core takes each step with every module before
+  it begins the next. An error in one of the first three refuses the whole config: a
+  start ends with it, and at a reload the running config and its modules stay in force.
+
+  | Step | What the module does | Knows other modules | May refuse |
+  | --- | --- | --- | --- |
+  | `Build` | makes the service from its settings | no | yes |
+  | `Connect` (`modules.ConnectsToOthers`) | looks up the modules it needs and keeps them; it only wires | yes | yes |
+  | `Load` (`modules.LoadsStoredState`) | reads what it has stored into memory | yes | yes |
+  | `Start` | begins background work and opens listeners | yes | no |
+
 - *What survives a reload* is a small value called `...State` in a
   `state_pool.StatePool` of the package `caddymodule`. The core gives it back
   when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).

@@ -183,6 +183,7 @@ var askedOfAnyModule = map[string]string{
 	"HasOwnListener":       "agentapi and integrationapi",
 	"HasPreflightLines":    "any module may check its host, today only geo does",
 	"HasWebsiteSettings":   "crawlers and humancheck",
+	"LoadsStoredState":     "any module may have stored something",
 	"LocksWebsites":        "any module may keep visitors out of a website, today only accesslock does",
 	"RunningCaddyfile":     "the core fulfils it",
 	"TakesSettings":        "behaviour and monitoring",
