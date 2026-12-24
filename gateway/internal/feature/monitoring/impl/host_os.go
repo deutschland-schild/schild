@@ -3,6 +3,7 @@ package impl
 import (
 	"context"
 	"encoding/json"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"sync"
 	"time"
 )
@@ -17,12 +18,12 @@ const (
 // missing report asked for again sooner, each time after twice as long: the server
 // check starts next to the monitoring and may not have read the reports at the
 // first sample, but a server without any must not be asked at every sample.
-func (s *MonitoringState) hostOS() func() *HostOS {
+func (s *MonitoringState) hostOS() func() *host_sampler.HostOS {
 	var mu sync.Mutex
-	var cached *HostOS
+	var cached *host_sampler.HostOS
 	var next time.Time
 	retry := hostOSFirstRetry
-	return func() *HostOS {
+	return func() *host_sampler.HostOS {
 		mu.Lock()
 		defer mu.Unlock()
 		now := time.Now()
@@ -38,7 +39,7 @@ func (s *MonitoringState) hostOS() func() *HostOS {
 	}
 }
 
-func (s *MonitoringState) readHostOS() *HostOS {
+func (s *MonitoringState) readHostOS() *host_sampler.HostOS {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	connected := s.connected.Load()
@@ -66,7 +67,7 @@ func (s *MonitoringState) readHostOS() *HostOS {
 		return nil
 	}
 	o := r.Host.OS
-	h := &HostOS{Source: "host_report", Name: trunc(o.Name, 128), Kernel: trunc(o.Kernel, 64), Arch: trunc(o.Arch, 16), EOL: o.EOL}
+	h := &host_sampler.HostOS{Source: "host_report", Name: trunc(o.Name, 128), Kernel: trunc(o.Kernel, 64), Arch: trunc(o.Arch, 16), EOL: o.EOL}
 	if r.Run.StartedAt != "" {
 		started := r.Run.StartedAt
 		h.ReportAt = &started

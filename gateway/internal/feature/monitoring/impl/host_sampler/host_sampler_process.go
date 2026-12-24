@@ -1,4 +1,4 @@
-package impl
+package host_sampler
 
 import (
 	"bytes"
@@ -10,8 +10,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func (s *hostSampler) process(out *hostSample, dt float64) {
-	p := &out.snap.Process
+func (s *HostSampler) process(out *HostSample, dt float64) {
+	p := &out.Snapshot.Process
 	p.StartedAt = timestamp(s.cfg.Started)
 	p.Version = trimTo(s.cfg.Version, 64)
 	metrics.Read(s.runtimeMetrics)
@@ -56,13 +56,13 @@ func (s *hostSampler) process(out *hostSample, dt float64) {
 		p.CPUUsage = ratio((cpuSec-s.previous.procCPU)/dt, cores)
 	}
 	s.previous.procCPU = cpuSec
-	out.gauges["process.cpu_usage"] = p.CPUUsage
-	out.gauges["process.rss"] = float64(p.RSSBytes)
-	out.gauges["process.heap"] = float64(p.HeapBytes)
-	out.gauges["process.goroutines"] = float64(p.Goroutines)
-	out.gauges["process.gc_pause_p99"] = p.GCPauseP99MS
-	out.gauges["process.open_files"] = float64(p.OpenFiles)
+	out.Gauges["process.cpu_usage"] = p.CPUUsage
+	out.Gauges["process.rss"] = float64(p.RSSBytes)
+	out.Gauges["process.heap"] = float64(p.HeapBytes)
+	out.Gauges["process.goroutines"] = float64(p.Goroutines)
+	out.Gauges["process.gc_pause_p99"] = p.GCPauseP99MS
+	out.Gauges["process.open_files"] = float64(p.OpenFiles)
 	if !s.cfg.Linux || !s.cfg.Host {
-		out.now.CPUUsage = ptr(p.CPUUsage)
+		out.Now.CPUUsage = ptr(p.CPUUsage)
 	}
 }

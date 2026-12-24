@@ -1,4 +1,4 @@
-package impl
+package host_sampler
 
 import (
 	"os"
@@ -38,7 +38,7 @@ func clamp01(v float64) float64 {
 	return v
 }
 
-func (s *hostSampler) cpu(out *hostSample, dt float64, unav func(string, string)) {
+func (s *HostSampler) cpu(out *HostSample, dt float64, unav func(string, string)) {
 	b, err := s.read("proc/stat")
 	if err != nil {
 		unav("cpu", reasonOf(err))
@@ -62,7 +62,7 @@ func (s *hostSampler) cpu(out *hostSample, dt float64, unav func(string, string)
 		n = 1
 	}
 	snapScope := "host"
-	if out.snap.Environment.LXCFS {
+	if out.Snapshot.Environment.LXCFS {
 		snapScope = "container"
 	}
 	c := &CPUSnapshot{Scope: snapScope, Cores: n}
@@ -83,27 +83,27 @@ func (s *hostSampler) cpu(out *hostSample, dt float64, unav func(string, string)
 				c.PerCore[i] = ratio(dd-((x.idle-q.idle)+(x.iowait-q.iowait)), dd)
 			}
 		}
-		out.gauges["server.cpu_usage"] = c.Usage
-		out.gauges["server.cpu_iowait"] = c.IOWait
-		out.gauges["server.cpu_steal"] = c.Steal
-		out.now.CPUUsage = ptr(c.Usage)
+		out.Gauges["server.cpu_usage"] = c.Usage
+		out.Gauges["server.cpu_iowait"] = c.IOWait
+		out.Gauges["server.cpu_steal"] = c.Steal
+		out.Now.CPUUsage = ptr(c.Usage)
 	}
 	s.previous.cpu, s.previous.cores = total, cores
-	out.now.Cores = ptr(n)
+	out.Now.Cores = ptr(n)
 	if lb, err := s.read("proc/loadavg"); err == nil {
 		if f := strings.Fields(string(lb)); len(f) >= 3 {
 			c.Load1, c.Load5, c.Load15 = ptr(parseFloatOrZero(f[0])), ptr(parseFloatOrZero(f[1])), ptr(parseFloatOrZero(f[2]))
-			out.gauges["server.load1"], out.gauges["server.load5"], out.gauges["server.load15"] = *c.Load1, *c.Load5, *c.Load15
-			out.now.Load1 = c.Load1
+			out.Gauges["server.load1"], out.Gauges["server.load5"], out.Gauges["server.load15"] = *c.Load1, *c.Load5, *c.Load15
+			out.Now.Load1 = c.Load1
 		}
 	} else {
 		unav("load", reasonOf(err))
 	}
-	out.snap.CPU = c
+	out.Snapshot.CPU = c
 	_ = dt
 }
 
-func (s *hostSampler) memory(out *hostSample, now time.Time, unav func(string, string)) {
+func (s *HostSampler) memory(out *HostSample, now time.Time, unav func(string, string)) {
 	b, err := s.read("proc/meminfo")
 	if err != nil {
 		unav("memory", reasonOf(err))
@@ -131,7 +131,7 @@ func (s *hostSampler) memory(out *hostSample, now time.Time, unav func(string, s
 		avail = kv["MemFree"] + kv["Cached"] + kv["Buffers"]
 	}
 	scope := "host"
-	if out.snap.Environment.LXCFS {
+	if out.Snapshot.Environment.LXCFS {
 		scope = "container"
 	}
 	m := &MemorySnapshot{Scope: scope, TotalBytes: total, AvailableBytes: avail, UsedBytes: total - avail, CachedBytes: kv["Cached"],
@@ -142,7 +142,7 @@ func (s *hostSampler) memory(out *hostSample, now time.Time, unav func(string, s
 				n := parseFloatOrZero(v)
 				if s.previous.ok && s.previous.pswpin > 0 {
 					if dt := now.Sub(s.previous.at).Seconds(); dt > 0 {
-						out.swapIn = nonNeg(n-s.previous.pswpin) * float64(os.Getpagesize()) / dt
+						out.SwapIn = nonNeg(n-s.previous.pswpin) * float64(os.Getpagesize()) / dt
 					}
 				}
 				s.previous.pswpin = n
@@ -158,13 +158,13 @@ func (s *hostSampler) memory(out *hostSample, now time.Time, unav func(string, s
 			}
 		}
 	}
-	out.snap.Memory = m
-	out.gauges["server.memory_used"] = float64(m.UsedBytes)
-	out.gauges["server.memory_available"] = float64(m.AvailableBytes)
-	out.gauges["server.swap_used"] = float64(m.SwapUsedBytes)
-	out.now.MemoryUsedRatio = ptr(ratio(float64(m.UsedBytes), float64(total)))
-	out.now.MemoryAvailableBytes = ptr(avail)
-	out.now.SwapUsedBytes = ptr(m.SwapUsedBytes)
+	out.Snapshot.Memory = m
+	out.Gauges["server.memory_used"] = float64(m.UsedBytes)
+	out.Gauges["server.memory_available"] = float64(m.AvailableBytes)
+	out.Gauges["server.swap_used"] = float64(m.SwapUsedBytes)
+	out.Now.MemoryUsedRatio = ptr(ratio(float64(m.UsedBytes), float64(total)))
+	out.Now.MemoryAvailableBytes = ptr(avail)
+	out.Now.SwapUsedBytes = ptr(m.SwapUsedBytes)
 }
 
 var blockFS = map[string]bool{"ext2": true, "ext3": true, "ext4": true, "xfs": true, "btrfs": true, "zfs": true, "f2fs": true, "vfat": true}
@@ -179,7 +179,7 @@ func unescapeMount(s string) string {
 	return r.Replace(s)
 }
 
-func (s *hostSampler) mountList() ([]mountInfo, error) {
+func (s *HostSampler) mountList() ([]mountInfo, error) {
 	b, err := s.read("proc/self/mountinfo")
 	if err != nil {
 		return nil, err
@@ -202,7 +202,7 @@ func (s *hostSampler) mountList() ([]mountInfo, error) {
 
 // chosenMounts: monitoring.mounts, else one block file system per device
 // (max 16), plus the storage path's file system.
-func (s *hostSampler) chosenMounts(all []mountInfo) []mountInfo {
+func (s *HostSampler) chosenMounts(all []mountInfo) []mountInfo {
 	var out []mountInfo
 	seen := map[string]bool{}
 	if len(s.cfg.Mounts) > 0 {
@@ -264,7 +264,7 @@ const (
 // the same disk is then the same disk once more, so it is left out and the
 // root takes its device (the overlay has none, and with it no disk I/O).
 // Mounts named in monitoring.mounts stay as they are.
-func (s *hostSampler) foldOverlayRoot(in []mountInfo) []mountInfo {
+func (s *HostSampler) foldOverlayRoot(in []mountInfo) []mountInfo {
 	root := -1
 	for i, m := range in {
 		if m.point == "/" && m.fs == "overlay" {
@@ -300,7 +300,7 @@ func (s *hostSampler) foldOverlayRoot(in []mountInfo) []mountInfo {
 // under heavy writes does not come and go between samples, and is taken back
 // when the two drift apart: a disk taken for another one would never show.
 // The fsid does not tell: overlayfs has its own since Linux 6.6.
-func (s *hostSampler) sameFS(root, m mountInfo) bool {
+func (s *HostSampler) sameFS(root, m mountInfo) bool {
 	k := rootPair{root.major, m.major}
 	against, kept := s.rootOn[k]
 	apart := true
@@ -354,7 +354,7 @@ func (a fsStat) apart(b fsStat) bool {
 	return d > overlayApart || d < -overlayApart
 }
 
-func (s *hostSampler) mounts(out *hostSample, dt float64, unav func(string, string)) {
+func (s *HostSampler) mounts(out *HostSample, dt float64, unav func(string, string)) {
 	all, err := s.mountList()
 	if err != nil {
 		unav("mounts", reasonOf(err))
@@ -379,32 +379,32 @@ func (s *hostSampler) mounts(out *hostSample, dt float64, unav func(string, stri
 			ms.InodesUsed = st.files - st.ffree
 		}
 		dev := strings.TrimPrefix(m.device, "/dev/")
-		if validObject(dev) {
+		if ValidObject(dev) {
 			ms.Device = dev
 		}
 		if d, ok := stats[dev]; ok && dt > 0 {
 			ms.ReadBytesPerS, ms.WriteBytesPerS = ptr(d.rdSect*512/dt), ptr(d.wrSect*512/dt)
 			ms.ReadsPerS, ms.WritesPerS, ms.Busy = ptr(d.reads/dt), ptr(d.writes/dt), ptr(clamp01(d.ioMS/1000/dt))
-			out.objects = append(out.objects, hostObjectSample{object: dev, kind: "device",
+			out.Objects = append(out.Objects, HostObjectSample{Object: dev, Kind: "device",
 				gauges:   map[string]float64{"server.disk_busy": *ms.Busy},
 				counters: map[string]float64{"server.disk_read_bytes": d.rdSect * 512, "server.disk_write_bytes": d.wrSect * 512}})
 		}
-		if !validObject(m.point) {
+		if !ValidObject(m.point) {
 			continue
 		}
-		out.snap.Mounts = append(out.snap.Mounts, ms)
+		out.Snapshot.Mounts = append(out.Snapshot.Mounts, ms)
 		inodeRatio := 0.0
 		if ms.InodesTotal > 0 {
 			inodeRatio = float64(ms.InodesUsed) / float64(ms.InodesTotal)
 		}
-		out.objects = append(out.objects, hostObjectSample{object: m.point, kind: "mount", gauges: map[string]float64{
+		out.Objects = append(out.Objects, HostObjectSample{Object: m.point, Kind: "mount", gauges: map[string]float64{
 			"server.disk_used": float64(used), "server.disk_used_ratio": ms.UsedRatio, "server.disk_inodes_used_ratio": inodeRatio}})
 		r := max(ms.UsedRatio, inodeRatio)
 		if fullest == nil || r > fullest.UsedRatio {
 			fullest = &cm.DiskNow{Mount: m.point, UsedRatio: r}
 		}
 	}
-	out.now.Disk = fullest
+	out.Now.Disk = fullest
 }
 
 func sanitizeFS(s string) string {
@@ -423,8 +423,8 @@ func sanitizeFS(s string) string {
 	return string(b)
 }
 
-// validObject: the MetricObject pattern.
-func validObject(s string) bool {
+// ValidObject: the MetricObject pattern.
+func ValidObject(s string) bool {
 	if s == "" || len(s) > 128 {
 		return false
 	}
@@ -438,7 +438,7 @@ func validObject(s string) bool {
 }
 
 // diskstats returns the deltas per device since the last sample.
-func (s *hostSampler) diskstats(dt float64, unav func(string, string)) map[string]diskCounters {
+func (s *HostSampler) diskstats(dt float64, unav func(string, string)) map[string]diskCounters {
 	b, err := s.read("proc/diskstats")
 	if err != nil {
 		unav("disk_io", reasonOf(err))

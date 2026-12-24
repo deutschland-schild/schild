@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 )
 
 func testSites(t *testing.T) *sites.Registry {
@@ -71,7 +72,7 @@ func siteTrafficMix(m *Monitor) {
 func TestMonitorPerWebsite(t *testing.T) {
 	now := time.Now().UTC().Truncate(10 * time.Minute).Add(-30 * time.Minute)
 	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
+		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +235,7 @@ func TestMonitorPerWebsite(t *testing.T) {
 func TestSiteNowInItsFirstMinute(t *testing.T) {
 	now := time.Now().UTC().Truncate(10 * time.Minute).Add(-30 * time.Minute)
 	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
+		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}

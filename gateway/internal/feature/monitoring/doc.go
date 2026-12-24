@@ -32,7 +32,7 @@
 //	               |          (every second)      |
 //	               |                              +--> Monitor --> ringStore --> NodeView --> answers
 //	               |                              |                (metrics.db)
-//	               |         hostSampler ---------+                    ^
+//	               |         host_sampler --------+                    ^
 //	               |          (every 10 s)                             |
 //	               |                                        buckets of the other nodes
 //	               +--> request_ring --> RequestObserver
@@ -42,7 +42,7 @@
 //
 //   - recorder: runs while the request is served. It waits for no disk, and allocates
 //     nothing for a path, network, referrer and rule it counted in this second before.
-//   - hostSampler: reads /proc and /sys. What it cannot read is missing in the answer,
+//   - host_sampler: reads /proc and /sys. What it cannot read is missing in the answer,
 //     with the reason.
 //   - Monitor: makes buckets of 10 s, 1 min and 10 min, keeps the last minutes in memory
 //     and evaluates the hints.

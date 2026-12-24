@@ -1,4 +1,4 @@
-package impl
+package host_sampler
 
 import (
 	"bufio"
@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-func (s *hostSampler) environment(e *EnvironmentSnapshot) {
+func (s *HostSampler) environment(e *EnvironmentSnapshot) {
 	if _, err := os.Stat(s.path(".dockerenv")); err == nil {
 		e.Container = true
 	}
@@ -58,7 +58,7 @@ func isTunnelStub(name string) bool { return tunnelStubs[name] }
 // physical or virtual NIC of the host links to itself. Without sysfs a
 // single remaining interface means own; anything else is unknown (FEAT-11
 // measurement finding 8: tunnel stubs were counted as host interfaces).
-func (s *hostSampler) netNamespace() string {
+func (s *HostSampler) netNamespace() string {
 	var rest []string
 	for _, n := range s.ifNames() {
 		if n == "lo" || isTunnelStub(n) {
@@ -74,7 +74,7 @@ func (s *hostSampler) netNamespace() string {
 	}
 	linked, self, unknown := 0, 0, 0
 	for _, n := range rest {
-		if !validObject(n) || strings.Contains(n, "/") || n == "." || n == ".." {
+		if !ValidObject(n) || strings.Contains(n, "/") || n == "." || n == ".." {
 			unknown++
 			continue
 		}
@@ -103,7 +103,7 @@ func (s *hostSampler) netNamespace() string {
 
 var virtualIf = []string{"veth", "docker", "br-", "cni", "flannel", "cali", "virbr", "vxlan", "tun", "tap"}
 
-func (s *hostSampler) ifNames() []string {
+func (s *HostSampler) ifNames() []string {
 	b, err := s.read("proc/net/dev")
 	if err != nil {
 		return nil
@@ -117,7 +117,7 @@ func (s *hostSampler) ifNames() []string {
 	return out
 }
 
-func (s *hostSampler) shownIf(name string) bool {
+func (s *HostSampler) shownIf(name string) bool {
 	if len(s.cfg.Interfaces) > 0 {
 		for _, x := range s.cfg.Interfaces {
 			if x == name {
@@ -137,7 +137,7 @@ func (s *hostSampler) shownIf(name string) bool {
 	return true
 }
 
-func (s *hostSampler) network(out *hostSample, dt float64, unav func(string, string)) {
+func (s *HostSampler) network(out *HostSample, dt float64, unav func(string, string)) {
 	b, err := s.read("proc/net/dev")
 	if err != nil {
 		unav("interfaces", reasonOf(err))
@@ -152,7 +152,7 @@ func (s *hostSampler) network(out *hostSample, dt float64, unav func(string, str
 		}
 		name := strings.TrimSpace(k)
 		f := strings.Fields(v)
-		if len(f) < 16 || !s.shownIf(name) || !validObject(name) {
+		if len(f) < 16 || !s.shownIf(name) || !ValidObject(name) {
 			continue
 		}
 		cur[name] = ifCounters{parseFloatOrZero(f[0]), parseFloatOrZero(f[1]), parseFloatOrZero(f[2]), parseFloatOrZero(f[3]), parseFloatOrZero(f[8]), parseFloatOrZero(f[9]), parseFloatOrZero(f[10]), parseFloatOrZero(f[11])}
@@ -171,9 +171,9 @@ func (s *hostSampler) network(out *hostSample, dt float64, unav func(string, str
 			continue
 		}
 		d := ifCounters{nonNeg(c.rxB - p.rxB), nonNeg(c.rxP - p.rxP), nonNeg(c.rxE - p.rxE), nonNeg(c.rxD - p.rxD), nonNeg(c.txB - p.txB), nonNeg(c.txP - p.txP), nonNeg(c.txE - p.txE), nonNeg(c.txD - p.txD)}
-		out.snap.Interfaces = append(out.snap.Interfaces, InterfaceSnapshot{Name: n, RxBytesPerS: d.rxB / dt, TxBytesPerS: d.txB / dt, RxPacketsPerS: d.rxP / dt, TxPacketsPerS: d.txP / dt,
+		out.Snapshot.Interfaces = append(out.Snapshot.Interfaces, InterfaceSnapshot{Name: n, RxBytesPerS: d.rxB / dt, TxBytesPerS: d.txB / dt, RxPacketsPerS: d.rxP / dt, TxPacketsPerS: d.txP / dt,
 			ErrorsPerS: (d.rxE + d.txE) / dt, DropsPerS: (d.rxD + d.txD) / dt})
-		out.objects = append(out.objects, hostObjectSample{object: n, kind: "interface", counters: map[string]float64{
+		out.Objects = append(out.Objects, HostObjectSample{Object: n, Kind: "interface", counters: map[string]float64{
 			"server.net_rx_bytes": d.rxB, "server.net_tx_bytes": d.txB, "server.net_errors": d.rxE + d.txE, "server.net_drops": d.rxD + d.txD}})
 		rx += d.rxB / dt
 		tx += d.txB / dt
@@ -181,7 +181,7 @@ func (s *hostSampler) network(out *hostSample, dt float64, unav func(string, str
 	}
 	s.previous.ifs = cur
 	if have {
-		out.now.NetRxBytesPerS, out.now.NetTxBytesPerS = ptr(rx), ptr(tx)
+		out.Now.NetRxBytesPerS, out.Now.NetTxBytesPerS = ptr(rx), ptr(tx)
 	}
 }
 
@@ -211,7 +211,7 @@ type sockstat struct {
 	ok                bool
 }
 
-func (s *hostSampler) sockstat() sockstat {
+func (s *HostSampler) sockstat() sockstat {
 	var st sockstat
 	for _, f := range []struct{ file, prefix string }{{"proc/net/sockstat", "TCP:"}, {"proc/net/sockstat6", "TCP6:"}} {
 		b, err := s.read(f.file)
@@ -267,7 +267,7 @@ func tcpStateField(l []byte) []byte {
 
 // scanProcTCP counts sockets per state; false when no file could be read.
 // It keeps the cost per socket for scanWorth.
-func (s *hostSampler) scanProcTCP(counts *[9]int64) bool {
+func (s *HostSampler) scanProcTCP(counts *[9]int64) bool {
 	t0 := time.Now()
 	ok := false
 	lines := 0
@@ -311,7 +311,7 @@ func (s *hostSampler) scanProcTCP(counts *[9]int64) bool {
 
 // scanWorth reports whether the per-state scan fits: at most procTCPMax
 // sockets and a predicted cost within procTCPBudget.
-func (s *hostSampler) scanWorth(ss sockstat) bool {
+func (s *HostSampler) scanWorth(ss sockstat) bool {
 	if !ss.ok {
 		return true // no totals: the scan is the only source
 	}
@@ -322,7 +322,7 @@ func (s *hostSampler) scanWorth(ss sockstat) bool {
 	return s.previous.tcpNsPerSocket == 0 || time.Duration(float64(n)*s.previous.tcpNsPerSocket) <= procTCPBudget
 }
 
-func (s *hostSampler) tcp(out *hostSample, dt float64, unav func(string, string)) {
+func (s *HostSampler) tcp(out *HostSample, dt float64, unav func(string, string)) {
 	t := &TCPSnapshot{Source: "proc"}
 	var counts [9]int64
 	ss := s.sockstat()
@@ -350,23 +350,23 @@ func (s *hostSampler) tcp(out *hostSample, dt float64, unav func(string, string)
 	if drops >= 0 && s.previous.ok && dt > 0 && s.previous.drops >= 0 {
 		d := nonNeg(drops - s.previous.drops)
 		t.ListenDropsPerS = ptr(d / dt)
-		out.counters["server.tcp_listen_drops"] = d
+		out.Counters["server.tcp_listen_drops"] = d
 	}
 	if retrans >= 0 && s.previous.ok && dt > 0 && s.previous.retrans >= 0 {
 		d := nonNeg(retrans - s.previous.retrans)
 		t.RetransPerS = ptr(d / dt)
-		out.counters["server.tcp_retransmits"] = d
+		out.Counters["server.tcp_retransmits"] = d
 	}
 	s.previous.drops, s.previous.retrans = drops, retrans
-	out.snap.TCP = t
-	out.gauges["server.tcp_established"] = float64(t.Established)
-	out.gauges["server.tcp_syn_recv"] = float64(t.SynRecv)
-	out.gauges["server.tcp_time_wait"] = float64(t.TimeWait)
-	out.gauges["server.tcp_close_wait"] = float64(t.CloseWait)
+	out.Snapshot.TCP = t
+	out.Gauges["server.tcp_established"] = float64(t.Established)
+	out.Gauges["server.tcp_syn_recv"] = float64(t.SynRecv)
+	out.Gauges["server.tcp_time_wait"] = float64(t.TimeWait)
+	out.Gauges["server.tcp_close_wait"] = float64(t.CloseWait)
 }
 
 // netstatValue reads a "Prefix: names" / "Prefix: values" pair (-1 if absent).
-func (s *hostSampler) netstatValue(file, prefix, name string) float64 {
+func (s *HostSampler) netstatValue(file, prefix, name string) float64 {
 	b, err := s.read(file)
 	if err != nil {
 		return -1
@@ -391,21 +391,21 @@ func (s *hostSampler) netstatValue(file, prefix, name string) float64 {
 	return -1
 }
 
-func (s *hostSampler) conntrackFiles(out *hostSample, unav func(string, string)) {
+func (s *HostSampler) conntrackFiles(out *HostSample, unav func(string, string)) {
 	cb, err1 := s.read("proc/sys/net/netfilter/nf_conntrack_count")
 	mb, err2 := s.read("proc/sys/net/netfilter/nf_conntrack_max")
 	switch {
-	case out.snap.Environment.Container && out.snap.Environment.NetNamespace == "own":
+	case out.Snapshot.Environment.Container && out.Snapshot.Environment.NetNamespace == "own":
 		// The count of an own namespace is not the server's table (spec
 		// FEAT-11 containers): say so instead of showing 0 of the global max.
 		unav("conntrack", "container_hidden")
 	case err1 == nil && err2 == nil:
 		c := &ConntrackSnapshot{Count: int64(parseFloatOrZero(strings.TrimSpace(string(cb)))), Max: int64(parseFloatOrZero(strings.TrimSpace(string(mb))))}
 		if c.Max > 0 {
-			out.snap.Conntrack = c
-			out.gauges["server.conntrack_used_ratio"] = ratio(float64(c.Count), float64(c.Max))
+			out.Snapshot.Conntrack = c
+			out.Gauges["server.conntrack_used_ratio"] = ratio(float64(c.Count), float64(c.Max))
 		}
-	case out.snap.Environment.Container && out.snap.Environment.NetNamespace != "host":
+	case out.Snapshot.Environment.Container && out.Snapshot.Environment.NetNamespace != "host":
 		unav("conntrack", "container_hidden")
 	default:
 		e := err1
@@ -418,8 +418,8 @@ func (s *hostSampler) conntrackFiles(out *hostSample, unav func(string, string))
 		if f := strings.Fields(string(b)); len(f) >= 3 {
 			fl := &OpenFilesSnapshot{Open: int64(parseFloatOrZero(f[0])), Max: int64(parseFloatOrZero(f[2]))}
 			if fl.Max > 0 {
-				out.snap.Files = fl
-				out.gauges["server.files_open_ratio"] = ratio(float64(fl.Open), float64(fl.Max))
+				out.Snapshot.Files = fl
+				out.Gauges["server.files_open_ratio"] = ratio(float64(fl.Open), float64(fl.Max))
 			}
 		}
 	} else {
@@ -427,13 +427,13 @@ func (s *hostSampler) conntrackFiles(out *hostSample, unav func(string, string))
 	}
 }
 
-func (s *hostSampler) container(out *hostSample, dt float64) {
-	env := out.snap.Environment
+func (s *HostSampler) container(out *HostSample, dt float64) {
+	env := out.Snapshot.Environment
 	if !env.Container {
 		return
 	}
 	if env.Cgroup != "v2" {
-		out.snap.Unavailable = append(out.snap.Unavailable, UnavailableArea{"container", "cgroup_v1"})
+		out.Snapshot.Unavailable = append(out.Snapshot.Unavailable, UnavailableArea{"container", "cgroup_v1"})
 		return
 	}
 	dir := s.cgroupDir()
@@ -454,7 +454,7 @@ func (s *hostSampler) container(out *hostSample, dt float64) {
 	}
 	if b, err := s.read(filepath.Join(dir, "memory.current")); err == nil {
 		c.MemoryUsedBytes = int64(parseFloatOrZero(strings.TrimSpace(string(b))))
-		out.gauges["container.memory_used"] = float64(c.MemoryUsedBytes)
+		out.Gauges["container.memory_used"] = float64(c.MemoryUsedBytes)
 	}
 	if b, err := s.read(filepath.Join(dir, "memory.max")); err == nil {
 		if v := strings.TrimSpace(string(b)); v != "max" {
@@ -468,12 +468,12 @@ func (s *hostSampler) container(out *hostSample, dt float64) {
 			}
 		}
 	}
-	out.snap.Container = c
+	out.Snapshot.Container = c
 }
 
 // cgroupDir returns the cgroup v2 directory of this process: the delegated
 // path from /proc/self/cgroup when it exists, else the mount root.
-func (s *hostSampler) cgroupDir() string {
+func (s *HostSampler) cgroupDir() string {
 	dir := "sys/fs/cgroup"
 	if b, err := s.read("proc/self/cgroup"); err == nil {
 		for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
@@ -489,7 +489,7 @@ func (s *hostSampler) cgroupDir() string {
 
 // containerCPU reads the cgroup's cpu.stat usage counters and fills the
 // CPU usage and throttling ratios from the delta to the last sample.
-func (s *hostSampler) containerCPU(out *hostSample, c *ContainerSnapshot, stat string, cores, dt float64) {
+func (s *HostSampler) containerCPU(out *HostSample, c *ContainerSnapshot, stat string, cores, dt float64) {
 	var usage, throt, periods float64
 	for _, l := range strings.Split(stat, "\n") {
 		f := strings.Fields(l)
@@ -512,8 +512,8 @@ func (s *hostSampler) containerCPU(out *hostSample, c *ContainerSnapshot, stat s
 		}
 		c.CPUUsage = ratio((usage-s.previous.cgUsage)/1e6/dt, limit)
 		c.CPUThrottled = ratio(throt-s.previous.cgThrot, periods-s.previous.cgPeriod)
-		out.gauges["container.cpu_usage"] = c.CPUUsage
-		out.gauges["container.cpu_throttled"] = c.CPUThrottled
+		out.Gauges["container.cpu_usage"] = c.CPUUsage
+		out.Gauges["container.cpu_throttled"] = c.CPUThrottled
 	}
 	s.previous.cgUsage, s.previous.cgThrot, s.previous.cgPeriod = usage, throt, periods
 }

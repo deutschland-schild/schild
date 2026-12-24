@@ -1,4 +1,6 @@
-package impl
+// Package host_sampler measures the server: CPU, memory, disks, network, and what the process
+// itself uses. It knows nothing of requests, buckets and other modules.
+package host_sampler
 
 import (
 	"os"
@@ -13,10 +15,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// hostSampler reads /proc and /sys every 10 s (FEAT-11). An area that cannot be read is
+// HostSampler reads /proc and /sys every 10 s (FEAT-11). An area that cannot be read is
 // null and has an UnavailableArea, the others go on. Paths are relative to Root, so tests
 // run against a tree of their own.
-type hostSampler struct {
+type HostSampler struct {
 	// dependencies
 	cfg HostSamplerConfig
 
@@ -47,8 +49,8 @@ type HostSamplerConfig struct {
 	OS func() *HostOS
 }
 
-// samplerBudget is the budget of one sample (spec: at most 50 ms CPU).
-const samplerBudget = 50 * time.Millisecond
+// SamplerBudget is the budget of one sample (spec: at most 50 ms CPU).
+const SamplerBudget = 50 * time.Millisecond
 
 type cpuTimes struct{ user, nice, system, idle, iowait, irq, softirq, steal float64 }
 
@@ -85,38 +87,39 @@ type oomPoint struct {
 	n  float64
 }
 
-// hostObjectSample is one mount, device or interface of a sample.
-type hostObjectSample struct {
-	object, kind string
+// HostObjectSample is one mount, device or interface of a sample.
+type HostObjectSample struct {
+	Object, Kind string
 	gauges       map[string]float64
 	counters     map[string]float64
 }
 
-// hostSample is one host sample.
-type hostSample struct {
-	at       time.Time
-	snap     ServerSnapshot
-	now      cm.ServerNow
-	gauges   map[string]float64
-	counters map[string]float64 // delta over the interval
-	objects  []hostObjectSample
-	took     time.Duration
-	// swapIn in bytes per second (-1 unknown), for the swap_active hint.
-	swapIn float64
+// HostSample is one host sample. The caller may add gauges and counters of its own, and
+// fills Snapshot.Schild.
+type HostSample struct {
+	At       time.Time
+	Snapshot ServerSnapshot
+	Now      cm.ServerNow
+	Gauges   map[string]float64
+	Counters map[string]float64 // delta over the interval
+	Objects  []HostObjectSample
+	Took     time.Duration
+	// SwapIn in bytes per second (-1 unknown), for the swap_active hint.
+	SwapIn float64
 }
 
-func newHostSampler(cfg HostSamplerConfig) *hostSampler {
+func NewHostSampler(cfg HostSamplerConfig) *HostSampler {
 	if cfg.Root == "" {
 		cfg.Root = "/"
 	}
-	s := &hostSampler{cfg: cfg, statfs: statfs, rootOn: map[rootPair]int{}}
+	s := &HostSampler{cfg: cfg, statfs: statfs, rootOn: map[rootPair]int{}}
 	s.runtimeMetrics = []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/sched/goroutines:goroutines"}, {Name: "/gc/pauses:seconds"}}
 	return s
 }
 
-func (s *hostSampler) path(p string) string { return filepath.Join(s.cfg.Root, p) }
+func (s *HostSampler) path(p string) string { return filepath.Join(s.cfg.Root, p) }
 
-func (s *hostSampler) read(p string) ([]byte, error) {
+func (s *HostSampler) read(p string) ([]byte, error) {
 	b, err := os.ReadFile(s.path(p))
 	if err != nil {
 		return nil, err
@@ -136,13 +139,16 @@ func parseFloatOrZero(s string) float64 {
 	return v
 }
 
+func timestamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
+
 func ptr[T any](v T) *T { return &v }
 
-// take reads one sample at now; internals are filled by the caller.
-func (s *hostSampler) take(now time.Time) *hostSample {
+// Take reads one sample at now. The rates in it are those since the last call, so the calls
+// come one after the other.
+func (s *HostSampler) Take(now time.Time) *HostSample {
 	t0 := time.Now()
-	out := &hostSample{at: now, gauges: map[string]float64{}, counters: map[string]float64{}, swapIn: -1}
-	snap := &out.snap
+	out := &HostSample{At: now, Gauges: map[string]float64{}, Counters: map[string]float64{}, SwapIn: -1}
+	snap := &out.Snapshot
 	snap.GeneratedAt = timestamp(now)
 	snap.SampledAt = ptr(timestamp(now))
 	snap.IntervalS = cm.SampleInterval
@@ -169,7 +175,7 @@ func (s *hostSampler) take(now time.Time) *hostSample {
 	if s.cfg.Linux {
 		reason = "host_off"
 	}
-	nowS := &out.now
+	nowS := &out.Now
 	nowS.SampledAt = timestamp(now)
 	nowS.Scope = scope
 	if host {
@@ -199,11 +205,11 @@ func (s *hostSampler) take(now time.Time) *hostSample {
 	s.os(snap, unav)
 	s.previous.at = now
 	s.previous.ok = true
-	out.took = time.Since(t0)
+	out.Took = time.Since(t0)
 	return out
 }
 
-func (s *hostSampler) os(snap *ServerSnapshot, unav func(string, string)) {
+func (s *HostSampler) os(snap *ServerSnapshot, unav func(string, string)) {
 	if s.cfg.OS != nil {
 		if o := s.cfg.OS(); o != nil {
 			snap.OS = o

@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -25,7 +26,7 @@ type Monitor struct {
 	// instantiated
 	recorder *recorder
 	store    *ringStore
-	sampler  *hostSampler
+	sampler  *host_sampler.HostSampler
 	rings    []cm.Ring
 	started  time.Time
 
@@ -42,9 +43,9 @@ type Monitor struct {
 	open10s         *trafficAccumulator
 	open1m          *trafficAccumulator
 	open10m         *trafficAccumulator
-	values10s       *hostValues
-	values1m        *hostValues
-	values10m       *hostValues
+	values10s       *host_sampler.HostValues
+	values1m        *host_sampler.HostValues
+	values10m       *host_sampler.HostValues
 	window          [60]secondCounts // rolling 60 s for MonitoringNow
 	windowPos       int
 	windowFilled    int
@@ -75,7 +76,7 @@ type Monitor struct {
 	// auditHintInputs: audit_stuck and audit_size inputs (contracts/audit.md).
 	auditHintInputs auditHintInputs
 
-	lastSample atomic.Pointer[hostSample]
+	lastSample atomic.Pointer[host_sampler.HostSample]
 	writes     chan bucketWrite
 	degraded   atomic.Int64 // unix second of the last skipped sample or write
 	closeOnce  sync.Once
@@ -87,7 +88,7 @@ type MonitorConfig struct {
 	StoragePath string
 	Keep        config.KeepConfig
 	Websites    config.WebsitesConfig
-	Sampler     HostSamplerConfig
+	Sampler     host_sampler.HostSamplerConfig
 	// Internals: full false is the cheap per-second part (queue, slots);
 	// full true adds the store sizes (every 10 s).
 	Internals func(full bool) GatewayInternals
@@ -169,7 +170,7 @@ func NewMonitor(cfg MonitorConfig, now time.Time) (*Monitor, error) {
 	siteTopK := websiteTopK(cfg.Websites)
 	m := &Monitor{cfg: cfg, recorder: newRecorder(now, slots, siteTopK), store: st, rings: rings, started: now.UTC(), log: cfg.Log,
 		currentSecond: newTrafficAccumulator(false, 0, slots), sinceStart: newTrafficAccumulator(false, 0, slots), open10s: newTrafficAccumulator(false, 0, slots), open1m: newTrafficAccumulator(true, 2*cm.TopK, slots), open10m: newTrafficAccumulator(true, 2*cm.TopK, slots),
-		values10s: newHostValues(), values1m: newHostValues(), values10m: newHostValues(), liveSubscribers: map[chan []byte]struct{}{}, partial: [3]bool{true, true, true},
+		values10s: host_sampler.NewHostValues(), values1m: host_sampler.NewHostValues(), values10m: host_sampler.NewHostValues(), liveSubscribers: map[chan []byte]struct{}{}, partial: [3]bool{true, true, true},
 		hints: newHealthHints(), writes: make(chan bucketWrite, 64), done: make(chan struct{})}
 	m.open10m.siteTop = siteTopK > 0
 	m.open10m.siteTopK = siteTopK
@@ -182,7 +183,7 @@ func NewMonitor(cfg MonitorConfig, now time.Time) (*Monitor, error) {
 		cfg.Sampler.Started = now
 	}
 	cfg.Sampler.StoragePath = cfg.StoragePath
-	m.sampler = newHostSampler(cfg.Sampler)
+	m.sampler = host_sampler.NewHostSampler(cfg.Sampler)
 	m.runLost = st.swapRunState(runStateRunning) == runStateRunning
 	st.addStart(now, !m.runLost)
 	m.lastSec = now.Unix()

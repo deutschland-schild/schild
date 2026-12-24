@@ -9,6 +9,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 )
 
 // defaultSite is the one implicit site of a gateway without website records (FEAT-04).
@@ -75,20 +76,20 @@ func (m *Monitor) Now(site string, now time.Time) (monitoring.MonitoringNow, err
 	}
 	out := monitoring.MonitoringNow{GeneratedAt: timestamp(now), StartedAt: timestamp(m.started), Site: site, Traffic: tn, Hints: hints}
 	if s := m.lastSample.Load(); s != nil {
-		sn := s.now
+		sn := s.Now
 		out.Server = &sn
 	}
 	return out, nil
 }
 
 // Snapshot returns the latest full host sample.
-func (m *Monitor) Snapshot(now time.Time) ServerSnapshot {
+func (m *Monitor) Snapshot(now time.Time) host_sampler.ServerSnapshot {
 	s := m.lastSample.Load()
 	if s == nil {
 		m.Sample(now)
 		s = m.lastSample.Load()
 	}
-	snap := s.snap
+	snap := s.Snapshot
 	snap.GeneratedAt = timestamp(now)
 	return snap
 }
@@ -103,11 +104,11 @@ func (m *Monitor) catalogue(now time.Time) cm.MetricCatalogue {
 		}
 	}
 	s := m.lastSample.Load()
-	env := EnvironmentSnapshot{OSFamily: "other"}
+	env := host_sampler.EnvironmentSnapshot{OSFamily: "other"}
 	unav := map[string]string{}
 	if s != nil {
-		env = s.snap.Environment
-		for _, u := range s.snap.Unavailable {
+		env = s.Snapshot.Environment
+		for _, u := range s.Snapshot.Unavailable {
 			unav[u.Area] = u.Reason
 		}
 	}

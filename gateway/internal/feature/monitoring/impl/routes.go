@@ -9,6 +9,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -123,7 +124,7 @@ func (m *Monitor) serveSeries(w http.ResponseWriter, r *http.Request, now time.T
 		return
 	}
 	obj := q.Get("object")
-	if obj != "" && !validObject(obj) {
+	if obj != "" && !host_sampler.ValidObject(obj) {
 		writeInvalid(w, "object", "mount, device or interface name")
 		return
 	}
