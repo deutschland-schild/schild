@@ -30,3 +30,27 @@ type SharesBlocks interface {
 	// GroupBlockCount is how many this gateway holds.
 	GroupBlockCount() int
 }
+
+// NoSharedBlocks blocks nobody. It stands for the module in a build without it: such a gateway
+// keeps the records of the group and hands them on.
+var NoSharedBlocks SharesBlocks = noSharedBlocks{}
+
+type noSharedBlocks struct{}
+
+func (noSharedBlocks) JoinGroup() {}
+
+func (noSharedBlocks) RefuseBlock(*contract.Record) bool { return false }
+
+func (noSharedBlocks) TakeBlock(*contract.Record) {}
+
+func (noSharedBlocks) TakeLift(*contract.Record) {}
+
+func (noSharedBlocks) TakeAllBlocks() {}
+
+func (noSharedBlocks) TakeErasure(netip.Addr, *contract.Record) {}
+
+func (noSharedBlocks) GroupBlocks(time.Time) (incidents []string, ends time.Time) {
+	return nil, ends
+}
+
+func (noSharedBlocks) GroupBlockCount() int { return 0 }

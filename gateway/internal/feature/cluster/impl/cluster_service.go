@@ -21,13 +21,12 @@ type ClusterService struct {
 	connected connectedModules
 }
 
-// connectedModules are the modules of one config that the group calls. blocks and counts are
-// nil in a build without the module, and requests also when none are kept.
+// connectedModules are the modules of one config that the group calls.
 type connectedModules struct {
 	blocks       group.SharesBlocks
 	counts       group.SharesCounts
 	routes       group.TakesGroupRoutes
-	requests     group.SharesRequests
+	requests     group.SharesRequests // nil while none are kept
 	vitals       []group.AddsVitals
 	exchanges    []group.GroupExchange
 	sharedValues []group.HasSharedValues
@@ -42,8 +41,8 @@ func NewClusterService(enabled bool, state *ClusterState) *ClusterService {
 func (s *ClusterService) Connect(others modules.Others) error {
 	c := &s.connected
 	errs := make([]error, 5)
-	c.blocks, errs[0] = modules.FindOrAbsent[group.SharesBlocks](others, nil)
-	c.counts, errs[1] = modules.FindOrAbsent[group.SharesCounts](others, nil)
+	c.blocks, errs[0] = modules.FindOrAbsent(others, group.NoSharedBlocks)
+	c.counts, errs[1] = modules.FindOrAbsent(others, group.NoSharedCounts)
 	c.routes, errs[2] = modules.FindOrAbsent(others, group.NoTakerOfGroupRoutes)
 	requests, err := modules.FindOrAbsent(others, group.NoSharedRequests)
 	c.requests, errs[3] = requests.SharedRequests(), err

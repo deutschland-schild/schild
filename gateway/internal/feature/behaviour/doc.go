@@ -31,8 +31,9 @@
 //   - EndsBlocks: the allowlist ends the block of an address that becomes an own one
 //   - ReadsStoredSettings: commands on the host ask which changed settings would not apply
 //
-// In a group of gateways the module cluster asks for blocks, counts and settings to share
-// (cluster.SharesBlocks, SharesCounts, HasSharedValues).
+// In a group of gateways the settings and the blocks for one website are shared with
+// for_cluster. The service itself fulfils cluster.SharesBlocks and SharesCounts: a block of the
+// group starts and ends under the locks of the engine, like one that starts here.
 //
 // `schild firewall` runs next to the gateway. It gets the blocks from the agent API and keeps
 // them in the firewall of the host.

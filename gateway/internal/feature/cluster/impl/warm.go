@@ -90,7 +90,7 @@ func (s *ClusterState) startWarm(ctx context.Context) {
 		if err := json.Unmarshal(body, &q); err != nil {
 			return nil, err
 		}
-		page, next, err := s.connected.Load().counts.AllCounts(q.Cursor) // startCounts found it
+		page, next, err := s.connected.Load().counts.AllCounts(q.Cursor)
 		if err != nil {
 			return nil, err
 		}

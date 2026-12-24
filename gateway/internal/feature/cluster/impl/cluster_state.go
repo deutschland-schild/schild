@@ -396,34 +396,23 @@ func (s *ClusterState) noteReadiness() {
 const markInStep = "in_step"
 
 func (s *ClusterState) groupBlockCount() int {
-	if b := s.connected.Load().blocks; b != nil {
-		return b.GroupBlockCount()
-	}
-	return 0
+	return s.connected.Load().blocks.GroupBlockCount()
 }
 
 // joinGroupBlocks brings the blocks of clients in line with the records of the
 // group before the mesh runs, and has the node tell the module of new ones. A
 // reload makes the module anew, so each call takes the one in force.
 func (s *ClusterState) joinGroupBlocks() {
-	b := s.connected.Load().blocks
-	if b == nil {
-		return
-	}
 	node := s.node
 	node.Refuse(contract.ClassIncidentBlocks, func(rec *contract.Record) bool { return s.connected.Load().blocks.RefuseBlock(rec) })
 	node.On(contract.ClassIncidentBlocks, func(rec *contract.Record) { s.connected.Load().blocks.TakeBlock(rec) })
 	node.On(contract.ClassLifts, func(rec *contract.Record) { s.connected.Load().blocks.TakeLift(rec) })
-	b.JoinGroup()
+	s.connected.Load().blocks.JoinGroup()
 }
 
 // tellCounts tells the other nodes what this one counted in the last second.
 func (s *ClusterState) tellCounts(ctx context.Context) {
-	c := s.connected.Load().counts
-	if c == nil {
-		return
-	}
-	body := c.NewCounts()
+	body := s.connected.Load().counts.NewCounts()
 	if body == nil || s.node.Removed() {
 		return
 	}
@@ -441,12 +430,10 @@ func (s *ClusterState) startCounts(ctx context.Context) {
 		s.warmDone.Store(true) // nothing is counted for the group, nothing to take
 		return
 	}
-	c := s.connected.Load().counts
-	if c == nil { // no module that counts
+	if !s.connected.Load().counts.ShareCounts() {
 		s.warmDone.Store(true)
 		return
 	}
-	c.ShareCounts()
 	s.startWarm(ctx)
 	s.node.OnTell(tellCounts, func(_ string, body []byte) {
 		s.connected.Load().counts.TakeCounts(body) // a reload keeps the modules

@@ -262,11 +262,9 @@ func (s *ClusterState) computeStateLook(ctx context.Context, now time.Time) (loo
 	taking := node.Taking()
 	before := s.statePoints(now)
 	lines := map[string][]string{}
-	var ends time.Time
-	if b := s.connected.Load().blocks; b != nil {
-		if lines[stateBlocks], ends = b.GroupBlocks(now); !ends.IsZero() && ends.Before(until) {
-			until = ends
-		}
+	blocks, ends := s.connected.Load().blocks.GroupBlocks(now)
+	if lines[stateBlocks] = blocks; !ends.IsZero() && ends.Before(until) {
+		until = ends
 	}
 	unsettled := map[string]bool{}
 	s.sharedMu.Lock()
@@ -583,9 +581,7 @@ func (s *ClusterState) repairState(ctx context.Context, member string, classes [
 	again := map[string]bool{}
 	for _, class := range classes {
 		if class == stateBlocks {
-			if b := s.connected.Load().blocks; b != nil {
-				b.TakeAllBlocks()
-			}
+			s.connected.Load().blocks.TakeAllBlocks()
 			continue
 		}
 		again[class] = true

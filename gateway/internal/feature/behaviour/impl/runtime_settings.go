@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
@@ -274,27 +275,28 @@ func (m *BehaviourService) settingsChanged(ctx context.Context) {
 	}
 }
 
-// sharedSettings are the changes as the group shares them: each field and each rate limit is
-// an entry of its own, so two gateways that change different ones both keep their change.
-func (m *BehaviourService) sharedSettings() []cluster.SharedValue {
-	return []cluster.SharedValue{
-		{Key: rateLimitsKey, ListID: "id", Take: func(ctx context.Context, old, value []byte) error {
-			return m.takeShared(ctx, rateLimitsKey, old, value, func(next *config.BehaviourRuntimeConfig) error {
-				next.RateLimits = nil
-				if len(value) == 0 {
-					return nil
-				}
-				return json.Unmarshal(value, &next.RateLimits)
-			})
-		}},
-		// Deeper than any field.
-		{Key: runtimeConfigKey, Depth: 8, Take: func(ctx context.Context, old, value []byte) error {
-			return m.takeShared(ctx, runtimeConfigKey, old, value, func(next *config.BehaviourRuntimeConfig) (err error) {
-				*next, err = config.ReadRuntimeConfig(value, next.RateLimits)
-				return err
-			})
-		}},
-	}
+// SharedValues are the changed settings and the blocks for one website.
+func (m *BehaviourService) SharedValues() []cluster.SharedValue {
+	return for_cluster.SharedValues(for_cluster.Keys{RateLimits: rateLimitsKey, RuntimeConfig: runtimeConfigKey, WebsiteBlocks: websiteBlocksKey}, m)
+}
+
+// TakeRateLimits takes the limits of the group in place of those made here.
+func (m *BehaviourService) TakeRateLimits(ctx context.Context, old, value []byte) error {
+	return m.takeShared(ctx, rateLimitsKey, old, value, func(next *config.BehaviourRuntimeConfig) error {
+		next.RateLimits = nil
+		if len(value) == 0 {
+			return nil
+		}
+		return json.Unmarshal(value, &next.RateLimits)
+	})
+}
+
+// TakeRuntimeConfig takes the other settings of the group.
+func (m *BehaviourService) TakeRuntimeConfig(ctx context.Context, old, value []byte) error {
+	return m.takeShared(ctx, runtimeConfigKey, old, value, func(next *config.BehaviourRuntimeConfig) (err error) {
+		*next, err = config.ReadRuntimeConfig(value, next.RateLimits)
+		return err
+	})
 }
 
 // takeShared stores value, which the group has under key, and puts it in force. One that
