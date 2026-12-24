@@ -22,7 +22,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -58,10 +57,8 @@ type Modules struct {
 	Allowlist hot_path.AllowlistStage
 	// AccessLock comes before everything that could pass a request on (FEAT-09).
 	AccessLock hot_path.AccessLockStage
+	Crawlers   hot_path.CrawlerStage
 
-	// Crawlers is the crawler policy of the websites (FEAT-07), nil without
-	// its module.
-	Crawlers crawlers.CrawlerControl
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut),
 	// nil without the module.
 	HumanCheck humancheck.HumanCheck
@@ -85,6 +82,7 @@ func NoModules() Modules {
 		Geo:        hot_path.NoGeoStage.GeoStage(),
 		Allowlist:  hot_path.NoAllowlistStage.AllowlistStage(),
 		AccessLock: hot_path.NoAccessLockStage.AccessLockStage(),
+		Crawlers:   hot_path.NoCrawlerStage.CrawlerStage(),
 	}
 }
 

@@ -33,7 +33,7 @@ import (
 //   - SetPolicy changes the policy of a website, for the dashboard and the agent API
 //   - TakePolicies takes the policies of the group
 //
-// The gate asks the embedded CrawlersState, which outlives a reload.
+// The hot path asks the embedded CrawlersState, which outlives a reload.
 type CrawlersService struct {
 	*CrawlersState
 

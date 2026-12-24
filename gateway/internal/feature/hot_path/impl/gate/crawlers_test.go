@@ -36,6 +36,8 @@ const (
 	// googleIP is inside the shipped Googlebot ranges, otherIP outside.
 	googleIP = "66.249.66.1"
 	otherIP  = "203.0.113.50"
+
+	crawlerBody = "This website does not allow this crawler.\n"
 )
 
 // crawlerClock is inside the 30 days of the shipped range snapshot, so the
@@ -67,7 +69,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 			t.Fatalf("unknown bots %v", unk)
 		}
 	}
-	alsoUse(e.g, Modules{Crawlers: c, Bots: eng})
+	alsoUse(e.g, Modules{Crawlers: c.CrawlerStage(), Bots: eng})
 	return e, c, m
 }
 
@@ -255,18 +257,17 @@ func TestCrawlerHeadNoBody(t *testing.T) {
 	}
 }
 
-// The request path: CrawlerPolicy, MatchUA and Match do not allocate.
+// The request path: CrawlerPolicy, BotOf and Match do not allocate.
 func TestCrawlerHotPathNoAlloc(t *testing.T) {
 	_, c, _ := crawlerEnv(t, decide.ModeAutoblock, &cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block})
 	known := c.BotCatalogue()
 	a := netip.MustParseAddr(otherIP)
 	for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 		known.MatchUA(ua) // fill the UA cache
-		var asked crawlers_contract.CrawlerControl = c
+		var asked crawlers_contract.CalledFromHotPath = c
 		n := testing.AllocsPerRun(200, func() {
 			t := asked.CrawlerPolicy("shop.example")
-			id, _ := known.MatchUA(ua)
-			_ = t.Match(id, a)
+			_ = t.Match(asked.BotOf(ua), a)
 			_ = asked.CrawlerPolicy("other.example")
 		})
 		if n != 0 {

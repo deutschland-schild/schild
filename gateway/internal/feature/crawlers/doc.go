@@ -14,8 +14,8 @@
 //
 // # API
 //
-// The gate asks CrawlerControl for the policy of a website, and that policy about each
-// request that names a bot.
+// The hot path asks about each request (CalledFromHotPath): for the policy of the website,
+// and that policy about the bot that the request names.
 //
 // CrawlerPolicies shows and changes the policies. for_dashboard_api and for_agent_api ask
 // it, so that the operator and a program with a token can set one.
