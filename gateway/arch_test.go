@@ -52,7 +52,8 @@ var (
 		"internal/feature/status_command",
 		"internal/feature/storage",
 	}
-	// hotPathPackages must reach neither the store nor the management APIs.
+	// hotPathPackages must reach neither the store nor the management APIs, and what lies
+	// below them neither.
 	hotPathPackages = []string{
 		"internal/feature/behaviour",
 		"internal/feature/behaviour/impl/behaviour_engine",
@@ -60,21 +61,14 @@ var (
 		"internal/core/caddy_config",
 		"internal/core/caddymodule",
 		"internal/lib/clientip",
-		"internal/feature/hot_path/caddymodule",
-		"internal/feature/hot_path/hard_limits",
-		"internal/feature/hot_path/impl/admission",
-		"internal/feature/hot_path/impl/admission/connlimit",
 		"internal/lib/decide",
 		"internal/host/failopen",
 		"internal/feature/geo",
+		"internal/feature/hot_path",
 		"internal/feature/metrics",
 		"internal/feature/monitoring",
 		"internal/lib/pagekit",
 		"internal/feature/waf",
-		"internal/feature/hot_path/impl/admission/waitpage",
-		"internal/feature/hot_path/impl/attribution",
-		"internal/feature/hot_path/impl/recheck",
-		"internal/feature/hot_path/impl/reload_socket",
 	}
 	// notHotPath lie below one of the hotPathPackages and are not on the hot
 	// path: the rule repositories load and store their rules in the background,
