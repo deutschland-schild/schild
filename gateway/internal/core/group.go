@@ -59,7 +59,7 @@ func (gw *Gateway) eraseForGroup(ctx context.Context, ip netip.Addr, e *contract
 		return
 	}
 	if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-		gw.Gate.Exceptions.Load(xs)
+		gw.Released.Load(xs)
 	}
 	gw.reloadAllowlist(ctx)
 	if gw.Requests != nil {

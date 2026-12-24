@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
 
 // writeSiteAt writes a minimal valid schild.yaml at dir/schild.yaml with the
@@ -324,7 +325,7 @@ func TestTmpdirStack(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { gw.Stop() })
-	dirAEnv := core.BodyTempDir(filepath.Join(dirA, "data"))
+	dirAEnv := body_temp.Dir(filepath.Join(dirA, "data"))
 	if got := os.Getenv("TMPDIR"); got != dirAEnv {
 		t.Fatalf("TMPDIR after session A build = %q, want %q", got, dirAEnv)
 	}
@@ -333,7 +334,7 @@ func TestTmpdirStack(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { b.Stop() })
-	dirBEnv := core.BodyTempDir(filepath.Join(dirB, "data"))
+	dirBEnv := body_temp.Dir(filepath.Join(dirB, "data"))
 	if got := os.Getenv("TMPDIR"); got != dirBEnv {
 		t.Fatalf("TMPDIR after session B build = %q, want %q", got, dirBEnv)
 	}

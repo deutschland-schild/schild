@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -23,7 +24,7 @@ import (
 
 // New returns a gate. Call Run to start the incident writer.
 func New(s Settings) *Gate {
-	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}), Exceptions: NewExceptions(),
+	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}), Exceptions: released_clients.NewReleasedClients(),
 		agg: newAggregator(storage.MaxOpenAggregates)}
 	g.UseModules(Modules{})
 	g.sessionKey = make([]byte, 32)

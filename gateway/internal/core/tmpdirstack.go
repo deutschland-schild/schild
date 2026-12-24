@@ -18,7 +18,7 @@ import (
 // Gateway above, and the claim below restores its own baseline when it
 // reaches the top).
 type tmpdirClaim struct {
-	dir     string // the BodyTempDir this Gateway points TMPDIR at
+	dir     string // the body_temp.Dir this Gateway points TMPDIR at
 	prev    string // TMPDIR before this claim set it
 	hadPrev bool
 }
@@ -32,7 +32,7 @@ var tmpdirStack struct {
 }
 
 // pushTmpdirClaim records that a Gateway built with BodyTemp
-// on will point TMPDIR at dir. It must run before PrepareBodyTemp (which
+// on will point TMPDIR at dir. It must run before body_temp.Prepare (which
 // sits in New (openStore)), while TMPDIR still holds the previous value.
 //
 // prev is the TMPDIR value the stack restores when its last claim is

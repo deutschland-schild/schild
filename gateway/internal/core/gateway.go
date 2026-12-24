@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
@@ -28,6 +29,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
 
 // Options of a run.
@@ -101,6 +103,10 @@ type Gateway struct {
 	Gate          *gate.Gate
 	Events        *eventlog.Log
 	Metrics       *metrics.Metrics
+	// Released are the clients the operator released for a time.
+	Released *released_clients.ReleasedClients
+	// counters are what the gate counted since the start.
+	counters *stats.Counters
 
 	// setupCode is there before the dashboard has a password, also in a build
 	// without it: `schild dashboard` works on it.
@@ -184,7 +190,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), counters: stats.NewCounters(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
@@ -195,7 +201,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if opts.BodyTemp {
 		// openStore points TMPDIR at the temp space of bodies: claim it
 		// while it still holds the previous value.
-		gw.run.tmpClaim = pushTmpdirClaim(BodyTempDir(gw.dataDir))
+		gw.run.tmpClaim = pushTmpdirClaim(body_temp.Dir(gw.dataDir))
 		defer func() {
 			if err != nil {
 				releaseTmpdirClaim(gw.run.tmpClaim)
@@ -241,10 +247,7 @@ func boolf(b bool) float64 {
 // ruleHits are the rule hits of the last 24 h and the requests of that
 // window, for the rule lists.
 func (gw *Gateway) ruleHits(now time.Time) (map[string]int64, int64) {
-	if gw.Gate == nil || gw.Gate.Counters == nil {
-		return map[string]int64{}, 0
-	}
-	return gw.Gate.Counters.Hits.Rules(now), gw.Gate.Counters.Rolling.Sum(stats.Requests, 24*time.Hour, now)
+	return gw.counters.Hits.Rules(now), gw.counters.Rolling.Sum(stats.Requests, 24*time.Hour, now)
 }
 
 func (gw *Gateway) addSummary(outcome, country string, t time.Time) {

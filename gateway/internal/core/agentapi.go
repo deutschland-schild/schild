@@ -16,14 +16,14 @@ import (
 // forAgentAPI is TEMPORARY, see modules.ForAgentAPI.
 func (gw *Gateway) forAgentAPI() modules.ForAgentAPI {
 	return modules.ForAgentAPI{
-		Mode: func() string { return gw.Gate.Settings().Mode },
+		Mode: func() string { return gw.Config().Mode },
 		EvalLimits: func() (int, time.Duration) {
 			lim := gw.Gate.EvalLimits()
 			return lim.MaxConcurrent, lim.QueueWait
 		},
 		ConfigVersion: func() string { return *gw.configHash.Load() },
 		OwnAddresses:  gw.ownFilter,
-		Released:      func(ip netip.Addr) bool { return gw.Gate.Exceptions.Running(ip, time.Now()) },
+		Released:      func(ip netip.Addr) bool { return gw.Released.Running(ip, time.Now()) },
 
 		FlushIncidents: gw.Gate.FlushIncidents,
 		Exceptions:     modules.AgentExceptions{List: gw.listRuleExceptions, Create: gw.createRuleException, Remove: gw.removeRuleException},

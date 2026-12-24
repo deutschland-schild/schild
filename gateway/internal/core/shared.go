@@ -45,7 +45,7 @@ func (c coreShares) SharedTables() []group.SharedTable {
 		// An exception is the same on every node by all it says.
 		{Class: contract.ClassAccess, Name: "ip_exceptions", Taken: func(ctx context.Context) {
 			if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-				gw.Gate.Exceptions.Load(xs)
+				gw.Released.Load(xs)
 			}
 		}},
 		{Class: contract.ClassLogins, Name: "users", Taken: func(ctx context.Context) {

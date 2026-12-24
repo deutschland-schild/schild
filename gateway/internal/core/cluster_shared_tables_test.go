@@ -282,12 +282,12 @@ func TestGroupSharesAgentTokensAndReleasedSenders(t *testing.T) {
 		if err := g.h.Gateway.Store.AddException(ctx, store.Exception{IP: ip, Sources: []string{"dashboard"}, Expires: until}); err != nil {
 			t.Fatal(err)
 		}
-		g.h.Gateway.Gate.Exceptions.Add(netip.MustParseAddr(ip), []string{"dashboard"}, until)
+		g.h.Gateway.Released.Add(netip.MustParseAddr(ip), []string{"dashboard"}, until)
 	}
 	released := func(ips ...string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
 			for _, ip := range ips {
-				if !g.h.Gateway.Gate.Exceptions.Has(netip.MustParseAddr(ip), "dashboard", time.Now()) {
+				if !g.h.Gateway.Released.Has(netip.MustParseAddr(ip), "dashboard", time.Now()) {
 					return false
 				}
 			}

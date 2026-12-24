@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -33,7 +34,7 @@ import (
 // installation time when it is missing.
 func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Site, error) {
 	if gw.opts.BodyTemp {
-		n, err := PrepareBodyTemp(gw.dataDir)
+		n, err := body_temp.Prepare(gw.dataDir)
 		if err != nil {
 			return nil, err
 		}
@@ -115,7 +116,8 @@ func (gw *Gateway) buildEngines(ctx context.Context, cfg *config.Site) error {
 	gw.Gate.Events = gw.Events
 	gw.Gate.Metrics = gw.Metrics
 	gw.Gate.Log = gw.log
-	gw.Gate.Counters = gate.NewCounters()
+	gw.Gate.Counters = gw.counters
+	gw.Gate.Exceptions = gw.Released
 	gw.Gate.Summary = gw.addSummary
 	gw.Gate.Sites = gw.Sites
 	gw.Gate.SetWaitingPage(cfg.WaitingPage.On()) // FEAT-03
@@ -180,7 +182,7 @@ func (gw *Gateway) openStored(ctx context.Context) error {
 		return err
 	}
 	if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-		gw.Gate.Exceptions.Load(xs)
+		gw.Released.Load(xs)
 	}
 	gw.setupCode = dashboard_access.NewSetupCodeState(ctx, gw.Store)
 	return nil

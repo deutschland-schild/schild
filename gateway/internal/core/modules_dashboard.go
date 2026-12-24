@@ -66,11 +66,11 @@ func (gw *Gateway) forDashboard() modules.ForDashboard {
 		SetupCode: gw.setupCode,
 
 		Ready:       gw.Gate.Ready,
-		Mode:        func() string { return gw.Gate.Settings().Mode },
+		Mode:        func() string { return gw.Config().Mode },
 		ClientOf:    func(r *http.Request) clientip.Result { return gw.Gate.Settings().Resolver.Resolve(r) },
-		Releases:    gw.Gate.Exceptions,
-		Requests24h: &gw.Gate.Counters.Rolling,
-		Latency:     &gw.Gate.Counters.Latency,
+		Releases:    gw.Released,
+		Requests24h: &gw.counters.Rolling,
+		Latency:     &gw.counters.Latency,
 		OwnAddress:  gw.ownAddress,
 
 		ProxiesTooBroad: gw.proxiesTooBroad,
