@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,54 +14,22 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
 
-// IngressOptions describe the operator's Caddyfile (schild.yaml ingress,
-// ADR-0014).
-type IngressOptions struct {
-	// Caddyfile is the absolute path of the operator's Caddyfile.
-	Caddyfile string
-	// Body, when not nil, is the text to use in place of the file's
-	// (the Caddyfile with the dynamic routes). Imports stay relative to Caddyfile.
-	Body []byte
-	// Storage is ingress.storage: the Caddy storage root for certificates
-	// and ACME state. It wins over a storage option in the Caddyfile.
-	Storage string
-	// DefaultStorage is used when neither ingress.storage nor the Caddyfile
-	// set a storage (schild data dir/caddy).
-	DefaultStorage string
-	// Unprotected is ingress.unprotected_sites: hosts that may reach a
-	// backend without the schild directive.
-	Unprotected []string
-	// Cluster is cluster.enabled (ADR-0010): the proxy protocol then needs
-	// an allow list (ProxyProtocolOpen).
-	Cluster bool
-	// Grace is cluster.drain.grace_s: how long a stop waits for running
-	// requests when the Caddyfile sets no grace_period.
-	Grace time.Duration
-	// TrustedProxies is ingress.trusted_proxies (a warning when Caddy does
-	// not share it, see TrustedProxiesWarning).
-	TrustedProxies []string
-	// ExposeServerHeaders is ingress.expose_server_headers: keep Server and Via.
-	ExposeServerHeaders bool
-	// ChangeByModules lets the modules change the config, nil without any.
-	ChangeByModules func(next map[string]any) error
-}
-
-// Ingress is an adapted and checked Caddyfile, ready for Load.
+// Ingress is the config made of a Caddyfile.
 type Ingress struct {
 	// JSON is the Caddy config: the stock adapter's output with the admin
 	// API disabled and the storage root set.
 	JSON []byte
 	// StorageRoot is the effective Caddy storage root.
 	StorageRoot string
-	// Check is the result of the directive check.
+	// Check is what the report says about the Caddyfile.
 	Check CaddyfileCheck
 }
 
-// CaddyfileCheck is the result of the directive check on the adapted config.
+// CaddyfileCheck is the report of a Caddyfile: its sites as the operator wrote them, and what
+// the core and the modules found.
 type CaddyfileCheck struct {
 	Sites    []site_routes.SiteRoute `json:"sites"`
 	Errors   []string                `json:"errors,omitempty"`
@@ -71,14 +38,6 @@ type CaddyfileCheck struct {
 	// log_roll_disabled warning each, ADR-0011); the CLI prints a logrotate rule
 	// for them.
 	RollDisabled []string `json:"-"`
-}
-
-// Err returns the errors as one error (nil without errors).
-func (c *CaddyfileCheck) Err() error {
-	if len(c.Errors) == 0 {
-		return nil
-	}
-	return fmt.Errorf("caddyfile: %s", strings.Join(c.Errors, "; "))
 }
 
 // ReadCaddyfile reads and adapts a Caddyfile with Caddy's stock Caddyfile
@@ -112,99 +71,56 @@ func adaptCaddyfile(path string, body []byte) ([]byte, []string, error) {
 	return cfg, out, nil
 }
 
-// PrepareIngress adapts the operator's Caddyfile, sets the storage root, lets
-// the modules change their part, checks that every site that reaches a backend
-// uses the schild directive (unless listed as unprotected), and disables the
-// admin API. What the core checks and hardens comes after the modules, so none
-// of them can take the protection off a site. With check errors it returns the
-// Ingress (for the report) and an error. Automatic HTTPS and the storage checks
-// stay as the Caddyfile says.
-func PrepareIngress(o IngressOptions) (*Ingress, error) {
-	if o.Caddyfile == "" {
+// prepare adapts the Caddyfile of the operator, sets the storage root, lets the modules
+// change their part, refuses what the core refuses and disables the admin API: that comes
+// after the modules, so none of them can open it. body is the text in place of the file's
+// (nil: the file), and imports stay relative to the file. Automatic HTTPS and the storage
+// checks stay as the Caddyfile says.
+func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
+	if f.Site.Ingress.Caddyfile == "" {
 		return nil, errors.New("caddyfile: ingress.caddyfile is not set")
 	}
-	raw, warns, err := adaptCaddyfile(o.Caddyfile, o.Body)
+	raw, warnings, err := adaptCaddyfile(f.Site.Ingress.Caddyfile, body)
 	if err != nil {
+		return nil, err
+	}
+	ing := &Ingress{Check: CaddyfileCheck{Warnings: warnings, RollDisabled: LogRollDisabled(raw)}}
+	for _, p := range ing.Check.RollDisabled {
+		ing.Check.Warnings = append(ing.Check.Warnings, LogRollWarning(p))
+	}
+	if ing.Check.Sites, err = site_routes.Read(raw, f.Site.Ingress.UnprotectedSites); err != nil {
 		return nil, err
 	}
 	var m map[string]any
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
-	replaced, err := applyIngressStorage(m, o)
+	replaced, err := f.applyStorage(m)
 	if err != nil {
 		return nil, err
 	}
-	if o.ChangeByModules != nil {
-		if err := o.ChangeByModules(m); err != nil {
-			return nil, err
-		}
-	}
-	changed, err := json.Marshal(m)
-	if err != nil {
+	if err := f.changeByModules(m); err != nil {
 		return nil, err
 	}
-	ing := &Ingress{StorageRoot: storageRootOf(m)}
-	if ing.Check, err = checkAdaptedIngress(changed, warns, o); err != nil {
-		return nil, err
-	}
-	if err := hardenAdaptedIngress(m, changed, ing, o); err != nil {
-		return nil, err
-	}
-	ing.Check.Warnings = append(ing.Check.Warnings, replaced...)
-	ing.JSON, err = json.Marshal(m)
-	if err != nil {
-		return nil, err
-	}
-	return ing, ing.Check.Err()
-}
-
-// checkAdaptedIngress is the directive check on the adapted config, with the
-// adapter warnings first and a log_roll_disabled warning per log file.
-func checkAdaptedIngress(raw []byte, warns []string, o IngressOptions) (CaddyfileCheck, error) {
-	c, err := CheckConfig(raw, o.Unprotected)
-	if err != nil {
-		return CaddyfileCheck{}, err
-	}
-	c.Warnings = append(warns, c.Warnings...)
-	c.RollDisabled = LogRollDisabled(raw)
-	for _, p := range c.RollDisabled {
-		c.Warnings = append(c.Warnings, LogRollWarning(p))
-	}
-	return c, nil
-}
-
-// hardenAdaptedIngress refuses unsafe options and disables the admin API.
-func hardenAdaptedIngress(m map[string]any, raw []byte, ing *Ingress, o IngressOptions) error {
+	ing.StorageRoot = storageRootOf(m)
 	if hasHandler(m, "acme_server") {
-		return errors.New("caddyfile: acme_server is not available under schild: a gateway obtains certificates and issues none (Caddy's ACME server parses keys and tokens that its clients send, through a library with known flaws, GHSA-mgcc-cww5-fp2q)")
+		return nil, errors.New("caddyfile: acme_server is not available under schild: a gateway obtains certificates and issues none (Caddy's ACME server parses keys and tokens that its clients send, through a library with known flaws, GHSA-mgcc-cww5-fp2q)")
 	}
 	if a, ok := m["admin"].(map[string]any); ok && a["disabled"] != true {
 		ing.Check.Warnings = append(ing.Check.Warnings, "the admin option of the Caddyfile is ignored: the Caddy admin API stays disabled under schild (changes of the Caddyfile: schild reload)")
 	}
-	if w := trustedProxiesWarning(raw, o.TrustedProxies); w != "" {
-		ing.Check.Warnings = append(ing.Check.Warnings, w)
-	}
-	if o.Cluster {
-		if why := ProxyProtocolOpen(m); why != "" {
-			return errors.New("caddyfile: cluster.enabled and " + why + ". Anyone who reaches this node could then name any address as theirs, and a block of that address would act on every node of the group. Give proxy_protocol an allow list with the addresses of your load balancers, and no fallback_policy use or require")
-		}
-	}
 	m["admin"] = map[string]any{"disabled": true, "config": map[string]any{"persist": false}}
-	caddymodule.LimitConnsOfServers(m)
-	refuseEarlyData(m)
-	if !o.ExposeServerHeaders {
-		hideServerHeaders(m)
-	}
-	return nil
+	ing.Check.Warnings = append(ing.Check.Warnings, replaced...)
+	ing.JSON, err = json.Marshal(m)
+	return ing, err
 }
 
-// applyIngressStorage decides the Caddy storage root and writes it into m, with
-// what a group needs besides. A storage module that is neither file_system nor
-// the cluster storage stays as the Caddyfile has it. warnings say what the
-// Caddyfile loses.
-func applyIngressStorage(m map[string]any, o IngressOptions) (warnings []string, err error) {
-	root := o.Storage
+// applyStorage decides the Caddy storage root and writes it into m: ingress.storage, the
+// storage option of the Caddyfile, or a folder of the data directory. A storage module other
+// than file_system stays as the Caddyfile has it. warnings say what the Caddyfile loses.
+func (f ConfigFor) applyStorage(m map[string]any) (warnings []string, err error) {
+	membership := membershipOf(f.Loaded)
+	root := f.Site.Ingress.CaddyStorage
 	cur, _ := m["storage"].(map[string]any)
 	switch {
 	case root != "":
@@ -212,7 +128,7 @@ func applyIngressStorage(m map[string]any, o IngressOptions) (warnings []string,
 			warnings = append(warnings, "the storage option of the Caddyfile is replaced by ingress.storage "+root)
 		}
 	case cur != nil:
-		if o.Cluster && cur["module"] != "file_system" && cur["module"] != GroupStorage {
+		if membership != nil && cur["module"] != "file_system" && cur["module"] != GroupStorage {
 			return nil, errors.New("caddyfile: cluster.enabled and a storage module of its own in the Caddyfile: in a group schild shares the certificates itself, remove the storage option")
 		}
 		if cur["module"] != "file_system" && cur["module"] != GroupStorage {
@@ -220,14 +136,17 @@ func applyIngressStorage(m map[string]any, o IngressOptions) (warnings []string,
 		}
 		root, _ = cur["root"].(string)
 	default:
-		root = o.DefaultStorage
+		root = DefaultStorage(f.DataDir)
 	}
 	if root == "" {
 		return nil, errors.New("caddyfile: no storage root (set ingress.storage)")
 	}
 	m["storage"] = map[string]any{"module": "file_system", "root": root}
-	if o.Cluster {
-		applyClusterIngress(m, root, o)
+	if membership != nil {
+		if why := ProxyProtocolOpen(m); why != "" {
+			return nil, errors.New("caddyfile: cluster.enabled and " + why + ". Anyone who reaches this node could then name any address as theirs, and a block of that address would act on every node of the group. Give proxy_protocol an allow list with the addresses of your load balancers, and no fallback_policy use or require")
+		}
+		applyClusterIngress(m, root, membership.DrainGrace)
 	}
 	return warnings, nil
 }
@@ -250,13 +169,13 @@ const GroupStorage = "schild_cluster"
 // applyClusterIngress sets the group storage: the same files, and the group
 // next to them (feature/cluster/caddymodule), with shared TLS session ticket keys and the
 // drain grace of the cluster config.
-func applyClusterIngress(m map[string]any, root string, o IngressOptions) {
+func applyClusterIngress(m map[string]any, root string, grace time.Duration) {
 	m["storage"] = map[string]any{"module": GroupStorage, "root": root}
 	shareTicketKeys(m)
-	if apps, _ := m["apps"].(map[string]any); apps != nil && o.Grace > 0 {
+	if apps, _ := m["apps"].(map[string]any); apps != nil && grace > 0 {
 		if h, _ := apps["http"].(map[string]any); h != nil {
 			if _, set := h["grace_period"]; !set {
-				h["grace_period"] = o.Grace.String()
+				h["grace_period"] = grace.String()
 			}
 		}
 	}
@@ -284,82 +203,6 @@ func hasHandler(v any, name string) bool {
 		}
 	}
 	return false
-}
-
-// refuseEarlyData turns off QUIC 0-RTT on every server. Caddy allows it unless a
-// server says otherwise, and early data can be replayed: a captured request
-// would run again, and before the handshake completes the client address is
-// not proven yet.
-func refuseEarlyData(m map[string]any) {
-	apps, _ := m["apps"].(map[string]any)
-	h, _ := apps["http"].(map[string]any)
-	servers, _ := h["servers"].(map[string]any)
-	for _, s := range servers {
-		if server, ok := s.(map[string]any); ok {
-			server["allow_0rtt"] = false
-		}
-	}
-}
-
-// hideServerHeaders removes Server and Via from the answers of every server (FEAT-01).
-// Caddy sets Server before any route runs, so the first handler takes it off the
-// header map at once, which also covers an answer of the error path. The second
-// acts when the answer is written: Via and the backend's Server come later.
-func hideServerHeaders(m map[string]any) {
-	apps, _ := m["apps"].(map[string]any)
-	h, _ := apps["http"].(map[string]any)
-	servers, _ := h["servers"].(map[string]any)
-	for _, s := range servers {
-		server, ok := s.(map[string]any)
-		if !ok {
-			continue
-		}
-		routes, _ := server["routes"].([]any)
-		server["routes"] = append([]any{serverHeadersRoute()}, routes...)
-	}
-}
-
-// serverHeadersRoute is the route hideServerHeaders puts in front.
-func serverHeadersRoute() map[string]any {
-	return map[string]any{"handle": []any{
-		map[string]any{"handler": "headers", "response": map[string]any{"delete": []any{"Server"}}},
-		map[string]any{"handler": "headers", "response": map[string]any{"delete": []any{"Server", "Via"}, "deferred": true}},
-	}}
-}
-
-// trustedProxiesWarning: ingress.trusted_proxies drives schild's own client
-// attribution in every mode, but in ingress mode Caddy reads its proxies from
-// the Caddyfile. Without them there, Caddy replaces X-Forwarded-For towards
-// the backend with the proxy's address. Loopback entries (the default) do not
-// matter: nothing forwards through them in ingress mode.
-func trustedProxiesWarning(cfgJSON []byte, trusted []string) string {
-	external := false
-	for _, c := range trusted {
-		if p, err := netip.ParsePrefix(c); err == nil && !p.Addr().IsLoopback() {
-			external = true
-		}
-	}
-	if !external {
-		return ""
-	}
-	var c struct {
-		Apps struct {
-			HTTP struct {
-				Servers map[string]struct {
-					TrustedProxies json.RawMessage `json:"trusted_proxies"`
-				} `json:"servers"`
-			} `json:"http"`
-		} `json:"apps"`
-	}
-	if json.Unmarshal(cfgJSON, &c) != nil {
-		return ""
-	}
-	for _, s := range c.Apps.HTTP.Servers {
-		if len(s.TrustedProxies) == 0 {
-			return "ingress.trusted_proxies only sets the client address schild sees; the Caddyfile has no trusted_proxies, so the backend gets the proxy's address in X-Forwarded-For. Add `servers { trusted_proxies static ... }` to the global options with the same ranges"
-		}
-	}
-	return ""
 }
 
 // ValidateIngress provisions the prepared config without starting it, as

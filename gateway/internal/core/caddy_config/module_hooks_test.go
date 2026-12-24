@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
 // changing and checking are modules with one hook each.
@@ -54,8 +55,8 @@ func eachWay(t *testing.T, test func(t *testing.T, make func(loaded map[string]m
 			if err != nil {
 				return nil, nil, err
 			}
-			warnings, err := f.checkUpstream(next, running)
-			return next, warnings, err
+			found := f.checkByModules(next, running, nil)
+			return next, found.warnings, found.err
 		})
 	})
 }
@@ -141,7 +142,7 @@ func TestNoModuleTakesTheProtectionOff(t *testing.T) {
 		if _, _, err := make(map[string]modules.SchildServiceFactory{"schild.a": changing{change: func(next map[string]any) error {
 			withoutSchild(next)
 			return nil
-		}}}, nil); err == nil || !strings.Contains(err.Error(), "without schild") {
+		}}, "schild.hot_path": new(hot_path.HotPathServiceFactory)}, nil); err == nil || !strings.Contains(err.Error(), "without schild") {
 			t.Errorf("a site without schild: %v", err)
 		}
 	})

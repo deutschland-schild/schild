@@ -35,12 +35,12 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, loaded map[string]module
 	if !cfg.CaddyIngress() {
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts, MaxTracked: maxTracked})
 	}
-	ing, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.prepareText(body)
+	ing, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.prepare(body)
 	return websitesOf(cfg, body, ing, err, prev, maxTracked)
 }
 
 // websitesOf derives the websites of the Caddyfile text body (nil: the file) from ing and
-// err, which prepareText made of it.
+// err, which ConfigFor.prepare made of it.
 func websitesOf(cfg *config.Site, body []byte, ing *Ingress, err error, prev *sites.View, maxTracked int) *sites.View {
 	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites, MaxTracked: maxTracked}
 	if ing != nil {

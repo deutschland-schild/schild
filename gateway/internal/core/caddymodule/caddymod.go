@@ -10,7 +10,8 @@
 //     ACME as stock Caddy of the pinned version.
 //
 // The handler, the directive and the wrapper around the connections are modules
-// of the hot path (internal/feature/hot_path/caddymodule).
+// of the hot path (internal/feature/hot_path/caddymodule), which also puts the wrapper into
+// every server.
 //
 // Standard Caddy modules are compiled in as in the stock `caddy` binary
 // (modules/standard), so a Caddyfile behaves as with stock Caddy for
@@ -123,7 +124,6 @@ func BuildConfig(o Options) ([]byte, error) {
 	if len(o.TrustedProxies) > 0 {
 		server["trusted_proxies"] = map[string]any{"source": "static", "ranges": o.TrustedProxies}
 	}
-	limitConns(server)
 	cfg := map[string]any{
 		"admin":   map[string]any{"disabled": true, "config": map[string]any{"persist": false}},
 		"logging": map[string]any{"logs": map[string]any{"default": map[string]any{"level": level, "encoder": map[string]any{"format": "json"}}}},

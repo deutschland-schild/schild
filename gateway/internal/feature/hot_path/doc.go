@@ -27,8 +27,11 @@
 //		reverse_proxy app:8080
 //	}
 //
-// ConnectionLimitsWrapper and RequestSeenHandler name what schild puts into every server
-// of a config itself.
+// ConnectionLimitsWrapper, RequestSeenRoute and HideServerHeadersRoute are what schild puts
+// into every server of a config itself.
+//
+// for_caddy_config has the rules of the module for that config. It refuses one with a site
+// that reaches a backend without schild, unless ingress.unprotected_sites lists the site.
 //
 // # Implementation idea
 //

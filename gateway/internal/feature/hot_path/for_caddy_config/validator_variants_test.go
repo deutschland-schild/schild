@@ -1,10 +1,12 @@
-package caddy_config
+package for_caddy_config_test
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
 )
 
 // The Caddyfile variants of the independent ADR-0014 measurement: 29 of the
@@ -59,7 +61,7 @@ func TestMeasurementVariants(t *testing.T) {
 					body.WriteString(l + "\n")
 				}
 			}
-			c, err := CheckConfig(adapt(t, body.String()), unprotected)
+			c, err := for_caddy_config.CheckConfig(adapt(t, body.String()), unprotected)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -114,7 +116,7 @@ func TestCheckConfigConservative(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, err := CheckConfig(adapt(t, tc.caddyfile), nil)
+			c, err := for_caddy_config.CheckConfig(adapt(t, tc.caddyfile), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -140,7 +142,7 @@ func TestCheckConfigJSONOnly(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, err := CheckConfig([]byte(tc.json), nil)
+			c, err := for_caddy_config.CheckConfig([]byte(tc.json), nil)
 			if err != nil {
 				t.Fatal(err)
 			}

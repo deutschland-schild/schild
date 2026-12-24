@@ -85,11 +85,11 @@ func (f ConfigFor) CheckSites(file *Caddyfile) error {
 	switch {
 	case !f.Site.CaddyIngress():
 		site, err := f.changedUpstream()
-		if err == nil {
-			_, err = f.checkUpstream(site, nil)
-		}
 		if err != nil {
 			return err
+		}
+		if found := f.checkByModules(site, nil, nil); found.err != nil {
+			return found.err
 		}
 		sites = site
 	case file != nil:

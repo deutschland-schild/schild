@@ -2,7 +2,6 @@ package caddy_config
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -21,13 +20,13 @@ func (f ConfigFor) configFromUpstream() (map[string]any, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	warnings, err := f.checkUpstream(next, nil)
-	if err != nil {
-		return nil, warnings, err
+	found := f.checkByModules(next, nil, nil)
+	if found.err != nil {
+		return nil, found.warnings, found.err
 	}
 	var m map[string]any
 	err = json.Unmarshal(next, &m)
-	return m, warnings, err
+	return m, found.warnings, err
 }
 
 // CheckUpstreamReload lets the modules of next check the config without a Caddyfile that
@@ -41,20 +40,7 @@ func CheckUpstreamReload(running, next ConfigFor) (warnings []string, err error)
 	if err != nil {
 		return nil, err
 	}
-	return next.checkUpstream(after, before)
-}
-
-// checkUpstream checks next: the site keeps the handler schild whatever a module changed,
-// and no module refuses it.
-func (f ConfigFor) checkUpstream(next, running []byte) (warnings []string, err error) {
-	check, err := CheckConfig(next, nil)
-	if err != nil {
-		return nil, err
-	}
-	if len(check.Errors) > 0 {
-		return nil, fmt.Errorf("the site of upstream.url: %s", strings.Join(check.Errors, "; "))
-	}
-	found := f.checkByModules(next, running, nil)
+	found := next.checkByModules(after, before, nil)
 	return found.warnings, found.err
 }
 

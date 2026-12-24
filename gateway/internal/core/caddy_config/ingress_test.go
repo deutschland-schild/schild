@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
 func adapt(t *testing.T, caddyfile string) []byte {
@@ -23,73 +25,22 @@ func adapt(t *testing.T, caddyfile string) []byte {
 	return b
 }
 
-func TestCheckConfig(t *testing.T) {
-	cases := []struct {
-		name        string
-		caddyfile   string
-		unprotected []string
-		errs        int
-		warns       int
-	}{
-		{"protected", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n", nil, 0, 0},
-		{"snippet", "(schild) {\n\tschild\n}\nhttp://a.example.test, http://www.a.example.test {\n\timport schild\n\treverse_proxy 127.0.0.1:9\n}\n", nil, 0, 0},
-		{"no schild", "http://a.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n", nil, 1, 0},
-		{"empty snippet (rollback Caddyfile)", "(schild) {\n}\nhttp://a.example.test {\n\timport schild\n\treverse_proxy 127.0.0.1:9\n}\n", nil, 1, 0},
-		{"php_fastcgi", "http://a.example.test {\n\troot * /srv\n\tphp_fastcgi 127.0.0.1:9000\n}\n", nil, 1, 0},
-		{"listed", "http://a.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n", []string{"a.example.test"}, 0, 0},
-		{"listed wildcard", "http://x.a.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n", []string{"*.a.example.test"}, 0, 0},
-		{"wildcard is one label", "http://y.x.a.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n", []string{"*.a.example.test"}, 1, 1},
-		{"one of two hosts listed", "http://a.example.test, http://b.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n", []string{"a.example.test"}, 1, 1},
-		{"unused listing", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n", []string{"old.example.test"}, 0, 1},
-		{"file_server only", "http://static.example.test {\n\troot * /srv\n\tfile_server\n}\n", nil, 0, 1},
-		{"redirect only", "http://example.test {\n\tredir https://www.example.test{uri}\n}\n", nil, 0, 0},
-		{"two sites, one without", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\nhttp://b.example.test {\n\treverse_proxy 127.0.0.1:10\n}\n", nil, 1, 0},
-		{"catch-all site", ":8080 {\n\treverse_proxy 127.0.0.1:9\n}\n", nil, 1, 0},
-		{"proxy in route before schild", "http://a.example.test {\n\troute {\n\t\treverse_proxy /early/* 127.0.0.1:9\n\t\tschild\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n", nil, 1, 0},
-		{"schild inside route first", "http://a.example.test {\n\troute {\n\t\tschild\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n", nil, 0, 0},
-		{"schild only in one handle", "http://a.example.test {\n\thandle /api/* {\n\t\tschild\n\t\treverse_proxy 127.0.0.1:9\n\t}\n\thandle {\n\t\treverse_proxy 127.0.0.1:10\n\t}\n}\n", nil, 1, 0},
-		{"handle_errors proxy without schild", "http://a.example.test {\n\trespond 404\n\thandle_errors {\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n", nil, 1, 0},
-		{"handle_errors proxy, schild only in the site", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n\thandle_errors {\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n", nil, 1, 0},
-		{"handle_errors proxy with schild inside", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n\thandle_errors {\n\t\tschild\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n", nil, 0, 0},
-		{"named route", "&(app) {\n\treverse_proxy 127.0.0.1:9\n}\nhttp://a.example.test {\n\tinvoke app\n}\nhttp://b.example.test {\n\tschild\n\tinvoke app\n}\n", nil, 1, 0},
-		{"forward_auth before schild is fine", "http://a.example.test {\n\tschild\n\tforward_auth 127.0.0.1:9 {\n\t\turi /auth\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n", nil, 0, 0},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			c, err := CheckConfig(adapt(t, tc.caddyfile), tc.unprotected)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(c.Errors) != tc.errs || len(c.Warnings) != tc.warns {
-				t.Fatalf("errors %d (want %d), warnings %d (want %d): %+v", len(c.Errors), tc.errs, len(c.Warnings), tc.warns, c)
-			}
-		})
-	}
-	if c, _ := CheckConfig([]byte(`{"apps":{}}`), nil); c.Err() == nil {
-		t.Fatal("config without sites accepted")
-	}
+// checkedIngress is the config of a Caddyfile for a gateway with the hot path alone, which
+// brings the directive schild and the rule that a site has it.
+func checkedIngress(ingress config.Ingress, dataDir string) (*Ingress, error) {
+	n, err := ConfigFor{Site: &config.Site{Ingress: ingress}, DataDir: dataDir, Loaded: onlyHotPath()}.CheckCaddyfile(nil, "")
+	return n.Ingress, err
 }
 
-func TestTrustedProxiesWarning(t *testing.T) {
-	const site = "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
-	plain := adapt(t, site)
-	withProxies := adapt(t, "{\n\tservers {\n\t\ttrusted_proxies static 192.0.2.0/24\n\t}\n}\n"+site)
-	if trustedProxiesWarning(plain, []string{"127.0.0.1/32", "::1/128"}) != "" {
-		t.Error("warning for the loopback default")
-	}
-	if trustedProxiesWarning(plain, []string{"192.0.2.0/24"}) == "" {
-		t.Error("no warning for a proxy Caddy does not know")
-	}
-	if trustedProxiesWarning(withProxies, []string{"192.0.2.0/24"}) != "" {
-		t.Error("warning although the Caddyfile sets trusted_proxies")
-	}
+func onlyHotPath() map[string]modules.SchildServiceFactory {
+	return map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory)}
 }
 
 func TestPrepareIngress(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "{\n\tadmin localhost:2019\n\tstorage file_system /var/lib/caddy-old\n}\nhttp://a.example.test {\n\timport sites/*.caddy\n\treverse_proxy 127.0.0.1:9\n}\n")
 	embedded_caddy.WriteFile(t, dir, "sites/schild.caddy", "schild\n")
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: p, Storage: "/data/caddy", DefaultStorage: "/var/lib/schild/caddy"})
+	ing, err := checkedIngress(config.Ingress{Caddyfile: p, CaddyStorage: "/data/caddy"}, "/var/lib/schild")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,12 +56,12 @@ func TestPrepareIngress(t *testing.T) {
 		t.Fatalf("expected warnings for admin and storage: %v", ing.Check.Warnings)
 	}
 	// Without ingress.storage the Caddyfile's storage stays; without both the default.
-	ing, err = PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: "/var/lib/schild/caddy"})
+	ing, err = checkedIngress(config.Ingress{Caddyfile: p}, "/var/lib/schild")
 	if err != nil || ing.StorageRoot != "/var/lib/caddy-old" {
 		t.Fatalf("caddyfile storage: %v %v", ing, err)
 	}
 	p2 := embedded_caddy.WriteFile(t, dir, "Caddyfile2", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
-	ing, err = PrepareIngress(IngressOptions{Caddyfile: p2, DefaultStorage: "/var/lib/schild/caddy"})
+	ing, err = checkedIngress(config.Ingress{Caddyfile: p2}, "/var/lib/schild")
 	if err != nil || ing.StorageRoot != "/var/lib/schild/caddy" {
 		t.Fatalf("default storage: %v %v", ing, err)
 	}
@@ -119,43 +70,14 @@ func TestPrepareIngress(t *testing.T) {
 		t.Fatalf("ingress config changed automatic HTTPS or storage checks: %s", ing.JSON)
 	}
 	p3 := embedded_caddy.WriteFile(t, dir, "Caddyfile3", "http://a.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n")
-	if _, err := PrepareIngress(IngressOptions{Caddyfile: p3, DefaultStorage: "/x"}); err == nil || !strings.Contains(err.Error(), "without schild") {
+	if _, err := checkedIngress(config.Ingress{Caddyfile: p3}, "/x"); err == nil || !strings.Contains(err.Error(), "without schild") {
 		t.Fatalf("unprotected site: %v", err)
 	}
-	if _, err := PrepareIngress(IngressOptions{Caddyfile: filepath.Join(dir, "missing"), DefaultStorage: "/x"}); err == nil {
+	if _, err := checkedIngress(config.Ingress{Caddyfile: filepath.Join(dir, "missing")}, "/x"); err == nil {
 		t.Fatal("missing Caddyfile accepted")
 	}
-	if _, err := PrepareIngress(IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile4", "http://a.example.test {\n\tnot_a_directive\n}\n"), DefaultStorage: "/x"}); err == nil {
+	if _, err := checkedIngress(config.Ingress{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile4", "http://a.example.test {\n\tnot_a_directive\n}\n")}, "/x"); err == nil {
 		t.Fatal("unknown directive accepted")
-	}
-}
-
-// Every server refuses QUIC 0-RTT, also when the Caddyfile allows it: early
-// data can be replayed.
-func TestIngressRefusesEarlyData(t *testing.T) {
-	dir := embedded_caddy.Dir(t)
-	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "{\n\tservers {\n\t\tprotocols h1 h2 h3\n\t}\n}\nhttps://a.example.test {\n\ttls internal\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\nhttp://b.example.test:8081 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: "/var/lib/schild/caddy"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m struct {
-		Apps struct {
-			HTTP struct {
-				Servers map[string]map[string]any `json:"servers"`
-			} `json:"http"`
-		} `json:"apps"`
-	}
-	if err := json.Unmarshal(ing.JSON, &m); err != nil {
-		t.Fatal(err)
-	}
-	if len(m.Apps.HTTP.Servers) < 2 {
-		t.Fatalf("servers: %v", m.Apps.HTTP.Servers)
-	}
-	for name, s := range m.Apps.HTTP.Servers {
-		if s["allow_0rtt"] != false {
-			t.Errorf("server %s: allow_0rtt %v", name, s["allow_0rtt"])
-		}
 	}
 }
 
@@ -166,7 +88,7 @@ func TestValidateIngress(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tlog {\n\t\toutput file %s\n\t}\n}\nhttp://a.example.test:%s {\n\tschild\n\tlog {\n\t\toutput file %s\n\t\tformat json\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n",
 		filepath.Join(dir, "global", "caddy.log"), embedded_caddy.Port(testport.Free(t)), filepath.Join(dir, "sub", "access.log")))
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := checkedIngress(config.Ingress{Caddyfile: p}, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,13 +150,13 @@ func TestPrepareIngressRefusesACMEServer(t *testing.T) {
 		"subroute": "https://ca.example.test {\n\troute {\n\t\tschild\n\t\tacme_server\n\t}\n}\n",
 	} {
 		p := embedded_caddy.WriteFile(t, dir, "Caddyfile-"+name, body)
-		if _, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: filepath.Join(dir, "caddy")}); err == nil || !strings.Contains(err.Error(), "acme_server") {
+		if _, err := checkedIngress(config.Ingress{Caddyfile: p}, dir); err == nil || !strings.Contains(err.Error(), "acme_server") {
 			t.Errorf("%s: acme_server accepted: %v", name, err)
 		}
 	}
 	// tls internal (Caddy's local CA for its own sites) stays available.
 	p := embedded_caddy.WriteFile(t, dir, "Caddyfile-internal", "https://a.example.test {\n\ttls internal\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
-	if _, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: filepath.Join(dir, "caddy")}); err != nil {
+	if _, err := checkedIngress(config.Ingress{Caddyfile: p}, dir); err != nil {
 		t.Fatalf("tls internal refused: %v", err)
 	}
 }

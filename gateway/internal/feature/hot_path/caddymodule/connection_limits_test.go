@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -20,7 +19,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 )
 
@@ -41,7 +39,7 @@ func liveConns(t *testing.T, lim bodylimit.ConnLimits, caddyfile string) (*connl
 	t.Helper()
 	dir := embedded_caddy.Dir(t)
 	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile)
-	ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := checkedCaddyfile(cf, dir)
 	if err != nil {
 		t.Fatal(err)
 	}

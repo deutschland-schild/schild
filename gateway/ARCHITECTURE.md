@@ -144,9 +144,10 @@ the `schild` binary imports it.
   in a command that only checks. A factory sets its own part with
   `modules.ChangesCaddyConfig` and refuses a config with `modules.ChecksCaddyConfig`.
   Every module changes before the first one checks, so a check sees the config as it will
-  run. The core checks after all changes that no site lost the handler `schild`, and sets
+  run, and `schild.hot_path` refuses it when a site lost the handler `schild`. The core sets
   the admin API last. Both hooks are on the factory, because no service exists while a
-  config is checked.
+  config is checked. The rules themselves lie in the folder `for_caddy_config` of each
+  feature.
 - *What survives a reload* is a small value called `...State` in a
   `state_pool.StatePool` of the package `caddymodule`. The core gives it back
   when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).

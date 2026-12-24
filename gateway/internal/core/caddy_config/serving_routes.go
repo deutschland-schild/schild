@@ -335,7 +335,7 @@ func ownRoute(canon string) bool {
 
 var ownRoutes = sync.OnceValue(func() []string {
 	var out []string
-	for _, r := range []map[string]any{serverHeadersRoute(), {"handle": []any{map[string]any{"handler": hot_path.RequestSeenHandler}}}} {
+	for _, r := range []map[string]any{hot_path.HideServerHeadersRoute(), hot_path.RequestSeenRoute()} {
 		raw, _ := json.Marshal(r)
 		canon, _ := canonicalRoute(raw, map[string]string{})
 		out = append(out, canon)

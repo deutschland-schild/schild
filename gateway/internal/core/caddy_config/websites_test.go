@@ -14,8 +14,10 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
+	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 )
 
 // TestSiteBlocksRealWorld runs the Caddyfiles of the FEAT-11/FEAT-04 measurement
@@ -43,7 +45,7 @@ func TestSiteBlocksRealWorld(t *testing.T) {
 				t.Fatal(err)
 			}
 			p, _ := filepath.Abs(filepath.Join(d, "Caddyfile"))
-			ing, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: t.TempDir(), Unprotected: c.Unprotected})
+			ing, err := checkedIngress(config.Ingress{Caddyfile: p, UnprotectedSites: c.Unprotected}, t.TempDir())
 			if ing == nil {
 				t.Fatal(err)
 			}
@@ -165,7 +167,7 @@ a.example.org {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", "{\n\tadmin off\n}\n"+tc.caddyfile+"\n")
-			ing, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: t.TempDir(), Unprotected: tc.unprotected})
+			ing, err := checkedIngress(config.Ingress{Caddyfile: p, UnprotectedSites: tc.unprotected}, t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -234,7 +236,7 @@ www.verein.example {
 	redir https://verein.example{uri}
 }
 `)
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: t.TempDir(), Unprotected: []string{"legacy.example.org"}})
+	ing, err := checkedIngress(config.Ingress{Caddyfile: p, UnprotectedSites: []string{"legacy.example.org"}}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,11 +354,11 @@ http://shared.example.org {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chk, err := CheckConfig(raw, nil)
+	found, err := site_routes.Read(raw, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	blocks, err := SiteBlocks(cf, chk)
+	blocks, err := SiteBlocks(cf, CaddyfileCheck{Sites: found})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 )
 
@@ -39,6 +40,39 @@ func (*HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (mo
 	return impl.NewHotPathService(state), nil
 }
 
+// ChangeCaddyConfig hardens every server. The answers of a website behind upstream.url keep
+// Server and Via.
+func (*HotPathServiceFactory) ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) error {
+	for_caddy_config.HardenServers(next, of.Site.CaddyIngress() && !of.Site.Ingress.ExposeServerHeaders)
+	return nil
+}
+
+// CheckCaddyConfig refuses a config that lets a request reach a backend without schild.
+func (*HotPathServiceFactory) CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) ([]string, error) {
+	if err := for_caddy_config.CheckHardenedServers(next); err != nil {
+		return nil, err
+	}
+	if !of.Site.CaddyIngress() {
+		found, err := for_caddy_config.CheckConfig(next, nil)
+		if err != nil {
+			return nil, err
+		}
+		return nil, found.Err()
+	}
+	found, err := for_caddy_config.CheckConfig(next, of.Site.Ingress.UnprotectedSites)
+	if err != nil {
+		return nil, err
+	}
+	if running != nil {
+		// The command has printed the warnings: they are about the Caddyfile alone.
+		return nil, found.Err()
+	}
+	if w := for_caddy_config.TrustedProxiesWarning(next, of.Site.Ingress.TrustedProxies); w != "" {
+		found.Warnings = append(found.Warnings, w)
+	}
+	return found.Warnings, found.Err()
+}
+
 // serviceOf is the hot path of the gateway g, nil when its start failed. Ask it after
 // g.Started only.
 func serviceOf(g *gateway_of_config.Gateway) *impl.HotPathService {
@@ -46,4 +80,8 @@ func serviceOf(g *gateway_of_config.Gateway) *impl.HotPathService {
 	return service
 }
 
-var _ modules.SchildServiceFactory = (*HotPathServiceFactory)(nil)
+var (
+	_ modules.SchildServiceFactory = (*HotPathServiceFactory)(nil)
+	_ modules.ChangesCaddyConfig   = (*HotPathServiceFactory)(nil)
+	_ modules.ChecksCaddyConfig    = (*HotPathServiceFactory)(nil)
+)

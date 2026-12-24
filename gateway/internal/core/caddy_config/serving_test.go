@@ -265,7 +265,7 @@ func TestRoutesServingAround(t *testing.T) {
 // A server with nothing but the routes schild puts in front has no
 // settings that count.
 func TestRoutesServingOwnRoutes(t *testing.T) {
-	front, _ := json.Marshal([]any{serverHeadersRoute(), map[string]any{"handle": []any{map[string]any{"handler": hot_path.RequestSeenHandler}}}})
+	front, _ := json.Marshal([]any{hot_path.HideServerHeadersRoute(), hot_path.RequestSeenRoute()})
 	routes := strings.TrimSuffix(strings.TrimPrefix(string(front), "["), "]")
 	cfg := func(server, more string) []byte {
 		return []byte(`{"apps":{"http":{"servers":{"srv0":{"listen":[":80"],` + server + `"routes":[` + routes + more + `]}}}}}`)

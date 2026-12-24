@@ -14,7 +14,6 @@ const hetznerTokenEnv = "LIBDNS_HETZNER_TOKEN"
 
 type IngressOptions struct {
 	Caddyfile, Storage, DefaultStorage string
-	ExposeServerHeaders                bool
 }
 
 type Ingress struct {

@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 )
 
@@ -33,7 +31,7 @@ func TestSharedGateAcrossLoads(t *testing.T) {
 		for _, s := range sites {
 			fmt.Fprintf(&b, "http://%s:%s {\n\tschild\n\treverse_proxy %s\n}\n", s, p, strings.TrimPrefix(backend.URL, "http://"))
 		}
-		ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", b.String()), DefaultStorage: filepath.Join(dir, "caddy")})
+		ing, err := checkedCaddyfile(embedded_caddy.WriteFile(t, dir, "Caddyfile", b.String()), dir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,7 +94,7 @@ func TestPanicRecovered(t *testing.T) {
 	addr := testport.Free(t)
 	p := embedded_caddy.Port(addr)
 	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n}\nhttp://a.example.test:%s {\n\tschild\n\treverse_proxy %s\n}\n", p, strings.TrimPrefix(backend.URL, "http://")))
-	ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := checkedCaddyfile(cf, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +143,7 @@ func TestIngressTimeoutFailClosed(t *testing.T) {
 	p := embedded_caddy.Port(addr)
 	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n}\nhttp://a.example.test:%s {\n\timport %s\n\treverse_proxy %s\n}\n", p,
 		embedded_caddy.WriteFile(t, dir, "schild.caddy", "schild\n"), strings.TrimPrefix(backend.URL, "http://")))
-	ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := checkedCaddyfile(cf, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
