@@ -108,7 +108,7 @@ func (s *RuntimeConfigStore) NotApplied() bool { return s.notApplied.Load() }
 
 // EffectiveConfig is what counts for a gateway with this config file.
 func (s *RuntimeConfigStore) EffectiveConfig(file RetentionConfig) RetentionConfig {
-	return effectiveConfig(file, s.current)
+	return file.with(s.current)
 }
 
 // Change stores the fields that change sets, with the entry of the audit log in the
@@ -123,7 +123,7 @@ func (s *RuntimeConfigStore) Change(ctx context.Context, audit audit_log.Records
 		return err
 	}
 	entry := audit_log.One("settings.set", "retention", "",
-		map[string]any{"retention": effectiveConfig(file, s.current)}, map[string]any{"retention": effectiveConfig(file, next)})
+		map[string]any{"retention": file.with(s.current)}, map[string]any{"retention": file.with(next)})
 	if err := audit.Change(ctx, entry, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
 		return err
 	}

@@ -81,9 +81,9 @@ func (c RetentionRuntimeConfig) Check() error {
 	return nil
 }
 
-// effectiveConfig is what counts: the config file, and on top of it what people
+// with is what counts: the config file, and on top of it what people
 // changed in the dashboard.
-func effectiveConfig(file RetentionConfig, runtime RetentionRuntimeConfig) RetentionConfig {
+func (file RetentionConfig) with(runtime RetentionRuntimeConfig) RetentionConfig {
 	set := func(v *int, days *int) {
 		if days != nil {
 			*v = *days

@@ -26,8 +26,8 @@ func TestRuntimeConfigTakesWhatTheFileTakes(t *testing.T) {
 			continue
 		}
 		defaults := RetentionConfig{RawIPDays: 14, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}
-		if err == nil && effectiveConfig(defaults, runtime) != RetentionConfig(site.Retention) {
-			t.Errorf("%s: %+v, and in the file %+v", text, effectiveConfig(defaults, runtime), site.Retention)
+		if err == nil && defaults.with(runtime) != RetentionConfig(site.Retention) {
+			t.Errorf("%s: %+v, and in the file %+v", text, defaults.with(runtime), site.Retention)
 		}
 	}
 }
