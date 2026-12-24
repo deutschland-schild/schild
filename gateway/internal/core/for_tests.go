@@ -2,10 +2,14 @@
 
 package core
 
-import "github.com/deutschland-schild/schild/gateway/internal/core/modules"
+import (
+	"context"
 
-// The tests of the features run whole gateways and lie with their features. This is what they
-// need of a Gateway and nobody else may use: a release build does not have it.
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+)
+
+// The tests that run whole gateways lie in packages of their own, core/test and
+// feature/<name>/test. This is what they need of a Gateway and nobody else may use: a release build does not have it.
 
 // Core is what the modules of the config that runs got from the core.
 func (gw *Gateway) Core() modules.SchildCore { return gw.core() }
@@ -23,4 +27,9 @@ func (gw *Gateway) SettingsLeft(next *modules.WebsitesOfConfig) []string {
 func (gw *Gateway) IngressInForce() (cfgJSON, text []byte, additional string) {
 	n := gw.ingress.Now()
 	return n.JSON, n.Text, n.SiteBlocksOfModules["schild.dynamic_routes"]
+}
+
+// StartLoop starts a loop of the gateway itself.
+func (gw *Gateway) StartLoop(name string, f func(context.Context)) {
+	gw.loops.Start(gw.loopsCtx, name, f)
 }

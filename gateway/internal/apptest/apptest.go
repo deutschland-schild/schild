@@ -5,7 +5,7 @@
 //
 // # Which test may run in parallel
 //
-// The tests that run whole gateways (internal/core and feature/<name>/test)
+// The tests that run whole gateways (core/test and feature/<name>/test)
 // wait for real time most of the time, so they run in parallel where nothing of the
 // process is theirs alone. A test function calls Parallel(t) of this package as its
 // first statement (never t.Parallel itself, see there for the reason) unless one of

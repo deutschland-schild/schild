@@ -14,13 +14,13 @@ GATEWAY_BUILDER ?= $(BUILDX_BUILDER) ## docker buildx builder for gateway-image 
 .PHONY: gateway-smoke gateway-tarball gateway-deb gateway-pkgtest gateway-geo-pin
 .PHONY: gateway-unit gateway-test gateway-race gateway-bench gateway-coraza gateway-run gateway-image gateway-agent gateway-agent-deps gateway-bot-snapshot bot-snapshot gateway-crowdsec-snapshot crowdsec-snapshot
 
-# The packages whose tests run whole gateways: internal/core and the folder test of a feature. The
+# The packages whose tests run whole gateways: the folder test of internal/core and of a feature. The
 # list comes from the folders, so a new one is picked up automatically. Their tests wait for real time and most
 # of them cannot run in parallel inside one process (issue #57). So the tests of a package run as
 # APP_TEST_PROCS processes side by side, from one test binary (internal/tools/splittest). The default fits the
-# four cores of a hosted runner. `go test ./internal/core` works as well and runs them in one process.
-WHOLE_GATEWAY = ./internal/core $$(ls -d ./internal/feature/*/test)
-NOT_WHOLE_GATEWAY = grep -vE '/internal/core$$|/internal/feature/[^/]+/test$$'
+# four cores of a hosted runner. `go test ./internal/core/test` works as well and runs them in one process.
+WHOLE_GATEWAY = $$(ls -d ./internal/core/test ./internal/feature/*/test)
+NOT_WHOLE_GATEWAY = grep -vE '/internal/(core|feature/[^/]+)/test$$'
 APP_TEST_PROCS ?= 4 ## processes that run the tests of one whole-gateway package in parallel (splittest)
 # The parallel tests of such a package run in processes of at most this many tests, one process after the
 # other: a test process keeps memory of every test it ran (11 GiB for 112 under the race detector).
@@ -57,7 +57,7 @@ gateway-unit: ## fast unit tests: go test -short on ./internal/... without the w
 	cd gateway && $(GO) test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) $$($(GO) list ./internal/... | $(NOT_WHOLE_GATEWAY))
 
 gateway-test: ## go vet (dev and release tags) + the full gateway test suite
-	cd gateway && $(GO) vet ./... && $(GO) vet -tags release ./... && $(call GATEWAY_GO_TEST,$(GO_TEST_FLAGS)) && $(GO) test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) -tags release ./internal/core
+	cd gateway && $(GO) vet ./... && $(GO) vet -tags release ./... && $(call GATEWAY_GO_TEST,$(GO_TEST_FLAGS)) && $(GO) test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) -tags release ./internal/core ./internal/core/test
 
 gateway-race: ## tests with the race detector (needs cgo; short mode like make test)
 	# 25 minutes for a package (GO_TEST_TIMEOUT) and 15 for a run of splittest (APP_TEST_TIMEOUT) stay below

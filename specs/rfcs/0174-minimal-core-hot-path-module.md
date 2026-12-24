@@ -1112,6 +1112,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 - [x] The files that lie directly in `internal/core`
   - The claim on `TMPDIR` is in `lib/body_temp`. `lifecycle.go` and `loops.go` are gone: `Component`, `Reloadable` and `Cleaner` had no user but their test. The one loop of the core starts in `Gateway.Loops`. Six small files joined the files of their subject.
   - The tests of a feature in a whole gateway moved from `internal/core` to `feature/<name>/test`, without a change to what they check. What several of them need is in `apptest`, `apptest/group_of_gateways`, `apptest/reload_bench` and `apptest/api_clients`.
+  - The tests of the core in a whole gateway are in `core/test`. In `internal/core` lie only tests of its private parts.
   - `core/for_tests.go` (tag `!release`) gives the tests outside of the core what they need of a `Gateway`.
   - `TestModuleImports` lets everything below `internal/apptest` import any `impl`, and refuses an import of `internal/apptest` in code that is no test.
   - `make gateway-test` runs `splittest` for each of these packages. `make gateway-unit` leaves them out.

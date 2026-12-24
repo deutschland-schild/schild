@@ -2,7 +2,7 @@
 // by side. It is for a package whose tests wait for real time and cannot all
 // run in parallel inside one process (internal/core: issue #57).
 //
-//	go run ./internal/tools/splittest [-procs N] [-batch M] [-only sequential|parallel] [-pkg ./internal/core] [flags of go test]
+//	go run ./internal/tools/splittest [-procs N] [-batch M] [-only sequential|parallel] [-pkg ./internal/core/test] [flags of go test]
 //
 // The flags of go test are passed on: those of the build (-race, -tags) to
 // the one build of the test binary, the others (-short, -run, -v, -timeout)

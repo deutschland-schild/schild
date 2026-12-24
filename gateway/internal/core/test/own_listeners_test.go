@@ -1,6 +1,6 @@
 //go:build !release
 
-package core_test
+package test
 
 import (
 	"net"
