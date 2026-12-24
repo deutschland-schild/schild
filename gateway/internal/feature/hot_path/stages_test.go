@@ -3,34 +3,12 @@ package hot_path
 import (
 	"errors"
 	"net/http/httptest"
-	"net/netip"
 	"testing"
-	"time"
 )
 
-// In a build without the module, the value for "not there" stands for the stage. It has
-// nothing to say, and nobody has to check for nil.
+// In a build without the module, the value for "not there" stands for it, and nobody has to
+// check for nil.
 func TestAbsentStagesHaveNothingToSay(t *testing.T) {
-	r := httptest.NewRequest("POST", "https://shop.example/login?a=1", nil)
-	client := netip.MustParseAddr("192.0.2.7")
-	facts := RequestFacts{Start: time.Now(), Website: "shop.example", Client: client}
-
-	if facts.FromOwnAddress() {
-		t.Error("allowlist: the address is an own one")
-	}
-	watched, behaviour := NoBehaviourStage.BehaviourStage().Answer(r, facts)
-	if watched == nil {
-		t.Fatal("behaviour: no WatchedRequest")
-	}
-	for stage, result := range map[string]StageResult{
-		"behaviour":           behaviour,
-		"behaviour inspected": watched.AnswerInspected(r, InspectedRequest{}),
-	} {
-		if result.Outcome != GoesOn || result.Write != nil || result.Sources != nil {
-			t.Errorf("%s: %+v, want nothing", stage, result)
-		}
-	}
-	watched.Finished(FinishedRequest{})
 	NoFinishedStage.FinishedStage().Finished(FinishedRequest{})
 
 	group := NoGroupStage.GroupStage()

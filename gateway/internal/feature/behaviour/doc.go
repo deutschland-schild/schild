@@ -43,17 +43,17 @@
 //
 // An engine judges every request, and the rest stands around it:
 //
-//	request --> for_hot_path --> behaviour_engine --> events, incidents
-//	                                   |          ^
-//	                                   v          |
-//	                               keptBlocks   groupBlocks <--> group
-//	                                   |
-//	                                   v
-//	                               schild.db
+//	request --> Answer --> behaviour_engine --> events, incidents
+//	                             |          ^
+//	                             v          |
+//	                         keptBlocks   groupBlocks <--> group
+//	                             |
+//	                             v
+//	                         schild.db
 //
 // # Implementation details
 //
-//   - for_hot_path: takes from a request what the engine judges it by, and writes the
+//   - Answer: takes from a request what the engine judges it by, and writes the
 //     page for a client that is stopped.
 //   - behaviour_engine: counts, and decides about blocks and limits. It keeps all of it in
 //     memory and waits for nobody.

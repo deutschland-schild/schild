@@ -167,7 +167,7 @@ func useBehaviour(g *Gate, e *behaviour_engine.Engine) {
 // catalogue.
 func useBehaviourWithBots(g *Gate, e *behaviour_engine.Engine, catalogue bots_contract.BotMatcher) {
 	m := *g.mods.Load()
-	m.Behaviour = (&behaviour.EngineForHotPath{Engine: e, Released: releasedOf(g), Bots: catalogue}).BehaviourStage()
+	m.Behaviour = &behaviour.EngineForHotPath{Engine: e, Released: releasedOf(g), Bots: catalogue}
 	g.UseModules(m)
 }
 

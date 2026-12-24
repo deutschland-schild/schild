@@ -72,7 +72,7 @@ type InspectionFindings struct {
 	Hits []decide.Hit
 	// BlockingRules are those of RuleKeys that a block goes back to.
 	BlockingRules []string
-	// CountedRules are the rules that the BehaviourStage counts for a client who hits rules
+	// CountedRules are the rules that the module schild.behaviour counts for a client who hits rules
 	// again and again.
 	CountedRules []int
 }

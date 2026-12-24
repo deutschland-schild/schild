@@ -65,7 +65,6 @@ func (m blockedAddressesModule) AnswerBlockedAddress(*http.Request, hot_path.Req
 	return hot_path.StageResult{}
 }
 
-func (m behaviourModule) BehaviourStage() hot_path.BehaviourStage { return m }
 func (m behaviourModule) Answer(*http.Request, hot_path.RequestFacts) (hot_path.WatchedRequest, hot_path.StageResult) {
 	m.note("behaviour")
 	return m, hot_path.StageResult{}

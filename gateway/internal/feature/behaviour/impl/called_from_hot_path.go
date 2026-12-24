@@ -1,35 +1,61 @@
-package for_hot_path
+package impl
 
 import (
 	"mime"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
 
-// behaviourStage stands between the hot path and the engine. The engine knows no HTTP and
-// reads no body: what it judges a request by is taken from the request here, and the pages
+// judgesRequests is what the answers to a request ask: EngineForHotPath. The engine knows no HTTP
+// and reads no body. What it judges a request by is taken from the request here, and the pages
 // for a client it stops are written here.
-type behaviourStage struct {
-	behaviour behaviour.CalledFromHotPath
+type judgesRequests interface {
+	// Check looks for a block of the client, and takes the request into the rate limits.
+	Check(r *behaviour_engine.Request) (block behaviour.Block, blocked bool, hit behaviour_engine.RateLimitHit)
+	// ResolveLogin says whether r is a login attempt of a known application, and returns the
+	// fields that can carry the user name. form is called at most once.
+	ResolveLogin(r *behaviour_engine.Request, form func() behaviour_engine.Form) (userFields []string)
+	// AccountWait is the wait of an account under attack.
+	AccountWait(r *behaviour_engine.Request, userHash uint64) behaviour_engine.RateLimitHit
+	// ShapeBlocked: a wave of requests of this shape runs.
+	ShapeBlocked(shape string, at time.Time) (incident string, blocked bool)
+	// Observe counts r at its end, and may block the client from then on.
+	Observe(r *behaviour_engine.Request, outcome behaviour_engine.Outcome)
+
+	// JA4Header is the header with the fingerprint of a trusted TLS terminator, "" for none.
+	JA4Header() string
+	// FingerprintID and HashUser hash with a key of this process, so that neither a
+	// fingerprint nor a user name is kept.
+	FingerprintID(kind, raw string) string
+	HashUser(name string) uint64
+	// IsFalseBot: userAgent names a bot whose addresses do not include client.
+	IsFalseBot(userAgent string, client netip.Addr) bool
 }
 
-func NewBehaviourStage(b behaviour.CalledFromHotPath) hot_path.BehaviourStage {
-	return &behaviourStage{behaviour: b}
+func (m *BehaviourService) Answer(r *http.Request, facts hot_path.RequestFacts) (hot_path.WatchedRequest, hot_path.StageResult) {
+	return m.forHotPath.Answer(r, facts)
 }
 
-func (s *behaviourStage) Answer(r *http.Request, facts hot_path.RequestFacts) (hot_path.WatchedRequest, hot_path.StageResult) {
-	w := &watchedRequest{behaviour: s.behaviour, own: facts.FromOwnAddress()}
-	s.read(&w.ClientRequest, r, facts)
-	block, blocked, hit := s.behaviour.Check(&w.ClientRequest)
+func (e *EngineForHotPath) Answer(r *http.Request, facts hot_path.RequestFacts) (hot_path.WatchedRequest, hot_path.StageResult) {
+	return answerWatched(e, r, facts)
+}
+
+func answerWatched(engine judgesRequests, r *http.Request, facts hot_path.RequestFacts) (hot_path.WatchedRequest, hot_path.StageResult) {
+	w := &watchedRequest{engine: engine, own: facts.FromOwnAddress()}
+	readRequest(engine, &w.Request, r, facts)
+	block, blocked, hit := engine.Check(&w.Request)
 	switch {
 	case blocked:
 		return w, w.paused(block)
@@ -43,7 +69,7 @@ func (s *behaviourStage) Answer(r *http.Request, facts hot_path.RequestFacts) (h
 
 var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 
-func (s *behaviourStage) read(q *behaviour.ClientRequest, r *http.Request, facts hot_path.RequestFacts) {
+func readRequest(engine judgesRequests, q *behaviour_engine.Request, r *http.Request, facts hot_path.RequestFacts) {
 	client := facts.Client.Unmap()
 	method := strings.ToUpper(r.Method)
 	if !methodRe.MatchString(method) {
@@ -52,11 +78,11 @@ func (s *behaviourStage) read(q *behaviour.ClientRequest, r *http.Request, facts
 	own, ofWebsite := facts.FromOwnAddress(), facts.Allowlist.OfWebsite
 	q.Time, q.Received, q.IP = facts.Start, facts.Start, client
 	q.Allowlisted, q.WebsiteAllowlisted = own && !ofWebsite, own && ofWebsite
-	q.TrustedProxy, q.BotImpersonator = facts.ClientIsProxy, s.behaviour.IsFalseBot(r.UserAgent(), client)
+	q.TrustedProxy, q.BotImpersonator = facts.ClientIsProxy, engine.IsFalseBot(r.UserAgent(), client)
 	q.Client = events.Client{IP: client.String(), Attribution: facts.ClientAttribution, Allowlisted: own, Geo: events.Geo(facts.Geo)}
 	q.Client.Geo.City, q.Client.Geo.ASOrg = trim(facts.Geo.City, 128), trim(facts.Geo.ASOrg, 256)
 	q.Method, q.Host, q.Path, q.RawQuery, q.UserAgent = method, r.Host, r.URL.Path, r.URL.RawQuery, r.UserAgent()
-	s.fingerprint(q, r, facts.PeerIsProxy)
+	fingerprint(engine, q, r, facts.PeerIsProxy)
 }
 
 func trim(s string, n int) string { return s[:min(len(s), n)] }
@@ -64,10 +90,10 @@ func trim(s string, n int) string { return s[:min(len(s), n)] }
 // watchedRequest is the one object of a request, so that the later calls of the hot path
 // allocate little.
 type watchedRequest struct {
-	behaviour.ClientRequest
-	behaviour behaviour.CalledFromHotPath
-	outcome   behaviour.RequestOutcome
-	own       bool // no rule and no wait stops an own address
+	behaviour_engine.Request
+	engine  judgesRequests
+	outcome behaviour_engine.Outcome
+	own     bool // no rule and no wait stops an own address
 }
 
 func (w *watchedRequest) AnswerInspected(r *http.Request, inspected hot_path.InspectedRequest) hot_path.StageResult {
@@ -76,18 +102,18 @@ func (w *watchedRequest) AnswerInspected(r *http.Request, inspected hot_path.Ins
 	if len(inspected.CountedRules) > 0 && !w.own {
 		w.outcome.ShapeRules = sortedUnique(inspected.CountedRules)
 		w.outcome.Shape = requestShapeSig(r, inspected.Parameters, w.outcome.ShapeRules)
-		if incident, ok := w.behaviour.ShapeBlocked(w.outcome.Shape, w.Time); ok {
-			return w.blocked(behaviour.ShapeSource, incident)
+		if incident, ok := w.engine.ShapeBlocked(w.outcome.Shape, w.Time); ok {
+			return w.blocked(behaviour_engine.ShapeSource, incident)
 		}
 	}
-	fields := w.behaviour.ResolveLogin(&w.ClientRequest, func() behaviour.LoginForm { return loginForm(r, inspected.Body) })
+	fields := w.engine.ResolveLogin(&w.Request, func() behaviour_engine.Form { return loginForm(r, inspected.Body) })
 	if len(fields) == 0 {
 		return hot_path.StageResult{}
 	}
-	w.outcome.UserHash, w.outcome.HasUser = loginUserHash(r, inspected.Body, fields, w.behaviour.HashUser)
+	w.outcome.UserHash, w.outcome.HasUser = loginUserHash(r, inspected.Body, fields, w.engine.HashUser)
 	if w.outcome.HasUser && !w.own {
 		// FEAT-06 account_slowdown: an attacked account waits, never locks.
-		if hit := w.behaviour.AccountWait(&w.ClientRequest, w.outcome.UserHash); hit.Stops() {
+		if hit := w.engine.AccountWait(&w.Request, w.outcome.UserHash); hit.Stops() {
 			return w.tooMany(hit)
 		}
 	}
@@ -100,9 +126,9 @@ func (w *watchedRequest) Finished(request hot_path.FinishedRequest) {
 	if request.Forwarded {
 		// Status, redirect target and cookie names only (login failure
 		// patterns of the presets); never a body or a cookie value.
-		w.outcome.Response = behaviour.WebsiteResponse{Status: request.Status, Location: request.ResponseHeader.Get("Location"), CookieNames: cookieNames(request.ResponseHeader)}
+		w.outcome.Response = behaviour_engine.Response{Status: request.Status, Location: request.ResponseHeader.Get("Location"), CookieNames: cookieNames(request.ResponseHeader)}
 	}
-	w.behaviour.Observe(&w.ClientRequest, w.outcome)
+	w.engine.Observe(&w.Request, w.outcome)
 }
 
 // blocked refuses this request, paused every request of the client until the block ends.
@@ -122,8 +148,8 @@ func (w *watchedRequest) paused(block behaviour.Block) hot_path.StageResult {
 }
 
 // tooMany answers with Retry-After; an API client gets problem details.
-func (w *watchedRequest) tooMany(hit behaviour.RateLimitHit) hot_path.StageResult {
-	seconds := behaviour.RetryAfterSeconds(hit.RetryAfter)
+func (w *watchedRequest) tooMany(hit behaviour_engine.RateLimitHit) hot_path.StageResult {
+	seconds := behaviour_engine.RetryAfterSeconds(hit.RetryAfter)
 	return refused("ratelimit:"+hit.LimitID, "", func(rw http.ResponseWriter, r *http.Request) int {
 		blockpage.WriteRateLimited(rw, r, seconds, w.Received)
 		return http.StatusTooManyRequests
@@ -162,3 +188,5 @@ func cookieNames(h http.Header) []string {
 	}
 	return out
 }
+
+var _ judgesRequests = (*EngineForHotPath)(nil)

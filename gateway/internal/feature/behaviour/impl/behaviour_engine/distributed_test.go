@@ -9,7 +9,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
@@ -72,7 +71,7 @@ func stuffing(e *Engine, c *clock, n int, fp string, netClass string) {
 		ip := fmt.Sprintf("198.18.%d.%d", i/250, i%250+1)
 		rq := req(c, ip, netClass, "POST", "/wp-login.php")
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
-		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, behaviour.FingerprintHeaders, true
+		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, FingerprintHeaders, true
 		if v := check(e, rq); v.blocked || v.RateLimited {
 			c.add(50 * time.Millisecond)
 			continue
@@ -127,7 +126,7 @@ func TestRotatingCredentialStuffingOneStack(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		u := req(c, "192.0.2.77", "residential", "POST", "/wp-login.php")
 		u.CookieNames = []string{"wordpress_test_cookie"}
-		u.Fingerprint, u.FPKind = "3f9a0c11b2d4", behaviour.FingerprintHeaders // same header set as the cluster: never overrides the cookie
+		u.Fingerprint, u.FPKind = "3f9a0c11b2d4", FingerprintHeaders // same header set as the cluster: never overrides the cookie
 		if v := check(e, u); v.RateLimited || v.blocked {
 			t.Fatalf("legitimate user with session cookie stopped: %+v", v)
 		}
@@ -144,7 +143,7 @@ func TestStrongFingerprintOverridesCookie(t *testing.T) {
 	for i := 0; i < 300; i++ {
 		rq := req(c, fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), "residential", "POST", "/wp-login.php")
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
-		rq.Fingerprint, rq.FPKind, rq.StrongFP = "a1b2c3d4e5f6", behaviour.FingerprintJA4, true
+		rq.Fingerprint, rq.FPKind, rq.StrongFP = "a1b2c3d4e5f6", FingerprintJA4, true
 		rq.CookieNames = []string{"wordpress_test_cookie"} // the bot replays the form cookie
 		if v := check(e, rq); v.RateLimited {
 			c.add(50 * time.Millisecond)
@@ -367,7 +366,7 @@ func TestDistributedFloodBounded(t *testing.T) {
 			p = fmt.Sprintf("/api/x%d", i%5000)
 		}
 		rq := &Request{Time: c.t, IP: a, Method: "POST", Host: fmt.Sprintf("site%d.example", i%300), Path: p, UserAgent: rotatingUAs[i%5],
-			Fingerprint: fmt.Sprintf("%012x", i), FPKind: behaviour.FingerprintHeaders, Client: events.Client{IP: a.String(), Attribution: "tcp_peer", Geo: events.Geo{Country: "ZZ", NetClass: "residential"}}}
+			Fingerprint: fmt.Sprintf("%012x", i), FPKind: FingerprintHeaders, Client: events.Client{IP: a.String(), Attribution: "tcp_peer", Geo: events.Geo{Country: "ZZ", NetClass: "residential"}}}
 		check(e, rq)
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 401}, HasUser: true, UserHash: uint64(i) * 0x9e3779b97f4a7c15,
 			Shape: fmt.Sprintf("sha256:%064x", i), ShapeRules: []int{942100}})
@@ -391,7 +390,7 @@ func TestDistributedFloodBounded(t *testing.T) {
 
 func TestFingerprintID(t *testing.T) {
 	const a = "HTTP/1.1|accept|text/html"
-	if FingerprintID(behaviour.FingerprintHeaders, a) == FingerprintID(behaviour.FingerprintJA4, a) || len(FingerprintID(behaviour.FingerprintHeaders, a)) != 12 {
+	if FingerprintID(FingerprintHeaders, a) == FingerprintID(FingerprintJA4, a) || len(FingerprintID(FingerprintHeaders, a)) != 12 {
 		t.Fatal("fingerprint id")
 	}
 }

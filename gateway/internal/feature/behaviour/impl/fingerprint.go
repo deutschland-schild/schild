@@ -1,4 +1,4 @@
-package for_hot_path
+package impl
 
 import (
 	"net/http"
@@ -7,21 +7,21 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/useragent"
 )
 
 // fingerprint fills the FEAT-06 (distributed waves) fields: JA4 only from the configured header
 // of a trusted TLS terminator (concept 24 section 10), else the low-entropy
 // header set; stage-0 inconsistency; the names of the cookies sent.
-func (s *behaviourStage) fingerprint(q *behaviour.ClientRequest, r *http.Request, trusted bool) {
-	if h := s.behaviour.JA4Header(); h != "" && trusted {
+func fingerprint(engine judgesRequests, q *behaviour_engine.Request, r *http.Request, trusted bool) {
+	if h := engine.JA4Header(); h != "" && trusted {
 		if v := r.Header.Get(h); validJA4(v) {
-			q.Fingerprint, q.FPKind, q.StrongFP = s.behaviour.FingerprintID(behaviour.FingerprintJA4, v), behaviour.FingerprintJA4, true
+			q.Fingerprint, q.FPKind, q.StrongFP = engine.FingerprintID(behaviour_engine.FingerprintJA4, v), behaviour_engine.FingerprintJA4, true
 		}
 	}
 	if q.Fingerprint == "" {
-		q.Fingerprint, q.FPKind = s.behaviour.FingerprintID(behaviour.FingerprintHeaders, headerFingerprint(r.Proto, r.Header)), behaviour.FingerprintHeaders
+		q.Fingerprint, q.FPKind = engine.FingerprintID(behaviour_engine.FingerprintHeaders, headerFingerprint(r.Proto, r.Header)), behaviour_engine.FingerprintHeaders
 	}
 	https := r.TLS != nil || (trusted && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"))
 	q.Inconsistent = inconsistent(r.UserAgent(), r.Header, https)

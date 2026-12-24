@@ -17,7 +17,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -153,10 +152,6 @@ func (m *BehaviourService) Load(ctx context.Context) error {
 	return nil
 }
 
-func (m *BehaviourService) BehaviourStage() hot_path.BehaviourStage {
-	return m.forHotPath.BehaviourStage()
-}
-
 // UseSettings also brings back the kept blocks, the first time: they need the
 // modules schild.geo and schild.allowlist, which have loaded what they stored by then.
 func (m *BehaviourService) UseSettings(ctx context.Context, s modules.Settings) {
@@ -212,7 +207,7 @@ var (
 	_ modules.SchildService                       = (*BehaviourService)(nil)
 	_ modules.LoadsStoredState                    = (*BehaviourService)(nil)
 	_ modules.ConnectsToOthers                    = (*BehaviourService)(nil)
-	_ hot_path.ProvidesBehaviourStage             = (*BehaviourService)(nil)
+	_ behaviour.CalledFromHotPath                 = (*BehaviourService)(nil)
 	_ modules.TakesSettings                       = (*BehaviourService)(nil)
 	_ behaviour.Blocks                            = (*BehaviourService)(nil)
 	_ behaviour.EndsBlocks                        = (*BehaviourService)(nil)

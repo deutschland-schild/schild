@@ -1,4 +1,4 @@
-package for_hot_path
+package impl
 
 import (
 	"hash/fnv"
@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// hashUser takes a name as behaviour.CalledFromHotPath.HashUser does: neither case nor spaces
+// hashUser takes a name as behaviour_engine.HashUser does: neither case nor spaces
 // around it make another user.
 func hashUser(name string) uint64 {
 	h := fnv.New64a()

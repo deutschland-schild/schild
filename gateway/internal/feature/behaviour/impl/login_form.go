@@ -1,4 +1,4 @@
-package for_hot_path
+package impl
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/php_form"
 )
 
@@ -15,16 +15,16 @@ import (
 const formHead = 64 << 10
 
 // loginForm is the body as the form PHP makes of it, for a login route
-// whose meaning hangs on a body field (behaviour.LoginForm). Only two bodies are
+// whose meaning hangs on a body field (behaviour_engine.Form). Only two bodies are
 // clear: none, and one urlencoded form that fits formHead under a single,
 // well-formed Content-Type. Everything else is opaque, also a type PHP
 // would not parse: which parser the backend picks for an odd header is not
 // ours to guess.
-func loginForm(r *http.Request, body func() (io.Reader, error)) behaviour.LoginForm {
+func loginForm(r *http.Request, body func() (io.Reader, error)) behaviour_engine.Form {
 	if body == nil {
-		return behaviour.LoginForm{}
+		return behaviour_engine.Form{}
 	}
-	opaque := behaviour.LoginForm{Opaque: true}
+	opaque := behaviour_engine.Form{Opaque: true}
 	cts := r.Header.Values("Content-Type")
 	if len(cts) != 1 {
 		return opaque
@@ -40,7 +40,7 @@ func loginForm(r *http.Request, body func() (io.Reader, error)) behaviour.LoginF
 	if err != nil || len(head) > formHead {
 		return opaque
 	}
-	return behaviour.LoginForm{Fields: string(head)}
+	return behaviour_engine.Form{Fields: string(head)}
 }
 
 // loginUserHash reads the user name of a login attempt from the body the

@@ -51,23 +51,13 @@ const (
 	WouldHaveBlocked
 )
 
-// BehaviourStage looks at a client over several of its requests: its blocks, the rate
-// limits and the scenarios.
-type BehaviourStage interface {
-	// Answer looks for a block of the client and takes the request into the rate limits.
-	// The hot path asks only for a client whose address it knows. WouldHaveBlocked is a rate
-	// limit that only observes. What the stage has to remember of this request lies in the
-	// WatchedRequest, which is never nil.
-	Answer(r *http.Request, facts RequestFacts) (WatchedRequest, StageResult)
-}
-
-// WatchedRequest is a request that the BehaviourStage let pass. The hot path calls it again
-// and does not look inside.
+// WatchedRequest is a request that the module schild.behaviour let pass. The hot path calls it
+// again and does not look inside.
 type WatchedRequest interface {
 	// AnswerInspected is asked when the rules let the request pass and before it goes to
 	// the website: only now the user name of a login is known.
 	AnswerInspected(r *http.Request, inspected InspectedRequest) StageResult
-	// Finished is not called for a request that this stage has answered.
+	// Finished is not called for a request that was answered.
 	Finished(request FinishedRequest)
 }
 
@@ -80,29 +70,6 @@ type InspectedRequest struct {
 	// CountedRules are those of InspectionFindings.
 	CountedRules []int
 }
-
-type ProvidesBehaviourStage interface {
-	BehaviourStage() BehaviourStage
-}
-
-// NoBehaviourStage watches nobody.
-var NoBehaviourStage ProvidesBehaviourStage = noBehaviourStage{}
-
-type noBehaviourStage struct{}
-
-func (s noBehaviourStage) BehaviourStage() BehaviourStage { return s }
-
-func (noBehaviourStage) Answer(*http.Request, RequestFacts) (WatchedRequest, StageResult) {
-	return notWatched{}, StageResult{}
-}
-
-type notWatched struct{}
-
-func (notWatched) AnswerInspected(*http.Request, InspectedRequest) StageResult {
-	return StageResult{}
-}
-
-func (notWatched) Finished(FinishedRequest) {}
 
 // GroupStage says whether this gateway takes traffic from the balancer of its group.
 type GroupStage interface {
@@ -130,7 +97,5 @@ func (noGroupStage) InService() bool { return true }
 func (noGroupStage) Leaving() bool { return false }
 
 var (
-	_ BehaviourStage = noBehaviourStage{}
-	_ WatchedRequest = notWatched{}
-	_ GroupStage     = noGroupStage{}
+	_ GroupStage = noGroupStage{}
 )
