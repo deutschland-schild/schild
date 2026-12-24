@@ -10,14 +10,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_integration_api"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
-
-func (m *BehaviourService) IntegrationEndpoints() []integrationapi.Endpoint {
-	return for_integration_api.Endpoints(m)
-}
 
 // ReleaseIncident finds nothing when the incident belongs to another website.
 //

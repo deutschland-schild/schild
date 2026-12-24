@@ -27,12 +27,13 @@
 //
 //   - Blocks: the dashboard and the agent API show, set and lift the blocks of clients
 //   - ReleasesIncidents: the owner of a website ends the block of a visitor it needs
-//     (for_integration_api)
+//     (IntegrationEndpoints)
 //   - Rules: the dashboard shows scenarios, limits and waves, and changes their settings
 //   - EndsBlocks: the allowlist ends the block of an address that becomes an own one
-//   - ReadsStoredSettings: for_preflight asks which changed settings would not apply
 //
-// In a group of gateways the settings are shared with for_cluster. The service itself
+// `schild preflight` asks which changed settings a start would not apply (PreflightChecks).
+//
+// In a group of gateways the settings are shared (SharedValues). The service itself
 // fulfils cluster.SharesBlocks and SharesCounts: a block of the group starts and ends under the locks of the engine, like one that starts here.
 //
 // `schild firewall` runs next to the gateway. It gets the blocks from the agent API and keeps

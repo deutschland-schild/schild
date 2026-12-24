@@ -1,11 +1,10 @@
-package for_integration_api
+package impl
 
 import (
 	"net/http"
 	"strings"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
@@ -15,18 +14,13 @@ type ReleaseResult struct {
 	Released bool   `json:"released"`
 }
 
-type releaseEndpoints struct {
-	incidents behaviour.ReleasesIncidents
-}
-
-func Endpoints(incidents behaviour.ReleasesIncidents) []integrationapi.Endpoint {
-	e := &releaseEndpoints{incidents: incidents}
+func (m *BehaviourService) IntegrationEndpoints() []integrationapi.Endpoint {
 	return []integrationapi.Endpoint{
-		{Method: "POST", Path: "/blocks/{incident}/release", Operation: "releaseBlock", Capability: contract.CapBlocksRelease, Change: "block.lift", Handler: e.release},
+		{Method: "POST", Path: "/blocks/{incident}/release", Operation: "releaseBlock", Capability: contract.CapBlocksRelease, Change: "block.lift", Handler: m.releaseBlock},
 	}
 }
 
-func (e *releaseEndpoints) release(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (m *BehaviourService) releaseBlock(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	incident := strings.ToUpper(strings.TrimSpace(r.PathValue("incident")))
 	if len(incident) != 9 || incident[4] != '-' {
 		integrationapi.Problem(w, http.StatusBadRequest, "invalid", "incident must be a valid incident number (e.g. K7QM-2D4X).")
@@ -46,7 +40,7 @@ func (e *releaseEndpoints) release(w http.ResponseWriter, r *http.Request, c int
 		return
 	}
 	ctx := integrationapi.WithReason(r.Context(), req.Reason)
-	found, released, err := e.incidents.ReleaseIncident(ctx, c.Website, incident)
+	found, released, err := m.ReleaseIncident(ctx, c.Website, incident)
 	if err != nil {
 		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not release block.")
 		return

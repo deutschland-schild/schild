@@ -135,7 +135,7 @@ func TestDroppedSettings(t *testing.T) {
 	limits, _ := json.Marshal([]contractconfig.RateLimit{form(5)})
 	put(rateLimitsKey, string(limits))
 	put(runtimeConfigKey, `{"scenarios":{"path_probing":{"mode":"ban"}}}`)
-	if n := DroppedSettings(t.Context(), core.Store, defaultSettings()); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], "path_probing") {
+	if n := droppedSettings(t.Context(), core.Store, defaultSettings()); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], "path_probing") {
 		t.Errorf("said before the start: %q", n)
 	}
 	m := newService(t, core, NewBehaviourState(core.SchildCore), defaultSettings())
@@ -145,7 +145,7 @@ func TestDroppedSettings(t *testing.T) {
 	if err := m.ChangeScenarios(t.Context(), map[string]string{contractconfig.ScenarioPathProbing: "off"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if m.SettingsDropped() || len(DroppedSettings(t.Context(), core.Store, defaultSettings())) != 0 {
+	if m.SettingsDropped() || len(droppedSettings(t.Context(), core.Store, defaultSettings())) != 0 {
 		t.Error("still reported after the settings were saved again")
 	}
 

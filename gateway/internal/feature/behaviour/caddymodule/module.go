@@ -10,9 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
@@ -45,12 +43,10 @@ func (m *BehaviourServiceFactory) Provision(caddy.Context) error {
 
 func (m *BehaviourServiceFactory) Validate() error { return m.Check() }
 
-// DroppedSettings is asked by commands of the host, which never build the module.
-func (m *BehaviourServiceFactory) DroppedSettings(ctx context.Context, st behaviour.StoredValues) []string {
-	return impl.DroppedSettings(ctx, st, m.BehaviourConfig)
+// PreflightChecks is asked by commands of the host, which never build the module.
+func (m *BehaviourServiceFactory) PreflightChecks() preflight.Checks {
+	return impl.PreflightChecks(&m.BehaviourConfig)
 }
-
-func (m *BehaviourServiceFactory) PreflightChecks() preflight.Checks { return for_preflight.Checks(m) }
 
 // Build takes over the blocks and counters of the config before.
 func (m *BehaviourServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
@@ -59,9 +55,8 @@ func (m *BehaviourServiceFactory) Build(_ context.Context, c modules.SchildCore)
 }
 
 var (
-	_ modules.SchildServiceFactory  = (*BehaviourServiceFactory)(nil)
-	_ caddy.Provisioner             = (*BehaviourServiceFactory)(nil)
-	_ caddy.Validator               = (*BehaviourServiceFactory)(nil)
-	_ preflight.HasPreflightChecks  = (*BehaviourServiceFactory)(nil)
-	_ behaviour.ReadsStoredSettings = (*BehaviourServiceFactory)(nil)
+	_ modules.SchildServiceFactory = (*BehaviourServiceFactory)(nil)
+	_ caddy.Provisioner            = (*BehaviourServiceFactory)(nil)
+	_ caddy.Validator              = (*BehaviourServiceFactory)(nil)
+	_ preflight.HasPreflightChecks = (*BehaviourServiceFactory)(nil)
 )
