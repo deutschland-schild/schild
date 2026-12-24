@@ -13,7 +13,7 @@
 //   - The binary lists its tests (-test.list). That list is the only source
 //     of names: a test is run because the binary holds it, so a new test
 //     takes part without anybody doing anything.
-//   - A test whose function calls Parallel (t.Parallel, core.Parallel) is a
+//   - A test whose function calls Parallel (t.Parallel, apptest.Parallel) is a
 //     parallel test, every other one is sequential. This is read from the
 //     source of the package. A name the source does not explain counts as
 //     sequential, which is the safe side.
@@ -336,6 +336,11 @@ func (r *runner) watch(ctx context.Context, done <-chan struct{}) {
 			progress("after %s, running: %s", time.Since(r.start).Round(time.Second), r.runningNow())
 			r.mu.Unlock()
 		case <-stop:
+			select {
+			case <-done: // the run is over, its end cancels ctx as well
+				return
+			default:
+			}
 			stop = nil
 			why := "interrupted"
 			if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
