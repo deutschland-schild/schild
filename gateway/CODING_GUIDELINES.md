@@ -121,7 +121,9 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Caddy's own mechanism first:** Before you write your own registry, list of instances, flag parsing or lifecycle, look at how Caddy and its modules do it.
 - **State lives as long as one config.** What has to survive a reload is small, lies in a `StatePool` and is called `...State` (section 9).
 - **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
-- **Look up other modules once, in `Connect`:** A service that needs another module implements `modules.ConnectsToOthers`. The core calls `Connect(others modules.Others) error` once, after every module was built and before any starts. It looks with `modules.FindRequired`, `modules.FindOrAbsent` or `modules.All` and keeps the result in a field; an error refuses the config. No lookup in a request, a call or a loop. `SchildCore.Services` is going away.
+- **Look up other modules once, in `Connect`:** A service that needs another module implements `modules.ConnectsToOthers`. The core calls `Connect(others modules.Others) error` once, after every module was built and before any loads what it has stored. It looks with `modules.FindRequired`, `modules.FindOrAbsent` or `modules.All` and keeps the result in a field; an error refuses the config. No lookup in a request, a call or a loop. `SchildCore.Services` is going away.
+- **`Connect` only wires:** It asks another module for nothing but a part that its `Build` has made, such as `Group()` of `cluster`. The other one may not be connected yet and has not loaded what it has stored. So the order of the modules never counts.
+- **Read what is stored in `Load`:** A service with stored state implements `modules.LoadsStoredState`. The core calls `Load(ctx) error` once, after `Connect` of every module and before `Start` of any. An error refuses the config. Another module found in `Connect` may be called there, but it may not have loaded yet.
 - **Say whether you can work without the other module:** `modules.FindRequired` refuses a build that lacks it, and the error names what is missing. `modules.FindOrAbsent(others, cluster.Alone)` goes on without it. Two modules for the same task are an error in both.
 - **Who defines an interface defines the value for "not there":** `geo.NoGeo` lies next to `geo.Geo`. It is a real value that does nothing, so the caller calls it without a check for `nil`. The name is `No<Thing>`, or a word that says it better, such as `cluster.Alone`.
 - **Call another module directly:** `m.allowlist.Allowed(ip, "", now)`. No method of your own that only looks up another module, or passes the call on.
@@ -174,9 +176,13 @@ func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
 The life of a service:
 
 1. Caddy makes an `ExportServiceFactory` for every config, a reload included, and fills in its settings from `apps.schild.modules.export`. `Provision` sets the defaults, `Validate` refuses wrong values.
-2. `Build` makes the service and reads the files with secrets. It opens no connection and starts nothing: the config can still be refused.
-3. `Start` connects and starts the background work.
-4. `Stop` ends it within a fixed time, and sends or stores what is left.
+2. `Build` makes the service from its settings and reads the files with secrets. It knows no other module, opens no connection and starts nothing: the config can still be refused.
+3. `Connect` looks up the other modules the service needs and keeps them in fields. `export` needs none, so it has no `Connect`.
+4. `Load` reads what the service has stored into memory. `export` stores nothing, so it has no `Load`.
+5. `Start` connects to the servers it sends to and starts the background work.
+6. `Stop` ends it within a fixed time, and sends or stores what is left.
+
+The core takes each of the steps 2 to 5 with every module before it begins the next. An error in `Build`, `Connect` or `Load` refuses the whole config: a start ends with it, and at a reload the running config and its modules stay in force. A service of a refused config never comes to `Start` and `Stop`. What it has to open before `Start` it closes through `SchildCore.AtConfigEnd`.
 
 **Every module of the build runs.** `apps.schild.modules` holds settings and nothing else: a module that is not in it runs with its defaults, as if `{}` stood there. So nobody switches a protection off by leaving a line out. A module that can be off has a setting of its own for it, such as `enabled` of `agentapi`. Who builds Caddy without a module gets a gateway without that feature. The core does not check for this case: it does not look into `schild.db` for what a missing module would have done.
 
@@ -219,7 +225,8 @@ func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 ```
 
 - `Take(c, create)` returns the state of this gateway. `create` runs for its first config only.
-- `TakeOrLoad(c, load)` is for a state that can fail to load, from the database for example. After an error nothing stays behind.
+- `TakeOrLoad(c, load)` is for a state that can fail to be made. After an error nothing stays behind.
+- What is stored gets into the state in `Load` of the service. At a reload the state from the pool has it already, and `Load` reads nothing again.
 - The state has a method `Destruct() error` that closes what it holds. Without it the code does not compile. If there is nothing to close, it is empty.
 
 **What happens behind it:** The pool tells the core what to give back (`SchildCore.AtConfigEnd`). The core does it when the config has ended or was refused, also when another module refused it. If the gateway ends too, it stops first. `Destruct` runs when the last config has given the state back.

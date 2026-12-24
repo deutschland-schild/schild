@@ -100,8 +100,9 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 
-// makeModules makes the modules of a config with the settings next. They do
-// not work yet: useModules puts them to work.
+// makeModules takes the modules of a config with the settings next through Build, Connect
+// and Load. They do not work yet: useModules puts them to work. After an error none of
+// them does, and the modules that run stay as they are.
 func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *config.Site) (*moduleSet, error) {
 	from := loaded.Factories
 	if next == nil {
@@ -121,6 +122,9 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 		set.running = append(set.running, m)
 	}
 	if err := set.connect(); err != nil {
+		return nil, err
+	}
+	if err := set.load(ctx); err != nil {
 		return nil, err
 	}
 	return set, nil
@@ -194,6 +198,18 @@ func (set *moduleSet) connect() (err error) {
 	for i, m := range set.running {
 		if m, ok := m.(modules.ConnectsToOthers); ok {
 			if err := m.Connect(set.running); err != nil {
+				return fmt.Errorf("module %s: %w", set.ids[i], err)
+			}
+		}
+	}
+	return nil
+}
+
+// load has the modules read what they have stored.
+func (set *moduleSet) load(ctx context.Context) error {
+	for i, m := range set.running {
+		if m, ok := m.(modules.LoadsStoredState); ok {
+			if err := m.Load(ctx); err != nil {
 				return fmt.Errorf("module %s: %w", set.ids[i], err)
 			}
 		}

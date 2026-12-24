@@ -8,10 +8,14 @@ import (
 
 // ConnectsToOthers is a service that calls other modules directly.
 type ConnectsToOthers interface {
-	// Connect is called once, after Build of every module and before Start of any. The
+	// Connect is called once, after Build of every module and before Load of any. The
 	// service looks up the modules it needs with FindRequired, FindOrAbsent and All, and
 	// keeps them in fields. That is the only place for a lookup: a request never searches
 	// for a module. An error refuses the config.
+	//
+	// Connect only wires. Another module may not be connected yet and has not loaded what
+	// it has stored, so the service asks it for nothing but parts that its Build has made.
+	// That way the order of the modules never counts here.
 	Connect(others Others) error
 }
 
