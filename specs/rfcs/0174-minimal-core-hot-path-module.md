@@ -26,7 +26,7 @@ This RFC builds on RFC-0153 and changes what lies in its `core/`. It does not ch
   - The core as mechanism only, and a test that it imports no feature.
   - The modules `hot_path`, `storage`, `events`, `audit_log`, `jobs`, `metrics`, `preflight`, `blocked_addresses`.
   - `modules.FindRequired` and `modules.FindOrAbsent` in place of `modules.Find`; the step `Load` between `Connect` and `Start`.
-  - The folders `for_<host>` (`for_cluster`, `for_caddy_config`, `for_preflight`) and the interface `CalledFromHotPath`.
+  - The files `impl/for_<host>.go` (`for_cluster.go`, `for_caddy_config.go`, `for_preflight.go`) and the interface `CalledFromHotPath`.
   - The finished request in place of `reqInfo`.
   - Websites from the site blocks of the Caddyfile; `schild off`; `schild { name … }`; dynamic routes as a table in `schild.db`.
   - Modules that change and check their own part of Caddy's config.
@@ -164,20 +164,32 @@ Only modules that are new or whose cut changes. The other features stay as they 
 - **Before `Build`, reading only.** Factories and host commands sometimes need stored data before any module exists. The package of `storage` offers an open for reading, for a data directory. Writing starts in `Build` at the earliest: the storage upgrades its database there, and `cluster` writes its directory.
 - **Management and visitors stay apart.** The dashboard and the APIs keep their own listeners outside Caddy's HTTP app and never become site blocks.
 
-### 3.5 Folders named `for_<host>`
+### 3.5 Files named `for_<host>.go`
 
-A `for_` folder is for a host that cannot name its guests: an API with the endpoints of many features, the group, the config of Caddy. It works the same way everywhere:
+What a module does for a host lies in its `impl`, in a file named after the host (decided on 2026-12-24; before, it was a folder `for_<host>` next to `impl`).
 
-1. *The host defines the contract.* The interface lies in the package of the host, and next to it the value for "not there".
-2. *The folder holds the code that runs in the host.* `feature/waf/for_cluster` is what `waf` shares in the group.
-3. *The service hands it out,* once, when the host fetches it in `Connect`.
+1. *The host defines the contract.* The interface lies in the package of the host (`dashboard.ProvidesDashboardEndpoints`), and next to it the value for "not there" where one is needed.
+2. *The service fulfils it,* in `impl/for_<host>.go`. The file holds the method of the contract and what is there for it alone, such as the handlers of the endpoints. It is the inside of the module, so it may use all of the service.
+3. *The guards at the end of the file of the service* are the one list of what the module can do. A test checks that a file `for_<host>.go` exists exactly when a guard names an interface of that host.
 
-| Folder | Host | Holds |
+```go
+// feature/crawlers/impl/for_cluster.go
+func (s *CrawlersService) SharedValues() []cluster.SharedValue {
+    return []cluster.SharedValue{{Key: StoreKey, Depth: 2, Take: s.TakePolicies}}
+}
+```
+
+- **When it gets large,** the part that stands for itself becomes a package below `impl` that is named after what it holds, not after the host: `accesslock/impl/served_routes`, `humancheck/impl/interstitial_page`, as `monitoring/impl/host_sampler` is today. It is a package of its own, so it gets values and no service. The method of the contract stays in `impl/for_<host>.go` and calls it. So `for_` is the name of a file only, never of a folder.
+- **No folder `for_<host>` next to `impl`.** As a package of its own it could not import `impl`, so it needed an interface of the feature to reach the service, a constructor and a method that handed it out: three places for one call.
+
+| File | Host | Holds |
 | --- | --- | --- |
-| `for_dashboard_api`, `for_agent_api`, `for_integration_api` | the API | the endpoints of the feature (RFC-0153) |
-| `for_cluster` | `feature/cluster` | what the feature shares, and how it moves received data into its own structure |
-| `for_caddy_config` | `core/caddy_config` | the rules of the feature for Caddy's config, and the site blocks it adds |
-| `for_preflight` | `feature/preflight` | the checks of the feature before a start |
+| `for_dashboard_api.go`, `for_agent_api.go`, `for_integration_api.go` | the API | the endpoints of the feature (RFC-0153) |
+| `for_cluster.go` | `feature/cluster` | what the feature shares, and how it moves received data into its own structure |
+| `for_caddy_config.go` | `core/caddy_config` | the rules of the feature for Caddy's config, and the site blocks it adds |
+| `for_preflight.go` | `feature/preflight` | the checks of the feature before a start |
+
+The hot path has no such file: it calls `CalledFromHotPath` (section 3.6).
 
 ### 3.6 The hot path
 
@@ -532,9 +544,9 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
   - [ ] Dashboard checks (`cd dashboard && pnpm check`): the dashboard API is unchanged
   - [ ] System / load test (`tests/testlab/`): reload under load, WebSockets over a reload
 - **Living Feature Spec(s) to update:** `specs/features/ingress-and-proxy.md` (`FEAT-01`), and the code location notes of every spec whose code moves
-- **Architecture docs to update:** `gateway/ARCHITECTURE.md`; `gateway/CODING_GUIDELINES.md` (the `for_<host>` folders, `CalledFromHotPath`, `FindRequired` and `FindOrAbsent`), with the step that builds each
+- **Architecture docs to update:** `gateway/ARCHITECTURE.md`; `gateway/CODING_GUIDELINES.md` (the files `for_<host>.go`, `CalledFromHotPath`, `FindRequired` and `FindOrAbsent`), with the step that builds each
 - **German user docs to update:** `docs/gateway/` (`schild off`, the name of a website, WebSockets over a reload in `02-betrieb.md`)
-- **ADRs created or superseded:** a new ADR with the acceptance of this RFC, for the rules that last: the core is mechanism only and imports no feature; the host defines the contract of a `for_<host>` folder; during a request the hot path calls a feature through its `CalledFromHotPath` only. An ADR has no draft state, so there is no file yet.
+- **ADRs created or superseded:** a new ADR with the acceptance of this RFC, for the rules that last: the core is mechanism only and imports no feature; the host defines the contract, and a module fulfils it in `impl/for_<host>.go`; during a request the hot path calls a feature through its `CalledFromHotPath` only. An ADR has no draft state, so there is no file yet.
 
 ## 7. Progress
 
@@ -807,6 +819,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 - [ ] Feature specs (code location notes, `FEAT-01`), `gateway/ARCHITECTURE.md`, `gateway/CODING_GUIDELINES.md`
 - [ ] One overview of what a module can do beyond `Build`, in `gateway/ARCHITECTURE.md` and on the website under `/developers`: every optional interface of a factory and of a service (`ChangesCaddyConfig`, `AddsSiteBlocks`, `LoadsStoredState`, `HasOwnListener`, …), also those a host module defines for its guests (`ProvidesAgentEndpoints`, `ProvidesDashboardEndpoints`, `HasSharedTables`, `HasPreflightChecks`, `HasGroupJobs`, `HasMetrics`, …), who defines it (the core or which host), when it is called, and one module that has it. A test keeps the overview complete
 - [ ] One way to name what a module can do (decided on 2026-12-24), as pure renames: `Provides<Thing>` with the method `<Thing>()` where the module gives its host something once (`HasPreflightChecks` becomes `ProvidesPreflightChecks`); `<Verb>s<Thing>` with the method `<Verb><Thing>` where the host calls the module at a moment (`ChangesCaddyConfig`); no prefix for the API of a module that others find (`HasGroup` becomes `cluster.Group`), and the large `Shares…` contracts are named after what is shared
+- [ ] The folders `for_<host>` become files `impl/for_<host>.go` (section 3.5), one commit per feature; a part that stands for itself becomes a package below `impl` named after what it holds. The shape test checks the file against the guards
 - [ ] German user docs (`schild off`, the name of a website, WebSockets over a reload)
 - [ ] ADR for the lasting rules, with the acceptance of this RFC
 - [ ] Independent review (tier 3)
