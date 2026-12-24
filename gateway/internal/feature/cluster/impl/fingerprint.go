@@ -148,8 +148,8 @@ func canonSum(v []byte) string {
 func (s *ClusterState) stateMAC(class string, lines []string) string {
 	sort.Strings(lines)
 	var key [16]byte
-	if s.core.GroupHashKey != nil {
-		key = *s.core.GroupHashKey
+	if s.identity.HashKey != nil {
+		key = *s.identity.HashKey
 	}
 	m := hmac.New(sha256.New, key[:])
 	m.Write([]byte("schild-state:" + class + "\n"))

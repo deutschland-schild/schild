@@ -48,6 +48,12 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	}
 	if s.state.store == nil { // the same database through every reload, and the node may run
 		s.state.store = found.Database()
+		if s.enabled {
+			// From the start: no release on this node goes without its lift for
+			// the group (store/outbox.go).
+			s.state.store.ShareLifts()
+			s.state.core.ForCluster.NameGateway(s.state.identity.NameInEvents(s.state.core.Config().NodeName))
+		}
 	}
 	c := &s.connected
 	errs := make([]error, 5)
@@ -67,6 +73,8 @@ func (s *ClusterService) Connect(others modules.Others) error {
 }
 
 func (s *ClusterService) TakeOver() { s.state.connected.Store(&s.connected) }
+
+func (s *ClusterService) Identity() group.Identity { return s.state.identity }
 
 func (s *ClusterService) Group() group.Group {
 	if !s.enabled { // a nil pointer is no nil interface

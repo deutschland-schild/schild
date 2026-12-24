@@ -180,6 +180,9 @@ func NewLog(opts Options) *Log {
 	return l
 }
 
+// UseNode names this gateway in the entries in place of Options.Node. Called before Open.
+func (l *Log) UseNode(node string) { l.node.Store(&node) }
+
 // Open opens audit.db at path and starts a new log when there is none (audit.start). An
 // unreadable file is renamed, never deleted. Called once, before anybody uses the log.
 func (l *Log) Open(ctx context.Context, st *store.Store, path string) error {

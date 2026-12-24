@@ -67,8 +67,8 @@ var hashKeySet [16]byte
 var hashKeyOn bool
 
 // SetHashKey makes every keyed hash of this package SipHash-2-4 under key,
-// for a node of a group. It has to be called before the first Engine of the
-// process is made: the tables of an engine spread their entries by these
+// for a node of a group. It has to be called before an Engine of the process
+// counts or blocks anything: the tables of an engine spread their entries by these
 // hashes. The same key again changes nothing.
 func SetHashKey(key [16]byte) {
 	hashKeyMu.Lock()

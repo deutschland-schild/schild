@@ -70,6 +70,14 @@ type ForHotPath struct {
 	Summary func(outcome, country string, t time.Time)
 }
 
+// ForCluster is what the core does for the group of gateways. TEMPORARY: until the events
+// and the audit log are modules, which ask the group themselves who this gateway is.
+type ForCluster struct {
+	// NameGateway gives this gateway another name in its events and in the audit log than
+	// node_name. Called in the Connect of the first config, before either is written.
+	NameGateway func(name string)
+}
+
 // ForMonitoring is what the monitoring reads of the gate. TEMPORARY: until the evaluation
 // slots belong to a module.
 type ForMonitoring struct {

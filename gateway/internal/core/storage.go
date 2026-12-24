@@ -24,11 +24,6 @@ func (gw *Gateway) useStorage(ctx context.Context, from storage.Storage, site *c
 		return nil // a reload: it is the same database
 	}
 	gw.Store = from.Database()
-	if gw.membership != nil {
-		// From the start: no release on this node goes without its lift for
-		// the group (store/outbox.go).
-		gw.Store.ShareLifts()
-	}
 	gw.Events.UseStore(gw.Store)
 	if err := gw.Audit.Open(ctx, gw.Store, filepath.Join(gw.dataDir, auditlog.FileName)); err != nil {
 		return fmt.Errorf("open audit log in %s: %w", gw.dataDir, err)

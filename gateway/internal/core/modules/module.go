@@ -80,11 +80,6 @@ type SchildCore struct {
 	Events  *eventlog.Log
 	Sites   *sites.Registry
 	DataDir string // storage.path
-	// InGroup: this gateway is one of a group (ADR-0010).
-	InGroup bool
-	// GroupHashKey is the key for hashes that the gateways of a group compare
-	// with each other, nil without a group.
-	GroupHashKey *[16]byte
 	// Caddyfile is the Caddyfile this gateway runs.
 	Caddyfile RunningCaddyfile
 	// Config are the settings of the config the module was made for, with the
@@ -107,6 +102,7 @@ type SchildCore struct {
 	ForBehaviour  ForBehaviour
 	ForMonitoring ForMonitoring
 	ForHotPath    ForHotPath
+	ForCluster    ForCluster
 	ForAgentAPI   ForAgentAPI
 	// ForDashboard is a function because the core is made for many calls, and only
 	// the build of the dashboard needs all of this.

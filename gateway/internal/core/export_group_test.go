@@ -7,10 +7,18 @@ import (
 	"encoding/json"
 	"time"
 
-	clusterconfig "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
+
+// OneGroupHashKey makes every node started from now on hash under one key,
+// whatever its group: for tests that run two groups in one process. It
+// returns the function that ends it.
+func OneGroupHashKey() func() {
+	return clusterimpl.SetHashKey([16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16})
+}
+
+func init() { setGroupHashKey = clusterimpl.SetHashKey }
 
 // State is the group of this gateway, as the tests look into it.
 func (gw *Gateway) State() *clusterimpl.ClusterState {
@@ -20,12 +28,10 @@ func (gw *Gateway) State() *clusterimpl.ClusterState {
 
 // StateAlone knows what a group would share of this gateway. It has no node.
 func (gw *Gateway) StateAlone() *clusterimpl.ClusterState {
-	state := clusterimpl.NewClusterState(gw.core(), clusterconfig.ClusterConfig{}).ServeAlone(gw.forGroup())
-	service := clusterimpl.NewClusterService(true, state)
-	if err := service.Connect(gw.modules.Load().running); err != nil {
+	state, err := clusterimpl.StateWithoutNode(gw.core(), gw.forGroup(), gw.modules.Load().running)
+	if err != nil {
 		panic(err) // the gateway runs with these modules
 	}
-	service.TakeOver()
 	return state
 }
 

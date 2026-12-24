@@ -3,7 +3,6 @@ package caddymodule
 
 import (
 	"context"
-	"log/slog"
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
@@ -57,10 +56,6 @@ func (m *ClusterServiceFactory) StartOnlyChanges(running cluster.Joiner) []strin
 	return m.ChangedKeys(&before.ClusterConfig)
 }
 
-func (m *ClusterServiceFactory) Join(nodeName, dataDir string, log *slog.Logger) (cluster.Identity, error) {
-	return impl.Join(&m.ClusterConfig, nodeName, dataDir, log)
-}
-
 // OwnListener has no address for a gateway that runs alone: the port is free for others.
 func (m *ClusterServiceFactory) OwnListener() modules.OwnListener {
 	if !m.Enabled {
@@ -90,8 +85,13 @@ func (m *ClusterServiceFactory) CheckCaddyConfig(next, _ []byte, _ modules.Caddy
 	return nil, for_caddy_config.CheckProxyProtocol(next)
 }
 
+// Build joins the group with the first config. Every other one gets the gateway as the
+// node it is already.
 func (m *ClusterServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := clusterStates.Take(c, func() *impl.ClusterState { return impl.NewClusterState(c, m.ClusterConfig) })
+	state, err := clusterStates.TakeOrLoad(c, func() (*impl.ClusterState, error) { return impl.JoinGroup(c, m.ClusterConfig) })
+	if err != nil {
+		return nil, err
+	}
 	return impl.NewClusterService(m.Enabled, state), nil
 }
 

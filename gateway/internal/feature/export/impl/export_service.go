@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
@@ -58,7 +59,7 @@ type exportSinkWorker struct {
 	log           *slog.Logger
 }
 
-// NewExportService fails when a secret cannot be read. Without an enabled target the
+// NewExportService takes the name of a gateway without a group. It fails when a secret cannot be read. Without an enabled target the
 // ExportService does nothing.
 func NewExportService(cfg config.ExportConfig, gatewayNodeID string, log *slog.Logger) (*ExportService, error) {
 	if log == nil {
@@ -115,14 +116,23 @@ func newExportServiceWithSinks(cfg config.ExportConfig, gatewayNodeID string, m 
 	return e
 }
 
+// Connect finds the counters, and the name of this gateway in its group.
 func (e *ExportService) Connect(others modules.Others) error {
 	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
 	if err != nil {
 		return err
 	}
 	m := with.Metrics()
+	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	if err != nil {
+		return err
+	}
+	e.gatewayNodeID = group.Identity().NameInEvents(e.gatewayNodeID)
 	for _, w := range e.workers {
 		w.metrics = m
+		if s, ok := w.sink.(sink.NamesGateway); ok {
+			s.NameGateway(e.gatewayNodeID)
+		}
 	}
 	return nil
 }

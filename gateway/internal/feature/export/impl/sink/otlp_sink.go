@@ -117,6 +117,8 @@ func NewOTLPSink(cfg config.OTLPConfig, gatewayNodeID string) (*OTLPSink, error)
 	return s, nil
 }
 
+func (s *OTLPSink) NameGateway(gatewayNodeID string) { s.gatewayNodeID = gatewayNodeID }
+
 func (s *OTLPSink) Name() string { return "otlp" }
 
 func (s *OTLPSink) buildPayload(batch []export_record.ExportRecord) otlpExportLogsRequest {

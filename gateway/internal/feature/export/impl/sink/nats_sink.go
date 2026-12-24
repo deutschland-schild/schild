@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 
@@ -26,8 +27,9 @@ import (
 // connect again.
 type NATSSink struct {
 	// dependencies
-	cfg config.NATSConfig
-	log *slog.Logger
+	cfg           config.NATSConfig
+	gatewayNodeID string
+	log           *slog.Logger
 
 	// instantiated
 	connectOptions []nats.Option
@@ -45,7 +47,6 @@ func NewNATSSink(cfg config.NATSConfig, gatewayNodeID string, log *slog.Logger) 
 		log = slog.Default()
 	}
 	connectOptions := []nats.Option{
-		nats.Name("schild-" + gatewayNodeID),
 		nats.Timeout(cfg.Timeout()),
 		nats.MaxReconnects(-1),
 		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
@@ -83,6 +84,7 @@ func NewNATSSink(cfg config.NATSConfig, gatewayNodeID string, log *slog.Logger) 
 
 	return &NATSSink{
 		cfg:            cfg,
+		gatewayNodeID:  gatewayNodeID,
 		log:            log,
 		connectOptions: connectOptions,
 		serverURLs:     strings.Join(cfg.URLs, ","),
@@ -97,6 +99,8 @@ func (s *NATSSink) Connect() {
 	}
 }
 
+func (s *NATSSink) NameGateway(gatewayNodeID string) { s.gatewayNodeID = gatewayNodeID }
+
 func (s *NATSSink) Name() string { return "nats" }
 
 func (s *NATSSink) ensureConnected() error {
@@ -105,7 +109,7 @@ func (s *NATSSink) ensureConnected() error {
 	if s.connection != nil && !s.connection.IsClosed() {
 		return nil
 	}
-	connection, err := nats.Connect(s.serverURLs, s.connectOptions...)
+	connection, err := nats.Connect(s.serverURLs, append(slices.Clone(s.connectOptions), nats.Name("schild-"+s.gatewayNodeID))...)
 	if err != nil {
 		return err
 	}
