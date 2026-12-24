@@ -102,7 +102,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			return gw.Config()
 		},
 		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
-		ForBehaviour: modules.ForBehaviour{Released: gw.Gate.Exceptions, Incident: gw.Gate.QueueIncident, SettingsChanged: gw.noteChangedSettings}, ForMonitoring: gw.forMonitoring(),
+		ForBehaviour: modules.ForBehaviour{Released: gw.Released, Incident: gw.Gate.QueueIncident, SettingsChanged: gw.noteChangedSettings}, ForMonitoring: gw.forMonitoring(),
 		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 

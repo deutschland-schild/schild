@@ -190,7 +190,7 @@ var askedOfAnyModule = map[string]string{
 	"PausesChangesDuringReload": "any module may have changes that a reload must not meet, today only accesslock does",
 	"RunningCaddyfile":          "the core fulfils it",
 	"TakesSettings":             "behaviour and monitoring",
-	"ReleasedClients":           "TEMPORARY: the gate fulfils it, until the released clients have a place",
+	"ReleasedClients":           "TEMPORARY: the core fulfils it, until the released clients belong to a module",
 	"EditsReleasedClients":      "TEMPORARY: as ReleasedClients",
 }
 

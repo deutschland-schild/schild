@@ -1006,7 +1006,7 @@ func TestBlockThatArrivesAfterARelease(t *testing.T) {
 		t.Fatalf("web-1 runs %q and %q after the releases", a.blocked(ipA), a.blocked(ipB))
 	}
 	b.h.WaitFor("web-2 took the lifts and the exception", func() bool {
-		return holds(t, b, contract.ClassLifts, xA, xB) && b.h.Gateway.Gate.Exceptions.Has(netip.MustParseAddr(ipA), agentSource, time.Now())
+		return holds(t, b, contract.ClassLifts, xA, xB) && b.h.Gateway.Released.Has(netip.MustParseAddr(ipA), agentSource, time.Now())
 	})
 	// Now web-2 writes its twins, and web-1 takes their records.
 	b.h.Gateway.SetGroupBlocksMax(20000)
@@ -1060,7 +1060,7 @@ func (g *groupNode) endExceptions(t *testing.T, ip string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.h.Gateway.Gate.Exceptions.Load(xs)
+	g.h.Gateway.Released.Load(xs)
 }
 
 // "Freigeben" finds the client by the block of the incident, not by the
@@ -1225,8 +1225,8 @@ func TestBlockSetByHandUnderAnExceptionRunsOnItsNode(t *testing.T) {
 	if err := a.h.Gateway.Store.AddException(ctx, store.Exception{IP: ip, Sources: []string{"dashboard"}, Expires: until}); err != nil {
 		t.Fatal(err)
 	}
-	a.h.Gateway.Gate.Exceptions.Add(netip.MustParseAddr(ip), []string{"dashboard"}, until)
-	b.h.WaitFor("web-2 took the exception", func() bool { return b.h.Gateway.Gate.Exceptions.Has(netip.MustParseAddr(ip), "dashboard", time.Now()) })
+	a.h.Gateway.Released.Add(netip.MustParseAddr(ip), []string{"dashboard"}, until)
+	b.h.WaitFor("web-2 took the exception", func() bool { return b.h.Gateway.Released.Has(netip.MustParseAddr(ip), "dashboard", time.Now()) })
 	code, body := a.h.API("POST", "/blocks", map[string]any{"address": ip, "duration_s": 3600, "reason": "test"})
 	if code != 200 {
 		t.Fatalf("block by hand on web-1: %d %s", code, body)
@@ -1380,7 +1380,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		lvl, _ := core.RunningModule[*allowlist.AllowlistService](t, h.Gateway).Match(netip.MustParseAddr(ip), time.Now())
 		return lvl != ""
 	}
-	released := func(ip string) bool { return h.Gateway.Gate.Exceptions.Running(netip.MustParseAddr(ip), time.Now()) }
+	released := func(ip string) bool { return h.Gateway.Released.Running(netip.MustParseAddr(ip), time.Now()) }
 	// Fresh incidents of clients whose whole address looks like a shortened one.
 	for _, ip := range []string{"198.51.100.0", "2001:db8:77::"} {
 		h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", ip, "", "")

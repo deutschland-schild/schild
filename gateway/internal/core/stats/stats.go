@@ -237,3 +237,14 @@ func (l *Latency) Quantile(q float64, now time.Time) float64 {
 	}
 	return bounds[len(bounds)-1]
 }
+
+// Counters are what the gate counts since the start, for the dashboard and the lists of
+// the rules.
+type Counters struct {
+	Rolling Rolling
+	Hits    *Hits
+	Latency Latency
+}
+
+// NewCounters returns empty counters.
+func NewCounters() *Counters { return &Counters{Hits: NewHits()} }

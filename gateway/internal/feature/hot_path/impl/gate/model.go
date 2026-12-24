@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -53,13 +54,6 @@ type Settings struct {
 	SampleRate      float64
 }
 
-// Counters are the in-memory statistics shared with the dashboard.
-type Counters struct {
-	Rolling stats.Rolling
-	Hits    *stats.Hits
-	Latency stats.Latency
-}
-
 // Modules are the modules the gate asks for each request.
 type Modules struct {
 	// Guards answer requests themselves, asked in this order.
@@ -93,11 +87,6 @@ type Modules struct {
 // before. A request keeps the ones it began with.
 func (g *Gate) UseModules(m Modules) { g.mods.Store(&m) }
 
-// NewCounters returns empty counters.
-func NewCounters() *Counters {
-	return &Counters{Hits: stats.NewHits()}
-}
-
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not
 // be inspected never reaches the backend (limits reject it, an eval_timeout_ms
 // overrun is answered 503 and cancelled); WAF work is bounded by a fixed
@@ -120,9 +109,9 @@ type Gate struct {
 	// Only then may a request pass without Modules.WAF; nil: never.
 	RulesOff   func() bool
 	Events     *eventlog.Log
-	Counters   *Counters
+	Counters   *stats.Counters
 	Metrics    *metrics.Metrics
-	Exceptions *Exceptions
+	Exceptions *released_clients.ReleasedClients
 	// Proxies notices a proxy in front that is not trusted (FEAT-01).
 	Proxies proxyWatch
 	Log     *slog.Logger

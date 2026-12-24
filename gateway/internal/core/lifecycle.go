@@ -120,7 +120,7 @@ func (gw *Gateway) registerDefaultComponents() {
 		every(ctx, time.Minute, func() {
 			gw.flushSummaries(ctx)
 			if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-				gw.Gate.Exceptions.Load(xs)
+				gw.Released.Load(xs)
 			}
 		})
 	}))

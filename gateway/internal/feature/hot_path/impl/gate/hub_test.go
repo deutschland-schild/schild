@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
@@ -307,7 +308,7 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 	}
 	ri := &reqInfo{analysis: &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}, start: time.Now(),
 		mods: &Modules{WAF: &testWAF{repos: &fakeRules{in: map[rules.Repository]rules.Input{rules.RepoCRS: {State: rules.StateDetect, Origin: rules.OriginRelease}}}}}}
-	g := &Gate{Exceptions: NewExceptions()}
+	g := &Gate{Exceptions: released_clients.NewReleasedClients()}
 	g.applyRules(httptest.NewRequest("GET", "/", nil), ri, &Settings{Mode: decide.ModeAutoblock})
 	if got := wafRuleIDs(ri); len(got) != 0 || len(ri.hits) != 1 || ri.hits[0].Action != rules.ActionWouldBlock || ri.hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {
 		t.Fatalf("crs in detect: ids %v, hits %+v", got, ri.hits)

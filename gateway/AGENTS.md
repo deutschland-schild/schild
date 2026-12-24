@@ -16,11 +16,11 @@ The request path is one chain, top-down, and imports only point down:
 | --- | --- | --- |
 | Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `Guard`, `AddsSiteBlocks`, …) |
 | Request gate | `internal/feature/hot_path/impl/gate` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
-| Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `jobs`, `metrics`, `stats`, `ratelog`, `diskbudget`, `host_commands` |
+| Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `jobs`, `metrics`, `stats`, `ratelog`, `released_clients`, `diskbudget`, `host_commands` |
 | Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck` |
 | Other features | `internal/feature/*` | Changing one capability around them: `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
 | Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
-| Libraries | `internal/lib/*` | Adding a helper without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `useragent` |
+| Libraries | `internal/lib/*` | Adding a helper without state: `blockpage`, `body_temp`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `useragent` |
 | Host | `internal/host/*` | nftables, log check, `schild front`: what runs outside the gateway. The server check and its agent lie in `internal/feature/servercheck` |
 | Cluster | `internal/feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
 | Wiring root | `internal/core` | Constructing components, swaps, loops, listeners |
