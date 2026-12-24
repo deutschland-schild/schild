@@ -17,7 +17,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
@@ -57,9 +56,9 @@ type Settings struct {
 type Modules struct {
 	Geo       hot_path.GeoStage
 	Allowlist hot_path.AllowlistStage
+	// AccessLock comes before everything that could pass a request on (FEAT-09).
+	AccessLock hot_path.AccessLockStage
 
-	// Guards answer requests themselves, asked in this order.
-	Guards []modules.Guard
 	// Crawlers is the crawler policy of the websites (FEAT-07), nil without
 	// its module.
 	Crawlers crawlers.CrawlerControl
@@ -82,7 +81,11 @@ type Modules struct {
 
 // NoModules is a build without any of them.
 func NoModules() Modules {
-	return Modules{Geo: hot_path.NoGeoStage.GeoStage(), Allowlist: hot_path.NoAllowlistStage.AllowlistStage()}
+	return Modules{
+		Geo:        hot_path.NoGeoStage.GeoStage(),
+		Allowlist:  hot_path.NoAllowlistStage.AllowlistStage(),
+		AccessLock: hot_path.NoAccessLockStage.AccessLockStage(),
+	}
 }
 
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not

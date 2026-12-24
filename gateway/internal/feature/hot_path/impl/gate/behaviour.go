@@ -14,7 +14,7 @@ import (
 // behaviourRequest is what the gate tells of a request to the module with the
 // behaviour rules.
 func (g *Gate) behaviourRequest(r *http.Request, ri *reqInfo) behaviour.BehaviourRequest {
-	q := behaviour.BehaviourRequest{GuardRequest: g.guardRequest(r, ri), OwnOfWebsite: ri.facts.Allowlist.OfWebsite, Attribution: ri.facts.ClientAttribution, Geo: events.Geo(ri.facts.Geo),
+	q := behaviour.BehaviourRequest{GuardRequest: g.guardRequest(ri), OwnOfWebsite: ri.facts.Allowlist.OfWebsite, Attribution: ri.facts.ClientAttribution, Geo: events.Geo(ri.facts.Geo),
 		ClientIsProxy: ri.facts.ClientIsProxy, PeerIsProxy: ri.facts.PeerIsProxy}
 	ip, ua := ri.facts.Client.Unmap(), r.UserAgent()
 	if ua == "" {

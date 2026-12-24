@@ -1,4 +1,4 @@
-package impl
+package for_hot_path
 
 import (
 	"bufio"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
@@ -20,12 +21,10 @@ import (
 func TestLoginFormReadEnds(t *testing.T) {
 	defer func(d time.Duration) { formWait = d }(formWait)
 	formWait = 200 * time.Millisecond
-	l := NewAccessLockState()
-	st := NewPersistentAccessLockState()
-	st.Entries["a"] = &accesslock.StoredAccessProtection{Protection: access.Protection{Website: "a", Scope: access.ScopeSite, Password: true}, Hash: passhash.Hash("secret")}
-	l.PutInForce(st)
+	l := newAccessLockStage(locksOfTest{entries: map[string]*accesslock.StoredAccessProtection{
+		"a": {Protection: access.Protection{Website: "a", Scope: access.ScopeSite, Password: true}, Hash: passhash.Hash("secret")}}})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		l.answerLogin(w, r, "a", netip.MustParseAddr("192.0.2.1"), false, time.Now())
+		l.answerLogin(w, r, hot_path.RequestFacts{Website: "a", Client: netip.MustParseAddr("192.0.2.1"), Start: time.Now()})
 	}))
 	defer srv.Close()
 	c, err := net.Dial("tcp", srv.Listener.Addr().String())

@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
@@ -110,7 +111,7 @@ func (f humanCheckFunc) Challenge(r *http.Request, q humancheck_contract.HumanCh
 }
 
 // TestHumanCheckMoments: the endpoints of the module answer before anything but
-// a guard stops the client; the check comes after all of them, with what the
+// the access lock stops the client; the check comes after all of them, with what the
 // behaviour scenarios found.
 func TestHumanCheckMoments(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
@@ -159,12 +160,12 @@ func TestHumanCheckMoments(t *testing.T) {
 		t.Errorf("a blocked crawler: %d, asked %v", r.StatusCode, asked)
 	}
 
-	// A guard comes before both.
-	alsoUse(e.g, Modules{HumanCheck: check, Guards: []modules.Guard{guardFunc(func(*http.Request) *modules.GuardAnswer {
-		return &modules.GuardAnswer{Source: "test:guard", Write: func(w http.ResponseWriter, _ *http.Request) int { w.WriteHeader(503); return 503 }}
-	})}})
+	// The access lock comes before both.
+	alsoUse(e.g, Modules{HumanCheck: check, AccessLock: stageFunc(func(*http.Request) hot_path.StageResult {
+		return hot_path.StageResult{Outcome: hot_path.Answered, Write: func(w http.ResponseWriter, _ *http.Request) int { w.WriteHeader(503); return 503 }}
+	})})
 	if r := e.do(t, "POST", "/check", "", "", from(limited)); r.StatusCode != 503 {
-		t.Errorf("a guard and an endpoint: %d, want the guard", r.StatusCode)
+		t.Errorf("the access lock and an endpoint: %d, want the lock", r.StatusCode)
 	}
 }
 

@@ -255,7 +255,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 		return nil, &access.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
 	}
 	maintenance := &accesslock.StoredMaintenance{Message: message, UpdatedAt: now, Actor: actor, User: user}
-	protection := maintenanceAsProtection(website, message)
+	protection := maintenance.AsProtection(website)
 	if err := protection.CheckShape(); err != nil {
 		return nil, err
 	}

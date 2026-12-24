@@ -67,6 +67,9 @@ func alsoUse(g *Gate, m Modules) {
 	if m.Geo == nil {
 		m.Geo = now.Geo
 	}
+	if m.AccessLock == nil {
+		m.AccessLock = NoModules().AccessLock
+	}
 	if m.Bots == nil {
 		m.Bots = now.Bots
 	}
