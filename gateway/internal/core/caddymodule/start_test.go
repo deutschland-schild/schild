@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 )
 
 // TestListenerWaitsForTheStart: a connection that comes before the gateway is

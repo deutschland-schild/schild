@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
-
 )
 
 const inGroup = `{"enabled": true, "listen": "10.0.0.2:8790", "secret_file": "/x", "drain": {"delay_s": 0}}`

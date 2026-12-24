@@ -11,7 +11,7 @@
 //
 // Every http.handlers.schild instance of every config load gets its gate from
 // the app module schild (gateway/caddyplugin), which keeps it across reloads:
-// a second load never creates a second gate or resets counters. The gate itself stays independent of Caddy (internal/core/gate uses
+// a second load never creates a second gate or resets counters. The gate itself stays independent of Caddy (internal/feature/hot_path/impl/gate uses
 // plain net/http); this package is only the adapter.
 //
 // Standard Caddy modules are compiled in as in the stock `caddy` binary
@@ -44,9 +44,9 @@ import (
 	_ "github.com/caddyserver/caddy/v2/modules/standard" // every module of the stock caddy binary
 	_ "github.com/corazawaf/coraza-caddy/v2"             // stock http.handlers.waf for custom routes
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )

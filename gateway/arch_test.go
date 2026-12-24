@@ -22,7 +22,7 @@ const (
 // gone passes and checks nothing.
 var (
 	contractsPackage = "internal/core/modules"
-	gatePackage      = "internal/core/gate"
+	gatePackage      = "internal/feature/hot_path/impl/gate"
 	corePackage      = "internal/core"
 	storePackage     = "internal/core/store"
 
@@ -52,7 +52,7 @@ var (
 		"internal/core/caddy_config",
 		"internal/core/caddymodule",
 		"internal/lib/clientip",
-		"internal/core/limits/connlimit",
+		"internal/feature/hot_path/impl/admission/connlimit",
 		"internal/lib/decide",
 		"internal/host/failopen",
 		"internal/feature/geo",
@@ -60,7 +60,7 @@ var (
 		"internal/feature/monitoring",
 		"internal/lib/pagekit",
 		"internal/feature/waf",
-		"internal/core/limits/waitpage",
+		"internal/feature/hot_path/impl/admission/waitpage",
 	}
 	// notHotPath lie below one of the hotPathPackages and are not on the hot
 	// path: the rule repositories load and store their rules in the background,
@@ -131,6 +131,7 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
+		"internal/feature/hot_path",
 		"internal/feature/waf_crowdsec",
 	}
 )

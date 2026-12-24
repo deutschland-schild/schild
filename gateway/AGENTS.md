@@ -15,8 +15,8 @@ The request path is one chain, top-down, and imports only point down:
 | Layer | Package | You touch it when… |
 | --- | --- | --- |
 | Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `Guard`, `AddsSiteBlocks`, …) |
-| Request gate | `internal/core/gate` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
-| Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `limits/connlimit`, `limits/waitpage`, `jobs`, `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, `host_commands` |
+| Request gate | `internal/feature/hot_path/impl/gate` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
+| Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `jobs`, `metrics`, `stats`, `ratelog`, `diskbudget`, `host_commands` |
 | Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck` |
 | Other features | `internal/feature/*` | Changing one capability around them: `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
 | Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
@@ -104,7 +104,7 @@ make gateway-test          # vet (dev and release tags) + full suite (internal/c
 Use `make gateway-unit` while editing and `make gateway-test` before a commit:
 `internal/core` starts real gateways and measures time windows, so `gateway-test`
 runs it in separate processes (`APP_TEST_PROCS`). `make gateway-bench` runs the
-overhead benchmarks (`internal/core/gate`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
+overhead benchmarks (`internal/feature/hot_path/impl/gate`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
 In a sandbox with a read-only module cache, run Go with
 `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
 `/cache/go/mod`.

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
 	metricsimpl "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"

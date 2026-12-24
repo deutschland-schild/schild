@@ -14,13 +14,13 @@ needs, and features that can be left out. Every feature but `waf_crowdsec` and
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | The wiring root, and what every feature needs: the pipeline (`gate`), the Caddy modules (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile (`caddy_config`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `stats`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
-| `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `waf`, `waf_crowdsec` |
+| `core/` | The wiring root, and what every feature needs: the Caddy modules (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile (`caddy_config`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `stats`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
+| `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/gate`), the limits of connections and memory and the waiting page (`impl/admission`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `waf`, `waf_crowdsec` |
 | `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `buildinfo`, `clientip`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
 
-`internal/core/gate` is the request path proper: it drives one HTTP request through
+`internal/feature/hot_path/impl/gate` is the request path proper: it drives one HTTP request through
 attribution, limits, the timed WAF phases, the decision and the hand-over to
 the reverse proxy. `internal/core` is the **explicit wiring root**: it loads
 configuration, opens local storage, constructs every component and runs the
@@ -247,8 +247,8 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Topic | File |
 | --- | --- |
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
-| Request pipeline | [internal/core/gate/gate.go](internal/core/gate/gate.go) |
-| What the gate asks its modules | [internal/core/gate/model.go](internal/core/gate/model.go) (`Modules`) |
+| Request pipeline | [internal/feature/hot_path/impl/gate/gate.go](internal/feature/hot_path/impl/gate/gate.go) |
+| What the gate asks its modules | [internal/feature/hot_path/impl/gate/model.go](internal/feature/hot_path/impl/gate/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |
 | Caddy module | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |

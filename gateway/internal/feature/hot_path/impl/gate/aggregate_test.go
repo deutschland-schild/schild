@@ -61,7 +61,7 @@ func TestAggregatePendingBounded(t *testing.T) {
 // storage-bounds incident_aggregate vectors (ADR-0011): the numbers on the block
 // pages and the rows after folding the pending hits.
 func TestIncidentAggregateVectors(t *testing.T) {
-	files, _ := filepath.Glob("../../../../contracts/vectors/storage-bounds/valid/*.json")
+	files, _ := filepath.Glob("../../../../../../contracts/vectors/storage-bounds/valid/*.json")
 	n := 0
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
