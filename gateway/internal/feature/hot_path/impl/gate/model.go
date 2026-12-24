@@ -17,7 +17,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
@@ -108,17 +107,15 @@ type Gate struct {
 	Now     func() time.Time
 	// Summary counts every request into hourly summaries without IPs.
 	Summary func(outcome, country string, t time.Time)
-	// Sites resolves the website of an incident (v0.5, FEAT-04) and the
-	// website name of the waiting page (FEAT-03).
-	Sites *sites.Registry
+	// WebsiteOfHost is the website of a request whose site block names none, and of an
+	// incident without a request (FEAT-04). nil: they have none.
+	WebsiteOfHost func(host string) string
 	// mods are the modules of the config that runs (UseModules).
 	mods atomic.Pointer[Modules]
 
 	// waitingOff is waiting_page.enabled false (FEAT-03; the default is on).
 	waitingOff atomic.Bool
-	// siteID and jitter override the website lookup and the Retry-After
-	// draw of the waiting page decision (tests only).
-	siteID func(host string) string
+	// jitter overrides the Retry-After draw of the waiting page decision (tests only).
 	jitter func() uint32
 
 	settings   atomic.Pointer[Settings]

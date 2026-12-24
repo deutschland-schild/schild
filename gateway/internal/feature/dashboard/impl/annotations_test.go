@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -32,7 +33,8 @@ func TestSitesAffectedOwnWindow(t *testing.T) {
 	if err := st.InsertEvents(ctx, rows); err != nil {
 		t.Fatal(err)
 	}
-	s := &DashboardService{store: st}
+	one := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
+	s := &DashboardService{store: st, runningWebsites: func() *modules.WebsitesOfConfig { return one }}
 	sa := s.SitesAffected(ctx, "203.0.113.7", "a.example", at)
 	if sa == nil || sa.Count != 2 || len(sa.Sites) != 2 || sa.Sites[0] != "a.example" || sa.Sites[1] != "c.example" {
 		t.Fatalf("%+v", sa)

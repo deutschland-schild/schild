@@ -81,7 +81,6 @@ func configFromCaddyfile(cfg *config.Site, dataDir string, loaded map[string]mod
 		// It travels as JSON, which would replace such a byte.
 		return nil, nil, warnings, fmt.Errorf("ingress: %s is not valid UTF-8", cfg.Ingress.Caddyfile)
 	}
-	// Which websites have numbers of their own is nothing a config of Caddy says.
 	n, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.CheckCaddyfile(text, additional)
 	if n.Ingress != nil {
 		warnings = append(warnings, n.Ingress.Check.Warnings...)
@@ -92,10 +91,10 @@ func configFromCaddyfile(cfg *config.Site, dataDir string, loaded map[string]mod
 	for _, p := range DNSTokenProblems(n.Ingress.JSON) {
 		warnings = append(warnings, p+"; schild serves the certificates it holds and obtains or renews none that needs this token")
 	}
-	if n.View.Err != nil {
-		warnings = append(warnings, "a Caddyfile block is no website (dropped), the other websites stay: "+n.View.Err.Error())
+	if n.Websites.Err != nil {
+		warnings = append(warnings, "a Caddyfile block is no website (dropped), the other websites stay: "+n.Websites.Err.Error())
 	}
-	if left := WebsiteSettingsLeft(cfg, n.View); len(left) > 0 {
+	if left := WebsiteSettingsLeft(cfg, n.Websites); len(left) > 0 {
 		warnings = append(warnings, "schild.yaml has settings under websites for "+strings.Join(left, ", ")+", and no website has that id, so they apply to no website. A website is named by the first host of its block: keep that host first, or change the id in schild.yaml")
 	}
 	var m map[string]any

@@ -11,7 +11,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 )
@@ -57,7 +57,7 @@ func answer(a *apptestAgent, r *http.Response) string {
 // again, before a visitor ever sends such a request. A read token may test.
 func TestAgentFindsExceptionBeforeLive(t *testing.T) {
 	a := blockAgent(t, "autoblock", "")
-	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	read := a.token(contractapi.ScopeAgentRead, "")
 
 	w := a.do("GET", "/agent/v0/rules?repository=crs&limit=200&cursor=o0", read, "", "")
@@ -114,7 +114,7 @@ func TestAgentFindsExceptionBeforeLive(t *testing.T) {
 
 func TestAgentRequestTestRefusals(t *testing.T) {
 	a := blockAgent(t, "autoblock", "")
-	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	read := a.token(contractapi.ScopeAgentRead, "")
 	for body, code := range map[string]int{
 		`{"website":"shop.example","method":"TRACE","path":"/"}`:                                           400,
@@ -136,7 +136,7 @@ func TestAgentRequestTestRefusals(t *testing.T) {
 // gateway is blocked.
 func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 	a := blockAgent(t, "autoblock", "websites:\n  shop.example:\n    rules:\n      crs: { state: detect }\n")
-	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	read := a.token(contractapi.ScopeAgentRead, "")
 	if res := testSample(t, a, read); res.WouldBlock || res.Anomaly == 0 {
 		t.Errorf("shop.example detects with the CRS: would_block %v, anomaly %d; want false and the points of the sample", res.WouldBlock, res.Anomaly)
@@ -150,7 +150,7 @@ func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 // were not loaded: no anomaly points, no matches and no exception suggestions.
 func TestAgentTestDropsMatchesOfAnOffRepository(t *testing.T) {
 	a := blockAgent(t, "autoblock", "websites:\n  shop.example:\n    rules:\n      crs: { state: off }\n")
-	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	read := a.token(contractapi.ScopeAgentRead, "")
 	res := testSample(t, a, read)
 	if res.WouldBlock || res.Anomaly != 0 || len(res.Matches) != 0 || len(res.Suggestions) != 0 {

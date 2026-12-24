@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -36,7 +35,7 @@ func (gw *Gateway) prepareBodyTemp() error {
 
 // prepareServices warns about the effective configuration and makes the
 // services every later phase reports to: the audit log, the event log and the
-// website registry. The modules get the two logs in Build; both work from
+// websites. The modules get the two logs in Build; both work from
 // useStorage on, and in a group they get the name of the node before that (nameGateway).
 func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	if cfg.Profile == "test" {
@@ -45,11 +44,11 @@ func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	gw.Metrics = metrics.NoMetrics.Metrics() // until the modules are made (useMetrics)
 	gw.makeAudit(cfg)
 	gw.Events = eventlog.New(nil, cfg.NodeName, gw.Metrics, gw.log)
-	gw.Sites = sites.NewRegistry(gw.websitesView(cfg))
-	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Sites.View()); len(left) > 0 {
+	gw.UseWebsites(gw.firstWebsites(cfg))
+	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Websites()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
 	}
-	gw.Events.Sites = gw.Sites
+	gw.Events.WebsiteOfHost = gw.websiteOfHost
 	// Test lab evaluation: mirror local events as an NDJSON file for the
 	// evaluator. Never in release builds (the file is outside retention).
 	if dir := os.Getenv("SCHILD_EVENTS_NDJSON_DIR"); dir != "" {

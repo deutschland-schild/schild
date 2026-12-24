@@ -215,7 +215,7 @@ func (st *healthHints) trafficWindow(m *Monitor, sec int64, now time.Time) {
 	if n5 == 0 {
 		return
 	}
-	if m.view() == nil {
+	if m.websites.now() == nil {
 		cH, _, nH := m.tenSum(sec - 3600)
 		trafficHints(st, now, c5, &up5, n5, cH, nH)
 	}

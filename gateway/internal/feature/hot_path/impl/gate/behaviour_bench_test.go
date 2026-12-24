@@ -49,7 +49,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 			g := New(Settings{Mode: decide.ModeAutoblock, Resolver: res})
 			g.RulesOff = func() bool { return true }
 			g.SetReady(true)
-			g.siteID = func(string) string { return "shop.example" }
+			g.WebsiteOfHost = func(string) string { return "shop.example" }
 			eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: bm.set, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 			if bm.blocked {
 				eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")

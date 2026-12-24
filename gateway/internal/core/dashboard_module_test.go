@@ -154,7 +154,7 @@ func TestIntegrationAPIWithoutTheDashboard(t *testing.T) {
 	server.Start()
 	defer server.Close()
 	p := &portal{t: t, base: server.URL + integration.Prefix, called: map[string]bool{}}
-	website := h.Gateway.Sites.View().Websites()[0].ID
+	website := h.Gateway.Websites().Websites[0].ID
 	key, _ := addPortalKey(t, h, "portal-a", []string{website}, integration.CapTrafficRead)
 	session := p.session(key, website, "u-anna", integration.CapTrafficRead)
 	if b := p.ok(integrationapi.OpGetWebsite, http.StatusNotFound, "GET", "/website", session, nil); !strings.Contains(b, "built without the dashboard") {

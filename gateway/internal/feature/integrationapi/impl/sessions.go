@@ -126,7 +126,7 @@ func (s *IntegrationAPIService) sessionAllowed(w http.ResponseWriter, r *http.Re
 	if !caller.key.Covers(p.website) {
 		return refuse()
 	}
-	if _, ok := s.sites.View().Website(p.website); !ok {
+	if _, ok := s.websites().Website(p.website); !ok {
 		return refuse()
 	}
 	rights := caller.key.Rights(p.website)

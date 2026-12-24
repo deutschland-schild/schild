@@ -6,7 +6,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
@@ -60,19 +60,18 @@ func TestSiteTopListsActiveCapAndHighMaxTracked(t *testing.T) {
 			Proxies:   true,
 		}
 	}
-	v := sites.NewView(websites.Input{
-		Mode:       websites.ModeIngress,
-		Blocks:     blocks,
-		MaxTracked: 64,
-	})
-	if v.Tracked() != 40 {
-		t.Fatalf("Tracked() = %d, want 40", v.Tracked())
+	running := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeIngress, Blocks: blocks})
+	v := newWebsiteSlots(nil, running, 64)
+	for _, w := range running.Websites {
+		if !v.tracked(w.ID) {
+			t.Fatalf("%s is not tracked", w.ID)
+		}
 	}
-	if v.OtherSlot() != 64 {
-		t.Fatalf("OtherSlot() = %d, want 64", v.OtherSlot())
+	if v.otherSlot != 64 {
+		t.Fatalf("otherSlot = %d, want 64", v.otherSlot)
 	}
 
-	a := newTrafficAccumulator(true, 2*cm.TopK, v.Slots())
+	a := newTrafficAccumulator(true, 2*cm.TopK, len(v.names))
 	a.siteTop = true
 	a.siteTopK = 4
 	a.siteTopActiveCap = 3

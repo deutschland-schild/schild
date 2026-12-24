@@ -69,14 +69,14 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 func TestMonitorCountsPanics(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	e.g.RecordPanic(r) // monitoring off
+	e.g.RecordPanic(r, "") // monitoring off
 	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	alsoUse(e.g, Modules{Monitoring: m})
-	e.g.RecordPanic(r)
+	e.g.RecordPanic(r, "")
 	if c := liveCounters(t, m); c.Requests != 1 || c.FailClosedBy.Panic != 1 {
 		t.Fatalf("counters: %+v", c)
 	}

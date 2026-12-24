@@ -194,7 +194,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	ids := func(key, want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool { return idsOf(g, key) == want }
 	}

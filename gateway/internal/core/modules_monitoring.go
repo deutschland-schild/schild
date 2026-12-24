@@ -1,9 +1,5 @@
 package core
 
-import (
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-)
-
 // What the gateway does for the module schild.monitoring.
 
 // showMonitoring gives the numbers to those that are no modules yet. Called once:
@@ -16,18 +12,4 @@ func (gw *Gateway) showMonitoring(set *moduleSet) {
 	if r := set.monitoring.Requests(); r != nil {
 		gw.Requests = r
 	}
-}
-
-// monitoringModule is the ID of the monitoring in Caddy.
-const monitoringModule = "schild.monitoring"
-
-// maxTrackedWebsites is how many websites have numbers of their own, 0 for the default.
-// The factory says it: the websites are read before a module is built, and no reload
-// changes it.
-func (gw *Gateway) maxTrackedWebsites() int {
-	m, ok := gw.opts.Modules.Factories[monitoringModule].(monitoring.HasStorageBounds)
-	if !ok {
-		return 0
-	}
-	return m.StorageBounds().MaxTrackedWebsites
 }

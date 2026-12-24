@@ -64,7 +64,7 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 	o := &overloaded{e: e}
 	g := o.e.g
 	o.website.Store("")
-	g.siteID = func(string) string { return o.website.Load().(string) }
+	g.WebsiteOfHost = func(string) string { return o.website.Load().(string) }
 	g.jitter = o.draw.Load
 	o.h = g.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { o.hits.Add(1) }))
 	o.release = func() {}

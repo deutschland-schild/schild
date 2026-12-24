@@ -9,48 +9,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
-
-// websitesView derives the websites of cfg (v0.5, FEAT-04): the Caddyfile site
-// blocks in ingress mode, upstream.site_hosts in proxy mode. A Caddyfile
-// that cannot be read gives the one website "default" (the adapter
-// refuses it anyway).
-func (gw *Gateway) websitesView(cfg *config.Site) *sites.View {
-	var v *sites.View
-	if gw.first != nil {
-		v = gw.first.View
-	} else {
-		v = caddy_config.DeriveWebsites(cfg, gw.dataDir, gw.opts.Modules.Factories, nil, gw.maxTrackedWebsites())
-	}
-	if !cfg.CaddyIngress() {
-		return v
-	}
-	switch {
-	case caddy_config.NotDerived(v):
-		gw.log.Warn("websites not derived from the Caddyfile, counting everything as one website", "err", v.Err)
-	case v.Err != nil:
-		gw.log.Warn("a Caddyfile block is no website (dropped), the other websites stay", "err", v.Err, "count", len(v.Websites()))
-	default:
-		gw.log.Info("websites", "count", len(v.Websites()), "tracked", v.Tracked(), "other", v.Untracked())
-	}
-	return v
-}
-
-// protectedWebsites are the ids of the websites whose requests schild sees.
-func (gw *Gateway) protectedWebsites() []string {
-	var ids []string
-	for _, w := range gw.Sites.View().Websites() {
-		if w.Protection != websites.Unprotected {
-			ids = append(ids, w.ID)
-		}
-	}
-	return ids
-}
 
 // configSHA is the hash of the effective configuration (annotations), with the settings
 // of the rules.

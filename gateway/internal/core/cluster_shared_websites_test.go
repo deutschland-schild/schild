@@ -136,7 +136,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	pw := "korrekt-pferd-batterie"
 	if _, err := locks(t, a.h.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
 		t.Fatal(err)

@@ -57,7 +57,7 @@ func (s *AgentAPIService) probeDependencies() *probeDependencies {
 			return nil
 		},
 		hosts: func(id string) ([]string, bool) {
-			w, ok := c.Sites.View().Website(id)
+			w, ok := c.Websites().Website(id)
 			return w.Hosts, ok
 		},
 		effect: func(website string, repository rules.Repository, id int) rules.Rule {

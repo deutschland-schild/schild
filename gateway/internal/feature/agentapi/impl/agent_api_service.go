@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/for_cluster"
@@ -43,13 +42,13 @@ const prefix = "/agent/v0"
 // A reload makes a new one. What it must not lose lies in AgentAPIState.
 type AgentAPIService struct {
 	// dependencies
-	apiConfig agent_config.AgentAPIConfig // the settings of this API, config those of schild.yaml
-	core      modules.SchildCore
-	eventLog  *eventlog.Log
-	sites     *sites.Registry
-	auditLog  *auditlog.Log
-	config    func() *config.Site
-	log       *slog.Logger
+	apiConfig       agent_config.AgentAPIConfig // the settings of this API, config those of schild.yaml
+	core            modules.SchildCore
+	eventLog        *eventlog.Log
+	runningWebsites func() *modules.WebsitesOfConfig
+	auditLog        *auditlog.Log
+	config          func() *config.Site
+	log             *slog.Logger
 	// exceptions are the rule exceptions (ADR-0006).
 	exceptions modules.AgentExceptions
 
@@ -94,7 +93,7 @@ type AgentAPIService struct {
 // NewAgentAPIService counts on in state, which a reload hands from one config to the
 // next.
 func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
-	s := &AgentAPIService{apiConfig: apiConfig, core: c, eventLog: c.Events, sites: c.Sites, auditLog: c.Audit, config: c.Config, log: c.Log,
+	s := &AgentAPIService{apiConfig: apiConfig, core: c, eventLog: c.Events, runningWebsites: c.Websites, auditLog: c.Audit, config: c.Config, log: c.Log,
 		exceptions:    c.ForAgentAPI.Exceptions,
 		AgentAPIState: state, loops: background_loops.BackgroundLoops{Log: c.Log}, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()

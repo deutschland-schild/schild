@@ -16,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -77,15 +76,15 @@ func TestReloadKeepsRobots(t *testing.T) {
 		_, _ = io.WriteString(w, "User-agent: GPTBot\nDisallow: /private\n")
 	}))
 	defer up.Close()
-	reg := sites.NewRegistry(sites.NewView(websites.Input{Mode: websites.ModeProxy}))
-	website := reg.View().Websites()[0].ID
+	running := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
+	website := running.Websites[0].ID
 	learned := NewBotsState(nil)
 	learned.fetchRobots.next = time.Now()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	service := func(monitoringOn bool) *BotsService {
 		t.Helper()
 		cfg := &config.Site{Upstream: config.Upstream{URL: up.URL}}
-		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false)}, cfg, reg, nil, log, learned)
+		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false)}, cfg, func() *modules.WebsitesOfConfig { return running }, nil, log, learned)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -467,7 +467,7 @@ func (gw *Gateway) createRuleException(ctx context.Context, req contractapi.Exce
 // new is answered with the exception as it stands and sets nothing. So the
 // same request sent twice, to one gateway or to two, ends as one exception.
 func (gw *Gateway) createRuleExceptionBy(ctx context.Context, req contractapi.ExceptionRequest, actor, tokenID, label string) (contractapi.RuleException, error) {
-	w, ok := gw.Sites.View().Website(req.Website)
+	w, ok := gw.Websites().Website(req.Website)
 	if !ok {
 		return contractapi.RuleException{}, &modules.ErrExceptionRefused{Code: "not_found", Status: http.StatusNotFound, Detail: "No website with this id, see schild_websites."}
 	}

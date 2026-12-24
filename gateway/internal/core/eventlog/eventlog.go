@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -36,8 +35,8 @@ type Index struct {
 	Session  string
 	UA       string
 	Summary  string
-	// Site is the website id; empty: resolved from Host by Log.Sites
-	// (v0.5, FEAT-04).
+	// Site is the website id; empty: resolved from Host by
+	// Log.WebsiteOfHost (FEAT-04).
 	Site string
 }
 
@@ -62,8 +61,9 @@ type Log struct {
 	// dropped counts events dropped since start (schild internals).
 	dropped  atomic.Int64
 	lastDrop atomic.Int64 // unix nanos of the last drop
-	// Sites resolves the website of an event from its Host (v0.5, FEAT-04).
-	Sites *sites.Registry
+	// WebsiteOfHost is the website of an event that has a Host only, "" for none
+	// (FEAT-04). nil: such an event has none.
+	WebsiteOfHost func(host string) string
 }
 
 // Queue returns the writer queue fill (schild internals).
@@ -130,8 +130,8 @@ func (l *Log) EmitWithID(id, typ string, t time.Time, data any, idx Index) strin
 			return ev.ID
 		}
 	}
-	if idx.Site == "" && idx.Host != "" && l.Sites != nil {
-		idx.Site = l.Sites.ID(idx.Host)
+	if idx.Site == "" && idx.Host != "" && l.WebsiteOfHost != nil {
+		idx.Site = l.WebsiteOfHost(idx.Host)
 	}
 	row, err := RowOf(ev, t, idx)
 	if err != nil {

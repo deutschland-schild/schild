@@ -8,7 +8,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
@@ -68,6 +68,7 @@ type Monitor struct {
 	lastSec             int64
 	hints               *healthHints
 	siteHistories       siteHistories
+	websites            *slotsOfRunningWebsites
 	eventsDroppedPoints []dropPoint
 	lastEventsDropped   int64
 	ticked              bool // a second was closed (flush has something to write)
@@ -93,9 +94,9 @@ type MonitorConfig struct {
 	// full true adds the store sizes (every 10 s).
 	Internals func(full bool) GatewayInternals
 	Log       *slog.Logger
-	// Sites maps requests to websites (FEAT-04): per-website counters in every
-	// ring, top lists in the 10 min ring. nil: no per-website numbers.
-	Sites *sites.Registry
+	// RunningWebsites are the websites of the config that runs (FEAT-04): counters of each
+	// in every ring, top lists in the 10 min ring. nil: no per-website numbers.
+	RunningWebsites func() *modules.WebsitesOfConfig
 	// RequestRing is the request ring (FEAT-11); nil: off. The recorder hands
 	// every request to it; filters the rings cannot answer within its
 	// window come from it.
@@ -160,12 +161,7 @@ func NewMonitor(cfg MonitorConfig, now time.Time) (*Monitor, error) {
 	if err != nil {
 		return nil, err
 	}
-	maxTracked := cfg.Websites.MaxTracked
-	if maxTracked <= 0 {
-		maxTracked = config.DefaultMaxTracked
-	} else if maxTracked > config.MaxMaxTracked {
-		maxTracked = config.MaxMaxTracked
-	}
+	maxTracked := maxTrackedOf(cfg.Websites)
 	slots := maxTracked + 1
 	siteTopK := websiteTopK(cfg.Websites)
 	m := &Monitor{cfg: cfg, recorder: newRecorder(now, slots, siteTopK), store: st, rings: rings, started: now.UTC(), log: cfg.Log,
@@ -176,7 +172,8 @@ func NewMonitor(cfg MonitorConfig, now time.Time) (*Monitor, error) {
 	m.open10m.siteTopK = siteTopK
 	m.open10m.siteTopActiveCap = cfg.Websites.TopListsActiveCap
 	m.siteHistories.ensure(slots)
-	m.recorder.sites = cfg.Sites
+	m.websites = newSlotsOfRunningWebsites(cfg.RunningWebsites, maxTracked)
+	m.recorder.websites = m.websites
 	m.recorder.requestRing = cfg.RequestRing
 	m.siteHistories.dayNum = now.Unix() / 86400
 	if cfg.Sampler.Started.IsZero() {

@@ -14,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -54,9 +53,9 @@ type DashboardService struct {
 	settings dashboardconfig.DashboardConfig
 	// audit takes the entry of a change in the transaction of that change
 	// (FEAT-16). Nil in tests of a part: the change happens without an entry.
-	audit     *auditlog.Log
-	sites     *sites.Registry
-	startedAt time.Time // of the gateway, not of this config
+	audit           *auditlog.Log
+	runningWebsites func() *modules.WebsitesOfConfig
+	startedAt       time.Time // of the gateway, not of this config
 	// listenAddress is settings.Listen; its host passes the check of the host name
 	// (FEAT-12).
 	listenAddress string
@@ -124,7 +123,7 @@ type DashboardState struct {
 func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
 	listener := ListenerOf(settings)
 	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), events: c.Events, config: c.Config, log: c.Log, settings: settings,
-		audit: c.Audit, sites: c.Sites, startedAt: c.Started, listenAddress: listener.Address,
+		audit: c.Audit, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
 	if listener.Enabled && !c.NoListeners {

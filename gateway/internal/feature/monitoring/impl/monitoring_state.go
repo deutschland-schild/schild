@@ -83,12 +83,12 @@ func OpenMonitoringState(c modules.SchildCore, cfg config.MonitoringConfig) *Mon
 	}
 	s.ring = s.openRing(cfg)
 	m, err := NewMonitor(MonitorConfig{
-		StoragePath: c.DataDir,
-		Sites:       c.Sites,
-		RequestRing: s.ring,
-		Keep:        cfg.Keep,
-		Websites:    cfg.Websites,
-		Log:         c.Log,
+		StoragePath:     c.DataDir,
+		RunningWebsites: c.Websites,
+		RequestRing:     s.ring,
+		Keep:            cfg.Keep,
+		Websites:        cfg.Websites,
+		Log:             c.Log,
 		Sampler: host_sampler.HostSamplerConfig{Linux: runtime.GOOS == "linux", Host: cfg.HostOn(), Mounts: cfg.Mounts,
 			Interfaces: cfg.Interfaces, Started: c.Started, Version: "schild " + buildinfo.Version, OperatingSystem: s},
 		Internals: s.internals(),

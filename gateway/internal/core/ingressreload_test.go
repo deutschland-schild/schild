@@ -86,7 +86,7 @@ func reloadOf(h *apptest.Harness) (reloaded, error) {
 	before, _, _ := h.Gateway.IngressInForce()
 	warnings, err := h.Reload()
 	after, _, _ := h.Gateway.IngressInForce()
-	return reloaded{Unchanged: bytes.Equal(before, after), Websites: len(h.Gateway.Sites.View().Websites()), Warnings: warnings}, err
+	return reloaded{Unchanged: bytes.Equal(before, after), Websites: len(h.Gateway.Websites().Websites), Warnings: warnings}, err
 }
 
 func (b *reloadBench) reloadFile() (reloaded, error) { return reloadOf(b.Harness) }
@@ -135,7 +135,7 @@ func TestIngressReload(t *testing.T) {
 	if apptest.GateOf(b.Gateway) != gateBefore {
 		t.Fatal("another gate")
 	}
-	if id := b.Gateway.Sites.ID("neu.example"); id != "neu.example" {
+	if id := b.Gateway.Websites().Resolve("neu.example"); id != "neu.example" {
 		t.Fatalf("website of the new host: %q", id)
 	}
 	if res, err = b.reloadFile(); err != nil || !res.Unchanged {
@@ -205,7 +205,7 @@ func TestIngressReloadRefused(t *testing.T) {
 			if _, s := b.body("neu.example"); s == "app ok" {
 				t.Fatal("a refused Caddyfile is in force")
 			}
-			if n := len(b.Gateway.Sites.View().Websites()); n != 1 {
+			if n := len(b.Gateway.Websites().Websites); n != 1 {
 				t.Fatalf("%d websites", n)
 			}
 		})

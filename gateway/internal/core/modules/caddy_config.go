@@ -2,7 +2,6 @@ package modules
 
 import (
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // ChangesCaddyConfig is a SchildServiceFactory that sets its own part of the config of
@@ -56,5 +55,5 @@ type CaddyConfigFor struct {
 	// Websites are those of the config, RunningWebsites those that run. Only a check of a
 	// Caddyfile has them. Websites is nil when the Caddyfile gives none: the core refuses
 	// it then, after the checks. RunningWebsites is nil together with running.
-	Websites, RunningWebsites *sites.View
+	Websites, RunningWebsites *WebsitesOfConfig
 }

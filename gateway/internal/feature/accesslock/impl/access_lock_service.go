@@ -132,7 +132,7 @@ func (a *AccessLockService) ResumeChanges() { a.changeLock.Unlock() }
 func (a *AccessLockService) SetAccess(ctx context.Context, website string, change accesslock.AccessLockChange) (*accesslock.StoredAccessProtection, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
-	site, ok := a.core.Sites.View().Website(website)
+	site, ok := a.core.Websites().Website(website)
 	if !ok {
 		return nil, errUnknownWebsite
 	}
@@ -214,7 +214,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 		a.core.Log.Info("maintenance mode off", "website", website, "actor", actor)
 		return nil, nil
 	}
-	site, ok := a.core.Sites.View().Website(website)
+	site, ok := a.core.Websites().Website(website)
 	if !ok {
 		return nil, errUnknownWebsite
 	}

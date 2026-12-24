@@ -156,7 +156,7 @@ func (s *HumanCheckService) HasSettings(website string) bool { return s.Lookup(w
 func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor, user string) (*humancheck.StoredHumanCheckPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
-	if _, ok := s.core.Sites.View().Website(website); !ok {
+	if _, ok := s.core.Websites().Website(website); !ok {
 		return nil, errUnknownWebsite
 	}
 	now := time.Now().UTC()

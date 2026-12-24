@@ -32,7 +32,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	const key = accesslock.StoreKey
 	scope := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
@@ -125,7 +125,7 @@ func TestGroupSharesCrawlerPolicies(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	const key = crawlers.StoreKey
 	set := func(g *groupNode, categories map[string]string) {
 		t.Helper()
@@ -168,7 +168,7 @@ func TestGroupSharesChangesOfTheBrowserCheck(t *testing.T) {
 	nodes := []*groupNode{a, b}
 	inService(t, nodes...)
 	ctx := context.Background()
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	const key = humancheck.StoreKey
 	mode := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
@@ -218,7 +218,7 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	pw := "korrekt-pferd-batterie"
 	fill := func(h *apptest.Harness) string {
 		t.Helper()
-		website := h.Gateway.Sites.View().Websites()[0].ID
+		website := h.Gateway.Websites().Websites[0].ID
 		if _, err := policies(t, h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 			t.Fatal(err)
 		}

@@ -73,8 +73,8 @@ func (g *Gate) RunIncidents(ctx context.Context, st *store.Store) {
 	hits := time.NewTicker(aggFlushInterval)
 	defer hits.Stop()
 	insert := func(ctx context.Context, in *store.Incident) {
-		if in.Site == "" && in.Host != "" && g.Sites != nil {
-			in.Site = g.Sites.ID(in.Host)
+		if in.Site == "" && in.Host != "" && g.WebsiteOfHost != nil {
+			in.Site = g.WebsiteOfHost(in.Host)
 		}
 		if err := st.InsertIncident(ctx, in); err != nil {
 			g.storeErrs.LogAt(g.Log, g.Now(), slog.LevelError, "store incident", "err", err)
@@ -236,14 +236,12 @@ func (ev *requestEval) close() {
 // start creates the request info, wraps the writer and the body, and
 // attributes the client: address, optional trusted-proxy request id,
 // geolocation and allowlist. website is that of the Caddy route in ingress mode
-// (ServeRouted), and "" takes the one of the Host header.
+// (ServeRouted), and "" takes the one of the Host header (websiteOf).
 func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *Recheck, website string) *reqInfo {
 	ri := &reqInfo{mods: g.mods.Load()}
 	facts := &ri.facts
 	facts.Start, facts.EventID, facts.Mode = g.Now(), msg.NewID(), set.Mode
-	if facts.Website = website; website == "" {
-		facts.Website = g.websiteOf(r.Host)
-	}
+	facts.Website = g.websiteOf(r, website)
 	if st != nil {
 		ri.recheck, ri.req = st, inspected(r)
 		st.enter(ri)

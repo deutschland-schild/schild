@@ -157,8 +157,8 @@ func (s *AgentAPIService) getRequestContext(w http.ResponseWriter, r *http.Reque
 		if c.Anchor != nil {
 			site = c.Anchor.Site
 		}
-		if s.sites != nil {
-			if _, ok := s.sites.View().Website(site); !ok {
+		if s.runningWebsites != nil {
+			if _, ok := s.runningWebsites().Website(site); !ok {
 				site = ""
 			}
 		}

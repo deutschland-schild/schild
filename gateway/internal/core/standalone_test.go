@@ -104,10 +104,10 @@ func TestStandaloneIngressRun(t *testing.T) {
 	}
 	// v0.5 (FEAT-04): the websites come from the Caddyfile site blocks; the
 	// event of www.shop.example belongs to the website shop.example.
-	v := h.Gateway.Sites.View()
-	if v.Err != nil || v.Source != "caddyfile" || len(v.Websites()) != 2 || v.Websites()[0].ID != "shop.example" || v.Websites()[1].ID != "api.example" ||
-		len(v.Websites()[0].Hosts) != 2 {
-		t.Fatalf("websites: %v %+v", v.Err, v.Websites())
+	v := h.Gateway.Websites()
+	if v.Err != nil || v.Source != "caddyfile" || len(v.Websites) != 2 || v.Websites[0].ID != "shop.example" || v.Websites[1].ID != "api.example" ||
+		len(v.Websites[0].Hosts) != 2 {
+		t.Fatalf("websites: %v %+v", v.Err, v.Websites)
 	}
 	if rows[0].Site != "shop.example" {
 		t.Fatalf("site of the blocked event: %q", rows[0].Site)

@@ -185,7 +185,7 @@ func TestKeptBlockOverAReload(t *testing.T) {
 			t.Fatalf("%s is not blocked", ip)
 		}
 	}
-	website := h.Gateway.Sites.View().Websites()[0].ID
+	website := h.Gateway.Websites().Websites[0].ID
 	if _, err := h.Gateway.AddWebsiteBlock(t.Context(), website, "203.0.113.92", "abuse", time.Hour); err != nil {
 		t.Fatal(err)
 	}

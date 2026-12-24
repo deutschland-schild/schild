@@ -261,8 +261,8 @@ func (m nodeView) Realtime(site string, now time.Time) (websites.Realtime, error
 		return out, nil
 	}
 	slot := sel.slot
-	if v := m.view(); v != nil && slot < 0 {
-		slot = v.SlotOf(site)
+	if v := m.websites.now(); v != nil && slot < 0 {
+		slot = v.slotOf(site)
 	}
 	// What is in memory is this gateway's: the group and another member
 	// take the last five minutes from the minute points below.
@@ -313,7 +313,7 @@ func (m nodeView) Realtime(site string, now time.Time) (websites.Realtime, error
 	}
 	m.mu.Lock()
 	var s *siteAccumulator
-	if sel.whole && (m.view() == nil || slot < 0) {
+	if sel.whole && (m.websites.now() == nil || slot < 0) {
 		s = &siteAccumulator{counters: m.open1m.counters, unique: m.open1m.unique}
 	} else if slot >= 0 && slot < len(m.open1m.sites) {
 		s = m.open1m.sites[slot]

@@ -20,7 +20,7 @@ func TestRestartKeepsBucketInProgress(t *testing.T) {
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-2 * time.Hour)
 	open := func(started time.Time) *Monitor {
 		m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
+			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, RunningWebsites: testSites(t)}, started)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -165,7 +165,7 @@ func TestHardKillKpisFromMinutes(t *testing.T) {
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-2 * time.Hour)
 	open := func(started time.Time) *Monitor {
 		m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
+			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, RunningWebsites: testSites(t)}, started)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -224,7 +224,7 @@ func TestHardKillBreakdownSeriesFromMinutes(t *testing.T) {
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-2 * time.Hour)
 	open := func(started time.Time) *Monitor {
 		m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
+			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, RunningWebsites: testSites(t)}, started)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -325,7 +325,7 @@ func TestMinuteCheckpoint(t *testing.T) {
 		base := time.Now().UTC().Truncate(10 * time.Minute).Add(-3 * time.Hour)
 		open := func(started time.Time) *Monitor {
 			m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-				Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, Sites: testSites(t)}, started)
+				Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: started, Version: "test"}, RunningWebsites: testSites(t)}, started)
 			if err != nil {
 				t.Fatal(err)
 			}

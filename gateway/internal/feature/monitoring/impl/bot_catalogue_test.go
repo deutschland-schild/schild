@@ -7,7 +7,6 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -34,7 +33,7 @@ const googlebotUA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.
 
 // newTestRecorder is a recorder with the bot catalogue of the build.
 func newTestRecorder(now time.Time) *recorder {
-	r := newRecorder(now, sites.Slots, cm.SiteTopK)
+	r := newRecorder(now, defaultSlots, cm.SiteTopK)
 	r.userAgents.Store(newUserAgentCache(bots.SharedBotDetector()))
 	return r
 }

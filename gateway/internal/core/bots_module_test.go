@@ -50,7 +50,7 @@ func TestReloadOfBots(t *testing.T) {
 	const on, off = `{"ranges_fetch": false}`, `{"ranges_fetch": false, "verify": {"ranges": false}}`
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": on}})
 	h.Login()
-	website := h.Gateway.Sites.View().Websites()[0].ID
+	website := h.Gateway.Websites().Websites[0].ID
 	if _, err := policies(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestReloadOfBots(t *testing.T) {
 func TestRobotsOfBots(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": `{"ranges_fetch": false}`}})
 	h.Login()
-	website := h.Gateway.Sites.View().Websites()[0].ID
+	website := h.Gateway.Websites().Websites[0].ID
 	h.Backend.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "User-agent: GPTBot\nDisallow: /private\n")
 	})
@@ -162,7 +162,7 @@ func TestRobotsOfBots(t *testing.T) {
 // visitor, and the pages have an empty catalogue.
 func TestGatewayWithoutBots(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	website := h.Gateway.Sites.View().Websites()[0].ID
+	website := h.Gateway.Websites().Websites[0].ID
 	blockTraining(t, policies(t, h.Gateway), website)
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)

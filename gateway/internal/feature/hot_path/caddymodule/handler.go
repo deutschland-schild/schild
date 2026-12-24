@@ -135,7 +135,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		if g.Metrics != nil {
 			g.Metrics.HardLimits.WithLabelValues("panic").Inc()
 		}
-		g.RecordPanic(r)
+		g.RecordPanic(r, h.Website)
 		if tw.wrote {
 			// The response has started: abort it rather than corrupt it.
 			panic(http.ErrAbortHandler)

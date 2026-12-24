@@ -5,7 +5,6 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -22,26 +21,26 @@ type siteSelection struct {
 // website answers it from the whole traffic. Unknown ids: ErrUnknownSite.
 func (m *Monitor) selectSite(site string) (siteSelection, error) {
 	if site == "" {
-		return siteSelection{whole: true, slot: sites.NoSlot}, nil
+		return siteSelection{whole: true, slot: noSlot}, nil
 	}
-	v := m.view()
+	v := m.websites.now()
 	if v == nil {
 		if site == defaultSite {
-			return siteSelection{id: site, whole: true, slot: sites.NoSlot}, nil
+			return siteSelection{id: site, whole: true, slot: noSlot}, nil
 		}
 		return siteSelection{}, monitoring.ErrUnknownSite
 	}
-	w, ok := v.Website(site)
+	w, ok := v.websites.Website(site)
 	if !ok {
 		return siteSelection{}, monitoring.ErrUnknownSite
 	}
-	sel := siteSelection{id: site, slot: v.SlotOf(site)}
+	sel := siteSelection{id: site, slot: v.slotOf(site)}
 	switch {
 	case w.Protection == websites.Unprotected:
 		sel.none = true
-	case v.Protected == 1:
+	case v.seen == 1:
 		sel.whole = true
-	case sel.slot < 0 || sel.slot == v.OtherSlot():
+	case sel.slot < 0 || sel.slot == v.otherSlot:
 		sel.none = true
 	}
 	return sel, nil

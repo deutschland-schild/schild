@@ -28,11 +28,7 @@ func (s *StorageState) checkDiskBudgetRegularly(ctx context.Context) {
 // budget exceeds the file system; a verdict change is logged once.
 func (s *StorageState) checkDiskBudget() {
 	counting, log := s.latest.Load().monitoring, s.core.Log
-	websites := 0
-	if view := s.core.Sites.View(); view != nil {
-		websites = len(view.Websites())
-	}
-	f, err := diskbudget.Check(s.core.Config(), counting.StorageBounds(), s.core.DataDir, websites)
+	f, err := diskbudget.Check(s.core.Config(), counting.StorageBounds(), s.core.DataDir, len(s.core.Websites().Websites))
 	if err != nil {
 		log.Warn("storage budget not checked", "err", err)
 		return

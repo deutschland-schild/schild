@@ -11,7 +11,6 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -45,7 +44,7 @@ type recorder struct {
 	userAgents atomic.Pointer[userAgentCache]
 
 	// dependencies, set by NewMonitor
-	sites       *sites.Registry           // nil: no counters for each website (FEAT-04)
+	websites    *slotsOfRunningWebsites   // nil: no counters for each website (FEAT-04)
 	requestRing *request_ring.RequestRing // nil: off (FEAT-11)
 }
 
@@ -110,7 +109,7 @@ type classifiedRequest struct {
 func (rc *recorder) classify(q *monitoring.Request) classifiedRequest {
 	r := q.R
 	var f classifiedRequest
-	known := rc.userAgents.Load()
+	known, websites := rc.userAgents.Load(), rc.websites.now()
 	f.ua = known.classify(r.UserAgent())
 	// FEAT-11: bot entry, category and verification of this request (bot
 	// is what the request ring records).
@@ -119,7 +118,7 @@ func (rc *recorder) classify(q *monitoring.Request) classifiedRequest {
 	if f.bot.Verification == reqring.VerificationVerified {
 		f.uaClass = uaclass.ClassBotVerified
 	}
-	f.refKey, f.refLabel = referrerKey(r.Header.Get("Referer"), r.Host, rc.registrableDomains.registrable, rc.sites)
+	f.refKey, f.refLabel = referrerKey(r.Header.Get("Referer"), r.Host, rc.registrableDomains.registrable, websites)
 	f.escapedPath = r.URL.EscapedPath()
 	f.pathTemplate = rc.pathTemplates.template(f.escapedPath)
 	f.countryIndex, f.netClassIndex = countryIndex(q.Country), netClassIndex(q.NetClass)
@@ -139,9 +138,9 @@ func (rc *recorder) classify(q *monitoring.Request) classifiedRequest {
 	if q.Detection {
 		f.detection = 1
 	}
-	f.siteSlot = sites.NoSlot
-	if rc.sites != nil {
-		f.siteID, f.siteSlot = rc.sites.Resolve(r.Host)
+	f.siteSlot = noSlot
+	if websites != nil {
+		f.siteID, f.siteSlot = q.Website, websites.slotToCount(q.Website)
 	}
 	return f
 }

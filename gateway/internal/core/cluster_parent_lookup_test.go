@@ -26,7 +26,7 @@ func TestRemovalOfTheLastPolicyWaitsForTheRecordOfTheMap(t *testing.T) {
 	inService(t, a, b)
 	ctx := context.Background()
 	const entries = `["entries"]`
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	if _, err := humanCheck(t, a.h.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}

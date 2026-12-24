@@ -11,23 +11,23 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 )
 
-func sizeSites(t *testing.T, n int) *sites.Registry {
+func sizeSites(t *testing.T, n int) func() *modules.WebsitesOfConfig {
 	t.Helper()
 	var blocks []websites.Block
 	for i := 0; i < n; i++ {
 		blocks = append(blocks, websites.Block{Addresses: []string{fmt.Sprintf("app%d.example.org", i)}, Schild: true})
 	}
-	v := sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: blocks})
+	v := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeIngress, Blocks: blocks})
 	if v.Err != nil {
 		t.Fatal(v.Err)
 	}
-	return sites.NewRegistry(v)
+	return func() *modules.WebsitesOfConfig { return v }
 }
 
 func randWord(r *rand.Rand, n int) string {
@@ -48,7 +48,7 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 	dir := t.TempDir()
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-time.Hour)
 	m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: base, Version: "test"}, Sites: sizeSites(t, max(n, 1))}, base)
+		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: base, Version: "test"}, RunningWebsites: sizeSites(t, max(n, 1))}, base)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,9 +72,13 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 				p := "/" + randWord(rng, 64) + "/" + randWord(rng, 64) + "/" + randWord(rng, 64)
 				r := newReq(p, chromeUA, "https://"+randWord(rng, 63)+".example/"+randWord(rng, 430))
 				r.Host = h
+				website := h
+				if n == 0 {
+					website = ""
+				}
 				c := string(rune('A'+rng.IntN(26))) + string(rune('A'+rng.IntN(26)))
 				rules := []string{fmt.Sprint(900000 + rng.IntN(60000)), fmt.Sprint(900000 + rng.IntN(60000))}
-				m.Record(monitoring.Request{R: r, Class: monitoring.BlockedWAF, Detection: true, Rules: rules, Status: 403, Timed: true, Total: time.Duration(rng.IntN(5000)) * time.Millisecond,
+				m.Record(monitoring.Request{R: r, Website: website, Class: monitoring.BlockedWAF, Detection: true, Rules: rules, Status: 403, Timed: true, Total: time.Duration(rng.IntN(5000)) * time.Millisecond,
 					Client: netip.AddrFrom4([4]byte{10, byte(rng.IntN(256)), byte(rng.IntN(256)), byte(rng.IntN(256))}), Country: c,
 					ASN: uint32(64512 + rng.IntN(1000)), ASOrg: randWord(rng, 500), NetClass: "hosting"})
 			}

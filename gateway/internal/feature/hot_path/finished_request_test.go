@@ -97,6 +97,7 @@ func TestFinishedRequestHasWhatListenersNeed(t *testing.T) {
 	needs := map[reflect.Type]map[string]string{
 		reflect.TypeFor[monitoring.Request](): {
 			"R":           "Request",
+			"Website":     "Facts.Website",
 			"Class":       "LimitCode Status NotReady Panicked Answered Sources CrawlersDecided HumanCheckAnswered Outcome Forwarded",
 			"WouldBlock":  "Outcome Forwarded",
 			"WouldRL":     "BehaviourOverObservedLimit",

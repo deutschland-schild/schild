@@ -9,14 +9,14 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // TestAgentWebsites: listWebsites and getWebsite answer like the client
 // dashboard and the site filter works on events and incidents (v0.5, FEAT-04).
 func TestAgentWebsites(t *testing.T) {
 	a := newAgent(t, "")
-	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example", "www.shop.example"}}))
+	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example", "www.shop.example"}}))
 	if r := a.h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.5", "", ""); r.StatusCode != 403 {
 		t.Fatalf("xss: %d", r.StatusCode)
 	}

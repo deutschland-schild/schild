@@ -69,7 +69,7 @@ func (s *IntegrationAPIService) authenticate(r *http.Request) (*portalCaller, bo
 		return nil, false
 	}
 	// The website left the gateway: its session ends with it.
-	if _, ok := s.sites.View().Website(session.Website); !ok {
+	if _, ok := s.websites().Website(session.Website); !ok {
 		return nil, false
 	}
 	return &portalCaller{key: key, session: &session}, true

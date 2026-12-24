@@ -47,7 +47,7 @@ var crawlerClock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.CrawlersState, *impl.Monitor) {
 	t.Helper()
 	e := newEnv(t, mode)
-	e.g.siteID = func(string) string { return "shop.example" }
+	e.g.WebsiteOfHost = func(string) string { return "shop.example" }
 	eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		t.Fatal(err)
