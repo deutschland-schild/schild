@@ -108,8 +108,8 @@ func (m *BehaviourService) dropGroupBlock(b *group_blocks.Block) {
 func (m *BehaviourService) holdGroupBlock(rec *contract.Record, lifted func(string) bool) (behaviour_engine.Key, bool) {
 	var liftNoted func(string) bool
 	var tryLiftReleased func(*group_blocks.Block) bool
-	if m.core.Store != nil {
-		liftNoted = m.core.Store.LiftNoted
+	if m.store != nil {
+		liftNoted = m.store.LiftNoted
 		tryLiftReleased = m.liftReleased
 	}
 	dec := m.group.state.Hold(rec, m.node().ID(), group_blocks.HoldOptions{
@@ -145,7 +145,7 @@ func (m *BehaviourService) holdGroupBlock(rec *contract.Record, lifted func(stri
 // writes it to the group. It reports whether the lift is noted: when not,
 // the block is held as any other, and "Freigeben" on it lifts it.
 func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
-	if m.core.Store == nil || m.core.Audit == nil {
+	if m.store == nil || m.core.Audit == nil {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -154,7 +154,7 @@ func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
 	// The incident with the record, so the lift marks it unblocked here.
 	m.noteGroupIncident(b)
 	err := m.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		if err := m.core.Store.NoteLifts(ctx, m.group.state.Now(), incident); err != nil {
+		if err := m.store.NoteLifts(ctx, m.group.state.Now(), incident); err != nil {
 			return err
 		}
 		rec.Add(auditlog.Entry{Action: "block.lift", Operation: "system:release", Actor: auditlog.System(), Subject: incident, Incident: incident,
@@ -165,7 +165,7 @@ func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
 		ratelog.Warn(m.core.Log, "cluster: the lift of a block from before a release is not noted; the block is held and can be released", "err", err)
 		return false
 	}
-	return m.core.Store.LiftNoted(incident)
+	return m.store.LiftNoted(incident)
 }
 
 // startGroupBlock starts a block of the client when none runs here: of the
@@ -183,7 +183,7 @@ func (m *BehaviourService) startGroupBlock(key behaviour_engine.Key) bool {
 		return false
 	}
 	next := g.state.SelectToStart(key, group_blocks.StartOptions{
-		LiftNoted:    m.core.Store.LiftNoted,
+		LiftNoted:    m.store.LiftNoted,
 		HasException: m.Released.Has,
 	})
 	if next == nil || !m.Engine.ApplyBlock(blockOf(next)) {
@@ -203,7 +203,7 @@ func (m *BehaviourService) startGroupBlock(key behaviour_engine.Key) bool {
 // noteGroupIncident stores the incident of a block another node set, from
 // what the block's record says.
 func (m *BehaviourService) noteGroupIncident(b *group_blocks.Block) {
-	if m.core.Store == nil {
+	if m.store == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -211,7 +211,7 @@ func (m *BehaviourService) noteGroupIncident(b *group_blocks.Block) {
 	in := &store.Incident{Incident: b.Incident, EventID: b.EventID, Time: b.Since, IP: b.Key.Addr().String(), Status: "blocked",
 		Sources: []string{behaviour.BlockSource(b.Scenario)}}
 	// Another node's incident: no news of this node (store.OwnGen).
-	if err := m.core.Store.InsertIncident(store.Foreign(ctx), in); err != nil {
+	if err := m.store.InsertIncident(store.Foreign(ctx), in); err != nil {
 		ratelog.Warn(m.core.Log, "cluster: incident of a block of another node not stored; it follows with that node's events", "err", err)
 	}
 }
@@ -383,8 +383,8 @@ func (m *BehaviourService) publishGroupBlocks() {
 	plan := g.state.Reconcile(group_blocks.ReconcileOptions{
 		NodeName:         node.Name(),
 		ObserveMode:      m.core.Config().Mode == config.ModeObserve,
-		LiftsWaiting:     m.core.Store.LiftsWaiting(),
-		LiftNoted:        m.core.Store.LiftNoted,
+		LiftsWaiting:     m.store.LiftsWaiting(),
+		LiftNoted:        m.store.LiftNoted,
 		HasAnyExceptions: m.Released.Any(),
 		HasException:     m.Released.Has,
 		Running:          m.Engine.RunningBlocks(),
@@ -423,12 +423,12 @@ func (m *BehaviourService) publishGroupBlocks() {
 // publishGroupLifts writes the lifts noted in schild.db to the group
 // (store/outbox.go).
 func (m *BehaviourService) publishGroupLifts() {
-	if !m.core.Store.LiftsWaiting() {
+	if !m.store.LiftsWaiting() {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	lifts, err := m.core.Store.WaitingLifts(ctx, group_blocks.LiftsPerTick)
+	lifts, err := m.store.WaitingLifts(ctx, group_blocks.LiftsPerTick)
 	if err != nil {
 		ratelog.Warn(m.core.Log, "cluster: the lifts that wait for the group are not read", "err", err)
 		return
@@ -441,7 +441,7 @@ func (m *BehaviourService) publishGroupLifts() {
 			ratelog.Warn(m.core.Log, "cluster: lift not handed to the group; it is tried again", "err", err)
 			continue
 		}
-		if err := m.core.Store.LiftWritten(ctx, l.Incident); err != nil {
+		if err := m.store.LiftWritten(ctx, l.Incident); err != nil {
 			ratelog.Warn(m.core.Log, "cluster: a lift handed to the group stays noted and is written again", "err", err)
 		}
 	}

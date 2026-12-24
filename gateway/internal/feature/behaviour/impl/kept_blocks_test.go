@@ -20,7 +20,9 @@ func newKept(t *testing.T) *keptBlocks {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return newKeptBlocks(st, slog.New(slog.DiscardHandler))
+	kept := newKeptBlocks(slog.New(slog.DiscardHandler))
+	kept.store = st
+	return kept
 }
 
 func keptBlock(n int) blockOp {

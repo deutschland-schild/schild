@@ -49,8 +49,9 @@ func (m *BehaviourServiceFactory) DroppedSettings(ctx context.Context, st behavi
 }
 
 // Build takes over the blocks and counters of the config before.
-func (m *BehaviourServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewBehaviourService(ctx, m.BehaviourConfig, c, behaviourStates.Take(c, func() *impl.BehaviourState { return impl.NewBehaviourState(ctx, c) }))
+func (m *BehaviourServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state := behaviourStates.Take(c, func() *impl.BehaviourState { return impl.NewBehaviourState(c) })
+	return impl.NewBehaviourService(m.BehaviourConfig, c, state), nil
 }
 
 var (

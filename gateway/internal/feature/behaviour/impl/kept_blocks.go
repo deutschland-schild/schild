@@ -22,7 +22,7 @@ import (
 // block back after a restart. During a reload the loops of two configs write.
 type keptBlocks struct {
 	// dependencies
-	store *store.Store
+	store *store.Store // from BehaviourService.Load on
 	log   *slog.Logger
 
 	// instantiated
@@ -50,8 +50,8 @@ type blockOp struct {
 	foreign bool
 }
 
-func newKeptBlocks(st *store.Store, log *slog.Logger) *keptBlocks {
-	return &keptBlocks{store: st, log: log, ops: make(chan blockOp, 4096), wake: make(chan struct{}, 1)}
+func newKeptBlocks(log *slog.Logger) *keptBlocks {
+	return &keptBlocks{log: log, ops: make(chan blockOp, 4096), wake: make(chan struct{}, 1)}
 }
 
 // from has the engine queue what it keeps.
@@ -140,7 +140,7 @@ func (k *keptBlocks) queue(op blockOp) {
 // allowlisted ones are deleted. It asks the modules schild.geo and
 // schild.allowlist.
 func (m *BehaviourService) restoreBlocks(ctx context.Context) {
-	rows, err := m.core.Store.ListBlocks(ctx)
+	rows, err := m.store.ListBlocks(ctx)
 	if err != nil {
 		m.core.Log.Error("kept behaviour blocks not loaded", "err", err)
 		return
@@ -166,7 +166,7 @@ func (m *BehaviourService) restoreBlocks(ctx context.Context) {
 	// own decisions to its group. A row that does not say (a build before
 	// the mark kept it) is this gateway's own. When the marks cannot be
 	// read, no kept block counts as its own.
-	taken, err := m.core.Store.TakenBlocks(ctx)
+	taken, err := m.store.TakenBlocks(ctx)
 	if err != nil {
 		m.core.Log.Error("kept behaviour blocks: the marks of own decisions are not read; no kept block is handed to a group as this node's own", "err", err)
 		taken = taken[:0]
@@ -179,7 +179,7 @@ func (m *BehaviourService) restoreBlocks(ctx context.Context) {
 		m.core.Log.Info("kept behaviour blocks dropped: net class does not match the geo data", "blocks", d)
 	}
 	for _, k := range drop {
-		_ = m.core.Store.DeleteBlock(ctx, k)
+		_ = m.store.DeleteBlock(ctx, k)
 	}
 	if n > 0 {
 		m.core.Log.Info("kept behaviour blocks restored", "blocks", n)

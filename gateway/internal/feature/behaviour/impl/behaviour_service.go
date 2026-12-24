@@ -15,6 +15,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
@@ -37,6 +39,7 @@ type BehaviourService struct {
 	allowlist allowlist.Allowlist
 	geo       geo.Geo
 	cluster   cluster.Group // nil without a group
+	store     *store.Store
 
 	// instantiated
 	*requests.Checker
@@ -56,24 +59,18 @@ const (
 	roundEvery = 250 * time.Millisecond
 )
 
-// NewBehaviourService returns an error when what people changed does not fit cfg. For the first
-// config of the gateway it leaves that out instead, so that the gateway starts.
-func NewBehaviourService(ctx context.Context, cfg config.BehaviourConfig, core modules.SchildCore, s *BehaviourState) (*BehaviourService, error) {
+// NewBehaviourService works by the config file alone. What people changed comes in Load.
+func NewBehaviourService(cfg config.BehaviourConfig, core modules.SchildCore, s *BehaviourState) *BehaviourService {
 	m := &BehaviourService{BehaviourState: s, core: core, config: cfg, loops: background_loops.BackgroundLoops{Log: core.Log}, site: modules.Settings{Site: core.Config()}}
-	m.loadRuntimeSettings(ctx)
+	m.settings.Store(&cfg)
 	s.runtime.mu.Lock()
 	defer s.runtime.mu.Unlock()
-	settings, err := m.effective(s.runtime.change)
-	if err != nil {
-		return nil, err
-	}
-	m.settings.Store(&settings)
 	m.Checker = &requests.Checker{
 		Engine:        behaviour_engine.NewEngine(s.engine, m.engineConfig()),
 		WebsiteBlocks: s.websites.PersistentWebsiteBlocksState,
 		Released:      core.ForBehaviour.Released,
 	}
-	return m, nil
+	return m
 }
 
 // engineConfig is called with runtime.mu held.
@@ -93,12 +90,43 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 		return err
 	}
 	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	if err != nil {
+		return err
+	}
 	m.cluster = group.Group()
-	return err
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	m.store = found.Database()
+	return nil
+}
+
+// Load puts what people changed on top of the config. It returns an error when that does not
+// fit the config. For the first config of the gateway it leaves that out instead, so that the
+// gateway starts. The first config also reads the blocks for one website; those of clients
+// wait for UseSettings.
+func (m *BehaviourService) Load(ctx context.Context) error {
+	r := &m.runtime
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.loaded {
+		r.loaded = true
+		m.kept.store = m.store
+		m.loadWebsiteBlocks(ctx)
+		m.loadRuntimeSettings(ctx)
+	}
+	settings, err := m.effective(r.change)
+	if err != nil {
+		return err
+	}
+	m.settings.Store(&settings)
+	m.Engine.SetConfig(m.engineConfig())
+	return nil
 }
 
 // UseSettings also brings back the kept blocks, the first time: they need the
-// modules schild.geo and schild.allowlist, which NewBehaviourService does not have yet.
+// modules schild.geo and schild.allowlist, which have loaded what they stored by then.
 func (m *BehaviourService) UseSettings(ctx context.Context, s modules.Settings) {
 	m.runtime.mu.Lock()
 	m.site = s
@@ -149,6 +177,7 @@ func every(d time.Duration, f func()) func(context.Context) {
 
 var (
 	_ modules.SchildService    = (*BehaviourService)(nil)
+	_ modules.LoadsStoredState = (*BehaviourService)(nil)
 	_ modules.ConnectsToOthers = (*BehaviourService)(nil)
 	_ behaviour.Behaviour      = (*BehaviourService)(nil)
 	_ modules.TakesSettings    = (*BehaviourService)(nil)

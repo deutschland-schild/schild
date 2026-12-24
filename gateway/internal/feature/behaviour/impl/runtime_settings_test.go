@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -17,13 +18,10 @@ func form(limit int) contractconfig.RateLimit {
 	return contractconfig.RateLimit{ID: "form", Route: "/form", Limit: limit, Burst: limit, Per: "1m", Mode: "block"}
 }
 
-func newService(t *testing.T, core modules.SchildCore, s *BehaviourState, cfg config.BehaviourConfig) *BehaviourService {
+func newService(t *testing.T, core testCore, s *BehaviourState, cfg config.BehaviourConfig) *BehaviourService {
 	t.Helper()
-	m, err := NewBehaviourService(t.Context(), cfg, core, s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Connect(nil); err != nil {
+	m := NewBehaviourService(cfg, core.SchildCore, s)
+	if err := test_config.Load(t, m, test_config.Storage(core.Store)); err != nil {
 		t.Fatal(err)
 	}
 	m.UseSettings(t.Context(), modules.Settings{Site: core.Config()})
@@ -34,19 +32,19 @@ func newService(t *testing.T, core modules.SchildCore, s *BehaviourState, cfg co
 // check and the end of a reload counts for the config that runs afterwards.
 func TestChangesDuringAReload(t *testing.T) {
 	core := newCore(t)
-	state := NewBehaviourState(t.Context(), core)
+	state := NewBehaviourState(core.SchildCore)
 	old := newService(t, core, state, defaultSettings())
 	if err := old.SetDashboardLimits(t.Context(), []contractconfig.RateLimit{form(5)}); err != nil {
 		t.Fatal(err)
 	}
 	same := defaultSettings()
 	same.RateLimits = []contractconfig.RateLimit{form(9)}
-	if _, err := NewBehaviourService(t.Context(), same, core, state); err == nil || !strings.Contains(err.Error(), `duplicate rate limit id "form"`) {
+	if err := test_config.Load(t, NewBehaviourService(same, core.SchildCore, state), test_config.Storage(core.Store)); err == nil || !strings.Contains(err.Error(), `duplicate rate limit id "form"`) {
 		t.Errorf("a config with a rate limit the dashboard has too: %v", err)
 	}
 
-	next, err := NewBehaviourService(t.Context(), defaultSettings(), core, state)
-	if err != nil {
+	next := NewBehaviourService(defaultSettings(), core.SchildCore, state)
+	if err := test_config.Load(t, next, test_config.Storage(core.Store)); err != nil {
 		t.Fatal(err)
 	}
 	change := func(m *BehaviourService, scenario string) {
@@ -74,7 +72,7 @@ func TestChangesDuringAReload(t *testing.T) {
 // A refused change leaves the settings and schild.db as they are.
 func TestRefusedChange(t *testing.T) {
 	core := newCore(t)
-	m := newService(t, core, NewBehaviourState(t.Context(), core), defaultSettings())
+	m := newService(t, core, NewBehaviourState(core.SchildCore), defaultSettings())
 	for _, err := range []error{
 		m.ChangeScenarios(t.Context(), map[string]string{"port_scan": "off"}, nil, nil),
 		m.ChangeScenarios(t.Context(), map[string]string{contractconfig.ScenarioPathProbing: "ban"}, nil, nil),
@@ -98,7 +96,7 @@ func TestRefusedChange(t *testing.T) {
 // What the group has is stored only when it fits, and never over a change made here since.
 func TestSettingsOfTheGroup(t *testing.T) {
 	core := newCore(t)
-	m := newService(t, core, NewBehaviourState(t.Context(), core), defaultSettings())
+	m := newService(t, core, NewBehaviourState(core.SchildCore), defaultSettings())
 	take := map[string]func(ctx context.Context, old, value []byte) error{}
 	for _, v := range m.SharedValues() {
 		take[v.Key] = v.Take
@@ -140,7 +138,7 @@ func TestDroppedSettings(t *testing.T) {
 	if n := DroppedSettings(t.Context(), core.Store, defaultSettings()); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], "path_probing") {
 		t.Errorf("said before the start: %q", n)
 	}
-	m := newService(t, core, NewBehaviourState(t.Context(), core), defaultSettings())
+	m := newService(t, core, NewBehaviourState(core.SchildCore), defaultSettings())
 	if !m.SettingsDropped() || len(m.DashboardLimits()) != 1 || m.Settings().Scenarios.PathProbing.Mode != contractconfig.ScenarioRecommended[contractconfig.ScenarioPathProbing] {
 		t.Errorf("dropped %v, limits %v, settings %+v", m.SettingsDropped(), m.DashboardLimits(), m.Settings())
 	}
@@ -155,7 +153,7 @@ func TestDroppedSettings(t *testing.T) {
 	core = newCore(t)
 	put = func(key, value string) { _ = core.Store.Put(t.Context(), key, []byte(value)) }
 	put(overlayKey, `{"behaviour":{"scenarios":{"port_scan":{"mode":"off"}}}}`)
-	if m := newService(t, core, NewBehaviourState(t.Context(), core), defaultSettings()); !m.SettingsDropped() {
+	if m := newService(t, core, NewBehaviourState(core.SchildCore), defaultSettings()); !m.SettingsDropped() {
 		t.Error("an old value that does not fit is not reported")
 	}
 	if _, err := core.Store.Get(t.Context(), runtimeConfigKey); !errors.Is(err, store.ErrNotFound) {
