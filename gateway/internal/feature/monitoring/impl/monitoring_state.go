@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
@@ -46,7 +47,8 @@ type MonitoringState struct {
 	core      atomic.Pointer[modules.SchildCore] // of the config that runs
 	connected atomic.Pointer[connectedModules]   // its other modules, nil before the first use
 
-	observers requestObservers
+	observers   requestObservers
+	usesMetrics sync.Once
 
 	// lifecycleLock guards the count of the configs that are started. The files close with
 	// the last one: a config that follows starts before the one before it stops.
@@ -95,10 +97,20 @@ func OpenMonitoringState(c modules.SchildCore, cfg config.MonitoringConfig) *Mon
 	}
 	s.monitor = m
 	s.metricsExchange = for_cluster.NewMetricsExchange(m, c.Log)
-	if err := c.Metrics.Reg.Register(m.prometheusCollector()); err != nil {
-		c.Log.Warn("monitoring: prometheus collector not registered", "err", err)
-	}
 	return s
+}
+
+// useMetrics shows the totals of the monitor in m. Every config calls it, and the metrics
+// are the same in each.
+func (s *MonitoringState) useMetrics(m *metrics.Metrics) {
+	if s.monitor == nil {
+		return
+	}
+	s.usesMetrics.Do(func() {
+		if err := m.Reg.Register(s.monitor.prometheusCollector()); err != nil {
+			s.core.Load().Log.Warn("monitoring: prometheus collector not registered", "err", err)
+		}
+	})
 }
 
 // openRing opens the request ring below storage.path, nil without one.

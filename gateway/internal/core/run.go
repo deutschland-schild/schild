@@ -62,7 +62,7 @@ func (gw *Gateway) Start() error {
 // address that cannot be bound is an error of Start.
 func (gw *Gateway) openListeners(ctx context.Context, cfg *config.Site) error {
 	mux := http.NewServeMux()
-	mux.Handle("GET /metrics", gw.Metrics.Handler())
+	mux.Handle("GET /metrics", gw.modules.Load().metrics.Handler())
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /readyz", gw.readiness)
 	if err := gw.serve("metrics", cfg.Listen.Metrics, mux, func() (net.Listener, error) { return listenMetrics(cfg.Listen.Metrics, gw.log) }); err != nil {

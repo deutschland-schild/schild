@@ -181,7 +181,7 @@ func newEnv(t *testing.T, o setup) *env {
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	e.now.Store(&now)
 	e.engine = &engine.Engine{}
-	e.mgr = registry.NewComposer(e.engine, engine.Config{}, quiet, nil)
+	e.mgr = registry.NewComposer(e.engine, engine.Config{}, quiet)
 	e.b = &countingBuilder{Builder: e.mgr.HubBuilder()}
 	e.dec = &decisions{disabled: map[string]string{}}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -604,7 +604,7 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 		now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 		e.now.Store(&now)
 		e.engine = &engine.Engine{}
-		e.mgr = registry.NewComposer(e.engine, engine.Config{}, quiet, nil)
+		e.mgr = registry.NewComposer(e.engine, engine.Config{}, quiet)
 		e.b = &countingBuilder{Builder: e.mgr.HubBuilder()}
 		e.dec = &decisions{disabled: map[string]string{}}
 		ctx, cancel := context.WithCancel(context.Background())

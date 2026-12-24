@@ -17,7 +17,7 @@ var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 func newComposer(t *testing.T) (*Composer, *engine.Engine) {
 	t.Helper()
 	eng := &engine.Engine{}
-	c := NewComposer(eng, engine.Config{}, quiet, nil)
+	c := NewComposer(eng, engine.Config{}, quiet)
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ var hubRules = []waf.HubRule{{Name: "x/y", Version: "1", BaseID: 60000000, Group
 // A crowdsec set that does not build is left out at the start (FEAT-02).
 func TestStartWithoutABrokenHub(t *testing.T) {
 	eng := &engine.Engine{}
-	c := NewComposer(eng, engine.Config{}, quiet, nil)
+	c := NewComposer(eng, engine.Config{}, quiet)
 	b := c.HubBuilder()
 	b.SetHub([]waf.HubRule{{Name: "x/y", Version: "1", BaseID: 60000000, Groups: []string{`SecRule ARGS "@nope" "id:60000000,phase:2,pass"`}}})
 	if err := c.Start(); err != nil {

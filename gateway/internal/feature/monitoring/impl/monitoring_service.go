@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
@@ -41,7 +42,12 @@ func (m *MonitoringService) Connect(others modules.Others) error {
 	catalogue, botsErr := modules.FindOrAbsent[bots.Bots](others, nil)
 	reports, reportsErr := modules.FindOrAbsent(others, servercheck.NoHostReports)
 	m.connected = connectedModules{bots: catalogue, hostReports: reports, observers: modules.All[monitoring.RequestObserver](others)}
-	return errors.Join(botsErr, reportsErr)
+	with, metricsErr := modules.FindOrAbsent(others, metrics.NoMetrics)
+	if err := errors.Join(botsErr, reportsErr, metricsErr); err != nil {
+		return err
+	}
+	m.state.useMetrics(with.Metrics())
+	return nil
 }
 
 func (m *MonitoringService) UseSettings(context.Context, modules.Settings) {

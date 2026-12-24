@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	metricsimpl "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 )
@@ -108,11 +108,12 @@ func TestBodyMemory(t *testing.T) {
 // too_slow before the first abort.
 func TestBodyMetricNames(t *testing.T) {
 	Parallel(t)
-	m := metrics.NewMetrics()
+	service := metricsimpl.NewMetricsService(metricsimpl.NewMetricsState())
+	m := service.Metrics()
 	m.BodyRate.Observe(1)
 	m.BodyReadSeconds.Observe(1)
 	w := httptest.NewRecorder()
-	m.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics", nil).WithContext(context.Background()))
+	service.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics", nil).WithContext(context.Background()))
 	body := w.Body.String()
 	for _, name := range []string{bodylimit.PromBodiesInFlight, bodylimit.PromBodyBytesInFlight, bodylimit.PromBodySpoolBytes, bodylimit.PromBodiesBelowMinRate,
 		bodylimit.PromBodyReadSeconds + "_bucket", bodylimit.PromBodyRate + "_bucket", bodylimit.PromBodiesAborted + `{reason="too_slow"} 0`,

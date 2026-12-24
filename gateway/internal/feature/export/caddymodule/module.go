@@ -36,7 +36,7 @@ func (m *ExportServiceFactory) Provision(caddy.Context) error {
 func (m *ExportServiceFactory) Validate() error { return m.Check() }
 
 func (m *ExportServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	e, err := impl.NewExportService(m.ExportConfig, c.Events.Node(), c.Metrics, c.Log)
+	e, err := impl.NewExportService(m.ExportConfig, c.Events.Node(), c.Log)
 	if err != nil {
 		return nil, err // not e: a nil pointer is no nil interface
 	}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
@@ -38,6 +39,15 @@ func NewWAFService(settings config.WAFConfig, s *WAFState) (*WAFService, error) 
 		return nil, fmt.Errorf("a reload cannot change %s yet: restart schild to apply it, or take the change back", strings.Join(changed, ", "))
 	}
 	return &WAFService{settings: settings, WAFState: s}, nil
+}
+
+func (s *WAFService) Connect(others modules.Others) error {
+	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	if err != nil {
+		return err
+	}
+	s.useMetrics(with.Metrics())
+	return nil
 }
 
 func (*WAFService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
@@ -75,6 +85,7 @@ func (s *WAFService) SharedValues() []cluster.SharedValue {
 
 var (
 	_ modules.SchildService     = (*WAFService)(nil)
+	_ modules.ConnectsToOthers  = (*WAFService)(nil)
 	_ waf.Rules                 = (*WAFService)(nil)
 	_ cluster.HasGroupExchanges = (*WAFService)(nil)
 	_ cluster.HasFollowedKeys   = (*WAFService)(nil)

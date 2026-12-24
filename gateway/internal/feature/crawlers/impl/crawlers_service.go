@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
 // CrawlersService is the crawler control of one config:
@@ -43,8 +44,15 @@ func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *Crawlers
 }
 
 func (s *CrawlersService) Connect(others modules.Others) (err error) {
-	s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil)
-	return err
+	if s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil); err != nil {
+		return err
+	}
+	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	if err != nil {
+		return err
+	}
+	s.useMetrics(with.Metrics(), s.core.Log)
+	return nil
 }
 
 func (*CrawlersService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }

@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
@@ -40,6 +41,7 @@ type WAFState struct {
 	hubExchange *for_cluster.HubExchange
 
 	// state
+	usesMetrics        sync.Once
 	runningConfigsLock sync.Mutex
 	runningConfigs     int
 	hubUpdates         background_loops.BackgroundLoops // from the first config that runs to the last
@@ -55,9 +57,9 @@ func LoadWAFState(ctx context.Context, settings config.WAFConfig, c modules.Schi
 		return nil, err
 	}
 	s := &WAFState{Engine: &engine.Engine{}, core: c, hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
-	s.Composer = registry.NewComposer(s.Engine, base, c.Log, c.Metrics)
+	s.Composer = registry.NewComposer(s.Engine, base, c.Log)
 	start := time.Now()
-	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: c.Store, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: c.Events, Log: c.Log, Metrics: c.Metrics,
+	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: c.Store, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: c.Events, Log: c.Log,
 		Now: c.ForWAF.Now, Mode: c.ForWAF.Mode, Hits: c.ForWAF.Hits, CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: c.ForWAF.Websites})
 	if err != nil {
 		return nil, err
@@ -68,15 +70,20 @@ func LoadWAFState(ctx context.Context, settings config.WAFConfig, c modules.Schi
 	}
 	c.Log.Info("WAF ready", "crs", s.State(rules.RepoCRS), "crs_version", buildinfo.CRSVersion, "crowdsec", s.State(rules.RepoCrowdsec),
 		"local", s.State(rules.RepoLocal), "local_rules", s.LocalRules(), "build", time.Since(start).Round(time.Millisecond))
-	c.Metrics.BaselineProtection.Set(0)
-	if s.State(rules.RepoCRS) != rules.StateOff {
-		c.Metrics.BaselineProtection.Set(1)
-	}
 	s.hubExchange = for_cluster.NewHubExchange(s.RuleRegistry.Hub(), c.Store, c.Log)
 	s.RuleRegistry.Hub().AroundCheck(func(ctx context.Context, check func()) {
 		s.auditRulesLoaded(ctx, rules.RepoCrowdsec, "system:hub_update", check)
 	})
 	return s, nil
+}
+
+// useMetrics is called by every config. The metrics are the same in each, and requests
+// already use them after the first.
+func (s *WAFState) useMetrics(m *metrics.Metrics) {
+	s.usesMetrics.Do(func() {
+		s.Composer.UseMetrics(m)
+		s.RuleRegistry.UseMetrics(m)
+	})
 }
 
 // Destruct gives the compiled rules back. Requests on their way may still use them.

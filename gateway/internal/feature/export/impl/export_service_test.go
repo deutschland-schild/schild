@@ -16,10 +16,12 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	metricsimpl "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -112,11 +114,11 @@ func TestOTLPSink(t *testing.T) {
 			ResourceAttributes: map[string]string{"deployment.environment": "prod"},
 		},
 	}
-	m := metrics.NewMetrics()
-	d, err := NewExportService(cfg, "gw-1", m, nil)
+	d, err := NewExportService(cfg, "gw-1", nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	m := connectToMetrics(t, d)
 	d.Start()
 
 	d.OnEventsStored([]*store.EventRow{{
@@ -271,11 +273,11 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 			TimeoutMS: 2000,
 		},
 	}
-	m := metrics.NewMetrics()
-	d, err := NewExportService(cfg, "gw-1", m, nil)
+	d, err := NewExportService(cfg, "gw-1", nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	m := connectToMetrics(t, d)
 	d.Start()
 	d.OnEventsStored([]*store.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -297,6 +299,16 @@ type closingSink struct {
 }
 
 func (c *closingSink) Close() error { close(c.closed); return nil }
+
+// connectToMetrics gives e the counters of a gateway, and returns them.
+func connectToMetrics(t *testing.T, e *ExportService) *metrics.Metrics {
+	t.Helper()
+	counters := metricsimpl.NewMetricsService(metricsimpl.NewMetricsState())
+	if err := e.Connect(modules.Others{e, counters}); err != nil {
+		t.Fatal(err)
+	}
+	return counters.Metrics()
+}
 
 // TestCloseGivesUpOnASlowSink: drainQueuesAndClose returns when its time is over. What was not
 // sent is counted as dropped, and the worker ends and closes its sink.
@@ -323,7 +335,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 
 // TestNoSinkDoesNothing: a config without a target takes nothing.
 func TestNoSinkDoesNothing(t *testing.T) {
-	d, err := NewExportService(config.ExportConfig{Streams: config.StreamsConfig{Requests: true}}, "gw-1", metrics.NewMetrics(), nil)
+	d, err := NewExportService(config.ExportConfig{Streams: config.StreamsConfig{Requests: true}}, "gw-1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

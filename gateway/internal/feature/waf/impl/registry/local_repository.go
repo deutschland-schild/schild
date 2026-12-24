@@ -122,7 +122,7 @@ func (l *localRepository) Sync(context.Context) (ruleset.SyncResult, error) {
 	l.syncLock.Lock()
 	defer l.syncLock.Unlock()
 	res, err := l.sync()
-	m := l.registry.options.Metrics
+	m := l.registry.metrics
 	switch {
 	case err != nil:
 		if m != nil {

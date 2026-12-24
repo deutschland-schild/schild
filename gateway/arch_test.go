@@ -38,6 +38,7 @@ var (
 		"internal/feature/export",
 		"internal/feature/geo",
 		"internal/feature/humancheck",
+		"internal/feature/metrics",
 		"internal/feature/servercheck",
 		"internal/feature/setup_wizard",
 	}
@@ -117,6 +118,7 @@ var (
 		"internal/feature/geo",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
+		"internal/feature/metrics",
 		"internal/feature/monitoring",
 		"internal/feature/servercheck",
 		"internal/feature/setup_wizard",
@@ -126,7 +128,6 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
-		"internal/feature/metrics",
 		"internal/feature/waf_crowdsec",
 	}
 )

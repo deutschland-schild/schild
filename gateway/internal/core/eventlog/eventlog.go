@@ -96,6 +96,9 @@ func New(st *store.Store, node string, m *metrics.Metrics, log *slog.Logger) *Lo
 	return &Log{st: st, node: node, ch: make(chan *store.EventRow, 8192), m: m, log: log, bus: NewBus(), flushed: make(chan chan struct{})}
 }
 
+// UseMetrics replaces the counters of New, before Run and the first Emit of a request.
+func (l *Log) UseMetrics(m *metrics.Metrics) { l.m = m }
+
 // Bus returns the live subscriber hub.
 func (l *Log) Bus() *Bus { return l.bus }
 

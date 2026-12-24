@@ -21,7 +21,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -208,11 +207,11 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 					TimeoutMS:     2000,
 				},
 			}
-			m := metrics.NewMetrics()
-			d, err := NewExportService(cfg, "gw-2", m, nil)
+			d, err := NewExportService(cfg, "gw-2", nil)
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
+			m := connectToMetrics(t, d)
 			d.Start()
 
 			d.OnEventsStored([]*store.EventRow{{
@@ -278,7 +277,7 @@ func TestNATSConnectsAtStart(t *testing.T) {
 			_ = c.Close()
 		}
 	}()
-	d, err := NewExportService(config.ExportConfig{NATS: config.NATSConfig{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, TimeoutMS: 500}}, "gw-1", metrics.NewMetrics(), nil)
+	d, err := NewExportService(config.ExportConfig{NATS: config.NATSConfig{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, TimeoutMS: 500}}, "gw-1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,13 +300,13 @@ func TestNATSConnectsAtStart(t *testing.T) {
 func TestJetStreamCountsWhatArrived(t *testing.T) {
 	srv := startMockNATS(t, "")
 	srv.acks = 2
-	m := metrics.NewMetrics()
 	e, err := NewExportService(config.ExportConfig{BatchSize: 5, FlushIntervalMS: 60_000, NATS: config.NATSConfig{
 		Enabled: true, URLs: []string{srv.URL()}, JetStream: true, TimeoutMS: 200,
-	}}, "gw-1", m, nil)
+	}}, "gw-1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	m := connectToMetrics(t, e)
 	for range 5 {
 		e.OnEventsStored([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	}

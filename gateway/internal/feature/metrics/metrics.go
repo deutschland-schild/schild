@@ -1,19 +1,31 @@
-// Package metrics exposes Prometheus metrics (schild_*) on the metrics port.
-// Labels never carry visitor data: no IPs, paths or user agents.
 package metrics
 
 import (
-	"github.com/deutschland-schild/schild/contract/access"
 	"net/http"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 )
 
-// Metrics of one schild process.
+// HasMetrics is the module that shows the counters.
+type HasMetrics interface {
+	// Metrics are the counters to increment. They are the same in every config of a
+	// gateway, and never nil.
+	Metrics() *Metrics
+	// Handler answers GET /metrics.
+	Handler() http.Handler
+}
+
+// NoMetrics stands in when the build has no metrics. Its counters can be incremented, and
+// nobody reads them.
+var NoMetrics HasMetrics = noMetrics{}
+
+type noMetrics struct{}
+
+// Metrics are the counters of one gateway.
 type Metrics struct {
 	Reg           *prometheus.Registry
 	Requests      *prometheus.CounterVec
@@ -116,7 +128,8 @@ func NewMetrics() *Metrics {
 	return m
 }
 
-// Handler serves /metrics.
-func (m *Metrics) Handler() http.Handler {
-	return promhttp.HandlerFor(m.Reg, promhttp.HandlerOpts{})
-}
+// Metrics are new ones for each caller, so that two gateways in one process never register
+// at the same registry.
+func (noMetrics) Metrics() *Metrics { return NewMetrics() }
+
+func (noMetrics) Handler() http.Handler { return http.NotFoundHandler() }
