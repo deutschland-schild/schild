@@ -805,7 +805,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 **Around it**
 
 - [ ] Feature specs (code location notes, `FEAT-01`), `gateway/ARCHITECTURE.md`, `gateway/CODING_GUIDELINES.md`
-- [ ] One overview of what a module can do beyond `Build`, in `gateway/ARCHITECTURE.md` and on the website under `/developers`: every optional interface of a factory and of a service (`ChangesCaddyConfig`, `AddsSiteBlocks`, `LoadsStoredState`, `HasOwnListener`, …), who defines it (the core or which host), when it is called, and one module that has it. A test keeps the overview complete
+- [ ] One overview of what a module can do beyond `Build`, in `gateway/ARCHITECTURE.md` and on the website under `/developers`: every optional interface of a factory and of a service (`ChangesCaddyConfig`, `AddsSiteBlocks`, `LoadsStoredState`, `HasOwnListener`, …), also those a host module defines for its guests (`ProvidesAgentEndpoints`, `ProvidesDashboardEndpoints`, `HasSharedTables`, `HasPreflightChecks`, `HasGroupJobs`, `HasMetrics`, …), who defines it (the core or which host), when it is called, and one module that has it. A test keeps the overview complete
 - [ ] German user docs (`schild off`, the name of a website, WebSockets over a reload)
 - [ ] ADR for the lasting rules, with the acceptance of this RFC
 - [ ] Independent review (tier 3)
