@@ -36,6 +36,25 @@ func TestSitesFromElsewhereRefused(t *testing.T) {
 	s.serves("a.example.test", "b.example.test")
 }
 
+// A schild.db that somebody moved away does not mean that nothing is locked: the running
+// gateway has it open and holds its locks. A reload cannot read them and is refused.
+func TestLockWithoutDatabaseFile(t *testing.T) {
+	s := startIngress(t, "a.example.test", "b.example.test")
+	s.lock("b.example.test")
+	if err := os.Rename(filepath.Join(s.dir, "schild.db"), filepath.Join(s.dir, "schild.db.moved")); err != nil {
+		t.Fatal(err)
+	}
+	text := s.text("a.example.test", "b.example.test")
+	before, after, _ := strings.Cut(text, "http://b.example.test")
+	s.write(s.caddyfile, before+"http://b.example.test"+strings.Replace(after, "\tschild\n", "\troute {\n\t\trespond /open open\n\t\tschild\n\t}\n", 1))
+	if err := s.reload(); err == nil || !strings.Contains(err.Error(), "locked") {
+		t.Errorf("the reload: %v", err)
+	}
+	if code, body := doHost(t, "b.example.test", s.addr, "/open", ""); body == "open" {
+		t.Errorf("the locked website answers %d %q", code, body)
+	}
+}
+
 // TestOwnCaddyfileAndAccessLock: a Caddy with a Caddyfile of its own (an
 // xcaddy build) reloads as it likes, but not while an access lock is on, and
 // none is set while it reloads.

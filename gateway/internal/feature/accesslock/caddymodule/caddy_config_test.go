@@ -26,7 +26,7 @@ const (
 )
 
 // storeLocks writes the row of the locks into the schild.db of dataDir, as a gateway that has
-// ended leaves it.
+// ended leaves it. "" makes a database without the row.
 func storeLocks(t *testing.T, dataDir, row string) {
 	t.Helper()
 	database, err := store.Open(storage.DatabasePath(dataDir))
@@ -34,6 +34,9 @@ func storeLocks(t *testing.T, dataDir, row string) {
 		t.Fatal(err)
 	}
 	defer database.Close()
+	if row == "" {
+		return
+	}
 	if err := database.Put(t.Context(), impl.StoreKey, []byte(row)); err != nil {
 		t.Fatal(err)
 	}
@@ -69,10 +72,12 @@ func TestALockedWebsiteKeepsItsRoutes(t *testing.T) {
 	for name, row := range map[string]string{"access lock": lockOfA, "maintenance mode": maintenA, "old maintenance entry": oldMaintenA, "nothing locked": `{"entries": {}}`, "nothing stored": ""} {
 		t.Run(name, func(t *testing.T) {
 			dataDir := t.TempDir()
-			if row != "" {
-				storeLocks(t, dataDir, row)
-			}
+			storeLocks(t, dataDir, row)
 			before, _ := os.ReadFile(storage.DatabasePath(dataDir))
+			filesBefore, err := os.ReadDir(dataDir)
+			if err != nil {
+				t.Fatal(err)
+			}
 			running, err := check(dataDir, siteA+siteB, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -99,25 +104,30 @@ func TestALockedWebsiteKeepsItsRoutes(t *testing.T) {
 			if !bytes.Equal(before, after) {
 				t.Error("the check has written into schild.db")
 			}
-			files, err := os.ReadDir(dataDir)
-			if err != nil || row == "" && len(files) > 0 {
-				t.Errorf("files of the check: %v, %v", files, err)
+			filesAfter, err := os.ReadDir(dataDir)
+			if err != nil || len(filesAfter) != len(filesBefore) {
+				t.Errorf("files of the check: %v, before %v, %v", filesAfter, filesBefore, err)
 			}
 		})
 	}
 }
 
 // When the locks cannot be read, nobody knows whether a website is locked: the reload is
-// refused.
+// refused. The same holds for a schild.db that somebody moved away while the gateway runs.
 func TestLocksThatCannotBeRead(t *testing.T) {
-	dataDir := t.TempDir()
-	storeLocks(t, dataDir, "no JSON")
-	m := new(AccessLockServiceFactory)
-	if _, err := m.CheckCaddyConfig([]byte("{}"), []byte("{}"), modules.CaddyConfigFor{DataDir: dataDir,
-		Site: &config.Site{Ingress: config.Ingress{Caddyfile: "/etc/caddy/Caddyfile"}}, Websites: new(modules.WebsitesOfConfig), RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {
-		t.Error("the config was taken")
-	}
-	if err := m.CheckUnknownSites(modules.CaddyConfigFor{DataDir: dataDir, RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {
-		t.Error("the config with unknown sites was taken")
+	broken := t.TempDir()
+	storeLocks(t, broken, "no JSON")
+	for name, dataDir := range map[string]string{"broken": broken, "moved away": t.TempDir()} {
+		m := new(AccessLockServiceFactory)
+		if _, err := m.CheckCaddyConfig([]byte("{}"), []byte("{}"), modules.CaddyConfigFor{DataDir: dataDir,
+			Site: &config.Site{Ingress: config.Ingress{Caddyfile: "/etc/caddy/Caddyfile"}}, Websites: new(modules.WebsitesOfConfig), RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {
+			t.Errorf("%s: the config was taken", name)
+		}
+		if err := m.CheckUnknownSites(modules.CaddyConfigFor{DataDir: dataDir, RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {
+			t.Errorf("%s: the config with unknown sites was taken", name)
+		}
+		if files, _ := os.ReadDir(dataDir); name == "moved away" && len(files) > 0 {
+			t.Errorf("the check has made files: %v", files)
+		}
 	}
 }
