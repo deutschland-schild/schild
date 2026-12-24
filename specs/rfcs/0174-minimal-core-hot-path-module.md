@@ -599,7 +599,28 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 
 **Out of the core**
 
-- [ ] `feature/storage`; the core opens no database; an open for reading before `Build`
+- [x] `feature/storage`; the core opens no database; an open for reading before `Build`
+  - The module is `schild.storage`. It opens and upgrades `schild.db` in its `Build`, deletes old data and watches the space on the disk. The open database lies in the `state_pool`, so a reload opens nothing again. It closes at `StopSlotStorage` with the last config, or when a config is refused that never started.
+  - `storage.Storage` has `Database()` and `SizeCapUnreachable()`. There is no value for "not there", because every user requires the storage.
+  - AC-3 is tested for the storage too: `caddyplugin/without_storage` is a build with the hot path and without the storage, and the error names `schild.hot_path` and `storage.Storage`. The core looks for the storage after the `Connect` of the modules, so that the error names the module that needs it.
+  - `caddyplugin` without the package `standard` needs two modules now, `schild.hot_path` and `schild.storage`. The user docs, the changelog and `FEAT-01` say so.
+  - The point left open at `LoadsStoredState` is settled: the nine features listed there read their stored state in `Load`, and a reload reads nothing again. `dashboard`, `integrationapi`, `cluster`, `jobs` and `hot_path` only take the database in `Connect`. `SchildCore.Store` is gone.
+  - A changed setting of `behaviour` or `waf` that a reload refuses is now refused in `Load` instead of `Build`, with the same words.
+  - The rules are compiled in `Load`. By then the counters are known, so the first swap of the rules is counted directly and not afterwards, as the note at `feature/metrics` says. The exchange of the hub rules is made in `Build`, because `cluster` takes it in `Connect`, and gets the rules and the storage in `Load`.
+  - Monitoring opens the ring of single requests in `Build` without the bound of the retention, and `Load` sets it. The retention that people chose is known only then, and opening the ring must not delete what it still keeps.
+  - `storage.OpenForReading` reads a data directory before any `Build` and changes no file. Only the preflight uses it so far.
+  - `StatePool.TakeOrLoad` stays, for a state that can fail to be made. The storage and the hot path use it. The key of a `StatePool` is the new `modules.GatewayIdentity` (`SchildCore.Gateway`), because the store is now a state of a pool itself.
+  - The clean-up and the check of the disk budget are loops of the module. They start at `StartSlotStorage`, before the other modules, and end with the last config. The end waits up to 5 seconds for a clean-up that runs, and then closes the database without it.
+  - `TestClusterNamesNoFeature` allows the storage. Every build has it and it shares nothing itself; `cluster` reads and writes the shared rows in it.
+  - Deviation: the core still keeps the store in `Gateway.Store`. `useStorage` sets it once, between `Connect` and `Load`. It serves the events, the audit log, the incidents and summaries, the rule exceptions and released clients, the setup code, the settings of the retention that people changed, and what the group shares through the core.
+  - Deviation: the lists of exceptions got longer. The storage counts as a feature now, so `coreStillImports` names it for ten packages of the core, and `hotPathStillImports` names it for the rows of the incidents. The code imported the same packages before, under `internal/core`.
+  - Deviation: the contract of a feature may import `storage/store` for now, and `core/start_checks` may import `storage/diskbudget`.
+  - Left for later steps:
+    - `Gateway.Store` and `useStorage` shrink with `events`, `audit_log` and the incidents.
+    - The tables of all features still lie in `feature/storage/store`. Each goes to its owner.
+    - The commands of the host still open the database with `store.Open`: `schild status`, `audit`, `rules`, `cluster` and `dashboard`. `schild status` creates a missing database that way, as before.
+    - `start_checks` computes the disk budget itself, until the preflight asks the storage for it.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, and the long tests of a group are not among them; the group takes the store in `Connect` now. The test lab did not run either. Not tried: the upgrade of a `schild.db` of an older release with a real `schild run`, the end of a gateway under load, a reload of the binary, a group of real gateways, and `schild preflight` next to a running gateway in a container or on a read-only mount. The race detector ran only on `feature/storage`, and not on the new `Load` of the other features. The rules are compiled and the audit log is opened later than before, so a test that reads the order of the log lines at the start is worth a look.
 - [x] `feature/jobs`, `feature/metrics`; `Loop`, `Listen` and `StopServer`, `ratelog` in `lib`
   - The modules are `schild.jobs` and `schild.metrics`. In `lib` lie `background_loops`, `own_listener` (`Listen`, `StopServer`) and `ratelog`. `Loop`, `Listen` and `Metrics` are gone from `SchildCore`. `SchildCore.NoListeners` is new: with it a gateway in a test opens no port.
   - Deviation: nobody looks up `schild.jobs`. A module offers its jobs (`jobs.HasGroupJobs`), and `schild.jobs` collects them in `Connect`. A build without it does no such work: the keys of `humancheck` then change only when a single gateway starts, and never in a group.
