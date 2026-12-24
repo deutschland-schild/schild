@@ -585,7 +585,14 @@ State of the branch `rfc/schild-core-caddy-module`. A box is ticked when the ste
   - A reload stays as it was (3.13, question 1): the new modules start, then the old ones stop in the order of the slots, but the listeners last and in the background. `EndCalls` does not run. Read in the code, not tried: calls that the old servers still answer may go on for up to 10 seconds, and a gateway that ends within that time does not wait for them, so the audit entry of such a call could be lost. This is still open.
   - Left for the step that takes the rest of `cluster` out of the core: the join, `Open`, `Leave`, and `InService` and `Leaving`. The core still calls them.
   - `internal/core` still imports `monitoring` for its numbers, its requests and its storage bounds. The list of exceptions of AC-1 did not get shorter.
-- [ ] `PausesChangesDuringReload` in place of `LocksWebsites.HoldLocks`
+- [x] `PausesChangesDuringReload` in place of `LocksWebsites.HoldLocks`
+  - The contract says more than section 3.11: `PauseChanges` also waits for the end of another pause. A dynamic route that is set while a reload runs needs this, to start from the config that the reload puts in force. It relied on `HoldLocks` for the same.
+  - `PauseChanges` is also called outside a reload. Loading the dynamic routes pauses while it reads the running Caddyfile, resumes, and pauses again for the check and the swap. This is as before.
+  - A reload resumes the services that it paused, not the ones that run after the swap, and it does so exactly once.
+  - The changes also resume after a panic in a check. Before, the locks would have stayed held until a restart.
+  - The rule stands in `gateway/ARCHITECTURE.md` only. `gateway/CODING_GUIDELINES.md` does not name it, because only `accesslock` needs it today.
+  - Read in the code, not tried: in a build without `accesslock` no service pauses, so a dynamic route that is set during a reload does not wait for it. If the config changed in between, the check on `Caddyfile.Replaces` should refuse the load of the route. It was the same with `HoldLocks`.
+  - Left for a later step: the comparison of the locked websites is still in the core (`LocksWebsites.LockedWebsites`). It becomes a check on the factory of `accesslock`.
 
 **Out of the core**
 
