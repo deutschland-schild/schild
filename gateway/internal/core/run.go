@@ -13,6 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
 
 // runState is what Start opened and Stop closes.
@@ -23,8 +24,8 @@ type runState struct {
 	once              sync.Once
 	done              chan struct{}
 	// tmpClaim is this gateway's claim on the process-wide TMPDIR (BodyTemp
-	// only; tmpdirstack.go).
-	tmpClaim *tmpdirClaim
+	// only).
+	tmpClaim *body_temp.TmpdirClaim
 }
 
 // Start starts the background loops and opens the management listeners
@@ -98,7 +99,7 @@ func (gw *Gateway) Stop() {
 }
 
 func (gw *Gateway) stop() {
-	defer gw.run.tmpClaim.release()
+	defer gw.run.tmpClaim.Release()
 	ctx, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()
 	for _, s := range gw.run.servers {
@@ -124,11 +125,30 @@ func (gw *Gateway) endLoops() {
 	if left := gw.loops.Wait(5 * time.Second); left != nil {
 		gw.log.Warn("background loops still running at shutdown; closing the stores anyway", "loops", left)
 	}
-	gw.cleanupComponents()
 }
 
 // Stopped is closed when Stop has finished.
 func (gw *Gateway) Stopped() <-chan struct{} { return gw.run.done }
+
+// Drain takes this gateway out of traffic and stops it, like SIGTERM.
+func (gw *Gateway) Drain() { gw.drainOnce.Do(func() { close(gw.drainCh) }) }
+
+// DrainRequested is closed by Drain: the process is to stop.
+func (gw *Gateway) DrainRequested() <-chan struct{} { return gw.drainCh }
+
+// DrainTraffic is the first part of the end of the process: a module may first have a
+// balancer send new connections elsewhere (cluster). Then the stop goes on; Caddy ends idle
+// connections and lets running requests finish. From here on no Caddyfile is loaded any more.
+func (gw *Gateway) DrainTraffic() {
+	gw.leaving.Store(true)
+	gw.ingress.Stop()
+	if gw.opts.NoListeners {
+		return
+	}
+	for _, m := range gw.modules.Load().leavesTraffic {
+		m.LeaveTraffic()
+	}
+}
 
 // ValidateCaddySite is the non-colliding validation the Caddy plugin runs on
 // a new schild.yaml before it stops the instance that serves the data

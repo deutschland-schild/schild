@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 	"github.com/pires/go-proxyproto"
@@ -41,6 +42,16 @@ func checkMetricsListener(addr string, log *slog.Logger) error {
 		log.Warn("metrics listening on every interface (SCHILD_METRICS_ANY_INTERFACE=1): you are responsible for keeping this port unreachable from outside (e.g. published on 127.0.0.1 of the host only)", "listen", addr)
 	}
 	return nil
+}
+
+// MetricsExposedMsg warns when listen.metrics binds a non-loopback address (ADR-0007).
+const MetricsExposedMsg = "metrics listener is not on loopback: /metrics is unauthenticated and exposes operational metadata. Bind listen.metrics to 127.0.0.1 or restrict the port to an internal/VPN network"
+
+// WarnMetricsExposed warns at start when listen.metrics listens beyond loopback.
+func WarnMetricsExposed(log *slog.Logger, cfg *config.Site) {
+	if cfg.Listen.Metrics != "" && !listenaddr.Loopback(cfg.Listen.Metrics) {
+		log.Warn(MetricsExposedMsg, "listen", cfg.Listen.Metrics)
+	}
 }
 
 // listenMetrics opens the Prometheus metrics and readiness listener (listen.metrics).

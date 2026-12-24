@@ -19,6 +19,15 @@ import (
 // blocks (LoadSiteBlocks). The module schild checks it before Caddy starts the
 // config (CheckLoad), and puts it in force when the whole config runs (Apply).
 
+// caddyStorage is SchildCore.CaddyStorage: the one of the Caddyfile, or that below the data
+// directory.
+func (gw *Gateway) caddyStorage() string {
+	if ing, _ := gw.PrepareIngress(); ing != nil && ing.StorageRoot != "" {
+		return ing.StorageRoot
+	}
+	return caddy_config.DefaultStorage(gw.dataDir)
+}
+
 // configFor is what a config with the settings cfg and the modules loaded is made and
 // checked for: it takes the place of the one that runs.
 func (gw *Gateway) configFor(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) caddy_config.ConfigFor {

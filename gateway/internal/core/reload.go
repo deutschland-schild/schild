@@ -226,7 +226,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	}
 	gw.cfg.Store(next)
 	gw.recordSchildYAML(ctx)
-	gw.useSite(ctx, next)
+	gw.tellSettings(ctx, gw.modules.Load(), next)
 	return nil
 }
 

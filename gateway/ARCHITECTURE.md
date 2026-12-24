@@ -227,10 +227,9 @@ A feature offers endpoints by returning them: `DashboardEndpoints()`, `Integrati
 `AgentEndpoints()` return a list of the type `Endpoint` of that API. The API collects them and
 knows no single module.
 
-The core has a few parts of its own that are no modules, such as the loop that reports suppressed
-log lines. They are registered in `registerDefaultComponents`
-([lifecycle.go](internal/core/lifecycle.go)) as a `LoopRunner`, a `Reloadable` or a `Cleaner`. The
-core ends its own loops after `StopSlotEvents`.
+The core has one loop of its own: it reports suppressed log lines. `Gateway.Loops`
+([gateway.go](internal/core/gateway.go)) starts it at `StartSlotEvents`, and the core ends it after
+`StopSlotEvents`.
 
 ## 4. What a module can do beyond `Build`
 

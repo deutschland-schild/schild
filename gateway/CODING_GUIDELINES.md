@@ -15,7 +15,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 - **No `init()` in `internal/core` or `internal/feature/*`:** Only the packages `caddymodule` have one, to register with Caddy. A module finds the others in `Connect`, so every dependency is traceable with "Go to Definition".
 - **A module runs its own background work:** It holds its loops in a `background_loops.BackgroundLoops` of its own, begins them in `Start` and ends them in `Stop`. It opens and closes its listener with `own_listener.Listen` and `own_listener.StopServer`. No goroutine without one of them.
-- **The core has hardly any loops:** What no module can do, such as the loop that reports suppressed log lines, implements `LoopRunner`, `Reloadable` or `Cleaner` ([lifecycle.go](internal/core/lifecycle.go)) and is registered in `registerDefaultComponents`. Think of a module first.
+- **The core has one loop:** It reports suppressed log lines, and `Gateway.Loops` ([gateway.go](internal/core/gateway.go)) starts it. Every other loop belongs to a module, which starts it in `Start` and ends it in `Stop`.
 - **Build new → validate → swap → cleanup:** Runtime config changes build an immutable new instance, validate it, swap it atomically, and clean up the old one. Long-lived counters and learning state live outside the reloadable snapshot.
 - **Return endpoints, don't import management servers:** A feature that offers management endpoints returns `[]Endpoint` from `DashboardEndpoints()`, `IntegrationEndpoints()` or `AgentEndpoints()`. The list is made in `impl/for_<host>.go`, such as `for_dashboard_api.go`.
 

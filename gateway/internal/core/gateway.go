@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // Options of a run.
@@ -85,9 +86,6 @@ type Gateway struct {
 	// drainCh is closed by Drain.
 	drainCh   chan struct{}
 	drainOnce sync.Once
-	// components holds subsystems managed through Gateway's explicit lifecycle
-	// (lifecycle.go: startComponents, applyComponents, cleanupComponents).
-	components []Component
 }
 
 // Config returns the effective configuration.
@@ -116,10 +114,10 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if opts.BodyTemp {
 		// prepareBodyTemp points TMPDIR at the temp space of bodies: claim it
 		// while it still holds the previous value.
-		gw.run.tmpClaim = pushTmpdirClaim(body_temp.Dir(gw.dataDir))
+		gw.run.tmpClaim = body_temp.ClaimTmpdir(gw.dataDir)
 		defer func() {
 			if err != nil {
-				gw.run.tmpClaim.release()
+				gw.run.tmpClaim.Release()
 			}
 		}()
 	}
@@ -142,7 +140,6 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err := gw.wireManagement(ctx); err != nil {
 		return nil, err
 	}
-	gw.registerDefaultComponents()
 	return gw, nil
 }
 
@@ -153,21 +150,9 @@ func (gw *Gateway) Loops(ctx context.Context) {
 	set := gw.modules.Load()
 	for slot := range modules.StartSlots() {
 		if slot == modules.StartSlotEvents {
-			gw.startComponents(ctx)
+			// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
+			gw.loops.Start(ctx, "ratelog", ratelog.Default.Run)
 		}
 		set.startSlot(slot)
-	}
-}
-
-func every(ctx context.Context, d time.Duration, f func()) {
-	t := time.NewTicker(d)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			f()
-		}
 	}
 }
