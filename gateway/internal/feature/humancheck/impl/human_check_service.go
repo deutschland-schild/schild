@@ -5,23 +5,28 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"sync/atomic"
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-// HumanCheckService is the browser check of one config: what the gate asks, and the
+// HumanCheckService is the browser check of one config: its stage of the hot path, and the
 // changes of the policies, which it stores. All that lasts longer is in HumanCheckState.
 type HumanCheckService struct {
 	*HumanCheckState
@@ -29,6 +34,7 @@ type HumanCheckService struct {
 	// dependencies
 	core  modules.SchildCore
 	store *store.Store // of Connect
+	bots  bots.Bots    // of Connect, nil without schild.bots
 }
 
 const keyRotationJob = "human_check_keys"
@@ -43,14 +49,15 @@ func NewHumanCheckService(core modules.SchildCore, state *HumanCheckState) *Huma
 	return &HumanCheckService{HumanCheckState: state, core: core}
 }
 
-// Connect finds the storage, which has the policies and the keys.
+// Connect finds the storage, which has the policies and the keys, and the bot catalogue.
 func (s *HumanCheckService) Connect(others modules.Others) error {
 	found, err := modules.FindRequired[storage.Storage](others)
 	if err != nil {
 		return err
 	}
 	s.store = found.Database()
-	return nil
+	s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil)
+	return err
 }
 
 // Load puts in force what lies in schild.db, and makes it at the first start. It rotates
@@ -114,6 +121,23 @@ func (*HumanCheckService) StopSlot() modules.StopSlot { return modules.StopSlotF
 func (s *HumanCheckService) Start() {}
 
 func (s *HumanCheckService) Stop() {}
+
+func (s *HumanCheckService) HumanCheckStage() hot_path.HumanCheckStage {
+	return for_hot_path.NewHumanCheckStage(s, s.solutions)
+}
+
+// VerifiedBotCategory verifies nobody in a build without schild.bots.
+func (s *HumanCheckService) VerifiedBotCategory(userAgent string, client netip.Addr) string {
+	client = client.Unmap()
+	if s.bots == nil || userAgent == "" || !client.IsValid() {
+		return ""
+	}
+	id, category := s.bots.MatchUA(userAgent)
+	if id == 0 || s.bots.Verify(id, client) != bots.BotVerified || category < 0 || category >= len(monitoring.BotCategories) {
+		return ""
+	}
+	return monitoring.BotCategories[category]
+}
 
 func (s *HumanCheckService) DashboardEndpoints() []dashboard.Endpoint {
 	return for_dashboard_api.Endpoints(s, s.core.Log)
@@ -263,7 +287,9 @@ var (
 	_ modules.ConnectsToOthers             = (*HumanCheckService)(nil)
 	_ modules.LoadsStoredState             = (*HumanCheckService)(nil)
 	_ modules.HasWebsiteSettings           = (*HumanCheckService)(nil)
+	_ humancheck.CalledFromHotPath         = (*HumanCheckService)(nil)
 	_ humancheck.HumanCheckPolicies        = (*HumanCheckService)(nil)
+	_ hot_path.ProvidesHumanCheckStage     = (*HumanCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)
 	_ cluster.HasSharedValues              = (*HumanCheckService)(nil)
 	_ jobs.HasGroupJobs                    = (*HumanCheckService)(nil)

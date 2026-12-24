@@ -1,12 +1,18 @@
 package gate
 
 import (
+	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
+	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 )
@@ -73,6 +79,9 @@ func alsoUse(g *Gate, m Modules) {
 	if m.Crawlers == nil {
 		m.Crawlers = NoModules().Crawlers
 	}
+	if m.HumanCheck == nil {
+		m.HumanCheck = NoModules().HumanCheck
+	}
 	if m.Bots == nil {
 		m.Bots = now.Bots
 	}
@@ -80,6 +89,21 @@ func alsoUse(g *Gate, m Modules) {
 		m.Monitoring = now.Monitoring
 	}
 	g.UseModules(m)
+}
+
+// humanCheckStage is the stage of schild.humancheck next to a module with the bot
+// catalogue, nil without one.
+func humanCheckStage(t *testing.T, state *humancheck.HumanCheckState, catalogue *bots.BotDetector) hot_path.HumanCheckStage {
+	t.Helper()
+	service := humancheck.NewHumanCheckService(modules.SchildCore{}, state)
+	others := modules.Others{test_config.Storage(nil)}
+	if catalogue != nil {
+		others = append(others, &bots.BotsService{BotDetector: catalogue})
+	}
+	if err := service.Connect(others); err != nil {
+		t.Fatal(err)
+	}
+	return service.HumanCheckStage()
 }
 
 // withoutMonitoring is g with monitoring.enabled false.

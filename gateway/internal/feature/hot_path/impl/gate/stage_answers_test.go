@@ -6,9 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -41,11 +39,11 @@ func TestStageAnswers(t *testing.T) {
 			}
 			return hot_path.StageResult{}
 		}),
-		HumanCheck: humanCheckFunc(func(r *http.Request, _ humancheck.HumanCheckRequest) *modules.GuardAnswer {
+		HumanCheck: humanCheckFunc(func(r *http.Request, _ hot_path.RequestFacts, _ bool) hot_path.StageResult {
 			if r.URL.Path != "/" {
 				t.Errorf("%s: a stage was asked after the answer", r.URL.Path)
 			}
-			return nil
+			return hot_path.StageResult{}
 		}),
 	})
 	for _, c := range []struct {

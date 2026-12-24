@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -70,9 +69,11 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.Crawlers = crawlers.CrawlerStage()
-	if s.asks.HumanCheck, err = modules.FindOrAbsent[humancheck.HumanCheck](others, nil); err != nil {
+	humanCheck, err := modules.FindOrAbsent(others, hot_path.NoHumanCheckStage)
+	if err != nil {
 		return err
 	}
+	s.asks.HumanCheck = humanCheck.HumanCheckStage()
 	if s.asks.Behaviour, err = modules.FindOrAbsent[behaviour.Behaviour](others, nil); err != nil {
 		return err
 	}

@@ -8,23 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
-
-type noChallenge struct{}
-
-func (noChallenge) Endpoint(*http.Request, modules.GuardRequest) *modules.GuardAnswer { return nil }
-func (noChallenge) Challenge(*http.Request, humancheck.HumanCheckRequest) *modules.GuardAnswer {
-	return nil
-}
 
 func benchMonitor(b *testing.B, g *Gate, eng *bots.BotDetector, withRing bool) {
 	cfg := impl.MonitorConfig{StoragePath: b.TempDir(), Log: quiet}
@@ -47,8 +38,7 @@ func benchMonitor(b *testing.B, g *Gate, eng *bots.BotDetector, withRing bool) {
 }
 
 // BenchmarkGateMonitoring measures what counting adds to a request that passes:
-// nothing, the numbers, and the numbers with the request ring. A module that
-// asks for good bots makes the gate classify the User-Agent as well.
+// nothing, the numbers, and the numbers with the request ring.
 func BenchmarkGateMonitoring(b *testing.B) {
 	for _, bm := range []struct {
 		name          string
@@ -71,7 +61,7 @@ func BenchmarkGateMonitoring(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			alsoUse(g, Modules{HumanCheck: noChallenge{}, Bots: eng})
+			alsoUse(g, Modules{Bots: eng})
 			if bm.monitor {
 				benchMonitor(b, g, eng, bm.ring)
 			}

@@ -279,7 +279,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 		return true
 	}
 	// Browser verification endpoints ({prefix}verify and {prefix}continue).
-	if ri.mods.HumanCheck != nil && g.humanCheckEndpoint(w, r, ri) {
+	if g.answered(w, r, ri, ri.mods.HumanCheck.AnswerEndpoint(r, ri.facts)) {
 		return true
 	}
 	// Crawlers that name themselves, before any work for them (FEAT-07).
@@ -297,10 +297,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 		ri.watched, ri.wouldRL = watched, watched.OverObservedLimit()
 	}
 	// Browser verification ("Kurze Prüfung") and Under Attack (ADR-0017 v1_cut).
-	if ri.mods.HumanCheck != nil && g.humanCheckStop(w, r, ri) {
-		return true
-	}
-	return false
+	return g.answered(w, r, ri, ri.mods.HumanCheck.Answer(r, ri.facts, ri.wouldRL))
 }
 
 // evaluate runs the two timed WAF phases and the rule evaluation of the
