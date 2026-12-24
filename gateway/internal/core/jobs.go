@@ -36,8 +36,8 @@ import (
 func (gw *Gateway) oncePerPeriod(ctx context.Context, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
 	var st jobs.Store = &localJobs{gw: gw}
 	var lead jobs.Lead = jobs.Alone{}
-	if g := gw.Group(); g != nil {
-		st, lead = g.Jobs()
+	if notes, leadOfGroup, inGroup := gw.modules.Load().sharesJobs.JobsOfGroup(); inGroup {
+		st, lead = notes, leadOfGroup
 	}
 	task := jobs.Task{Name: name, Schedule: schedule, Run: run, Now: jobsNow, Look: jobsLook, Log: gw.log}
 	gw.loops.Start(ctx, "job-"+name, func(ctx context.Context) { jobs.Loop(ctx, st, lead, task) })

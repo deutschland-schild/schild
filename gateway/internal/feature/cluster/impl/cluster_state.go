@@ -10,7 +10,6 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -248,8 +247,6 @@ func (s *ClusterState) Files() group.Files {
 	}
 	return s.files
 }
-
-func (s *ClusterState) Jobs() (jobs.Store, jobs.Lead) { return s.node.Jobs() }
 
 func (s *ClusterState) Leaving() bool { return s.draining.Load() }
 
