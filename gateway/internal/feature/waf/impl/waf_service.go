@@ -1,12 +1,15 @@
 package impl
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
@@ -22,31 +25,45 @@ type WAFService struct {
 	// dependencies
 	settings config.WAFConfig
 	*WAFState
+	store *store.Store // of Connect
 
 	// state
 	started bool
 }
 
-// NewWAFService refuses settings that are others than those the rules were built with.
-//
-// TEMPORARY: until the WAFState can build the rules anew for a config and give them back
-// when it is refused.
-func NewWAFService(settings config.WAFConfig, s *WAFState) (*WAFService, error) {
-	if changed := s.ChangedSettings(settings); len(changed) > 0 {
-		for i, key := range changed {
-			changed[i] = "apps.schild.modules.waf." + key
-		}
-		return nil, fmt.Errorf("a reload cannot change %s yet: restart schild to apply it, or take the change back", strings.Join(changed, ", "))
-	}
-	return &WAFService{settings: settings, WAFState: s}, nil
+func NewWAFService(settings config.WAFConfig, s *WAFState) *WAFService {
+	return &WAFService{settings: settings, WAFState: s}
 }
 
 func (s *WAFService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
 	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
 	if err != nil {
 		return err
 	}
 	s.useMetrics(with.Metrics())
+	return nil
+}
+
+// Load compiles the rules for the first config only. The next ones take them over as they
+// are, so it refuses settings that are others than those the rules were built with.
+//
+// TEMPORARY: until the WAFState can build the rules anew for a config and give them back
+// when it is refused.
+func (s *WAFService) Load(ctx context.Context) error {
+	if s.RuleRegistry == nil {
+		return s.load(ctx, s.settings, s.store)
+	}
+	if changed := s.ChangedSettings(s.settings); len(changed) > 0 {
+		for i, key := range changed {
+			changed[i] = "apps.schild.modules.waf." + key
+		}
+		return fmt.Errorf("a reload cannot change %s yet: restart schild to apply it, or take the change back", strings.Join(changed, ", "))
+	}
 	return nil
 }
 
@@ -86,6 +103,7 @@ func (s *WAFService) SharedValues() []cluster.SharedValue {
 var (
 	_ modules.SchildService     = (*WAFService)(nil)
 	_ modules.ConnectsToOthers  = (*WAFService)(nil)
+	_ modules.LoadsStoredState  = (*WAFService)(nil)
 	_ waf.Rules                 = (*WAFService)(nil)
 	_ cluster.HasGroupExchanges = (*WAFService)(nil)
 	_ cluster.HasFollowedKeys   = (*WAFService)(nil)

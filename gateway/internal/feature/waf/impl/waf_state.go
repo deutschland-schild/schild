@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
@@ -32,13 +33,15 @@ import (
 // cannot get lost, and the rules never stop.
 type WAFState struct {
 	// dependencies
-	core modules.SchildCore
+	core    modules.SchildCore
+	metrics *metrics.Metrics // of the first config, see useMetrics
 
 	// instantiated
-	*registry.RuleRegistry
 	Engine      *engine.Engine
-	Composer    *registry.Composer
 	hubExchange *for_cluster.HubExchange
+	// nil until load
+	*registry.RuleRegistry
+	Composer *registry.Composer
 
 	// state
 	usesMetrics        sync.Once
@@ -47,43 +50,47 @@ type WAFState struct {
 	hubUpdates         background_loops.BackgroundLoops // from the first config that runs to the last
 }
 
-// LoadWAFState reads the repositories and compiles the first rules. It fails when the
-// rules of rules.d do not compile: a gateway without them would let requests pass that
-// the operator blocks.
-func LoadWAFState(ctx context.Context, settings config.WAFConfig, c modules.SchildCore) (*WAFState, error) {
+// NewWAFState has no rules until load.
+func NewWAFState(c modules.SchildCore) *WAFState {
+	return &WAFState{Engine: &engine.Engine{}, core: c, hubExchange: for_cluster.NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
+}
+
+// load reads the repositories and compiles the first rules. It fails when the rules of
+// rules.d do not compile: a gateway without them would let requests pass that the operator
+// blocks.
+func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store) error {
+	c := s.core
 	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
 	var err error
 	if base.Exceptions, err = c.ForWAF.Exceptions(); err != nil {
-		return nil, err
+		return err
 	}
-	s := &WAFState{Engine: &engine.Engine{}, core: c, hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
 	s.Composer = registry.NewComposer(s.Engine, base, c.Log)
+	s.Composer.UseMetrics(s.metrics)
 	start := time.Now()
-	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: c.Store, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: c.Events, Log: c.Log,
+	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: c.Events, Log: c.Log,
 		Now: c.ForWAF.Now, Mode: c.ForWAF.Mode, Hits: c.ForWAF.Hits, CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: c.ForWAF.Websites})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	s.Prepare(ctx)
 	if err := s.RuleRegistry.Start(); err != nil {
-		return nil, fmt.Errorf("build WAF: %w", err)
+		return fmt.Errorf("build WAF: %w", err)
 	}
 	c.Log.Info("WAF ready", "crs", s.State(rules.RepoCRS), "crs_version", buildinfo.CRSVersion, "crowdsec", s.State(rules.RepoCrowdsec),
 		"local", s.State(rules.RepoLocal), "local_rules", s.LocalRules(), "build", time.Since(start).Round(time.Millisecond))
-	s.hubExchange = for_cluster.NewHubExchange(s.RuleRegistry.Hub(), c.Store, c.Log)
+	s.RuleRegistry.UseMetrics(s.metrics)
+	s.hubExchange.Use(s.RuleRegistry.Hub(), database)
 	s.RuleRegistry.Hub().AroundCheck(func(ctx context.Context, check func()) {
 		s.auditRulesLoaded(ctx, rules.RepoCrowdsec, "system:hub_update", check)
 	})
-	return s, nil
+	return nil
 }
 
-// useMetrics is called by every config. The metrics are the same in each, and requests
-// already use them after the first.
+// useMetrics is called by every config before load. The metrics are the same in each, and
+// requests already use them after the first.
 func (s *WAFState) useMetrics(m *metrics.Metrics) {
-	s.usesMetrics.Do(func() {
-		s.Composer.UseMetrics(m)
-		s.RuleRegistry.UseMetrics(m)
-	})
+	s.usesMetrics.Do(func() { s.metrics = m })
 }
 
 // Destruct gives the compiled rules back. Requests on their way may still use them.

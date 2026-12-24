@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/agentapi"
@@ -35,8 +34,6 @@ type Composer struct {
 	// that another change moved on meanwhile.
 	builds  uint64
 	metrics *metrics.Metrics // nil until UseMetrics
-	// notCounted is how long the builds took that ran before UseMetrics.
-	notCounted []time.Duration
 }
 
 // hubBuilder is the composer as internal/feature/waf_crowdsec sees it: the crowdsec rules
@@ -149,28 +146,18 @@ func (c *Composer) SetExceptions(text string) (*engine.Instance, error) {
 func (c *Composer) swapLocked(inst *engine.Instance) {
 	c.engine.Swap(inst)
 	c.builds++
-	if c.metrics == nil {
-		c.notCounted = append(c.notCounted, inst.BuildTime)
-		return
+	if c.metrics != nil {
+		c.metrics.RuleSwaps.Inc()
+		c.metrics.RuleSwapSeconds.Observe(inst.BuildTime.Seconds())
 	}
-	c.countSwapLocked(inst.BuildTime)
 }
 
-func (c *Composer) countSwapLocked(buildTime time.Duration) {
-	c.metrics.RuleSwaps.Inc()
-	c.metrics.RuleSwapSeconds.Observe(buildTime.Seconds())
-}
-
-// UseMetrics counts the swaps in m, those before the call included: the first rules are in
-// force before the module of the rules knows the other ones.
+// UseMetrics counts the swaps in m from now on. Called before Start, so that the first
+// rules count too.
 func (c *Composer) UseMetrics(m *metrics.Metrics) {
 	c.configLock.Lock()
 	defer c.configLock.Unlock()
 	c.metrics = m
-	for _, buildTime := range c.notCounted {
-		c.countSwapLocked(buildTime)
-	}
-	c.notCounted = nil
 }
 
 // HubBuilder returns the composer as the builder of internal/feature/waf_crowdsec.

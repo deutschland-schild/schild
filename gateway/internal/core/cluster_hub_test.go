@@ -57,7 +57,9 @@ func (f *fakeHub) runs() string {
 }
 
 func hubExchangeOf(f *fakeHub) cluster.GroupExchange {
-	return for_cluster.NewHubExchange(f, nil, slog.New(slog.DiscardHandler)).GroupExchange()
+	exchange := for_cluster.NewHubExchange(slog.New(slog.DiscardHandler))
+	exchange.Use(f, nil)
+	return exchange.GroupExchange()
 }
 
 // The node that downloaded a new hub index says so; the other fetches it
