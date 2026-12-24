@@ -3,8 +3,8 @@ package logcheck
 import (
 	"os"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
 // LogcheckCommand is `schild logcheck`: access logs against the hard limits, before
@@ -18,7 +18,7 @@ var LogcheckCommand = command_line.Command{
 
 func runLogcheck(args []string) error {
 	return Main(args, os.Stdin, os.Stdout, os.Stderr, func(path string) (Limits, error) {
-		cfg, _, err := config_file.Load(path)
+		cfg, _, err := caddy_config.LoadSettings(path)
 		if err != nil {
 			return Limits{}, err
 		}

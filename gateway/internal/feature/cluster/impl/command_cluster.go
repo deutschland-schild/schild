@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
@@ -74,19 +74,19 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	cfgPath := fs.String("config", "", "schild.yaml, or the JSON of Caddy")
 	data := fs.String("data", "", "data directory")
 	pos := command_line.ParseInterleaved(fs, args[1:])
-	cfg, _, err := config_file.Load(*cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
 	var settings config.ClusterConfig
-	if err := config_file.ModuleSettings(*cfgPath, "cluster", &settings); err != nil {
+	if err := caddy_config.ModuleSettings(*cfgPath, "cluster", &settings); err != nil {
 		return err
 	}
 	settings.SetDefaults()
 	if err := settings.Check(); err != nil {
 		return err
 	}
-	dir := mesh.Dir(config_file.DataDir(cfg, *data))
+	dir := mesh.Dir(caddy_config.DataDir(cfg, *data))
 	switch sub {
 	case "remove":
 		if len(pos) != 1 {
@@ -95,7 +95,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		// The roster is no part of schild.db, so the audit entry cannot share
 		// a transaction with the change (contracts/audit.md section 4). The
 		// store is opened first: when it cannot be, nothing is changed.
-		st, err := store.Open(filepath.Join(config_file.DataDir(cfg, *data), "schild.db"))
+		st, err := store.Open(filepath.Join(caddy_config.DataDir(cfg, *data), "schild.db"))
 		if err != nil {
 			return fmt.Errorf("cluster remove: nothing was changed, the store for the audit entry does not open: %w", err)
 		}
@@ -114,7 +114,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	case "drain":
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		resp, err := host_commands.Call(ctx, config_file.DataDir(cfg, *data), host_commands.Request{Op: host_commands.OpDrain, HostUser: command_line.Account()})
+		resp, err := host_commands.Call(ctx, caddy_config.DataDir(cfg, *data), host_commands.Request{Op: host_commands.OpDrain, HostUser: command_line.Account()})
 		if err != nil {
 			return fmt.Errorf("cluster drain: %w (does schild run here?)", err)
 		}

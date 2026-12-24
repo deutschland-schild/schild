@@ -10,7 +10,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -19,9 +18,9 @@ import (
 // the Caddyfile that ingress.caddyfile names, the app schild with the content
 // of schild.yaml, and the admin API on a socket only the user of schild
 // opens. body can also be such a JSON with settings of modules in it, which stay
-// (config_file.ReadAdapterInput). It reads files and changes none.
+// (readAdapterInput). It reads files and changes none.
 func AdaptSchildYAML(path string, body []byte) (cfgJSON []byte, warnings []string, err error) {
-	input, err := config_file.ReadAdapterInput(path, body)
+	input, err := readAdapterInput(path, body)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -33,11 +32,11 @@ func AdaptSchildYAML(path string, body []byte) (cfgJSON []byte, warnings []strin
 	if err := caddymodule.CheckHandler(); err != nil {
 		return nil, nil, err
 	}
-	cfg, base, err := config_file.Parse(input.Path, input.Site)
+	cfg, base, err := ParseSettings(input.Path, input.Site)
 	if err != nil {
 		return nil, nil, err
 	}
-	dataDir := config_file.DataDir(cfg, "")
+	dataDir := DataDir(cfg, "")
 	var m map[string]any
 	var file *Caddyfile
 	if cfg.CaddyIngress() {

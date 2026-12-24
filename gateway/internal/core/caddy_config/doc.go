@@ -38,6 +38,8 @@
 //     its folder for_caddy_config.
 //   - The report of a Caddyfile (Ingress.Check) lists the sites as the operator wrote them,
 //     so it is read before a module changes the config (site_routes).
+//   - schild.yaml, or the config of Caddy with its content, is read here too, for the gateway
+//     and for the commands of the host that work next to it (LoadSettings).
 //   - A config whose sites the operator wrote as JSON for a Caddy of his own does not come
 //     through here: schild does not know its sites. At a reload a module can still refuse it
 //     (ConfigFor.CheckUnknownSites).

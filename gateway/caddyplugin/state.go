@@ -15,7 +15,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -63,7 +62,7 @@ func (a *App) check(path string) error {
 	if err := caddy_config.CheckModuleListeners(inst.site, a.modules.Factories); err != nil {
 		return fmt.Errorf("schild: %s: %w", path, err)
 	}
-	inst.dataDir = config_file.DataDir(inst.site, "")
+	inst.dataDir = caddy_config.DataDir(inst.site, "")
 	// Without Site the operator wrote the sites, and schild does not know them.
 	if len(a.Site) > 0 {
 		if err := (caddy_config.ConfigFor{Site: inst.site, DataDir: inst.dataDir, Loaded: a.modules.Factories}).CheckSites(a.Caddyfile); err != nil {

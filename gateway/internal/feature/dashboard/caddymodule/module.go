@@ -7,8 +7,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -57,7 +57,7 @@ func (m *DashboardServiceFactory) Listener() dashboard.Listener {
 // ListenerInFile does not look at the settings of m.
 func (*DashboardServiceFactory) ListenerInFile(path string) (dashboard.Listener, error) {
 	var settings config.DashboardConfig
-	if err := config_file.ModuleSettings(path, "dashboard", &settings); err != nil {
+	if err := caddy_config.ModuleSettings(path, "dashboard", &settings); err != nil {
 		return dashboard.Listener{}, err
 	}
 	settings.SetDefaults()

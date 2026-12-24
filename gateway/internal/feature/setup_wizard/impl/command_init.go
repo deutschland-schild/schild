@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
 // InitCommand is `schild init`.
@@ -85,10 +85,10 @@ func runInit(args []string) error {
 		os.Exit(2)
 	}
 	if set["caddyfile"] {
-		return takeOverCaddy(os.Stdout, caddyTakeover{Path: config_file.Path(*cfgPath, os.Getenv), Caddyfile: *caddyfile, Storage: *caddyStorage,
+		return takeOverCaddy(os.Stdout, caddyTakeover{Path: caddy_config.SettingsPath(*cfgPath, os.Getenv), Caddyfile: *caddyfile, Storage: *caddyStorage,
 			NodeName: *nodeName, Force: *force, Hostname: os.Hostname})
 	}
-	return writeProxyConfig(os.Stdout, config_file.Path(*cfgPath, os.Getenv), *upstream, *nodeName, *force, os.Hostname)
+	return writeProxyConfig(os.Stdout, caddy_config.SettingsPath(*cfgPath, os.Getenv), *upstream, *nodeName, *force, os.Hostname)
 }
 
 // flagConflict: --caddyfile (schild as your Caddy) and --upstream (schild

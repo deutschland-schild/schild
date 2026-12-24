@@ -13,8 +13,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -81,7 +81,7 @@ func runRulesCommand(args []string) error {
 		fs.Usage()
 		os.Exit(2)
 	}
-	cfg, _, err := config_file.Load(*cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -89,9 +89,9 @@ func runRulesCommand(args []string) error {
 	defer cancel()
 	account := command_line.Account()
 	if op == "reset" {
-		return resetCrowdsec(ctx, cfg.NodeName, config_file.DataDir(cfg, *data), account, os.Stdout)
+		return resetCrowdsec(ctx, cfg.NodeName, caddy_config.DataDir(cfg, *data), account, os.Stdout)
 	}
-	return syncRules(ctx, config_file.DataDir(cfg, *data), repo, account, os.Stdout)
+	return syncRules(ctx, caddy_config.DataDir(cfg, *data), repo, account, os.Stdout)
 }
 
 // syncRules asks the running gateway of the data directory dir to sync a

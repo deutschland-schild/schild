@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
@@ -163,12 +162,12 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	cfg, base, err := config_file.Parse(opts.ConfigPath, opts.ConfigBytes)
+	cfg, base, err := caddy_config.ParseSettings(opts.ConfigPath, opts.ConfigBytes)
 	if err != nil {
 		return nil, err
 	}
 	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
-	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
+	gw.dataDir = caddy_config.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
 		if err != nil {

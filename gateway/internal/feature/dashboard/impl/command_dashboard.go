@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
@@ -77,7 +77,7 @@ func runDashboardCommand(args []string) error {
 		fs.Usage()
 		os.Exit(2)
 	}
-	cfg, _, err := config_file.Load(*cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -85,21 +85,21 @@ func runDashboardCommand(args []string) error {
 	defer cancel()
 	if args[0] == "setup-code" {
 		var settings config.DashboardConfig
-		if err := config_file.ModuleSettings(*cfgPath, "dashboard", &settings); err != nil {
+		if err := caddy_config.ModuleSettings(*cfgPath, "dashboard", &settings); err != nil {
 			return err
 		}
 		settings.SetDefaults()
 		if err := settings.Check(); err != nil {
 			return err
 		}
-		code, err := setupCode(ctx, config_file.DataDir(cfg, *data), command_line.Account())
+		code, err := setupCode(ctx, caddy_config.DataDir(cfg, *data), command_line.Account())
 		if err != nil {
 			return err
 		}
 		printSetupCode(os.Stdout, code, settings.Listen, settings.TLS.On())
 		return nil
 	}
-	r, err := resetPassword(ctx, cfg.NodeName, config_file.DataDir(cfg, *data), command_line.Account())
+	r, err := resetPassword(ctx, cfg.NodeName, caddy_config.DataDir(cfg, *data), command_line.Account())
 	if err != nil {
 		return err
 	}

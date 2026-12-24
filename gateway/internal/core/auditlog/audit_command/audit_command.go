@@ -21,8 +21,8 @@ import (
 	"unicode/utf16"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -118,11 +118,11 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	if check && (*website != "" || *token != "" || *action != "" || *since != "" || *asJSON) {
 		return usageError{errors.New("audit check takes no filter")}
 	}
-	cfg, _, err := config_file.Load(*cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
-	dir := config_file.DataDir(cfg, *data)
+	dir := caddy_config.DataDir(cfg, *data)
 	db := filepath.Join(dir, "schild.db")
 	// A reading command never creates a store.
 	if _, err := os.Stat(db); err != nil {

@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
 // IngressCommand is `schild ingress validate`.
@@ -46,7 +45,7 @@ func runIngress(args []string) error {
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path; only for the default storage root)")
 	adaptOnly := fs.Bool("adapt-only", false, "check the Caddyfile only: no Caddy provisioning, no look at the certificate storage, log files and sockets (for machines without the server's files)")
 	_ = fs.Parse(args[1:])
-	cfg, _, err := config_file.Load(*cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -58,7 +57,7 @@ func runIngress(args []string) error {
 	if err != nil {
 		return err
 	}
-	dataDir := config_file.DataDir(cfg, *data)
+	dataDir := caddy_config.DataDir(cfg, *data)
 	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, loaded)
 	if note != "" {
 		fmt.Printf("  NOTE      %s\n", note)
