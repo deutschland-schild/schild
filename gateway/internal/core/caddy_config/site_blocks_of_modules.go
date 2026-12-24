@@ -187,6 +187,90 @@ func (f ConfigFor) checkSiteBlocks(text []byte, added SiteBlocksOfModules, all [
 	return fmt.Errorf("the listen addresses change from %s to %s with the site blocks of the modules %s", strings.Join(alone, ", "), strings.Join(together, ", "), strings.Join(added.modules(), ", "))
 }
 
+// withoutNewAddresses is added without the site blocks that listen where the Caddyfile text of
+// the operator does not. leftOut names them, nil when there are none.
+//
+// One such site block must not keep a gateway from starting: in a group another gateway can
+// have set the route, for a port that only its own Caddyfile opens. A reload is refused
+// (Caddyfile.CheckFiles): what the command has read is not what the module has stored.
+//
+// Any other mistake in text or added is left to CheckCaddyfile, which refuses it.
+func (f ConfigFor) withoutNewAddresses(text []byte, added SiteBlocksOfModules) (fitting SiteBlocksOfModules, leftOut error) {
+	if len(added) == 0 {
+		return added, nil
+	}
+	alone, err := f.listenAddressesOf(text)
+	if err != nil {
+		return added, nil
+	}
+	var failed error
+	fits := func(next SiteBlocksOfModules) bool {
+		addresses, err := f.listenAddressesOf(next.Behind(text))
+		failed = errors.Join(failed, err)
+		return err == nil && slices.Equal(alone, addresses)
+	}
+	if fits(added) || failed != nil {
+		return added, nil
+	}
+	var out []error
+	fitting = SiteBlocksOfModules{}
+	for _, id := range added.modules() {
+		// Halves, because each look adapts the whole Caddyfile and most site blocks fit.
+		var take func(blocks []string)
+		take = func(blocks []string) {
+			part := strings.Join(blocks, "")
+			switch next := fitting.With(id, fitting[id]+part); {
+			case failed != nil:
+			case fits(next):
+				fitting = next
+			case len(blocks) > 1:
+				take(blocks[:len(blocks)/2])
+				take(blocks[len(blocks)/2:])
+			default:
+				hosts, err := hostsOfSiteBlocks(f.Site.Ingress.Caddyfile, part)
+				failed = errors.Join(failed, err)
+				out = append(out, fmt.Errorf("the module %s added a site block for %s that listens where the Caddyfile does not, and a module opens no address: a start goes on without it, a reload is refused until it is gone or the Caddyfile opens the address (open are %s)",
+					id, strings.Join(hosts, ", "), strings.Join(alone, ", ")))
+			}
+		}
+		take(cutSiteBlocks(added[id]))
+	}
+	if failed != nil {
+		return added, nil
+	}
+	return fitting, errors.Join(out...)
+}
+
+// cutSiteBlocks cuts text into its site blocks, each with the comments above it. Joined they
+// are text again.
+func cutSiteBlocks(text string) []string {
+	tokens, err := caddyfile.Tokenize([]byte(text), "")
+	if err != nil {
+		return []string{text}
+	}
+	var blocks []string
+	lines := strings.SplitAfter(text, "\n")
+	depth, from := 0, 0
+	for _, token := range tokens {
+		switch token.Text {
+		case "{":
+			depth++
+		case "}":
+			depth--
+			if depth == 0 && token.Line > from {
+				blocks = append(blocks, strings.Join(lines[from:token.Line], ""))
+				from = token.Line
+			}
+		}
+	}
+	rest := strings.Join(lines[from:], "")
+	if len(blocks) == 0 {
+		return []string{rest}
+	}
+	blocks[len(blocks)-1] += rest
+	return blocks
+}
+
 // blameModules names the modules when the Caddyfile text of the operator passes Caddy's adapter
 // and only their site blocks behind it make it fail with err.
 func (f ConfigFor) blameModules(text []byte, added SiteBlocksOfModules, err error) error {

@@ -13,7 +13,8 @@ package modules
 // Several modules can do it. The core keeps the text of each apart and names the module to
 // the operator. It refuses a text with anything but site blocks in it (global options,
 // snippets, named routes), one that listens where the Caddyfile does not, and two modules
-// that name the same host.
+// that name the same host. A start goes on without the site blocks that listen elsewhere, and
+// a reload is refused.
 type AddsSiteBlocks interface {
 	// SiteBlocks returns the text, "" for none. After an error a start goes on
 	// without it, and a reload is refused.

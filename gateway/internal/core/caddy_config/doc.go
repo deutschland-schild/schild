@@ -13,7 +13,8 @@
 //  1. Read the Caddyfile that ingress.caddyfile names, or take listen.proxy and upstream.url
 //     as the one site.
 //  2. Put the site blocks of the modules behind it (modules.AddsSiteBlocks): nothing but site
-//     blocks, on no other port than the Caddyfile, and no host twice.
+//     blocks, on no other port than the Caddyfile, and no host twice. A start goes on without
+//     a site block on another port.
 //  3. Let Caddy's own adapter make JSON of both, and set the root of the certificate storage.
 //  4. Let every module change its part (modules.ChangesCaddyConfig).
 //  5. Refuse Caddy's ACME server, close the admin API, and give each site the name of its

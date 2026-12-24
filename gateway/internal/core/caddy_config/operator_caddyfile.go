@@ -3,6 +3,7 @@ package caddy_config
 import (
 	"errors"
 	"os"
+	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -27,12 +28,17 @@ func CheckCaddyfileForCommand(cfg *config.Site, dataDir string, loaded map[strin
 	if err != nil {
 		note = err.Error()
 	}
+	f := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}
 	var text []byte // nil: the file
 	if len(added) > 0 {
 		if text, err = os.ReadFile(cfg.Ingress.Caddyfile); err != nil {
 			return nil, note, err
 		}
+		var leftOut error
+		if added, leftOut = f.withoutNewAddresses(text, added); leftOut != nil {
+			note = strings.TrimSuffix(strings.Join(linesOf(leftOut), "\n")+"\n"+note, "\n")
+		}
 	}
-	n, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.CheckCaddyfile(text, added)
+	n, err := f.CheckCaddyfile(text, added)
 	return n.Ingress, note, err
 }

@@ -80,7 +80,12 @@ func configFromCaddyfile(cfg *config.Site, dataDir string, loaded map[string]mod
 		// It travels as JSON, which would replace such a byte.
 		return nil, nil, warnings, fmt.Errorf("ingress: %s is not valid UTF-8", cfg.Ingress.Caddyfile)
 	}
-	n, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.CheckCaddyfile(text, added)
+	f := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}
+	added, leftOut := f.withoutNewAddresses(text, added)
+	if leftOut != nil {
+		warnings = append(warnings, linesOf(leftOut)...)
+	}
+	n, err := f.CheckCaddyfile(text, added)
 	if n.Ingress != nil {
 		warnings = append(warnings, n.Ingress.Check.Warnings...)
 	}

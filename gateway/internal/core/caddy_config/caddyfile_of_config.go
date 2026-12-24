@@ -125,8 +125,8 @@ func (file *Caddyfile) CheckFiles(caddyfile, dataDir string, running InForce, lo
 	if string(text) != file.Text {
 		return errors.New("ingress: another Caddyfile is in the file than the one the command read, run it again")
 	}
-	// With site blocks that cannot be read a start goes on without them. A
-	// reload would take them away.
+	// With site blocks that cannot be read, or that listen where the Caddyfile does not, a
+	// start goes on without them. A reload would take them away.
 	added, err := ReadSiteBlocksOfModules(dataDir)
 	if err != nil {
 		return fmt.Errorf("ingress: %w. The running config stays", err)
@@ -135,7 +135,7 @@ func (file *Caddyfile) CheckFiles(caddyfile, dataDir string, running InForce, lo
 		// A site block that was loaded a moment ago runs before the module has stored it.
 		ahead := slices.Contains(loading, id) && added[id] != running.SiteBlocksOfModules[id]
 		if added[id] != file.SiteBlocksOfModules[id] || ahead {
-			return fmt.Errorf("ingress: the site blocks of the module %s changed since the command read them, run it again", id)
+			return fmt.Errorf("ingress: the site blocks of the module %s changed since the command read them, run it again. If the command left some of them out, because they listen where the Caddyfile does not, a reload is refused until they are gone or the Caddyfile opens the address", id)
 		}
 	}
 	return nil

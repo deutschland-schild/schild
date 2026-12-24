@@ -3,6 +3,7 @@ package caddy_config
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -158,6 +159,45 @@ func TestSiteBlocksOnThePortOfTheRedirects(t *testing.T) {
 			_, err := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+path+"}\n"), DataDir: dir, Loaded: onlyHotPath()}.CheckCaddyfile([]byte(tc.options+own), SiteBlocksOfModules{"schild.a": plain})
 			if tc.refused != (err != nil) || err != nil && !strings.Contains(err.Error(), "the listen addresses change") {
 				t.Errorf("got %v", err)
+			}
+		})
+	}
+}
+
+// A start leaves out exactly the site blocks that listen elsewhere, whatever their number and
+// place. Any other mistake stays in, and the check after it refuses it.
+func TestSiteBlocksAStartLeavesOut(t *testing.T) {
+	site := func(address string) string {
+		return "# about " + address + "\n" + address + " {\n\tschild\n\treverse_proxy 127.0.0.1:9 {\n\t\theader_up Host {upstream_hostport}\n\t}\n}\n"
+	}
+	const own = "http://own.example.test:8080 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
+	a, b, c := site("http://a.example.test:8080"), site("http://b.example.test:8080"), site("http://c.example.test:8080")
+	x, y := site("http://x.example.test:8081"), site("http://y.example.test:8082")
+	broken := SiteBlocksOfModules{"schild.a": x + "http://a.example.test:8080 {\n\tnowhere\n}\n"}
+	dir := embedded_caddy.Dir(t)
+	f := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+embedded_caddy.WriteFile(t, dir, "Caddyfile", own)+"}\n"), DataDir: dir, Loaded: onlyHotPath()}
+	for _, tc := range []struct {
+		name        string
+		added, want SiteBlocksOfModules
+		leftOut     []string
+	}{
+		{"all fit", SiteBlocksOfModules{"schild.a": a + "\n" + b}, SiteBlocksOfModules{"schild.a": a + "\n" + b}, nil},
+		{"the first", SiteBlocksOfModules{"schild.a": x + a + b}, SiteBlocksOfModules{"schild.a": a + b}, []string{"x.example.test"}},
+		{"two of five", SiteBlocksOfModules{"schild.a": a + x + b + c + y}, SiteBlocksOfModules{"schild.a": a + b + c}, []string{"x.example.test", "y.example.test"}},
+		{"all of one module", SiteBlocksOfModules{"schild.a": x, "schild.b": b}, SiteBlocksOfModules{"schild.b": b}, []string{"x.example.test"}},
+		{"another mistake", broken, broken, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, leftOut := f.withoutNewAddresses([]byte(own), tc.added)
+			if !maps.Equal(got, tc.want) {
+				t.Errorf("got %q", got)
+			}
+			var lines []string
+			if leftOut != nil {
+				lines = linesOf(leftOut)
+			}
+			if !slices.EqualFunc(lines, tc.leftOut, strings.Contains) {
+				t.Errorf("left out: %q", lines)
 			}
 		})
 	}
