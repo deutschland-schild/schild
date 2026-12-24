@@ -353,6 +353,8 @@ var moduleImportsForNow = map[string]string{
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl":                     "never: it runs a real gate behind Caddy for tests, no build has it",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/request_path":        "never: as internal/feature/hot_path/impl",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/admission/connlimit": "never: as internal/feature/hot_path/impl",
+	"internal/apptest/loaded_build -> internal/feature/hot_path/impl":                       "never: it looks whom the hot path of a loaded build asks, no build has it",
+	"internal/apptest/loaded_build -> internal/feature/hot_path/impl/request_path":          "never: as internal/feature/hot_path/impl",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec":                   "when the crowdsec rules are a module",
 	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":                     "when the crowdsec rules are a module",
 }

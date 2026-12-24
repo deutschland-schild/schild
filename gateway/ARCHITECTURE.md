@@ -263,6 +263,9 @@ the `schild` binary imports it.
   `hotPathAsks` names the two features it asks besides, `events` and `metrics`, and it imports
   their contracts only. A folder `for_hot_path` imports no `impl`, nothing of the storage and no
   management API, not in a test either (`TestForHotPathImports`).
+- **No stage is missing by accident**: `caddyplugin/standard` tests that the connected hot path
+  has a stage of every module, and `caddyplugin/without_crawlers` that a build without one
+  module passes that stage alone.
 - **No `init()`** in `internal/core`, the protections, the modules or `core/modules`
   (`TestNoInitInFeaturesOrApp`).
 - **No `fmt.Print*`** in `request_path`, `core/modules` or a protection
