@@ -20,12 +20,12 @@ var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)+[A-Za-z
 // errRangeTooBroad: the range would switch the WAF off for large parts of the internet.
 var errRangeTooBroad = errors.New("range too broad (IPv4 at least /8, IPv6 at least /32)")
 
-// ValidateAllowlistEntry returns the entry to store, or what is wrong by the name of the
+// Validate returns the entry to store, or what is wrong by the name of the
 // field in the API (ip, cidr, host, label, level, ttl).
-func ValidateAllowlistEntry(requested RequestedAllowlistEntry, now time.Time) (*store.AllowEntry, map[string]string) {
+func (r RequestedAllowlistEntry) Validate(now time.Time) (*store.AllowEntry, map[string]string) {
 	errs := map[string]string{}
 	given := 0
-	for _, v := range []string{requested.IP, requested.CIDR, requested.Host} {
+	for _, v := range []string{r.IP, r.CIDR, r.Host} {
 		if v != "" {
 			given++
 		}
@@ -33,17 +33,17 @@ func ValidateAllowlistEntry(requested RequestedAllowlistEntry, now time.Time) (*
 	if given != 1 {
 		errs["ip"] = "exactly one of ip, cidr or host"
 	}
-	e := &store.AllowEntry{Label: requested.Label, Level: requested.Level, CreatedAt: now}
-	if requested.IP != "" {
-		address, err := netip.ParseAddr(requested.IP)
+	e := &store.AllowEntry{Label: r.Label, Level: r.Level, CreatedAt: now}
+	if r.IP != "" {
+		address, err := netip.ParseAddr(r.IP)
 		if err != nil {
 			errs["ip"] = "not an IP address"
 		} else {
 			e.IP = address.Unmap().String()
 		}
 	}
-	if requested.CIDR != "" {
-		prefix, err := netip.ParsePrefix(requested.CIDR)
+	if r.CIDR != "" {
+		prefix, err := netip.ParsePrefix(r.CIDR)
 		switch {
 		case err != nil:
 			errs["cidr"] = "not a CIDR range"
@@ -53,20 +53,20 @@ func ValidateAllowlistEntry(requested RequestedAllowlistEntry, now time.Time) (*
 			e.CIDR = prefix.Masked().String()
 		}
 	}
-	if requested.Host != "" {
-		if !hostPattern.MatchString(requested.Host) {
+	if r.Host != "" {
+		if !hostPattern.MatchString(r.Host) {
 			errs["host"] = "not a host name"
 		} else {
-			e.Host = requested.Host
+			e.Host = r.Host
 		}
 	}
-	if length := len(requested.Label); length < 1 || length > 64 {
+	if length := len(r.Label); length < 1 || length > 64 {
 		errs["label"] = "1 to 64 characters"
 	}
-	if requested.Level != AllowNoBlock && requested.Level != AllowBypassWAF {
+	if r.Level != AllowNoBlock && r.Level != AllowBypassWAF {
 		errs["level"] = "no_block or bypass_waf"
 	}
-	expires, err := expiryFromTTL(requested.TTL, now)
+	expires, err := expiryFromTTL(r.TTL, now)
 	if err != nil {
 		errs["ttl"] = err.Error()
 	}

@@ -109,7 +109,7 @@ func (s *AllowlistService) addForDashboard(w http.ResponseWriter, r *http.Reques
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
-	entry, errs := allowlist.ValidateAllowlistEntry(allowlist.RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: in.TTL}, time.Now().UTC())
+	entry, errs := allowlist.RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: in.TTL}.Validate(time.Now().UTC())
 	if in.Level == allowlist.AllowBypassWAF && !in.ConfirmBypass {
 		if errs == nil {
 			errs = map[string]string{}
@@ -132,7 +132,7 @@ func (s *AllowlistService) allowMyIP(w http.ResponseWriter, r *http.Request, c d
 	if in.TTL == "" {
 		in.TTL = "7d"
 	}
-	entry, errs := allowlist.ValidateAllowlistEntry(allowlist.RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allowlist.AllowNoBlock, TTL: in.TTL}, time.Now().UTC())
+	entry, errs := allowlist.RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allowlist.AllowNoBlock, TTL: in.TTL}.Validate(time.Now().UTC())
 	if len(errs) > 0 {
 		delete(errs, "ip")
 		dashboard.Invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)

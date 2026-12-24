@@ -171,7 +171,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 // NewEntry checks an address another module wants to add, and returns the entry to
 // store. It stores nothing.
 func (s *AllowlistService) NewEntry(ip netip.Addr, label, ttl string, now time.Time) (*store.AllowEntry, bool) {
-	e, errs := allowlist.ValidateAllowlistEntry(allowlist.RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: allowlist.AllowNoBlock, TTL: ttl}, now)
+	e, errs := allowlist.RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: allowlist.AllowNoBlock, TTL: ttl}.Validate(now)
 	return e, len(errs) == 0
 }
 

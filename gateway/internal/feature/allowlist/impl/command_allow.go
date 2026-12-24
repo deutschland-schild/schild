@@ -126,7 +126,7 @@ func addToAllowlist(ctx context.Context, st *store.Store, al audit_log.RecordsCh
 			in.Label = in.Label[:64]
 		}
 	}
-	e, errs := allowlist.ValidateAllowlistEntry(in, time.Now().UTC())
+	e, errs := in.Validate(time.Now().UTC())
 	if len(errs) > 0 {
 		for k, v := range errs {
 			fmt.Fprintf(os.Stderr, "  %s: %s\n", k, v)

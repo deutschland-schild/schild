@@ -76,7 +76,7 @@ type OperatorEntries interface {
 	Allowlist
 	// EntriesInForce are those of the config and of the websites too.
 	EntriesInForce(now time.Time) []EntryInForce
-	// AddEntry stores an entry that ValidateAllowlistEntry returned, gives it its id and
+	// AddEntry stores an entry that RequestedAllowlistEntry.Validate returned, gives it its id and
 	// puts it in force.
 	AddEntry(ctx context.Context, e *store.AllowEntry) error
 	// RemoveEntry returns ErrEntryOfConfig for an entry of the config, and
