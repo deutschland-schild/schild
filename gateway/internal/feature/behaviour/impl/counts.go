@@ -7,7 +7,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
 
-func (m *BehaviourService) ShareCounts() { m.Engine.EnableSharing() }
+func (m *BehaviourService) ShareCounts() bool {
+	m.Engine.EnableSharing()
+	return true
+}
 
 func (m *BehaviourService) NewCounts() []byte {
 	c := m.Engine.TakeCounts()

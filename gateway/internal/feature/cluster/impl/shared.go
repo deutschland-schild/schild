@@ -410,9 +410,7 @@ func (s *ClusterState) publishErasure(ip netip.Addr, keepIncidents bool) uint64 
 	}
 	// The block records of the client leave the store of this node. The
 	// dashboard noted their lifts and forgot the client in the engine.
-	if b := s.connected.Load().blocks; b != nil {
-		b.TakeErasure(ip, rec)
-	}
+	s.connected.Load().blocks.TakeErasure(ip, rec)
 	return rec.Seq
 }
 
@@ -434,9 +432,7 @@ func (s *ClusterState) takeErasure(ctx context.Context, rec *contract.Record) {
 	// The blocks from before the erasure end with it, on this node and in
 	// its records; no lift is written for that, the node that erased wrote
 	// them. Before the store is touched: they end also when that fails.
-	if b := s.connected.Load().blocks; b != nil {
-		b.TakeErasure(ip, rec)
-	}
+	s.connected.Load().blocks.TakeErasure(ip, rec)
 	s.gateway.Erase(ctx, ip, e)
 }
 

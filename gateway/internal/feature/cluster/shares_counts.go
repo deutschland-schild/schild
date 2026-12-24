@@ -7,10 +7,11 @@ import (
 // SharesCounts is the module that counts requests for the whole group. The
 // counts are JSON that only the module reads.
 type SharesCounts interface {
-	// ShareCounts starts to note what is counted here for the others. NewCounts
+	// ShareCounts starts to note what is counted here for the others. false: nothing is
+	// counted here, so there is nothing to share and nothing to take. NewCounts
 	// returns the notes since the last call, nil for none; TakeCounts adds those
 	// of another gateway.
-	ShareCounts()
+	ShareCounts() bool
 	NewCounts() []byte
 	TakeCounts(counts []byte)
 	// AllCounts returns what this gateway holds, page by page, for one that
@@ -21,3 +22,18 @@ type SharesCounts interface {
 	// the clients skip is true for.
 	TakeAllCounts(pages [][]byte, raise bool, skip func(client netip.Prefix) bool) error
 }
+
+// NoSharedCounts counts nothing. It stands for the module in a build without it.
+var NoSharedCounts SharesCounts = noSharedCounts{}
+
+type noSharedCounts struct{}
+
+func (noSharedCounts) ShareCounts() bool { return false }
+
+func (noSharedCounts) NewCounts() []byte { return nil }
+
+func (noSharedCounts) TakeCounts([]byte) {}
+
+func (noSharedCounts) AllCounts(int) (page []byte, next int, err error) { return nil, -1, nil }
+
+func (noSharedCounts) TakeAllCounts([][]byte, bool, func(client netip.Prefix) bool) error { return nil }
