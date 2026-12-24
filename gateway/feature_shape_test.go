@@ -58,8 +58,9 @@ var commandsOnly = []string{
 }
 
 // forFolders are what a feature can add something to: the way of a request, the APIs, the
-// group of gateways, the monitoring, the checks before a start, and the storage of the core.
-var forFolders = []string{"for_agent_api", "for_cluster", "for_dashboard_api", "for_hot_path", "for_integration_api", "for_monitoring", "for_preflight", "for_storage"}
+// config of Caddy, the group of gateways, the monitoring, the checks before a start, and
+// the storage.
+var forFolders = []string{"for_agent_api", "for_caddy_config", "for_cluster", "for_dashboard_api", "for_hot_path", "for_integration_api", "for_monitoring", "for_preflight", "for_storage"}
 
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
 // the list still lacks.
@@ -296,7 +297,6 @@ var coreStillImports = map[string][]string{
 	"internal/core":                        {"agentapi", "allowlist", "behaviour", "bots", "cluster", "dashboard", "hot_path", "metrics", "monitoring", "storage", "waf"},
 	"internal/core/auditlog":               {"storage"},
 	"internal/core/auditlog/audit_command": {"storage"},
-	"internal/core/caddymodule":            {"hot_path"},
 	"internal/core/caddy_config":           {"cluster", "hot_path"},
 	"internal/core/command_line":           {"storage"},
 	"internal/core/eventlog":               {"metrics", "storage"},

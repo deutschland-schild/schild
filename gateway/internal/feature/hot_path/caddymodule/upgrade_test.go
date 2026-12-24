@@ -7,14 +7,12 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // upgradeBackend answers 101 to any upgrade it gets, as an h2c or WebSocket
@@ -54,7 +52,7 @@ func TestDrainIsBoundedBehindCaddy(t *testing.T) {
 	p := embedded_caddy.Port(addr)
 	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n\thttp_port %[1]s\n}\n\nhttp://app.example.test:%[1]s {\n\tschild\n\treverse_proxy %[2]s\n}\n",
 		p, strings.TrimPrefix(back.URL, "http://")))
-	ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := checkedCaddyfile(cf, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +92,7 @@ func TestIngressUpgrades(t *testing.T) {
 	p := embedded_caddy.Port(addr)
 	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n\thttp_port %[1]s\n}\n\nhttp://app.example.test:%[1]s {\n\tschild\n\treverse_proxy %[2]s\n}\n",
 		p, strings.TrimPrefix(back.URL, "http://")))
-	ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := checkedCaddyfile(cf, dir)
 	if err != nil {
 		t.Fatal(err)
 	}

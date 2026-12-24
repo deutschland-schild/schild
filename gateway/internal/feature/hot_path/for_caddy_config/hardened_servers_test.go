@@ -1,13 +1,8 @@
-package caddymodule
+package for_caddy_config
 
 import (
-	"encoding/json"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
 func wrappersOf(t *testing.T, server map[string]any) []string {
@@ -83,51 +78,6 @@ func TestRedirectListeners(t *testing.T) {
 		}
 		if got := strings.Join(redirectListeners(h, c.servers), " "); got != c.want {
 			t.Errorf("%s: %q", c.name, got)
-		}
-	}
-}
-
-func TestExposeServerHeaders(t *testing.T) {
-	dir := embedded_caddy.Dir(t)
-	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://app.example.test {\n\tschild\n\trespond ok\n}\n")
-	for expose, want := range map[bool]bool{false: true, true: false} {
-		ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy"), ExposeServerHeaders: expose})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := strings.Contains(string(ing.JSON), `"Via"`); got != want {
-			t.Errorf("expose %v: Via in the config %v", expose, got)
-		}
-	}
-}
-
-// A validation has no limiter, and the JSON stays a valid config for it.
-func TestValidateWithTheWrapper(t *testing.T) {
-	dir := embedded_caddy.Dir(t)
-	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", "{\n\tskip_install_trust\n}\n\napp.example.test {\n\ttls internal\n\tschild\n\trespond 200\n}\n")
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ValidateIngress(ing); err != nil {
-		t.Fatal(err)
-	}
-	var m struct {
-		Apps struct {
-			HTTP struct {
-				Servers map[string]map[string]any `json:"servers"`
-			} `json:"http"`
-		} `json:"apps"`
-	}
-	if err := json.Unmarshal(ing.JSON, &m); err != nil {
-		t.Fatal(err)
-	}
-	if len(m.Apps.HTTP.Servers) != 2 {
-		t.Fatalf("%d servers: %v", len(m.Apps.HTTP.Servers), m.Apps.HTTP.Servers)
-	}
-	for name, s := range m.Apps.HTTP.Servers {
-		if w := wrappersOf(t, s); w[0] != hot_path.ConnectionLimitsWrapper {
-			t.Fatalf("%s: %v", name, w)
 		}
 	}
 }

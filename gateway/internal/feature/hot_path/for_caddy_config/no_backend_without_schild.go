@@ -1,19 +1,30 @@
-package caddy_config
+package for_caddy_config
 
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/ingress"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 )
 
-// Directive check on the adapted Caddy JSON config: every site block that
-// reaches a backend must do so behind schild (unless listed as unprotected),
-// and no request rewrite may run before the first schild handler
-// (contract/ingress, rule rewrite_before_schild).
+// Findings are what CheckConfig says about a config. An error refuses it.
+type Findings struct {
+	Errors, Warnings []string
+}
+
+// Err joins the errors, nil without any.
+func (f *Findings) Err() error {
+	var all []error
+	for _, text := range f.Errors {
+		all = append(all, errors.New(text))
+	}
+	return errors.Join(all...)
+}
 
 // CheckConfig checks an adapted Caddy JSON config: every site block that
 // reaches a backend (reverse_proxy, php_fastcgi, also inside handle_errors)
@@ -24,30 +35,24 @@ import (
 // sites too. The check reads the
 // adapted JSON, never the Caddyfile text, so imports, snippets and named
 // routes count as Caddy sees them.
-func CheckConfig(cfgJSON []byte, unprotected []string) (CaddyfileCheck, error) {
-	var c struct {
-		Apps struct {
-			HTTP struct {
-				Servers map[string]json.RawMessage `json:"servers"`
-			} `json:"http"`
-		} `json:"apps"`
+func CheckConfig(cfgJSON []byte, unprotected []string) (Findings, error) {
+	servers, cfgJSON, err := asOperatorWrote(cfgJSON)
+	if err != nil {
+		return Findings{}, err
 	}
-	if err := json.Unmarshal(cfgJSON, &c); err != nil {
-		return CaddyfileCheck{}, fmt.Errorf("caddyfile: adapted config: %w", err)
-	}
-	if len(c.Apps.HTTP.Servers) == 0 {
-		return CaddyfileCheck{Sites: []site_routes.SiteRoute{}, Errors: []string{"the Caddyfile defines no site"}}, nil
+	if len(servers) == 0 {
+		return Findings{Errors: []string{"the Caddyfile defines no site"}}, nil
 	}
 	sites, err := site_routes.Read(cfgJSON, unprotected)
 	if err != nil {
-		return CaddyfileCheck{}, err
+		return Findings{}, err
 	}
-	out := CaddyfileCheck{Sites: sites}
+	var out Findings
 	for _, s := range sites {
 		out.judge(s)
 	}
 	out.warnUnusedUnprotected(sites, unprotected)
-	found, err := orderFindings(cfgJSON)
+	found, err := ingress.Check(servers)
 	if err != nil {
 		out.Errors = append(out.Errors, "ingress order check: "+err.Error())
 	}
@@ -57,8 +62,37 @@ func CheckConfig(cfgJSON []byte, unprotected []string) (CaddyfileCheck, error) {
 	return out, nil
 }
 
+// asOperatorWrote is the config without what HardenServers adds to it, and its servers in
+// the form contract/ingress reads (json.Number). A finding names the place of a route in
+// its server, and the operator counts the routes of the Caddyfile.
+func asOperatorWrote(cfgJSON []byte) (servers map[string]any, without []byte, err error) {
+	var c map[string]any
+	dec := json.NewDecoder(bytes.NewReader(cfgJSON))
+	dec.UseNumber()
+	if err := dec.Decode(&c); err != nil {
+		return nil, nil, fmt.Errorf("caddyfile: adapted config: %w", err)
+	}
+	apps, _ := c["apps"].(map[string]any)
+	h, _ := apps["http"].(map[string]any)
+	servers, _ = h["servers"].(map[string]any)
+	for name, s := range servers {
+		server, _ := s.(map[string]any)
+		routes, _ := server["routes"].([]any)
+		others := slices.DeleteFunc(routes, isFrontRoute)
+		if len(others) == len(routes) {
+			continue
+		}
+		server["routes"] = others
+		if len(others) == 0 && strings.HasPrefix(name, redirectServer) {
+			delete(servers, name)
+		}
+	}
+	without, err = json.Marshal(c)
+	return servers, without, err
+}
+
 // judge records what is wrong with one site.
-func (c *CaddyfileCheck) judge(s site_routes.SiteRoute) {
+func (c *Findings) judge(s site_routes.SiteRoute) {
 	if s.PluginConfig {
 		// Under `schild run` the configuration is the schild.yaml that started the
 		// process, there is no second one.
@@ -86,7 +120,7 @@ func (c *CaddyfileCheck) judge(s site_routes.SiteRoute) {
 
 // warnUnusedUnprotected warns per entry of ingress.unprotected_sites that
 // matched no site of the Caddyfile.
-func (c *CaddyfileCheck) warnUnusedUnprotected(sites []site_routes.SiteRoute, unprotected []string) {
+func (c *Findings) warnUnusedUnprotected(sites []site_routes.SiteRoute, unprotected []string) {
 	for _, entry := range unprotected {
 		if !usedBy(sites, entry) {
 			c.Warnings = append(c.Warnings, fmt.Sprintf("ingress.unprotected_sites: %s matches no site of the Caddyfile", entry))
@@ -106,23 +140,4 @@ func usedBy(sites []site_routes.SiteRoute, entry string) bool {
 		}
 	}
 	return false
-}
-
-// orderFindings applies the contract's order rule (rewrite_before_schild)
-// to apps.http.servers of the adapted config, decoded as a generic value
-// with json.Number (the form contract/ingress reads).
-func orderFindings(cfgJSON []byte) ([]ingress.Finding, error) {
-	var cfg struct {
-		Apps struct {
-			HTTP struct {
-				Servers map[string]any `json:"servers"`
-			} `json:"http"`
-		} `json:"apps"`
-	}
-	dec := json.NewDecoder(bytes.NewReader(cfgJSON))
-	dec.UseNumber()
-	if err := dec.Decode(&cfg); err != nil {
-		return nil, err
-	}
-	return ingress.Check(cfg.Apps.HTTP.Servers)
 }

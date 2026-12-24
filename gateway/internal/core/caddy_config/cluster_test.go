@@ -1,4 +1,4 @@
-package caddy_config
+package caddy_config_test
 
 import (
 	"encoding/json"
@@ -6,7 +6,23 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	cluster "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule"
+	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
+
+// ingressOf is the config of a Caddyfile, for a gateway that runs alone or in a group.
+func ingressOf(caddyfile, dataDir string, inGroup bool) (*caddy_config.Ingress, error) {
+	group := new(cluster.ClusterServiceFactory)
+	group.Enabled = inGroup
+	group.SetDefaults()
+	n, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: config.Ingress{Caddyfile: caddyfile}}, DataDir: dataDir,
+		Loaded: map[string]modules.SchildServiceFactory{"schild.cluster": group, "schild.hot_path": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, "")
+	return n.Ingress, err
+}
 
 func TestClusterRefusesAnOpenProxyProtocol(t *testing.T) {
 	site := "\nhttp://app.example.test:8080 {\n\tschild\n\treverse_proxy 127.0.0.1:9000\n}\n"
@@ -28,13 +44,11 @@ func TestClusterRefusesAnOpenProxyProtocol(t *testing.T) {
 		if err := os.WriteFile(path, []byte(c.caddyfile), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		o := IngressOptions{Caddyfile: path, DefaultStorage: t.TempDir()}
 		// A single gateway takes every one of them, as before.
-		if _, err := PrepareIngress(o); err != nil {
+		if _, err := ingressOf(path, t.TempDir(), false); err != nil {
 			t.Errorf("%s, single gateway: %v", c.name, err)
 		}
-		o.Cluster = true
-		_, err := PrepareIngress(o)
+		_, err := ingressOf(path, t.TempDir(), true)
 		switch {
 		case c.want == "" && err != nil:
 			t.Errorf("%s, in a group: %v", c.name, err)
@@ -53,8 +67,9 @@ func TestClusterIngressSharesStorageAndTicketKeys(t *testing.T) {
 		return path
 	}
 	site := "\nhttp://app.example.test:8080 {\n\tschild\n\treverse_proxy 127.0.0.1:9000\n}\n"
-	root := t.TempDir()
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: write("{\n\tauto_https off\n}\n" + site), DefaultStorage: root, Cluster: true})
+	dataDir := t.TempDir()
+	root := caddy_config.DefaultStorage(dataDir)
+	ing, err := ingressOf(write("{\n\tauto_https off\n}\n"+site), dataDir, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,16 +93,16 @@ func TestClusterIngressSharesStorageAndTicketKeys(t *testing.T) {
 		t.Errorf("session ticket keys are not shared: %v", m.Apps.TLS.SessionTickets.KeySource)
 	}
 	// The config provisions: both modules exist in this build.
-	if err := ValidateIngress(ing, t.TempDir()); err != nil {
+	if err := caddy_config.ValidateIngress(ing, t.TempDir()); err != nil {
 		t.Errorf("the group's ingress does not validate: %v", err)
 	}
 	// A single gateway keeps the file storage and its own ticket keys.
-	single, err := PrepareIngress(IngressOptions{Caddyfile: write("{\n\tauto_https off\n}\n" + site), DefaultStorage: root})
+	single, err := ingressOf(write("{\n\tauto_https off\n}\n"+site), dataDir, false)
 	if err != nil || strings.Contains(string(single.JSON), "schild_cluster") || strings.Contains(string(single.JSON), "session_tickets") {
 		t.Errorf("a single gateway changed: %v", err)
 	}
 	// Another storage module next to the group is refused.
-	_, err = PrepareIngress(IngressOptions{Caddyfile: write("{\n\tauto_https off\n\tstorage consul {\n\t}\n}\n" + site), DefaultStorage: root, Cluster: true})
+	_, err = ingressOf(write("{\n\tauto_https off\n\tstorage consul {\n\t}\n}\n"+site), dataDir, true)
 	if err == nil {
 		t.Skip("no other storage module in this build to adapt")
 	}

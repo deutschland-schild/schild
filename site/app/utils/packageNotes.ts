@@ -109,6 +109,7 @@ export const packageNotes: Record<string, string> = {
   'feature/geo/impl/test_databases': 'Builds small geo databases for tests.',
   'feature/hot_path': 'Says what happens to every request, and in which order.',
   'feature/hot_path/caddymodule': 'Connects Caddy to the gate: the handler, the directive schild and the limits of connections. Allowed requests continue to the next Caddy handler.',
+  'feature/hot_path/for_caddy_config': 'Checks that no website reaches its backend without schild, and puts the limits of connections around every server.',
   'feature/hot_path/impl': 'Runs the gate and the limits of connections for a gateway, and gives the gate the features of each config.',
   'feature/hot_path/impl/admission/connlimit': 'Bounds the number of open incoming connections.',
   'feature/hot_path/impl/admission/memlimit': 'Sets the Go runtime memory limit for the gateway.',

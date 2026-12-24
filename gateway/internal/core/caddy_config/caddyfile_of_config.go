@@ -62,26 +62,31 @@ type ConfigFor struct {
 
 // CheckCaddyfile takes text (nil: the file of ingress.caddyfile) with additional behind it
 // all the way to a config: Caddy's adapter makes JSON of it, the modules change it, the
-// core checks and hardens it, each website gets its name, and the modules check the result.
-// After an error Ingress has what the report shows, nil when there is nothing.
+// core refuses what no module may allow, each website gets its name, and the modules check
+// the result. After an error Ingress has what the report shows, nil when there is nothing.
 func (f ConfigFor) CheckCaddyfile(text []byte, additional string) (*CheckedCaddyfile, error) {
 	n := &CheckedCaddyfile{Text: text, Additional: additional}
 	body := WithAdditionalCaddyfile(text, additional)
 	var err error
-	if n.Ingress, err = f.prepareText(body); err != nil {
+	if n.Ingress, err = f.prepare(body); err != nil {
 		return n, err
 	}
 	n.View = websitesOf(f.Site, body, n.Ingress, nil, f.RunningWebsites, f.MaxTracked)
+	// Without websites the config is refused below. The checks come first: most often it is
+	// a site without schild, and they say how to add it.
+	websites := n.View
 	if NotDerived(n.View) {
-		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.View.Err)
-	}
-	if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.View.Set.RouteWebsite); err != nil {
+		websites = nil
+	} else if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.View.Set.RouteWebsite); err != nil {
 		return n, err
 	}
-	found := f.checkByModules(n.Ingress.JSON, f.RunningJSON, n.View)
+	found := f.checkByModules(n.Ingress.JSON, f.RunningJSON, websites)
 	n.WarningsOfModules = found.warnings
 	n.Ingress.Check.Warnings = append(n.Ingress.Check.Warnings, found.warnings...)
 	n.Ingress.Check.Errors = append(n.Ingress.Check.Errors, found.refusals...)
+	if found.err == nil && websites == nil {
+		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.View.Err)
+	}
 	return n, found.err
 }
 

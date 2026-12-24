@@ -38,17 +38,6 @@ func CheckCaddyfileForCommand(cfg *config.Site, dataDir string, loaded map[strin
 	return n.Ingress, note, err
 }
 
-// prepareText is PrepareIngress for this gateway. body is the text in place of the file's
-// (nil: the file).
-func (f ConfigFor) prepareText(body []byte) (*Ingress, error) {
-	o := IngressOptions{Caddyfile: f.Site.Ingress.Caddyfile, Body: body, Storage: f.Site.Ingress.CaddyStorage, ExposeServerHeaders: f.Site.Ingress.ExposeServerHeaders,
-		DefaultStorage: DefaultStorage(f.DataDir), Unprotected: f.Site.Ingress.UnprotectedSites, TrustedProxies: f.Site.Ingress.TrustedProxies, ChangeByModules: f.changeByModules}
-	if membership := membershipOf(f.Loaded); membership != nil {
-		o.Cluster, o.Grace = true, membership.DrainGrace
-	}
-	return PrepareIngress(o)
-}
-
 // WithAdditionalCaddyfile is the Caddyfile text with the additional config behind it.
 func WithAdditionalCaddyfile(text []byte, additional string) []byte {
 	if additional == "" {

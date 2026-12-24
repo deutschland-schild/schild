@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
 )
 
 // adaptCaddyfile adapts a Caddyfile with Caddy's stock adapter (through the
@@ -134,7 +135,7 @@ func TestDirectiveSyntaxRefuses(t *testing.T) {
 // plugin's `config` option.
 func TestIngressCheckRefusesPluginConfigOption(t *testing.T) {
 	cfg := adaptCaddyfile(t, "http://a.example.test {\n\tschild {\n\t\tconfig /etc/schild/schild.yaml\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
-	c, err := caddy_config.CheckConfig(cfg, nil)
+	c, err := for_caddy_config.CheckConfig(cfg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +147,7 @@ func TestIngressCheckRefusesPluginConfigOption(t *testing.T) {
 	}
 	// The same Caddyfile without the option passes.
 	cfg = adaptCaddyfile(t, "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
-	if c, err := caddy_config.CheckConfig(cfg, nil); err != nil || c.Err() != nil {
+	if c, err := for_caddy_config.CheckConfig(cfg, nil); err != nil || c.Err() != nil {
 		t.Fatalf("plain schild check: %v %v", c, err)
 	}
 }

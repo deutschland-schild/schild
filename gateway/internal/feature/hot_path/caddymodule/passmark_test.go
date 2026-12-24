@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/ingress"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // TestIngressPassMarkBoundToURI (ADR-0014 fix round 3, measurement 3 finding
@@ -194,7 +193,7 @@ http://a.example.test:%[1]s {
 			addr := testport.Free(t)
 			p := embedded_caddy.Port(addr)
 			caddyfile := fmt.Sprintf("{\n\tauto_https off\n\thttp_port %[1]s\n}\n\n(schild) {\n\tschild\n}\n"+tc.sites+"\n", p, baddr, filepath.ToSlash(empty))
-			ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile), DefaultStorage: filepath.Join(dir, "caddy")})
+			ing, err := checkedCaddyfile(embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile), dir)
 			if ing == nil {
 				t.Fatal(err)
 			}

@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // TestReloadWaitsForSlowServerGoroutine: net/http drops a request it has
@@ -39,7 +37,7 @@ func TestReloadWaitsForSlowServerGoroutine(t *testing.T) {
 		for i := 0; i <= extra; i++ {
 			text += fmt.Sprintf("http://site%d.example:%s {\n\tschild\n\treverse_proxy %s\n}\n", i, embedded_caddy.Port(addr), strings.TrimPrefix(backend.URL, "http://"))
 		}
-		ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", text), DefaultStorage: filepath.Join(dir, "caddy-data")})
+		ing, err := checkedCaddyfile(embedded_caddy.WriteFile(t, dir, "Caddyfile", text), dir)
 		if err != nil {
 			t.Fatal(err)
 		}

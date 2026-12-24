@@ -6,6 +6,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
 )
 
 func TestDirectiveOrder(t *testing.T) {
@@ -33,9 +35,12 @@ http://a.example.test {
 			t.Errorf("%s before schild: %s", h, s)
 		}
 	}
-	c, err := caddy_config.CheckConfig(b, nil)
-	if err != nil || c.Err() != nil || !c.Sites[0].Schild {
+	c, err := for_caddy_config.CheckConfig(b, nil)
+	if err != nil || c.Err() != nil {
 		t.Fatalf("check: %+v %v", c, err)
+	}
+	if sites, err := site_routes.Read(b, nil); err != nil || !sites[0].Schild {
+		t.Fatalf("sites: %+v %v", sites, err)
 	}
 }
 
@@ -49,7 +54,7 @@ func TestDirectiveSyntax(t *testing.T) {
 	// A matcher is allowed (every handler directive takes one) but does not
 	// protect the whole site.
 	b := adapt(t, "http://a.example.test {\n\tschild /api/*\n\treverse_proxy 127.0.0.1:9\n}\n")
-	c, _ := caddy_config.CheckConfig(b, nil)
+	c, _ := for_caddy_config.CheckConfig(b, nil)
 	if c.Err() == nil {
 		t.Fatal("schild with a matcher in front of an unconditional reverse_proxy accepted")
 	}
