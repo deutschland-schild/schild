@@ -650,7 +650,14 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The points that `feature/storage` left open about the disk budget and `core/start_checks` are settled: the storage brings this check itself.
   - Left for a later step: `schild ingress validate` still has its note of RFC-0153 that it goes.
   - Not run yet: the integration tests. `schild run` with a refused config was not tried in a container or as a systemd unit. The lines and exit codes were compared with the binary of before on one machine only.
-- [ ] `core/stats` dissolves into `hot_path` and `waf`
+- [x] `core/stats` dissolves into `hot_path` and `waf`
+  - The hot path counts the requests in `impl/request_counters` and gives the numbers in `HotPath.RequestCounts`. `waf` counts the hits per rule and the time of an inspection. The dashboard, the agent API and the monitoring ask these two.
+  - What `waf` says about its inspections is the interface `waf.Inspections`: the evaluation slots and the inspection time. The value for "not there" is `waf.NoInspections`. `ForMonitoring`, `ForAgentAPI.EvalLimits`, `ForWAF.Hits`, `ForHotPath.Counters` and `ForHotPath.Released`, and the counters in `ForDashboard` are gone.
+  - `waf` counts in a `FinishedStage` and not in `Inspect`. A request that Caddy rewrites is inspected more than once and still counts once, as before.
+  - Changed: a build without `waf` has no evaluation slots. The agent API and the monitoring show 1 there, the least value they allow. Before, they showed the limits of slots that nobody used.
+  - The message that was kept for each rule is gone, because nobody read it.
+  - Left for a later step: the hourly summary still goes through `modules.ForHotPath`.
+  - Not run yet: the integration tests. The race detector did not run after the counters had moved. The rule lists and the overview of the dashboard after several reloads are worth a look, because their counters have new owners.
 - [x] `status_command` as a module of its own; `dashboard_access` to `feature/dashboard`
   - Deviation: section 3.10 gives `feature/status_command` one command. It has two, `schild status` and `schild health`, because both ask a running gateway over its listeners. It is a feature with commands only, imported by `cmd/schild`, as `preflight` is.
   - `dashboard_access` lies in `feature/dashboard/impl`. The module `schild.dashboard` now holds the setup code, answers `schild dashboard setup-code` and `reset-password` in the running gateway, and writes the lines about the first start to the log. The code is made in `Load` of the first config and outlives a reload.
@@ -724,7 +731,25 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - `TestOrderOfTheFirstSync` now names `website_blocks_v1` among the values that a build without the module does not share.
   - Left open: `GET /blocks` still lists no automatic blocks. It did not before either.
   - Not run yet: the integration tests. Worth a look there: the blocks of a website in a group of real gateways, and a reload while such blocks are in force. The test lab, `make contracts-test` and `pnpm check` did not run; `contracts/` and `contract/` did not change.
-- [ ] `waf/for_hot_path` (`Inspect`), `called_from_hot_path.go`; the hard limits move to the admission
+- [x] `waf/for_hot_path` (`Inspect`), `called_from_hot_path.go`; the hard limits move to the admission
+  - `InspectStage` runs the headers and the body through the rules on the bounded slots, with the time limit, and works out the effect for the website with its exceptions. The hot path keeps the hard limits, the admission, the guard around `r.Body` and the answer for every error. It does not import `waf` any more.
+  - Deviation: the hard limits are a package of the contract, `feature/hot_path/hard_limits`, and not a part of `impl/admission`. `waf` reads a body within them and `schild logcheck` uses them too, and neither may import an `impl`.
+  - Deviation: `InspectRequest` also carries the hard limits, because the arguments and the depth of a body are checked while `waf` reads it. This settles the point left open at the contract.
+  - Deviation: the stage closes `r.Body` when it has read enough. The place of the body in the admission is then free before the rules run on it, as before.
+  - Deviation: `Inspection.Duration` contains the wait for a free slot. The contract said that it does not, but the number in the events and the metrics always did. The comment changed, not the number.
+  - The evaluation slots, their settings and `SCHILD_WAF_MAX_EVALS` and `SCHILD_WAF_QUEUE_WAIT_MS` belong to `waf`. A wrong value is now refused in `Connect` of `waf`, no longer in `Build` of the hot path. A build without `waf` does not read them.
+  - `HotPath` has the new method `MemoryLimit`, because `waf` works out the memory for its slots from the limit that the hot path sets. So `waf` requires the hot path.
+  - The stage lies in the state of `waf` that outlives a reload. An inspection that ran out of its time keeps its slot until it has really stopped, also over a reload.
+  - A request passes without rules only when no module brings an `InspectStage` and every rule repository is switched off. A build with `waf` that has no rules yet refuses every request.
+  - Changed: when Caddy has a request checked more than once, the findings of the checks are put together, no longer the analyses. For groups of hub rules the counted rules can then differ slightly.
+  - The key of one client (an IPv4 address or an IPv6 `/64`) is `clientip.ClientKey`, for the hot path and `waf`.
+  - Tests that need the rule engine stay with the gate, because a `for_` folder may not import an `impl`, not even in a test.
+  - The import test for the packages of the hot path now covers `hot_path/caddymodule` and `reload_socket` too. They had dropped out of it when they moved.
+  - Left for later steps:
+    - The hot path still imports `metrics`, `monitoring` and `storage` (`hotPathStillImports`).
+    - `FinishedRequest` is filled only with what `behaviour` and `waf` read. The other fields come with the events and the monitoring as listeners.
+    - `ForWAF` still has the settings, the rule exceptions and the released clients. `ForHotPath` still has the resolver of the client address and the switch of the rules in a build without `waf`.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, and the test lab did not run. Nothing was built or vetted for Linux. The benchmarks passed once but were not compared with the numbers of before. Worth a look: a reload while an inspection is past its time limit; the slots and their memory in a container with a memory limit; and the log line `waf evaluation slots`, which now comes later at the start.
 - [ ] The listeners at the end (`Finished`): `monitoring`, `behaviour`, `events`, the counters
 - [ ] `reqInfo` split into finished request, working state and state of the stages; `emit` in `events`
 - [ ] The import tests: the hot path imports no stage, no `for_hot_path` folder imports `impl`, storage or management
