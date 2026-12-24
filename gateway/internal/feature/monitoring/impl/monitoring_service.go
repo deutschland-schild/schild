@@ -118,7 +118,7 @@ var (
 	_ cluster.HasSharedRequests    = (*MonitoringService)(nil)
 	_ cluster.AddsVitals           = (*MonitoringService)(nil)
 	_ cluster.ForgetsErasedClients = (*MonitoringService)(nil)
-	_ modules.TakesSettings        = (*MonitoringService)(nil)
+	_ modules.UsesSettings         = (*MonitoringService)(nil)
 	_ modules.ConnectsToOthers     = (*MonitoringService)(nil)
 
 	_ hot_path.ProvidesFinishedStage = (*MonitoringService)(nil)

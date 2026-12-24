@@ -103,7 +103,7 @@ func (gw *Gateway) logIngressRuns(cfg *config.Site, ing *caddy_config.Ingress) {
 func (gw *Gateway) listenersOfModules() (args []any) {
 	set := gw.modules.Load()
 	for _, id := range set.ids {
-		if m, ok := set.factories[id].(modules.HasOwnListener); ok {
+		if m, ok := set.factories[id].(modules.ProvidesOwnListener); ok {
 			if l := m.OwnListener(); l.Opens {
 				args = append(args, strings.TrimPrefix(id, "schild."), l.Address)
 			}

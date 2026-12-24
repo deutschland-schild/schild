@@ -135,8 +135,8 @@ const Route = "/schild/control"
 // Handler answers one request.
 type Handler func(ctx context.Context, req Request) Response
 
-// HasCommands is a module that answers host commands.
-type HasCommands interface {
+// ProvidesHostCommands is a module that answers host commands.
+type ProvidesHostCommands interface {
 	HostCommands() []Command
 }
 

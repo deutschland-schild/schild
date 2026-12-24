@@ -1,6 +1,6 @@
 package modules
 
-// AddsSiteBlocks is a SchildServiceFactory with site blocks of its own for the Caddyfile:
+// ProvidesSiteBlocks is a SchildServiceFactory with site blocks of its own for the Caddyfile:
 // the websites that are added while the gateway runs.
 //
 // The core puts the text behind the Caddyfile of the operator before Caddy reads
@@ -15,13 +15,13 @@ package modules
 // snippets, named routes), one that listens where the Caddyfile does not, and two modules
 // that name the same host. A start goes on without the site blocks that listen elsewhere, and
 // a reload is refused.
-type AddsSiteBlocks interface {
+type ProvidesSiteBlocks interface {
 	// SiteBlocks returns the text, "" for none. After an error a start goes on
 	// without it, and a reload is refused.
 	SiteBlocks(dataDir string) (string, error)
 }
 
-// LoadsSiteBlocks is the service of a factory that adds site blocks (AddsSiteBlocks), when it
+// LoadsSiteBlocks is the service of a factory that adds site blocks (ProvidesSiteBlocks), when it
 // changes them while the gateway runs (RunningCaddyfile).
 type LoadsSiteBlocks interface {
 	// LoadingSiteBlocks reports whether a text is being loaded right now

@@ -15,17 +15,17 @@
 //
 //   - SchildServiceFactory and SchildService: how a module is built, started and stopped
 //     (module.go, slots.go).
-//   - AddsSiteBlocks, ChangesCaddyConfig, ChecksCaddyConfig, ChecksUnknownSites: its part in
+//   - ProvidesSiteBlocks, ChangesCaddyConfig, ChecksCaddyConfig, ChecksUnknownSites: its part in
 //     the config of Caddy, all of the factory, because a config is checked before there is a
 //     service.
 //   - PausesChangesDuringReload, HasWebsiteSettings, ChecksChangedSettings: what a reload has
 //     to know.
 //   - TakesRequests: who takes the requests of the websites, and whether it is ready.
 //   - ReloadsOnSignal: who reads files again after SIGHUP.
-//   - ServesMetrics: who answers on listen.metrics.
-//   - ChangesSettings, TakesSettings: who changes settings of schild.yaml while the gateway
+//   - ProvidesMetricsHandler: who answers on listen.metrics.
+//   - ChangesSettings, UsesSettings: who changes settings of schild.yaml while the gateway
 //     runs, and who prepares them.
-//   - HasOwnListener, ChecksOwnListener: what it opens, and whether that would work.
+//   - ProvidesOwnListener, ChecksOwnListener: what it opens, and whether that would work.
 //
 // # What a module gets
 //

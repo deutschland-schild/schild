@@ -103,4 +103,4 @@ func (s *DashboardService) tellSetupCode() {
 	}
 }
 
-var _ host_commands.HasCommands = (*DashboardService)(nil)
+var _ host_commands.ProvidesHostCommands = (*DashboardService)(nil)

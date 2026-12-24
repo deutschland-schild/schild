@@ -41,5 +41,5 @@ func (*DynamicRoutesServiceFactory) Build(_ context.Context, c modules.SchildCor
 
 var (
 	_ modules.SchildServiceFactory = (*DynamicRoutesServiceFactory)(nil)
-	_ modules.AddsSiteBlocks       = (*DynamicRoutesServiceFactory)(nil)
+	_ modules.ProvidesSiteBlocks   = (*DynamicRoutesServiceFactory)(nil)
 )

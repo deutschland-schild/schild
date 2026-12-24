@@ -23,7 +23,7 @@ type Gateway struct {
 	// HotPath takes the requests of this config; nil: the start failed.
 	HotPath modules.TakesRequests
 	// Group shares the files of Caddy's storage; nil: this gateway is alone.
-	Group SharesFiles
+	Group SharedFiles
 
 	// OwnSites is set when the operator wrote the sites for a Caddy of his own (gateway/
 	// caddyplugin). Schild does not read them: all of them are one website. It holds before
@@ -31,8 +31,9 @@ type Gateway struct {
 	OwnSites bool
 }
 
-// SharesFiles is a group of gateways with the same certificates.
-type SharesFiles interface {
+// SharedFiles are the files of Caddy's storage that a group of gateways shares, its
+// certificates.
+type SharedFiles interface {
 	// Changed: the file key of the storage was written or deleted on this gateway. It
 	// returns at once.
 	Changed(key string)

@@ -79,4 +79,4 @@ func (a *AccessLockService) accessInfos() []host_commands.AccessInfo {
 	return infos
 }
 
-var _ host_commands.HasCommands = (*AccessLockService)(nil)
+var _ host_commands.ProvidesHostCommands = (*AccessLockService)(nil)

@@ -10,11 +10,11 @@ import (
 // tellSettings hands the settings to the modules of set that prepare them.
 // Called with a.mu held, or before anything else runs.
 func (gw *Gateway) tellSettings(ctx context.Context, set *moduleSet, c *config.Site) {
-	if len(set.takeSettings) == 0 {
+	if len(set.usesSettings) == 0 {
 		return
 	}
 	s := modules.Settings{Site: c}
-	for _, m := range set.takeSettings {
+	for _, m := range set.usesSettings {
 		m.UseSettings(ctx, s)
 	}
 }

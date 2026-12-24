@@ -15,7 +15,7 @@ import (
 // and a change outside of it (the rules that run, the drain) has its entry written before the
 // answer.
 func (gw *Gateway) Control(ctx context.Context, req host_commands.Request) host_commands.Response {
-	for _, m := range gw.modules.Load().hasCommands {
+	for _, m := range gw.modules.Load().providesHostCommands {
 		for _, c := range m.HostCommands() {
 			if c.Op != req.Op {
 				continue

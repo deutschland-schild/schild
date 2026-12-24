@@ -85,7 +85,7 @@ func SetInstalledAt(ctx context.Context, gw *core.Gateway, at time.Time) error {
 		return err
 	}
 	for _, m := range gw.RunningModules() {
-		if m, ok := m.(modules.TakesSettings); ok {
+		if m, ok := m.(modules.UsesSettings); ok {
 			m.UseSettings(ctx, modules.Settings{Site: gw.Config()})
 		}
 	}

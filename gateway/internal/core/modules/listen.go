@@ -2,8 +2,8 @@ package modules
 
 import "context"
 
-// AnswersCalls is a module with a server of its own whose calls change something.
-type AnswersCalls interface {
+// EndsCalls is a module with a server of its own whose calls change something.
+type EndsCalls interface {
 	// EndCalls is called once when the gateway ends, before any module stops: what
 	// a call still writes, such as its audit entry, must be stored first. It takes
 	// no new calls, ends those that wait for something new, and returns when the
@@ -11,11 +11,11 @@ type AnswersCalls interface {
 	EndCalls(ctx context.Context)
 }
 
-// HasOwnListener is a SchildServiceFactory (not a SchildService) whose service opens a
+// ProvidesOwnListener is a SchildServiceFactory (not a SchildService) whose service opens a
 // listener with an address from its settings. The core refuses a config where a website
 // or another listener of schild has that address (ADR-0007). It asks once the settings
 // are checked and before Build: the adapter and `caddy validate` build no service.
-type HasOwnListener interface {
+type ProvidesOwnListener interface {
 	OwnListener() OwnListener
 }
 

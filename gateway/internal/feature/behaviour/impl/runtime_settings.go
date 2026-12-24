@@ -132,7 +132,7 @@ func (m *BehaviourService) loadRuntimeSettings(ctx context.Context) {
 	}
 }
 
-func (m *BehaviourService) CheckSettings() error {
+func (m *BehaviourService) CheckChangedSettings() error {
 	m.runtime.mu.Lock()
 	defer m.runtime.mu.Unlock()
 	_, err := m.effective(m.runtime.change)

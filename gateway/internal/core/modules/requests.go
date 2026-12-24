@@ -22,14 +22,14 @@ type nobodyTakesRequests struct{}
 func (nobodyTakesRequests) TakeOver()   {}
 func (nobodyTakesRequests) Ready() bool { return false }
 
-// ServesMetrics is the service behind GET /metrics on listen.metrics, which the core opens.
-type ServesMetrics interface {
+// ProvidesMetricsHandler is the service behind GET /metrics on listen.metrics, which the core opens.
+type ProvidesMetricsHandler interface {
 	MetricsHandler() http.Handler
 }
 
-// NobodyServesMetrics stands for a build without one: the path is not found.
-var NobodyServesMetrics ServesMetrics = nobodyServesMetrics{}
+// NoMetricsHandler stands for a build without one: the path is not found.
+var NoMetricsHandler ProvidesMetricsHandler = noMetricsHandler{}
 
-type nobodyServesMetrics struct{}
+type noMetricsHandler struct{}
 
-func (nobodyServesMetrics) MetricsHandler() http.Handler { return http.NotFoundHandler() }
+func (noMetricsHandler) MetricsHandler() http.Handler { return http.NotFoundHandler() }

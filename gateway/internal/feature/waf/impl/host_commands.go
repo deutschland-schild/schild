@@ -81,4 +81,4 @@ func (s *WAFService) auditStands(ctx context.Context, resp host_commands.Respons
 	return resp
 }
 
-var _ host_commands.HasCommands = (*WAFService)(nil)
+var _ host_commands.ProvidesHostCommands = (*WAFService)(nil)

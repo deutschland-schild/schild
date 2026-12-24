@@ -15,7 +15,7 @@ func TestNobodyTakesRequestsIsNeverReady(t *testing.T) {
 		t.Error("ready, and nobody checks the requests")
 	}
 	answer := httptest.NewRecorder()
-	modules.NobodyServesMetrics.MetricsHandler().ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	modules.NoMetricsHandler.MetricsHandler().ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	if answer.Code != http.StatusNotFound {
 		t.Errorf("/metrics without its module answers %d", answer.Code)
 	}

@@ -38,9 +38,9 @@ type HasWebsiteSettings interface {
 	HasSettings(website string) bool
 }
 
-// TakesSettings is a module that prepares the settings instead of reading
+// UsesSettings is a module that prepares the settings instead of reading
 // SchildCore.Config at each use.
-type TakesSettings interface {
+type UsesSettings interface {
 	// UseSettings is called with the settings of the config before the module
 	// gets its first request, and after each change in the dashboard. All
 	// modules of the config are there to be found by then.
@@ -59,10 +59,10 @@ type ChangesSettings interface {
 // ChecksChangedSettings is a service with settings of its own that people change while the
 // gateway runs. They may do so between the check of a new config and its start.
 type ChecksChangedSettings interface {
-	// CheckSettings returns an error when what people changed does not fit the config of
+	// CheckChangedSettings returns an error when what people changed does not fit the config of
 	// this service. The core asks right before the service takes over, and an error keeps the
 	// config before in force.
-	CheckSettings() error
+	CheckChangedSettings() error
 }
 
 // ReloadsOnSignal is a service that reads files of the operator again after SIGHUP (ADR-0003).

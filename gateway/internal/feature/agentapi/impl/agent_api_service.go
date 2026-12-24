@@ -169,7 +169,7 @@ func (s *AgentAPIService) Start() {
 	}
 }
 
-// EndCalls waits for the calls that run (modules.AnswersCalls), without the lock:
+// EndCalls waits for the calls that run (modules.EndsCalls), without the lock:
 // a call may ask for the switch.
 func (s *AgentAPIService) EndCalls(ctx context.Context) {
 	s.endWaiting()
@@ -234,7 +234,7 @@ var (
 	_ modules.SchildService    = (*AgentAPIService)(nil)
 	_ agentapi.HasSwitch       = (*AgentAPIService)(nil)
 	_ cluster.HasFollowedKeys  = (*AgentAPIService)(nil)
-	_ modules.AnswersCalls     = (*AgentAPIService)(nil)
+	_ modules.EndsCalls        = (*AgentAPIService)(nil)
 	_ modules.ConnectsToOthers = (*AgentAPIService)(nil)
 	_ modules.LoadsStoredState = (*AgentAPIService)(nil)
 )

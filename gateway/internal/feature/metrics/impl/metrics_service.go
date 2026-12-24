@@ -46,7 +46,7 @@ func (s *MetricsService) MetricsHandler() http.Handler {
 }
 
 var (
-	_ modules.SchildService = (*MetricsService)(nil)
-	_ modules.ServesMetrics = (*MetricsService)(nil)
-	_ metrics.HasMetrics    = (*MetricsService)(nil)
+	_ modules.SchildService          = (*MetricsService)(nil)
+	_ modules.ProvidesMetricsHandler = (*MetricsService)(nil)
+	_ metrics.HasMetrics             = (*MetricsService)(nil)
 )

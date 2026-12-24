@@ -55,7 +55,7 @@ func (m *AgentAPIServiceFactory) Build(_ context.Context, c modules.SchildCore) 
 
 var (
 	_ modules.SchildServiceFactory = (*AgentAPIServiceFactory)(nil)
-	_ modules.HasOwnListener       = (*AgentAPIServiceFactory)(nil)
+	_ modules.ProvidesOwnListener  = (*AgentAPIServiceFactory)(nil)
 	_ caddy.Provisioner            = (*AgentAPIServiceFactory)(nil)
 	_ caddy.Validator              = (*AgentAPIServiceFactory)(nil)
 )

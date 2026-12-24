@@ -156,12 +156,12 @@ func (s *ClusterService) Stop() {
 }
 
 var (
-	_ modules.SchildService     = (*ClusterService)(nil)
-	_ group.HasGroup            = (*ClusterService)(nil)
-	_ modules.ConnectsToOthers  = (*ClusterService)(nil)
-	_ modules.LoadsStoredState  = (*ClusterService)(nil)
-	_ modules.LeavesTraffic     = (*ClusterService)(nil)
-	_ host_commands.HasCommands = (*ClusterService)(nil)
-	_ group.HasJobsOfGroup      = (*ClusterService)(nil)
-	_ group.CalledFromHotPath   = (*ClusterService)(nil)
+	_ modules.SchildService              = (*ClusterService)(nil)
+	_ group.HasGroup                     = (*ClusterService)(nil)
+	_ modules.ConnectsToOthers           = (*ClusterService)(nil)
+	_ modules.LoadsStoredState           = (*ClusterService)(nil)
+	_ modules.LeavesTraffic              = (*ClusterService)(nil)
+	_ host_commands.ProvidesHostCommands = (*ClusterService)(nil)
+	_ group.HasJobsOfGroup               = (*ClusterService)(nil)
+	_ group.CalledFromHotPath            = (*ClusterService)(nil)
 )

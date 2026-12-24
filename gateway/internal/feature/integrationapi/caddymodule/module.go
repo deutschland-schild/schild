@@ -57,7 +57,7 @@ func (m *IntegrationAPIServiceFactory) Build(_ context.Context, c modules.Schild
 
 var (
 	_ modules.SchildServiceFactory = (*IntegrationAPIServiceFactory)(nil)
-	_ modules.HasOwnListener       = (*IntegrationAPIServiceFactory)(nil)
+	_ modules.ProvidesOwnListener  = (*IntegrationAPIServiceFactory)(nil)
 	_ caddy.Provisioner            = (*IntegrationAPIServiceFactory)(nil)
 	_ caddy.Validator              = (*IntegrationAPIServiceFactory)(nil)
 )

@@ -34,22 +34,22 @@ type moduleSet struct {
 	ids []string
 	// factories are LoadedModules.Factories: a config made while the gateway runs goes
 	// through them.
-	factories     map[string]modules.SchildServiceFactory
-	running       modules.BuiltModules
-	takesRequests modules.TakesRequests
-	servesMetrics modules.ServesMetrics
+	factories              map[string]modules.SchildServiceFactory
+	running                modules.BuiltModules
+	takesRequests          modules.TakesRequests
+	providesMetricsHandler modules.ProvidesMetricsHandler
 	// recordsAppliedConfig is told which config came into force.
 	recordsAppliedConfig modules.RecordsAppliedConfig
 	leavesTraffic        []modules.LeavesTraffic
 	// loadsSiteBlocks are those that change their site blocks while the gateway runs, by ID.
-	loadsSiteBlocks    map[string]modules.LoadsSiteBlocks
-	takeSettings       []modules.TakesSettings
-	changesSettings    []modules.ChangesSettings
-	checksSettings     []modules.ChecksChangedSettings
-	reloadsOnSignal    []modules.ReloadsOnSignal
-	pausesChanges      []modules.PausesChangesDuringReload
-	hasWebsiteSettings []modules.HasWebsiteSettings
-	hasCommands        []host_commands.HasCommands
+	loadsSiteBlocks       map[string]modules.LoadsSiteBlocks
+	usesSettings          []modules.UsesSettings
+	changesSettings       []modules.ChangesSettings
+	checksChangedSettings []modules.ChecksChangedSettings
+	reloadsOnSignal       []modules.ReloadsOnSignal
+	pausesChanges         []modules.PausesChangesDuringReload
+	hasWebsiteSettings    []modules.HasWebsiteSettings
+	providesHostCommands  []host_commands.ProvidesHostCommands
 	// next are the settings of the config while it does not run yet.
 	next atomic.Pointer[config.Site]
 	// settings is LoadedModules.Settings.
@@ -129,20 +129,20 @@ func (set *moduleSet) connect() (err error) {
 	if set.takesRequests, err = set.running.FindOrAbsent(modules.NobodyTakesRequests); err != nil {
 		return err
 	}
-	if set.servesMetrics, err = set.running.FindOrAbsent(modules.NobodyServesMetrics); err != nil {
+	if set.providesMetricsHandler, err = set.running.FindOrAbsent(modules.NoMetricsHandler); err != nil {
 		return err
 	}
 	if set.recordsAppliedConfig, err = set.running.FindOrAbsent(modules.NeverRecordsAppliedConfig); err != nil {
 		return err
 	}
-	set.takeSettings = set.running.FindAll[modules.TakesSettings]()
+	set.usesSettings = set.running.FindAll[modules.UsesSettings]()
 	set.changesSettings = set.running.FindAll[modules.ChangesSettings]()
-	set.checksSettings = set.running.FindAll[modules.ChecksChangedSettings]()
+	set.checksChangedSettings = set.running.FindAll[modules.ChecksChangedSettings]()
 	set.reloadsOnSignal = set.running.FindAll[modules.ReloadsOnSignal]()
 	set.pausesChanges = set.running.FindAll[modules.PausesChangesDuringReload]()
 	set.hasWebsiteSettings = set.running.FindAll[modules.HasWebsiteSettings]()
 	set.leavesTraffic = set.running.FindAll[modules.LeavesTraffic]()
-	set.hasCommands = set.running.FindAll[host_commands.HasCommands]()
+	set.providesHostCommands = set.running.FindAll[host_commands.ProvidesHostCommands]()
 	set.loadsSiteBlocks = map[string]modules.LoadsSiteBlocks{}
 	for i, m := range set.running {
 		if m, ok := m.(modules.LoadsSiteBlocks); ok {
@@ -221,7 +221,7 @@ func (s *moduleSet) stopSlot(slot modules.StopSlot) {
 func (s *moduleSet) endCalls(ctx context.Context) {
 	var servers sync.WaitGroup
 	for _, m := range s.running {
-		if m, ok := m.(modules.AnswersCalls); ok {
+		if m, ok := m.(modules.EndsCalls); ok {
 			servers.Go(func() { m.EndCalls(ctx) })
 		}
 	}

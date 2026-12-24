@@ -54,7 +54,7 @@ func TestChangesDuringAReload(t *testing.T) {
 		}
 	}
 	change(old, contractconfig.ScenarioPathProbing)
-	if err := next.CheckSettings(); err != nil {
+	if err := next.CheckChangedSettings(); err != nil {
 		t.Fatal(err)
 	}
 	next.UseSettings(t.Context(), modules.Settings{Site: core.Config()})

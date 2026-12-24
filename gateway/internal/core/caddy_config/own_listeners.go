@@ -30,7 +30,7 @@ func listenersOfSite(cfg *config.Site) []modules.OwnListener {
 func listenersOfModules(loaded map[string]modules.SchildServiceFactory) []modules.OwnListener {
 	var own []modules.OwnListener
 	for _, id := range slices.Sorted(maps.Keys(loaded)) {
-		if m, ok := loaded[id].(modules.HasOwnListener); ok {
+		if m, ok := loaded[id].(modules.ProvidesOwnListener); ok {
 			own = append(own, m.OwnListener())
 		}
 	}

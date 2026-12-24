@@ -256,6 +256,6 @@ var (
 	_ dashboard.Pages          = (*DashboardService)(nil)
 	_ modules.ConnectsToOthers = (*DashboardService)(nil)
 	_ modules.LoadsStoredState = (*DashboardService)(nil)
-	_ modules.AnswersCalls     = (*DashboardService)(nil)
+	_ modules.EndsCalls        = (*DashboardService)(nil)
 	_ cluster.HasSharedTables  = (*DashboardService)(nil)
 )

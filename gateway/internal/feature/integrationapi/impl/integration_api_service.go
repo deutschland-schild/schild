@@ -161,7 +161,7 @@ func (s *IntegrationAPIService) Start() {
 	s.log.Info("integration API listening (portal keys from `schild portal add`)", "addr", addr, "openapi", scheme+"://"+addr+"/integration/v0/openapi.json")
 }
 
-// EndCalls waits for the calls that run (modules.AnswersCalls).
+// EndCalls waits for the calls that run (modules.EndsCalls).
 func (s *IntegrationAPIService) EndCalls(ctx context.Context) {
 	s.listener.mu.Lock()
 	srv := s.listener.srv
@@ -213,7 +213,7 @@ func (s *IntegrationAPIService) now() time.Time {
 
 var (
 	_ modules.SchildService           = (*IntegrationAPIService)(nil)
-	_ modules.AnswersCalls            = (*IntegrationAPIService)(nil)
+	_ modules.EndsCalls               = (*IntegrationAPIService)(nil)
 	_ modules.ConnectsToOthers        = (*IntegrationAPIService)(nil)
 	_ agentapi.ProvidesAgentEndpoints = (*IntegrationAPIService)(nil)
 )

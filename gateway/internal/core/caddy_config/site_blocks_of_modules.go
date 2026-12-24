@@ -15,7 +15,7 @@ import (
 )
 
 // SiteBlocksOfModules are the site blocks that modules add to the Caddyfile
-// (modules.AddsSiteBlocks), by the ID of the module. A module without any is not in it.
+// (modules.ProvidesSiteBlocks), by the ID of the module. A module without any is not in it.
 type SiteBlocksOfModules map[string]string
 
 // HostsOfModule are the hosts of the site blocks one module added, for the report.
@@ -35,7 +35,7 @@ func siteBlocksOf(build map[string]modules.SchildServiceFactory, dataDir string)
 	added := SiteBlocksOfModules{}
 	var failed []error
 	for _, id := range slices.Sorted(maps.Keys(build)) {
-		m, ok := build[id].(modules.AddsSiteBlocks)
+		m, ok := build[id].(modules.ProvidesSiteBlocks)
 		if !ok {
 			continue
 		}

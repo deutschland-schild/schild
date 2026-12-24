@@ -161,7 +161,7 @@ func (m *BehaviourService) UseSettings(ctx context.Context, s modules.Settings) 
 	if settings, err := m.effective(m.runtime.change); err == nil {
 		m.settings.Store(&settings)
 	} else {
-		// A change came between CheckSettings and here. This config goes on with the
+		// A change came between CheckChangedSettings and here. This config goes on with the
 		// changes from before it, so no protection ends.
 		m.core.Log.Error("a change of the behaviour settings is not applied", "err", err)
 	}
@@ -208,7 +208,7 @@ var (
 	_ modules.LoadsStoredState                    = (*BehaviourService)(nil)
 	_ modules.ConnectsToOthers                    = (*BehaviourService)(nil)
 	_ behaviour.CalledFromHotPath                 = (*BehaviourService)(nil)
-	_ modules.TakesSettings                       = (*BehaviourService)(nil)
+	_ modules.UsesSettings                        = (*BehaviourService)(nil)
 	_ behaviour.Blocks                            = (*BehaviourService)(nil)
 	_ behaviour.EndsBlocks                        = (*BehaviourService)(nil)
 	_ behaviour.ReleasesIncidents                 = (*BehaviourService)(nil)

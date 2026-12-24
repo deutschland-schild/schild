@@ -149,6 +149,6 @@ func (s *HotPathService) ProxyMissing(now time.Time) bool {
 var (
 	_ modules.SchildService    = (*HotPathService)(nil)
 	_ modules.ConnectsToOthers = (*HotPathService)(nil)
-	_ modules.TakesSettings    = (*HotPathService)(nil)
+	_ modules.UsesSettings     = (*HotPathService)(nil)
 	_ hot_path.HotPath         = (*HotPathService)(nil)
 )

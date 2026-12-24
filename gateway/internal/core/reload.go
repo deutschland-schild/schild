@@ -204,8 +204,8 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	}
 	if c.modules != nil {
 		// The dashboard may have changed them since CheckLoad.
-		for _, m := range c.modules.checksSettings {
-			if err := m.CheckSettings(); err != nil {
+		for _, m := range c.modules.checksChangedSettings {
+			if err := m.CheckChangedSettings(); err != nil {
 				return err
 			}
 		}
