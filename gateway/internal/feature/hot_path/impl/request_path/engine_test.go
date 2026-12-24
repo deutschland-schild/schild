@@ -20,15 +20,15 @@ import (
 	monitoring "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	released_clients "github.com/deutschland-schild/schild/gateway/internal/feature/released_clients/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 // testWAF is the module schild.waf without its repositories: crs and local
 // block in their mode and a crowdsec rule only detects.
 type testWAF struct {
 	engine.Engine
-	*for_hot_path.InspectStage
+	*request_inspection.Inspector
 	released *released_clients.ReleasedClientsState
 	repos    interface { // nil: as above
 		Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule
@@ -39,16 +39,16 @@ var _ waf.CalledFromHotPath = (*testWAF)(nil)
 
 func newTestWAF() *testWAF {
 	w := &testWAF{released: released_clients.NewReleasedClientsState()}
-	w.InspectStage = for_hot_path.NewInspectStage(w)
+	w.Inspector = request_inspection.NewInspector(w)
 	return w
 }
 
 // wafOf is the module schild.waf of g.
-func wafOf(g *Gate) *testWAF { return g.mods.Load().Inspect.(*testWAF) }
+func wafOf(g *Gate) *testWAF { return g.mods.Load().WAF.(*testWAF) }
 
 // releasedOf are the clients that the rules of g let pass, none in a build without them.
 func releasedOf(g *Gate) *released_clients.ReleasedClientsState {
-	if w, ok := g.mods.Load().Inspect.(*testWAF); ok {
+	if w, ok := g.mods.Load().WAF.(*testWAF); ok {
 		return w.released
 	}
 	return released_clients.NewReleasedClientsState()
@@ -57,8 +57,6 @@ func releasedOf(g *Gate) *released_clients.ReleasedClientsState {
 func (w *testWAF) Released(client netip.Addr, source string, now time.Time) bool {
 	return w.released.Has(client, source, now)
 }
-
-func (*testWAF) CountInspection([]string, time.Duration, time.Time) {}
 
 func (w *testWAF) Instance() waf.Instance {
 	if inst := w.Current(); inst != nil {
@@ -81,13 +79,13 @@ func (w *testWAF) Effect(website string, repository rules.Repository, id int, mo
 // useEngine has g inspect with inst from the next request on.
 func useEngine(g *Gate, inst *engine.Instance) {
 	m := *g.mods.Load()
-	if w, ok := m.Inspect.(*testWAF); ok {
+	if w, ok := m.WAF.(*testWAF); ok {
 		w.Swap(inst)
 		return
 	}
 	w := newTestWAF()
 	w.Swap(inst)
-	m.Inspect = w
+	m.WAF = w
 	g.UseModules(m)
 }
 
@@ -95,7 +93,7 @@ func useEngine(g *Gate, inst *engine.Instance) {
 // allowlist, the geo lookup and the events of g, unless m has its own, and every listener.
 func alsoUse(g *Gate, m Modules) {
 	now := g.mods.Load()
-	m.Inspect = now.Inspect
+	m.WAF = now.WAF
 	if m.Behaviour == nil {
 		m.Behaviour = now.Behaviour
 	}

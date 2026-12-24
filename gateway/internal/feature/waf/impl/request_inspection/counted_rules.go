@@ -1,4 +1,4 @@
-package for_hot_path
+package request_inspection
 
 import "github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 

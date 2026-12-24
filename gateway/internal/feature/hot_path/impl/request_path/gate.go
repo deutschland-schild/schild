@@ -55,7 +55,7 @@ func (g *Gate) Loaded() bool {
 		return false
 	}
 	if m := g.mods.Load(); !m.nobodyInspects() {
-		return m.Inspect.Ready()
+		return m.WAF.Ready()
 	}
 	return g.rulesOff()
 }
@@ -244,7 +244,7 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, state *requestSt
 	// Only a build that inspects nothing may pass a request without rules. A
 	// module without rules yet never does.
 	withoutRules := state.mods.nobodyInspects() && g.rulesOff()
-	if !withoutRules && !state.mods.Inspect.Ready() {
+	if !withoutRules && !state.mods.WAF.Ready() {
 		// No rules yet (startup): fail closed, never pass uninspected.
 		state.limit = hard_limits.ErrTimeout
 		state.NotReady = true
@@ -289,7 +289,7 @@ func (g *Gate) inspect(r *http.Request, state *requestState, set *Settings, ev *
 	if withoutRules {
 		ev.inspection, err = admission.HoldBody(r, request)
 	} else {
-		ev.inspection, err = state.mods.Inspect.Inspect(r, request)
+		ev.inspection, err = state.mods.WAF.Inspect(r, request)
 	}
 	found := ev.inspection.Findings()
 	state.enterFindings(found)

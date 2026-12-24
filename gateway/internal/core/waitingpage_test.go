@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 
@@ -25,11 +25,11 @@ import (
 // the release function.
 func overload(t *testing.T, h *apptest.Harness, host string) func() {
 	t.Helper()
-	stage := apptest.InspectStageOf(h.Gateway)
-	stage.SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
+	inspector := apptest.InspectorOf(h.Gateway)
+	inspector.SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
 	entered, release := make(chan struct{}), make(chan struct{})
 	var held atomic.Bool
-	stage.TestHook = func(p string) {
+	inspector.TestHook = func(p string) {
 		if p == "headers" && held.CompareAndSwap(false, true) {
 			close(entered)
 			<-release

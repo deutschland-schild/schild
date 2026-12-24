@@ -57,6 +57,7 @@ var (
 	// hotPathPackages must reach neither the store nor the management APIs, and what lies
 	// below them neither.
 	hotPathPackages = []string{
+		"internal/feature/accesslock/impl/access_page",
 		"internal/feature/behaviour",
 		"internal/feature/behaviour/impl/behaviour_engine",
 		"internal/lib/blockpage",
@@ -67,15 +68,17 @@ var (
 		"internal/host/failopen",
 		"internal/feature/geo",
 		"internal/feature/hot_path",
+		"internal/feature/humancheck/impl/interstitial_page",
 		"internal/feature/metrics",
 		"internal/feature/monitoring",
 		"internal/lib/pagekit",
 		"internal/feature/waf",
 	}
-	// notHotPath lie below one of the hotPathPackages and are not on the hot
-	// path: the rule repositories load and store their rules in the background,
+	// notHotPath lie below one of the hotPathPackages and do more than answer
+	// requests: the rule repositories load and store their rules in the background,
 	// their exchange with the group runs there too, and the blocks of clients and
-	// the exceptions from rules are stored there.
+	// the exceptions from rules are stored there. An impl also answers requests, in
+	// called_from_hot_path.go: that it asks no database there, only a review sees.
 	notHotPath = []string{
 		"internal/feature/behaviour/impl",
 		"internal/feature/behaviour/impl/stored_blocks",
@@ -348,8 +351,8 @@ var moduleImportsForNow = map[string]string{
 	"internal/apptest/test_commands -> internal/feature/audit_log/impl":                     "never: it reads the entries as `schild audit` does, no build has it",
 	"internal/apptest -> internal/feature/bots/impl":                                        "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
 	"internal/apptest -> internal/feature/geo/impl":                                         "when the database for tests is a package of its own",
-	"internal/apptest -> internal/feature/waf/for_hot_path":                                 "never: tests fill the slots of the inspections, no build has it",
-	"internal/apptest/embedded_caddy -> internal/feature/waf/for_hot_path":                  "never: as internal/feature/waf/impl/engine",
+	"internal/apptest -> internal/feature/waf/impl/request_inspection":                      "never: tests fill the slots of the inspections, no build has it",
+	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/request_inspection":       "never: as internal/feature/waf/impl/engine",
 	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/engine":                   "never: it runs a real gate behind Caddy for tests, no build has it",
 	"internal/apptest -> internal/feature/events/impl":                                      "never: it waits until the events are stored and checks each against its schema, no build has it",
 	"internal/apptest -> internal/feature/hot_path/impl":                                    "never: it sends requests through the gate without Caddy, no build has it",
@@ -438,37 +441,29 @@ func TestHotPathImportsContractsOnly(t *testing.T) {
 	}
 }
 
-// TestForHotPathImports: what a feature does with every request lies in its folder
-// for_hot_path. It cannot reach the database or a management API: it imports neither the
-// storage nor an API, and no impl, also not in a test. What it needs of its feature is the
-// interface CalledFromHotPath (RFC-0174, AC-2).
-func TestForHotPathImports(t *testing.T) {
-	folders := map[string]bool{}
+// TestCalledFromHotPathIsTheOnlyWay: what runs with every request stands in one interface of the
+// top package of a feature, in called_from_hot_path.go, so a search for the name shows all of it.
+// The code lies in impl, and no folder is made for the hot path (RFC-0174, AC-2).
+func TestCalledFromHotPathIsTheOnlyWay(t *testing.T) {
+	interfaces := 0
 	for _, file := range parseGateway(t).files {
-		own := featureOf(file.folder)
-		if own == "" || filepath.Base(file.folder) != "for_hot_path" {
-			continue
+		if filepath.Base(file.folder) == "for_hot_path" {
+			t.Errorf("%s: no folder has the name for_hot_path: put the code into impl of the feature (CODING_GUIDELINES.md, section 8)", file.folder)
 		}
-		folders[file.folder] = true
-		for _, spec := range file.syntax.Imports {
-			target, ours := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
-			if !ours {
-				continue
+		ast.Inspect(file.syntax, func(node ast.Node) bool {
+			spec, ok := node.(*ast.TypeSpec)
+			if !ok || spec.Name.Name != "CalledFromHotPath" {
+				return true
 			}
-			parts := strings.Split(target, "/")
-			_, toManagement := oneOf(managementPackages, target)
-			switch {
-			case slices.Contains(parts, "impl"):
-				t.Errorf("%s: %s is an impl, ask for it in feature/%s/called_from_hot_path.go", file.position(spec), target, own)
-			case featureOf(target) == "storage", target == storedEventsPackage, slices.Contains(parts, "for_storage"):
-				t.Errorf("%s: %s reaches the storage, and a request never waits for it (ADR-0002)", file.position(spec), target)
-			case toManagement:
-				t.Errorf("%s: %s is a management API, and visitors and management stay apart (ADR-0007)", file.position(spec), target)
+			interfaces++
+			if want := "internal/feature/" + featureOf(file.folder); file.folder != want || filepath.Base(file.path) != "called_from_hot_path.go" {
+				t.Errorf("%s: CalledFromHotPath belongs into %s/called_from_hot_path.go", file.position(spec), want)
 			}
-		}
+			return true
+		})
 	}
-	if len(folders) == 0 {
-		t.Error("no feature has a folder for_hot_path: the test does not see them any more")
+	if interfaces == 0 {
+		t.Error("no feature has the interface CalledFromHotPath: the test does not see them any more")
 	}
 }
 
@@ -477,8 +472,9 @@ func TestForHotPathImports(t *testing.T) {
 // impl/for_cluster.go. So a build can leave the feature out, and a new one needs no change in cluster.
 //
 // The storage is no such feature: every build has it, it shares nothing itself, and the group
-// reads and writes the shared rows in it. Nor is the hot path, whose contract says what the
-// stage of the group is, nor the audit log: the group writes entries about its own members.
+// reads and writes the shared rows in it. Nor is the hot path: the group
+// reports whether requests can be inspected. Nor is the audit log: the group writes entries about
+// its own members.
 //
 // TEMPORARY: the group hands on the events and the entries of the audit log itself, because its
 // heads say how far a member is with them. That leaves when each exchange lies in

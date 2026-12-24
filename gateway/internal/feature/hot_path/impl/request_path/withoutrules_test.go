@@ -12,8 +12,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -21,7 +21,7 @@ import (
 // whether a rule repository is on all the same.
 func withoutWAF(e *tenv) (on *atomic.Bool) {
 	m := *e.g.mods.Load()
-	m.Inspect = hot_path.NoInspectStage.InspectStage()
+	m.WAF = waf.NoWAF
 	e.g.UseModules(m)
 	on = new(atomic.Bool)
 	e.g.RulesOff = func() bool { return !on.Load() }

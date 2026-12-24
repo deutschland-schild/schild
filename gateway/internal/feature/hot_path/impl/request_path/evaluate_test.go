@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -102,13 +102,13 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 // would otherwise answer 503 as it should under load.
 func (e *tenv) patient() {
 	wafOf(e.g).SetTimeout(time.Minute)
-	wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{QueueWait: time.Minute})
+	wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{QueueWait: time.Minute})
 }
 
 func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
 		wafOf(e.g).SetTimeout(time.Minute) // the budget is not what stops these
-		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 2, QueueWait: 20 * time.Millisecond})
+		wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 2, QueueWait: 20 * time.Millisecond})
 		e.g.SetWaitingPage(false) // the answer before FEAT-03 (block page with incident); waiting_test.go covers it
 		h := newHolder("headers")
 		wafOf(e.g).TestHook = h.hook
@@ -158,7 +158,7 @@ func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 
 func TestEvalQueueWaitsForAFreeSlot(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
-		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 1, QueueWait: time.Minute})
+		wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 1, QueueWait: time.Minute})
 		h := newHolder("headers")
 		wafOf(e.g).TestHook = h.hook
 		first := make(chan int, 1)
@@ -184,7 +184,7 @@ func TestEvalQueueWaitsForAFreeSlot(t *testing.T) {
 func TestEvalTimeoutCancelsAndHoldsSlotUntilStopped(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
 		wafOf(e.g).SetTimeout(20 * time.Millisecond)
-		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 1, QueueWait: 10 * time.Millisecond})
+		wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 1, QueueWait: 10 * time.Millisecond})
 		h := newHolder("body")
 		wafOf(e.g).TestHook = h.hook
 
@@ -226,7 +226,7 @@ func TestEvalLargeBodyFloodKeepsOrdinaryRequestsAnswered(t *testing.T) {
 		wafOf(e.g).SetTimeout(time.Minute)
 		s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1000, 1000 // this flood is about the slots, not ADR-0003
 		e.g.SetSettings(s)
-		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, HeavyBody: 4 << 10, QueueWait: 20 * time.Millisecond})
+		wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, HeavyBody: 4 << 10, QueueWait: 20 * time.Millisecond})
 		h := newHolder("body")
 		// Hold the first two body evaluations (the flood requests that got the
 		// heavy slots); later ones (ordinary GETs) pass through.

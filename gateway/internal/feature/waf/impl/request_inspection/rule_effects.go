@@ -1,4 +1,4 @@
-package for_hot_path
+package request_inspection
 
 import (
 	"strconv"
@@ -21,10 +21,10 @@ func CrowdsecSource(baseID int) string {
 // leaves the analysis: it does not count for anything. Only a match that may
 // block feeds behaviour counters (Match.Counts); a repository in detect never
 // blocks, also not indirectly. The CRS score was computed before and stays.
-func (s *InspectStage) applyRules(a *waf.Analysis, facts hot_path.RequestFacts) (hits []decide.Hit) {
+func (s *Inspector) applyRules(a *waf.Analysis, facts hot_path.RequestFacts) (hits []decide.Hit) {
 	q := rules.Request{Allow: facts.Allowlist.Level}
 	act := func(src string, r rules.Rule) rules.Action {
-		q.Excepted = s.waf.Released(facts.Client, src, facts.Start)
+		q.Excepted = s.rules.Released(facts.Client, src, facts.Start)
 		x := rules.Apply(r, q)
 		if x.Action != rules.ActionNone {
 			hits = append(hits, decide.Hit{Source: src, Action: x.Action, WouldBlockReason: x.WouldBlockReason})
@@ -34,7 +34,7 @@ func (s *InspectStage) applyRules(a *waf.Analysis, facts hot_path.RequestFacts) 
 	// The website of the request: a repository has the state the website
 	// sets, else the one of the gateway (FEAT-02, FEAT-04).
 	effect := func(repository rules.Repository, id int) rules.Rule {
-		return s.waf.Effect(facts.Website, repository, id, facts.Mode, facts.Start)
+		return s.rules.Effect(facts.Website, repository, id, facts.Mode, facts.Start)
 	}
 	crs, local := effect(rules.RepoCRS, 0), effect(rules.RepoLocal, 0)
 	// Off on this website: the request reads as on a gateway that has not

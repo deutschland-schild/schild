@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 )
 
-// HoldBody takes the place of an InspectStage: it reads the body within the hard
+// HoldBody takes the place of the module schild.waf: it reads the body within the hard
 // size limits, and no rule matches.
 func HoldBody(r *http.Request, request hot_path.InspectRequest) (hot_path.Inspection, error) {
 	b := &uninspectedBody{gone: request.BodyGone}

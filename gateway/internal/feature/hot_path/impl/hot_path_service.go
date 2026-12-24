@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // HotPathService is the way of a request in one config:
@@ -68,11 +69,9 @@ func (s *HotPathService) Connect(others modules.Others) error {
 	if s.asks.Group, err = modules.FindOrAbsent(others, cluster.NoCluster); err != nil {
 		return err
 	}
-	inspect, err := modules.FindOrAbsent(others, hot_path.NoInspectStage)
-	if err != nil {
+	if s.asks.WAF, err = modules.FindOrAbsent(others, waf.NoWAF); err != nil {
 		return err
 	}
-	s.asks.Inspect = inspect.InspectStage()
 	s.asks.Events, err = modules.FindOrAbsent(others, events.NoEvents)
 	if err != nil {
 		return err

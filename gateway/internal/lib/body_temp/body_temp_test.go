@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 func TestPrepareBodyTempCleans(t *testing.T) {
@@ -63,8 +63,8 @@ func TestBodiesSpoolToBodyTemp(t *testing.T) {
 	r := httptest.NewRequest("POST", "/upload", strings.NewReader(body))
 	r.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
 	tx, _ := inst.NewTransaction()
-	for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20}); err != nil {
+	request_inspection.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+	if _, _, err := request_inspection.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tx.ProcessRequestBody(); err != nil {

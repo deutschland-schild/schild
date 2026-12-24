@@ -20,8 +20,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -86,22 +86,22 @@ func NewGate(t testing.TB) *request_path.Gate {
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: res})
 	asks := request_path.NoModules()
-	asks.Inspect = NewInspectStage(inst)
+	asks.WAF = NewInspector(inst)
 	g.UseModules(asks)
 	g.SetReady(true)
 	return g
 }
 
-// NewInspectStage inspects with rules, and every repository blocks.
-func NewInspectStage(rules *engine.Instance) *for_hot_path.InspectStage {
-	stage := for_hot_path.NewInspectStage(blocking{rules})
-	stage.SetTimeout(2 * time.Second)
-	return stage
+// NewInspector inspects with rules, and every repository blocks.
+func NewInspector(rules *engine.Instance) *request_inspection.Inspector {
+	inspector := request_inspection.NewInspector(blocking{rules})
+	inspector.SetTimeout(2 * time.Second)
+	return inspector
 }
 
-// InspectStageOf is the stage that NewGate gave to g.
-func InspectStageOf(g *request_path.Gate) *for_hot_path.InspectStage {
-	return g.Modules().Inspect.(*for_hot_path.InspectStage)
+// InspectorOf is the one that NewGate gave to g.
+func InspectorOf(g *request_path.Gate) *request_inspection.Inspector {
+	return g.Modules().WAF.(*request_inspection.Inspector)
 }
 
 // Dir is t.TempDir for tests that load Caddy with a storage folder
@@ -147,8 +147,6 @@ type blocking struct{ rules *engine.Instance }
 func (b blocking) Instance() waf.Instance { return b.rules }
 
 func (blocking) Released(netip.Addr, string, time.Time) bool { return false }
-
-func (blocking) CountInspection([]string, time.Duration, time.Time) {}
 
 func (blocking) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	return rules.Compute(rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()})

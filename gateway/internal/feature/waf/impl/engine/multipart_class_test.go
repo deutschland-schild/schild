@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 const multipartRule = 1001
@@ -51,7 +51,7 @@ func corazaVerdict(t *testing.T, inst *Instance, values []string, body string) (
 	tx, _ := inst.NewTransaction()
 	defer tx.Close()
 	r := parseRequest(values, body)
-	for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+	request_inspection.ProcessHeaders(tx, r, "192.0.2.1", 40000)
 	if _, _, err := tx.ReadRequestBodyFrom(r.Body); err != nil {
 		t.Fatal(err)
 	}
@@ -133,8 +133,8 @@ func TestMultipartClassFollowsCoraza(t *testing.T) {
 			}
 			tx, _ := inst.NewTransaction()
 			defer tx.Close()
-			for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-			_, info, err := for_hot_path.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20})
+			request_inspection.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+			_, info, err := request_inspection.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20})
 			if err != c.gateErr {
 				t.Fatalf("gate: %v, want %v", err, c.gateErr)
 			}
@@ -162,12 +162,12 @@ func TestOtherSubtypesFollowRawPath(t *testing.T) {
 	inst := crs(t)
 	tx, _ := inst.NewTransaction()
 	defer tx.Close()
-	if _, _, err := for_hot_path.ReadBodyInfo(tx, unknownLength(other, body), lim); err != hard_limits.ErrRawTooLarge {
+	if _, _, err := request_inspection.ReadBodyInfo(tx, unknownLength(other, body), lim); err != hard_limits.ErrRawTooLarge {
 		t.Fatalf("streamed: %v", err)
 	}
 	tx2, _ := inst.NewTransaction()
 	defer tx2.Close()
-	_, info, err := for_hot_path.ReadBodyInfo(tx2, parseRequest([]string{other}, body), hard_limits.Limits{Raw: 1 << 20, Body: 1 << 20})
+	_, info, err := request_inspection.ReadBodyInfo(tx2, parseRequest([]string{other}, body), hard_limits.Limits{Raw: 1 << 20, Body: 1 << 20})
 	if err != nil || info.Files || info.Text != 0 || info.Bytes != int64(len(body)) {
 		t.Fatalf("estimate: %v %+v", err, info)
 	}
@@ -185,7 +185,7 @@ func TestFullDiskIsBusy(t *testing.T) {
 	defer tx.Close()
 	r := unknownLength("text/plain", "")
 	r.Body = failingBody{fmt.Errorf("write: %w", syscall.ENOSPC)}
-	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20}); err != hard_limits.ErrBodyBusy {
+	if _, _, err := request_inspection.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20}); err != hard_limits.ErrBodyBusy {
 		t.Fatalf("%v", err)
 	}
 }

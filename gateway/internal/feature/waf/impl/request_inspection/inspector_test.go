@@ -1,4 +1,4 @@
-package for_hot_path
+package request_inspection
 
 import (
 	"errors"
@@ -73,8 +73,8 @@ func (b *watchedBody) Close() error {
 	return nil
 }
 
-// inspect sends a form to the stage, and counts the calls of BodyGone.
-func inspect(s *InspectStage, form string) (gone *atomic.Int64, inspection hot_path.Inspection, err error) {
+// inspect sends a form to the inspector, and counts the calls of BodyGone.
+func inspect(s *Inspector, form string) (gone *atomic.Int64, inspection hot_path.Inspection, err error) {
 	gone = new(atomic.Int64)
 	r := httptest.NewRequest("POST", "/contact?page=2", strings.NewReader(form))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -92,7 +92,7 @@ func failureOf(err error) string {
 
 // The place of a body is free as soon as it is read, and not after the rules.
 func TestBodyIsClosedBeforeTheRulesReadIt(t *testing.T) {
-	s := NewInspectStage(newOneRule(t))
+	s := NewInspector(newOneRule(t))
 	body := &watchedBody{Reader: strings.NewReader("message=an+attack&name=Kim")}
 	closedInTime := false
 	s.TestHook = func(phase string) {
@@ -131,22 +131,22 @@ func TestBodyIsClosedBeforeTheRulesReadIt(t *testing.T) {
 // once.
 func TestInspectionsThatFail(t *testing.T) {
 	for name, tc := range map[string]struct {
-		rules   waf.CalledFromHotPath
-		prepare func(*InspectStage)
+		rules   rulesInForce
+		prepare func(*Inspector)
 		form    string
 		failure hot_path.EvaluationFailure
 		limit   *hard_limits.LimitError // a BodyReadError with this one
 	}{
 		"no rules": {rules: oneRule{}, failure: hot_path.EvaluationHasNoRules},
-		"no slot": {rules: newOneRule(t), prepare: func(s *InspectStage) {
+		"no slot": {rules: newOneRule(t), prepare: func(s *Inspector) {
 			s.SetEvalLimits(EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
 			_, _ = s.evals.Load().acquire(Cost{})
 		}, failure: hot_path.EvaluationFoundNoSlot},
-		"a panic":             {rules: newOneRule(t), prepare: func(s *InspectStage) { s.TestHook = func(string) { panic("boom") } }, failure: hot_path.EvaluationBroke},
+		"a panic":             {rules: newOneRule(t), prepare: func(s *Inspector) { s.TestHook = func(string) { panic("boom") } }, failure: hot_path.EvaluationBroke},
 		"body over the limit": {rules: newOneRule(t), form: "a=" + strings.Repeat("x", 2<<10), limit: hard_limits.ErrBodyTooLarge},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := NewInspectStage(tc.rules)
+			s := NewInspector(tc.rules)
 			if tc.prepare != nil {
 				tc.prepare(s)
 			}
@@ -175,7 +175,7 @@ func TestInspectionsThatFail(t *testing.T) {
 // have really stopped, and not when the request ends.
 func TestBodyIsGoneWhenALateEvaluationStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := NewInspectStage(newOneRule(t))
+		s := NewInspector(newOneRule(t))
 		s.SetTimeout(20 * time.Millisecond)
 		release := make(chan struct{})
 		s.TestHook = func(phase string) {

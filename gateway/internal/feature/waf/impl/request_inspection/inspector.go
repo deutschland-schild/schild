@@ -1,8 +1,9 @@
-package for_hot_path
+package request_inspection
 
 import (
 	"io"
 	"net/http"
+	"net/netip"
 	"sync/atomic"
 	"time"
 
@@ -13,14 +14,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
-// InspectStage runs a request through the rules, on a bounded number of slots and within a
+// Inspector runs a request through the rules, on a bounded number of slots and within a
 // time limit.
 //
 // It outlives a reload: an evaluation that ran out of its time keeps its slot until it has
 // stopped, whatever config runs by then.
-type InspectStage struct {
+type Inspector struct {
 	// dependencies
-	waf waf.CalledFromHotPath
+	rules rulesInForce
 
 	// state
 	timeout atomic.Int64 // waf.eval_timeout_ms, a time.Duration
@@ -29,10 +30,19 @@ type InspectStage struct {
 	TestHook func(phase string)
 }
 
+// rulesInForce are asked for every request.
+type rulesInForce interface {
+	// Instance and Effect.
+	waf.WAF
+	// Released: the operator released this client from the rules of source ("crs", "local",
+	// "crowdsec:<base id>") for a time.
+	Released(client netip.Addr, source string, now time.Time) bool
+}
+
 const defaultTimeout = time.Second
 
-func NewInspectStage(waf waf.CalledFromHotPath) *InspectStage {
-	s := &InspectStage{waf: waf}
+func NewInspector(rules rulesInForce) *Inspector {
+	s := &Inspector{rules: rules}
 	s.SetTimeout(0)
 	s.SetEvalLimits(EvalLimits{})
 	return s
@@ -40,18 +50,18 @@ func NewInspectStage(waf waf.CalledFromHotPath) *InspectStage {
 
 // SetTimeout sets how long the rules may take for one request, 0 for the default. A body
 // that they read as text gets more (bodyBudget).
-func (s *InspectStage) SetTimeout(timeout time.Duration) {
+func (s *Inspector) SetTimeout(timeout time.Duration) {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
 	s.timeout.Store(int64(timeout))
 }
 
-func (s *InspectStage) Ready() bool { return s.waf.Instance() != nil }
+func (s *Inspector) Ready() bool { return s.rules.Instance() != nil }
 
-func (s *InspectStage) Inspect(r *http.Request, request hot_path.InspectRequest) (hot_path.Inspection, error) {
+func (s *Inspector) Inspect(r *http.Request, request hot_path.InspectRequest) (hot_path.Inspection, error) {
 	i := &inspection{request: request, r: r}
-	rules := s.waf.Instance() // once: a swap of the rules acts from the next request on
+	rules := s.rules.Instance() // once: a swap of the rules acts from the next request on
 	if rules == nil {
 		return i, failed(hot_path.EvaluationHasNoRules)
 	}
@@ -74,7 +84,7 @@ func failed(failure hot_path.EvaluationFailure) error {
 
 // run takes the request through both phases of the rules, with the body read in between, and
 // evaluates what matched.
-func (s *InspectStage) run(i *inspection, rules waf.Instance, cancel waf.Cancel) error {
+func (s *Inspector) run(i *inspection, rules waf.Instance, cancel waf.Cancel) error {
 	facts, timeout := i.request.Facts, time.Duration(s.timeout.Load())
 	client := ""
 	if facts.Client.IsValid() {
@@ -120,7 +130,7 @@ func (s *InspectStage) run(i *inspection, rules waf.Instance, cancel waf.Cancel)
 
 // runPhase runs one phase of the rules on a slot. After a timeout the transaction belongs to
 // the goroutine that waits for the phase to stop.
-func (s *InspectStage) runPhase(i *inspection, cost Cost, budget time.Duration, cancel waf.Cancel, phase func()) error {
+func (s *Inspector) runPhase(i *inspection, cost Cost, budget time.Duration, cancel waf.Cancel, phase func()) error {
 	start := time.Now()
 	result := s.runEval(cost, budget, cancel, phase, func() { _ = i.end() })
 	i.duration += time.Since(start)
@@ -136,7 +146,7 @@ func (s *InspectStage) runPhase(i *inspection, cost Cost, budget time.Duration, 
 	return failed(hot_path.EvaluationBroke)
 }
 
-func (s *InspectStage) testHook(phase string) {
+func (s *Inspector) testHook(phase string) {
 	if s.TestHook != nil {
 		s.TestHook(phase)
 	}
@@ -207,6 +217,6 @@ func (i *inspection) end() (err error) {
 }
 
 var (
-	_ hot_path.InspectStage = (*InspectStage)(nil)
+	_ waf.CalledFromHotPath = (*Inspector)(nil)
 	_ hot_path.Inspection   = (*inspection)(nil)
 )

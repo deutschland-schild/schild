@@ -122,8 +122,7 @@ func TestGroupDecidesAboutTraffic(t *testing.T) {
 	}
 }
 
-func (m inspectModule) InspectStage() hot_path.InspectStage { return m }
-func (m inspectModule) Ready() bool                         { return true }
+func (m inspectModule) Ready() bool { return true }
 func (m inspectModule) Inspect(*http.Request, hot_path.InspectRequest) (hot_path.Inspection, error) {
 	m.note("inspect")
 	return nothingFound{}, nil

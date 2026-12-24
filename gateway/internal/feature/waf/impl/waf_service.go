@@ -110,7 +110,7 @@ var (
 	_ modules.ReloadsOnSignal        = (*WAFService)(nil)
 	_ waf.Rules                      = (*WAFService)(nil)
 	_ waf.Inspections                = (*WAFService)(nil)
-	_ hot_path.ProvidesInspectStage  = (*WAFService)(nil)
+	_ waf.CalledFromHotPath          = (*WAFService)(nil)
 	_ hot_path.ProvidesFinishedStage = (*WAFService)(nil)
 	_ cluster.HasGroupExchanges      = (*WAFService)(nil)
 	_ cluster.HasFollowedKeys        = (*WAFService)(nil)

@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 // Module returns the module of the gateway that runs now and has the type M.
@@ -97,9 +97,11 @@ func HotPathOf(gw *core.Gateway) *hot_path.HotPathService {
 	return ModuleOf[*hot_path.HotPathService](gw)
 }
 
-// InspectStageOf is the stage of schild.waf in gw.
-func InspectStageOf(gw *core.Gateway) *for_hot_path.InspectStage {
-	return GateOf(gw).Modules().Inspect.(*for_hot_path.InspectStage)
+// InspectorOf runs the requests of gw through the rules.
+func InspectorOf(gw *core.Gateway) *request_inspection.Inspector {
+	return GateOf(gw).Modules().WAF.(interface {
+		Inspector() *request_inspection.Inspector
+	}).Inspector()
 }
 
 // GateOf is the gate that checks the requests of gw.

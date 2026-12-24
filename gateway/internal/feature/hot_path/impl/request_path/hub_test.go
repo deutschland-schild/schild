@@ -23,8 +23,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -149,7 +149,7 @@ func TestHubEffectTable(t *testing.T) {
 				e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: "never"}})
 			}
 			if c.except {
-				wafOf(e.g).released.Add(netip.MustParseAddr(ip), []string{for_hot_path.CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))
+				wafOf(e.g).released.Add(netip.MustParseAddr(ip), []string{request_inspection.CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))
 			}
 			if got := e.sendFrom(ip, "GET", hubAttack, "", "", nil); got != c.status {
 				t.Fatalf("status %d, want %d", got, c.status)

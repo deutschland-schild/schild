@@ -16,10 +16,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
-// TestStandardBuildHasEveryStage: a module that no longer hands out its stage would leave
-// a gap that nobody notices, because the hot path takes it for a build without the module.
+// TestStandardBuildHasEveryStage: a module that no longer fulfils its CalledFromHotPath would
+// leave a gap that nobody notices, because the hot path takes it for a build without the module.
 func TestStandardBuildHasEveryStage(t *testing.T) {
 	gw := apptest.New(t, apptest.Options{}).Gateway
 	core.RunningModule[geo.CalledFromHotPath](t, gw)
@@ -30,6 +31,6 @@ func TestStandardBuildHasEveryStage(t *testing.T) {
 	core.RunningModule[behaviour.CalledFromHotPath](t, gw)
 	core.RunningModule[humancheck.CalledFromHotPath](t, gw)
 	core.RunningModule[cluster.CalledFromHotPath](t, gw)
-	core.RunningModule[hot_path.ProvidesInspectStage](t, gw)
+	core.RunningModule[waf.CalledFromHotPath](t, gw)
 	core.RunningModule[hot_path.ProvidesFinishedStage](t, gw)
 }

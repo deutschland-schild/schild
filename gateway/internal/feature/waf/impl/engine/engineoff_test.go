@@ -10,7 +10,7 @@ import (
 	"github.com/corazawaf/coraza/v3"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 func formPost(path, body string) *http.Request {
@@ -60,8 +60,8 @@ func TestLeavingAPathOutKeepsTheBody(t *testing.T) {
 	defer tx.Close()
 	const body = "q=1' OR '1'='1"
 	r := formPost("/hook", body)
-	for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-	rd, n, err := for_hot_path.ReadBody(tx, r, hard_limits.DefaultLimits)
+	request_inspection.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+	rd, n, err := request_inspection.ReadBody(tx, r, hard_limits.DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,8 +90,8 @@ func TestTheSameBodyIsAFindingWithTheCRS(t *testing.T) {
 	tx, _ := inst.NewTransaction()
 	defer tx.Close()
 	r := formPost("/hook", "q=1' OR '1'='1")
-	for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-	if _, _, err := for_hot_path.ReadBody(tx, r, hard_limits.DefaultLimits); err != nil {
+	request_inspection.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+	if _, _, err := request_inspection.ReadBody(tx, r, hard_limits.DefaultLimits); err != nil {
 		t.Fatal(err)
 	}
 	_, _ = tx.ProcessRequestBody()
@@ -113,8 +113,8 @@ func TestNoEmptyBodyWithoutBodyAccess(t *testing.T) {
 		}
 		tx := w.NewTransaction()
 		r := formPost("/hook", "a=1")
-		for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-		if rd, _, err := for_hot_path.ReadBody(tx, r, hard_limits.DefaultLimits); err != hard_limits.ErrBodyBusy || rd != nil {
+		request_inspection.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+		if rd, _, err := request_inspection.ReadBody(tx, r, hard_limits.DefaultLimits); err != hard_limits.ErrBodyBusy || rd != nil {
 			t.Errorf("%q: reader %v, err %v", directives, rd, err)
 		}
 		_ = tx.Close()

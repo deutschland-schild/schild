@@ -22,8 +22,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 const (
@@ -252,7 +252,7 @@ func TestReloadDropsNoRequest(t *testing.T) {
 	r := newRules(t)
 	// Eight clients at once: a slow machine must not answer 503 for a full
 	// evaluation queue, that is not what this test is about.
-	apptest.InspectStageOf(r.h.Gateway).SetEvalLimits(for_hot_path.EvalLimits{QueueWait: time.Minute})
+	apptest.InspectorOf(r.h.Gateway).SetEvalLimits(request_inspection.EvalLimits{QueueWait: time.Minute})
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 	var bad, n atomic.Int64

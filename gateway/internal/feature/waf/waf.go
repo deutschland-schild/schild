@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
-// WAF inspects requests. The gate asks it for every one.
+// WAF is the rules in force. The module asks it for every request.
 type WAF interface {
 	// Instance is the compiled rules that run now. A request keeps the
 	// instance it began with. nil: there is none yet, and nothing passes.

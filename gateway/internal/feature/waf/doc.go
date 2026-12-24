@@ -13,7 +13,7 @@
 //
 // # API
 //
-// for_hot_path.InspectStage is the stage of the hot path: it runs every request through the
+// The hot path has every request inspected (CalledFromHotPath): the module runs it through the
 // rules and hands on which ones matched and what each repository does about it. The rules
 // themselves never block. The decision is the hot path's, as is the answer when a request
 // could not be inspected.
@@ -40,9 +40,9 @@
 //	crs ------+
 //	crowdsec -+--> registry.RuleRegistry --> registry.Composer --> engine.Engine --> matches
 //	local ----+                                                         ^
-//	                                                            InspectStage <-- request
+//	                                                            Inspector <-- request
 //
-// One request can keep the rules busy for a second, so the InspectStage bounds them: an
+// One request can keep the rules busy for a second, so the Inspector bounds them: an
 // inspection needs one of a few slots, and expensive ones never get all of them. Who finds no
 // slot in time, or takes too long, gets an error and no result.
 //
@@ -55,9 +55,9 @@
 //     running one stays. At the start, crowdsec rules that do not compile are left out;
 //     rules of rules.d that do not compile stop the start.
 //   - Engine: holds the engine.Instance that runs. A request keeps the one it began with.
-//   - InspectStage: an inspection that ran out of its time is cancelled, and keeps its slot
+//   - request_inspection.Inspector: an inspection that ran out of its time is cancelled, and keeps its slot
 //     and its temporary files until it has really stopped. So abandoned work never adds up.
-//   - FinishedStage: counts the hits of each rule and the time of the inspection, once for
+//   - WAFState.Finished: counts the hits of each rule and the time of the inspection, once for
 //     each request, when it has ended. The counts are in memory and begin with the process.
 //   - WAFState holds all of this and outlives a reload, so the rules are not compiled again.
 package waf

@@ -351,7 +351,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	}
 	// Without the module schild.bots nobody is verified and nobody pretends.
 	noBots := NoModules()
-	noBots.Inspect, noBots.Geo, noBots.HumanCheck = e.g.mods.Load().Inspect, e.g.mods.Load().Geo, humanCheckService(t, hcg, nil)
+	noBots.WAF, noBots.Geo, noBots.HumanCheck = e.g.mods.Load().WAF, e.g.mods.Load().Geo, humanCheckService(t, hcg, nil)
 	e.g.UseModules(noBots)
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": googleIP, "User-Agent": uaGooglebot, "Accept": "text/html"}); res.StatusCode != 403 {
 		t.Errorf("browser check without a bot catalogue: %d, want 403", res.StatusCode)

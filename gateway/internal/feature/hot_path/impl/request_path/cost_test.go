@@ -15,7 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -160,7 +160,7 @@ func TestManyArgsFloodKeepsOrdinaryGETsAnswered(t *testing.T) {
 		wafOf(e.g).SetTimeout(time.Minute)
 		s.Limits.Args = 1000
 		e.g.SetSettings(s)
-		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, QueueWait: 20 * time.Millisecond})
+		wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, QueueWait: 20 * time.Millisecond})
 		h := newHolder("body")
 		var bodies atomic.Int64
 		wafOf(e.g).TestHook = func(p string) {
@@ -214,7 +214,7 @@ func TestManyArgsFloodKeepsOrdinaryGETsAnswered(t *testing.T) {
 func TestLongPathFloodKeepsOrdinaryGETsAnswered(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
 		wafOf(e.g).SetTimeout(time.Minute)
-		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, PerClient: 2, QueueWait: 20 * time.Millisecond})
+		wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, PerClient: 2, QueueWait: 20 * time.Millisecond})
 		h := newHolder("headers")
 		var headers atomic.Int64
 		wafOf(e.g).TestHook = func(p string) {
@@ -267,8 +267,8 @@ func TestManyArgsFloodMemoryBound(t *testing.T) {
 		s.Limits.Args = 1000
 		e.g.SetSettings(s)
 		query := manyArgs(400)
-		cost := wafOf(e.g).EvalLimits().Estimate(for_hot_path.Shape{QueryArgs: hard_limits.QueryArgs(query), QueryBytes: len(query)})
-		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 16, MaxHeavy: 8, PerClient: 16, MemBudget: 2*cost.Mem + cost.Mem/2, QueueWait: 20 * time.Millisecond})
+		cost := wafOf(e.g).EvalLimits().Estimate(request_inspection.Shape{QueryArgs: hard_limits.QueryArgs(query), QueryBytes: len(query)})
+		wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 16, MaxHeavy: 8, PerClient: 16, MemBudget: 2*cost.Mem + cost.Mem/2, QueueWait: 20 * time.Millisecond})
 		// Hold after phase 2, when the transaction holds the most.
 		h := newHolder("body-done")
 		wafOf(e.g).TestHook = h.hook
@@ -323,7 +323,7 @@ func TestManyArgsFloodMemoryBound(t *testing.T) {
 func TestLargeFormWithinBodyAllowance(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
 		wafOf(e.g).SetTimeout(20 * time.Millisecond)
-		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 2, BodyAllowance: time.Second, QueueWait: time.Second})
+		wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 2, BodyAllowance: time.Second, QueueWait: time.Second})
 		h := newHolder("body")
 		wafOf(e.g).TestHook = h.hook
 		code := make(chan int, 1)

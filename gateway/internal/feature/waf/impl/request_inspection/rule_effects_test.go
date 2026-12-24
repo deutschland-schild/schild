@@ -1,4 +1,4 @@
-package for_hot_path
+package request_inspection
 
 import (
 	"net/netip"
@@ -17,8 +17,6 @@ type rulesInDetect struct{}
 func (rulesInDetect) Instance() waf.Instance { return nil }
 
 func (rulesInDetect) Released(netip.Addr, string, time.Time) bool { return false }
-
-func (rulesInDetect) CountInspection([]string, time.Duration, time.Time) {}
 
 func (rulesInDetect) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	return rules.Compute(rules.Input{Mode: mode, State: rules.StateDetect, Origin: rules.OriginRelease, Now: now.Unix()})
@@ -39,7 +37,7 @@ func TestHubDetectFeedsNoBehaviourCounter(t *testing.T) {
 // The CRS in detect blocks nothing and feeds no counter, also in autoblock.
 func TestCRSInDetect(t *testing.T) {
 	a := &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}
-	hits := NewInspectStage(rulesInDetect{}).applyRules(a, hot_path.RequestFacts{Start: time.Now(), Mode: decide.ModeAutoblock})
+	hits := NewInspector(rulesInDetect{}).applyRules(a, hot_path.RequestFacts{Start: time.Now(), Mode: decide.ModeAutoblock})
 	if got := countedRules(a.Matches); len(got) != 0 || len(hits) != 1 || hits[0].Action != rules.ActionWouldBlock || hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {
 		t.Fatalf("crs in detect: ids %v, hits %+v", got, hits)
 	}

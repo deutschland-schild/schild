@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -72,7 +72,7 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 	switch reason {
 	case waitingpage.ReasonWAFBusy:
 		wafOf(g).SetTimeout(time.Minute)
-		wafOf(g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
+		wafOf(g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
 		h := newHolder("headers")
 		wafOf(g).TestHook = h.hook
 		done := make(chan struct{})
@@ -99,7 +99,7 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 		})
 	case waitingpage.ReasonNotReady:
 		notReady := NoModules()
-		notReady.Inspect = newTestWAF()
+		notReady.WAF = newTestWAF()
 		g.UseModules(notReady)
 	case waitingpage.ReasonBodyBusy:
 		s := g.Settings()
@@ -326,7 +326,7 @@ func TestWaitingPageUnderLoadSkipsWAF(t *testing.T) {
 	t.Cleanup(func() { _ = m.Close() })
 	alsoUse(g, Modules{Finished: []hot_path.FinishedStage{m}})
 	wafOf(g).SetTimeout(time.Minute)
-	wafOf(g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 2, QueueWait: time.Millisecond})
+	wafOf(g).SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 2, QueueWait: time.Millisecond})
 	h := newHolder("headers")
 	var phases atomic.Int64
 	wafOf(g).TestHook = func(p string) { phases.Add(1); h.hook(p) }

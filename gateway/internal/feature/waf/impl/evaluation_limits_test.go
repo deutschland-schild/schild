@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 func TestEvalLimitsFromEnv(t *testing.T) {
@@ -54,15 +54,15 @@ func TestEvalLimitsFromConfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		stage := for_hot_path.NewInspectStage(nil)
-		stage.SetEvalLimits(l)
-		got := stage.EvalLimits()
+		inspector := request_inspection.NewInspector(nil)
+		inspector.SetEvalLimits(l)
+		got := inspector.EvalLimits()
 		if got.MaxConcurrent < config.MinEvalSlots || got.MaxHeavy != config.ExpensiveEvalSlots(got.MaxConcurrent) ||
 			got.MaxConcurrent-got.MaxHeavy != config.ReservedEvalSlots(got.MaxConcurrent) {
 			t.Fatalf("SCHILD_WAF_MAX_EVALS=%s: %d slots, %d expensive", v, got.MaxConcurrent, got.MaxHeavy)
 		}
 	}
-	cfg.WAF.MaxConcurrentEvals = 0 // absent: derived from GOMAXPROCS by the stage
+	cfg.WAF.MaxConcurrentEvals = 0 // absent: derived from GOMAXPROCS by the inspector
 	if l, _ := evalLimits(cfg, env(nil), false); l.MaxConcurrent != 0 {
 		t.Fatalf("absent key: %+v", l)
 	}

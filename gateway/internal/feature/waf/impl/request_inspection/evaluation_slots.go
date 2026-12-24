@@ -1,4 +1,4 @@
-package for_hot_path
+package request_inspection
 
 import (
 	"context"
@@ -344,10 +344,10 @@ func (p *evalPool) acquire(c Cost) (release func(), ok bool) {
 
 // SetEvalLimits replaces the evaluation limits. Evaluations in flight finish
 // on the slots they hold.
-func (s *InspectStage) SetEvalLimits(l EvalLimits) { s.evals.Store(newEvalPool(l)) }
+func (s *Inspector) SetEvalLimits(l EvalLimits) { s.evals.Store(newEvalPool(l)) }
 
 // EvalLimits returns the active evaluation limits.
-func (s *InspectStage) EvalLimits() EvalLimits { return s.evals.Load().lim }
+func (s *Inspector) EvalLimits() EvalLimits { return s.evals.Load().lim }
 
 // EvalStats are counters of the evaluation slots (tests and status).
 type EvalStats struct {
@@ -361,7 +361,7 @@ type EvalStats struct {
 }
 
 // EvalStats returns the counters of the active pool.
-func (s *InspectStage) EvalStats() EvalStats {
+func (s *Inspector) EvalStats() EvalStats {
 	p := s.evals.Load()
 	return EvalStats{InFlight: p.inFlight.Load(), HeavyInFlight: p.heavyInFlight.Load(), MemInUse: p.memInUse.Load(), Waiting: p.waiting.Load(),
 		Busy: p.busy.Load(), ClientBusy: p.clientBusy.Load(), Cancelled: p.cancelled.Load()}
@@ -380,7 +380,7 @@ const (
 // budget. On timeout the evaluation is cancelled and the request answered at
 // once; a background goroutine waits until f has stopped, then calls closeTx
 // and frees the slot. f never outlives its slot.
-func (s *InspectStage) runEval(cost Cost, budget time.Duration, c waf.Cancel, f func(), closeTx func()) evalResult {
+func (s *Inspector) runEval(cost Cost, budget time.Duration, c waf.Cancel, f func(), closeTx func()) evalResult {
 	p := s.evals.Load()
 	release, ok := p.acquire(cost)
 	if !ok {

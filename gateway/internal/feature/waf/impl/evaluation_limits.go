@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 // setEvaluationLimits sets how long an inspection may take and how many run at once, from
@@ -23,10 +23,10 @@ func (s *WAFState) setEvaluationLimits(memoryLimit int64) error {
 	if keys.Release && (os.Getenv("SCHILD_WAF_MAX_EVALS") != "" || os.Getenv("SCHILD_WAF_QUEUE_WAIT_MS") != "") {
 		log.Warn("SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS are test lab switches and are ignored in release builds; set waf.max_concurrent_evals and waf.queue_wait_ms in schild.yaml")
 	}
-	limits.MemBudget = evalBudget(memoryLimit, for_hot_path.DefaultMemBudget)
-	s.inspectStage.SetTimeout(time.Duration(cfg.WAF.EvalTimeoutMS) * time.Millisecond)
-	s.inspectStage.SetEvalLimits(limits)
-	inForce := s.inspectStage.EvalLimits()
+	limits.MemBudget = evalBudget(memoryLimit, request_inspection.DefaultMemBudget)
+	s.inspector.SetTimeout(time.Duration(cfg.WAF.EvalTimeoutMS) * time.Millisecond)
+	s.inspector.SetEvalLimits(limits)
+	inForce := s.inspector.EvalLimits()
 	log.Info("waf evaluation slots", "max_concurrent", inForce.MaxConcurrent, "max_heavy", inForce.MaxHeavy, "per_client", inForce.PerClient, "net_share", config.NetEvalShare(inForce.MaxHeavy),
 		"queue_wait", inForce.QueueWait, "mem_budget_mib", inForce.MemBudget>>20)
 	return nil
@@ -46,9 +46,9 @@ func evalBudget(limit, def int64) int64 {
 // addendum, FEAT-11, FEAT-13), overridden by the test lab's environment variables
 // SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS, which win. Release
 // builds never read them (ADR-0012). Neither sets the expensive slots: the
-// stage derives them (config.ExpensiveEvalSlots).
-func evalLimits(cfg *config.Site, getenv func(string) string, release bool) (for_hot_path.EvalLimits, error) {
-	var l for_hot_path.EvalLimits
+// inspector derives them (config.ExpensiveEvalSlots).
+func evalLimits(cfg *config.Site, getenv func(string) string, release bool) (request_inspection.EvalLimits, error) {
+	var l request_inspection.EvalLimits
 	if cfg != nil {
 		l.MaxConcurrent = cfg.WAF.MaxConcurrentEvals
 		l.QueueWait = time.Duration(cfg.WAF.QueueWaitMS) * time.Millisecond
@@ -61,7 +61,7 @@ func evalLimits(cfg *config.Site, getenv func(string) string, release bool) (for
 		return l, err
 	}
 	if env.MaxConcurrent > 0 {
-		// At least MinEvalSlots like the key; the stage caps the expensive
+		// At least MinEvalSlots like the key; the inspector caps the expensive
 		// slots at config.ExpensiveEvalSlots of this count, so the override
 		// cannot take the reserved slots (ADR-0014 amendment 2026-10-29).
 		l.MaxConcurrent = max(env.MaxConcurrent, config.MinEvalSlots)
@@ -75,8 +75,8 @@ func evalLimits(cfg *config.Site, getenv func(string) string, release bool) (for
 // evalLimitsFromEnv reads the test lab overrides SCHILD_WAF_MAX_EVALS
 // (evaluations at once) and SCHILD_WAF_QUEUE_WAIT_MS (longest wait for a
 // free slot before 503).
-func evalLimitsFromEnv(getenv func(string) string) (for_hot_path.EvalLimits, error) {
-	var l for_hot_path.EvalLimits
+func evalLimitsFromEnv(getenv func(string) string) (request_inspection.EvalLimits, error) {
+	var l request_inspection.EvalLimits
 	if v := getenv("SCHILD_WAF_MAX_EVALS"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 1024 {

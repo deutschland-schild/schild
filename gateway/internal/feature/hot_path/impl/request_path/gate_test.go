@@ -28,8 +28,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -417,7 +417,7 @@ func TestAtomicSwapUnderLoad(t *testing.T) {
 	// 16 clients on a slow scheduler (-race, few CPUs) can wait longer than the
 	// queue allows or run past eval_timeout: a 503 by design that says nothing
 	// about the swaps. Without both, any failed request is the swap's.
-	wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{QueueWait: time.Minute})
+	wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{QueueWait: time.Minute})
 	wafOf(e.g).SetTimeout(time.Minute)
 	var instances []*engine.Instance
 	for i := 0; i < 3; i++ {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 func evalWithCancel(t *testing.T, inst *Instance, body string, onCheck func(int64, *evaluationCancel)) (c *evaluationCancel, cancelled bool, matched int) {
@@ -35,8 +35,8 @@ func evalWithCancel(t *testing.T, inst *Instance, body string, onCheck func(int6
 				cancelled = true
 			}
 		}()
-		for_hot_path.ProcessHeaders(tx, r, "203.0.113.7", 40000)
-		if _, _, err := for_hot_path.ReadBody(tx, r, hard_limits.DefaultLimits); err != nil {
+		request_inspection.ProcessHeaders(tx, r, "203.0.113.7", 40000)
+		if _, _, err := request_inspection.ReadBody(tx, r, hard_limits.DefaultLimits); err != nil {
 			t.Fatal(err)
 		}
 		_, _ = tx.ProcessRequestBody()
@@ -82,7 +82,7 @@ func TestCancelAfterFinishIsHarmless(t *testing.T) {
 		t.Fatal("Cancel after Finish reported a running evaluation")
 	}
 	r := browserReq("GET", "/?q=hello", "", "")
-	for_hot_path.ProcessHeaders(tx, r, "203.0.113.7", 40000) // must not panic
+	request_inspection.ProcessHeaders(tx, r, "203.0.113.7", 40000) // must not panic
 	_ = tx.Close()
 }
 
@@ -93,7 +93,7 @@ func TestCancelIsPerTransaction(t *testing.T) {
 	defer func() { c1.Finish(); _ = tx1.Close(); c2.Finish(); _ = tx2.Close() }()
 	c1.Cancel()
 	r := browserReq("GET", "/?q=hello", "", "")
-	for_hot_path.ProcessHeaders(tx2, r, "203.0.113.7", 40000) // other transaction unaffected
+	request_inspection.ProcessHeaders(tx2, r, "203.0.113.7", 40000) // other transaction unaffected
 	if c2.Checks() == 0 {
 		t.Fatal("second transaction has no checkpoints")
 	}
@@ -103,6 +103,6 @@ func TestCancelIsPerTransaction(t *testing.T) {
 				t.Fatalf("cancelled transaction did not stop: %v", v)
 			}
 		}()
-		for_hot_path.ProcessHeaders(tx1, r, "203.0.113.7", 40000)
+		request_inspection.ProcessHeaders(tx1, r, "203.0.113.7", 40000)
 	}()
 }

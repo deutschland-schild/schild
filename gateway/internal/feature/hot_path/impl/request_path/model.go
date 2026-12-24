@@ -30,6 +30,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -65,9 +66,9 @@ type Modules struct {
 	// Group decides about the readiness, not about a request.
 	Group cluster.CalledFromHotPath
 
-	// Inspect runs the requests through the rules (FEAT-02). NoInspectStage: no
+	// WAF runs the requests through the rules (FEAT-02). waf.NoWAF: no
 	// module of the build does, and requests pass only while Gate.RulesOff says so.
-	Inspect hot_path.InspectStage
+	WAF waf.CalledFromHotPath
 	// Events draws the numbers of incidents. events.NoEvents: nobody writes an event, so no
 	// request is Logged.
 	Events events.CalledFromHotPath
@@ -86,14 +87,14 @@ func NoModules() Modules {
 		Behaviour:        behaviour.NoBehaviour,
 		HumanCheck:       humancheck.NoHumanCheck,
 		Group:            cluster.NoCluster,
-		Inspect:          hot_path.NoInspectStage.InspectStage(),
+		WAF:              waf.NoWAF,
 		Events:           events.NoEvents,
 	}
 }
 
 // nobodyInspects: the build has no module with rules. One that has none yet is
 // there all the same.
-func (m *Modules) nobodyInspects() bool { return m.Inspect == hot_path.NoInspectStage.InspectStage() }
+func (m *Modules) nobodyInspects() bool { return m.WAF == waf.NoWAF }
 
 func (m *Modules) nobodyWritesEvents() bool { return m.Events == events.NoEvents }
 
@@ -103,7 +104,7 @@ func (m *Modules) nobodyWritesEvents() bool { return m.Events == events.NoEvents
 // read once per request, so a reload never affects a request in flight.
 type Gate struct {
 	// RulesOff reports that the operator switched every rule repository off.
-	// Only then may a request pass without an InspectStage; nil: never.
+	// Only then may a request pass without the module schild.waf; nil: never.
 	RulesOff func() bool
 	// Counters count since the start.
 	Counters *request_counters.RequestCounters

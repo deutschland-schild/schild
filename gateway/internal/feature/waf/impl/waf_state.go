@@ -22,9 +22,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/rule_exceptions"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -47,9 +47,9 @@ type WAFState struct {
 	Engine       *engine.Engine
 	hubExchange  *HubExchange
 	rulesOfGroup *RulesOfGroup
-	// inspectStage keeps the slots: an inspection that ran out of its time holds one until
+	// inspector keeps the slots: an inspection that ran out of its time holds one until
 	// it has stopped, also over a reload.
-	inspectStage *for_hot_path.InspectStage
+	inspector *request_inspection.Inspector
 	// hits and times are counted since the start.
 	hits  *ruleHits
 	times *inspectionTimes
@@ -71,7 +71,7 @@ type WAFState struct {
 // NewWAFState has no rules until load.
 func NewWAFState(c modules.SchildCore) *WAFState {
 	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), core: c, hubExchange: NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
-	s.inspectStage = for_hot_path.NewInspectStage(s)
+	s.inspector = request_inspection.NewInspector(s)
 	s.rulesOfGroup = newRulesOfGroup(s.buildStoredRules, c.Log)
 	return s
 }
@@ -158,26 +158,14 @@ func (s *WAFState) Released(client netip.Addr, source string, now time.Time) boo
 	return s.released.Has(client, source, now)
 }
 
-func (s *WAFState) CountInspection(ruleKeys []string, took time.Duration, now time.Time) {
-	s.times.observe(took, now)
-	for _, key := range ruleKeys {
-		s.hits.add(key, now)
-	}
-}
-
 func (s *WAFState) InspectionTime(share float64, now time.Time) (milliseconds float64, known bool) {
 	milliseconds = s.times.quantile(share, now)
 	return milliseconds, !math.IsNaN(milliseconds)
 }
 
-func (s *WAFState) FinishedStage() hot_path.FinishedStage { return for_hot_path.NewFinishedStage(s) }
-
-// InspectStage is the same through every reload.
-func (s *WAFState) InspectStage() hot_path.InspectStage { return s.inspectStage }
-
 func (s *WAFState) EvaluationSlots() waf.EvaluationSlots {
-	limits := s.inspectStage.EvalLimits()
-	return waf.EvaluationSlots{Running: s.inspectStage.EvalStats().InFlight, Most: limits.MaxConcurrent, QueueWait: limits.QueueWait}
+	limits := s.inspector.EvalLimits()
+	return waf.EvaluationSlots{Running: s.inspector.EvalStats().InFlight, Most: limits.MaxConcurrent, QueueWait: limits.QueueWait}
 }
 
 // ReloadOnSignal takes the files of rules.d after SIGHUP. The result is logged,
@@ -270,5 +258,7 @@ func (s *WAFState) ruleSetMark(repository rules.Repository) string {
 
 var (
 	_ waf.CalledFromHotPath      = (*WAFState)(nil)
+	_ waf.WAF                    = (*WAFState)(nil)
+	_ hot_path.FinishedStage     = (*WAFState)(nil)
 	_ rule_exceptions.BuiltRules = (*WAFState)(nil)
 )

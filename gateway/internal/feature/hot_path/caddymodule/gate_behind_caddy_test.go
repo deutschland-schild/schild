@@ -133,9 +133,9 @@ func TestIngressTimeoutFailClosed(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
 	defer backend.Close()
 	g := embedded_caddy.NewGate(t)
-	stage := embedded_caddy.InspectStageOf(g)
-	stage.SetTimeout(50 * time.Millisecond)
-	stage.TestHook = func(string) { time.Sleep(300 * time.Millisecond) }
+	inspector := embedded_caddy.InspectorOf(g)
+	inspector.SetTimeout(50 * time.Millisecond)
+	inspector.TestHook = func(string) { time.Sleep(300 * time.Millisecond) }
 	embedded_caddy.Bind(t, g)
 	dir := embedded_caddy.Dir(t)
 	addr := testport.Free(t)

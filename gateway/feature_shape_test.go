@@ -54,12 +54,6 @@ var commandsOnly = []string{
 	"status_command",
 }
 
-// forFolders are the folders for_<host> a feature may have. What it does for a host lies in
-// a file, impl/for_<host>.go (RFC-0174, 3.5).
-//
-// TEMPORARY: for_hot_path goes when the hot path calls its features directly (RFC-0174, 3.6).
-var forFolders = []string{"for_hot_path"}
-
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
 // the list still lacks.
 func TestFeatureShape(t *testing.T) {
@@ -531,22 +525,14 @@ func (s *gatewaySource) packageCommentProblems(name, folder string) []string {
 	return problems
 }
 
-// forFolderProblems: what lies in for_<name> translates between the feature and another
-// one. It knows the interface of the feature, and no impl.
+// forFolderProblems: what a feature does for a host lies in a file, impl/for_<host>.go. So
+// for_ is the name of a file only, never of a folder (RFC-0174, 3.5).
 func (s *gatewaySource) forFolderProblems(folder string) []string {
 	var problems []string
 	for _, file := range s.code(folder, true) {
-		part, _, _ := strings.Cut(strings.TrimPrefix(file.folder, folder+"/"), "/")
-		if !strings.HasPrefix(part, "for_") {
-			continue
-		}
-		if !slices.Contains(forFolders, part) {
-			problems = append(problems, fmt.Sprintf("%s: %s is none of %q", file.path, part, forFolders))
-		}
-		for _, spec := range file.syntax.Imports {
-			target, ours := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix+"internal/feature/")
-			if ours && slices.Contains(strings.Split(target, "/"), "impl") {
-				problems = append(problems, fmt.Sprintf("%s: %s must not import an impl, only the interface of its feature", file.position(spec), part))
+		for part := range strings.SplitSeq(file.folder, "/") {
+			if strings.HasPrefix(part, "for_") {
+				problems = append(problems, fmt.Sprintf("%s: %s is a folder, what a feature does for a host lies in a file impl/for_<host>.go", file.path, part))
 			}
 		}
 	}

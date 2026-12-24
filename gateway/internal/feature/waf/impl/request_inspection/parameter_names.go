@@ -1,4 +1,4 @@
-package for_hot_path
+package request_inspection
 
 import (
 	"encoding/json"
