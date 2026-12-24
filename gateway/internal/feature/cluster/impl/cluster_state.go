@@ -9,8 +9,8 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
@@ -432,8 +432,8 @@ func (s *ClusterState) auditClusterJoined(ctx context.Context) {
 	if v, err := s.store.AuditState(ctx, mark); err != nil || v != "" {
 		return
 	}
-	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		rec.Add(auditlog.Entry{Action: "cluster.join", Operation: "system:cluster", Actor: auditlog.System(), Subject: node.ID(),
+	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+		rec.Add(audit_log.Entry{Action: "cluster.join", Operation: "system:cluster", Actor: audit_log.System(), Subject: node.ID(),
 			After: map[string]any{"name": node.Name(), "version": buildinfo.String()}})
 		return s.store.SetAuditState(ctx, mark, "1")
 	})

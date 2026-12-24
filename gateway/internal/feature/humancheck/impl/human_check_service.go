@@ -11,8 +11,8 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -167,7 +167,7 @@ func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, polic
 	stored := &humancheck.StoredHumanCheckPolicy{Policy: policy, UpdatedAt: now, Actor: actor, User: user}
 	old := next.Entries[website]
 	next.Entries[website] = stored
-	if err := s.storeAndPutInForce(ctx, next, auditlog.One("human_check.set", website, website, auditedPolicy(old), auditedPolicy(stored))); err != nil {
+	if err := s.storeAndPutInForce(ctx, next, audit_log.One("human_check.set", website, website, auditedPolicy(old), auditedPolicy(stored))); err != nil {
 		return nil, err
 	}
 	return stored, nil
@@ -179,12 +179,12 @@ func (s *HumanCheckService) RemovePolicy(ctx context.Context, website string) er
 	next := s.Current().clone()
 	old := next.Entries[website]
 	delete(next.Entries, website)
-	return s.storeAndPutInForce(ctx, next, auditlog.One("human_check.remove", website, website, auditedPolicy(old), nil))
+	return s.storeAndPutInForce(ctx, next, audit_log.One("human_check.remove", website, website, auditedPolicy(old), nil))
 }
 
 // storeAndPutInForce writes next to schild.db with the audit entries of the change first.
 // Called with changeLock held.
-func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *PersistentHumanCheckState, auditEntries func(o auditlog.Origin) []auditlog.Entry) error {
+func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *PersistentHumanCheckState, auditEntries func(o audit_log.Origin) []audit_log.Entry) error {
 	raw, err := json.Marshal(next)
 	if err != nil {
 		return err
@@ -248,7 +248,7 @@ func auditedPolicy(stored *humancheck.StoredHumanCheckPolicy) map[string]any {
 	if stored == nil {
 		return nil
 	}
-	audited := auditlog.AsMap(stored.Policy)
+	audited := audit_log.AsMap(stored.Policy)
 	delete(audited, "website")
 	return audited
 }

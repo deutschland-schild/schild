@@ -11,10 +11,10 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
@@ -160,16 +160,16 @@ func (s *CrawlersService) storePolicies(ctx context.Context, policies *Persisten
 	if err != nil {
 		return err
 	}
-	before, after := auditlog.AsMap(old.Wire()), auditlog.AsMap(policy.Wire())
+	before, after := audit_log.AsMap(old.Wire()), audit_log.AsMap(policy.Wire())
 	// A preset that leaves the policy as it is changes nothing.
 	if change.Preset != "" && !reflect.DeepEqual(before, after) {
 		after["preset"] = change.Preset
 	}
-	auditEntries := func(origin auditlog.Origin) []auditlog.Entry {
+	auditEntries := func(origin audit_log.Origin) []audit_log.Entry {
 		if origin.Reason == "" {
 			origin.Reason = change.Reason
 		}
-		return auditlog.One("crawlers.set", website, website, before, after)(origin)
+		return audit_log.One("crawlers.set", website, website, before, after)(origin)
 	}
 	return s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, value) })
 }

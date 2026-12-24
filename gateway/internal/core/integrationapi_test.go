@@ -20,8 +20,8 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
@@ -285,7 +285,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if ch := p.ok(integrationapi.OpListChanges, 200, "GET", "/changes", sb, nil); strings.Contains(ch, "u-anna") || strings.Contains(ch, "a.example") {
 		t.Errorf("listChanges of B holds a change of A: %s", ch)
 	}
-	items, _, err := h.Gateway.Audit.List(context.Background(), auditlog.Filter{Way: "integration"}, "", 50)
+	items, _, err := h.Gateway.Audit.List(context.Background(), audit_log.Filter{Way: "integration"}, "", 50)
 	if err != nil || len(items) == 0 {
 		t.Fatalf("audit entries of the integration API: %v %v", err, items)
 	}

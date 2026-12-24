@@ -21,7 +21,7 @@ type Endpoint struct {
 	Writes bool
 	// Scope is the one scope a token needs for it. Another token gets the
 	// answer 403 with NoScope. Empty, for a GET that does not write: every token
-	// that may read. Of a write, auditlog.OriginOf names the token that calls.
+	// that may read. Of a write, audit_log.OriginOf names the token that calls.
 	Scope, NoScope string
 	Handler        http.HandlerFunc
 }

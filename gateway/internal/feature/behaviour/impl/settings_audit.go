@@ -4,7 +4,7 @@ import (
 	"reflect"
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -15,7 +15,7 @@ import (
 // distributed.set record them.
 func modesAndThresholds(v any) (modes, thresholds map[string]any) {
 	modes, thresholds = map[string]any{}, map[string]any{}
-	for id, x := range auditlog.AsMap(v) {
+	for id, x := range audit_log.AsMap(v) {
 		m, _ := x.(map[string]any)
 		if mode, ok := m["mode"]; ok {
 			modes[id] = mode
@@ -58,7 +58,7 @@ func limitState(l contractconfig.RateLimit) map[string]any {
 
 // limitEntries are the entries of a new list of dashboard rate limits: one
 // per limit that was added, changed or removed.
-func limitEntries(o auditlog.Origin, old, now []contractconfig.RateLimit) []auditlog.Entry {
+func limitEntries(o audit_log.Origin, old, now []contractconfig.RateLimit) []audit_log.Entry {
 	byID := func(ls []contractconfig.RateLimit) map[string]contractconfig.RateLimit {
 		m := map[string]contractconfig.RateLimit{}
 		for _, l := range ls {
@@ -67,7 +67,7 @@ func limitEntries(o auditlog.Origin, old, now []contractconfig.RateLimit) []audi
 		return m
 	}
 	was, is := byID(old), byID(now)
-	var out []auditlog.Entry
+	var out []audit_log.Entry
 	add := func(action, id string, before, after any) {
 		e := o.Entry(action)
 		e.Subject, e.Before, e.After = id, before, after

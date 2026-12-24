@@ -6,7 +6,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // Hints of the audit log (contracts/audit.md sections 4, 6 and 10):
@@ -116,7 +116,7 @@ func (s *MonitoringState) checkAuditStatus(ctx context.Context) {
 	}
 }
 
-func auditHintStatus(s auditlog.Status) AuditStatus {
+func auditHintStatus(s audit_log.Status) AuditStatus {
 	return AuditStatus{Stuck: s.Stuck, Waiting: int64(s.Waiting), Large: s.Large, SizeBytes: s.SizeBytes,
-		SizeHintBytes: auditlog.SizeHintBytes, Entries30d: s.Entries30d, TopActor: s.TopActor}
+		SizeHintBytes: audit_log.SizeHintBytes, Entries30d: s.Entries30d, TopActor: s.TopActor}
 }

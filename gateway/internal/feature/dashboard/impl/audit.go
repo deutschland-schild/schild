@@ -8,7 +8,7 @@ import (
 	"regexp"
 
 	"github.com/deutschland-schild/schild/contract/audit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -19,11 +19,11 @@ import (
 
 // auditActor is the actor of a dashboard call: the user and the short id of the
 // session, never its token.
-func (s *DashboardService) auditActor(r *http.Request) auditlog.Actor {
+func (s *DashboardService) auditActor(r *http.Request) audit_log.Actor {
 	if se := sessionOf(r); se != nil {
-		return auditlog.Dashboard(se.User, auditlog.SessionID(se.TokenHash))
+		return audit_log.Dashboard(se.User, audit_log.SessionID(se.TokenHash))
 	}
-	return auditlog.Actor{Kind: auditlog.WayDashboard}
+	return audit_log.Actor{Kind: audit_log.WayDashboard}
 }
 
 // callerAddress is the address of an audit entry, "" when it is not known.
@@ -46,16 +46,16 @@ func (s *DashboardService) caller(r *http.Request) (netip.Addr, string) {
 }
 
 // newAuditEntry starts the entry of an operation of the dashboard API.
-func (s *DashboardService) newAuditEntry(r *http.Request, action, operation string) auditlog.Entry {
-	return auditlog.Entry{Action: action, Operation: auditlog.WayDashboard + ":" + operation, Actor: s.auditActor(r), Address: s.callerAddress(r), Time: s.now()}
+func (s *DashboardService) newAuditEntry(r *http.Request, action, operation string) audit_log.Entry {
+	return audit_log.Entry{Action: action, Operation: audit_log.WayDashboard + ":" + operation, Actor: s.auditActor(r), Address: s.callerAddress(r), Time: s.now()}
 }
 
 // countRefusedCall counts a call that was refused: a failed sign-in, a wrong setup
 // code or current password, too many attempts. It names no user: what was
 // typed there may be a password.
 func (s *DashboardService) countRefusedCall(r *http.Request, action, operation string) {
-	s.audit.Refused(auditlog.RefusedCall{Action: action, Operation: auditlog.WayDashboard + ":" + operation,
-		Actor: auditlog.Actor{Kind: auditlog.WayDashboard}, Address: s.callerAddress(r)})
+	s.audit.Refused(audit_log.RefusedCall{Action: action, Operation: audit_log.WayDashboard + ":" + operation,
+		Actor: audit_log.Actor{Kind: audit_log.WayDashboard}, Address: s.callerAddress(r)})
 }
 
 // auditEntryWritten answers when err says that the entry of a change is missing
@@ -83,12 +83,12 @@ type auditPage struct {
 // listAudit answers GET /audit: the audit log, newest first.
 func (s *DashboardService) listAudit(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
-	f := auditlog.Filter{
+	f := audit_log.Filter{
 		From: q.time("from"), To: q.time("to"),
 		Website:   q.str("website", 253, auditWebsitePattern),
 		Class:     q.enum("class", audit.ClassChange, audit.ClassCredential, audit.ClassPrivacy, audit.ClassAccess, audit.ClassRefused),
 		Action:    q.str("action", 64, auditActionPattern),
-		Way:       q.enum("way", auditlog.WayDashboard, auditlog.WayAgent, auditlog.WayIntegration, auditlog.WayCLI, auditlog.WayConfig, auditlog.WaySystem),
+		Way:       q.enum("way", audit_log.WayDashboard, audit_log.WayAgent, audit_log.WayIntegration, audit_log.WayCLI, audit_log.WayConfig, audit_log.WaySystem),
 		Actor:     q.str("actor", 16, auditActorPattern),
 		Subject:   q.str("subject", 32, auditSubjectPattern),
 		SubjectID: q.str("subject_id", 253, nil),
@@ -106,7 +106,7 @@ func (s *DashboardService) listAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	items, next, err := s.audit.List(r.Context(), f, cursor, limit)
 	if err != nil {
-		if errors.Is(err, auditlog.ErrCursor) {
+		if errors.Is(err, audit_log.ErrCursor) {
 			invalid(w, "Ungültige Anfrage.", dashboard.FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
 			return
 		}
@@ -141,13 +141,13 @@ func operationOf(r *http.Request) string {
 
 // withAuditOrigin puts the origin of a change into the context of a call: the
 // operation, the session and the address. The app notes the entry where it
-// makes the change (auditlog.Origin).
+// makes the change (audit_log.Origin).
 func (s *DashboardService) withAuditOrigin(r *http.Request, operation string) context.Context {
-	return auditlog.WithOrigin(r.Context(), s.auditOrigin(r, operation))
+	return audit_log.WithOrigin(r.Context(), s.auditOrigin(r, operation))
 }
 
-func (s *DashboardService) auditOrigin(r *http.Request, operation string) auditlog.Origin {
-	return auditlog.Origin{Operation: auditlog.WayDashboard + ":" + operation, Actor: s.auditActor(r), Address: s.callerAddress(r)}
+func (s *DashboardService) auditOrigin(r *http.Request, operation string) audit_log.Origin {
+	return audit_log.Origin{Operation: audit_log.WayDashboard + ":" + operation, Actor: s.auditActor(r), Address: s.callerAddress(r)}
 }
 
 // auditWebsite is the website of an entry: the site of an event or

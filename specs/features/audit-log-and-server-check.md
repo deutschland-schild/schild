@@ -15,7 +15,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 
 ## 2. Behavior & Rules
 
-- **Audit log (`contracts/audit.md`, `gateway/internal/core/auditlog`):**
+- **Audit log (`contracts/audit.md`, `gateway/internal/feature/audit_log`):**
   - Records every mutating call and sign-in across Dashboard, Agent API, Integration API, CLI, and config/Caddyfile reloads in a dedicated `audit.db` (plus `audit_outbox` in `schild.db`).
   - Sequential per-log IDs (`<16-hex-log>-<k|a|r>-<seq>`); `schild audit check` detects manual deletions/gaps. Failed logins never log typed usernames.
   - Kept for `audit.keep_days` (default `365`, configurable up to `unlimited`); excluded from operational disk-budget eviction (raises `audit_size` hint at `1 GiB`; optional `audit.stream` NDJSON mirror).
@@ -50,7 +50,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/core/auditlog/`, `gateway/internal/feature/servercheck/host_check/`, `gateway/internal/feature/servercheck/` (the module `schild.servercheck`, its settings in `config/`, registered in `caddymodule/`, with its dashboard endpoints in `impl/for_dashboard_api.go`, which show the `CheckedHosts` of `checked_hosts.go`; the operating system it tells the monitoring is in `impl/for_monitoring.go`; what it shares with the group is in `impl/for_cluster.go`), `gateway/internal/feature/servercheck/host_setup/`, `gateway/internal/core/auditlog/audit_command/`, `gateway/internal/feature/servercheck/impl/command_check.go`, `gateway/deploy/release/`
+- **Implementation:** `gateway/internal/feature/audit_log/`, `gateway/internal/feature/servercheck/host_check/`, `gateway/internal/feature/servercheck/` (the module `schild.servercheck`, its settings in `config/`, registered in `caddymodule/`, with its dashboard endpoints in `impl/for_dashboard_api.go`, which show the `CheckedHosts` of `checked_hosts.go`; the operating system it tells the monitoring is in `impl/for_monitoring.go`; what it shares with the group is in `impl/for_cluster.go`), `gateway/internal/feature/servercheck/host_setup/`, `gateway/internal/feature/audit_log/audit_command/`, `gateway/internal/feature/servercheck/impl/command_check.go`, `gateway/deploy/release/`
 - **Contracts:** `contract/audit/`, `contract/hostcheck/`, `contracts/vectors/{audit,host-report,agent-report,agent-enrolment,agent-ack}/`
-- **Tests:** `gateway/internal/core/auditlog/*_test.go`, `gateway/internal/feature/servercheck/host_check/*_test.go`, `gateway/internal/feature/servercheck/{config,caddymodule,impl}/*_test.go`, `gateway/caddyplugin/standard/servercheck_test.go`, `gateway/internal/core/{servercheck_reload,cluster_hostcheck}_test.go`, `gateway/internal/feature/dashboard/impl/hosts_test.go`, `.github/workflows/ci.yml` (`image`)
+- **Tests:** `gateway/internal/feature/audit_log/*_test.go`, `gateway/internal/feature/servercheck/host_check/*_test.go`, `gateway/internal/feature/servercheck/{config,caddymodule,impl}/*_test.go`, `gateway/caddyplugin/standard/servercheck_test.go`, `gateway/internal/core/{servercheck_reload,cluster_hostcheck}_test.go`, `gateway/internal/feature/dashboard/impl/hosts_test.go`, `.github/workflows/ci.yml` (`image`)
 - **Related ADRs:** [`ADR-0011`](../adr/0011-forward-only-migrations-and-disk-budget.md), [`ADR-0012`](../adr/0012-release-build-hardening.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md)

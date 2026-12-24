@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -29,7 +29,7 @@ func (s *AgentAPIService) addRoute(added route) {
 			// The code that stores a change notes its audit entry with the
 			// origin.
 			if added.writes && auditedWrite(added.operation) {
-				r = r.WithContext(auditlog.WithOrigin(r.Context(), originOf(r, call.token, added.operation)))
+				r = r.WithContext(audit_log.WithOrigin(r.Context(), originOf(r, call.token, added.operation)))
 			}
 		}
 		added.serve(w, r)

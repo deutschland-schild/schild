@@ -14,8 +14,8 @@ import (
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
@@ -52,7 +52,7 @@ type RuleRegistryOptions struct {
 	Config   config.WAFConfig // with its defaults
 	// Site is the content of schild.yaml, with the states single websites set.
 	Site  func() *contractconfig.Site
-	Audit *auditlog.Log
+	Audit *audit_log.Log
 	// SettingsChanged is called after people here or in the group changed a setting.
 	SettingsChanged func(ctx context.Context)
 	Events          *eventlog.Log

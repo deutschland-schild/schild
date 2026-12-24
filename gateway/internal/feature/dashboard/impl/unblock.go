@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -227,7 +227,7 @@ func (s *DashboardService) runUnblockTx(ctx context.Context, r *http.Request, p 
 	if !p.lift {
 		held = nil
 	}
-	return s.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	return s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := s.unblockExceptionTx(ctx, r, p, rec); err != nil {
 			return err
 		}
@@ -242,7 +242,7 @@ func (s *DashboardService) runUnblockTx(ctx context.Context, r *http.Request, p 
 	})
 }
 
-func (s *DashboardService) unblockExceptionTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *auditlog.Rec) error {
+func (s *DashboardService) unblockExceptionTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *audit_log.Rec) error {
 	if p.exception == nil {
 		return nil
 	}
@@ -256,7 +256,7 @@ func (s *DashboardService) unblockExceptionTx(ctx context.Context, r *http.Reque
 	return nil
 }
 
-func (s *DashboardService) unblockAllowTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *auditlog.Rec) error {
+func (s *DashboardService) unblockAllowTx(ctx context.Context, r *http.Request, p *unblockPlan, rec *audit_log.Rec) error {
 	if p.allow == nil {
 		return nil
 	}
@@ -271,7 +271,7 @@ func (s *DashboardService) unblockAllowTx(ctx context.Context, r *http.Request, 
 
 // recordBlockLifts writes one block.lift per incident: the clicked one and
 // every other block the node holds for the client.
-func (s *DashboardService) recordBlockLifts(r *http.Request, p *unblockPlan, held []string, rec *auditlog.Rec) {
+func (s *DashboardService) recordBlockLifts(r *http.Request, p *unblockPlan, held []string, rec *audit_log.Rec) {
 	lifted := []string{p.in.Incident}
 	for _, incident := range held {
 		if incident != p.in.Incident {

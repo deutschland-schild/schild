@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -175,11 +175,11 @@ func (s *AllowlistService) NewEntry(ip netip.Addr, label, ttl string, now time.T
 
 // AddEntry writes the entry and its audit entry in one transaction.
 func (s *AllowlistService) AddEntry(ctx context.Context, e *store.AllowEntry) error {
-	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := s.store.AddAllow(ctx, e); err != nil {
 			return err
 		}
-		if origin, ok := auditlog.OriginOf(ctx); ok {
+		if origin, ok := audit_log.OriginOf(ctx); ok {
 			entry := origin.Entry("allowlist.add")
 			entry.Subject, entry.After = e.ID, e.AuditState()
 			rec.Add(entry)
@@ -197,7 +197,7 @@ func (s *AllowlistService) RemoveEntry(ctx context.Context, id string) error {
 	if strings.HasPrefix(id, configEntryPrefix) {
 		return allowlist.ErrEntryOfConfig
 	}
-	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		old, err := s.store.GetAllow(ctx, id)
 		if err != nil {
 			return err
@@ -205,7 +205,7 @@ func (s *AllowlistService) RemoveEntry(ctx context.Context, id string) error {
 		if err := s.store.DeleteAllow(ctx, id); err != nil {
 			return err
 		}
-		if origin, ok := auditlog.OriginOf(ctx); ok {
+		if origin, ok := audit_log.OriginOf(ctx); ok {
 			entry := origin.Entry("allowlist.remove")
 			entry.Subject, entry.Before = id, old.AuditState()
 			rec.Add(entry)

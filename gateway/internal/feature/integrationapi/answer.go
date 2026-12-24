@@ -10,7 +10,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 )
 
@@ -55,9 +55,9 @@ func WithReason(ctx context.Context, reason string) context.Context {
 	if reason == "" {
 		return ctx
 	}
-	if o, ok := auditlog.OriginOf(ctx); ok {
+	if o, ok := audit_log.OriginOf(ctx); ok {
 		o.Reason = reason
-		return auditlog.WithOrigin(ctx, o)
+		return audit_log.WithOrigin(ctx, o)
 	}
 	return ctx
 }

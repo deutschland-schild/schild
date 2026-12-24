@@ -17,10 +17,10 @@ import (
 	contractaudit "github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // FEAT-16, FEAT-01: a reload that puts another Caddyfile in force has its
@@ -37,7 +37,7 @@ func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 		if n := len(test_commands.AuditEntries(t, data)); n != 0 {
 			t.Fatalf("a reload left %d entries of a command", n)
 		}
-		for _, e := range test_commands.AuditEntriesOfWay(t, data, auditlog.WayConfig) {
+		for _, e := range test_commands.AuditEntriesOfWay(t, data, audit_log.WayConfig) {
 			if e.Operation == "config:caddyfile" {
 				out = append(out, e)
 			}
@@ -223,7 +223,7 @@ func TestAuditList(t *testing.T) {
 	// What an agent token did, with a reason that tries to move the cursor
 	// and to turn the direction of the text. The log replaces such
 	// characters when it writes; the command escapes what is left.
-	agent := auditlog.Entry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: auditlog.Agent(tokID, "Laptop"), Address: "198.51.100.9",
+	agent := audit_log.Entry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent(tokID, "Laptop"), Address: "198.51.100.9",
 		Subject: "crs/942100", After: map[string]any{"disabled": true}, Reason: "false positive\x1b[2Jon \"/cart\""}
 	if err := h.Gateway.Audit.Write(ctx, agent); err != nil {
 		t.Fatal(err)
@@ -395,7 +395,7 @@ func TestAuditCheck(t *testing.T) {
 		t.Fatalf("%d entries", len(es))
 	}
 	// Somebody with root removes the second and the third entry by hand.
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(data, auditlog.FileName)+"?_pragma=busy_timeout(10000)")
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(data, audit_log.FileName)+"?_pragma=busy_timeout(10000)")
 	if err != nil {
 		t.Fatal(err)
 	}

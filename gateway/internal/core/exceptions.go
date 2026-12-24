@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
@@ -379,7 +379,7 @@ func exceptionOf(xs []contractapi.RuleException, key string) (contractapi.RuleEx
 
 // applyRuleExceptions swaps the WAF, then stores. It runs under exceptionsMu. A
 // build that fails leaves the running rules, a store that fails takes the swap back.
-func (gw *Gateway) applyRuleExceptions(ctx context.Context, next []contractapi.ExceptionGrant, entries func(o auditlog.Origin) []auditlog.Entry) error {
+func (gw *Gateway) applyRuleExceptions(ctx context.Context, next []contractapi.ExceptionGrant, entries func(o audit_log.Origin) []audit_log.Entry) error {
 	view, nums, err := gw.exceptionNums.numbered(next)
 	var text string
 	if err == nil {
@@ -428,7 +428,7 @@ func exceptionState(x contractapi.RuleException) map[string]any {
 // by its key. The reason is the one the caller gave with the change. before
 // and after are the exception before and after it; ok false: there was, or
 // is, none.
-func exceptionEntry(action string, key, website, reason string, before, after contractapi.RuleException, was, is bool) func(o auditlog.Origin) []auditlog.Entry {
+func exceptionEntry(action string, key, website, reason string, before, after contractapi.RuleException, was, is bool) func(o audit_log.Origin) []audit_log.Entry {
 	var b, af any
 	if was {
 		b = exceptionState(before)
@@ -436,7 +436,7 @@ func exceptionEntry(action string, key, website, reason string, before, after co
 	if is {
 		af = exceptionState(after)
 	}
-	return func(o auditlog.Origin) []auditlog.Entry {
+	return func(o audit_log.Origin) []audit_log.Entry {
 		if o.Reason == "" {
 			o.Reason = reason
 		}

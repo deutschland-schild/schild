@@ -11,9 +11,9 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -88,12 +88,12 @@ func listAllowlist(ctx context.Context, st *store.Store) error {
 	return tw.Flush()
 }
 
-func removeFromAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, pos []string) error {
+func removeFromAllowlist(ctx context.Context, st *store.Store, al *audit_log.Log, pos []string) error {
 	if len(pos) < 1 {
 		return errors.New("allow rm ID")
 	}
 	// The entry that goes and its audit entry are one transaction.
-	return al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	return al.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		es, err := st.ListAllow(ctx)
 		if err != nil {
 			return err
@@ -103,14 +103,14 @@ func removeFromAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log,
 		}
 		for i := range es {
 			if es[i].ID == pos[0] {
-				rec.Add(auditlog.Entry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: command_line.Actor(), Subject: es[i].ID, Before: allowState(&es[i])})
+				rec.Add(audit_log.Entry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: command_line.Actor(), Subject: es[i].ID, Before: allowState(&es[i])})
 			}
 		}
 		return nil
 	})
 }
 
-func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, target string, in allowlist.RequestedAllowlistEntry) error {
+func addToAllowlist(ctx context.Context, st *store.Store, al *audit_log.Log, target string, in allowlist.RequestedAllowlistEntry) error {
 	switch {
 	case strings.Contains(target, "/"):
 		in.CIDR = target
@@ -133,11 +133,11 @@ func addToAllowlist(ctx context.Context, st *store.Store, al *auditlog.Log, targ
 		return errors.New("allow: invalid input")
 	}
 	e.Source = "cli"
-	if err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	if err := al.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := st.AddAllow(ctx, e); err != nil {
 			return err
 		}
-		rec.Add(auditlog.Entry{Action: "allowlist.add", Operation: "cli:allow", Actor: command_line.Actor(), Subject: e.ID, After: allowState(e)})
+		rec.Add(audit_log.Entry{Action: "allowlist.add", Operation: "cli:allow", Actor: command_line.Actor(), Subject: e.ID, After: allowState(e)})
 		return nil
 	}); err != nil {
 		return err

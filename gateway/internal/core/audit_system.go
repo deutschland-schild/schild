@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -40,7 +40,7 @@ const (
 // TODO: the settings that modules have in Caddy's JSON are missing here, so a new
 // target of the export leaves no entry.
 func (gw *Gateway) auditConfigApplied(ctx context.Context, cfg *config.Site) {
-	if err := gw.auditSource(ctx, configSourceYAML, flattenConfig(gw.base), auditlog.Origin{Actor: auditlog.Config()}); err != nil {
+	if err := gw.auditSource(ctx, configSourceYAML, flattenConfig(gw.base), audit_log.Origin{Actor: audit_log.Config()}); err != nil {
 		gw.log.Error("audit log: the applied configuration is not recorded", "source", configSourceYAML, "err", err)
 	}
 }
@@ -51,9 +51,9 @@ func (gw *Gateway) auditConfigApplied(ctx context.Context, cfg *config.Site) {
 // nothing, a changed import does. Without an operation in by it is the start
 // (config:caddyfile); a reload hands over its command and the host account
 // (FEAT-01).
-func (gw *Gateway) auditCaddyConfig(ctx context.Context, cfgJSON []byte, by auditlog.Origin) error {
+func (gw *Gateway) auditCaddyConfig(ctx context.Context, cfgJSON []byte, by audit_log.Origin) error {
 	if by.Operation == "" {
-		by.Actor = auditlog.Config()
+		by.Actor = audit_log.Config()
 	}
 	return gw.auditSource(ctx, configSourceCaddyfile, map[string][]byte{"/": cfgJSON}, by)
 }
@@ -80,11 +80,11 @@ func flattenConfig(m map[string]any) map[string][]byte {
 // auditSource writes config.apply of one source when it differs from what
 // this node recorded last. Without an operation in by it is the source
 // itself (config:schild_yaml, config:caddyfile).
-func (gw *Gateway) auditSource(ctx context.Context, source string, keys map[string][]byte, by auditlog.Origin) error {
+func (gw *Gateway) auditSource(ctx context.Context, source string, keys map[string][]byte, by audit_log.Origin) error {
 	if gw.Audit == nil {
 		return nil
 	}
-	return gw.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	return gw.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		keyHex, err := gw.Store.AuditState(ctx, store.AuditConfigKey)
 		if err != nil {
 			return err
@@ -164,7 +164,7 @@ func (gw *Gateway) auditSource(ctx context.Context, source string, keys map[stri
 		if operation == "" {
 			operation = "config:" + source
 		}
-		rec.Add(auditlog.Entry{Action: "config.apply", Operation: operation, Actor: by.Actor, Subject: source, Before: before, After: after})
+		rec.Add(audit_log.Entry{Action: "config.apply", Operation: operation, Actor: by.Actor, Subject: source, Before: before, After: after})
 		return gw.Store.SetAuditConfig(ctx, source, now)
 	})
 }

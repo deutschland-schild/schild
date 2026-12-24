@@ -17,9 +17,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audittest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -194,12 +194,12 @@ func authorized(t *testing.T, method, url, token string, body io.Reader) *http.R
 // that has ended.
 func auditEntriesOf(t *testing.T, st *store.Store, data, operation string) (n int) {
 	t.Helper()
-	log, err := auditlog.OpenRead(t.Context(), st, filepath.Join(data, auditlog.FileName), "test-node")
+	log, err := audit_log.OpenRead(t.Context(), st, filepath.Join(data, audit_log.FileName), "test-node")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer log.Close()
-	entries, _, err := log.List(t.Context(), auditlog.Filter{}, "", 50)
+	entries, _, err := log.List(t.Context(), audit_log.Filter{}, "", 50)
 	if err != nil {
 		t.Fatal(err)
 	}

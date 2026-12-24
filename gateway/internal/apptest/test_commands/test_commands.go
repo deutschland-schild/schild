@@ -12,9 +12,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -70,7 +70,7 @@ func (e AuditEntry) Field(pointer string) string {
 // config.apply); they are no part of what a command left.
 func AuditEntries(t testing.TB, data string) []AuditEntry {
 	t.Helper()
-	return AuditEntriesOfWay(t, data, auditlog.WayCLI)
+	return AuditEntriesOfWay(t, data, audit_log.WayCLI)
 }
 
 // AuditEntriesOfWay is AuditEntries for the entries of another way.
@@ -82,12 +82,12 @@ func AuditEntriesOfWay(t testing.TB, data, way string) []AuditEntry {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	l, err := auditlog.OpenRead(ctx, st, filepath.Join(data, auditlog.FileName), "test-node")
+	l, err := audit_log.OpenRead(ctx, st, filepath.Join(data, audit_log.FileName), "test-node")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	items, next, err := l.List(ctx, auditlog.Filter{Way: way}, "", auditlog.MaxPage)
+	items, next, err := l.List(ctx, audit_log.Filter{Way: way}, "", audit_log.MaxPage)
 	if err != nil || next != "" {
 		t.Fatalf("list: %v, next %q", err, next)
 	}

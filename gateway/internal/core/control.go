@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // Control answers requests on the local control path (FEAT-12 addendum,
@@ -24,7 +24,7 @@ func (gw *Gateway) Control(ctx context.Context, req host_commands.Request) host_
 				continue
 			}
 			if c.Operation != "" {
-				ctx = auditlog.WithOrigin(ctx, auditlog.Origin{Operation: "cli:" + c.Operation, Actor: auditlog.CLI(req.HostUser)})
+				ctx = audit_log.WithOrigin(ctx, audit_log.Origin{Operation: "cli:" + c.Operation, Actor: audit_log.CLI(req.HostUser)})
 			}
 			return c.Handler(ctx, req)
 		}

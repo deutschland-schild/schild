@@ -12,10 +12,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -152,7 +152,7 @@ func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) 
 	defer st.Close()
 	// The stored set and its audit entry go in one transaction. Without a
 	// stored set the image's rules run already: nothing changes, no entry.
-	err = auditlog.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err = audit_log.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		_, err := st.Get(ctx, crowdsec.StoreKey)
 		if errors.Is(err, store.ErrNotFound) {
 			return nil
@@ -163,7 +163,7 @@ func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) 
 		if err := st.Delete(ctx, crowdsec.StoreKey); err != nil {
 			return err
 		}
-		rec.Add(auditlog.Entry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: auditlog.CLI(account), Subject: rules.RepoCrowdsec.String(),
+		rec.Add(audit_log.Entry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: audit_log.CLI(account), Subject: rules.RepoCrowdsec.String(),
 			Before: map[string]any{"set": crowdsec.SetStored}, After: map[string]any{"set": crowdsec.SetImage}})
 		return nil
 	})

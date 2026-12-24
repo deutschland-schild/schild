@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
@@ -181,7 +181,7 @@ func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult
 	// transaction of the store; the gateway moves the entry at its next start.
 	var code string
 	var res store.AccessReset
-	err = auditlog.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err = audit_log.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		var err error
 		code, _, res, err = dashboard_access.ResetAccess(ctx, st, node, dashboard_access.ViaHostCLI, hostUser, time.Now().UTC())
 		if err != nil {

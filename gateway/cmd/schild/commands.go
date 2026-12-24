@@ -3,9 +3,9 @@ package main
 import (
 	"log/slog"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audit_command"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/ingress_command"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audit_command"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/preflight/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/setup_wizard/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/status_command/caddymodule"

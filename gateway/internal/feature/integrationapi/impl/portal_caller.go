@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -127,12 +127,12 @@ func hasAnyCapability(have, want []string) bool {
 
 // noteRefusedCall notes a call the API turned away in the audit log.
 func (s *IntegrationAPIService) noteRefusedCall(r *http.Request, caller *portalCaller) {
-	call := auditlog.RefusedCall{Action: "integration_api.call", Operation: auditlog.WayIntegration + ":any", Actor: auditlog.Actor{Kind: auditlog.WayIntegration}, Address: callerAddress(r)}
+	call := audit_log.RefusedCall{Action: "integration_api.call", Operation: audit_log.WayIntegration + ":any", Actor: audit_log.Actor{Kind: audit_log.WayIntegration}, Address: callerAddress(r)}
 	if caller != nil && caller.key != nil {
-		call.Actor = auditlog.Integration(caller.key.ID, caller.key.Label, "", "")
+		call.Actor = audit_log.Integration(caller.key.ID, caller.key.Label, "", "")
 		if caller.op.write {
 			if a := cmp.Or(caller.op.change, auditActionOfWrite[caller.op.id]); a != "" {
-				call.Action, call.Operation = a, auditlog.WayIntegration+":"+caller.op.id
+				call.Action, call.Operation = a, audit_log.WayIntegration+":"+caller.op.id
 			}
 		}
 	}

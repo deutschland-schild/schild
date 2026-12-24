@@ -9,7 +9,7 @@ import (
 	"time"
 
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -117,12 +117,12 @@ func (s *DashboardService) privacyExport(w http.ResponseWriter, r *http.Request)
 	}
 	// The audit entries that name the address belong to what is stored
 	// about it (contracts/audit.md section 7).
-	if out.Audit, err = s.audit.Naming(r.Context(), ip.String(), auditlog.MaxPage+1); err != nil {
+	if out.Audit, err = s.audit.Naming(r.Context(), ip.String(), audit_log.MaxPage+1); err != nil {
 		s.internal(w, err)
 		return
 	}
-	if len(out.Audit) > auditlog.MaxPage {
-		out.Audit, out.AuditTruncated = out.Audit[:auditlog.MaxPage], true
+	if len(out.Audit) > audit_log.MaxPage {
+		out.Audit, out.AuditTruncated = out.Audit[:audit_log.MaxPage], true
 	}
 	// That it happened and how much, not the content and not the address.
 	en := s.newAuditEntry(r, "privacy.export", "privacyExport")
@@ -180,7 +180,7 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 	}
 	var res *store.DeleteResult
 	erase := func(lifts []string) error {
-		return s.audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) (err error) {
+		return s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) (err error) {
 			if res, err = s.store.DeleteIP(ctx, ip.String(), req.KeepIncidents, store.TruncateBody, lifts...); err != nil {
 				return err
 			}

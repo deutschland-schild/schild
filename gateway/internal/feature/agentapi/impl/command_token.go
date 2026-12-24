@@ -12,8 +12,8 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -90,7 +90,7 @@ func runToken(args []string, out io.Writer, now func() time.Time) error {
 	return errors.New("token: add, list, revoke or log\n" + tokenUsage)
 }
 
-func addToken(ctx context.Context, st *store.Store, al *auditlog.Log, scope, expires, label string, out io.Writer, now func() time.Time) error {
+func addToken(ctx context.Context, st *store.Store, al *audit_log.Log, scope, expires, label string, out io.Writer, now func() time.Time) error {
 	if !contractapi.ValidScope(scope) {
 		return fmt.Errorf("token add: scope %q: want one of %s", scope, contractapi.ScopeList())
 	}
@@ -114,11 +114,11 @@ func addToken(ctx context.Context, st *store.Store, al *auditlog.Log, scope, exp
 	t := store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope, Label: lb, Created: now().UTC(), Expires: now().UTC().Add(ttl)}
 	// The token and its audit entry are one transaction. The entry names
 	// the id, never the token or its hash.
-	if err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	if err := al.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := st.AddAgentToken(ctx, t); err != nil {
 			return err
 		}
-		rec.Add(auditlog.Entry{Action: "token.add", Operation: "cli:token add", Actor: command_line.Actor(), Subject: t.ID, After: tokenState(t)})
+		rec.Add(audit_log.Entry{Action: "token.add", Operation: "cli:token add", Actor: command_line.Actor(), Subject: t.ID, After: tokenState(t)})
 		return nil
 	}); err != nil {
 		return err
@@ -148,11 +148,11 @@ func listTokens(ctx context.Context, st *store.Store, out io.Writer, now func() 
 	return tw.Flush()
 }
 
-func revokeToken(ctx context.Context, st *store.Store, al *auditlog.Log, pos []string, out io.Writer, now func() time.Time) error {
+func revokeToken(ctx context.Context, st *store.Store, al *audit_log.Log, pos []string, out io.Writer, now func() time.Time) error {
 	if len(pos) != 1 {
 		return errors.New("token revoke tok_<12 hex>")
 	}
-	err := al.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := al.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		ts, err := st.ListAgentTokens(ctx)
 		if err != nil {
 			return err
@@ -162,7 +162,7 @@ func revokeToken(ctx context.Context, st *store.Store, al *auditlog.Log, pos []s
 		}
 		for _, t := range ts {
 			if t.ID == pos[0] {
-				rec.Add(auditlog.Entry{Action: "token.revoke", Operation: "cli:token revoke", Actor: command_line.Actor(), Subject: t.ID, Before: tokenState(t)})
+				rec.Add(audit_log.Entry{Action: "token.revoke", Operation: "cli:token revoke", Actor: command_line.Actor(), Subject: t.ID, Before: tokenState(t)})
 			}
 		}
 		return nil

@@ -5,8 +5,8 @@ import (
 	"reflect"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // HostCommands are `schild rules sync` and `schild rules reset`.
@@ -23,7 +23,7 @@ func (s *WAFService) syncRules(ctx context.Context, req host_commands.Request) h
 	if err != nil {
 		return host_commands.Response{Error: err.Error()}
 	}
-	o, _ := auditlog.OriginOf(ctx) // the command and the host account
+	o, _ := audit_log.OriginOf(ctx) // the command and the host account
 	before := s.ruleSetOf(repository)
 	res, err := s.Sync(ctx, repository)
 	if err != nil {
@@ -37,7 +37,7 @@ func (s *WAFService) syncRules(ctx context.Context, req host_commands.Request) h
 	// A sync that built a new set is a change also when the set has the
 	// same name and as many rules as before: then the entry stands
 	// without a difference, where the log would leave it out otherwise.
-	e := auditlog.Entry{Action: "rule_repository.sync", Operation: o.Operation, Actor: o.Actor, Subject: repository.String()}
+	e := audit_log.Entry{Action: "rule_repository.sync", Operation: o.Operation, Actor: o.Actor, Subject: repository.String()}
 	if after := s.ruleSetOf(repository); !reflect.DeepEqual(before, after) {
 		e.Before, e.After = before, after
 	}
@@ -50,7 +50,7 @@ func (s *WAFService) resetRules(ctx context.Context, req host_commands.Request) 
 	if err != nil {
 		return host_commands.Response{Error: err.Error()}
 	}
-	o, _ := auditlog.OriginOf(ctx) // the command and the host account
+	o, _ := audit_log.OriginOf(ctx) // the command and the host account
 	before := s.ruleSetOf(repository)
 	if err := s.Reset(ctx, repository); err != nil {
 		s.core.Log.Error("rule repository reset failed", "repository", repository, "err", err)
@@ -63,7 +63,7 @@ func (s *WAFService) resetRules(ctx context.Context, req host_commands.Request) 
 	}
 	// The gateway ran the image's rules again and dropped the stored set:
 	// the command has its entry also when the image's rules ran before.
-	e := auditlog.Entry{Action: "rule_repository.reset", Operation: o.Operation, Actor: o.Actor, Subject: repository.String()}
+	e := audit_log.Entry{Action: "rule_repository.reset", Operation: o.Operation, Actor: o.Actor, Subject: repository.String()}
 	if after := v.AuditState(); !reflect.DeepEqual(before, after) {
 		e.Before, e.After = before, after
 	}
@@ -73,7 +73,7 @@ func (s *WAFService) resetRules(ctx context.Context, req host_commands.Request) 
 // auditStands writes the entry of a change that is made already and is no
 // part of schild.db. When the entry cannot be written the answer is an
 // error that says the change stands (contracts/audit.md section 4).
-func (s *WAFService) auditStands(ctx context.Context, resp host_commands.Response, e auditlog.Entry) host_commands.Response {
+func (s *WAFService) auditStands(ctx context.Context, resp host_commands.Response, e audit_log.Entry) host_commands.Response {
 	if err := s.core.Audit.Write(ctx, e); err != nil {
 		s.core.Log.Error("audit entry not written, the change stands", "action", e.Action, "operation", e.Operation, "err", err)
 		resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()

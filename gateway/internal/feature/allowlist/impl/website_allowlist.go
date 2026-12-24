@@ -12,8 +12,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -92,7 +92,7 @@ func (s *AllowlistService) AddToWebsite(ctx context.Context, e allowlist.Website
 		e.Expires = "never"
 	}
 	added := allowEntryOf(&e)
-	if err := s.storeWebsiteEntries(ctx, append(list, e), auditlog.One("allowlist.add", e.ID, e.Website, nil, added.AuditState())); err != nil {
+	if err := s.storeWebsiteEntries(ctx, append(list, e), audit_log.One("allowlist.add", e.ID, e.Website, nil, added.AuditState())); err != nil {
 		return allowlist.WebsiteAllowlistEntry{}, err
 	}
 	return e, nil
@@ -113,7 +113,7 @@ func (s *AllowlistService) RemoveFromWebsite(ctx context.Context, website, id st
 		return true, false, nil
 	}
 	old := allowEntryOf(&list[index])
-	return true, true, s.storeWebsiteEntries(ctx, slices.Delete(list, index, index+1), auditlog.One("allowlist.remove", id, website, old.AuditState(), nil))
+	return true, true, s.storeWebsiteEntries(ctx, slices.Delete(list, index, index+1), audit_log.One("allowlist.remove", id, website, old.AuditState(), nil))
 }
 
 func (s *AllowlistService) EntriesOfWebsite(ctx context.Context, website string) []allowlist.WebsiteAllowlistEntry {
@@ -167,7 +167,7 @@ func (s *AllowlistService) readWebsiteEntries(ctx context.Context) ([]allowlist.
 
 // storeWebsiteEntries stores the own IPs of all websites with the audit entries of the
 // change and puts them in force. Called with websitesLock held.
-func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allowlist.WebsiteAllowlistEntry, auditEntries func(auditlog.Origin) []auditlog.Entry) error {
+func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allowlist.WebsiteAllowlistEntry, auditEntries func(audit_log.Origin) []audit_log.Entry) error {
 	raw, err := json.Marshal(list)
 	if err != nil {
 		return err

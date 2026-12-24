@@ -10,8 +10,8 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -148,7 +148,7 @@ func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user s
 			return follower.switchNow(ctx), fmt.Errorf("%w: %s", agentapi.ErrListen, follower.apiConfig.Listen)
 		}
 	}
-	entries := auditlog.One("agent_api.set", "agent_api", "", map[string]any{"enabled": before, "source": beforeSource}, map[string]any{"enabled": next, "source": source})
+	entries := audit_log.One("agent_api.set", "agent_api", "", map[string]any{"enabled": before, "source": beforeSource}, map[string]any{"enabled": next, "source": source})
 	if err := s.auditLog.Change(ctx, entries, func(ctx context.Context) error { return storeOverlay(ctx, s.store, overlay) }); err != nil {
 		// Not stored: the listener goes back to what holds.
 		if next && !before {

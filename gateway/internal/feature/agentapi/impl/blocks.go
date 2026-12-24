@@ -19,8 +19,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -287,7 +287,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 		// the lift and its audit entry are one change.
 		var err error
 		lifted, err = d.blocks.Lift(id, func() error {
-			return s.auditLog.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
+			return s.auditLog.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) error {
 				e := entryOf(r, "block.lift")
 				e.Subject, e.Incident, e.Reason = id, id, contractapi.Sanitize(req.Reason, contractapi.MaxReason)
 				if _, err := netip.ParseAddr(incident.IP); err == nil {

@@ -10,7 +10,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // TestIntegrationAPIGuardsModuleRoutes: the integration API guards an
@@ -46,7 +46,7 @@ func TestIntegrationAPIGuardsModuleRoutes(t *testing.T) {
 	}
 	got := map[string]string{}
 	h.WaitFor("the audit entries of the three calls", func() bool {
-		items, _, err := h.Gateway.Audit.List(context.Background(), auditlog.Filter{Way: "integration"}, "", 50)
+		items, _, err := h.Gateway.Audit.List(context.Background(), audit_log.Filter{Way: "integration"}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}

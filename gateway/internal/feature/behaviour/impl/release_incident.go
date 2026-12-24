@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -52,7 +52,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 	}
 	now := time.Now().UTC()
 	released, err = m.Lift(incident, func() error {
-		return m.core.Audit.Change(ctx, auditlog.One("block.lift", incident, website, map[string]any{"client": client}, nil),
+		return m.core.Audit.Change(ctx, audit_log.One("block.lift", incident, website, map[string]any{"client": client}, nil),
 			func(ctx context.Context) error { return m.store.NoteLifts(ctx, now, incident) })
 	})
 	return true, released, err

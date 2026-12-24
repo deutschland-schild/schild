@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -45,7 +45,7 @@ type AgentAPIService struct {
 	core            modules.SchildCore
 	eventLog        *eventlog.Log
 	runningWebsites func() *modules.WebsitesOfConfig
-	auditLog        *auditlog.Log
+	auditLog        *audit_log.Log
 	config          func() *config.Site
 	log             *slog.Logger
 	// exceptions are the rule exceptions (ADR-0006).

@@ -1,4 +1,4 @@
-package auditlog
+package audit_log
 
 import (
 	"context"

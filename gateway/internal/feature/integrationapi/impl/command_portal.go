@@ -17,8 +17,8 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -135,7 +135,7 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 // portalCommand is one call of `schild portal`, with its flags.
 type portalCommand struct {
 	store *store.Store
-	audit *auditlog.Log
+	audit *audit_log.Log
 	keys  *portal_api_keys.Store
 	out   io.Writer
 	now   func() time.Time
@@ -195,11 +195,11 @@ func (c *portalCommand) add(ctx context.Context) error {
 		Label: lb, AllWebsites: c.allWebsites, Websites: ws, Allow: caps, Created: portal_api_keys.FormatTime(c.now()), Expires: portal_api_keys.FormatTime(c.now().Add(ttl))}
 	// The key and its audit entry are one transaction. The entry names
 	// the id, never the key, its hash or its signing key.
-	if err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	if err := c.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := c.keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil }); err != nil {
 			return err
 		}
-		rec.Add(auditlog.Entry{Action: "portal_key.add", Operation: "cli:portal add", Actor: command_line.Actor(), Subject: k.ID, After: k.Public()})
+		rec.Add(audit_log.Entry{Action: "portal_key.add", Operation: "cli:portal add", Actor: command_line.Actor(), Subject: k.ID, After: k.Public()})
 		return nil
 	}); err != nil {
 		return err
@@ -244,11 +244,11 @@ func (c *portalCommand) revoke(ctx context.Context) error {
 		return errors.New("portal revoke pk_<12 hex>")
 	}
 	var missing bool
-	err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := c.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		return c.keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range list {
 				if list[i].ID == c.arguments[0] && list[i].Revoked == "" {
-					rec.Add(auditlog.Entry{Action: "portal_key.revoke", Operation: "cli:portal revoke", Actor: command_line.Actor(), Subject: list[i].ID, Before: list[i].Public()})
+					rec.Add(audit_log.Entry{Action: "portal_key.revoke", Operation: "cli:portal revoke", Actor: command_line.Actor(), Subject: list[i].ID, Before: list[i].Public()})
 					list[i].Revoked = portal_api_keys.FormatTime(c.now())
 					return list, nil
 				}
@@ -286,7 +286,7 @@ func (c *portalCommand) setRightsOfWebsite(ctx context.Context) error {
 	}
 	site := ws[0]
 	var problem error
-	err = c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err = c.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		return c.keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			for i := range list {
 				k := &list[i]
@@ -311,7 +311,7 @@ func (c *portalCommand) setRightsOfWebsite(ctx context.Context) error {
 					k.PerWebsite[site] = caps
 				}
 				after := map[string]any{"allow": k.Rights(site), "own": k.PerWebsite[site] != nil}
-				rec.Add(auditlog.Entry{Action: "portal_key.rights", Operation: "cli:portal website", Actor: command_line.Actor(), Subject: k.ID, Website: site, Before: before, After: after, IfChanged: true})
+				rec.Add(audit_log.Entry{Action: "portal_key.rights", Operation: "cli:portal website", Actor: command_line.Actor(), Subject: k.ID, Website: site, Before: before, After: after, IfChanged: true})
 				return list, nil
 			}
 			problem = fmt.Errorf("portal website: no key %s", c.arguments[0])
@@ -348,7 +348,7 @@ func (c *portalCommand) setDataFrom(ctx context.Context) error {
 		}
 		val = portal_api_keys.FormatTime(t)
 	}
-	err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := c.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		raw, err := c.store.Get(ctx, dataFromKey)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return err
@@ -369,7 +369,7 @@ func (c *portalCommand) setDataFrom(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		rec.Add(auditlog.Entry{Action: "website.data_from", Operation: "cli:portal data-from", Actor: command_line.Actor(), Subject: site, Website: site,
+		rec.Add(audit_log.Entry{Action: "website.data_from", Operation: "cli:portal data-from", Actor: command_line.Actor(), Subject: site, Website: site,
 			Before: map[string]any{"data_from": before}, After: map[string]any{"data_from": val}, IfChanged: true})
 		return c.store.Put(ctx, dataFromKey, out)
 	})
@@ -386,7 +386,7 @@ func (c *portalCommand) setDataFrom(ctx context.Context) error {
 
 func (c *portalCommand) prune(ctx context.Context) error {
 	n := 0
-	err := c.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := c.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		return c.keys.Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			// A key stays an hour after its end, so every session it
 			// signed is over before its signing key is gone.
@@ -399,7 +399,7 @@ func (c *portalCommand) prune(ctx context.Context) error {
 					return false
 				}
 				n++
-				rec.Add(auditlog.Entry{Action: "portal_key.remove", Operation: "cli:portal prune", Actor: command_line.Actor(), Subject: k.ID, Before: k.Public()})
+				rec.Add(audit_log.Entry{Action: "portal_key.remove", Operation: "cli:portal prune", Actor: command_line.Actor(), Subject: k.ID, Before: k.Public()})
 				return true
 			}), nil
 		})

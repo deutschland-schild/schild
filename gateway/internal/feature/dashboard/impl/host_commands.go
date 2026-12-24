@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -36,7 +36,7 @@ func (s *DashboardService) showSetupCode(ctx context.Context, req host_commands.
 	}
 	// Who saw the code is noted before it leaves; the entry never holds
 	// it. Without the entry the code is not shown.
-	entry := auditlog.Entry{Action: "password.setup_code_shown", Operation: "cli:dashboard setup-code", Actor: auditlog.CLI(req.HostUser)}
+	entry := audit_log.Entry{Action: "password.setup_code_shown", Operation: "cli:dashboard setup-code", Actor: audit_log.CLI(req.HostUser)}
 	if err := s.audit.Write(ctx, entry); err != nil {
 		s.log.Error("setup code not shown: audit entry not written", "err", err)
 		return host_commands.Response{Error: "the setup code is not shown, because the audit entry could not be written: " + err.Error()}
@@ -61,7 +61,7 @@ func (s *DashboardService) resetByHost(ctx context.Context, req host_commands.Re
 // follows after it (store.InTx).
 func (s *DashboardService) resetAccess(ctx context.Context, account string) (code string, removed store.AccessReset, err error) {
 	var row *store.EventRow
-	err = s.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err = s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		var err error
 		code, row, removed, err = dashboard_access.ResetAccess(ctx, s.store, s.config().NodeName, dashboard_access.ViaControlPath, account, time.Now().UTC())
 		if err != nil {

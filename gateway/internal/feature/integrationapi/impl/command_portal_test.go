@@ -13,7 +13,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
@@ -111,10 +111,10 @@ func TestPortalCLI(t *testing.T) {
 	}
 	// Every step is in the audit log, without the key. The log of the
 	// gateway reads audit.db and the outbox. The log of a command on the
-	// host (auditlog.ForStore) reads the outbox alone, and the gateway moves
+	// host (audit_log.ForStore) reads the outbox alone, and the gateway moves
 	// the entries out of it every ten seconds: read that way, the entries
 	// of the first steps were gone when the move ran during the test.
-	items, _, err := h.Gateway.Audit.List(ctx, auditlog.Filter{}, "", 100)
+	items, _, err := h.Gateway.Audit.List(ctx, audit_log.Filter{}, "", 100)
 	if err != nil {
 		t.Fatal(err)
 	}

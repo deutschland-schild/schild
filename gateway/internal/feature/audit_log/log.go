@@ -1,4 +1,4 @@
-// Package auditlog is the audit log of a gateway (FEAT-16, contracts/audit.md):
+// Package audit_log is the audit log of a gateway (FEAT-16, contracts/audit.md):
 // who changed what, when, through which way, and what it was before.
 //
 // An entry is written into the outbox of schild.db in the transaction of its
@@ -9,7 +9,7 @@
 //
 // The contract of an entry (what is recorded, what a viewer sees, what its
 // age deletes) is contract/audit; nothing here decides it again.
-package auditlog
+package audit_log
 
 import (
 	"context"

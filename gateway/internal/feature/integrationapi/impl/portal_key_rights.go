@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -120,12 +120,12 @@ func (s *IntegrationAPIService) SetDataFrom(ctx context.Context, website, from s
 // without an origin, or a gateway without an audit log, writes the change
 // alone.
 func (s *IntegrationAPIService) portalAudited(ctx context.Context, action, subject, website string, write func(ctx context.Context) (before, after any, err error)) error {
-	o, ok := auditlog.OriginOf(ctx)
+	o, ok := audit_log.OriginOf(ctx)
 	if s.auditLog == nil || !ok {
 		_, _, err := write(ctx)
 		return err
 	}
-	return s.auditLog.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	return s.auditLog.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		before, after, err := write(ctx)
 		if err != nil {
 			return err

@@ -13,7 +13,7 @@ import (
 
 // The audit log in schild.db (contracts/audit.md section 4, FEAT-16). An
 // entry is written into audit_outbox in the transaction of its change; the
-// running gateway moves it to audit.db afterwards (internal/core/auditlog).
+// running gateway moves it to audit.db afterwards (internal/feature/audit_log).
 // audit_state holds the name of the log and the numbers of its entries,
 // audit_config a keyed digest per key of the configuration, so config.apply
 // names the keys that changed without holding a value.

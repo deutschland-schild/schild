@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -219,7 +219,7 @@ func (s *WAFState) auditRulesLoaded(ctx context.Context, repository rules.Reposi
 	if s.core.Audit == nil || (reflect.DeepEqual(before, after) && mark == s.ruleSetMark(repository)) {
 		return
 	}
-	if err := s.core.Audit.Write(ctx, auditlog.Entry{Action: "rule_repository.sync", Operation: operation, Actor: auditlog.System(), Subject: repository.String(),
+	if err := s.core.Audit.Write(ctx, audit_log.Entry{Action: "rule_repository.sync", Operation: operation, Actor: audit_log.System(), Subject: repository.String(),
 		Before: before, After: after}); err != nil {
 		s.core.Log.Error("audit log: loaded rules are not recorded; they run", "repository", repository, "err", err)
 	}

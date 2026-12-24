@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // TestAuditStatusHandedToMonitor: the running gateway reads the state of
@@ -26,7 +26,7 @@ func TestAuditStatusHandedToMonitor(t *testing.T) {
 	if s == nil {
 		t.Fatal("no state of the audit log after the start")
 	}
-	if s.Stuck || s.Large || s.SizeBytes <= 0 || s.SizeHintBytes != auditlog.SizeHintBytes {
+	if s.Stuck || s.Large || s.SizeBytes <= 0 || s.SizeHintBytes != audit_log.SizeHintBytes {
 		t.Errorf("%+v", *s)
 	}
 	for _, hint := range h.Gateway.Monitor.ServerHints(time.Now()) {

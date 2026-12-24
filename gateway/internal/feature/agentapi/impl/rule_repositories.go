@@ -12,7 +12,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -192,7 +192,7 @@ func (s *AgentAPIService) updateRule(w http.ResponseWriter, r *http.Request) {
 	// The registry stores the decision; its entry is written in the
 	// transaction of that write.
 	repo, rule, note := repositoryOf(r), r.PathValue("rule"), contractapi.Sanitize(p.Note, ruleset.MaxNote)
-	ctx := s.auditLog.OnChange(r.Context(), func(c store.Change, rec *auditlog.Rec) error {
+	ctx := s.auditLog.OnChange(r.Context(), func(c store.Change, rec *audit_log.Rec) error {
 		if c.Key != store.RuleDecisionKey(repo.String(), rule, store.DecisionDisabled) {
 			return nil
 		}

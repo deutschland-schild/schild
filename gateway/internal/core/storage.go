@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
@@ -25,7 +25,7 @@ func (gw *Gateway) useStorage(ctx context.Context, from storage.Storage, site *c
 	}
 	gw.Store = from.Database()
 	gw.Events.UseStore(gw.Store)
-	if err := gw.Audit.Open(ctx, gw.Store, filepath.Join(gw.dataDir, auditlog.FileName)); err != nil {
+	if err := gw.Audit.Open(ctx, gw.Store, filepath.Join(gw.dataDir, audit_log.FileName)); err != nil {
 		return fmt.Errorf("open audit log in %s: %w", gw.dataDir, err)
 	}
 	gw.retentionRuntime = retention.LoadRuntimeConfig(ctx, gw.Store, gw.log)

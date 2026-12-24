@@ -24,12 +24,12 @@ import (
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/caddymodule" // the module schild.accesslock
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/caddymodule"   // the module schild.agentapi
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"  // the module schild.behaviour
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule"    // the module schild.cluster
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule" // the module schild.behaviour
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule"   // the module schild.cluster
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"      // the module schild.dashboard
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
@@ -357,7 +357,7 @@ func TestReloadIsAudited(t *testing.T) {
 	s := startIngress(t, "a.example.test")
 	applied := func() (n int) {
 		t.Helper()
-		entries, _, err := s.app.Audit.List(t.Context(), auditlog.Filter{}, "", auditlog.MaxPage)
+		entries, _, err := s.app.Audit.List(t.Context(), audit_log.Filter{}, "", audit_log.MaxPage)
 		if err != nil {
 			t.Fatal(err)
 		}

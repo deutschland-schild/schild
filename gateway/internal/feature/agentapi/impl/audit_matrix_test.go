@@ -17,9 +17,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
@@ -74,13 +74,13 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 		return err == nil && n == 0
 	})
 	out := map[string][]byte{}
-	for _, name := range []string{auditlog.FileName, auditlog.FileName + "-wal"} {
+	for _, name := range []string{audit_log.FileName, audit_log.FileName + "-wal"} {
 		if b, err := os.ReadFile(filepath.Join(h.Dir, "data", name)); err == nil {
 			out[name] = b
 		}
 	}
-	if out[auditlog.FileName] == nil {
-		t.Fatalf("no %s in %s", auditlog.FileName, filepath.Join(h.Dir, "data"))
+	if out[audit_log.FileName] == nil {
+		t.Fatalf("no %s in %s", audit_log.FileName, filepath.Join(h.Dir, "data"))
 	}
 	rows, err := h.Gateway.Store.AuditOutbox(context.Background(), 100000)
 	if err != nil {

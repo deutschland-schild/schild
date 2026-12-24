@@ -13,10 +13,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -150,7 +150,7 @@ func (a *AccessLockService) SetAccess(ctx context.Context, website string, chang
 	next := current.Clone()
 	stored := &accesslock.StoredAccessProtection{Protection: protection, Hash: hash, Epoch: newEpoch(old), UpdatedAt: now, Actor: change.Actor, User: change.User}
 	next.Entries[website] = stored
-	if err := a.storeAndPutInForce(ctx, next, auditlog.One("access_lock.set", website, website, auditedProtection(old), auditedProtection(stored))); err != nil {
+	if err := a.storeAndPutInForce(ctx, next, audit_log.One("access_lock.set", website, website, auditedProtection(old), auditedProtection(stored))); err != nil {
 		return nil, err
 	}
 	a.core.Events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: protection.Scope, Paths: protection.Paths, Except: protection.Except,
@@ -174,7 +174,7 @@ func (a *AccessLockService) removeAccess(ctx context.Context, website, actor, us
 	}
 	next := current.Clone()
 	delete(next.Entries, website)
-	if err := a.storeAndPutInForce(ctx, next, auditlog.One("access_lock.remove", website, website, auditedProtection(old), nil)); err != nil {
+	if err := a.storeAndPutInForce(ctx, next, audit_log.One("access_lock.remove", website, website, auditedProtection(old), nil)); err != nil {
 		return false, err
 	}
 	a.core.Events.Emit(events.AccessProtectionRemoved, time.Now(), events.AccessProtectionEnded{Website: website, Scope: old.Protection.Scope, Actor: actor, User: user, Reason: reason},
@@ -195,7 +195,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 		}
 		next := current.Clone()
 		delete(next.Maintenance, website)
-		if err := a.storeAndPutInForce(ctx, next, auditlog.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(nil))); err != nil {
+		if err := a.storeAndPutInForce(ctx, next, audit_log.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(nil))); err != nil {
 			return nil, err
 		}
 		a.core.Events.Emit(events.AccessProtectionRemoved, now, events.AccessProtectionEnded{Website: website, Scope: access.ScopeSite, Actor: actor, User: user, Reason: "removed"},
@@ -220,7 +220,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 		next.Maintenance = map[string]*accesslock.StoredMaintenance{}
 	}
 	next.Maintenance[website] = maintenance
-	if err := a.storeAndPutInForce(ctx, next, auditlog.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(maintenance))); err != nil {
+	if err := a.storeAndPutInForce(ctx, next, audit_log.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(maintenance))); err != nil {
 		return nil, err
 	}
 	if old == nil {
@@ -233,7 +233,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 
 // storeAndPutInForce writes next to schild.db with the audit entries of the change first,
 // and the file for the front last. Called with changeLock held.
-func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *PersistentAccessLockState, auditEntries func(o auditlog.Origin) []auditlog.Entry) error {
+func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *PersistentAccessLockState, auditEntries func(o audit_log.Origin) []audit_log.Entry) error {
 	raw, err := json.Marshal(next)
 	if err == nil {
 		err = a.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return a.store.Put(ctx, StoreKey, raw) })
@@ -277,7 +277,7 @@ func auditedProtection(stored *accesslock.StoredAccessProtection) map[string]any
 	if stored == nil {
 		return nil
 	}
-	audited := auditlog.AsMap(stored.Protection)
+	audited := audit_log.AsMap(stored.Protection)
 	delete(audited, "website")
 	delete(audited, "password")
 	if stored.Hash != "" {

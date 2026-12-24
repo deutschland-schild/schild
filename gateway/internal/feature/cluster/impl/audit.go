@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -24,9 +24,9 @@ import (
 //
 //   - Ask kind `audit`: question `after`, a place in the order the answering
 //     node stored its entries; answer `epoch` (the name of its audit.db),
-//     `next` and at most auditlog.AskBatch `rows`.
+//     `next` and at most audit_log.AskBatch `rows`.
 //   - A node keeps a cursor per member and epoch, imports what comes
-//     (auditlog.Import checks every entry and never stores an id twice) and
+//     (audit_log.Import checks every entry and never stores an id twice) and
 //     asks on while a full answer came.
 //   - It asks a member when the member's head `s` moved, and after the
 //     safety interval of the events. `s` counts the entries a node writes
@@ -44,7 +44,7 @@ import (
 const askAudit = "audit"
 
 // auditAnswerFull: an answer of this size or more was cut by its size, not
-// by its number of rows (auditlog.After stops at 4 MiB), so more waits.
+// by its number of rows (audit_log.After stops at 4 MiB), so more waits.
 const auditAnswerFull = 3 << 20
 
 type auditQuestion struct {
@@ -193,7 +193,7 @@ func (g *groupData) pullAudit(ctx context.Context, peer string) (more, ok, unkno
 		// What a member hands over is input from outside: Import checks
 		// every entry, skips what is too old here and stores no id twice.
 		ictx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		_, err = s.core.Audit.Import(ictx, ans.Rows[:min(len(ans.Rows), auditlog.AskBatch)])
+		_, err = s.core.Audit.Import(ictx, ans.Rows[:min(len(ans.Rows), audit_log.AskBatch)])
 		cancel()
 		if err != nil {
 			ratelog.Warn(s.core.Log, "cluster: audit entries of another node not stored, asked for again", "from", s.node.PeerName(peer), "err", err)
@@ -203,7 +203,7 @@ func (g *groupData) pullAudit(ctx context.Context, peer string) (more, ok, unkno
 			return false, true, false
 		}
 		_ = s.node.SetMark(key, ans.Epoch+":"+strconv.FormatInt(ans.Next, 10))
-		if len(ans.Rows) < auditlog.AskBatch && len(raw) < auditAnswerFull {
+		if len(ans.Rows) < audit_log.AskBatch && len(raw) < auditAnswerFull {
 			return false, true, false
 		}
 	}

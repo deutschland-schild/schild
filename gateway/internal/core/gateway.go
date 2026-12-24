@@ -10,11 +10,11 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -81,7 +81,7 @@ type Gateway struct {
 	// Store is schild.db, from useStorage on. The storage opened it and closes it.
 	Store *store.Store
 	// Audit is the audit log (FEAT-16): every change with who made it.
-	Audit       *auditlog.Log
+	Audit       *audit_log.Log
 	auditStream io.Writer
 	// retentionRuntime is what people changed of the settings of the retention, under mu.
 	retentionRuntime *retention.RuntimeConfigStore

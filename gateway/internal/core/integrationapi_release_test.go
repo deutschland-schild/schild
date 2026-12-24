@@ -13,7 +13,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviour_impl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -58,7 +58,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	}
 	lifts := func() string {
 		t.Helper()
-		items, _, err := h.Gateway.Audit.List(ctx, auditlog.Filter{Way: "integration"}, "", 50)
+		items, _, err := h.Gateway.Audit.List(ctx, audit_log.Filter{Way: "integration"}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -9,7 +9,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
@@ -153,11 +153,11 @@ func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
 	incident := b.Incident
 	// The incident with the record, so the lift marks it unblocked here.
 	m.noteGroupIncident(b)
-	err := m.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := m.core.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := m.store.NoteLifts(ctx, m.group.state.Now(), incident); err != nil {
 			return err
 		}
-		rec.Add(auditlog.Entry{Action: "block.lift", Operation: "system:release", Actor: auditlog.System(), Subject: incident, Incident: incident,
+		rec.Add(audit_log.Entry{Action: "block.lift", Operation: "system:release", Actor: audit_log.System(), Subject: incident, Incident: incident,
 			Before: map[string]any{"client": b.Key.Addr().String()}})
 		return nil
 	})

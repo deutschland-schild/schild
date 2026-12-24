@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -82,13 +82,13 @@ func TestLoadTakesOverWhatAnOlderVersionStored(t *testing.T) {
 
 func TestChangeStoresOnlyWhatPeopleSet(t *testing.T) {
 	st := openStore(t, map[string]string{StoreKey: `{"events_days":30}`})
-	audit, err := auditlog.Open(t.Context(), st, filepath.Join(t.TempDir(), auditlog.FileName), auditlog.Options{Node: "gw-1", KeepDays: func() int64 { return 365 }, Log: slog.New(slog.DiscardHandler)})
+	audit, err := audit_log.Open(t.Context(), st, filepath.Join(t.TempDir(), audit_log.FileName), audit_log.Options{Node: "gw-1", KeepDays: func() int64 { return 365 }, Log: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { audit.Close() })
 	s := LoadRuntimeConfig(t.Context(), st, slog.New(slog.DiscardHandler))
-	ctx := auditlog.WithOrigin(context.Background(), auditlog.Origin{Operation: "dashboard:updateSettings", Actor: auditlog.Dashboard("admin", "0a1b2c3d")})
+	ctx := audit_log.WithOrigin(context.Background(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
 
 	days, tooMany := 5, 31
 	if err := s.Change(ctx, audit, file, RetentionRuntimeConfig{RawIPDays: &tooMany}); err == nil {
@@ -106,7 +106,7 @@ func TestChangeStoresOnlyWhatPeopleSet(t *testing.T) {
 	if got := s.EffectiveConfig(file); got.RawIPDays != 5 || got.EventsDays != 30 || got.SummariesDays != 90 {
 		t.Errorf("in force: %+v", got)
 	}
-	entries, _, err := audit.List(t.Context(), auditlog.Filter{Action: "settings.set"}, "", 10)
+	entries, _, err := audit.List(t.Context(), audit_log.Filter{Action: "settings.set"}, "", 10)
 	if err != nil || len(entries) != 1 {
 		t.Errorf("%d audit entries, want 1 for the change that was made (%v)", len(entries), err)
 	}

@@ -21,7 +21,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -244,7 +244,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 func (s *ingressSite) recorded(operation string) {
 	s.t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
-		entries, _, err := s.app.Audit.List(s.t.Context(), auditlog.Filter{}, "", auditlog.MaxPage)
+		entries, _, err := s.app.Audit.List(s.t.Context(), audit_log.Filter{}, "", audit_log.MaxPage)
 		if err != nil {
 			s.t.Fatal(err)
 		}

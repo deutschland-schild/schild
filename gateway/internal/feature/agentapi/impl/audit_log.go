@@ -9,7 +9,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/audit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -68,13 +68,13 @@ func callerAddress(r *http.Request) string {
 }
 
 // originOf is the origin of a change a token asks for.
-func originOf(r *http.Request, token *store.AgentToken, op string) auditlog.Origin {
-	return auditlog.Origin{Operation: auditlog.WayAgent + ":" + op, Actor: auditlog.Agent(token.ID, token.Label), Address: callerAddress(r)}
+func originOf(r *http.Request, token *store.AgentToken, op string) audit_log.Origin {
+	return audit_log.Origin{Operation: audit_log.WayAgent + ":" + op, Actor: audit_log.Agent(token.ID, token.Label), Address: callerAddress(r)}
 }
 
 // entryOf starts the entry of the call of r from its origin.
-func entryOf(r *http.Request, action string) auditlog.Entry {
-	o, _ := auditlog.OriginOf(r.Context())
+func entryOf(r *http.Request, action string) audit_log.Entry {
+	o, _ := audit_log.OriginOf(r.Context())
 	return o.Entry(action)
 }
 
@@ -82,12 +82,12 @@ func entryOf(r *http.Request, action string) auditlog.Entry {
 // it is a write, as a call of the API otherwise. token is nil for one
 // that is unknown.
 func (s *AgentAPIService) refusedCall(r *http.Request, token *store.AgentToken, op string) {
-	refused := auditlog.RefusedCall{Action: "agent_api.call", Operation: auditlog.WayAgent + ":any", Actor: auditlog.Actor{Kind: auditlog.WayAgent}, Address: callerAddress(r)}
+	refused := audit_log.RefusedCall{Action: "agent_api.call", Operation: audit_log.WayAgent + ":any", Actor: audit_log.Actor{Kind: audit_log.WayAgent}, Address: callerAddress(r)}
 	if token != nil {
-		refused.Actor = auditlog.Agent(token.ID, token.Label)
+		refused.Actor = audit_log.Agent(token.ID, token.Label)
 	}
-	if action := auditActionOf[auditlog.WayAgent+":"+op]; action != "" && op != "" {
-		refused.Action, refused.Operation = action, auditlog.WayAgent+":"+op
+	if action := auditActionOf[audit_log.WayAgent+":"+op]; action != "" && op != "" {
+		refused.Action, refused.Operation = action, audit_log.WayAgent+":"+op
 	}
 	s.auditLog.Refused(refused)
 }
@@ -130,7 +130,7 @@ func (s *AgentAPIService) listAudit(w http.ResponseWriter, r *http.Request) {
 		}
 		return t
 	}
-	filter := auditlog.Filter{From: at("from"), To: at("to"), Website: str("website", auditWebsitePattern), Action: str("action", auditActionPattern),
+	filter := audit_log.Filter{From: at("from"), To: at("to"), Website: str("website", auditWebsitePattern), Action: str("action", auditActionPattern),
 		Actor: str("actor", auditActorPattern), Subject: str("subject", auditSubjectPattern), SubjectID: str("subject_id", nil),
 		Event: str("event", auditUUIDPattern), Incident: str("incident", auditIncidentPattern)}
 	switch class := query.Get("class"); class {
@@ -141,7 +141,7 @@ func (s *AgentAPIService) listAudit(w http.ResponseWriter, r *http.Request) {
 		bad = true
 	}
 	switch way := query.Get("way"); way {
-	case "", auditlog.WayDashboard, auditlog.WayAgent, auditlog.WayIntegration, auditlog.WayCLI, auditlog.WayConfig, auditlog.WaySystem:
+	case "", audit_log.WayDashboard, audit_log.WayAgent, audit_log.WayIntegration, audit_log.WayCLI, audit_log.WayConfig, audit_log.WaySystem:
 		filter.Way = way
 	default:
 		bad = true
@@ -160,7 +160,7 @@ func (s *AgentAPIService) listAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, next, err := s.auditLog.View(r.Context(), filter, audit.ViewAgent, "", cursor, limit)
-	if errors.Is(err, auditlog.ErrCursor) {
+	if errors.Is(err, audit_log.ErrCursor) {
 		writeProblem(w, http.StatusBadRequest, "invalid", "The cursor is not one of this list.")
 		return
 	}

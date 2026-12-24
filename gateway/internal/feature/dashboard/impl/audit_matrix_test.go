@@ -23,11 +23,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audittest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
@@ -68,15 +68,15 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	t.Helper()
 	out := map[string][]byte{}
 	found := false
-	for _, name := range []string{auditlog.FileName, auditlog.FileName + "-wal"} {
+	for _, name := range []string{audit_log.FileName, audit_log.FileName + "-wal"} {
 		b, err := os.ReadFile(filepath.Join(h.Dir, "data", name))
 		if err == nil {
 			out[name] = b
-			found = found || name == auditlog.FileName
+			found = found || name == audit_log.FileName
 		}
 	}
 	if !found {
-		t.Fatalf("no %s in %s", auditlog.FileName, filepath.Join(h.Dir, "data"))
+		t.Fatalf("no %s in %s", audit_log.FileName, filepath.Join(h.Dir, "data"))
 	}
 	rows, err := h.Gateway.Store.AuditOutbox(context.Background(), 100000)
 	if err != nil {
@@ -94,7 +94,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 // bytes that are stored.
 func storedBodies(t testing.TB, h *apptest.Harness) map[string]string {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(h.Dir, "data", auditlog.FileName)+"?mode=ro&_pragma=busy_timeout(10000)")
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(h.Dir, "data", audit_log.FileName)+"?mode=ro&_pragma=busy_timeout(10000)")
 	if err != nil {
 		t.Fatal(err)
 	}

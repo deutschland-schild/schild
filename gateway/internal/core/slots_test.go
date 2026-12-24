@@ -17,9 +17,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -70,7 +70,7 @@ func (m *slotModule) Stop() {
 	if m.steps.loopRuns.Load() {
 		open = append(open, "loops")
 	}
-	if _, _, err := m.core.Audit.List(context.Background(), auditlog.Filter{}, "", 1); err == nil {
+	if _, _, err := m.core.Audit.List(context.Background(), audit_log.Filter{}, "", 1); err == nil {
 		open = append(open, "audit")
 	}
 	if _, err := m.store.Get(context.Background(), "nothing"); errors.Is(err, store.ErrNotFound) {

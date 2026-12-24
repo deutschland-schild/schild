@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"sync/atomic"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -113,7 +113,7 @@ func (s *RuntimeConfigStore) EffectiveConfig(file RetentionConfig) RetentionConf
 
 // Change stores the fields that change sets, with the entry of the audit log in the
 // same transaction. After an error everything is as before.
-func (s *RuntimeConfigStore) Change(ctx context.Context, audit *auditlog.Log, file RetentionConfig, change RetentionRuntimeConfig) error {
+func (s *RuntimeConfigStore) Change(ctx context.Context, audit *audit_log.Log, file RetentionConfig, change RetentionRuntimeConfig) error {
 	next := s.current.with(change)
 	if err := next.Check(); err != nil {
 		return err
@@ -122,7 +122,7 @@ func (s *RuntimeConfigStore) Change(ctx context.Context, audit *auditlog.Log, fi
 	if err != nil {
 		return err
 	}
-	entry := auditlog.One("settings.set", "retention", "",
+	entry := audit_log.One("settings.set", "retention", "",
 		map[string]any{"retention": effectiveConfig(file, s.current)}, map[string]any{"retention": effectiveConfig(file, next)})
 	if err := audit.Change(ctx, entry, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
 		return err

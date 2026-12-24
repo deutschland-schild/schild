@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
@@ -22,7 +22,7 @@ import (
 type ruleSettings struct {
 	// dependencies
 	store *store.Store
-	audit *auditlog.Log
+	audit *audit_log.Log
 	// told is called after each change.
 	told func(ctx context.Context)
 
@@ -160,7 +160,7 @@ func (s *ruleSettings) change(ctx context.Context, repository rules.Repository, 
 	if err := changes.Check(); err != nil {
 		return err
 	}
-	entry := auditlog.One("rule_repository.set", repository.String(), "", auditState(before, repository), auditState(base.With(changes), repository))
+	entry := audit_log.One("rule_repository.set", repository.String(), "", auditState(before, repository), auditState(base.With(changes), repository))
 	if err := s.audit.Change(ctx, entry, func(ctx context.Context) error {
 		if err := s.put(ctx, changes); err != nil {
 			return err

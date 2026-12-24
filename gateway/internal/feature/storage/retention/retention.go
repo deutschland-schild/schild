@@ -17,7 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -25,7 +25,7 @@ import (
 type Retention struct {
 	// dependencies
 	store *store.Store
-	audit *auditlog.Log
+	audit *audit_log.Log
 	// settings are the effective ones. They are asked for at every pass, so a change in the dashboard or a
 	// reload needs no restart.
 	settings func() RetentionConfig
@@ -37,7 +37,7 @@ type Retention struct {
 	sizeCapWarnedAt time.Time
 }
 
-func NewRetention(st *store.Store, audit *auditlog.Log, settings func() RetentionConfig, log *slog.Logger) *Retention {
+func NewRetention(st *store.Store, audit *audit_log.Log, settings func() RetentionConfig, log *slog.Logger) *Retention {
 	return &Retention{store: st, audit: audit, settings: settings, log: log}
 }
 
@@ -133,9 +133,9 @@ func (r *Retention) deleteOldAuditEntries(ctx context.Context) {
 // auditExpiredOwnIPs writes allowlist.remove for the own IPs whose time is over,
 // in the transaction that removes them (store.Retention.Expired).
 func (r *Retention) auditExpiredOwnIPs(ctx context.Context, gone []store.AllowEntry) error {
-	var entries []auditlog.Entry
+	var entries []audit_log.Entry
 	for i := range gone {
-		entries = append(entries, auditlog.Entry{Action: "allowlist.remove", Operation: "system:expiry", Actor: auditlog.System(),
+		entries = append(entries, audit_log.Entry{Action: "allowlist.remove", Operation: "system:expiry", Actor: audit_log.System(),
 			Subject: gone[i].ID, Before: gone[i].AuditState()})
 	}
 	return r.audit.Write(ctx, entries...)
@@ -159,13 +159,13 @@ func (r *Retention) auditExpiredTokens(ctx context.Context) {
 		if v, err := r.store.AuditState(ctx, mark); err != nil || v != "" {
 			continue
 		}
-		have, _, err := r.audit.List(ctx, auditlog.Filter{Action: "token.expire", Subject: "token", SubjectID: t.ID}, "", 1)
+		have, _, err := r.audit.List(ctx, audit_log.Filter{Action: "token.expire", Subject: "token", SubjectID: t.ID}, "", 1)
 		if err != nil {
 			continue
 		}
-		err = r.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+		err = r.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 			if len(have) == 0 {
-				rec.Add(auditlog.Entry{Action: "token.expire", Operation: "system:expiry", Actor: auditlog.System(), Subject: t.ID, Time: t.Expires,
+				rec.Add(audit_log.Entry{Action: "token.expire", Operation: "system:expiry", Actor: audit_log.System(), Subject: t.ID, Time: t.Expires,
 					Before: map[string]any{"scope": t.Scope, "label": t.Label, "expires": t.Expires.UTC().Format(time.RFC3339)}})
 			}
 			return r.store.SetAuditState(ctx, mark, "1")

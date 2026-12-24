@@ -25,6 +25,7 @@ var (
 	gatePackage      = "internal/feature/hot_path/impl/gate"
 	corePackage      = "internal/core"
 	storePackage     = "internal/feature/storage/store"
+	auditLogPackage  = "internal/feature/audit_log"
 
 	// featurePackages import of each other the contract only.
 	featurePackages = []string{
@@ -92,6 +93,7 @@ var (
 		"internal/feature/accesslock",
 		"internal/feature/agentapi",
 		"internal/feature/allowlist",
+		"internal/feature/audit_log",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
@@ -149,6 +151,7 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
+		"internal/feature/audit_log",
 		"internal/feature/waf_crowdsec",
 	}
 )
@@ -178,7 +181,7 @@ func featureOf(pkg string) string {
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
 func TestNamedPackagesExist(t *testing.T) {
-	named := slices.Concat([]string{contractsPackage, gatePackage, corePackage, storePackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules, exportsMoreThanNeeded)
+	named := slices.Concat([]string{contractsPackage, gatePackage, corePackage, storePackage, auditLogPackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules, exportsMoreThanNeeded)
 	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -275,10 +278,14 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			// a build with a contract has no implementation in it (RFC-0153). The
 			// contract of a feature can be more than one package, as waf and
 			// waf/ruleset: these may know each other.
+			//
+			// The audit log is none of the others: an entry is part of the change it is about,
+			// so a contract can name it.
 			// TEMPORARY: the rows of all tables lie in the storage, and some contracts
 			// name them, until each table lies with its owner.
 			ownContract := toContract && featureOf(target) == featureOf(pkgRel)
-			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && target != storePackage || target == corePackage) {
+			nameable := target == storePackage || target == auditLogPackage
+			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && !nameable || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
 			}
 
@@ -375,15 +382,19 @@ func TestModuleImports(t *testing.T) {
 //
 // The storage is no such feature: every build has it, it shares nothing itself, and the group
 // reads and writes the shared rows in it. Nor is the hot path, whose contract says what the
-// stage of the group is.
+// stage of the group is, nor the audit log: the group writes entries about its own members.
+//
+// TEMPORARY: the group also hands on the entries of the audit log itself, because its heads say
+// how far a member is. That leaves when the exchange lies in feature/audit_log/for_cluster.
 func TestClusterNamesNoFeature(t *testing.T) {
+	notShared := []string{"", "cluster", "storage", "hot_path", "audit_log"}
 	walkNonTestGoFiles(t, "internal/feature/cluster", func(path, _ string, file *ast.File) {
 		for _, imp := range file.Imports {
 			target, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {
 				continue
 			}
-			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); feature != "" && !slices.Contains([]string{"cluster", "storage", "hot_path"}, feature) {
+			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); !slices.Contains(notShared, feature) {
 				t.Errorf("%s: imports %s; let %s bring it in feature/%s/for_cluster", path, target, feature, feature)
 			}
 		}

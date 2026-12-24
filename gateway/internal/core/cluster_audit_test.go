@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
 
 // auditEntry is a change as a handler of the dashboard writes it.
-func auditEntry(subject string, at time.Time) auditlog.Entry {
-	return auditlog.Entry{Action: "allowlist.add", Operation: "dashboard:addAllowlistEntry", Actor: auditlog.Dashboard("admin", "0a1b2c3d"),
+func auditEntry(subject string, at time.Time) audit_log.Entry {
+	return audit_log.Entry{Action: "allowlist.add", Operation: "dashboard:addAllowlistEntry", Actor: audit_log.Dashboard("admin", "0a1b2c3d"),
 		Subject: subject, After: map[string]any{"ip": "203.0.113.7", "level": "no_block"}, Time: at}
 }
 
@@ -28,7 +28,7 @@ func (g *groupNode) writeAudit(t *testing.T, subject string, at time.Time) {
 
 // auditOf is how many entries a node holds for a subject or, with an
 // action, of that action.
-func auditOf(t *testing.T, g *groupNode, f auditlog.Filter) int {
+func auditOf(t *testing.T, g *groupNode, f audit_log.Filter) int {
 	t.Helper()
 	items, _, err := g.h.Gateway.Audit.List(context.Background(), f, "", 0)
 	if err != nil {
@@ -50,7 +50,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	b.start(t)
 	holds := func(g *groupNode, subject string, n int) {
 		t.Helper()
-		g.h.WaitFor(g.name+" holds the entry "+subject, func() bool { return auditOf(t, g, auditlog.Filter{SubjectID: subject}) == n })
+		g.h.WaitFor(g.name+" holds the entry "+subject, func() bool { return auditOf(t, g, audit_log.Filter{SubjectID: subject}) == n })
 	}
 	a.writeAudit(t, "al_old", time.Now().Add(-72*time.Hour))
 	a.writeAudit(t, "al_1", time.Time{})
@@ -73,19 +73,19 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 		for _, subject := range []string{"al_1", "al_2", "al_3", "al_4"} {
 			holds(g, subject, 1)
 		}
-		g.h.WaitFor(g.name+" holds the start of every log", func() bool { return auditOf(t, g, auditlog.Filter{Action: "audit.start"}) == 3 })
+		g.h.WaitFor(g.name+" holds the start of every log", func() bool { return auditOf(t, g, audit_log.Filter{Action: "audit.start"}) == 3 })
 	}
 	// A change that arrives from another node writes no entry there: the
 	// setting is changed on web-2 by a call, and every node holds the one
 	// entry of web-2.
 	days := 11
-	call := auditlog.WithOrigin(context.Background(), auditlog.Origin{Operation: "dashboard:updateSettings", Actor: auditlog.Dashboard("admin", "0a1b2c3d")})
+	call := audit_log.WithOrigin(context.Background(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
 	if _, err := b.h.Gateway.Apply(call, modules.SettingsPatch{Retention: &retention.RetentionRuntimeConfig{EventsDays: &days}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range nodes {
 		g.h.WaitFor(g.name+" holds the setting of web-2 and its entry", func() bool {
-			return g.h.Gateway.Config().Retention.EventsDays == days && auditOf(t, g, auditlog.Filter{Action: "settings.set"}) == 1
+			return g.h.Gateway.Config().Retention.EventsDays == days && auditOf(t, g, audit_log.Filter{Action: "settings.set"}) == 1
 		})
 	}
 	// Every node was asked by every node now. What is older than
@@ -97,18 +97,18 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 		if g == c {
 			want = 0
 		}
-		if got := auditOf(t, g, auditlog.Filter{SubjectID: "al_old"}); got != want {
+		if got := auditOf(t, g, audit_log.Filter{SubjectID: "al_old"}); got != want {
 			t.Errorf("%s holds the entry of three days ago %d times, want %d", g.name, got, want)
 		}
 		for _, subject := range []string{"al_1", "al_2", "al_3", "al_4"} {
-			if got := auditOf(t, g, auditlog.Filter{SubjectID: subject}); got != 1 {
+			if got := auditOf(t, g, audit_log.Filter{SubjectID: subject}); got != 1 {
 				t.Errorf("%s holds %s %d times", g.name, subject, got)
 			}
 		}
-		if got := auditOf(t, g, auditlog.Filter{Action: "settings.set"}); got != 1 {
+		if got := auditOf(t, g, audit_log.Filter{Action: "settings.set"}); got != 1 {
 			t.Errorf("%s holds %d entries of the one change of a setting", g.name, got)
 		}
-		if got := auditOf(t, g, auditlog.Filter{Action: "audit.start"}); got != 3 {
+		if got := auditOf(t, g, audit_log.Filter{Action: "audit.start"}); got != 3 {
 			t.Errorf("%s holds %d entries audit.start, want one per node", g.name, got)
 		}
 		if n := g.h.Gateway.Audit.Counters(); n.Differing != 0 || n.Skipped != 0 {

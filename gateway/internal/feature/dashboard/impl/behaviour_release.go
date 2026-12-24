@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -121,7 +121,7 @@ func releaseLabel(label string) string {
 // client, in a group also of those that do not run on this node. A single
 // gateway notes no lift for a group, and still opens the transaction.
 func (s *DashboardService) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, lifted []string) error {
-	return s.audit.Tx(ctx, func(txCtx context.Context, rec *auditlog.Rec) error {
+	return s.audit.Tx(ctx, func(txCtx context.Context, rec *audit_log.Rec) error {
 		if err := s.store.NoteLifts(txCtx, p.now, lifted...); err != nil {
 			return err
 		}
@@ -131,7 +131,7 @@ func (s *DashboardService) releaseTx(ctx context.Context, r *http.Request, p *re
 }
 
 // recordReleaseLifts writes one block.lift per incident, once each.
-func (s *DashboardService) recordReleaseLifts(r *http.Request, lifted []string, ip netip.Addr, rec *auditlog.Rec) {
+func (s *DashboardService) recordReleaseLifts(r *http.Request, lifted []string, ip netip.Addr, rec *audit_log.Rec) {
 	seen := map[string]bool{}
 	for _, incident := range lifted {
 		if seen[incident] {
@@ -146,7 +146,7 @@ func (s *DashboardService) recordReleaseLifts(r *http.Request, lifted []string, 
 
 // recordRelease writes client.release with what the release set: the
 // exception, and the allowlist entry with its own audit entry.
-func (s *DashboardService) recordRelease(ctx context.Context, r *http.Request, p *releasePlan, rec *auditlog.Rec) error {
+func (s *DashboardService) recordRelease(ctx context.Context, r *http.Request, p *releasePlan, rec *audit_log.Rec) error {
 	e := s.newAuditEntry(r, "client.release", "releaseClient")
 	state := map[string]any{"client": p.ip.String(), "allow": p.req.Allow}
 	if p.req.Scenario != "" {

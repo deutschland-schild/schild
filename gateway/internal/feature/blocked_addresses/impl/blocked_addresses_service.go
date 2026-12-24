@@ -10,8 +10,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -101,7 +101,7 @@ func (s *BlockedAddressesService) Block(ctx context.Context, b blocked_addresses
 	}
 	b.ID, b.SetBy, b.Since, b.Until = "wb_"+msg.NewID()[:12], contractapi.SetByIntegration, now, now.Add(d)
 	kept = append(kept, b)
-	err = s.storeAndPutInForce(ctx, kept, auditlog.One("block.set", b.ID, b.Website, nil, map[string]any{
+	err = s.storeAndPutInForce(ctx, kept, audit_log.One("block.set", b.ID, b.Website, nil, map[string]any{
 		"client":     clientOf(b),
 		"duration_s": int(d / time.Second),
 		"until":      b.Until.Format(time.RFC3339),
@@ -131,13 +131,13 @@ func (s *BlockedAddressesService) Unblock(ctx context.Context, website, id strin
 	if old.SetBy != contractapi.SetByIntegration {
 		return true, false, nil
 	}
-	return true, true, s.storeAndPutInForce(ctx, slices.Delete(list, i, i+1), auditlog.One("block.lift", old.ID, website,
+	return true, true, s.storeAndPutInForce(ctx, slices.Delete(list, i, i+1), audit_log.One("block.lift", old.ID, website,
 		map[string]any{"client": clientOf(old), "until": old.Until.Format(time.RFC3339)}, nil))
 }
 
 // storeAndPutInForce stores list with its audit entry first.
 // Called with changeLock held.
-func (s *BlockedAddressesService) storeAndPutInForce(ctx context.Context, list []blocked_addresses.BlockedAddress, entry func(auditlog.Origin) []auditlog.Entry) error {
+func (s *BlockedAddressesService) storeAndPutInForce(ctx context.Context, list []blocked_addresses.BlockedAddress, entry func(audit_log.Origin) []audit_log.Entry) error {
 	raw, err := json.Marshal(list)
 	if err != nil {
 		return err

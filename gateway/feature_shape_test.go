@@ -23,6 +23,7 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
+	"audit_log",
 	"waf_crowdsec",
 }
 
@@ -296,14 +297,12 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // goes with the events, the audit log and the incidents, which become modules, and with
 // the tables, which go to their owners.
 var coreStillImports = map[string][]string{
-	"internal/core":                        {"agentapi", "allowlist", "behaviour", "bots", "dashboard", "hot_path", "metrics", "monitoring", "storage", "waf"},
-	"internal/core/auditlog":               {"storage"},
-	"internal/core/auditlog/audit_command": {"storage"},
-	"internal/core/command_line":           {"storage"},
-	"internal/core/eventlog":               {"metrics", "storage"},
-	"internal/core/gateway_of_config":      {"cluster", "hot_path"},
-	"internal/core/modules":                {"storage"},
-	"internal/core/released_clients":       {"storage"},
+	"internal/core":                   {"agentapi", "allowlist", "audit_log", "behaviour", "bots", "dashboard", "hot_path", "metrics", "monitoring", "storage", "waf"},
+	"internal/core/command_line":      {"audit_log", "storage"},
+	"internal/core/eventlog":          {"metrics", "storage"},
+	"internal/core/gateway_of_config": {"cluster", "hot_path"},
+	"internal/core/modules":           {"audit_log", "storage"},
+	"internal/core/released_clients":  {"storage"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer

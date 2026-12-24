@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/audit"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // changePage is the answer of listChanges: the changes of the website's
@@ -36,7 +36,7 @@ func (s *IntegrationAPIService) listChanges(w http.ResponseWriter, r *http.Reque
 		}
 		limit = n
 	}
-	var f auditlog.Filter
+	var f audit_log.Filter
 	var err error
 	if v := q.Get("from"); v != "" {
 		if f.From, err = time.Parse(time.RFC3339, v); err != nil {

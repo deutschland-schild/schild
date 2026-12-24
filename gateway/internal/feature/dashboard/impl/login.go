@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -40,9 +40,9 @@ var unknownUserHash = sync.OnceValue(func() string { return passhash.Hash("schil
 // password, a changed password. The actor is the new session. The subject
 // is the user without a name: every viewer sees a subject, the name of a
 // person stands with the actor alone.
-func (s *DashboardService) newSessionStartEntry(r *http.Request, operation string, session *store.Session) auditlog.Entry {
+func (s *DashboardService) newSessionStartEntry(r *http.Request, operation string, session *store.Session) audit_log.Entry {
 	e := s.newAuditEntry(r, "session.start", operation)
-	e.Actor = auditlog.Dashboard(session.User, auditlog.SessionID(session.TokenHash))
+	e.Actor = audit_log.Dashboard(session.User, audit_log.SessionID(session.TokenHash))
 	return e
 }
 
@@ -84,13 +84,13 @@ func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 	hash := passhash.Hash(req.Password)
 	session, token := s.newSession("admin")
 	var exists bool
-	err := s.audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
+	err := s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := s.store.CreateFirstUser(ctx, store.User{Name: "admin", Hash: hash, Role: "admin"}); err != nil {
 			exists = true
 			return err
 		}
 		e := s.newAuditEntry(r, "password.setup", "setupPassword")
-		e.Actor = auditlog.Dashboard(session.User, auditlog.SessionID(session.TokenHash))
+		e.Actor = audit_log.Dashboard(session.User, audit_log.SessionID(session.TokenHash))
 		e.After = map[string]any{"password": true}
 		rec.Add(e, s.newSessionStartEntry(r, "setupPassword", session))
 		return s.store.CreateSession(ctx, *session)
@@ -259,7 +259,7 @@ func (s *DashboardService) login(w http.ResponseWriter, r *http.Request) {
 	}
 	succeeded()
 	session, token := s.newSession(u.Name)
-	err = s.audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
+	err = s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) error {
 		rec.Add(s.newSessionStartEntry(r, "login", session))
 		return s.store.CreateSession(ctx, *session)
 	})
@@ -273,7 +273,7 @@ func (s *DashboardService) login(w http.ResponseWriter, r *http.Request) {
 
 func (s *DashboardService) logout(w http.ResponseWriter, r *http.Request) {
 	session := sessionOf(r)
-	err := s.audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
+	err := s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) error {
 		rec.Add(s.newAuditEntry(r, "session.end", "logout"))
 		return s.store.DeleteSession(ctx, session.TokenHash)
 	})
@@ -313,7 +313,7 @@ func (s *DashboardService) changePassword(w http.ResponseWriter, r *http.Request
 	// on is a new session, stored with the change.
 	hash := passhash.Hash(req.NewPassword)
 	next, token := s.newSession(session.User)
-	err = s.audit.Tx(r.Context(), func(ctx context.Context, rec *auditlog.Rec) error {
+	err = s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := s.store.SetPassword(ctx, session.User, hash); err != nil {
 			return err
 		}

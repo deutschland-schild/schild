@@ -9,9 +9,9 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/config"
@@ -37,7 +37,7 @@ type IntegrationAPIService struct {
 	settings config.IntegrationAPIConfig
 	core     modules.SchildCore
 	websites func() *modules.WebsitesOfConfig // of the config that runs
-	auditLog *auditlog.Log                    // nil in tests of a part
+	auditLog *audit_log.Log                   // nil in tests of a part
 	log      *slog.Logger
 	// exceptions are the rule exceptions (nil: their operations answer 404).
 	exceptions *modules.ExceptionDeps

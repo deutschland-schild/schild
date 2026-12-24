@@ -10,7 +10,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // serveCall guards a call of the API and runs the operation the route names:
@@ -149,8 +149,8 @@ func (s *IntegrationAPIService) dispatch(w http.ResponseWriter, r *http.Request,
 		defer cancel()
 	}
 	if op.write {
-		ctx = auditlog.WithOrigin(ctx, auditlog.Origin{Operation: auditlog.WayIntegration + ":" + op.id,
-			Actor: auditlog.Integration(caller.key.ID, caller.key.Label, contract.ShortSession(caller.session.ID), caller.session.Actor), Address: callerAddress(r)})
+		ctx = audit_log.WithOrigin(ctx, audit_log.Origin{Operation: audit_log.WayIntegration + ":" + op.id,
+			Actor: audit_log.Integration(caller.key.ID, caller.key.Label, contract.ShortSession(caller.session.ID), caller.session.Actor), Address: callerAddress(r)})
 	}
 	answer := &bufferedAnswer{header: http.Header{}, status: 200}
 	s.mux.ServeHTTP(answer, r.WithContext(ctx))

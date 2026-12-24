@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
@@ -249,7 +249,7 @@ func findingState(host, finding, object string) map[string]any {
 // after the change and before the answer; false when it could not be
 // written (the answer is made).
 func (s *ServerCheckService) writeAuditEntry(w http.ResponseWriter, r *http.Request, action, subject, reason string, before, after any) bool {
-	o, _ := auditlog.OriginOf(r.Context())
+	o, _ := audit_log.OriginOf(r.Context())
 	en := o.Entry(action)
 	en.Subject, en.Reason, en.Before, en.After = subject, reason, before, after
 	return dashboard.Written(w, s.core.Log, s.core.Audit.Write(r.Context(), en))

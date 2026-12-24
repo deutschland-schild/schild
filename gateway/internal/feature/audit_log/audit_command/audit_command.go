@@ -20,9 +20,9 @@ import (
 	"unicode"
 	"unicode/utf16"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -107,7 +107,7 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	if len(pos) > 0 && !check {
 		return usageError{fmt.Errorf("audit: unknown argument %q", pos[0])}
 	}
-	f := auditlog.Filter{Website: *website, Actor: *token, Action: *action}
+	f := audit_log.Filter{Website: *website, Actor: *token, Action: *action}
 	if *since != "" {
 		d, err := parseSince(*since)
 		if err != nil {
@@ -134,7 +134,7 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	l, err := auditlog.OpenRead(ctx, st, filepath.Join(dir, auditlog.FileName), cfg.NodeName)
+	l, err := audit_log.OpenRead(ctx, st, filepath.Join(dir, audit_log.FileName), cfg.NodeName)
 	if err != nil {
 		return fmt.Errorf("audit: %w", err)
 	}
@@ -159,7 +159,7 @@ func parseSince(s string) (time.Duration, error) {
 
 // auditList prints the entries of a filter, newest first: page by page, so
 // a long log does not have to fit into memory as a whole.
-func auditList(ctx context.Context, l *auditlog.Log, f auditlog.Filter, asJSON bool, out io.Writer) error {
+func auditList(ctx context.Context, l *audit_log.Log, f audit_log.Filter, asJSON bool, out io.Writer) error {
 	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
 	if !asJSON {
 		fmt.Fprintln(tw, "TIME\tWAY\tWHO\tACTION\tOBJECT\tWEBSITE\tCHANGE")
@@ -169,7 +169,7 @@ func auditList(ctx context.Context, l *auditlog.Log, f auditlog.Filter, asJSON b
 	// page may be met in both. It is printed once.
 	first := map[string]bool{}
 	for cursor := ""; ; {
-		items, next, err := l.List(ctx, f, cursor, auditlog.MaxPage)
+		items, next, err := l.List(ctx, f, cursor, audit_log.MaxPage)
 		if err != nil {
 			return fmt.Errorf("audit: %w", err)
 		}
@@ -230,7 +230,7 @@ func newestFirst(items []map[string]any) {
 }
 
 // auditCheck names the holes of the logs this node wrote.
-func auditCheck(ctx context.Context, l *auditlog.Log, out io.Writer) error {
+func auditCheck(ctx context.Context, l *audit_log.Log, out io.Writer) error {
 	holes, err := l.Holes(ctx)
 	if err != nil {
 		return fmt.Errorf("audit check: %w", err)
@@ -289,17 +289,17 @@ func auditColumns(e map[string]any) []string {
 	actor, subject := auditObj(e, "actor"), auditObj(e, "subject")
 	who := ""
 	switch auditStr(actor, "kind") {
-	case auditlog.WayDashboard:
+	case audit_log.WayDashboard:
 		who = auditStr(actor, "user")
 		if s := auditStr(actor, "session"); s != "" {
 			who = strings.TrimSpace(who + " (session " + s + ")")
 		}
-	case auditlog.WayAgent, auditlog.WayIntegration:
+	case audit_log.WayAgent, audit_log.WayIntegration:
 		who = strings.TrimSpace(auditStr(actor, "id") + " " + auditStr(actor, "label"))
 		if b := auditStr(actor, "on_behalf_of"); b != "" {
 			who += " for " + b
 		}
-	case auditlog.WayCLI:
+	case audit_log.WayCLI:
 		who = auditStr(actor, "account")
 	default:
 		who = auditStr(actor, "kind")

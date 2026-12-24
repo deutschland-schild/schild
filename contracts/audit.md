@@ -1,6 +1,6 @@
 # Audit log (D108, MVP-36)
 
-Who changed what, when, through which way, and what it was before. One list for the dashboard, the agent API, the CLI, the configuration, and the integration API (MVP-35). Built in the gateway (`gateway/internal/core/auditlog`), not yet measured; section 11 says where the build differs from this text. Legacy spec: [FEAT-16](../specs/features/audit-log-and-server-check.md).
+Who changed what, when, through which way, and what it was before. One list for the dashboard, the agent API, the CLI, the configuration, and the integration API (MVP-35). Built in the gateway (`gateway/internal/feature/audit_log`), not yet measured; section 11 says where the build differs from this text. Legacy spec: [FEAT-16](../specs/features/audit-log-and-server-check.md).
 
 Go: `contract/audit`. Vectors: `audit` (input [audit.schema.json](audit.schema.json)), cross-checked by `tools/crosscheck.py`. An entry: [audit-entry.schema.json](audit-entry.schema.json). The closed list of actions: [audit-actions.json](audit-actions.json).
 

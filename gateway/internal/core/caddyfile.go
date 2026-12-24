@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -94,7 +94,7 @@ func (gw *Gateway) FirstConfigRuns(ctx context.Context) {
 func (gw *Gateway) auditLoaded(ctx context.Context, n *caddy_config.CheckedCaddyfile) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditWait)
 	defer cancel()
-	if err := gw.auditCaddyConfig(ctx, n.Ingress.JSON, auditlog.Origin{}); err != nil {
+	if err := gw.auditCaddyConfig(ctx, n.Ingress.JSON, audit_log.Origin{}); err != nil {
 		gw.log.Error("audit log: the applied configuration is not recorded", "source", configSourceCaddyfile, "err", err)
 	}
 }

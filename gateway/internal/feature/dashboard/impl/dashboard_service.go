@@ -11,11 +11,11 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -53,7 +53,7 @@ type DashboardService struct {
 	settings dashboardconfig.DashboardConfig
 	// audit takes the entry of a change in the transaction of that change
 	// (FEAT-16). Nil in tests of a part: the change happens without an entry.
-	audit           *auditlog.Log
+	audit           *audit_log.Log
 	runningWebsites func() *modules.WebsitesOfConfig
 	startedAt       time.Time // of the gateway, not of this config
 	// listenAddress is settings.Listen; its host passes the check of the host name
