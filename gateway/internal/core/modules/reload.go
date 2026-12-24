@@ -12,12 +12,26 @@ import (
 // LocksWebsites is a module that keeps visitors out of websites. While a
 // website is locked, a reload that changes how it is served is refused: it
 // could open the website.
+//
+// TEMPORARY: the comparison becomes a check of accesslock itself (RFC-0174).
 type LocksWebsites interface {
 	// LockedWebsites are the ids of the websites that are locked now.
 	LockedWebsites() []string
-	// HoldLocks keeps every change of the locks waiting until release is
-	// called. A reload holds them, so none is set for a website it takes away.
-	HoldLocks() (release func())
+}
+
+// PausesChangesDuringReload is a service that changes nothing of its own while a config is
+// checked and swapped. Otherwise a website could be locked after the check has found it open,
+// and the new config would serve it without the lock.
+//
+// A change waits for the end of the pause, it is not refused. What is in force stays in
+// force, so requests are answered as before.
+type PausesChangesDuringReload interface {
+	// PauseChanges returns when no change runs any more. When another pause runs, it waits
+	// for the end of that one first.
+	PauseChanges()
+	// ResumeChanges ends the pause. It follows each PauseChanges exactly once, also when the
+	// config was refused.
+	ResumeChanges()
 }
 
 // HasWebsiteSettings is a module with settings that follow the name of a website.

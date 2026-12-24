@@ -81,7 +81,7 @@ func sameListeners(running, next []byte) error {
 }
 
 // checkLocked refuses a config that takes a website with an access lock or a
-// maintenance mode out of how it is served. Called with the access lock held.
+// maintenance mode out of how it is served. Called while the changes are paused.
 func (gw *Gateway) checkLocked(running ingressInForce, next *sites.View, nextJSON []byte) error {
 	gone, err := gw.lockedAndGone(running, gw.Sites.View(), next, nextJSON)
 	if err != nil {
@@ -95,7 +95,7 @@ func (gw *Gateway) checkLocked(running ingressInForce, next *sites.View, nextJSO
 
 // lockedAndGone returns the websites with an access lock or a maintenance
 // mode that next would not serve as cur does. nextJSON is the config of
-// next, with the websites bound. Called with the access lock held.
+// next, with the websites bound. Called while the changes are paused.
 //
 // Such a website has to be served by the same routes as before: everything
 // in the config that can decide a request for one of its names stays as it
@@ -145,20 +145,6 @@ func (gw *Gateway) lockedWebsites() []string {
 	}
 	slices.Sort(ids)
 	return slices.Compact(ids)
-}
-
-// holdLocks keeps the locks of the websites as they are until release is
-// called.
-func (gw *Gateway) holdLocks() (release func()) {
-	var held []func()
-	for _, m := range gw.modules.Load().locksWebsites {
-		held = append(held, m.HoldLocks())
-	}
-	return func() {
-		for _, f := range held {
-			f()
-		}
-	}
 }
 
 // settingsLeft names the websites of cur that next no longer has and that

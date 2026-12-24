@@ -10,7 +10,6 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
@@ -123,12 +122,12 @@ func (a *AccessLockService) IntegrationEndpoints() []integrationapi.Endpoint {
 	return for_integration_api.Endpoints(a)
 }
 
-// HoldLocks lets a reload finish before a lock changes: nobody locks a website that
-// the reload takes away.
-func (a *AccessLockService) HoldLocks() (release func()) {
-	a.changeLock.Lock()
-	return sync.OnceFunc(a.changeLock.Unlock)
-}
+// PauseChanges has every change of a lock wait until the reload is through, also one that
+// comes from the group: nobody locks a website that the reload takes away. The configs of a
+// gateway share changeLock, so a change through the next one waits as well.
+func (a *AccessLockService) PauseChanges() { a.changeLock.Lock() }
+
+func (a *AccessLockService) ResumeChanges() { a.changeLock.Unlock() }
 
 // LockedWebsites are the websites with an access lock or a maintenance mode.
 func (a *AccessLockService) LockedWebsites() []string {
@@ -347,6 +346,7 @@ func auditedMaintenance(maintenance *accesslock.StoredMaintenance) map[string]an
 var (
 	_ modules.SchildService                       = (*AccessLockService)(nil)
 	_ modules.LocksWebsites                       = (*AccessLockService)(nil)
+	_ modules.PausesChangesDuringReload           = (*AccessLockService)(nil)
 	_ accesslock.AccessLocks                      = (*AccessLockService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AccessLockService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)

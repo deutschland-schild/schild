@@ -5,6 +5,7 @@ package caddyplugin
 import (
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,9 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
 // TestSitesFromElsewhereRefused: a gateway that started with a Caddyfile from
@@ -113,5 +116,65 @@ func TestProxyModeReloadsWithAccessLock(t *testing.T) {
 	waitTCP(t, addr, 10*time.Second)
 	if _, body := do(t, addr, "/", ""); body == "app ok" {
 		t.Fatal("the locked website is open")
+	}
+}
+
+// TestALockWaitsForTheReload (AC-13 of RFC-0174): a lock that is set after the check of a
+// reload waits for its end, and the website answers as before until then. When the reload
+// took the website away, nothing is locked. When Caddy refused the config after the check,
+// the lock is in force.
+func TestALockWaitsForTheReload(t *testing.T) {
+	const website = "b.example.test"
+	for name, refused := range map[string]bool{"loaded": false, "refused": true} {
+		t.Run(name, func(t *testing.T) {
+			s := startIngress(t, "a.example.test", website)
+			s.write(s.caddyfile, s.text("a.example.test"))
+			cfg, err := s.adapt()
+			if err != nil {
+				t.Fatal(err)
+			}
+			request := overOneConnection(t, s.addr)
+			if code, body := request(website); body != "app ok" {
+				t.Fatalf("a request before the reload: %d %q", code, body)
+			}
+			set := make(chan error, 1)
+			during := func() {
+				go func() {
+					set <- lockCommand(t.Context(), s.app, host_commands.Request{Op: host_commands.OpAccessSet, Website: website,
+						Access: &host_commands.AccessSet{Scope: access.ScopeSite, Password: "correct horse battery"}})
+				}()
+				select {
+				case err := <-set:
+					t.Errorf("the lock did not wait for the reload: %v", err)
+					set <- err
+				case <-time.After(300 * time.Millisecond):
+				}
+				if code, body := request(website); body != "app ok" {
+					t.Errorf("a request during the reload: %d %q", code, body)
+				}
+			}
+			if refused {
+				refusedWith(t, cfg, during)
+			} else if err := loadWith(t, cfg, during); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case err = <-set:
+			case <-time.After(10 * time.Second):
+				t.Fatal("the lock still waits after the reload")
+			}
+			if !refused {
+				if err == nil || !strings.Contains(err.Error(), "unknown website") {
+					t.Fatalf("a lock for the website that is gone: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if code, body := doHost(t, website, s.addr, "/", ""); code != http.StatusServiceUnavailable {
+				t.Errorf("the locked website answers %d %q", code, body)
+			}
+		})
 	}
 }

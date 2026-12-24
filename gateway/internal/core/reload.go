@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -59,16 +60,19 @@ type SiteChange struct {
 	// the ones that run stay).
 	site    *config.Site
 	modules *moduleSet
-	unlock  func() // lets the access lock change again
+	// paused are the services that change nothing until the reload is through. They are
+	// those that ran at the check, also when Apply has replaced them.
+	paused []modules.PausesChangesDuringReload
+	resume sync.Once
 }
 
 // CheckLoad checks whether a config with the schild.yaml body, read from
 // path, and the Caddyfile file (nil: none) can take the place of the running
 // one. ownSites: the operator wrote the sites of the config for Caddy, and
 // schild does not know them (an xcaddy build). It changes nothing. Until
-// Discard nobody sets an access lock or a maintenance mode, so none is set for
-// a website the config takes away.
-func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, loaded LoadedModules) (*SiteChange, error) {
+// Apply or Discard the changes of the services stay paused, such as those of an
+// access lock. After an error they are not.
+func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, loaded LoadedModules) (checked *SiteChange, err error) {
 	c, err := gw.CheckSite(path, body)
 	if err != nil {
 		return nil, err
@@ -76,7 +80,12 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 	if err := gw.checkSameGroup(loaded.Factories); err != nil {
 		return nil, err
 	}
-	c.unlock = gw.holdLocks()
+	c.paused = gw.pauseChanges()
+	defer func() {
+		if checked == nil { // after a panic too
+			c.resumeChanges()
+		}
+	}()
 	switch {
 	case file != nil:
 		if c.routes = file.Replaces != ""; c.routes {
@@ -99,10 +108,25 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 		c.modules, err = gw.makeModules(ctx, loaded, c.site)
 	}
 	if err != nil {
-		c.unlock()
 		return nil, err
 	}
 	return c, nil
+}
+
+// pauseChanges has the running services change nothing of their own, until resumeChanges
+// gets what it returns.
+func (gw *Gateway) pauseChanges() []modules.PausesChangesDuringReload {
+	paused := gw.modules.Load().pausesChanges
+	for _, m := range paused {
+		m.PauseChanges()
+	}
+	return paused
+}
+
+func resumeChanges(paused []modules.PausesChangesDuringReload) {
+	for _, m := range paused {
+		m.ResumeChanges()
+	}
 }
 
 // settingsFile is the content of the schild.yaml that runs.
@@ -114,7 +138,7 @@ func (gw *Gateway) settingsFile() map[string]any {
 
 // checkNothingLocked refuses a config with sites schild does not know while a
 // website has an access lock or a maintenance mode: the config may serve it
-// without them. Called with the access lock held.
+// without them. Called while the changes are paused.
 func (gw *Gateway) checkNothingLocked() error {
 	cur := gw.Sites.View()
 	on := slices.DeleteFunc(gw.lockedWebsites(), func(id string) bool {
@@ -128,7 +152,13 @@ func (gw *Gateway) checkNothingLocked() error {
 }
 
 // Discard ends the change, applied or not.
-func (c *SiteChange) Discard() { c.unlock() }
+func (c *SiteChange) Discard() { c.resumeChanges() }
+
+// resumeChanges ends the pause of CheckLoad once: Discard also comes after Apply, when
+// the next reload may have paused the same services.
+func (c *SiteChange) resumeChanges() {
+	c.resume.Do(func() { resumeChanges(c.paused) })
+}
 
 // CheckSite checks whether the schild.yaml body, read from path, can take
 // the place of the running one. It changes nothing.
@@ -151,12 +181,12 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 		return nil, &StartOnlyError{Keys: keys}
 	}
 	gw.useRuntimeRetention(next)
-	return &SiteChange{gw: gw, base: base, site: next, unlock: func() {}}, nil
+	return &SiteChange{gw: gw, base: base, site: next}, nil
 }
 
 // Apply puts the change in force. Settings made in the dashboard stay.
 func (c *SiteChange) Apply(ctx context.Context) error {
-	defer c.unlock()
+	defer c.resumeChanges()
 	if c.next != nil {
 		c.applyCaddyfile(ctx)
 	}
