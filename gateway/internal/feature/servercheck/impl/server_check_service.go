@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -59,6 +60,16 @@ func (s *ServerCheckService) Connect(others modules.Others) error {
 	with, err := modules.FindOrAbsent(others, cluster.Alone)
 	s.group = with.Group()
 	return err
+}
+
+// GroupExchanges bring the newest report of each gateway to the others.
+func (s *ServerCheckService) GroupExchanges() []cluster.GroupExchange {
+	return []cluster.GroupExchange{for_cluster.NewHostReportExchange(s, s.core.Log).GroupExchange()}
+}
+
+// SharedValues are the accepted findings of all gateways.
+func (s *ServerCheckService) SharedValues() []cluster.SharedValue {
+	return []cluster.SharedValue{for_cluster.SharedAcceptedFindings(s, func() cluster.Group { return s.group })}
 }
 
 // DashboardEndpoints are the operations of the Server section.
@@ -175,6 +186,7 @@ var (
 	_ modules.SchildService                = (*ServerCheckService)(nil)
 	_ modules.ConnectsToOthers             = (*ServerCheckService)(nil)
 	_ servercheck.HostReports              = (*ServerCheckService)(nil)
+	_ cluster.HasGroupExchanges            = (*ServerCheckService)(nil)
 	_ cluster.HasSharedValues              = (*ServerCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*ServerCheckService)(nil)
 	_ servercheck.CheckedHosts             = (*ServerCheckService)(nil)

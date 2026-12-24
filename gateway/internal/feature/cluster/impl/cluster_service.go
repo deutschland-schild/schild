@@ -6,7 +6,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -31,8 +30,8 @@ type connectedModules struct {
 	counts          group.SharesCounts
 	routes          group.TakesGroupRoutes
 	rules           waf.Rules
-	hostReports     servercheck.HostReports
 	monitoring      monitoring.Monitoring
+	exchanges       []group.GroupExchange
 	sharedValues    []group.HasSharedValues
 	sharedTables    []group.HasSharedTables
 	followSharedKey []group.FollowsSharedKey
@@ -49,8 +48,8 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	c.counts, errs[1] = modules.FindOrAbsent[group.SharesCounts](others, nil)
 	c.routes, errs[2] = modules.FindOrAbsent(others, group.NoTakerOfGroupRoutes)
 	c.rules, errs[3] = modules.FindOrAbsent[waf.Rules](others, nil)
-	c.hostReports, errs[4] = modules.FindOrAbsent(others, servercheck.NoHostReports)
-	c.monitoring, errs[5] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	c.monitoring, errs[4] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	c.exchanges, errs[5] = exchangesOf(modules.All[group.HasGroupExchanges](others))
 	c.sharedValues = modules.All[group.HasSharedValues](others)
 	c.sharedTables = modules.All[group.HasSharedTables](others)
 	c.followSharedKey = modules.All[group.FollowsSharedKey](others)
