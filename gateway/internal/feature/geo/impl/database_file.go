@@ -6,34 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_preflight"
 )
-
-// databaseOnHost looks at the files of the lookup without a service, for `schild preflight`.
-type databaseOnHost struct {
-	settings config.GeoConfig
-	getenv   func(string) string
-}
-
-func NewDatabaseOnHost(settings config.GeoConfig, getenv func(string) string) for_preflight.DatabaseOnHost {
-	return databaseOnHost{settings: settings, getenv: getenv}
-}
-
-func (d databaseOnHost) DatabaseFile() (file string, ok bool) {
-	return FindDatabaseFile(d.settings.DBPath)
-}
-
-func (d databaseOnHost) MissingNote() string { return missingDatabaseNote(d.settings) }
-
-func (d databaseOnHost) DownloadDirectory() string { return downloadDirectory(d.settings) }
-
-func (d databaseOnHost) TokenProblem() string {
-	u := &databaseUpdater{provider: d.settings.Provider, tokenFile: d.settings.TokenFile, getenv: d.getenv}
-	if _, failure := u.readToken(); failure != nil {
-		return failure.detail
-	}
-	return ""
-}
 
 // FindDatabaseFile returns the country database that is opened for path: the file itself or
 // that of the container image.

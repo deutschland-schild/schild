@@ -1,4 +1,4 @@
-package for_preflight_test
+package impl
 
 import (
 	"encoding/json"
@@ -8,14 +8,6 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
-)
-
-// TEST ONLY: a distinctive string to search for.
-const (
-	testMMAccount = "999001"
-	testMMKey     = "TESTONLYmaxmindLic3nse00"
 )
 
 func TestDownloadLines(t *testing.T) {
@@ -29,7 +21,7 @@ func TestDownloadLines(t *testing.T) {
 		if err := os.WriteFile(path, []byte(`{"apps": {"schild": {"modules": {"geo": `+string(module)+`}}}}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		out, err := for_preflight.Checks(impl.NewDatabaseOnHost).Host(path, getenv)
+		out, err := PreflightChecks().Host(path, getenv)
 		if err != nil {
 			t.Fatal(err)
 		}
