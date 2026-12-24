@@ -115,8 +115,8 @@ func alsoUse(g *Gate, m Modules) {
 	if m.HumanCheck == nil {
 		m.HumanCheck = NoModules().HumanCheck
 	}
-	if m.Monitoring == nil {
-		m.Monitoring = now.Monitoring
+	if m.Finished == nil {
+		m.Finished = now.Finished
 	}
 	if m.Group == nil {
 		m.Group = now.Group
@@ -142,7 +142,7 @@ func humanCheckStage(t *testing.T, state *humancheck.HumanCheckState, catalogue 
 // withoutMonitoring is g with monitoring.enabled false.
 func withoutMonitoring(g *Gate) {
 	m := *g.mods.Load()
-	m.Monitoring = nil
+	m.Finished = nil
 	g.UseModules(m)
 }
 

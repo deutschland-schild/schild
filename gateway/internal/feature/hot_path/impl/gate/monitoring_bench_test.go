@@ -10,6 +10,7 @@ import (
 
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -33,7 +34,7 @@ func benchMonitor(b *testing.B, g *Gate, eng *bots.BotDetector, withRing bool) {
 	}
 	b.Cleanup(func() { _ = m.Close() })
 	m.UseBots(eng)
-	alsoUse(g, Modules{Monitoring: m})
+	alsoUse(g, Modules{Finished: []hot_path.FinishedStage{m}})
 }
 
 // BenchmarkGateMonitoring measures what counting adds to a request that passes:

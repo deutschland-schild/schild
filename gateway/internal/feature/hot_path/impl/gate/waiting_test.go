@@ -17,6 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
@@ -323,7 +324,7 @@ func TestWaitingPageUnderLoadSkipsWAF(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	alsoUse(g, Modules{Monitoring: m})
+	alsoUse(g, Modules{Finished: []hot_path.FinishedStage{m}})
 	wafOf(g).SetTimeout(time.Minute)
 	wafOf(g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 2, QueueWait: time.Millisecond})
 	h := newHolder("headers")

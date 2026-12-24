@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // HotPathService is the way of a request in one config:
@@ -34,8 +33,7 @@ func NewHotPathService(state *HotPathState) *HotPathService {
 	return &HotPathService{state: state}
 }
 
-// Connect finds what the gate asks. TEMPORARY: the monitoring has no stage yet
-// and is nil when the build lacks it (RFC-0174).
+// Connect finds what the gate asks.
 func (s *HotPathService) Connect(others modules.Others) error {
 	geo, err := modules.FindOrAbsent(others, hot_path.NoGeoStage)
 	if err != nil {
@@ -85,13 +83,6 @@ func (s *HotPathService) Connect(others modules.Others) error {
 	s.asks.Finished = nil
 	for _, module := range modules.All[hot_path.ProvidesFinishedStage](others) {
 		s.asks.Finished = append(s.asks.Finished, module.FinishedStage())
-	}
-	numbers, err := modules.FindOrAbsent(others, monitoring.NoMonitoring)
-	if err != nil {
-		return err
-	}
-	if n := numbers.Numbers(); n != nil { // a nil pointer is no nil interface
-		s.asks.Monitoring = n
 	}
 	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
 	if err != nil {

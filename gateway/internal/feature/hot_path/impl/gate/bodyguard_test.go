@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -213,7 +214,7 @@ func TestBodySharedAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	alsoUse(e.g, Modules{Monitoring: m})
+	alsoUse(e.g, Modules{Finished: []hot_path.FinishedStage{m}})
 	s := e.g.Settings()
 	s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1, 4
 	e.g.SetSettings(s)

@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
@@ -118,4 +119,7 @@ var (
 	_ cluster.AddsVitals        = (*MonitoringService)(nil)
 	_ modules.TakesSettings     = (*MonitoringService)(nil)
 	_ modules.ConnectsToOthers  = (*MonitoringService)(nil)
+
+	_ hot_path.ProvidesFinishedStage = (*MonitoringService)(nil)
+	_ hot_path.FinishedStage         = (*Monitor)(nil)
 )

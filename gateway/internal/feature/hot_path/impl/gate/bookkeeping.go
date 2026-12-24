@@ -62,8 +62,8 @@ var protocols = map[string]string{"HTTP/1.0": "http/1.0", "HTTP/1.1": "http/1.1"
 
 var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 
-// RecordRequest writes down what became of the request: counters, monitoring, metrics,
-// behaviour, incident and event. Of a request that was checked more than once, s is the state
+// RecordRequest writes down what became of the request: counters, metrics,
+// incident, event and what the listeners make of it. Of a request that was checked more than once, s is the state
 // of the last check.
 func (s *requestState) RecordRequest(request hot_path.FinishedRequest) {
 	g, now := s.gate, request.Facts.Start.Add(request.Duration)
@@ -76,13 +76,8 @@ func (s *requestState) RecordRequest(request hot_path.FinishedRequest) {
 	if g.Summary != nil {
 		g.Summary(outcome, request.Facts.Geo.Country, now)
 	}
-	// Whether an event is written is decided here, before the monitor
-	// records the request, so the request ring (FEAT-11) can carry the event
-	// id.
+	// Before the listeners: the monitoring shows a request with its event.
 	request.Logged, request.Sampled = g.isLogged(&request, now)
-	if s.mods.Monitoring != nil {
-		countRequest(s.mods.Monitoring, &request)
-	}
 	if g.Metrics != nil {
 		g.Metrics.Requests.WithLabelValues(outcome).Inc()
 		if request.WAFInspected {
@@ -92,15 +87,20 @@ func (s *requestState) RecordRequest(request hot_path.FinishedRequest) {
 	if s.watched != nil && !request.Answered {
 		s.watched.Finished(request)
 	}
-	for _, stage := range s.mods.Finished {
-		stage.Finished(request)
-	}
+	s.mods.tellFinished(request)
 	if request.DrewIncident() && g.Events != nil {
 		g.writeIncident(&request, s.incidentKey)
 	}
 	if request.Logged {
 		g.emit(&request)
 	}
+}
+
+// RecordPanic tells the listeners of a request whose handler panicked and was answered 503
+// by the Caddy adapter. website is that of the site block.
+func (g *Gate) RecordPanic(r *http.Request, website string) {
+	g.mods.Load().tellFinished(hot_path.FinishedRequest{Panicked: true, Request: r, Status: http.StatusServiceUnavailable,
+		Facts: hot_path.RequestFacts{Website: g.websiteOf(r, website)}})
 }
 
 // isLogged decides whether this request writes an event, and whether it counts as sampled.

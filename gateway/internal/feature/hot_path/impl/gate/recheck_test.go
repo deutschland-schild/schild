@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -26,7 +27,7 @@ func recheckEnv(t *testing.T, mode string) (*tenv, *impl.Monitor) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	alsoUse(e.g, Modules{Monitoring: m})
+	alsoUse(e.g, Modules{Finished: []hot_path.FinishedStage{m}})
 	return e, m
 }
 

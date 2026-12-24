@@ -30,11 +30,8 @@ var notYetInShape = []string{
 // names nobody else uses. All other rules hold for them.
 //
 // TEMPORARY: a package leaves the list when those names are private. The test fails for
-// one that has none left and is still listed, so the list only shrinks. The contract of
-// hot_path is here for another reason: its stages wait for the features that bring them
-// (RFC-0174).
+// one that has none left and is still listed, so the list only shrinks.
 var exportsMoreThanNeeded = []string{
-	"internal/feature/hot_path",
 	"internal/feature/hot_path/impl/admission/memlimit",
 	"internal/feature/hot_path/impl/gate",
 	"internal/feature/servercheck/host_agent",
@@ -338,7 +335,7 @@ func TestCoreImportsNoFeature(t *testing.T) {
 // TEMPORARY: a feature leaves the list when it brings its stage into its folder for_hot_path
 // and the hot path calls the interface it defines itself (RFC-0174). The test fails for a
 // new import, and for one that is gone and still listed, so the list only shrinks.
-var hotPathStillImports = []string{"events", "metrics", "monitoring"}
+var hotPathStillImports = []string{"events", "metrics"}
 
 // TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
 func TestHotPathImportsNoFeature(t *testing.T) {

@@ -20,7 +20,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -59,10 +58,7 @@ type Modules struct {
 	// Inspect runs the requests through the rules (FEAT-02). NoInspectStage: no
 	// module of the build does, and requests pass only while Gate.RulesOff says so.
 	Inspect hot_path.InspectStage
-	// Monitoring counts every finished request (FEAT-11). nil: its module is not
-	// in the build, or monitoring.enabled is false.
-	Monitoring monitoring.CountsRequests
-	// Finished are those who listen to the end of every request.
+	// Finished are those who listen to the end of every request, in no order.
 	Finished []hot_path.FinishedStage
 }
 
@@ -84,6 +80,12 @@ func NoModules() Modules {
 // nobodyInspects: the build has no module with rules. One that has none yet is
 // there all the same.
 func (m *Modules) nobodyInspects() bool { return m.Inspect == hot_path.NoInspectStage.InspectStage() }
+
+func (m *Modules) tellFinished(request hot_path.FinishedRequest) {
+	for _, stage := range m.Finished {
+		stage.Finished(request)
+	}
+}
 
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not
 // be inspected never reaches the backend (limits reject it, an inspection that

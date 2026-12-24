@@ -1,4 +1,4 @@
-package gate
+package impl
 
 import (
 	"net/http"
@@ -10,11 +10,21 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// countRequest hands one finished request to the monitor (FEAT-11 counting point:
-// every request that reached the handler, forwarded or stopped). The
-// monitoring.Request lives on the stack; nothing here allocates for a request
-// without a detection.
-func countRequest(monitor monitoring.CountsRequests, request *hot_path.FinishedRequest) {
+// FinishedStage counts every request (FEAT-11). Through a reload it is the same one: none is
+// lost and none counts twice.
+func (m *MonitoringService) FinishedStage() hot_path.FinishedStage {
+	if m.state.monitor == nil {
+		return hot_path.NoFinishedStage.FinishedStage()
+	}
+	return m.state.monitor
+}
+
+// Finished waits for no disk and keeps nothing of request.
+func (m *Monitor) Finished(request hot_path.FinishedRequest) { m.Record(countedRequestOf(&request)) }
+
+// countedRequestOf is what the monitoring wants to know of a request. It allocates only for
+// one with a detection.
+func countedRequestOf(request *hot_path.FinishedRequest) monitoring.Request {
 	facts := &request.Facts
 	q := monitoring.Request{R: request.Request, Website: facts.Website, Class: classOf(request), Status: request.Status, WaitingPage: request.WaitingPage,
 		BytesIn: request.BytesIn, BytesOut: request.BytesOut, Total: request.Duration, UpstreamDur: request.UpstreamDuration, Timed: request.Timed, Rechecked: request.Rechecked,
@@ -52,11 +62,13 @@ func countRequest(monitor monitoring.CountsRequests, request *hot_path.FinishedR
 		// an alert with an event (observe mode, false positive review).
 		q.Pin = request.DrewIncident() || alert
 	}
-	monitor.Record(q)
+	return q
 }
 
 func classOf(request *hot_path.FinishedRequest) monitoring.Class {
 	switch {
+	case request.Panicked:
+		return monitoring.FailPanic
 	case request.LimitCode != "":
 		return classOfLimit(request)
 	case request.Answered:
@@ -97,14 +109,6 @@ func classOfAnswer(request *hot_path.FinishedRequest) monitoring.Class {
 		return monitoring.Challenged
 	}
 	return monitoring.BlockedBehaviour
-}
-
-// RecordPanic counts a request whose handler panicked and was answered 503
-// by the Caddy adapter (fail_closed_by.panic). website is that of the site block.
-func (g *Gate) RecordPanic(r *http.Request, website string) {
-	if m := g.mods.Load().Monitoring; m != nil {
-		m.Record(monitoring.Request{R: r, Website: g.websiteOf(r, website), Class: monitoring.FailPanic, Status: http.StatusServiceUnavailable})
-	}
 }
 
 // distinct lists every distinct rule id of a detection (FEAT-11 counts detections

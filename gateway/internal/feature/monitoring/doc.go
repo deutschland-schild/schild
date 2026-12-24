@@ -15,7 +15,8 @@
 //
 // # API
 //
-// The gateway tells CountsRequests about each finished request. Others can use:
+// The hot path tells the module what became of each request (impl/for_hot_path.go). Others can
+// use:
 //
 //   - Monitor, NodeView: read the numbers, as the APIs do
 //   - RequestObserver: get each request that was served

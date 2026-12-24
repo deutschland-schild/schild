@@ -59,7 +59,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	m.UseBots(eng)
-	alsoUse(e.g, Modules{Monitoring: m})
+	alsoUse(e.g, Modules{Finished: []hot_path.FinishedStage{m}})
 	c := crawlers.NewCrawlersState(&bots.BotsService{BotDetector: eng}, time.Now())
 	if p != nil {
 		st := crawlers.NewPersistentCrawlersState()

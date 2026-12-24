@@ -2,7 +2,6 @@ package gate
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -53,7 +53,7 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	alsoUse(e.g, Modules{Monitoring: m})
+	alsoUse(e.g, Modules{Finished: []hot_path.FinishedStage{m}})
 	for i := 0; i < 10; i++ {
 		if r := e.do(t, "GET", "/search", "", "", nil); r.StatusCode != 200 {
 			t.Fatalf("request %d: %d", i, r.StatusCode)
@@ -75,29 +75,9 @@ func TestMonitorCountsPanics(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	alsoUse(e.g, Modules{Monitoring: m})
+	alsoUse(e.g, Modules{Finished: []hot_path.FinishedStage{m}})
 	e.g.RecordPanic(r, "")
 	if c := liveCounters(t, m); c.Requests != 1 || c.FailClosedBy.Panic != 1 {
 		t.Fatalf("counters: %+v", c)
-	}
-}
-
-// Every rule id of a detection is counted, not only the first eight (FEAT-11
-// measurement finding 3a).
-func TestRuleIDsNotCut(t *testing.T) {
-	var matched []string
-	for i := 0; i < 23; i++ {
-		matched = append(matched, fmt.Sprint(941100+i))
-	}
-	matched = append(matched, "941100", "1000007")
-	ids := distinct(matched)
-	if len(ids) != 24 {
-		t.Fatalf("got %d ids: %v", len(ids), ids)
-	}
-	if ids[0] != "941100" || ids[22] != fmt.Sprint(941122) || ids[23] != "1000007" {
-		t.Fatalf("ids: %v", ids)
-	}
-	if distinct(nil) != nil {
-		t.Fatal("no matches, no ids")
 	}
 }
