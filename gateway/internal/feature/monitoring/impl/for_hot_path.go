@@ -6,7 +6,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -20,13 +19,13 @@ func (m *MonitoringService) FinishedStage() hot_path.FinishedStage {
 }
 
 // Finished waits for no disk and keeps nothing of request.
-func (m *Monitor) Finished(request hot_path.FinishedRequest) { m.Record(countedRequestOf(&request)) }
+func (m *Monitor) Finished(request hot_path.FinishedRequest) { m.record(countedRequestOf(&request)) }
 
 // countedRequestOf is what the monitoring wants to know of a request. It allocates only for
 // one with a detection.
-func countedRequestOf(request *hot_path.FinishedRequest) monitoring.Request {
+func countedRequestOf(request *hot_path.FinishedRequest) countedRequest {
 	facts := &request.Facts
-	q := monitoring.Request{R: request.Request, Website: facts.Website, Class: classOf(request), Status: request.Status, WaitingPage: request.WaitingPage,
+	q := countedRequest{R: request.Request, Website: facts.Website, Class: classOf(request), Status: request.Status, WaitingPage: request.WaitingPage,
 		BytesIn: request.BytesIn, BytesOut: request.BytesOut, Total: request.Duration, UpstreamDur: request.UpstreamDuration, Timed: request.Timed, Rechecked: request.Rechecked,
 		Client: facts.Client, Country: facts.Geo.Country, ASN: facts.Geo.ASN, ASOrg: facts.Geo.ASOrg, NetClass: facts.Geo.NetClass,
 		Start: facts.Start, Score: request.WAFScore, RingRules: request.WAFTopRules, Crawler: request.CrawlersDecided}
@@ -37,19 +36,19 @@ func countedRequestOf(request *hot_path.FinishedRequest) monitoring.Request {
 	if wouldBlock {
 		q.WBReason = request.WouldBlockReason
 	}
-	if q.Class == monitoring.Forwarded {
+	if q.Class == classForwarded {
 		q.WouldBlock = wouldBlock
 		q.WouldRL = request.BehaviourOverObservedLimit
 		switch request.UpstreamFailure {
 		case hot_path.UpstreamUnreachable:
-			q.Upstream = monitoring.UpstreamError
+			q.Upstream = upstreamError
 		case hot_path.UpstreamTooSlow:
-			q.Upstream = monitoring.UpstreamTimeout
+			q.Upstream = upstreamTimeout
 		}
 	}
 	// A would_block of the crawler policy alone is no WAF detection (FEAT-07).
 	alert := q.WouldBlock && !request.CrawlersDecided
-	q.Detection = q.Class == monitoring.BlockedWAF || alert
+	q.Detection = q.Class == classBlockedWAF || alert
 	if q.Detection {
 		q.Rules = distinct(request.WAFRuleKeys)
 	}
@@ -65,50 +64,50 @@ func countedRequestOf(request *hot_path.FinishedRequest) monitoring.Request {
 	return q
 }
 
-func classOf(request *hot_path.FinishedRequest) monitoring.Class {
+func classOf(request *hot_path.FinishedRequest) requestClass {
 	switch {
 	case request.Panicked:
-		return monitoring.FailPanic
+		return classFailPanic
 	case request.LimitCode != "":
 		return classOfLimit(request)
 	case request.Answered:
 		return classOfAnswer(request)
 	case request.Outcome == decide.Blocked && !request.Forwarded:
-		return monitoring.BlockedWAF
+		return classBlockedWAF
 	}
-	return monitoring.Forwarded
+	return classForwarded
 }
 
 // classOfLimit: a limit refuses with 503 when the gateway is the reason, and with another
 // status when the request is.
-func classOfLimit(request *hot_path.FinishedRequest) monitoring.Class {
+func classOfLimit(request *hot_path.FinishedRequest) requestClass {
 	if request.Status != http.StatusServiceUnavailable {
-		return monitoring.RejectedLimit
+		return classRejectedLimit
 	}
 	switch request.LimitCode {
 	case hard_limits.ErrBusy.Code:
-		return monitoring.FailBusy
+		return classFailBusy
 	case hard_limits.ErrTimeout.Code:
 		if request.NotReady {
-			return monitoring.FailNotReady
+			return classFailNotReady
 		}
-		return monitoring.FailTimeout
+		return classFailTimeout
 	}
-	return monitoring.FailBodyBusy
+	return classFailBodyBusy
 }
 
-func classOfAnswer(request *hot_path.FinishedRequest) monitoring.Class {
+func classOfAnswer(request *hot_path.FinishedRequest) requestClass {
 	switch {
 	case request.CrawlersDecided:
-		return monitoring.BlockedCrawler
+		return classBlockedCrawler
 	case request.Status == http.StatusTooManyRequests:
-		return monitoring.RateLimited
+		return classRateLimited
 	case len(request.Sources) > 0 && strings.HasPrefix(request.Sources[0], "distributed:shape"):
-		return monitoring.BlockedWAF // FEAT-06 shape_block counts with the WAF (contract)
+		return classBlockedWAF // FEAT-06 shape_block counts with the WAF (contract)
 	case request.HumanCheckAnswered:
-		return monitoring.Challenged
+		return classChallenged
 	}
-	return monitoring.BlockedBehaviour
+	return classBlockedBehaviour
 }
 
 // distinct lists every distinct rule id of a detection (FEAT-11 counts detections

@@ -9,29 +9,28 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 )
 
 // outcomeOf maps a request class to the contract's RequestOutcome
 // (Challenged has none: it is stopped, so never a visitor).
-func outcomeOf(c monitoring.Class, would bool) string {
+func outcomeOf(c requestClass, would bool) string {
 	switch c {
-	case monitoring.Forwarded:
+	case classForwarded:
 		if would {
 			return "would_block"
 		}
 		return "passed"
-	case monitoring.BlockedWAF:
+	case classBlockedWAF:
 		return "blocked_waf"
-	case monitoring.BlockedBehaviour:
+	case classBlockedBehaviour:
 		return "blocked_behaviour"
-	case monitoring.RateLimited:
+	case classRateLimited:
 		return "rate_limited"
-	case monitoring.RejectedLimit:
+	case classRejectedLimit:
 		return "rejected_limit"
-	case monitoring.Challenged:
+	case classChallenged:
 		return "challenged"
 	}
 	return "fail_closed"
@@ -44,19 +43,19 @@ func outcomeOf(c monitoring.Class, would bool) string {
 // website.
 func TestVisitorRuleMatchesContract(t *testing.T) {
 	uas := append([]string{"", "curl/8.5", "python-requests/2.31"}, uaCorpus...)
-	classes := []monitoring.Class{monitoring.Forwarded, monitoring.BlockedWAF, monitoring.BlockedBehaviour, monitoring.RateLimited, monitoring.RejectedLimit, monitoring.Challenged, monitoring.FailTimeout, monitoring.FailBusy, monitoring.FailNotReady, monitoring.FailPanic}
+	classes := []requestClass{classForwarded, classBlockedWAF, classBlockedBehaviour, classRateLimited, classRejectedLimit, classChallenged, classFailTimeout, classFailBusy, classFailNotReady, classFailPanic}
 	reg := testSites(t)
 	for _, ua := range uas {
 		for _, c := range classes {
 			for _, would := range []bool{false, true} {
-				if would && c != monitoring.Forwarded {
+				if would && c != classForwarded {
 					continue
 				}
 				rc := newTestRecorder(time.Now())
 				rc.websites = newSlotsOfRunningWebsites(reg, websites.MaxTracked)
 				r := siteReq("shop.example.org", "/")
 				r.Header.Set("User-Agent", ua)
-				rc.record(&monitoring.Request{R: r, Website: "shop.example.org", Class: c, WouldBlock: would, Status: 200, Client: netip.MustParseAddr("198.51.100.7")})
+				rc.record(&countedRequest{R: r, Website: "shop.example.org", Class: c, WouldBlock: would, Status: 200, Client: netip.MustParseAddr("198.51.100.7")})
 				info := rc.userAgents.Load().classify(ua)
 				uaClass, cat := cm.UAClasses[info.Class], cm.BotCategories[info.Bot]
 				out := outcomeOf(c, would)
@@ -84,7 +83,7 @@ func TestRecordBotDoesNotAllocate(t *testing.T) {
 	rc.websites = newSlotsOfRunningWebsites(testSites(t), websites.MaxTracked)
 	r := siteReq("shop.example.org", "/robots.txt")
 	r.Header.Set("User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")
-	q := monitoring.Request{R: r, Website: "shop.example.org", Class: monitoring.Forwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.66"), Country: "US", ASN: 15169, NetClass: "hosting"}
+	q := countedRequest{R: r, Website: "shop.example.org", Class: classForwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.66"), Country: "US", ASN: 15169, NetClass: "hosting"}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q)
 	}
@@ -117,22 +116,22 @@ func TestVisitorEstimates(t *testing.T) {
 	}
 	defer m.Close()
 	m.Sample(now.Add(-5 * time.Second))
-	rec := func(ua, ip string, c monitoring.Class) {
+	rec := func(ua, ip string, c requestClass) {
 		r := siteReq("shop.example.org", "/produkt")
 		r.Header.Set("User-Agent", ua)
-		m.Record(monitoring.Request{R: r, Website: "shop.example.org", Class: c, Status: 200, Client: netip.MustParseAddr(ip), Country: "DE", NetClass: "residential"})
+		m.record(countedRequest{R: r, Website: "shop.example.org", Class: c, Status: 200, Client: netip.MustParseAddr(ip), Country: "DE", NetClass: "residential"})
 	}
 	for s := 1; s <= 600; s++ {
 		at := now.Add(time.Duration(s) * time.Second)
 		m.flushWrites()
 		if s%10 == 1 {
-			rec(chromeUA, "198.51.100.1", monitoring.Forwarded)
-			rec(uaCorpus[1], "198.51.100.2", monitoring.Forwarded)
-			rec(uaCorpus[4], "2001:db8:1:2::5", monitoring.Forwarded)
-			rec(chromeUA, "203.0.113.50", monitoring.BlockedWAF)
-			rec(uaCorpus[5], "192.0.2.10", monitoring.Forwarded) // Googlebot
-			rec(uaCorpus[6], "192.0.2.11", monitoring.Forwarded) // GPTBot
-			rec("curl/8.5", "192.0.2.12", monitoring.RateLimited)
+			rec(chromeUA, "198.51.100.1", classForwarded)
+			rec(uaCorpus[1], "198.51.100.2", classForwarded)
+			rec(uaCorpus[4], "2001:db8:1:2::5", classForwarded)
+			rec(chromeUA, "203.0.113.50", classBlockedWAF)
+			rec(uaCorpus[5], "192.0.2.10", classForwarded) // Googlebot
+			rec(uaCorpus[6], "192.0.2.11", classForwarded) // GPTBot
+			rec("curl/8.5", "192.0.2.12", classRateLimited)
 		}
 		m.Tick(at)
 	}
@@ -228,7 +227,7 @@ func TestRecordOwnReferrerDoesNotAllocate(t *testing.T) {
 	for _, ref := range []string{"https://a.kunden.example.org/start", "https://www.google.com/search"} {
 		r := newReq("/produkt", chromeUA, ref)
 		r.Host = "shop.example.org"
-		q := monitoring.Request{R: r, Website: "shop.example.org", Class: monitoring.Forwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.50"), Country: "DE", NetClass: "residential"}
+		q := countedRequest{R: r, Website: "shop.example.org", Class: classForwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.50"), Country: "DE", NetClass: "residential"}
 		for i := 0; i < len(rc.shards)*2; i++ {
 			rc.record(&q)
 		}

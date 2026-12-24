@@ -23,7 +23,7 @@ func TestRecordWithRingDoesNotAllocate(t *testing.T) {
 	rc := newTestRecorder(time.Now())
 	rc.requestRing = ring
 	r := newReq("/blog/my-post", chromeUA, "https://www.google.com/search")
-	q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, UpstreamDur: 2 * time.Millisecond,
+	q := countedRequest{R: r, Class: classForwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, UpstreamDur: 2 * time.Millisecond,
 		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: "residential",
 		EventID: msg.NewID(), Start: time.Now(), RingRules: [3]string{"942100"}, NRingRules: 1, Score: 5, WouldBlock: true, WBReason: "gateway_observe"}
 	for i := 0; i < len(rc.shards)*2; i++ {
@@ -48,7 +48,7 @@ func TestRecordFeedsRing(t *testing.T) {
 	rc.requestRing = ring
 	now := time.Now()
 	ev := msg.NewID()
-	q := monitoring.Request{R: newReq("/user/12345/edit", chromeUA, "https://chatgpt.com/"), Class: monitoring.BlockedWAF, Status: 403, Total: time.Millisecond,
+	q := countedRequest{R: newReq("/user/12345/edit", chromeUA, "https://chatgpt.com/"), Class: classBlockedWAF, Status: 403, Total: time.Millisecond,
 		Client: netip.MustParseAddr("192.0.2.10"), Country: "AT", ASN: 1, EventID: ev, Start: now, RingRules: [3]string{"941100", "942100"}, NRingRules: 2, Score: 10, Detection: true}
 	rc.record(&q)
 	ring.Flush()
@@ -81,7 +81,7 @@ func BenchmarkRecordWithRing(b *testing.B) {
 				rc.requestRing = ring
 			}
 			r := newReq("/blog/my-post", chromeUA, "https://www.google.com/search")
-			q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, Client: netip.MustParseAddr("192.0.2.10"),
+			q := countedRequest{R: r, Class: classForwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, Client: netip.MustParseAddr("192.0.2.10"),
 				Country: "DE", ASN: 3320, NetClass: "residential", Start: time.Now()}
 			b.ReportAllocs()
 			b.ResetTimer()
@@ -104,7 +104,7 @@ func TestRingFiltersIPAndUserAgent(t *testing.T) {
 	rc.requestRing = ring
 	now := time.Now()
 	add := func(path, ua, ip string) {
-		q := monitoring.Request{R: newReq(path, ua, ""), Class: monitoring.Forwarded, Status: 200, Total: time.Millisecond,
+		q := countedRequest{R: newReq(path, ua, ""), Class: classForwarded, Status: 200, Total: time.Millisecond,
 			Client: netip.MustParseAddr(ip), Country: "DE", Start: now}
 		rc.record(&q)
 	}

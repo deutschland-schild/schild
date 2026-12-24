@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
@@ -72,7 +71,7 @@ func TestRecordBotVerification(t *testing.T) {
 	}
 	rc := m.recorder
 	in, out := googleAddr(t), netip.MustParseAddr("192.0.2.10")
-	q := monitoring.Request{R: newReq("/", googlebotUA, ""), Class: monitoring.Forwarded, Status: 200, Client: in}
+	q := countedRequest{R: newReq("/", googlebotUA, ""), Class: classForwarded, Status: 200, Client: in}
 	rc.record(&q)
 	q.Client = out
 	rc.record(&q)
@@ -98,7 +97,7 @@ func TestRecordBotVerification(t *testing.T) {
 // Recording a verified bot request (address in the range) does not allocate.
 func TestRecordVerifiedBotDoesNotAllocate(t *testing.T) {
 	rc := newTestRecorder(time.Now())
-	q := monitoring.Request{R: newReq("/robots.txt", googlebotUA, ""), Class: monitoring.Forwarded, Status: 200, Timed: true, Client: googleAddr(t), Country: "US", ASN: 15169, ASOrg: "Google LLC", NetClass: "hosting"}
+	q := countedRequest{R: newReq("/robots.txt", googlebotUA, ""), Class: classForwarded, Status: 200, Timed: true, Client: googleAddr(t), Country: "US", ASN: 15169, ASOrg: "Google LLC", NetClass: "hosting"}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q)
 	}
@@ -141,7 +140,7 @@ func TestWithoutBots(t *testing.T) {
 	}
 	r := newReq("/", chromeUA, "")
 	m.UseBots(nil)
-	q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Client: in}
+	q := countedRequest{R: r, Class: classForwarded, Status: 200, Client: in}
 	m.recorder.record(&q)
 	if n := testing.AllocsPerRun(1000, func() { m.recorder.record(&q) }); n != 0 {
 		t.Errorf("record without a catalogue allocates %.1f times", n)

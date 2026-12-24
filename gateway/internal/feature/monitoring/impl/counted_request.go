@@ -1,4 +1,4 @@
-package monitoring
+package impl
 
 import (
 	"net/http"
@@ -6,37 +6,36 @@ import (
 	"time"
 )
 
-// Class is what schild did with a request (disjoint, spec FEAT-11 counting).
-type Class uint8
+// requestClass is what schild did with a request (disjoint, spec FEAT-11 counting).
+type requestClass uint8
 
 const (
-	Forwarded Class = iota
-	BlockedWAF
-	BlockedBehaviour
-	RateLimited
-	RejectedLimit
-	Challenged
-	FailTimeout
-	FailBusy
-	FailNotReady
-	FailPanic
-	FailBodyBusy // ADR-0003: refused by the body limits with a 503
-	// BlockedCrawler (FEAT-07): 403 from the crawler policy of the website.
-	BlockedCrawler
+	classForwarded requestClass = iota
+	classBlockedWAF
+	classBlockedBehaviour
+	classRateLimited
+	classRejectedLimit
+	classChallenged
+	classFailTimeout
+	classFailBusy
+	classFailNotReady
+	classFailPanic
+	classFailBodyBusy // ADR-0003: refused by the body limits with a 503
+	// classBlockedCrawler (FEAT-07): 403 from the crawler policy of the website.
+	classBlockedCrawler
 )
 
-// Request is one finished request as the gate saw it. It goes to the monitoring
-// by value: a pointer handed to an interface would put it on the heap for each
-// request. Nothing keeps R.
-type Request struct {
+// countedRequest is one finished request in the words of the monitoring (countedRequestOf).
+// Nothing keeps R.
+type countedRequest struct {
 	R *http.Request
 	// Website is that of the site block Caddy chose, "" for none.
 	Website    string
-	Class      Class
+	Class      requestClass
 	WouldBlock bool // forwarded, a stricter mode would have blocked it (WAF)
 	WouldRL    bool // forwarded, an enforced rate limit would have answered 429
 	Detection  bool // the WAF reached its blocking decision
-	// WaitingPage: a FailBusy, FailTimeout or FailBodyBusy request answered with the
+	// WaitingPage: a classFailBusy, classFailTimeout or classFailBodyBusy request answered with the
 	// waiting page (FEAT-03 overlay, TrafficCounters.waiting_page_shown).
 	WaitingPage bool
 	Status      int
@@ -76,8 +75,8 @@ type Request struct {
 	Crawler bool
 }
 
-// Upstream error kinds of Request.Upstream; 0 is no error.
+// Upstream error kinds of countedRequest.Upstream; 0 is no error.
 const (
-	UpstreamError uint8 = iota + 1
-	UpstreamTimeout
+	upstreamError uint8 = iota + 1
+	upstreamTimeout
 )

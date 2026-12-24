@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // filledByOneFeature are the fields that only one feature has a value for. Every other
@@ -90,26 +89,10 @@ func TestFieldsNameTheirFeature(t *testing.T) {
 	}
 }
 
-// The monitoring and the events get everything from the FinishedRequest that they get from
-// the gate today. The value says from which fields, so a new field of either needs a place
-// here first.
+// The events get everything from the FinishedRequest. The value says from which fields, so a
+// new field needs a place here first.
 func TestFinishedRequestHasWhatListenersNeed(t *testing.T) {
 	needs := map[reflect.Type]map[string]string{
-		reflect.TypeFor[monitoring.Request](): {
-			"R":           "Request",
-			"Website":     "Facts.Website",
-			"Class":       "LimitCode Status NotReady Panicked Answered Sources CrawlersDecided HumanCheckAnswered Outcome Forwarded",
-			"WouldBlock":  "Outcome Forwarded",
-			"WouldRL":     "BehaviourOverObservedLimit",
-			"Detection":   "Outcome Forwarded CrawlersDecided",
-			"WaitingPage": "WaitingPage", "Status": "Status",
-			"Upstream": "UpstreamFailure", "BytesIn": "BytesIn", "BytesOut": "BytesOut", "Total": "Duration", "UpstreamDur": "UpstreamDuration",
-			"Timed": "Timed", "Rechecked": "Rechecked",
-			"Client": "Facts.Client", "Country": "Facts.Geo.Country", "ASN": "Facts.Geo.ASN", "ASOrg": "Facts.Geo.ASOrg", "NetClass": "Facts.Geo.NetClass",
-			"Rules": "WAFRuleKeys", "EventID": "Logged Facts.EventID", "Score": "WAFScore", "RingRules": "WAFTopRules", "NRingRules": "WAFTopRules",
-			"WBReason": "WouldBlockReason", "Pin": "Logged Incident IncidentJoined Answered Outcome CrawlersDecided",
-			"Start": "Facts.Start", "Crawler": "CrawlersDecided",
-		},
 		reflect.TypeFor[events.Request](): {
 			"RequestID": "Facts.RequestID", "Incident": "Incident",
 			"Client": "Facts.Client Facts.ClientPort Facts.ClientAttribution Facts.Allowlist.Level Facts.Geo.City Facts.Geo.Country Facts.Geo.ASN Facts.Geo.ASOrg Facts.Geo.NetClass",

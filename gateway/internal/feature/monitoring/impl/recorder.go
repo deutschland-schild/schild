@@ -11,7 +11,6 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
@@ -106,7 +105,7 @@ type classifiedRequest struct {
 }
 
 // classify builds the classifiedRequest of one request (the ring gets its own copy).
-func (rc *recorder) classify(q *monitoring.Request) classifiedRequest {
+func (rc *recorder) classify(q *countedRequest) classifiedRequest {
 	r := q.R
 	var f classifiedRequest
 	known, websites := rc.userAgents.Load(), rc.websites.now()
@@ -130,10 +129,10 @@ func (rc *recorder) classify(q *monitoring.Request) classifiedRequest {
 	// every non-browser request counts its client as a bot client. Stopped
 	// and fail-closed browser requests count in neither.
 	browser := f.ua.Class == uaclass.ClassBrowser && f.ua.Bot == uaclass.BotLikelyBrowser
-	f.visitor = hasClient && browser && q.Class == monitoring.Forwarded
+	f.visitor = hasClient && browser && q.Class == classForwarded
 	f.botClient = hasClient && !browser
 	f.newVisitor = f.visitor && !rc.seenClients.seen(h)
-	f.pageView = q.Class == monitoring.Forwarded && r.Method == http.MethodGet && f.statusIndex == 1 && f.ua.Bot == uaclass.BotLikelyBrowser && isDocument(r)
+	f.pageView = q.Class == classForwarded && r.Method == http.MethodGet && f.statusIndex == 1 && f.ua.Bot == uaclass.BotLikelyBrowser && isDocument(r)
 	f.stopped, f.wouldBlock = classTally(q.Class, q.WouldBlock)
 	if q.Detection {
 		f.detection = 1
@@ -147,20 +146,20 @@ func (rc *recorder) classify(q *monitoring.Request) classifiedRequest {
 
 // classTally maps a request class (and the would_block flag) to the
 // stopped/would_block tallies shared by every breakdown.
-func classTally(class monitoring.Class, wouldBlock bool) (stopped, would int64) {
+func classTally(class requestClass, wouldBlock bool) (stopped, would int64) {
 	switch class {
-	case monitoring.Forwarded:
+	case classForwarded:
 		if wouldBlock {
 			would = 1
 		}
-	case monitoring.FailTimeout, monitoring.FailBusy, monitoring.FailNotReady, monitoring.FailPanic, monitoring.FailBodyBusy:
+	case classFailTimeout, classFailBusy, classFailNotReady, classFailPanic, classFailBodyBusy:
 	default:
 		stopped = 1
 	}
 	return stopped, would
 }
 
-func (rc *recorder) record(q *monitoring.Request) {
+func (rc *recorder) record(q *countedRequest) {
 	f := rc.classify(q)
 	s := &rc.shards[rc.nextShard.Add(1)%nShards]
 	s.mu.Lock()
@@ -173,7 +172,7 @@ func (rc *recorder) record(q *monitoring.Request) {
 
 // countShard adds one request to the gateway-level and the website-level
 // parts of a shard accumulator (the caller holds the shard lock).
-func (rc *recorder) countShard(a *trafficAccumulator, q *monitoring.Request, f *classifiedRequest) {
+func (rc *recorder) countShard(a *trafficAccumulator, q *countedRequest, f *classifiedRequest) {
 	countRequest(&a.counters, q, f.statusIndex, f.wouldBlock, f.detection, f.pageView)
 	histRequest(&a.histograms, q)
 	countDims(&a.dimensions, f)
@@ -222,7 +221,7 @@ func (a *trafficAccumulator) countClients(f *classifiedRequest) {
 // countSite counts the website part of a request (FEAT-04). siteAccumulator has neither
 // dims nor a gateway country top list; the small enums and the top lists are
 // mirrored in siteTopLists.
-func countSite(st *siteAccumulator, q *monitoring.Request, f *classifiedRequest) {
+func countSite(st *siteAccumulator, q *countedRequest, f *classifiedRequest) {
 	countRequest(&st.counters, q, f.statusIndex, f.wouldBlock, f.detection, f.pageView)
 	histRequest(&st.histograms, q)
 	if f.visitor {
@@ -268,7 +267,7 @@ func addRules(rule *topTable, ids []string, f *classifiedRequest) {
 
 // addToRequestRing hands the request to the request ring (FEAT-11): the entry lives on
 // this stack frame and is copied into the writer's channel (no allocation).
-func (rc *recorder) addToRequestRing(q *monitoring.Request, ep, path, siteID, refKey string, ua uaclass.Info, bot botClassification, ci, nc, mi int, pageView bool) {
+func (rc *recorder) addToRequestRing(q *countedRequest, ep, path, siteID, refKey string, ua uaclass.Info, bot botClassification, ci, nc, mi int, pageView bool) {
 	t := q.Start
 	if t.IsZero() {
 		t = time.Now().Add(-q.Total)
@@ -286,22 +285,22 @@ func (rc *recorder) addToRequestRing(q *monitoring.Request, ep, path, siteID, re
 }
 
 // ringOutcome maps the class of a request to its RequestOutcome.
-func ringOutcome(q *monitoring.Request) uint8 {
+func ringOutcome(q *countedRequest) uint8 {
 	switch q.Class {
-	case monitoring.Forwarded:
+	case classForwarded:
 		if q.WouldBlock {
 			return reqring.OutcomeWouldBlock
 		}
 		return reqring.OutcomePassed
-	case monitoring.BlockedWAF:
+	case classBlockedWAF:
 		return reqring.OutcomeBlockedWAF
-	case monitoring.BlockedBehaviour, monitoring.Challenged:
+	case classBlockedBehaviour, classChallenged:
 		return reqring.OutcomeBlockedBehaviour
-	case monitoring.RateLimited:
+	case classRateLimited:
 		return reqring.OutcomeRateLimited
-	case monitoring.RejectedLimit:
+	case classRejectedLimit:
 		return reqring.OutcomeRejectedLimit
-	case monitoring.BlockedCrawler:
+	case classBlockedCrawler:
 		return reqring.OutcomeBlockedCrawler
 	}
 	return reqring.OutcomeFailClosed

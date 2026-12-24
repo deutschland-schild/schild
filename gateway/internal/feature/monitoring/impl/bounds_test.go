@@ -80,7 +80,7 @@ func TestBreakdownBoundAcrossBuckets(t *testing.T) {
 			asn := uint32(64512 + za.Uint64())
 			truthPath[pathtpl.Template(p)]++
 			truthASN[asnKey(asn)]++
-			m.Record(monitoring.Request{R: newReq(p, chromeUA, ""), Class: monitoring.Forwarded, Status: 200, Client: ip, Country: "DE", ASN: asn, NetClass: "residential"})
+			m.record(countedRequest{R: newReq(p, chromeUA, ""), Class: classForwarded, Status: 200, Client: ip, Country: "DE", ASN: asn, NetClass: "residential"})
 		}
 		m.Tick(at)
 		m.flushWrites()
@@ -131,7 +131,7 @@ func TestMemoryFlatWithDistinctLongInputs(t *testing.T) {
 	m := newTestMonitor(t, now.Add(-time.Second))
 	long := strings.Repeat("a", 1200)
 	r := newReq("/", chromeUA, "")
-	q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Timed: true, Client: netip.MustParseAddr("198.51.100.4"), Country: "DE", NetClass: "residential"}
+	q := countedRequest{R: r, Class: classForwarded, Status: 200, Timed: true, Client: netip.MustParseAddr("198.51.100.4"), Country: "DE", NetClass: "residential"}
 	heap := func() uint64 {
 		runtime.GC()
 		var ms runtime.MemStats
@@ -155,7 +155,7 @@ func TestMemoryFlatWithDistinctLongInputs(t *testing.T) {
 		r.Header.Set("Referer", "https://h"+is+".example"+strconv.Itoa(i%7)+".org/"+long[:100])
 		q.ASN = uint32(64512 + i%100000)
 		q.Client = netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)})
-		m.Record(q)
+		m.record(q)
 		if i%5000 == 4999 {
 			sec++
 			m.Tick(now.Add(time.Duration(sec) * time.Second))
@@ -190,7 +190,7 @@ func TestPartialBucketRateUsesCoveredSpan(t *testing.T) {
 	m := newTestMonitor(t, started)
 	for s := 46; s <= 120; s++ {
 		for i := 0; i < 10; i++ { // 10 requests per second
-			m.Record(monitoring.Request{R: newReq("/", chromeUA, ""), Class: monitoring.Forwarded, Status: 200})
+			m.record(countedRequest{R: newReq("/", chromeUA, ""), Class: classForwarded, Status: 200})
 		}
 		m.Tick(minute.Add(time.Duration(s) * time.Second))
 		m.flushWrites()

@@ -4,7 +4,6 @@ import (
 	"sort"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -198,56 +197,56 @@ func (a *trafficAccumulator) siteBuckets(v *websiteSlots, day []clientSketch) []
 
 // countRequest adds one request to a counter set (the gateway's and its
 // website's use the same rules).
-func countRequest(c *[nCounters]int64, q *monitoring.Request, si int, would, det int64, pageView bool) {
+func countRequest(c *[nCounters]int64, q *countedRequest, si int, would, det int64, pageView bool) {
 	c[cRequests]++
 	switch q.Class {
-	case monitoring.Forwarded:
+	case classForwarded:
 		c[cForwarded]++
-	case monitoring.BlockedWAF:
+	case classBlockedWAF:
 		c[cStopped]++
 		c[cBlockedWAF]++
-	case monitoring.BlockedBehaviour:
+	case classBlockedBehaviour:
 		c[cStopped]++
 		c[cBlockedBehaviour]++
-	case monitoring.RateLimited:
+	case classRateLimited:
 		c[cStopped]++
 		c[cRateLimited]++
-	case monitoring.RejectedLimit:
+	case classRejectedLimit:
 		c[cStopped]++
 		c[cRejectedLimit]++
-	case monitoring.Challenged:
+	case classChallenged:
 		c[cStopped]++
 		c[cChallenged]++
-	case monitoring.BlockedCrawler:
+	case classBlockedCrawler:
 		c[cStopped]++
 		c[cBlockedCrawler]++
-	case monitoring.FailTimeout:
+	case classFailTimeout:
 		c[cFailClosed]++
 		c[cFCTimeout]++
 		if q.WaitingPage {
 			c[cWaitingPage]++
 		}
-	case monitoring.FailBusy:
+	case classFailBusy:
 		c[cFailClosed]++
 		c[cFCBusy]++
 		if q.WaitingPage {
 			c[cWaitingPage]++
 		}
-	case monitoring.FailBodyBusy:
+	case classFailBodyBusy:
 		c[cFailClosed]++
 		c[cFCBodyBusy]++
 		if q.WaitingPage {
 			c[cWaitingPage]++
 		}
-	case monitoring.FailNotReady:
+	case classFailNotReady:
 		c[cFailClosed]++
 		c[cFCNotReady]++
-	case monitoring.FailPanic:
+	case classFailPanic:
 		c[cFailClosed]++
 		c[cFCPanic]++
 	}
 	c[cWouldBlock] += would
-	if q.WouldRL && q.Class == monitoring.Forwarded {
+	if q.WouldRL && q.Class == classForwarded {
 		c[cWouldRateLimit]++
 	}
 	if pageView {
@@ -256,9 +255,9 @@ func countRequest(c *[nCounters]int64, q *monitoring.Request, si int, would, det
 	c[cDetections] += det
 	c[cS1xx+si]++
 	switch q.Upstream {
-	case monitoring.UpstreamError:
+	case upstreamError:
 		c[cUpstreamErrors]++
-	case monitoring.UpstreamTimeout:
+	case upstreamTimeout:
 		c[cUpstreamTimeouts]++
 	}
 	c[cBytesIn] += q.BytesIn
@@ -269,13 +268,13 @@ func countRequest(c *[nCounters]int64, q *monitoring.Request, si int, would, det
 }
 
 // histRequest adds the latency of one request.
-func histRequest(h *[nHist][cm.HistogramBuckets]int64, q *monitoring.Request) {
+func histRequest(h *[nHist][cm.HistogramBuckets]int64, q *countedRequest) {
 	if !q.Timed {
 		return
 	}
 	total := q.Total
 	h[hTotal][cm.BucketOf(milliseconds(total))]++
-	if q.Class == monitoring.Forwarded {
+	if q.Class == classForwarded {
 		h[hUpstream][cm.BucketOf(milliseconds(q.UpstreamDur))]++
 		total -= q.UpstreamDur
 	}

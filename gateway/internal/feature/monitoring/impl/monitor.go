@@ -9,7 +9,6 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
@@ -201,7 +200,6 @@ func NewMonitor(cfg MonitorConfig, now time.Time) (*Monitor, error) {
 // Started is the process start the monitor knows.
 func (m *Monitor) Started() time.Time { return m.started }
 
-// Record counts one finished request.
-func (m *Monitor) Record(q monitoring.Request) {
+func (m *Monitor) record(q countedRequest) {
 	m.recorder.record(&q)
 }
