@@ -51,7 +51,7 @@ func (*JobsState) Destruct() error { return nil }
 
 // start puts the jobs of a config in force. A job of the config before that is not in it is
 // never due any more.
-func (s *JobsState) start(ofConfig map[string]jobs.GroupJob, group cluster.HasJobsOfGroup) {
+func (s *JobsState) start(ofConfig map[string]jobs.GroupJob, group cluster.ProvidesJobsOfGroup) {
 	s.lifecycleLock.Lock()
 	defer s.lifecycleLock.Unlock()
 	s.jobsInForce.Store(&ofConfig)
@@ -87,7 +87,7 @@ func (s *JobsState) inForce(name string) (job jobs.GroupJob, ok bool) {
 
 // oncePerPeriod runs job until ctx ends: on a single gateway once for that gateway, on a
 // node of a group once for the group.
-func (s *JobsState) oncePerPeriod(ctx context.Context, group cluster.HasJobsOfGroup, job jobs.GroupJob) {
+func (s *JobsState) oncePerPeriod(ctx context.Context, group cluster.ProvidesJobsOfGroup, job jobs.GroupJob) {
 	var notes cluster.JobNotes = s.localNotes
 	var lead cluster.JobLead = alone{}
 	if ofGroup, leadOfGroup, inGroup := group.JobsOfGroup(); inGroup {

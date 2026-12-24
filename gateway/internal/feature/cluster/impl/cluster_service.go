@@ -30,16 +30,16 @@ type ClusterService struct {
 // connectedModules are the modules of one config that the group calls.
 type connectedModules struct {
 	hotPath      hot_path.HotPath
-	blocks       group.SharesBlocks
-	counts       group.SharesCounts
+	blocks       group.SharedBlocks
+	counts       group.SharedCounts
 	routes       group.TakesGroupRoutes
-	requests     group.SharesRequests // nil while none are kept
+	requests     group.SharedRequests // nil while none are kept
 	vitals       []group.AddsVitals
 	exchanges    []group.GroupExchange
-	sharedValues []group.HasSharedValues
-	sharedTables []group.HasSharedTables
+	sharedValues []group.ProvidesSharedValues
+	sharedTables []group.ProvidesSharedTables
 	absent       []group.SharesForAbsentModules
-	localRules   group.HasLocalRules
+	localRules   group.ProvidesLocalRulesText
 	followedKeys []group.FollowedKey
 	forgets      []group.ForgetsErasedClients
 }
@@ -85,12 +85,12 @@ func (s *ClusterService) Connect(builtModules modules.BuiltModules) error {
 	c.hotPath, errs[5] = builtModules.FindRequired[hot_path.HotPath]()
 	c.localRules, errs[6] = builtModules.FindOrAbsent(group.NoLocalRules)
 	c.vitals = builtModules.FindAll[group.AddsVitals]()
-	c.exchanges, errs[4] = exchangesOf(builtModules.FindAll[group.HasGroupExchanges]())
-	c.sharedValues = builtModules.FindAll[group.HasSharedValues]()
-	c.sharedTables = builtModules.FindAll[group.HasSharedTables]()
+	c.exchanges, errs[4] = exchangesOf(builtModules.FindAll[group.ProvidesGroupExchanges]())
+	c.sharedValues = builtModules.FindAll[group.ProvidesSharedValues]()
+	c.sharedTables = builtModules.FindAll[group.ProvidesSharedTables]()
 	c.absent = builtModules.FindAll[group.SharesForAbsentModules]()
 	c.forgets = builtModules.FindAll[group.ForgetsErasedClients]()
-	for _, module := range builtModules.FindAll[group.HasFollowedKeys]() {
+	for _, module := range builtModules.FindAll[group.ProvidesFollowedKeys]() {
 		c.followedKeys = append(c.followedKeys, module.FollowedKeys()...)
 	}
 	return errors.Join(errs...)
@@ -157,11 +157,11 @@ func (s *ClusterService) Stop() {
 
 var (
 	_ modules.SchildService              = (*ClusterService)(nil)
-	_ group.HasGroup                     = (*ClusterService)(nil)
+	_ group.Cluster                      = (*ClusterService)(nil)
 	_ modules.ConnectsToOthers           = (*ClusterService)(nil)
 	_ modules.LoadsStoredState           = (*ClusterService)(nil)
 	_ modules.LeavesTraffic              = (*ClusterService)(nil)
 	_ host_commands.ProvidesHostCommands = (*ClusterService)(nil)
-	_ group.HasJobsOfGroup               = (*ClusterService)(nil)
+	_ group.ProvidesJobsOfGroup          = (*ClusterService)(nil)
 	_ group.CalledFromHotPath            = (*ClusterService)(nil)
 )

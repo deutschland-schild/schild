@@ -34,7 +34,7 @@
 // `schild preflight` asks which changed settings a start would not apply (PreflightChecks).
 //
 // In a group of gateways the settings are shared (SharedValues). The service itself
-// fulfils cluster.SharesBlocks and SharesCounts: a block of the group starts and ends under the locks of the engine, like one that starts here.
+// fulfils cluster.SharedBlocks and SharedCounts: a block of the group starts and ends under the locks of the engine, like one that starts here.
 //
 // `schild firewall` runs next to the gateway. It gets the blocks from the agent API and keeps
 // them in the firewall of the host.

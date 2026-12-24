@@ -243,6 +243,6 @@ var (
 	_ modules.HasWebsiteSettings           = (*HumanCheckService)(nil)
 	_ humancheck.CalledFromHotPath         = (*HumanCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)
-	_ cluster.HasSharedValues              = (*HumanCheckService)(nil)
+	_ cluster.ProvidesSharedValues         = (*HumanCheckService)(nil)
 	_ jobs.HasGroupJobs                    = (*HumanCheckService)(nil)
 )

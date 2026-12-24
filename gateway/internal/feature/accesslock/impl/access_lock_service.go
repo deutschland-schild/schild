@@ -313,5 +313,5 @@ var (
 	_ accesslock.AccessLocks                      = (*AccessLockService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AccessLockService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)
-	_ cluster.HasSharedValues                     = (*AccessLockService)(nil)
+	_ cluster.ProvidesSharedValues                = (*AccessLockService)(nil)
 )

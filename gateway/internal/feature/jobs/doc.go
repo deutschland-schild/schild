@@ -18,7 +18,7 @@
 // # Implementation idea
 //
 // Every gateway looks at every job once a second. What was done lies in notes, and a lead
-// decides who may run. In a group both come from schild.cluster (cluster.HasJobsOfGroup):
+// decides who may run. In a group both come from schild.cluster (cluster.ProvidesJobsOfGroup):
 //
 //	                 single gateway      group
 //	JobNotes         schild.db           records of the group, every node has them

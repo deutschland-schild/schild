@@ -14,7 +14,7 @@ var errNoExchange = errors.New("cluster: the config in force has no such exchang
 
 // exchangesOf asks the modules of a config once. Two exchanges with one name or one kind
 // would take each other's messages, so such a build is refused.
-func exchangesOf(having []group.HasGroupExchanges) (exchanges []group.GroupExchange, err error) {
+func exchangesOf(having []group.ProvidesGroupExchanges) (exchanges []group.GroupExchange, err error) {
 	taken := map[string]bool{}
 	take := func(what string) {
 		if taken[what] {

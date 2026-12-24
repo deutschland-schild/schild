@@ -4,8 +4,8 @@ import (
 	"context"
 )
 
-// HasSharedValues is a module with values the gateways of a group share.
-type HasSharedValues interface {
+// ProvidesSharedValues is a module with values the gateways of a group share.
+type ProvidesSharedValues interface {
 	SharedValues() []SharedValue
 }
 
@@ -44,9 +44,9 @@ type SharedValue struct {
 	OnceForGroup bool
 }
 
-// HasFollowedKeys is a module that holds values of schild.db in memory which the
+// ProvidesFollowedKeys is a module that holds values of schild.db in memory which the
 // group shares without a SharedValue: cut by their shape, field by field.
-type HasFollowedKeys interface {
+type ProvidesFollowedKeys interface {
 	FollowedKeys() []FollowedKey
 }
 

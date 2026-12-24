@@ -190,6 +190,6 @@ var (
 	_ modules.ConnectsToOthers                    = (*BlockedAddressesService)(nil)
 	_ modules.LoadsStoredState                    = (*BlockedAddressesService)(nil)
 	_ blocked_addresses.BlockedAddresses          = (*BlockedAddressesService)(nil)
-	_ cluster.HasSharedValues                     = (*BlockedAddressesService)(nil)
+	_ cluster.ProvidesSharedValues                = (*BlockedAddressesService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*BlockedAddressesService)(nil)
 )

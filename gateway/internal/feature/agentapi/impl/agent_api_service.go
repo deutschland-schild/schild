@@ -231,10 +231,10 @@ func (s *AgentAPIService) now() time.Time { return time.Now().UTC() }
 func (s *AgentAPIService) cfg() *config.Site { return s.config() }
 
 var (
-	_ modules.SchildService    = (*AgentAPIService)(nil)
-	_ agentapi.HasSwitch       = (*AgentAPIService)(nil)
-	_ cluster.HasFollowedKeys  = (*AgentAPIService)(nil)
-	_ modules.EndsCalls        = (*AgentAPIService)(nil)
-	_ modules.ConnectsToOthers = (*AgentAPIService)(nil)
-	_ modules.LoadsStoredState = (*AgentAPIService)(nil)
+	_ modules.SchildService        = (*AgentAPIService)(nil)
+	_ agentapi.HasSwitch           = (*AgentAPIService)(nil)
+	_ cluster.ProvidesFollowedKeys = (*AgentAPIService)(nil)
+	_ modules.EndsCalls            = (*AgentAPIService)(nil)
+	_ modules.ConnectsToOthers     = (*AgentAPIService)(nil)
+	_ modules.LoadsStoredState     = (*AgentAPIService)(nil)
 )

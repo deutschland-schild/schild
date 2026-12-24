@@ -7,7 +7,7 @@ import (
 
 // testGroup stands in for the module schild.cluster.
 type testGroup struct {
-	cluster.HasGroup
+	cluster.Cluster
 	who cluster.Identity
 }
 
@@ -26,5 +26,5 @@ func (testGroup) Stop() {}
 
 var (
 	_ modules.SchildService = testGroup{}
-	_ cluster.HasGroup      = testGroup{}
+	_ cluster.Cluster       = testGroup{}
 )

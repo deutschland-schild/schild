@@ -238,7 +238,7 @@ func TestAuditClusterDrain(t *testing.T) {
 
 // nodeOf is the node of a gateway in its group, nil without one.
 func nodeOf(h *apptest.Harness) *mesh.Node {
-	g := h.Module[cluster.HasGroup]().Group()
+	g := h.Module[cluster.Cluster]().Group()
 	if g == nil {
 		return nil
 	}

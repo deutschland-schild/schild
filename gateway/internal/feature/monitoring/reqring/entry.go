@@ -47,7 +47,7 @@ type RequestEntry struct {
 	// to 5 min after this one unsampled (an incident or an alert).
 	Pin bool
 	// Seq is the number of a request this node served itself as a node of a
-	// group (monitoring.SharesRequests): set when it is written, kept in the record on disk, so the other
+	// group (monitoring.SharedRequestRing): set when it is written, kept in the record on disk, so the other
 	// nodes can ask for what came after their cursor also from the segments
 	// . 0: a single gateway, or a request another node served.
 	Seq uint64

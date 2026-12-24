@@ -95,7 +95,7 @@ func (s *AgentAPIService) configVersion() string {
 	if s.wafRules == nil {
 		return ConfigVersion(s.core.SchildYAML(), "")
 	}
-	return ConfigVersion(s.core.SchildYAML(), s.wafRules.LocalText())
+	return ConfigVersion(s.core.SchildYAML(), s.wafRules.LocalRulesText())
 }
 
 // ConfigVersion is the hash of schild.yaml and rules.d as loaded (ADR-0003).

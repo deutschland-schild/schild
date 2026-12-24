@@ -6,26 +6,26 @@ import (
 	"time"
 )
 
-// HasSharedRequests is the module that keeps the single requests. Every gateway of a group
+// ProvidesSharedRequests is the module that keeps the single requests. Every gateway of a group
 // keeps those of all.
-type HasSharedRequests interface {
+type ProvidesSharedRequests interface {
 	// SharedRequests is nil while no requests are kept. It is the same through every reload.
-	SharedRequests() SharesRequests
+	SharedRequests() SharedRequests
 }
 
 // NoSharedRequests keeps none. It stands for the module in a build without it.
-var NoSharedRequests HasSharedRequests = noSharedRequests{}
+var NoSharedRequests ProvidesSharedRequests = noSharedRequests{}
 
 type noSharedRequests struct{}
 
-func (noSharedRequests) SharedRequests() SharesRequests { return nil }
+func (noSharedRequests) SharedRequests() SharedRequests { return nil }
 
-// SharesRequests are the single requests of this gateway. It numbers those it serves, and
+// SharedRequests are the single requests of this gateway. It numbers those it serves, and
 // the others ask for what came after the last one they have.
 //
 // Only the module reads what is in a request. The group takes them as bytes, in one of two
 // forms: a JSON array, or the compact one of contracts/cluster.md, section 9.
-type SharesRequests interface {
+type SharedRequests interface {
 	// NumberRequests starts the numbers, and keeps the newest max requests in memory for the
 	// others.
 	NumberRequests(max, maxBytes int)

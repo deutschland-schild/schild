@@ -28,7 +28,7 @@ import (
 // ConfigHash is the config version the agent API shows (tests).
 func (gw *Gateway) ConfigHash() string {
 	if r := gw.rules(); r != nil {
-		return agentapi.ConfigVersion(gw.schildYAML(), r.LocalText())
+		return agentapi.ConfigVersion(gw.schildYAML(), r.LocalRulesText())
 	}
 	return agentapi.ConfigVersion(gw.schildYAML(), "")
 }

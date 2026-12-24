@@ -8,20 +8,20 @@
 //
 // # API
 //
-// What a feature shares it says itself, and this module asks it: HasSharedValues,
-// HasSharedTables, HasGroupExchanges, SharesBlocks, SharesCounts and the like. Most of it lies
-// in impl/for_cluster.go of the feature. ForgetsErasedClients is told when another gateway
-// erased a client. SharesForAbsentModules names what a build lacks and its group has, and
-// HasLocalRules what the group compares and never shares.
+// What a feature shares it says itself, and this module asks it: ProvidesSharedValues,
+// ProvidesSharedTables, ProvidesGroupExchanges, SharedBlocks, SharedCounts and the like. Most
+// of it lies in impl/for_cluster.go of the feature. ForgetsErasedClients is told when another
+// gateway erased a client. SharesForAbsentModules names what a build lacks and its group has,
+// and ProvidesLocalRulesText what the group compares and never shares.
 //
 // The node starts with the first config and ends with the last one. Others find it with
-// HasGroup. Identity says who this gateway is in its group, and is empty for one that runs
+// Cluster. Identity says who this gateway is in its group, and is empty for one that runs
 // alone. Group is nil there:
 //
 //   - Records, Routes, Files: what is shared as records, and the certificates
 //   - Status, Reasons, Erased: what the dashboard shows of the group
 //
-// HasJobsOfGroup is for work that one gateway does for all. The hot path asks with
+// ProvidesJobsOfGroup is for work that one gateway does for all. The hot path asks with
 // CalledFromHotPath whether the balancer may send requests: not to a gateway that is not in step
 // or that leaves.
 //

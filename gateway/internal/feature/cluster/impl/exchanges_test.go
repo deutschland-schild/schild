@@ -33,7 +33,7 @@ func TestExchangesOfRefusesTheSameKind(t *testing.T) {
 		{"one question", group.GroupExchange{Name: "a", Answers: answers("x")}, group.GroupExchange{Name: "b", Answers: answers("x")}, "question x"},
 		{"one message", group.GroupExchange{Name: "a", Hears: hears("x")}, group.GroupExchange{Name: "b", Hears: hears("x")}, "message x"},
 	} {
-		got, err := exchangesOf([]group.HasGroupExchanges{moduleWithExchanges{c.a}, moduleWithExchanges{c.b}})
+		got, err := exchangesOf([]group.ProvidesGroupExchanges{moduleWithExchanges{c.a}, moduleWithExchanges{c.b}})
 		if c.refuse == "" && (err != nil || len(got) != 2) {
 			t.Errorf("%s: %d exchanges, %v", c.name, len(got), err)
 		}

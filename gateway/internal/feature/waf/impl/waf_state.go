@@ -248,7 +248,7 @@ func (s *WAFState) ruleSetMark(repository rules.Repository) string {
 	}
 	switch {
 	case repository == rules.RepoLocal:
-		h := sha256.Sum256([]byte(s.LocalText()))
+		h := sha256.Sum256([]byte(s.LocalRulesText()))
 		return hex.EncodeToString(h[:8])
 	case v.Crowdsec != nil:
 		return v.Crowdsec.SetSource + "/" + v.Crowdsec.IndexSHA256 + "/" + v.Crowdsec.HubCommit

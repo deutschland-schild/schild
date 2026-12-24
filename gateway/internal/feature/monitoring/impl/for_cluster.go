@@ -20,7 +20,7 @@ func (m *MonitoringService) GroupExchanges() []cluster.GroupExchange {
 }
 
 // SharedRequests bring the single requests of each gateway to the others.
-func (m *MonitoringService) SharedRequests() cluster.SharesRequests {
+func (m *MonitoringService) SharedRequests() cluster.SharedRequests {
 	if m.state.ring == nil {
 		return nil
 	}
@@ -69,12 +69,12 @@ const (
 
 // RequestExchange translates between the request ring and what a group sends of it.
 type RequestExchange struct {
-	ring monitoring.SharesRequests
+	ring monitoring.SharedRequestRing
 	keep func() time.Duration
 }
 
 // NewRequestExchange: keep is how long a request may be stored right now, 0 for ever.
-func NewRequestExchange(ring monitoring.SharesRequests, keep func() time.Duration) *RequestExchange {
+func NewRequestExchange(ring monitoring.SharedRequestRing, keep func() time.Duration) *RequestExchange {
 	return &RequestExchange{ring: ring, keep: keep}
 }
 
@@ -184,4 +184,4 @@ func resumeAt(after, ansNext uint64, take []reqring.RequestEntry, placed int) ui
 	return ansNext
 }
 
-var _ cluster.SharesRequests = (*RequestExchange)(nil)
+var _ cluster.SharedRequests = (*RequestExchange)(nil)

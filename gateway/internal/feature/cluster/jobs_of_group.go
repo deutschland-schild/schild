@@ -5,16 +5,16 @@ import (
 	"time"
 )
 
-// HasJobsOfGroup is the service of the module, for work that one gateway does for its whole
+// ProvidesJobsOfGroup is the service of the module, for work that one gateway does for its whole
 // group. It knows no job: it keeps notes and says who may work.
-type HasJobsOfGroup interface {
+type ProvidesJobsOfGroup interface {
 	// JobsOfGroup returns where the group keeps the notes and who may run a job. inGroup is
 	// false for a gateway that runs alone. The node of the group has started before.
 	JobsOfGroup() (notes JobNotes, lead JobLead, inGroup bool)
 }
 
 // NoJobsOfGroup is a gateway without a group. It stands for the module in a build without it.
-var NoJobsOfGroup HasJobsOfGroup = noJobsOfGroup{}
+var NoJobsOfGroup ProvidesJobsOfGroup = noJobsOfGroup{}
 
 type noJobsOfGroup struct{}
 

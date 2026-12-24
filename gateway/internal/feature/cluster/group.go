@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// Joiner is the module before anything is built, with the settings of its config.
-type Joiner interface {
+// ProvidesMembership is the module before anything is built, with the settings of its config.
+type ProvidesMembership interface {
 	// Membership is nil without cluster.enabled: this gateway runs alone.
 	Membership() *Membership
 }
@@ -19,8 +19,8 @@ type Membership struct {
 	DrainGrace time.Duration
 }
 
-// HasGroup is the service of the module.
-type HasGroup interface {
+// Cluster is the service of the module: who this gateway is in its group, and the group.
+type Cluster interface {
 	// Identity is known from Connect on.
 	Identity() Identity
 	// Group is nil without cluster.enabled.
@@ -28,7 +28,7 @@ type HasGroup interface {
 }
 
 // Alone is a gateway without a group. It stands for the module in a build without it.
-var Alone HasGroup = alone{}
+var Alone Cluster = alone{}
 
 type alone struct{}
 

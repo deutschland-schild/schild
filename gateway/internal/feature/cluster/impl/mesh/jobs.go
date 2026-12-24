@@ -51,7 +51,7 @@ func (n *Node) LastRun(name string) (at time.Time, node string, ok bool) {
 type groupJobs struct{ n *Node }
 
 // Jobs returns where the tasks of the group keep their notes and who may
-// run them (group.HasJobsOfGroup).
+// run them (group.ProvidesJobsOfGroup).
 func (n *Node) Jobs() (group.JobNotes, group.JobLead) {
 	g := groupJobs{n}
 	return g, g

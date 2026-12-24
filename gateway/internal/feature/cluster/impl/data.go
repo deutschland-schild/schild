@@ -120,7 +120,7 @@ type requestsAnswer struct {
 	// with a deleted segment, Next the cursor for the following question.
 	First uint64 `json:"first"`
 	Next  uint64 `json:"next"`
-	// Rows are the requests, in the form of the answer (group.SharesRequests).
+	// Rows are the requests, in the form of the answer (group.SharedRequests).
 	Rows json.RawMessage `json:"rows"`
 	// Heads: how far the answering node's own data went (heads.go).
 	Heads *heads `json:"heads,omitempty"`
@@ -213,7 +213,7 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 }
 
 // requests are the single requests of this gateway, nil for none.
-func (g *groupData) requests() group.SharesRequests { return g.state.connected.Load().requests }
+func (g *groupData) requests() group.SharedRequests { return g.state.connected.Load().requests }
 
 // answerRequests answers a member with the requests this node served after a number.
 func (g *groupData) answerRequests(from string, body []byte) ([]byte, error) {

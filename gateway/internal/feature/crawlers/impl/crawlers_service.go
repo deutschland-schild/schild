@@ -187,5 +187,5 @@ var (
 	_ modules.HasWebsiteSettings           = (*CrawlersService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*CrawlersService)(nil)
 	_ agentapi.ProvidesAgentEndpoints      = (*CrawlersService)(nil)
-	_ cluster.HasSharedValues              = (*CrawlersService)(nil)
+	_ cluster.ProvidesSharedValues         = (*CrawlersService)(nil)
 )

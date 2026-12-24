@@ -4,9 +4,9 @@ import (
 	"net/netip"
 )
 
-// SharesCounts is the module that counts requests for the whole group. The
+// SharedCounts are the requests that a module counts for the whole group. The
 // counts are JSON that only the module reads.
-type SharesCounts interface {
+type SharedCounts interface {
 	// ShareCounts starts to note what is counted here for the others. false: nothing is
 	// counted here, so there is nothing to share and nothing to take. NewCounts
 	// returns the notes since the last call, nil for none; TakeCounts adds those
@@ -24,7 +24,7 @@ type SharesCounts interface {
 }
 
 // NoSharedCounts counts nothing. It stands for the module in a build without it.
-var NoSharedCounts SharesCounts = noSharedCounts{}
+var NoSharedCounts SharedCounts = noSharedCounts{}
 
 type noSharedCounts struct{}
 

@@ -4,8 +4,8 @@ import (
 	"context"
 )
 
-// HasSharedTables is a module with tables the gateways of a group share.
-type HasSharedTables interface {
+// ProvidesSharedTables is a module with tables the gateways of a group share.
+type ProvidesSharedTables interface {
 	SharedTables() []SharedTable
 }
 

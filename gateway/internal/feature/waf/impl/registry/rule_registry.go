@@ -160,8 +160,8 @@ func (r *RuleRegistry) Start() error {
 // Run updates the crowdsec rules until ctx ends.
 func (r *RuleRegistry) Run(ctx context.Context) { r.crowdsec.source.Run(ctx) }
 
-// LocalText is the text of the running local rules.
-func (r *RuleRegistry) LocalText() string { return r.local.current().text }
+// LocalRulesText is the text of the running local rules.
+func (r *RuleRegistry) LocalRulesText() string { return r.local.current().text }
 
 // LocalRules counts the local rules.
 func (r *RuleRegistry) LocalRules() int { return len(r.local.current().rules) }

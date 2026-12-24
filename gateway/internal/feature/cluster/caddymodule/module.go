@@ -86,7 +86,7 @@ var (
 	_ modules.SchildServiceFactory = (*ClusterServiceFactory)(nil)
 	_ caddy.Provisioner            = (*ClusterServiceFactory)(nil)
 	_ caddy.Validator              = (*ClusterServiceFactory)(nil)
-	_ cluster.Joiner               = (*ClusterServiceFactory)(nil)
+	_ cluster.ProvidesMembership   = (*ClusterServiceFactory)(nil)
 	_ modules.ProvidesOwnListener  = (*ClusterServiceFactory)(nil)
 	_ modules.ChangesCaddyConfig   = (*ClusterServiceFactory)(nil)
 	_ modules.ChecksCaddyConfig    = (*ClusterServiceFactory)(nil)

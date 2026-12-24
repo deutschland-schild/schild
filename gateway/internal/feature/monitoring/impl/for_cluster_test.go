@@ -12,7 +12,7 @@ import (
 
 // smallRing takes room requests of another gateway, then its disk is behind.
 type smallRing struct {
-	monitoring.SharesRequests
+	monitoring.SharedRequestRing
 	room  int
 	taken []reqring.RequestEntry
 }
@@ -29,7 +29,7 @@ func (r *smallRing) Served(after uint64, _, _ int) (rows []reqring.RequestEntry,
 
 func neverErased(netip.Addr) (at time.Time, erased bool) { return at, false }
 
-func requestExchangeOf(ring monitoring.SharesRequests) *RequestExchange {
+func requestExchangeOf(ring monitoring.SharedRequestRing) *RequestExchange {
 	return NewRequestExchange(ring, func() time.Duration { return time.Hour })
 }
 

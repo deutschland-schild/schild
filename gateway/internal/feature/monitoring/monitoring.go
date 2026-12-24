@@ -63,5 +63,5 @@ type Numbers interface {
 // Requests are the single requests of the last hours or days.
 type Requests interface {
 	reqring.Requests
-	SharesRequests
+	SharedRequestRing
 }

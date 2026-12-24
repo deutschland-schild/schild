@@ -81,7 +81,7 @@ func startGroupOfTwo(t *testing.T) *groupOfTwo {
 // stateOf is the group of a gateway, nil when it runs alone.
 func stateOf(app *core.Gateway) *impl.ClusterState {
 	for _, m := range app.RunningModules() {
-		if m, ok := m.(cluster.HasGroup); ok {
+		if m, ok := m.(cluster.Cluster); ok {
 			state, _ := m.Group().(*impl.ClusterState)
 			return state
 		}

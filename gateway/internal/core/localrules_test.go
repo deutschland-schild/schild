@@ -316,7 +316,7 @@ func TestReloadRebuildsAfterAnotherSwap(t *testing.T) {
 	if got := r.status("/stop-here"); got != http.StatusForbidden {
 		t.Fatalf("the reload was lost: %d", got)
 	}
-	if !strings.Contains(r.h.Module[*impl.WAFService]().LocalText(), "1000001") {
+	if !strings.Contains(r.h.Module[*impl.WAFService]().LocalRulesText(), "1000001") {
 		t.Fatal("no local rules")
 	}
 }

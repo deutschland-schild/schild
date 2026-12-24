@@ -31,6 +31,6 @@ type Rules interface {
 	// SettingsDropped: changes in schild.db cannot be used and are not applied, and
 	// nobody has changed a setting since.
 	SettingsDropped() bool
-	// LocalText is the text of the running rules of rules.d.
-	LocalText() string
+	// LocalRulesText is the text of the running rules of rules.d.
+	LocalRulesText() string
 }

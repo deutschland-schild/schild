@@ -186,7 +186,7 @@ func (autoCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte,
 }
 
 // genericThing is a key nobody registered. After a change of another node of the group is
-// stored, the modules that hold the value in memory are told (group.HasFollowedKeys).
+// stored, the modules that hold the value in memory are told (group.ProvidesFollowedKeys).
 func (s *ClusterState) genericThing(id string) sharedThing {
 	return s.kvThing(id, autoCodec{}, func(ctx context.Context, old, v []byte) error {
 		if err := s.store.Swap(ctx, id, old, v); err != nil {

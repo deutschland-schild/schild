@@ -153,7 +153,7 @@ func (s *DashboardService) Connect(builtModules modules.BuiltModules) error {
 	var counting monitoring.Monitoring
 	counting, errs[0] = builtModules.FindOrAbsent(monitoring.NoMonitoring)
 	s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
-	var member cluster.HasGroup
+	var member cluster.Cluster
 	member, errs[1] = builtModules.FindOrAbsent(cluster.Alone)
 	s.group = member.Group()
 	s.RuleRepositories, errs[2] = builtModules.FindOrAbsent[ruleset.RuleRepositories](nil)
@@ -252,10 +252,10 @@ func (s *DashboardService) Discard() {
 func (*DashboardState) Destruct() error { return nil }
 
 var (
-	_ modules.SchildService    = (*DashboardService)(nil)
-	_ dashboard.Pages          = (*DashboardService)(nil)
-	_ modules.ConnectsToOthers = (*DashboardService)(nil)
-	_ modules.LoadsStoredState = (*DashboardService)(nil)
-	_ modules.EndsCalls        = (*DashboardService)(nil)
-	_ cluster.HasSharedTables  = (*DashboardService)(nil)
+	_ modules.SchildService        = (*DashboardService)(nil)
+	_ dashboard.Pages              = (*DashboardService)(nil)
+	_ modules.ConnectsToOthers     = (*DashboardService)(nil)
+	_ modules.LoadsStoredState     = (*DashboardService)(nil)
+	_ modules.EndsCalls            = (*DashboardService)(nil)
+	_ cluster.ProvidesSharedTables = (*DashboardService)(nil)
 )

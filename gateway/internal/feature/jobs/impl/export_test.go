@@ -9,7 +9,7 @@ import (
 )
 
 // OncePerPeriod is oncePerPeriod, for a job that no module has.
-func (s *JobsState) OncePerPeriod(ctx context.Context, group cluster.HasJobsOfGroup, job jobs.GroupJob) {
+func (s *JobsState) OncePerPeriod(ctx context.Context, group cluster.ProvidesJobsOfGroup, job jobs.GroupJob) {
 	s.oncePerPeriod(ctx, group, job)
 }
 

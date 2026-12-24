@@ -5,10 +5,10 @@ import (
 	"time"
 )
 
-// HasGroupExchanges is a module that talks with itself on the other gateways: about what is
+// ProvidesGroupExchanges is a module that talks with itself on the other gateways: about what is
 // too large for a record of the group or changes too often, or what each gateway stores in
 // its own way.
-type HasGroupExchanges interface {
+type ProvidesGroupExchanges interface {
 	GroupExchanges() []GroupExchange
 }
 

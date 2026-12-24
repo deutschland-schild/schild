@@ -972,7 +972,7 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 // takesForeignRequest reports whether a gateway would store a request a member of its group
 // hands over.
 func takesForeignRequest(h *apptest.Harness, e *reqring.RequestEntry) bool {
-	shared := core.RunningModule[cluster.HasSharedRequests](h.T, h.Gateway).SharedRequests()
+	shared := core.RunningModule[cluster.ProvidesSharedRequests](h.T, h.Gateway).SharedRequests()
 	return shared.(*monitoring.RequestExchange).Takes(e, stateOf(h).ErasedAt, time.Now())
 }
 

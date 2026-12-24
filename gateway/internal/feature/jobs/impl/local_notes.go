@@ -16,7 +16,7 @@ import (
 
 // localNotesKey holds the notes of the jobs of a single gateway in
 // schild.db. A node of a group keeps them in records of the group instead
-// (cluster.HasJobsOfGroup); this key is per node and is not shared.
+// (cluster.ProvidesJobsOfGroup); this key is per node and is not shared.
 const localNotesKey = "jobs_local_v1"
 
 // localNotesUnreadableKey holds the last value of localNotesKey that could

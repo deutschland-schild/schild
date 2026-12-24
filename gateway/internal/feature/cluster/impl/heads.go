@@ -388,7 +388,7 @@ func (g *groupData) noteAsked(from string, f func(s *peerSeen)) {
 //	"SRQ1" text(epoch) uvarint(first) uvarint(next) text(boot) uvarint(s) uvarint(r) block
 //
 // with text as in monitoring/reqring/wire.go, and block what the module with the requests makes
-// (group.SharesRequests). An answer as JSON starts with
+// (group.SharedRequests). An answer as JSON starts with
 // "{" and can never be taken for it.
 
 const (

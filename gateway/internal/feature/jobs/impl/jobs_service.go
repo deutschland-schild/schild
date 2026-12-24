@@ -17,7 +17,7 @@ type JobsService struct {
 
 	// instantiated, in Connect
 	ofConfig map[string]jobs.GroupJob // by name
-	group    cluster.HasJobsOfGroup
+	group    cluster.ProvidesJobsOfGroup
 
 	// state
 	started bool

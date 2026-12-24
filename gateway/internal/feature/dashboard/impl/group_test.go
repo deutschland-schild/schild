@@ -29,7 +29,7 @@ func TestGroupStatusOfASingleGateway(t *testing.T) {
 	if got := strings.TrimSpace(string(b)); got != `{"mode":"single"}` {
 		t.Errorf("single gateway: %s", got)
 	}
-	if h.Module[cluster.HasGroup]().Group() != nil {
+	if h.Module[cluster.Cluster]().Group() != nil {
 		t.Error("a single gateway has a group")
 	}
 	// No block names a node, no erasure names nodes.
@@ -69,7 +69,7 @@ func (m *member) start(t *testing.T) {
 func (m *member) status(t *testing.T) cluster.GroupStatus {
 	t.Helper()
 	if m.name != "web-1" {
-		return m.h.Module[cluster.HasGroup]().Group().Status()
+		return m.h.Module[cluster.Cluster]().Group().Status()
 	}
 	return decode[cluster.GroupStatus](t, expect(t, m.h, "GET", "/group", nil, 200, "GroupStatus"))
 }
@@ -178,7 +178,7 @@ func TestGroupStatusOfAPair(t *testing.T) {
 
 // nodeOf is the node of a gateway in its group, nil without one.
 func nodeOf(h *apptest.Harness) *mesh.Node {
-	g := h.Module[cluster.HasGroup]().Group()
+	g := h.Module[cluster.Cluster]().Group()
 	if g == nil {
 		return nil
 	}

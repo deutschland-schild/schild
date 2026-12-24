@@ -43,7 +43,7 @@ func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 	run := func(context.Context, *jobs.Run) error { runs.Add(1); return nil }
 	dir := t.TempDir()
 	h := apptest.New(t, apptest.Options{Dir: dir})
-	if h.Module[cluster.HasGroup]().Group() != nil {
+	if h.Module[cluster.Cluster]().Group() != nil {
 		t.Fatal("a single gateway has a group")
 	}
 	ctx, cancel := context.WithCancel(context.Background())

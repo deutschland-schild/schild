@@ -111,15 +111,15 @@ func (m *MonitoringService) StorageBounds() monitoring.StorageBounds {
 }
 
 var (
-	_ modules.SchildService        = (*MonitoringService)(nil)
-	_ modules.LoadsStoredState     = (*MonitoringService)(nil)
-	_ monitoring.Monitoring        = (*MonitoringService)(nil)
-	_ cluster.HasGroupExchanges    = (*MonitoringService)(nil)
-	_ cluster.HasSharedRequests    = (*MonitoringService)(nil)
-	_ cluster.AddsVitals           = (*MonitoringService)(nil)
-	_ cluster.ForgetsErasedClients = (*MonitoringService)(nil)
-	_ modules.UsesSettings         = (*MonitoringService)(nil)
-	_ modules.ConnectsToOthers     = (*MonitoringService)(nil)
+	_ modules.SchildService          = (*MonitoringService)(nil)
+	_ modules.LoadsStoredState       = (*MonitoringService)(nil)
+	_ monitoring.Monitoring          = (*MonitoringService)(nil)
+	_ cluster.ProvidesGroupExchanges = (*MonitoringService)(nil)
+	_ cluster.ProvidesSharedRequests = (*MonitoringService)(nil)
+	_ cluster.AddsVitals             = (*MonitoringService)(nil)
+	_ cluster.ForgetsErasedClients   = (*MonitoringService)(nil)
+	_ modules.UsesSettings           = (*MonitoringService)(nil)
+	_ modules.ConnectsToOthers       = (*MonitoringService)(nil)
 
 	_ hot_path.ProvidesFinishedStage = (*MonitoringService)(nil)
 	_ hot_path.FinishedStage         = (*Monitor)(nil)

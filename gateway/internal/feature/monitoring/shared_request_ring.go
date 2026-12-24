@@ -6,10 +6,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// SharesRequests is the module with the single requests. A gateway of a group
+// SharedRequestRing is the request ring as the group shares it. A gateway of a group
 // numbers those it serves, and the others ask for what came after the last one
 // they have (impl/for_cluster.go).
-type SharesRequests interface {
+type SharedRequestRing interface {
 	// Tee starts the numbers, and keeps the newest max requests in memory for the
 	// others.
 	Tee(max, maxBytes int)

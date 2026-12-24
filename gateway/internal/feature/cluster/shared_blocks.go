@@ -7,10 +7,10 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 )
 
-// SharesBlocks is the module with the blocks of clients as the group sees them:
+// SharedBlocks are the blocks of clients as the group sees them:
 // a block is a record of the class incident_blocks, and its end before its time
 // a record of the class lifts.
-type SharesBlocks interface {
+type SharedBlocks interface {
 	// JoinGroup brings the blocks here in line with the records of this gateway.
 	// Before it nothing is shared; the connection to the others comes after it.
 	JoinGroup()
@@ -33,7 +33,7 @@ type SharesBlocks interface {
 
 // NoSharedBlocks blocks nobody. It stands for the module in a build without it: such a gateway
 // keeps the records of the group and hands them on.
-var NoSharedBlocks SharesBlocks = noSharedBlocks{}
+var NoSharedBlocks SharedBlocks = noSharedBlocks{}
 
 type noSharedBlocks struct{}
 
