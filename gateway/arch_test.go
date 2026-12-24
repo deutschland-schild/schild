@@ -47,6 +47,7 @@ var (
 		"internal/feature/behaviour/impl/behaviour_engine",
 		"internal/feature/behaviour/impl/requests",
 		"internal/lib/blockpage",
+		"internal/core/caddy_config",
 		"internal/core/caddymodule",
 		"internal/lib/clientip",
 		"internal/core/limits/connlimit",

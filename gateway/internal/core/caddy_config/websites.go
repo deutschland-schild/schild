@@ -1,4 +1,4 @@
-package caddymodule
+package caddy_config
 
 import (
 	"encoding/json"
@@ -25,13 +25,13 @@ import (
 // as "without schild". A block
 // that cannot be adapted alone falls back to the routes of chk that serve
 // one of its hosts on the same listener kind.
-func SiteBlocks(path string, chk Check) ([]websites.Block, error) {
+func SiteBlocks(path string, chk CaddyfileCheck) ([]websites.Block, error) {
 	return SiteBlocksOf(path, nil, chk)
 }
 
 // SiteBlocksOf is SiteBlocks for body as the Caddyfile at path; a nil body
 // is read from path.
-func SiteBlocksOf(path string, body []byte, chk Check) ([]websites.Block, error) {
+func SiteBlocksOf(path string, body []byte, chk CaddyfileCheck) ([]websites.Block, error) {
 	if body == nil {
 		var err error
 		if body, err = os.ReadFile(path); err != nil {
@@ -286,7 +286,7 @@ func blockFromSites(scs []SiteCheck) websites.Block {
 // blockFromCheck is the fallback: the routes of the whole config that serve
 // one of the block's hosts (normalised, so every textual form of an IPv6
 // literal or a host in upper case matches).
-func blockFromCheck(keys []string, chk Check) websites.Block {
+func blockFromCheck(keys []string, chk CaddyfileCheck) websites.Block {
 	want := map[string]bool{}
 	hostless := false
 	for _, k := range keys {

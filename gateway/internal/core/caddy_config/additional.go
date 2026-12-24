@@ -1,4 +1,4 @@
-package operator_caddyfile
+package caddy_config
 
 import (
 	"fmt"
@@ -7,11 +7,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// Additional is the config a module adds for the gateway on dataDir, which every
+// AdditionalCaddyfile is the config a module adds for the gateway on dataDir, which every
 // start and reload puts behind the Caddyfile. It runs in the process of
 // `schild reload` too, where no module of a config is made, so it asks the
 // modules of the build.
-func Additional(dataDir string) (string, error) {
+func AdditionalCaddyfile(dataDir string) (string, error) {
 	m, err := caddyfileModule(caddymodule.Modules())
 	if m == nil || err != nil {
 		return "", err

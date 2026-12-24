@@ -14,7 +14,7 @@ needs, and features that can be left out. Every feature but `waf_crowdsec` and
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | The wiring root, and what every feature needs: the pipeline (`gate`), the Caddy modules and the checks of a Caddyfile (`caddymodule`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
+| `core/` | The wiring root, and what every feature needs: the pipeline (`gate`), the Caddy modules (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile (`caddy_config`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
 | `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `waf`, `waf_crowdsec` |
 | `lib/` | Libraries without state: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `uaclass`, `useragent`. A package that keeps state belongs to the core or to a feature |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
@@ -235,7 +235,8 @@ gateways and measure time windows, so they run in `gateway-test` as
 | What the gate asks its modules | [internal/core/gate/model.go](internal/core/gate/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |
-| Caddy module and ingress | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
+| Caddy module | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
+| Caddyfile of the operator | [internal/core/caddy_config/doc.go](internal/core/caddy_config/doc.go) |
 | WAF engine and rule sets | [internal/feature/waf/impl/engine/instance.go](internal/feature/waf/impl/engine/instance.go) |
 | One feature, start to finish | [internal/feature/crawlers/impl/crawlers_service.go](internal/feature/crawlers/impl/crawlers_service.go) |
 | Boundaries and ratchets | [arch_test.go](arch_test.go), [quality_test.go](quality_test.go) |

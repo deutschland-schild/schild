@@ -1,4 +1,4 @@
-package caddymodule
+package caddy_config
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 func TestHostsOverlap(t *testing.T) {
@@ -264,7 +265,7 @@ func TestRoutesServingAround(t *testing.T) {
 // A server with nothing but the routes schild puts in front has no
 // settings that count.
 func TestRoutesServingOwnRoutes(t *testing.T) {
-	front, _ := json.Marshal([]any{serverHeadersRoute(), map[string]any{"handle": []any{map[string]any{"handler": requestSeenName}}}})
+	front, _ := json.Marshal([]any{serverHeadersRoute(), map[string]any{"handle": []any{map[string]any{"handler": caddymodule.RequestSeenHandler}}}})
 	routes := strings.TrimSuffix(strings.TrimPrefix(string(front), "["), "]")
 	cfg := func(server, more string) []byte {
 		return []byte(`{"apps":{"http":{"servers":{"srv0":{"listen":[":80"],` + server + `"routes":[` + routes + more + `]}}}}}`)

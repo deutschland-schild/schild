@@ -11,10 +11,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
@@ -28,12 +28,12 @@ func checkCaddyfile(cfg *config.Site, dataDir string, membership *cluster.Member
 	if !cfg.CaddyIngress() {
 		return nil
 	}
-	ing, note, err := operator_caddyfile.CheckForCommand(cfg, dataDir, membership)
+	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, membership)
 	if print {
 		if note != "" {
 			fmt.Printf("  NOTE      %s\n", note)
 		}
-		operator_caddyfile.PrintCheck(os.Stdout, cfg, ing, err)
+		caddy_config.PrintCaddyfileCheck(os.Stdout, cfg, ing, err)
 	}
 	if err != nil {
 		return fmt.Errorf("ingress: %w", err)

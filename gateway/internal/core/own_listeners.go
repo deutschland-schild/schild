@@ -10,9 +10,8 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 )
 
 // Every listener schild opens for itself has an address of its own (ADR-0007): session
@@ -71,7 +70,7 @@ func sameAddress(a, b string) bool {
 // adapter has seen the modules with their defaults only: their settings lie in Caddy's
 // JSON, so this looks at what Caddy really made of it.
 func CheckWebsitesOfCaddy(http *caddyhttp.App, loaded map[string]modules.SchildServiceFactory) error {
-	cfgJSON, err := caddymodule.ListenConfig(http)
+	cfgJSON, err := caddy_config.ListenConfig(http)
 	if err != nil {
 		return err
 	}
@@ -91,7 +90,7 @@ func CheckSiteListeners(cfg *config.Site, dataDir string, file *Caddyfile, loade
 		}
 		sites = site
 	case file != nil:
-		ing, err := operator_caddyfile.CheckText(cfg, dataDir, membershipOf(loaded), operator_caddyfile.WithAdditional([]byte(file.Text), file.Additional))
+		ing, err := caddy_config.CheckCaddyfileText(cfg, dataDir, membershipOf(loaded), caddy_config.WithAdditionalCaddyfile([]byte(file.Text), file.Additional))
 		if err != nil {
 			return fmt.Errorf("ingress: %w", err)
 		}
@@ -109,7 +108,7 @@ func checkNoWebsiteOn(own []modules.OwnListener, cfgJSON []byte) error {
 		if !l.Opens {
 			continue
 		}
-		site, err := caddymodule.SiteListenerOn(cfgJSON, l.Address)
+		site, err := caddy_config.SiteListenerOn(cfgJSON, l.Address)
 		if err != nil {
 			return fmt.Errorf("%s: %w", l.Setting, err)
 		}

@@ -8,15 +8,14 @@ import (
 	"os"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 	"github.com/pires/go-proxyproto"
 )
 
 // PrepareIngress adapts and checks the Caddyfile of schild.yaml (ADR-0014).
-func (gw *Gateway) PrepareIngress() (*caddymodule.Ingress, error) {
-	return operator_caddyfile.Check(gw.Config(), gw.dataDir, gw.membership)
+func (gw *Gateway) PrepareIngress() (*caddy_config.Ingress, error) {
+	return caddy_config.CheckCaddyfile(gw.Config(), gw.dataDir, gw.membership)
 }
 
 func listen(name, addr string) (net.Listener, error) {

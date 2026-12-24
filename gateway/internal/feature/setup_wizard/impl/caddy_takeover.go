@@ -9,10 +9,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 )
 
 // `schild init --caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
@@ -124,7 +123,7 @@ func caddyStorage(o caddyTakeover, adapted []byte) (dir, what string, err error)
 		}
 		return abs, "--caddy-storage", nil
 	}
-	if root := caddymodule.FileStorageRoot(adapted); root != "" {
+	if root := caddy_config.FileStorageRoot(adapted); root != "" {
 		return root, "the storage option of the Caddyfile", nil
 	}
 	if o.Candidates != nil {
@@ -158,11 +157,11 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 	// A Caddyfile that is missing or does not adapt gives no usable config:
 	// nothing is written. Sites without `import schild` are the normal case
 	// here and are reported after the file is written.
-	adapted, _, err := caddymodule.ReadCaddyfile(caddyfile)
+	adapted, _, err := caddy_config.ReadCaddyfile(caddyfile)
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
-	ing, checkErr := operator_caddyfile.Check(cfg, config_file.DataDir(cfg, ""), nil)
+	ing, checkErr := caddy_config.CheckCaddyfile(cfg, config_file.DataDir(cfg, ""), nil)
 	if ing == nil {
 		return fmt.Errorf("init: %w", checkErr)
 	}
@@ -179,7 +178,7 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 	}
 
 	fmt.Fprintf(w, "wrote %s (Caddyfile %s, node_name %s)\n\n", o.Path, caddyfile, o.NodeName)
-	operator_caddyfile.PrintCheck(w, cfg, ing, checkErr)
+	caddy_config.PrintCaddyfileCheck(w, cfg, ing, checkErr)
 	fmt.Fprintln(w)
 
 	fmt.Fprintln(w, "certificates")
@@ -199,10 +198,10 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 			fmt.Fprintf(w, "            schild.service lets schild write to /var/lib/schild and /var/log/caddy only: add a drop-in (sudo systemctl edit schild) with the two lines [Service] and ReadWritePaths=%s; the check below refuses until it is there\n", d)
 		}
 	}
-	if socks := caddymodule.UnixSockets(adapted); len(socks) > 0 {
+	if socks := caddy_config.UnixSockets(adapted); len(socks) > 0 {
 		fmt.Fprintf(w, "  note      the Caddyfile reaches backends through unix sockets (%s): the user schild needs the group your caddy user has for them, e.g. sudo usermod -aG www-data schild\n", strings.Join(socks, ", "))
 	}
-	if caddymodule.HTTP3Open(adapted) {
+	if caddy_config.HTTP3Open(adapted) {
 		fmt.Fprintln(w, "  note      HTTP/3 is on in this Caddyfile. It ignores the read_body timeout; keep port 443/udp closed or add `servers { protocols h1 h2 }` to the global options")
 	}
 	fmt.Fprintln(w)
@@ -236,7 +235,7 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 func logDirs(adapted []byte) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, f := range caddymodule.LogFiles(adapted) {
+	for _, f := range caddy_config.LogFiles(adapted) {
 		if d := filepath.Dir(f); !seen[d] {
 			seen[d] = true
 			out = append(out, d)

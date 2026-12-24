@@ -6,6 +6,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/certmagic"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
@@ -28,7 +29,7 @@ func init() { caddy.RegisterModule(new(ClusterStorage)) }
 
 // CaddyModule gives the storage a name below caddy.storage, where Caddy looks for it.
 func (*ClusterStorage) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "caddy.storage." + caddymodule.GroupStorage, New: func() caddy.Module { return new(ClusterStorage) }}
+	return caddy.ModuleInfo{ID: "caddy.storage." + caddy_config.GroupStorage, New: func() caddy.Module { return new(ClusterStorage) }}
 }
 
 // Provision finds the gateway of the config. Its group is there after its start.

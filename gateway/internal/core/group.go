@@ -9,6 +9,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -77,7 +78,7 @@ func (gw *Gateway) storageRoot() string {
 	if ing, _ := gw.PrepareIngress(); ing != nil && ing.StorageRoot != "" {
 		return ing.StorageRoot
 	}
-	return caddymodule.DefaultStorage(gw.dataDir)
+	return caddy_config.DefaultStorage(gw.dataDir)
 }
 
 // Drain takes this node out of traffic and stops it, like SIGTERM.

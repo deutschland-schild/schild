@@ -10,9 +10,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -27,7 +27,7 @@ import (
 // of the app schild.
 type Caddyfile struct {
 	Text string `json:"text"`
-	// Additional is config that goes behind Text (operator_caddyfile.Additional).
+	// Additional is config that goes behind Text (caddy_config.AdditionalCaddyfile).
 	Additional string `json:"additional,omitempty"`
 	// Digest is the SHA-256 of the config that both and the files they import
 	// gave. The module reads them again and has to get the same.
@@ -42,7 +42,7 @@ type Caddyfile struct {
 // nextIngress is a Caddyfile that passed the checks of schild. ing holds the
 // config with the websites bound.
 type nextIngress struct {
-	ing        *caddymodule.Ingress
+	ing        *caddy_config.Ingress
 	text       []byte
 	additional string
 	view       *sites.View
@@ -56,16 +56,16 @@ func (n *nextIngress) caddyfile(replaces string) *Caddyfile {
 // view of the running gateway, nil at a start. maxTracked is as for deriveWebsites.
 func readCaddyfile(cfg *config.Site, dataDir string, membership *cluster.Membership, prev *sites.View, maxTracked int, text []byte, additional string) (*nextIngress, error) {
 	n := &nextIngress{text: text, additional: additional}
-	body := operator_caddyfile.WithAdditional(text, additional)
+	body := caddy_config.WithAdditionalCaddyfile(text, additional)
 	var err error
-	if n.ing, err = operator_caddyfile.CheckText(cfg, dataDir, membership, body); err != nil {
+	if n.ing, err = caddy_config.CheckCaddyfileText(cfg, dataDir, membership, body); err != nil {
 		return n, err
 	}
 	n.view = deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, body)
 	if notDerived(n.view) {
 		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.view.Err)
 	}
-	n.ing.JSON, err = caddymodule.BindWebsites(n.ing.JSON, n.view.Set.RouteWebsite)
+	n.ing.JSON, err = caddy_config.BindWebsites(n.ing.JSON, n.view.Set.RouteWebsite)
 	return n, err
 }
 
@@ -108,7 +108,7 @@ func (gw *Gateway) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress,
 		}
 		// With routes that cannot be read a start goes on without them. A
 		// reload would take them away.
-		additional, err := operator_caddyfile.Additional(gw.dataDir)
+		additional, err := caddy_config.AdditionalCaddyfile(gw.dataDir)
 		if err != nil {
 			return nil, fmt.Errorf("ingress: %w. The running config stays", err)
 		}
@@ -165,7 +165,7 @@ func (gw *Gateway) auditLoaded(ctx context.Context, n *nextIngress) {
 	}
 }
 
-func (gw *Gateway) logIngressRuns(cfg *config.Site, ing *caddymodule.Ingress) {
+func (gw *Gateway) logIngressRuns(cfg *config.Site, ing *caddy_config.Ingress) {
 	var names []string
 	for _, s := range ing.Check.Sites {
 		names = append(names, s.Name())
