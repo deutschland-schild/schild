@@ -16,7 +16,7 @@ needs, and features that can be left out. Every feature but `waf_crowdsec` and
 | --- | --- |
 | `core/` | The wiring root, and what every feature needs: the pipeline (`gate`), the Caddy modules (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile (`caddy_config`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
 | `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `waf`, `waf_crowdsec` |
-| `lib/` | Libraries that know neither the gateway nor a feature: `blockpage`, `buildinfo`, `clientip`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of the gateway belongs to the core or to a feature |
+| `lib/` | Libraries that know neither the gateway nor a feature: `blockpage`, `buildinfo`, `clientip`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
 
@@ -89,8 +89,10 @@ the `schild` binary imports it.
 - *Lifetime.* The Caddy app `schild` loads the modules as its guests with every
   config, a reload included. The new instances take the place of the old ones once
   Caddy has started the config (`internal/core/modules.go`), and the old ones stop
-  after that. During a reload both have their port open (`SchildCore.Listen`,
-  `modules.StopServer`).
+  after that. During a reload both have their port open
+  (`own_listener.Listen` and `own_listener.StopServer` in `lib`). That no two listeners
+  of a config have the same address is checked by the core
+  (`internal/core/own_listeners.go`).
 - *Four steps until a module works.* The core takes each step with every module before
   it begins the next. An error in one of the first three refuses the whole config: a
   start ends with it, and at a reload the running config and its modules stay in force.

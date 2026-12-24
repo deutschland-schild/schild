@@ -3,7 +3,6 @@ package modules
 import (
 	"context"
 	"log/slog"
-	"net"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -89,10 +88,9 @@ type SchildCore struct {
 	// Config are the settings of the config the module was made for, with the
 	// changes made in the dashboard since.
 	Config func() *config.Site
-	// Listen opens a TCP listener on an address the config before may still
-	// listen on. nil: this gateway opens none (tests).
-	Listen func(addr string) (net.Listener, error)
-	Log    *slog.Logger
+	// NoListeners: a module opens none of its own (tests).
+	NoListeners bool
+	Log         *slog.Logger
 	// Started is when the gateway started, before its first config.
 	Started time.Time
 	// Loop runs f in the background until stop is called, which waits for it,

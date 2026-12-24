@@ -146,6 +146,7 @@ export const packageNotes: Record<string, string> = {
   'lib/clientip': 'Determines the client address using the configured trusted proxies.',
   'lib/decide': 'Combines matched rules into a decision for one request.',
   'lib/listenaddr': 'Says who reaches a listen address.',
+  'lib/own_listener': 'Opens the listeners of the management APIs, so that two configs can share an address during a reload.',
   'lib/pagekit': 'Shares layout and styling across pages served by the gateway.',
   'lib/passhash': 'Hashes and verifies dashboard passwords.',
   'lib/pathtpl': 'Converts concrete request paths into reusable path templates.',

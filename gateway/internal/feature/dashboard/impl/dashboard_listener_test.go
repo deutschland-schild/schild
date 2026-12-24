@@ -56,8 +56,6 @@ func writeListenTestCert(t *testing.T, dir string) (certFile, keyFile string) {
 	return certPath, keyPath
 }
 
-func listenTCP(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }
-
 // TestListenDashboard verifies the runtime policy for dashboard.listen without
 // depending on inContainer(): unspecified addresses without TLS require
 // SCHILD_DASHBOARD_ANY_INTERFACE=1 (and warn), unspecified with TLS opens
@@ -118,7 +116,7 @@ func TestListenDashboard(t *testing.T) {
 			log := slog.New(slog.NewTextHandler(&logBuf, nil))
 
 			if len(tc.wantErr) > 0 {
-				l, err := listenDashboard(listenTCP, tc.listener, log)
+				l, err := listenDashboard(tc.listener, log)
 				if err == nil {
 					_ = l.bound.Close()
 					t.Fatalf("expected error, got nil")
@@ -131,7 +129,7 @@ func TestListenDashboard(t *testing.T) {
 				return
 			}
 
-			l, err := listenDashboard(listenTCP, tc.listener, log)
+			l, err := listenDashboard(tc.listener, log)
 			if err != nil {
 				t.Fatal(err)
 			}

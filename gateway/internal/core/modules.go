@@ -92,7 +92,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 		InGroup: gw.groupNodeID != "", GroupHashKey: gw.groupHashKey,
 		Caddyfile: runningCaddyfile{gw},
 		Started:   gw.started, Loop: gw.moduleLoop,
-		Listen:      gw.opts.Listen,
+		NoListeners: gw.opts.NoListeners,
 		AtConfigEnd: set.atConfigEnd,
 		Config: func() *config.Site {
 			if next := set.next.Load(); next != nil {

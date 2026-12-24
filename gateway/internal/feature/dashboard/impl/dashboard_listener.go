@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
 )
 
@@ -23,11 +24,11 @@ type dashboardListener struct {
 // the integration API when dashboard.tls is set. Without it an unspecified address
 // (0.0.0.0 / [::] / :port) requires SCHILD_DASHBOARD_ANY_INTERFACE=1 both inside
 // and outside a container (ADR-0007).
-func listenDashboard(listen func(addr string) (net.Listener, error), l dashboard.Listener, log *slog.Logger) (*dashboardListener, error) {
+func listenDashboard(l dashboard.Listener, log *slog.Logger) (*dashboardListener, error) {
 	if err := dashboard.CheckListenAddress(l); err != nil {
 		return nil, err
 	}
-	plain, err := listen(l.Address)
+	plain, err := own_listener.Listen(l.Address)
 	if err != nil {
 		return nil, fmt.Errorf("dashboard listener %s: %w", l.Address, err)
 	}

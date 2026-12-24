@@ -319,7 +319,7 @@ func TestTmpdirStack(t *testing.T) {
 	cfgA := writeSiteAt(t, dirA, testport.Free(t), testport.Free(t), "")
 	cfgB := writeSiteAt(t, dirB, testport.Free(t), testport.Free(t), "")
 
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: cfgA, BodyTemp: true, Modules: modulesForTest(t)})
+	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: cfgA, BodyTemp: true, NoListeners: true, Modules: modulesForTest(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func TestTmpdirStack(t *testing.T) {
 	if got := os.Getenv("TMPDIR"); got != dirAEnv {
 		t.Fatalf("TMPDIR after session A build = %q, want %q", got, dirAEnv)
 	}
-	b, err := core.NewGateway(t.Context(), core.Options{ConfigPath: cfgB, BodyTemp: true, Modules: modulesForTest(t)})
+	b, err := core.NewGateway(t.Context(), core.Options{ConfigPath: cfgB, BodyTemp: true, NoListeners: true, Modules: modulesForTest(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

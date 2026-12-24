@@ -27,6 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 )
 
 const prefix = "/agent/v0"
@@ -125,7 +126,7 @@ func (*AgentAPIService) StopSlot() modules.StopSlot { return modules.StopSlotFea
 // Start writes the call log and, with the switch on, opens the listener. A port
 // in use is logged and never stops the gateway.
 func (s *AgentAPIService) Start() {
-	if s.core.Listen == nil {
+	if s.core.NoListeners {
 		return
 	}
 	s.stopCallLog = s.core.Loop("agent-api-log", s.writeCallLog)
@@ -163,7 +164,7 @@ func (s *AgentAPIService) Stop() {
 		s.agentSwitch.serving = nil
 	}
 	if l := &s.listener; l.server != nil {
-		modules.StopServer(l.ln, l.server)
+		own_listener.StopServer(l.ln, l.server)
 		l.ln, l.server = nil, nil
 	}
 	s.agentSwitch.mu.Unlock()

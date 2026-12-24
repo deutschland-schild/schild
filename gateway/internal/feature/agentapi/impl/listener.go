@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 )
 
 // listener is the listener of one config. The lock of the switch guards it.
@@ -37,7 +39,7 @@ func (l *listener) open(s *AgentAPIService) error {
 		l.lastErr = errAnyInterface.Error()
 		return errAnyInterface
 	}
-	ln, err := s.core.Listen(addr)
+	ln, err := own_listener.Listen(addr)
 	if err != nil {
 		l.lastErr = err.Error()
 		return err
