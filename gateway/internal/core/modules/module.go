@@ -93,9 +93,6 @@ type SchildCore struct {
 	Log         *slog.Logger
 	// Started is when the gateway started, before its first config.
 	Started time.Time
-	// Loop runs f in the background until stop is called, which waits for it,
-	// or the gateway stops. After a panic, which is logged, f starts again.
-	Loop func(name string, f func(ctx context.Context)) (stop func())
 	// BotsNow is the clock for the age of the published address ranges of bots.
 	// nil: time.Now. Tests set it to the day of the ranges in the build.
 	BotsNow func() time.Time

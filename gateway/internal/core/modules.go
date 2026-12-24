@@ -90,8 +90,8 @@ func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load(
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 	return modules.SchildCore{Store: gw.Store, Audit: gw.Audit, Events: gw.Events, Sites: gw.Sites, Metrics: gw.Metrics, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
 		InGroup: gw.groupNodeID != "", GroupHashKey: gw.groupHashKey,
-		Caddyfile: runningCaddyfile{gw},
-		Started:   gw.started, Loop: gw.moduleLoop,
+		Caddyfile:   runningCaddyfile{gw},
+		Started:     gw.started,
 		NoListeners: gw.opts.NoListeners,
 		AtConfigEnd: set.atConfigEnd,
 		Config: func() *config.Site {

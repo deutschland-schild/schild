@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
@@ -22,4 +23,9 @@ func RunningModule[T any](t testing.TB, gw *Gateway) T {
 	var none T
 	t.Fatalf("the gateway runs no %T", none)
 	return none
+}
+
+// StartLoop starts a background loop of the gateway itself.
+func (gw *Gateway) StartLoop(name string, f func(context.Context)) {
+	gw.loops.Start(gw.loopsCtx, name, f)
 }

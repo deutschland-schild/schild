@@ -37,7 +37,7 @@ type slotSteps struct {
 	mu       sync.Mutex
 	started  []modules.StartSlot
 	stopped  []string
-	loopRuns atomic.Bool // of a loop that the first module began
+	loopRuns atomic.Bool // of a loop of the gateway
 }
 
 func (m *slotModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
@@ -51,13 +51,6 @@ func (m *slotModule) StopSlot() modules.StopSlot   { return m.stop }
 func (m *slotModule) Start() {
 	m.steps.mu.Lock()
 	defer m.steps.mu.Unlock()
-	if len(m.steps.started) == 0 {
-		m.steps.loopRuns.Store(true)
-		m.core.Loop("slot-test", func(ctx context.Context) {
-			<-ctx.Done()
-			m.steps.loopRuns.Store(false)
-		})
-	}
 	m.steps.started = append(m.steps.started, m.start)
 }
 
@@ -132,6 +125,11 @@ func TestModulesStartAndStopInTheOrderOfTheirSlots(t *testing.T) {
 	if err := gw.Start(); err != nil {
 		t.Fatal(err)
 	}
+	steps.loopRuns.Store(true)
+	gw.StartLoop("slot-test", func(ctx context.Context) {
+		<-ctx.Done()
+		steps.loopRuns.Store(false)
+	})
 	gw.Stop()
 	if want := slices.Collect(modules.StartSlots()); !slices.Equal(steps.started, want) {
 		t.Errorf("started %v, want %v", steps.started, want)

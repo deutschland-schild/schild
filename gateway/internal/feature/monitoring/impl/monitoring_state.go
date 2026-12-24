@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -52,7 +53,7 @@ type MonitoringState struct {
 	lifecycleLock  sync.Mutex
 	startedConfigs int
 	everStarted    bool // a config was started, so the last stop closes the files
-	stopAudit      func()
+	loops          background_loops.BackgroundLoops
 }
 
 // connectedModules are the other modules of one config that the monitoring calls, nil
@@ -66,7 +67,7 @@ type connectedModules struct {
 // OpenMonitoringState opens the files of the monitoring as the settings want it. It never
 // fails: requests are served without the numbers too, and the log says why.
 func OpenMonitoringState(c modules.SchildCore, cfg config.MonitoringConfig) *MonitoringState {
-	s := &MonitoringState{settings: cfg}
+	s := &MonitoringState{settings: cfg, loops: background_loops.BackgroundLoops{Log: c.Log}}
 	s.core.Store(&c)
 	if !cfg.On() {
 		c.Log.Info("monitoring.enabled false: no counters, no host sampler, no metrics.db")
@@ -174,7 +175,7 @@ func (s *MonitoringState) start() {
 	if s.ring != nil {
 		s.ring.Start(context.Background())
 	}
-	s.stopAudit = s.core.Load().Loop("audit-hints", s.watchAudit)
+	s.loops.Start(context.Background(), "audit-hints", s.watchAudit)
 }
 
 func (s *MonitoringState) stop() {
@@ -183,9 +184,7 @@ func (s *MonitoringState) stop() {
 	if s.startedConfigs--; s.startedConfigs > 0 {
 		return
 	}
-	if s.stopAudit != nil {
-		s.stopAudit()
-	}
+	s.loops.Stop()
 	s.close()
 }
 

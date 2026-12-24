@@ -77,7 +77,7 @@ func TestComponentLifecycleOrder(t *testing.T) {
 	}
 
 	cancel()
-	if !gw.waitLoops(2 * time.Second) {
+	if gw.loops.Wait(2*time.Second) != nil {
 		t.Fatal("component loops did not stop after cancel")
 	}
 

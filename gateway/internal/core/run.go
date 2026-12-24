@@ -138,8 +138,8 @@ func (gw *Gateway) endEvents(ctx context.Context) {
 		gw.run.cancel()
 	}
 	gw.run.cancelNew()
-	if !gw.waitLoops(5 * time.Second) {
-		gw.log.Warn("background loops still running at shutdown; closing the stores anyway")
+	if left := gw.loops.Wait(5 * time.Second); left != nil {
+		gw.log.Warn("background loops still running at shutdown; closing the stores anyway", "loops", left)
 	}
 	gw.cleanupComponents()
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
 // DynamicRoutesService looks every second whether the routes, their files and what Caddy
@@ -18,11 +19,15 @@ type DynamicRoutesService struct {
 	*DynamicRoutesState
 
 	// state
-	stopLooking func() // nil before Start
+	started bool
+	looks   background_loops.BackgroundLoops
 }
 
+// loadAtTheEndWait is how long the last Stop waits for a load that runs.
+const loadAtTheEndWait = 5 * time.Second
+
 func NewDynamicRoutesService(state *DynamicRoutesState) *DynamicRoutesService {
-	return &DynamicRoutesService{DynamicRoutesState: state}
+	return &DynamicRoutesService{DynamicRoutesState: state, looks: background_loops.BackgroundLoops{Log: state.core.Log}}
 }
 
 // Connect takes the group from the first config. It is the same in every other one, and
@@ -42,14 +47,27 @@ func (*DynamicRoutesService) StartSlot() modules.StartSlot { return modules.Star
 
 func (*DynamicRoutesService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
 
-func (s *DynamicRoutesService) Start() { s.stopLooking = s.core.Loop("routes", s.lookEverySecond) }
+func (s *DynamicRoutesService) Start() {
+	s.started = true
+	s.runningConfigs.Add(1)
+	s.looks.Start(context.Background(), "routes", s.lookEverySecond)
+}
 
 // Stop ends the look. It waits for a look, never for a load: the
 // load of a call or of the look is what ends this config, so it returns only
-// after Stop did.
+// after Stop did. Only when no config follows, the gateway ends: a load of the
+// look gets a moment then, before the files and the stores go.
 func (s *DynamicRoutesService) Stop() {
-	if s.stopLooking != nil {
-		s.stopLooking()
+	s.looks.Stop()
+	if !s.started {
+		return // a config that was refused
+	}
+	s.started = false
+	if s.runningConfigs.Add(-1) > 0 {
+		return
+	}
+	if left := s.loads.Wait(loadAtTheEndWait); left != nil {
+		s.core.Log.Warn("routes: a load still runs, the gateway ends anyway")
 	}
 }
 
@@ -81,7 +99,7 @@ func (s *DynamicRoutesService) lookEverySecond(ctx context.Context) {
 // on without this config (Stop).
 func (s *DynamicRoutesService) load(ctx context.Context) {
 	loaded := make(chan struct{})
-	stop := s.core.Loop("routes", func(context.Context) {
+	stop := s.loads.Start(context.Background(), "routes-load", func(context.Context) {
 		s.applyRoutes()
 		close(loaded)
 	})

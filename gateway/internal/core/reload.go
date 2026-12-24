@@ -243,7 +243,7 @@ func (gw *Gateway) replaceModules(ctx context.Context, set *moduleSet) {
 			old.stopSlot(slot)
 		}
 	}
-	gw.startLoop(gw.loopsCtx, "modules-stop", func(context.Context) { old.stopSlot(modules.StopSlotListeners) })
+	gw.loops.Start(gw.loopsCtx, "modules-stop", func(context.Context) { old.stopSlot(modules.StopSlotListeners) })
 }
 
 func (c *SiteChange) applyCaddyfile(ctx context.Context) {

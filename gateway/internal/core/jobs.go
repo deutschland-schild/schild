@@ -40,7 +40,7 @@ func (gw *Gateway) oncePerPeriod(ctx context.Context, name string, schedule func
 		st, lead = g.Jobs()
 	}
 	task := jobs.Task{Name: name, Schedule: schedule, Run: run, Now: jobsNow, Look: jobsLook, Log: gw.log}
-	gw.goLoop(ctx, "job-"+name, func(ctx context.Context) { jobs.Loop(ctx, st, lead, task) })
+	gw.loops.Start(ctx, "job-"+name, func(ctx context.Context) { jobs.Loop(ctx, st, lead, task) })
 }
 
 // jobsNow and jobsLook are the clock and the pace of the tasks (variables

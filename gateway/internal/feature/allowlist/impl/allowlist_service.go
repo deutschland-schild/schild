@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
 // AllowlistService is the allowlist of one config:
@@ -37,7 +38,7 @@ type AllowlistService struct {
 	isFirstConfig bool
 
 	// state
-	stopLoops []func()
+	loops background_loops.BackgroundLoops
 }
 
 const (
@@ -52,7 +53,7 @@ const configEntryPrefix = "cfg-"
 var entriesRead = func() {}
 
 func NewAllowlistService(cfg config.AllowlistConfig, core modules.SchildCore, state *AllowlistState, isFirstConfig bool) *AllowlistService {
-	return &AllowlistService{AllowlistState: state, cfg: cfg, core: core, isFirstConfig: isFirstConfig}
+	return &AllowlistService{AllowlistState: state, cfg: cfg, core: core, isFirstConfig: isFirstConfig, loops: background_loops.BackgroundLoops{Log: core.Log}}
 }
 
 // LoadAllowlistState returns the state of a gateway that starts, with its entries.
@@ -81,34 +82,28 @@ func (s *AllowlistService) Start() {
 			s.core.Log.Error("allowlist not read after the reload, schild tries again", "err", err)
 		}
 	}
-	s.stopLoops = append(s.stopLoops,
-		s.core.Loop("allowlist-reload", func(ctx context.Context) {
-			callEvery(ctx, lookForChangesEvery, func() {
-				if s.core.Store.AllowVersion(ctx) != s.loadedVersion.Load() {
-					_ = s.Reload(ctx)
-				}
-			})
-		}),
-		s.core.Loop("allowlist-dns", func(ctx context.Context) {
-			if !s.isFirstConfig {
-				// The interval begins anew with every config, and the config may
-				// name new hosts.
-				s.refreshDNS(ctx)
+	s.loops.Start(context.Background(), "allowlist-reload", func(ctx context.Context) {
+		callEvery(ctx, lookForChangesEvery, func() {
+			if s.core.Store.AllowVersion(ctx) != s.loadedVersion.Load() {
+				_ = s.Reload(ctx)
 			}
-			callEvery(ctx, resolveHostsEvery, func() { s.refreshDNS(ctx) })
-		}))
+		})
+	})
+	s.loops.Start(context.Background(), "allowlist-dns", func(ctx context.Context) {
+		if !s.isFirstConfig {
+			// The interval begins anew with every config, and the config may
+			// name new hosts.
+			s.refreshDNS(ctx)
+		}
+		callEvery(ctx, resolveHostsEvery, func() { s.refreshDNS(ctx) })
+	})
 	if s.isFirstConfig {
 		// Before the gateway goes on: the operator may come from such a name.
 		s.refreshDNS(context.Background())
 	}
 }
 
-func (s *AllowlistService) Stop() {
-	for _, stop := range s.stopLoops {
-		stop()
-	}
-	s.stopLoops = nil
-}
+func (s *AllowlistService) Stop() { s.loops.Stop() }
 
 func (s *AllowlistService) DashboardEndpoints() []dashboard.Endpoint {
 	return for_dashboard_api.Endpoints(s, s.core.Log)

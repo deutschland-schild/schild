@@ -16,7 +16,7 @@ type Component interface {
 }
 
 // LoopRunner is implemented by components that run a long-lived background loop.
-// Gateway starts each LoopRunner through goLoop (panic recovery, restart, and
+// Gateway starts each LoopRunner as a loop of background_loops (panic recovery, restart, and
 // clean shutdown via context cancellation).
 type LoopRunner interface {
 	Component
@@ -70,12 +70,12 @@ func (gw *Gateway) registerComponent(c Component) {
 	gw.components = append(gw.components, c)
 }
 
-// startComponents launches every registered LoopRunner via goLoop in
+// startComponents launches every registered LoopRunner as a background loop in
 // registration order.
 func (gw *Gateway) startComponents(ctx context.Context) {
 	for _, c := range gw.components {
 		if r, ok := c.(LoopRunner); ok {
-			gw.goLoop(ctx, r.Name(), r.Run)
+			gw.loops.Start(ctx, r.Name(), r.Run)
 		}
 	}
 }

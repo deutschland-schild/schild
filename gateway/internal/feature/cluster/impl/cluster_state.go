@@ -16,6 +16,7 @@ import (
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -46,7 +47,7 @@ type ClusterState struct {
 	// background is what the handlers of the node work with, until the loops end.
 	background context.Context
 	cancel     context.CancelFunc
-	stopLoops  []func()
+	loops      background_loops.BackgroundLoops
 	// running: a config was started, so the node takes part, and the last stop closes it.
 	running atomic.Bool
 	// draining: this node left traffic and stops.
@@ -129,7 +130,7 @@ type ClusterState struct {
 }
 
 func NewClusterState(core modules.SchildCore, settings config.ClusterConfig) *ClusterState {
-	return &ClusterState{core: core, settings: settings}
+	return &ClusterState{core: core, settings: settings, loops: background_loops.BackgroundLoops{Log: core.Log}}
 }
 
 // Open opens the node and binds the port of the mesh. A node that cannot run (its port
@@ -178,12 +179,6 @@ func (s *ClusterState) startNode() {
 	ctx, node := s.background, s.node
 	node.SetBlockCount(s.groupBlockCount)
 	s.running.Store(true)
-	// The gateway ends the loops of all modules at once, before it stops this one. A loop
-	// that asks another node then has to give up, or everybody waits for the answer.
-	s.loop("cluster-background", func(ctx context.Context) {
-		<-ctx.Done()
-		s.cancel()
-	})
 	if node.Removed() {
 		s.core.Log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster.enabled false; to bring it back: delete its cluster directory and start schild again")
 	}
@@ -213,23 +208,12 @@ func (s *ClusterState) startNode() {
 // stopLoopsWait is how long stopNode waits for the loops, those of the mesh included.
 const stopLoopsWait = 5 * time.Second
 
-// stopNode ends the loops and the mesh, and then closes cluster.db, which they use.
+// stopNode ends the loops and the mesh, and then closes cluster.db, which they use. A loop
+// that asks another node gives up with the context, and nobody waits for the answer.
 func (s *ClusterState) stopNode() {
 	s.cancel()
-	var loops sync.WaitGroup
-	for _, stop := range s.stopLoops {
-		loops.Go(stop)
-	}
-	s.stopLoops = nil
-	ended := make(chan struct{})
-	go func() {
-		loops.Wait()
-		close(ended)
-	}()
-	select {
-	case <-ended:
-	case <-time.After(stopLoopsWait):
-		s.core.Log.Warn("cluster: loops of the group still run, cluster.db is closed anyway")
+	if left := s.loops.Wait(stopLoopsWait); left != nil {
+		s.core.Log.Warn("cluster: loops of the group still run, cluster.db is closed anyway", "loops", left)
 	}
 	s.closeNode()
 }
@@ -271,7 +255,7 @@ func (s *ClusterState) Leaving() bool { return s.draining.Load() }
 
 // loop runs f in the background until the node stops.
 func (s *ClusterState) loop(name string, f func(ctx context.Context)) {
-	s.stopLoops = append(s.stopLoops, s.core.Loop(name, f))
+	s.loops.Start(s.background, name, f)
 }
 
 // testBeforeMesh, in tests, runs right before the mesh starts.
