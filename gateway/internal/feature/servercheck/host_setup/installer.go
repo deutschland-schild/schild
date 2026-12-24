@@ -127,7 +127,7 @@ func (in *Installer) groupGID(name string) (int, bool) {
 
 // Plan resolves mode, group and binary path and renders the files.
 func (in *Installer) Plan(o Options) (*Plan, error) {
-	if err := validateArgs(o); err != nil {
+	if err := o.validateArgs(); err != nil {
 		return nil, err
 	}
 	p := &Plan{Mode: o.Mode, GID: o.GID}
@@ -137,7 +137,7 @@ func (in *Installer) Plan(o Options) (*Plan, error) {
 	if p.GID < 1 || p.GID > 1<<31-1 {
 		return nil, errors.New("--gid: a group id above 0")
 	}
-	resolveBin(p, in.Self)
+	p.resolveBin(in.Self)
 	files, err := in.renderFiles(p, o)
 	if err != nil {
 		return nil, err
@@ -148,7 +148,7 @@ func (in *Installer) Plan(o Options) (*Plan, error) {
 
 // validateArgs checks --app, --cert and --caddyfile: each takes an absolute
 // path or glob without spaces, quotes or the characters systemd expands.
-func validateArgs(o Options) error {
+func (o Options) validateArgs() error {
 	args := append(append([]string{}, o.Apps...), o.Certs...)
 	if o.Caddyfile != "" {
 		args = append(args, o.Caddyfile)
@@ -203,7 +203,7 @@ func (in *Installer) detectMode() string {
 // resolveBin: a binary that already sits in a system directory stays there
 // (a package owns /usr/bin/schild); anything else, such as a copy out of the
 // image in /tmp, is installed to /usr/local/bin.
-func resolveBin(p *Plan, self string) {
+func (p *Plan) resolveBin(self string) {
 	p.Bin = self
 	if d := filepath.Dir(self); d != "/usr/bin" && d != "/usr/local/bin" && d != "/usr/sbin" && d != "/usr/local/sbin" {
 		p.Bin, p.CopyBin = DefaultBin, true
@@ -358,7 +358,7 @@ func (in *Installer) Install(o Options) error {
 	if !o.NoStart {
 		fmt.Fprintf(in.Out, "checked:  first report is in %s\n", ReportDir)
 	}
-	fmt.Fprint(in.Out, nextSteps(p, in.certHints(o)))
+	fmt.Fprint(in.Out, p.nextSteps(in.certHints(o)))
 	return nil
 }
 
@@ -377,7 +377,7 @@ func (in *Installer) certHints(o Options) []string {
 	return out
 }
 
-func nextSteps(p *Plan, certs []string) string {
+func (p *Plan) nextSteps(certs []string) string {
 	var b strings.Builder
 	b.WriteString("\nNext:\n")
 	if p.Mode == ModeContainer {

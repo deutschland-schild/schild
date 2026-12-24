@@ -423,7 +423,7 @@ const (
 	cidC = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 )
 
-func container(f *fx, id, logConfig string, logSize int64, running bool) {
+func (f *fx) container(id, logConfig string, logSize int64, running bool) {
 	d := "/var/lib/docker/containers/" + id
 	f.file(d+"/hostconfig.json", `{"Binds":null,"LogConfig":`+logConfig+`,"NetworkMode":"bridge"}`)
 	f.file(d+"/"+id+"-json.log", "").st(d+"/"+id+"-json.log", size(logSize))
@@ -439,9 +439,9 @@ func TestLogsDockerUnbounded(t *testing.T) {
 		f.mkdir("/var/lib/docker")
 		// Kamal app with logging (max-size per container), an accessory
 		// without, and an old stopped container without.
-		container(f, cidA, `{"Type":"json-file","Config":{"max-size":"10m","max-file":"5"}}`, 30*mib, true)
-		container(f, cidB, `{"Type":"json-file","Config":{}}`, 2560*mib, true)
-		container(f, cidC, `{"Type":"json-file","Config":{}}`, 10*mib, false)
+		f.container(cidA, `{"Type":"json-file","Config":{"max-size":"10m","max-file":"5"}}`, 30*mib, true)
+		f.container(cidB, `{"Type":"json-file","Config":{}}`, 2560*mib, true)
+		f.container(cidC, `{"Type":"json-file","Config":{}}`, 10*mib, false)
 		return f
 	}
 	t.Run("no limits, no daemon.json", func(t *testing.T) {
@@ -485,9 +485,9 @@ func TestLogsDockerUnbounded(t *testing.T) {
 	t.Run("all bounded", func(t *testing.T) {
 		f := defaultDebian(t)
 		f.file("/etc/docker/daemon.json", `{"log-driver": "local", "log-opts": {"max-size": "10m"}}`)
-		container(f, cidA, `{"Type":"json-file","Config":{"max-size":"10m"}}`, 30*mib, true)
-		container(f, cidB, `{"Type":"journald","Config":{}}`, 0, true)
-		container(f, cidC, `{"Type":"","Config":{}}`, 0, true) // daemon default
+		f.container(cidA, `{"Type":"json-file","Config":{"max-size":"10m"}}`, 30*mib, true)
+		f.container(cidB, `{"Type":"journald","Config":{}}`, 0, true)
+		f.container(cidC, `{"Type":"","Config":{}}`, 0, true) // daemon default
 		want(t, mustGet(t, runLogs(t, f.env(), Options{}), id, ""), hc.StatusOK, "info")
 	})
 	t.Run("containers need root", func(t *testing.T) {
@@ -933,7 +933,7 @@ func TestLogsReadOnly(t *testing.T) {
 	f := defaultDebian(t)
 	f.file("/etc/schild/Caddyfile", caddyfile)
 	f.file("/etc/docker/daemon.json", `{"log-driver": "json-file"}`)
-	container(f, cidB, `{"Type":"json-file","Config":{}}`, 2*gib, true)
+	f.container(cidB, `{"Type":"json-file","Config":{}}`, 2*gib, true)
 	f.file("/var/log/app/big.log", "SECRET-LOG-LINE").st("/var/log/app/big.log", size(3*gib))
 	f.file("/srv/app/storage/logs/laravel.log", "SECRET-LOG-LINE").st("/srv/app/storage/logs/laravel.log", size(3*gib))
 	env := &recordingEnv{FixtureEnv: f.env()}

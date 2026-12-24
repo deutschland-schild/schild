@@ -374,20 +374,6 @@ func ParseRpmInstallTime(b []byte) map[string]int64 {
 	return out
 }
 
-// bootTime reads btime from /proc/stat (Unix seconds).
-func bootTime(env Env) (int64, error) {
-	b, err := env.ReadFile("/proc/stat", 1<<20)
-	if err != nil {
-		return 0, err
-	}
-	for _, l := range strings.Split(string(b), "\n") {
-		if v, ok := strings.CutPrefix(l, "btime "); ok {
-			return strconv.ParseInt(strings.TrimSpace(v), 10, 64)
-		}
-	}
-	return 0, errors.New("no btime")
-}
-
 // rebootRequiredRHEL applies the rule of `needs-restarting -r` without
 // running it (it is a dnf plugin and writes dnf's logs and caches): a reboot
 // is needed when one of the core packages was installed after the last boot.

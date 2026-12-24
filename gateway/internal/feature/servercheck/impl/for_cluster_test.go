@@ -46,7 +46,7 @@ func reportOf(t *testing.T, g *testGW, node string) []byte {
 	return report
 }
 
-func groupExchangeOf(g *testGW) cluster.GroupExchange {
+func (g *testGW) groupExchange() cluster.GroupExchange {
 	return newHostReportExchange(g.HostInventory, slog.New(slog.DiscardHandler)).GroupExchange()
 }
 
@@ -81,7 +81,7 @@ func TestReportComesOverOnce(t *testing.T) {
 		ctx := t.Context()
 		web1, web2 := newGW(t, "web-1", time.Now(), 30), newGW(t, "web-2", time.Now(), 30)
 		report := writeLocalReport(t, web2, time.Now())
-		sender, receiver := groupExchangeOf(web2), groupExchangeOf(web1)
+		sender, receiver := web2.groupExchange(), web1.groupExchange()
 
 		fromWeb2 := &oneOther{}
 		sender.Round(ctx, fromWeb2)
@@ -119,7 +119,7 @@ func TestReportIsRefused(t *testing.T) {
 		for _, answer := range [][]byte{nil, []byte("no gzip"), tooLarge} {
 			web1 := newGW(t, "web-1", time.Now(), 30)
 			others := &oneOther{answer: func([]byte) ([]byte, error) { return answer, nil }}
-			groupExchangeOf(web1).Hears[tellHostCheck](ctx, others, idOfWeb2, announced)
+			web1.groupExchange().Hears[tellHostCheck](ctx, others, idOfWeb2, announced)
 			synctest.Wait()
 			if got := reportOf(t, web1, idOfWeb2); got != nil || others.asked != 1 {
 				t.Errorf("an answer of %d bytes is stored, after %d questions", len(answer), others.asked)
@@ -135,7 +135,7 @@ func TestReportIsRefused(t *testing.T) {
 
 		web2 := newGW(t, "web-2", time.Now(), 30)
 		writeLocalReport(t, web2, time.Now())
-		sender := groupExchangeOf(web2)
+		sender := web2.groupExchange()
 		older, _ := json.Marshal(hostCheckAsk{Digest: strings.Repeat("a", 64)})
 		if out, err := sender.Answers[askHostCheck](ctx, "web-1", older); err != nil || len(out) != 0 {
 			t.Errorf("the answer for an older digest: %d bytes, %v", len(out), err)
@@ -157,7 +157,7 @@ func TestReportOfARemovedGatewayGoes(t *testing.T) {
 		}
 	}
 	others := &oneOther{members: []cluster.ExchangeMember{{ID: "n-" + strings.Repeat("1", 32), Self: true}, {ID: idOfWeb2, Removed: true}, {ID: idOfWeb3}}}
-	groupExchangeOf(web1).Round(t.Context(), others)
+	web1.groupExchange().Round(t.Context(), others)
 	if left := reportOf(t, web1, idOfWeb2); left != nil || reportOf(t, web1, idOfWeb3) == nil {
 		t.Errorf("left of the removed gateway: %d bytes", len(left))
 	}

@@ -27,6 +27,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -132,6 +133,41 @@ type Env interface {
 	Now() time.Time
 }
 
+func exists(env Env, path string) bool {
+	_, err := env.Stat(path)
+	return err == nil
+}
+
+// tailReader is implemented by envs that read the end of a file. Logs are
+// read from the end: the newest lines are the ones a check counts, and
+// from the start a long log would fill the read limit with old lines.
+type tailReader interface {
+	ReadFileTail(path string, max int64) ([]byte, error)
+}
+
+// readTail reads the last max bytes of a file (the first max bytes when env
+// cannot read from the end).
+func readTail(env Env, path string, max int64) ([]byte, error) {
+	if t, ok := env.(tailReader); ok {
+		return t.ReadFileTail(path, max)
+	}
+	return env.ReadFile(path, max)
+}
+
+// bootTime reads btime from /proc/stat (Unix seconds).
+func bootTime(env Env) (int64, error) {
+	b, err := env.ReadFile("/proc/stat", 1<<20)
+	if err != nil {
+		return 0, err
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(l, "btime "); ok {
+			return strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		}
+	}
+	return 0, errors.New("no btime")
+}
+
 // ---------------------------------------------------------------- OS
 
 // OSEnv is the real host. It runs only the commands of the read-only list,
@@ -218,7 +254,7 @@ func (l *limitedBuffer) Write(p []byte) (int, error) {
 }
 
 func (e OSEnv) Run(ctx context.Context, c Command) (Result, error) {
-	if !allowed(c) {
+	if !c.allowed() {
 		return Result{}, ErrRefused
 	}
 	bin, err := lookPath(c.Argv[0])
@@ -283,7 +319,7 @@ func lookPath(name string) (string, error) {
 	return "", ErrNotInstalled
 }
 
-func allowed(c Command) bool {
+func (c Command) allowed() bool {
 	for _, k := range Commands {
 		if k.ID == c.ID && slices.Equal(k.Argv, c.Argv) && k.Unprivileged == c.Unprivileged {
 			return true
@@ -424,7 +460,7 @@ func (f *FixtureEnv) EvalSymlinks(path string) (string, error) {
 }
 
 func (f *FixtureEnv) Run(_ context.Context, c Command) (Result, error) {
-	if !allowed(c) {
+	if !c.allowed() {
 		return Result{}, ErrRefused
 	}
 	f.Ran = append(f.Ran, c.ID)
@@ -463,22 +499,6 @@ func (f *FixtureEnv) Now() time.Time { return f.Time }
 
 // ---------------------------------------------------------------- helpers
 
-// tailReader is implemented by envs that read the end of a file. Logs are
-// read from the end: the newest lines are the ones a check counts, and
-// from the start a long log would fill the read limit with old lines.
-type tailReader interface {
-	ReadFileTail(path string, max int64) ([]byte, error)
-}
-
-// readTail reads the last max bytes of a file (the first max bytes when env
-// cannot read from the end).
-func readTail(env Env, path string, max int64) ([]byte, error) {
-	if t, ok := env.(tailReader); ok {
-		return t.ReadFileTail(path, max)
-	}
-	return env.ReadFile(path, max)
-}
-
 // dropPartialLine drops the cut first line of a tail read from offset off.
 func dropPartialLine(b []byte, off int64) []byte {
 	if off == 0 {
@@ -503,9 +523,4 @@ func readErr(err error) string {
 		return ReasonTimeout
 	}
 	return ReasonNotSupported
-}
-
-func exists(env Env, path string) bool {
-	_, err := env.Stat(path)
-	return err == nil
 }

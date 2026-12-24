@@ -320,14 +320,15 @@ type firewallRead struct {
 	fwdOn     bool
 }
 
-// firewallActiveRule reports whether a ruleset filters incoming traffic.
-func firewallActiveRule(rs *Ruleset) bool {
+// filtersIncoming reports whether a ruleset filters incoming traffic. One that
+// was not readable (nil) counts as none.
+func (rs *Ruleset) filtersIncoming() bool {
 	return rs != nil && (rs.InputPolicy == "drop" || rs.InputPolicy == "reject" || rs.InputFilters)
 }
 
-// firewallDenies reports whether a ruleset has a default deny or catch-all
-// drop for incoming traffic.
-func firewallDenies(rs *Ruleset) bool {
+// deniesIncoming reports whether a ruleset has a default deny or catch-all
+// drop for incoming traffic; false for one that was not readable (nil).
+func (rs *Ruleset) deniesIncoming() bool {
 	return rs != nil && (rs.InputPolicy == "drop" || rs.InputPolicy == "reject" || rs.InputCatchAll)
 }
 
@@ -411,8 +412,8 @@ func (c *checker) checkFirewall() {
 	// IPv6 has its own rules. They count when the host has an address
 	// that is reachable over IPv6; without one nothing arrives that way.
 	v6 := st.rs != nil && c.publicIPv6()
-	active6 := firewallActiveRule(st.rs6)
-	deny6 := firewallDenies(st.rs6)
+	active6 := st.rs6.filtersIncoming()
+	deny6 := st.rs6.deniesIncoming()
 	fixOn := fixFirewallOn(c.facts.family, c.facts.sshPort)
 	c.reportFirewallActive(st, fixOn, v6, active6)
 	c.reportFirewallDefaultIncoming(st, fixOn, v6, deny6)
@@ -427,7 +428,7 @@ func (c *checker) reportFirewallActive(st firewallRead, fixOn string, v6, active
 	ev := hc.Evidence{Source: src}
 	active, how := false, ""
 	switch {
-	case firewallActiveRule(rs):
+	case rs.filtersIncoming():
 		active, how = true, src
 	case st.ufwOn:
 		active, how = true, "ufw"
@@ -459,7 +460,7 @@ func (c *checker) reportFirewallActive(st firewallRead, fixOn string, v6, active
 
 // inputPolicy resolves the effective default incoming policy and its source
 // from the ruleset or the ufw/firewalld configuration.
-func inputPolicy(st firewallRead) (policy, psrc string) {
+func (st firewallRead) inputPolicy() (policy, psrc string) {
 	psrc = st.src
 	switch {
 	case st.rs != nil && st.rs.InputPolicy != "":
@@ -482,7 +483,7 @@ func inputPolicy(st firewallRead) (policy, psrc string) {
 // reportFirewallDefaultIncoming reports firewall.default_incoming.
 func (c *checker) reportFirewallDefaultIncoming(st firewallRead, fixOn string, v6, deny6 bool) {
 	const area = "firewall"
-	policy, psrc := inputPolicy(st)
+	policy, psrc := st.inputPolicy()
 	pev := hc.Evidence{Source: psrc, Policy: policy, Expected: sp("drop")}
 	needs := NeedsNetAdmin
 	switch policy {

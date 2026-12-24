@@ -186,11 +186,11 @@ func (c *checker) reportOSLifecycle(o hc.OS, e *OSEOL, now time.Time, ev hc.Evid
 		c.add(finding(distributionEOLID, distributionArea, sev, "Nur noch verlängerter Support", expl+" "+distributionUpgrade, "", ev))
 	default: // support ended
 		c.add(finding(distributionEOLID, distributionArea, "high", "Distribution ohne Sicherheitsupdates",
-			o.Name+" bekommt seit "+lastDate(e)+" keine Sicherheitsupdates mehr. Neue Lücken bleiben offen. "+distributionUpgrade, "", ev))
+			o.Name+" bekommt seit "+e.lastDate()+" keine Sicherheitsupdates mehr. Neue Lücken bleiben offen. "+distributionUpgrade, "", ev))
 	}
 }
 
-func lastDate(e *OSEOL) string {
+func (e *OSEOL) lastDate() string {
 	if e.Extended != "" {
 		return e.Extended
 	}
