@@ -631,7 +631,24 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 
 **The group and the rest**
 
-- [ ] `for_cluster` in `waf`, `servercheck`, `monitoring` and the others; `cluster` names no feature
+- [x] `for_cluster` in `waf`, `servercheck`, `monitoring` and the others; `cluster` names no feature
+  - Nine features have the folder: `accesslock`, `agentapi`, `allowlist`, `behaviour`, `crawlers`, `humancheck`, `monitoring`, `servercheck` and `waf`. Each service hands out what lies there, and `cluster` finds it in `Connect`. `TestClusterNamesNoFeature` refuses an import of another feature below `feature/cluster`. It covers the code, not the tests: one test of `cluster` reads an answer with requests through `monitoring/for_cluster`.
+  - New contracts in `feature/cluster`: `HasGroupExchanges` (a module talks with itself on the other gateways), `HasFollowedKeys`, `HasSharedRequests` and `AddsVitals`. The messages between the gateways and `contracts/` are unchanged.
+  - The handlers for other gateways are registered once with the node and call the exchange of the config in force. Two exchanges with the same name, or two handlers for the same kind of message, refuse the config.
+  - The exchange of the hub rules lies in the state of `waf` and the one of the numbers in the state of `monitoring`, so both outlive a reload. The one of the server check belongs to one config. After a reload its digest is announced once more.
+  - The open points of `modules.FindOrAbsent` above are settled for `cluster`: it asks with `NoSharedBlocks`, `NoSharedCounts` and `NoSharedRequests`, and does not ask for `waf.Rules` any more. `ShareCounts` says whether a module counts at all; without one, no handler is registered and the readiness does not wait for counts.
+  - `cluster` does not ask for `servercheck.NoHostReports` any more either. A gateway whose build has no `servercheck` gives no answer to the question for its report, where it gave an empty one. The asking side treats both the same.
+  - Deviation: `behaviour` shares its blocks and its counts from `impl`; only its settings and the blocks of its websites are in `for_cluster`. The blocks run under the locks of the engine and the counts are types of the engine, and a `for_` folder may not import `impl`. For the same reason `dynamic_routes` takes the routes of the group in `impl` and has no `for_cluster`.
+  - Deviation: in `accesslock`, `agentapi`, `allowlist`, `crawlers` and `humancheck`, `for_cluster` says what is shared (keys, tables). Reading and storing a received value stays in `impl`, under the lock of the service, behind a small interface.
+  - Deviation: `cluster` still decides when a gateway asks for single requests, because one message covers events, incidents and requests together. `monitoring/for_cluster` reads, checks and stores the requests; `cluster` carries them as bytes.
+  - `monitoring.SharesMetrics` and `monitoring.SharesRequests` stay in the top package of `monitoring`, and `for_cluster` works on them.
+  - `waf/for_cluster` stands in the list `notHotPath` of `arch_test.go`, because it notes in `schild.db` that the hub rules were reset.
+  - Left for later steps:
+    - Events, incidents and the audit log are still exchanged by `cluster` itself, from the store of the core. They can bring a `for_cluster` when they are modules.
+    - When the storage, the jobs or the audit log become features that `cluster` imports, `TestClusterNamesNoFeature` fails and needs a decision.
+    - `cluster` still names keys and tables of others as text: the order of the first sync (`firstSync`), the accepted findings (`acceptedID`) and the tables that stay on one node (`perNodeTables`).
+    - `cluster.Gateway`, `coreShares` in the core and `ReloadShared` of `waf.Rules` stay until the settings, the rule exceptions and the gate are modules.
+  - Not run yet: the integration tests. Of `internal/core` and `caddyplugin` only selected tests ran, among them the ones for the shared settings, the numbers, the requests, the hub rules and builds without single modules. No test takes a group of two real gateways through a reload and then checks that the exchanges of the new config answer; a unit test covers one round only. The test lab and the race detector did not run either.
 - [ ] The rest of `cluster` out of the core: identity read-only, the join with the state in the `state_pool`, the node in `Load` and `Start`, `InService` and `Leaving` as a stage
 - [ ] `servercheck/for_monitoring`; the host sampler as `monitoring/impl/host_sampler`
 - [ ] The test that the core imports no feature has an empty list of exceptions (AC-1)
