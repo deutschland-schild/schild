@@ -1,4 +1,4 @@
-package for_integration_api
+package impl
 
 import (
 	"errors"
@@ -34,28 +34,23 @@ type blockList struct {
 	Max   int          `json:"max"`
 }
 
-type blocksEndpoints struct {
-	addresses blocked_addresses.BlockedAddresses
-}
-
-func Endpoints(addresses blocked_addresses.BlockedAddresses) []integrationapi.Endpoint {
-	e := &blocksEndpoints{addresses: addresses}
+func (s *BlockedAddressesService) IntegrationEndpoints() []integrationapi.Endpoint {
 	return []integrationapi.Endpoint{
-		{Method: "GET", Path: "/blocks", Operation: "listBlocks", AnyOf: []string{contract.CapBlocksWrite, contract.CapBlocksRelease}, Handler: e.list},
-		{Method: "POST", Path: "/blocks", Operation: "createBlock", Capability: contract.CapBlocksWrite, Change: "block.set", Handler: e.create},
-		{Method: "DELETE", Path: "/blocks/{id}", Operation: "removeBlock", Capability: contract.CapBlocksWrite, Change: "block.lift", Handler: e.remove},
+		{Method: "GET", Path: "/blocks", Operation: "listBlocks", AnyOf: []string{contract.CapBlocksWrite, contract.CapBlocksRelease}, Handler: s.listBlocks},
+		{Method: "POST", Path: "/blocks", Operation: "createBlock", Capability: contract.CapBlocksWrite, Change: "block.set", Handler: s.createBlock},
+		{Method: "DELETE", Path: "/blocks/{id}", Operation: "removeBlock", Capability: contract.CapBlocksWrite, Change: "block.lift", Handler: s.removeBlock},
 	}
 }
 
-func (e *blocksEndpoints) list(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (s *BlockedAddressesService) listBlocks(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	out := blockList{Items: []BlockEntry{}, Max: contract.MaxBlocksPerWebsite}
-	for _, b := range e.addresses.BlockedFor(r.Context(), c.Website) {
+	for _, b := range s.BlockedFor(r.Context(), c.Website) {
 		out.Items = append(out.Items, blockEntryOf(c, b))
 	}
 	integrationapi.WriteJSON(w, out)
 }
 
-func (e *blocksEndpoints) create(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (s *BlockedAddressesService) createBlock(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	var req struct {
 		IP        string `json:"ip"`
 		CIDR      string `json:"cidr"`
@@ -89,7 +84,7 @@ func (e *blocksEndpoints) create(w http.ResponseWriter, r *http.Request, c integ
 		return
 	}
 	ctx := integrationapi.WithReason(r.Context(), req.Reason)
-	blk, err := e.addresses.Block(ctx, blocked_addresses.BlockedAddress{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Reason: req.Reason,
+	blk, err := s.Block(ctx, blocked_addresses.BlockedAddress{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Reason: req.Reason,
 		TokenID: c.KeyID, TokenLabel: c.KeyLabel, Actor: c.Actor}, time.Duration(req.DurationS)*time.Second)
 	if err != nil {
 		if errors.Is(err, blocked_addresses.ErrTooManyBlocks) {
@@ -103,7 +98,7 @@ func (e *blocksEndpoints) create(w http.ResponseWriter, r *http.Request, c integ
 	integrationapi.WriteJSON(w, blockEntryOf(c, blk))
 }
 
-func (e *blocksEndpoints) remove(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (s *BlockedAddressesService) removeBlock(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	id := r.PathValue("id")
 	if id == "" || len(id) > 64 {
 		integrationapi.Problem(w, http.StatusNotFound, "not_found", "No such manual block for this website.")
@@ -112,7 +107,7 @@ func (e *blocksEndpoints) remove(w http.ResponseWriter, r *http.Request, c integ
 	if !c.CountChange() {
 		return
 	}
-	found, own, err := e.addresses.Unblock(r.Context(), c.Website, id)
+	found, own, err := s.Unblock(r.Context(), c.Website, id)
 	if err != nil {
 		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not remove manual block.")
 		return

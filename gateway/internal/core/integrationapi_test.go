@@ -22,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
-	blocked_addresses_api "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/for_integration_api"
+	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
@@ -450,7 +450,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	same("suggestException", c1, b1, c2, b2, 404)
 
 	// 2. Website-scoped manual block: blocks 127.0.0.1 on A only, B stays 200.
-	var blkA blocked_addresses_api.BlockEntry
+	var blkA blocked_addresses.BlockEntry
 	_ = json.Unmarshal([]byte(p.ok("createBlock", 201, "POST", "/blocks", shA, map[string]any{
 		"ip": "127.0.0.1", "duration_s": 300, "reason": "scanner on a",
 	})), &blkA)

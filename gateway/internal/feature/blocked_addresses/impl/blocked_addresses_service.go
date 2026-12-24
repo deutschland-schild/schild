@@ -13,8 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/for_cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/for_integration_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -67,25 +65,6 @@ func (*BlockedAddressesService) StopSlot() modules.StopSlot { return modules.Sto
 func (*BlockedAddressesService) Start() {}
 
 func (*BlockedAddressesService) Stop() {}
-
-func (s *BlockedAddressesService) IntegrationEndpoints() []integrationapi.Endpoint {
-	return for_integration_api.Endpoints(s)
-}
-
-func (s *BlockedAddressesService) SharedValues() []cluster.SharedValue {
-	return for_cluster.SharedValues(StoreKey, s)
-}
-
-// TakeBlocks takes the blocks of the group in place of the stored ones.
-func (s *BlockedAddressesService) TakeBlocks(ctx context.Context, old, value []byte) error {
-	s.changeLock.Lock()
-	defer s.changeLock.Unlock()
-	if err := s.store.Swap(ctx, StoreKey, old, value); err != nil {
-		return err
-	}
-	s.putStoredInForce(ctx)
-	return nil
-}
 
 func (s *BlockedAddressesService) BlockedFor(ctx context.Context, website string) []blocked_addresses.BlockedAddress {
 	now := time.Now().UTC()
