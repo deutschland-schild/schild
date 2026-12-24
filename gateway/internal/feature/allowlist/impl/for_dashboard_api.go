@@ -1,8 +1,7 @@
-package for_dashboard_api
+package impl
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -55,24 +54,18 @@ type allowMineRequest struct {
 	TTL   string `json:"ttl"`
 }
 
-type allowlistEndpoints struct {
-	operatorEntries allowlist.OperatorEntries
-	log             *slog.Logger
-}
-
-// Endpoints log the errors that are not the caller's.
-func Endpoints(operatorEntries allowlist.OperatorEntries, log *slog.Logger) []dashboard.Endpoint {
-	e := &allowlistEndpoints{operatorEntries: operatorEntries, log: log}
+// DashboardEndpoints log the errors that are not the caller's.
+func (s *AllowlistService) DashboardEndpoints() []dashboard.Endpoint {
 	return []dashboard.Endpoint{
-		{Method: "GET", Path: "/allowlist", Operation: "listAllowlist", Handler: e.list},
-		{Method: "POST", Path: "/allowlist", Operation: "addAllowlistEntry", Handler: e.add},
-		{Method: "GET", Path: "/allowlist/mine", Operation: "getMyIP", Handler: e.getMyIP},
-		{Method: "POST", Path: "/allowlist/mine", Operation: "allowMyIP", Handler: e.allowMyIP},
-		{Method: "DELETE", Path: "/allowlist/{id}", Operation: "deleteAllowlistEntry", Handler: e.remove},
+		{Method: "GET", Path: "/allowlist", Operation: "listAllowlist", Handler: s.listForDashboard},
+		{Method: "POST", Path: "/allowlist", Operation: "addAllowlistEntry", Handler: s.addForDashboard},
+		{Method: "GET", Path: "/allowlist/mine", Operation: "getMyIP", Handler: s.getMyIP},
+		{Method: "POST", Path: "/allowlist/mine", Operation: "allowMyIP", Handler: s.allowMyIP},
+		{Method: "DELETE", Path: "/allowlist/{id}", Operation: "deleteAllowlistEntry", Handler: s.removeForDashboard},
 	}
 }
 
-func (e *allowlistEndpoints) list(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+func (s *AllowlistService) listForDashboard(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	query := r.URL.Query()
 	var errs []dashboard.FieldError
 	limit := 50
@@ -96,12 +89,12 @@ func (e *allowlistEndpoints) list(w http.ResponseWriter, r *http.Request, _ dash
 		return
 	}
 	now := time.Now().UTC()
-	all := e.operatorEntries.EntriesInForce(now)
+	all := s.EntriesInForce(now)
 	page := AllowlistPage{Items: []AllowlistEntry{}}
 	if offset < len(all) {
 		end := min(offset+limit, len(all))
 		for _, entry := range all[offset:end] {
-			page.Items = append(page.Items, entryOf(entry))
+			page.Items = append(page.Items, dashboardEntryOf(entry))
 		}
 		if end < len(all) {
 			cursor := "o" + strconv.Itoa(end)
@@ -111,7 +104,7 @@ func (e *allowlistEndpoints) list(w http.ResponseWriter, r *http.Request, _ dash
 	dashboard.WriteJSON(w, http.StatusOK, page)
 }
 
-func (e *allowlistEndpoints) add(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+func (s *AllowlistService) addForDashboard(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	var in allowlistInput
 	if !dashboard.Decode(w, r, &in) {
 		return
@@ -123,15 +116,15 @@ func (e *allowlistEndpoints) add(w http.ResponseWriter, r *http.Request, _ dashb
 		}
 		errs["confirm_bypass"] = "Bestätige, dass die Prüfung für diesen Absender ganz entfällt."
 	}
-	e.store(w, r, entry, errs)
+	s.storeForDashboard(w, r, entry, errs)
 }
 
-func (e *allowlistEndpoints) getMyIP(w http.ResponseWriter, _ *http.Request, c dashboard.Call) {
-	level, _ := e.operatorEntries.Allowed(c.IP, "", time.Now().UTC())
+func (s *AllowlistService) getMyIP(w http.ResponseWriter, _ *http.Request, c dashboard.Call) {
+	level, _ := s.Allowed(c.IP, "", time.Now().UTC())
 	dashboard.WriteJSON(w, http.StatusOK, MyIP{IP: c.IP.String(), Attribution: c.Attribution, Allowlisted: level != ""})
 }
 
-func (e *allowlistEndpoints) allowMyIP(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
+func (s *AllowlistService) allowMyIP(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
 	var in allowMineRequest
 	if !dashboard.Decode(w, r, &in) {
 		return
@@ -145,38 +138,38 @@ func (e *allowlistEndpoints) allowMyIP(w http.ResponseWriter, r *http.Request, c
 		dashboard.Invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)
 		return
 	}
-	e.store(w, r, entry, nil)
+	s.storeForDashboard(w, r, entry, nil)
 }
 
-// store answers with errs, or stores entry and answers with it.
-func (e *allowlistEndpoints) store(w http.ResponseWriter, r *http.Request, entry *store.AllowEntry, errs map[string]string) {
+// storeForDashboard answers with errs, or stores entry and answers with it.
+func (s *AllowlistService) storeForDashboard(w http.ResponseWriter, r *http.Request, entry *store.AllowEntry, errs map[string]string) {
 	if len(errs) > 0 {
 		dashboard.Invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)
 		return
 	}
 	entry.Source = "dashboard"
-	if err := e.operatorEntries.AddEntry(r.Context(), entry); err != nil {
-		dashboard.Internal(w, e.log, err)
+	if err := s.AddEntry(r.Context(), entry); err != nil {
+		dashboard.Internal(w, s.core.Log, err)
 		return
 	}
-	dashboard.WriteJSON(w, http.StatusCreated, entryOf(allowlist.EntryInForce{AllowEntry: *entry}))
+	dashboard.WriteJSON(w, http.StatusCreated, dashboardEntryOf(allowlist.EntryInForce{AllowEntry: *entry}))
 }
 
-func (e *allowlistEndpoints) remove(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
-	err := e.operatorEntries.RemoveEntry(r.Context(), r.PathValue("id"))
+func (s *AllowlistService) removeForDashboard(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	err := s.RemoveEntry(r.Context(), r.PathValue("id"))
 	switch {
 	case errors.Is(err, allowlist.ErrEntryOfConfig):
 		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Dieser Eintrag steht in der Konfiguration. Ändere ihn dort.", nil)
 	case errors.Is(err, store.ErrNotFound):
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Eintrag gibt es nicht.", nil)
 	case err != nil:
-		dashboard.Internal(w, e.log, err)
+		dashboard.Internal(w, s.core.Log, err)
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func entryOf(e allowlist.EntryInForce) AllowlistEntry {
+func dashboardEntryOf(e allowlist.EntryInForce) AllowlistEntry {
 	view := AllowlistEntry{ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label, Level: e.Level, Expires: e.Expires,
 		Expired: e.Expired, CreatedAt: e.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"), Source: e.Source}
 	if view.Expires == "" {

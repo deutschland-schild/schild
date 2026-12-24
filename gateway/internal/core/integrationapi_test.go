@@ -21,7 +21,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	allowlist_api "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_integration_api"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	blocked_addresses_api "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/for_integration_api"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
@@ -477,7 +476,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 
 	// 3. Website-scoped own IP: beats A's manual block (own IP > website block),
 	// and never leaks to B.
-	var allowA allowlist_api.PortalAllowlistEntry
+	var allowA allowlist.PortalAllowlistEntry
 	_ = json.Unmarshal([]byte(p.ok("createAllowlistEntry", 201, "POST", "/allowlist", shA, map[string]any{
 		"ip": "127.0.0.1", "label": "office a",
 	})), &allowA)
