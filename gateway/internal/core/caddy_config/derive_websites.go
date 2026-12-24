@@ -35,7 +35,7 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, loaded map[string]module
 	if !cfg.CaddyIngress() {
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts, MaxTracked: maxTracked})
 	}
-	ing, err := prepareText(cfg, dataDir, loaded, body)
+	ing, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.prepareText(body)
 	return websitesOf(cfg, body, ing, err, prev, maxTracked)
 }
 

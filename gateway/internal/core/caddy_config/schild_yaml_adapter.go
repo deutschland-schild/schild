@@ -45,7 +45,7 @@ func AdaptSchildYAML(path string, body []byte) (cfgJSON []byte, warnings []strin
 		m, file, warnings, err = configFromCaddyfile(cfg, dataDir, loaded)
 	} else {
 		// No Caddyfile: one site in front of upstream.url, and the log.
-		m, warnings, err = configFromUpstream(cfg, dataDir, loaded)
+		m, warnings, err = ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.configFromUpstream()
 	}
 	if err != nil {
 		return nil, warnings, err
