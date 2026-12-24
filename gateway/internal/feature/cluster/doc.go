@@ -21,8 +21,9 @@
 //   - Records, Routes, Files: what is shared as records, and the certificates
 //   - Status, Reasons, Erased: what the dashboard shows of the group
 //
-// HasJobsOfGroup is for work that one gateway does for all. The hot path gets its GroupStage
-// from here: the balancer sends no request to a gateway that is not in step or that leaves.
+// HasJobsOfGroup is for work that one gateway does for all. The hot path asks with
+// CalledFromHotPath whether the balancer may send requests: not to a gateway that is not in step
+// or that leaves.
 //
 // A group also changes the config of Caddy (impl/for_caddy_config.go): the certificates and the
 // keys of TLS session tickets lie in the storage of the group, and a stop waits for running

@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -28,7 +29,7 @@ func TestStandardBuildHasEveryStage(t *testing.T) {
 	core.RunningModule[blocked_addresses.CalledFromHotPath](t, gw)
 	core.RunningModule[behaviour.CalledFromHotPath](t, gw)
 	core.RunningModule[humancheck.CalledFromHotPath](t, gw)
-	core.RunningModule[hot_path.ProvidesGroupStage](t, gw)
+	core.RunningModule[cluster.CalledFromHotPath](t, gw)
 	core.RunningModule[hot_path.ProvidesInspectStage](t, gw)
 	core.RunningModule[hot_path.ProvidesFinishedStage](t, gw)
 }

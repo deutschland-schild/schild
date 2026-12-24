@@ -6,17 +6,6 @@ import (
 	"testing"
 )
 
-// In a build without the module, the value for "not there" stands for it, and nobody has to
-// check for nil.
-func TestAbsentStagesHaveNothingToSay(t *testing.T) {
-	NoFinishedStage.FinishedStage().Finished(FinishedRequest{})
-
-	group := NoGroupStage.GroupStage()
-	if !group.InService() || group.Leaving() {
-		t.Errorf("group: in service %v, leaving %v, want a gateway that serves", group.InService(), group.Leaving())
-	}
-}
-
 // The absent inspection is the one that must not let a request pass by itself.
 func TestAbsentInspectionRefuses(t *testing.T) {
 	stage := NoInspectStage.InspectStage()

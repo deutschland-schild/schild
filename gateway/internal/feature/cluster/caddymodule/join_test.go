@@ -102,7 +102,7 @@ func TestBuildWithoutAGroup(t *testing.T) {
 		t.Errorf("a gateway alone is %+v", who)
 	}
 	alone.LeaveTraffic()
-	if stage := alone.GroupStage(); !stage.InService() || stage.Leaving() {
+	if !alone.InService() || alone.Leaving() {
 		t.Error("a gateway alone left traffic")
 	}
 	if answer := alone.HostCommands()[0].Handler(t.Context(), host_commands.Request{}); answer.OK || !strings.Contains(answer.Error, "no node of a group") {
@@ -135,8 +135,7 @@ func TestLeaveTraffic(t *testing.T) {
 	}
 	service.Start()
 	defer service.Stop()
-	stage := service.GroupStage()
-	if stage.Leaving() {
+	if service.Leaving() {
 		t.Error("the node leaves before it was asked to")
 	}
 	begun := time.Now()
@@ -144,8 +143,8 @@ func TestLeaveTraffic(t *testing.T) {
 	if waited := time.Since(begun); waited < time.Second {
 		t.Errorf("the stop goes on after %s, before cluster.drain.delay_s", waited)
 	}
-	if stage.InService() || !stage.Leaving() {
-		t.Errorf("in service %v, leaving %v", stage.InService(), stage.Leaving())
+	if service.InService() || !service.Leaving() {
+		t.Errorf("in service %v, leaving %v", service.InService(), service.Leaving())
 	}
 }
 

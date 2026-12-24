@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
@@ -64,11 +65,9 @@ func (s *HotPathService) Connect(others modules.Others) error {
 	if s.asks.HumanCheck, err = modules.FindOrAbsent(others, humancheck.NoHumanCheck); err != nil {
 		return err
 	}
-	group, err := modules.FindOrAbsent(others, hot_path.NoGroupStage)
-	if err != nil {
+	if s.asks.Group, err = modules.FindOrAbsent(others, cluster.NoCluster); err != nil {
 		return err
 	}
-	s.asks.Group = group.GroupStage()
 	inspect, err := modules.FindOrAbsent(others, hot_path.NoInspectStage)
 	if err != nil {
 		return err

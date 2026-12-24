@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -114,14 +113,6 @@ func (s *ClusterService) Group() group.Group {
 	return s.state
 }
 
-// GroupStage says for each request whether this gateway is in service.
-func (s *ClusterService) GroupStage() hot_path.GroupStage {
-	if !s.enabled {
-		return hot_path.NoGroupStage.GroupStage()
-	}
-	return for_hot_path.NewGroupStage(s.state)
-}
-
 // JobsOfGroup are the notes in the records of the group and the node that keeps its locks.
 func (s *ClusterService) JobsOfGroup() (group.JobNotes, group.JobLead, bool) {
 	if !s.enabled {
@@ -165,12 +156,12 @@ func (s *ClusterService) Stop() {
 }
 
 var (
-	_ modules.SchildService       = (*ClusterService)(nil)
-	_ group.HasGroup              = (*ClusterService)(nil)
-	_ modules.ConnectsToOthers    = (*ClusterService)(nil)
-	_ modules.LoadsStoredState    = (*ClusterService)(nil)
-	_ modules.LeavesTraffic       = (*ClusterService)(nil)
-	_ host_commands.HasCommands   = (*ClusterService)(nil)
-	_ group.HasJobsOfGroup        = (*ClusterService)(nil)
-	_ hot_path.ProvidesGroupStage = (*ClusterService)(nil)
+	_ modules.SchildService     = (*ClusterService)(nil)
+	_ group.HasGroup            = (*ClusterService)(nil)
+	_ modules.ConnectsToOthers  = (*ClusterService)(nil)
+	_ modules.LoadsStoredState  = (*ClusterService)(nil)
+	_ modules.LeavesTraffic     = (*ClusterService)(nil)
+	_ host_commands.HasCommands = (*ClusterService)(nil)
+	_ group.HasJobsOfGroup      = (*ClusterService)(nil)
+	_ group.CalledFromHotPath   = (*ClusterService)(nil)
 )

@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
@@ -62,7 +63,7 @@ type Modules struct {
 	Behaviour  behaviour.CalledFromHotPath
 	HumanCheck humancheck.CalledFromHotPath
 	// Group decides about the readiness, not about a request.
-	Group hot_path.GroupStage
+	Group cluster.CalledFromHotPath
 
 	// Inspect runs the requests through the rules (FEAT-02). NoInspectStage: no
 	// module of the build does, and requests pass only while Gate.RulesOff says so.
@@ -84,7 +85,7 @@ func NoModules() Modules {
 		BlockedAddresses: blocked_addresses.NoBlockedAddresses,
 		Behaviour:        behaviour.NoBehaviour,
 		HumanCheck:       humancheck.NoHumanCheck,
-		Group:            hot_path.NoGroupStage.GroupStage(),
+		Group:            cluster.NoCluster,
 		Inspect:          hot_path.NoInspectStage.InspectStage(),
 		Events:           events.NoEvents,
 	}

@@ -32,8 +32,7 @@ type LoadedBuild struct {
 }
 
 // LoadBuild starts the build with the defaults of its modules, but on free ports and without
-// updates from the network. A build with schild.cluster is the first gateway of a group: one
-// that is alone has no stage for it, also with the module. The gateway ends with the test.
+// updates from the network. The gateway ends with the test.
 func LoadBuild(t *testing.T) *LoadedBuild {
 	t.Helper()
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") }))
@@ -44,10 +43,6 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("SCHILD_DATA_DIR", dir)
-	secret := filepath.Join(dir, "secret")
-	if err := os.WriteFile(secret, []byte("TEST ONLY a secret of the test group, long enough"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	address := testport.Free(t)
 	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: %q}\n", address, testport.Free(t), backend.URL)
 	adapted, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
@@ -61,7 +56,6 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 	settings := config["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)
 	for name, own := range map[string]any{
 		"agentapi":  map[string]any{"listen": testport.Free(t)},
-		"cluster":   map[string]any{"enabled": true, "listen": testport.Free(t), "secret_file": secret},
 		"dashboard": map[string]any{"listen": testport.Free(t)},
 		"waf":       map[string]any{"crowdsec": map[string]any{"auto_update": false}},
 	} {

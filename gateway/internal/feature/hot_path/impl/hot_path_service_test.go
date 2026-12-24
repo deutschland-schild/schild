@@ -89,9 +89,8 @@ type groupModule struct {
 	inService, leaving bool
 }
 
-func (m groupModule) GroupStage() hot_path.GroupStage { return m }
-func (m groupModule) InService() bool                 { return m.inService }
-func (m groupModule) Leaving() bool                   { return m.leaving }
+func (m groupModule) InService() bool { return m.inService }
+func (m groupModule) Leaving() bool   { return m.leaving }
 
 // TestGroupDecidesAboutTraffic: the balancer sees 503 while the gateway is out of service,
 // and every answer of one that leaves ends its connection. A gateway alone serves.
