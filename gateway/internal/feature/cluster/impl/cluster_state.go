@@ -93,15 +93,13 @@ type ClusterState struct {
 	sharedRounds    atomic.Int64
 	stateGen        atomic.Uint64
 	// Keys of the store shared without registration (shared_generic.go);
-	// guarded by sharedMu, the hooks by their own lock.
+	// guarded by sharedMu.
 	// sharedRepair: classes whose things are compared with the group's
 	// records in the next round (fingerprint.go).
 	sharedRepair               map[string]bool
 	stateWatch                 stateWatch
 	sharedNamed, sharedGeneric map[string]bool
 	sharedGenericCaught        bool
-	sharedHooksMu              sync.Mutex
-	sharedHooks                map[string]func(context.Context, []byte)
 	// warmDone: the running counts of the group were taken at the start, or
 	// there was nobody to take them from; warmFailed: a member was in reach
 	// and they were not taken (warm.go). clockOut: the node left
@@ -137,9 +135,6 @@ type ClusterState struct {
 	// (marksOf).
 	sharedBase   map[string]map[string]string
 	sharedCaught map[string]bool
-	// hubShare is the hub source as the group shares its index
-	// (hub.go); tests put another one in.
-	hubShare atomic.Pointer[hubIndex]
 }
 
 func NewClusterState(core modules.SchildCore, settings config.ClusterConfig) *ClusterState {
@@ -211,7 +206,6 @@ func (s *ClusterState) startNode() {
 	s.startCounts(ctx)
 	s.startGroupData(ctx)
 	s.startGroupMetrics(ctx)
-	s.startGroupHub(ctx)
 	s.startExchanges(ctx)
 	s.startGroupVersions(ctx)
 	s.startClockWatch(ctx)

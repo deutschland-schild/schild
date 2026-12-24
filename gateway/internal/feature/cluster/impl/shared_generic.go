@@ -20,8 +20,7 @@ import (
 //
 // A key nobody registered is cut by the shape of its value (autoCodec). Its
 // owner sees a change of another node in the store at once; an owner that
-// keeps the value in memory registers a reload next to where it reads the
-// key (ClusterState.onSharedKey).
+// keeps the value in memory is told when it has the method FollowedKeys.
 
 // maxGenericThings bounds the keys shared without registration.
 const maxGenericThings = 256
@@ -186,30 +185,17 @@ func (autoCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte,
 	return blob, nil
 }
 
-// onSharedKey registers what brings a key of the store into force after
-// another node of the group changed it: called with the new value (empty:
-// removed) after it was stored. A feature that keeps a value of the store
-// in memory calls this once, next to where it reads the key. Without a
-// reload the value is in the store all the same.
-func (s *ClusterState) onSharedKey(key string, reload func(ctx context.Context, v []byte)) {
-	s.sharedHooksMu.Lock()
-	defer s.sharedHooksMu.Unlock()
-	if s.sharedHooks == nil {
-		s.sharedHooks = map[string]func(context.Context, []byte){}
-	}
-	s.sharedHooks[key] = reload
-}
-
+// genericThing is a key nobody registered. After a change of another node of the group is
+// stored, the modules that hold the value in memory are told (group.HasFollowedKeys).
 func (s *ClusterState) genericThing(id string) sharedThing {
 	return s.kvThing(id, autoCodec{}, func(ctx context.Context, old, v []byte) error {
 		if err := s.core.Store.Swap(ctx, id, old, v); err != nil {
 			return err
 		}
-		s.sharedHooksMu.Lock()
-		reload := s.sharedHooks[id]
-		s.sharedHooksMu.Unlock()
-		if reload != nil {
-			reload(ctx, v)
+		for _, followed := range s.connected.Load().followedKeys {
+			if followed.Key == id {
+				followed.Follow(ctx, v)
+			}
 		}
 		for _, f := range s.connected.Load().followSharedKey {
 			if f.SharedKey() == id {

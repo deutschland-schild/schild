@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -16,7 +17,6 @@ import (
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // What the tests look at and hold up in the group. A release build has none of it
@@ -109,14 +109,16 @@ func (s *ClusterState) RequestsMissed() uint64 {
 	return s.groupData.requestsMissed.Load()
 }
 
-// SetHubShare puts another hub source in for the group (tests).
-func (s *ClusterState) SetHubShare(h interface {
-	SharedIndex() (ruleset.IndexInfo, []byte, bool)
-	WantsIndex(ruleset.IndexInfo) bool
-	TakeIndex(ctx context.Context, in ruleset.IndexInfo, gz []byte) error
-}) {
-	var x hubIndex = h
-	s.hubShare.Store(&x)
+// ReplaceExchange puts another exchange in for the one with its name (tests).
+func (s *ClusterState) ReplaceExchange(replacement group.GroupExchange) {
+	connected := *s.connected.Load()
+	connected.exchanges = slices.Clone(connected.exchanges)
+	for i, exchange := range connected.exchanges {
+		if exchange.Name == replacement.Name {
+			connected.exchanges[i] = replacement
+		}
+	}
+	s.connected.Store(&connected)
 }
 
 // CleanVitals bounds the vitals another node told (status.go).
@@ -269,9 +271,11 @@ func (s *ClusterState) SharedThingOrder() (keys []string) {
 // Node is its node.
 func (s *ClusterState) Node() *mesh.Node { return s.node }
 
-// OnSharedKey is onSharedKey (tests).
+// OnSharedKey adds a module that follows a key (tests).
 func (s *ClusterState) OnSharedKey(key string, reload func(ctx context.Context, v []byte)) {
-	s.onSharedKey(key, reload)
+	connected := *s.connected.Load()
+	connected.followedKeys = append(slices.Clip(connected.followedKeys), group.FollowedKey{Key: key, Follow: reload})
+	s.connected.Store(&connected)
 }
 
 // NoteSharedEntry notes an entry of a key of the store as changed by another

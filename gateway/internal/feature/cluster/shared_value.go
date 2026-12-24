@@ -44,6 +44,21 @@ type SharedValue struct {
 	OnceForGroup bool
 }
 
+// HasFollowedKeys is a module that holds values of schild.db in memory which the
+// group shares without a SharedValue: cut by their shape, field by field.
+type HasFollowedKeys interface {
+	FollowedKeys() []FollowedKey
+}
+
+// FollowedKey is such a value.
+type FollowedKey struct {
+	// Key is the key of the value in schild.db.
+	Key string
+	// Follow is told the value once a change of another gateway is stored,
+	// empty when it was removed. The fields of an object can arrive one by one.
+	Follow func(ctx context.Context, value []byte)
+}
+
 // FollowsSharedKey is a module that holds a value of schild.db in memory which the
 // group shares without a SharedValue: cut by its shape, field by field.
 type FollowsSharedKey interface {

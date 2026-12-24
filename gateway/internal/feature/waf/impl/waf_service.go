@@ -1,15 +1,14 @@
 package impl
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
-	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -59,33 +58,27 @@ func (s *WAFService) Stop() {
 	}
 }
 
-// SharedTables are the rules that were switched off, and why.
+// GroupExchanges hand on the index of the hub one gateway downloaded.
+func (s *WAFService) GroupExchanges() []cluster.GroupExchange {
+	return []cluster.GroupExchange{s.hubExchange.GroupExchange()}
+}
+
+func (s *WAFService) FollowedKeys() []cluster.FollowedKey { return s.hubExchange.FollowedKeys() }
+
 func (s *WAFService) SharedTables() []cluster.SharedTable {
-	return []cluster.SharedTable{{Class: contract.ClassAccess, Name: "rule_decisions", Taken: s.core.ForWAF.ReloadShared}}
+	return for_cluster.SharedTables(s.core.ForWAF.ReloadShared)
 }
 
-// SharedValues are what people changed of the settings, and who did.
 func (s *WAFService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: waf.RuntimeConfigKey, Depth: 2, Take: s.takeRuntimeConfig}, {Key: waf.RuleOwnersKey, Depth: 1}}
-}
-
-// takeRuntimeConfig takes the settings of the group. States and settings of the CRS need
-// the rules built again.
-func (s *WAFService) takeRuntimeConfig(ctx context.Context, old, shared []byte) error {
-	differs, err := s.TakeShared(ctx, old, shared)
-	if err != nil {
-		return fmt.Errorf("the settings of the rules of the group do not fit this node: %w", err)
-	}
-	if differs {
-		s.core.ForWAF.ReloadShared(ctx)
-	}
-	return nil
+	return for_cluster.SharedValues(s, s.core.ForWAF.ReloadShared)
 }
 
 var (
-	_ modules.SchildService    = (*WAFService)(nil)
-	_ waf.Rules                = (*WAFService)(nil)
-	_ cluster.HasSharedTables  = (*WAFService)(nil)
-	_ cluster.HasSharedValues  = (*WAFService)(nil)
-	_ ruleset.RuleRepositories = (*WAFService)(nil)
+	_ modules.SchildService     = (*WAFService)(nil)
+	_ waf.Rules                 = (*WAFService)(nil)
+	_ cluster.HasGroupExchanges = (*WAFService)(nil)
+	_ cluster.HasFollowedKeys   = (*WAFService)(nil)
+	_ cluster.HasSharedTables   = (*WAFService)(nil)
+	_ cluster.HasSharedValues   = (*WAFService)(nil)
+	_ ruleset.RuleRepositories  = (*WAFService)(nil)
 )

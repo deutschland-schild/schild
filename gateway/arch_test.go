@@ -60,9 +60,11 @@ var (
 	}
 	// notHotPath lie below one of the hotPathPackages and are not on the hot
 	// path: the rule repositories load and store their rules in the background,
-	// and the blocks of clients are stored there.
+	// their exchange with the group runs there too, and the blocks of clients are
+	// stored there.
 	notHotPath = []string{
 		"internal/feature/behaviour/impl",
+		"internal/feature/waf/for_cluster",
 		"internal/feature/waf/impl",
 		"internal/feature/waf/impl/registry",
 		"internal/feature/waf/ruleset",
