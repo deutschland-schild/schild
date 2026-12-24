@@ -108,7 +108,7 @@ func TestBodyMemory(t *testing.T) {
 // too_slow before the first abort.
 func TestBodyMetricNames(t *testing.T) {
 	Parallel(t)
-	m := metrics.New()
+	m := metrics.NewMetrics()
 	m.BodyRate.Observe(1)
 	m.BodyReadSeconds.Observe(1)
 	w := httptest.NewRecorder()

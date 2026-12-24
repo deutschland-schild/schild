@@ -61,7 +61,7 @@ func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error 
 	if cfg.Profile == "test" {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
-	gw.Metrics = metrics.New()
+	gw.Metrics = metrics.NewMetrics()
 	// Before the event log and the engine: both take from the group.
 	if err := gw.joinGroup(cfg); err != nil {
 		return err

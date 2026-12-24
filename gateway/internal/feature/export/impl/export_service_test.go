@@ -112,7 +112,7 @@ func TestOTLPSink(t *testing.T) {
 			ResourceAttributes: map[string]string{"deployment.environment": "prod"},
 		},
 	}
-	m := metrics.New()
+	m := metrics.NewMetrics()
 	d, err := NewExportService(cfg, "gw-1", m, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -222,7 +222,7 @@ func TestExporterNonBlockingOverflow(t *testing.T) {
 		BatchSize:       2,
 		FlushIntervalMS: 100,
 	}
-	m := metrics.New()
+	m := metrics.NewMetrics()
 	bs := &blockingSink{name: "slow", block: make(chan struct{})}
 	d := newExportServiceWithSinks(cfg, "gw-1", m, nil, bs)
 	d.Start()
@@ -271,7 +271,7 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 			TimeoutMS: 2000,
 		},
 	}
-	m := metrics.New()
+	m := metrics.NewMetrics()
 	d, err := NewExportService(cfg, "gw-1", m, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -301,7 +301,7 @@ func (c *closingSink) Close() error { close(c.closed); return nil }
 // TestCloseGivesUpOnASlowSink: drainQueuesAndClose returns when its time is over. What was not
 // sent is counted as dropped, and the worker ends and closes its sink.
 func TestCloseGivesUpOnASlowSink(t *testing.T) {
-	m := metrics.New()
+	m := metrics.NewMetrics()
 	slowSink := &closingSink{blockingSink: blockingSink{name: "slow", block: make(chan struct{})}, closed: make(chan struct{})}
 	d := newExportServiceWithSinks(config.ExportConfig{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, slowSink)
 	d.Start()
@@ -323,7 +323,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 
 // TestNoSinkDoesNothing: a config without a target takes nothing.
 func TestNoSinkDoesNothing(t *testing.T) {
-	d, err := NewExportService(config.ExportConfig{Streams: config.StreamsConfig{Requests: true}}, "gw-1", metrics.New(), nil)
+	d, err := NewExportService(config.ExportConfig{Streams: config.StreamsConfig{Requests: true}}, "gw-1", metrics.NewMetrics(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
