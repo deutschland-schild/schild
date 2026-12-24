@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 )
 
 // BlocksServing returns the site blocks that decide which website a name
@@ -58,7 +59,7 @@ func WebsitesServing(ws []websites.Website, patterns []string, anyName bool) []s
 // in a dot (Caddy keeps the dot, the websites drop it).
 func namesOverlap(names, patterns []string) bool {
 	for _, h := range names {
-		p, err := websites.ParseAddress(matcherHost(h))
+		p, err := websites.ParseAddress(site_routes.AddressOfHost(h))
 		if err != nil || p.ID() == websites.AnyID || strings.ContainsAny(h, "{}") || strings.HasSuffix(h, ".") {
 			return true
 		}

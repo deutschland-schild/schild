@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 )
 
 // PrintCaddyfileCheck prints the Caddyfile check with its result line.
@@ -80,7 +81,7 @@ var schildSnippetRe = regexp.MustCompile(`(?m)^[ \t]*\(schild\)[ \t]*\{`)
 // printImportAdvice prints the lines a Caddyfile needs so that every site
 // that reaches a backend runs schild: the snippet `(schild)` once and
 // `import schild` per site. Nothing is printed when no site lacks it.
-func printImportAdvice(w io.Writer, caddyfile string, sites []SiteCheck) {
+func printImportAdvice(w io.Writer, caddyfile string, sites []site_routes.SiteRoute) {
 	var need, optional []string
 	for _, s := range sites {
 		switch {

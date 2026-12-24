@@ -14,6 +14,7 @@ export const packageNotes: Record<string, string> = {
   'core/auditlog/audittest': 'Checks audit entries from the perspective of a reader.',
   'core/caddy_config': 'Makes the config of Caddy out of the Caddyfile and checks it, for the gateway and for the commands.',
   'core/caddy_config/ingress_command': 'Checks the Caddyfile on the host, and whether schild may read and write what it needs.',
+  'core/caddy_config/site_routes': 'Reads which backends each site block of a config reaches, and whether schild stands in front.',
   'core/caddymodule': 'Builds the config of the embedded Caddy server for one application, and loads the modules of the build.',
   'core/command_line': 'Registers the commands of the host and holds what they share.',
   'core/config_file': 'Reads schild.yaml and finds the data directory.',
