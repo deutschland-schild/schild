@@ -136,7 +136,8 @@ the `schild` binary imports it.
 - *What only one feature can fulfil* lies in the folder of that feature, also when the
   core or the gate asks it: `feature/waf` how a request is inspected, `feature/bots` the
   bot catalogue, `feature/dashboard`, `feature/agentapi` and `feature/integrationapi`
-  the endpoints others add, `feature/cluster` what a module shares with its group.
+  the endpoints others add, `feature/cluster` what a module shares with its group
+  (each says it in its folder `for_cluster`, and `cluster` names no feature).
   `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package
   comment when it has none, `impl/` holds the code, and `caddymodule/` registers

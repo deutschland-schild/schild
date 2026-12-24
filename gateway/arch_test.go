@@ -327,6 +327,23 @@ func TestModuleImports(t *testing.T) {
 	}
 }
 
+// TestClusterNamesNoFeature: the group knows the mesh and its members, and nothing of what
+// travels between them (RFC-0174, 3.3). What a feature shares it brings itself, in its folder
+// for_cluster. So a build can leave the feature out, and a new one needs no change in cluster.
+func TestClusterNamesNoFeature(t *testing.T) {
+	walkNonTestGoFiles(t, "internal/feature/cluster", func(path, _ string, file *ast.File) {
+		for _, imp := range file.Imports {
+			target, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				continue
+			}
+			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); feature != "" && feature != "cluster" {
+				t.Errorf("%s: imports %s; let %s bring it in feature/%s/for_cluster", path, target, feature, feature)
+			}
+		}
+	})
+}
+
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
 // registration magic in the app, the featurePackages and the contracts between modules.
 func TestNoInitInFeaturesOrApp(t *testing.T) {
