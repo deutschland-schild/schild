@@ -14,11 +14,13 @@
 //
 // HotPath is what the app module schild asks of the module. A build without it is refused.
 //
-// A feature that has a say in a request brings a stage: GeoStage, AllowlistStage,
-// AccessLockStage, BlockedAddressesStage, CrawlerStage, HumanCheckStage, BehaviourStage,
-// InspectStage, and GroupStage for the group of gateways. It hands the stage out through
-// Provides<Name>Stage. No<Name>Stage stands for it in a build without the feature. Every
-// stage gets the RequestFacts, and a FinishedStage the FinishedRequest at the end.
+// A feature that has a say in a request has the interface CalledFromHotPath in its top package,
+// with a value for a build without it next to it (geo.NoGeo). The hot path knows these features
+// by name and finds them in Connect. This package has what the two sides hand each other: the
+// RequestFacts, the StageResult and the Inspection.
+//
+// Who wants to know what became of a request listens: ProvidesFinishedStage hands out a
+// FinishedStage, which gets the FinishedRequest. The hot path does not know who that is.
 //
 // hard_limits says what no request may be over, with rules or without. waf reads a body
 // within them, and `schild logcheck` checks old access logs against them.
@@ -50,7 +52,7 @@
 // after it sees it. Before the rules read a body, the admission looks whether there is
 // room for it.
 //
-// The InspectStage reads the body through the guard of the gate, which counts its bytes and
+// The module waf reads the body through the guard of the gate, which counts its bytes and
 // the pace it comes in with. Without the module waf the gate holds the body itself: hard
 // limits, scenarios and the login detection work without rules too.
 //

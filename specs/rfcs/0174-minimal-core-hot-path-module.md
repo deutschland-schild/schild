@@ -843,8 +843,18 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - Left for the next box: it replaces both import tests, `hotPathAsks` and what `gateway/ARCHITECTURE.md` and `gateway/CODING_GUIDELINES.md` say about them. The tests of the two builds can stay.
   - Left for a later step: `make gateway-unit` does not run the tests of the package `gateway` itself, so it does not see a broken rule about imports or shape. `go test .` in `gateway/` does.
   - Not run yet: the integration tests. The whole of `internal/core`, the race detector, the test lab and `pnpm check` did not run, and nothing was tried on Linux. `make contracts-test` did not run either; `contracts/` and `contract/` did not change. That every other stage is asked, and in which order, is tested with stand-ins only (`TestBuildWithoutAStage`). The tests of the two builds open real ports, the one of the group among them, and are worth a look when they fail under load.
-- [ ] The `for_hot_path` folders fold into `impl`, and the hot path calls `CalledFromHotPath` directly (section 3.6)
+- [x] The `for_hot_path` folders fold into `impl`, and the hot path calls `CalledFromHotPath` directly (section 3.6)
   - Decided on 2026-12-24, after the stages above were built: the stage of `geo` was a wrapper that only changed a type. The boxes above stand as they were built. This step takes the stage interfaces out of `hot_path` again and replaces the import tests of the box before.
+  - `geo`, `allowlist`, `accesslock`, `blocked_addresses`, `crawlers`, `humancheck`, `behaviour`, `cluster` and `waf` have one `CalledFromHotPath` each, with `NoGeo`, `NoAllowlist`, `NoAccessLocks`, `NoBlockedAddresses`, `NoCrawlers`, `NoHumanCheck`, `NoBehaviour`, `NoCluster` and `NoWAF`. The top package of `hot_path` keeps the facts, the results, the inspection and the finished request, and the listeners at the end stay an interface of it.
+  - `RequestFacts` has a `geo.GeoInfo` and an `allowlist.OwnAddress`. The top package of `hot_path` imports no other feature.
+  - Parts that need values only are packages of their own: `accesslock/impl/access_page`, `humancheck/impl/interstitial_page` and `waf/impl/request_inspection`. The last one could not lie in `waf/impl`, because the engine of the rules reads a request the same way.
+  - Deviation: three features do not have the bare verb `Answer`. Their methods are `AnswerLockedWebsite`, `AnswerCrawler` and `AnswerBlockedAddress`. All three have the same parameters and the same result, `modules.FindOrAbsent` tells modules apart by their methods, and with one name it would find three.
+  - Deviation: `CalledFromHotPath` of `geo` is another name of `geo.Geo` (an alias), because both have the one method `Lookup`. That of `allowlist` is a part of `allowlist.Allowlist`, and `Lookup` takes the place of `Allowed`.
+  - Deviation from section 3.5: the listeners of `events`, `monitoring` and `waf` lie in `impl/for_hot_path.go`. Here the hot path defines the interface, as it is with every other file of that kind.
+  - `behaviour` asks its engine through an interface inside `impl`, so that its tests can say what the engine answers. The types of a request as the engine judges it lie in `behaviour_engine` now.
+  - `TestHotPathImportsContractsOnly` and `TestCalledFromHotPathIsTheOnlyWay` replace `TestHotPathImportsNoStage` and `TestForHotPathImports`. That a request goes through `CalledFromHotPath` only is not tested, as section 3.6 says. `events` and `metrics` are features the hot path asks like the others.
+  - AC-5 holds without a group too: `ClusterService` answers itself for a gateway alone. The tests of the two builds set up no group any more.
+  - The allocations per request in the tests and benchmarks of the gate are the same as before.
 
 **Caddy's config and websites**
 

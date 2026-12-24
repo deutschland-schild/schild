@@ -5,20 +5,19 @@ import (
 	"net/http"
 )
 
-// A stage is what a feature does with every request. There are four kinds, each with one
-// verb:
+// A stage is one place in the order of the checks, and one feature is asked there. The hot path
+// calls a feature through its CalledFromHotPath, in one of four kinds, each with one verb:
 //
-//	Lookup    gives a fact about the request
+//	Lookup    gives a fact about the request (request_facts.go)
 //	Answer    can answer the request itself
 //	Inspect   checks the request with its body (inspection.go)
 //	Finished  learns at the end what became of the request (finished_request.go)
 //
-// The hot path knows every stage by its name, so the order of the checks is code that one
-// can read. A module hands its stage out through the interface Provides<Name>Stage, and
-// No<Name>Stage stands for it in a build without the module. The methods of a stage run
-// with every request, many at once: they must not wait for the database or the network.
+// The methods run with every request, many at once: they must not wait for the database or the
+// network. Three features answer with the same parameters and the same result. There the name
+// also says what is answered (AnswerCrawler), because modules find each other by their methods.
 
-// StageResult is what a stage that can answer says to a request.
+// StageResult is what a feature that can answer says to a request.
 type StageResult struct {
 	Outcome StageOutcome
 	// Sources name who decided, as the event of the request has them, such as

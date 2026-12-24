@@ -49,19 +49,20 @@ Inside `Gate.Serve` the request moves through these stages:
    browser check.
 3. **allowBypass** — an allowlist level may skip the WAF entirely.
 4. **evaluate** — the hard limits, room for the body and its guard, then the
-   `InspectStage` of the module `waf`: the two timed Coraza phases through
+   inspection of the module `waf`: the two timed Coraza phases through
    `EvalLimits`, with bounded slots (`MaxConcurrent`, `MaxHeavy`), a per-client
-   share, a memory budget and an evaluation timeout. The stage says with a typed
+   share, a memory budget and an evaluation timeout. The module says with a typed
    error why it could not inspect a request, and the gate answers 503 or 400:
    never a pass.
 5. **decideRequest** — `lib/decide` turns the matched rule ids into an
    outcome (observe, challenge, block) and stop policies write the block page.
 6. **handover** — the body hand-over and forwarding to `next`.
 
-What a feature does in these stages lies in its folder `for_hot_path`. The gate calls it
-through an interface of its own (`feature/hot_path/stages.go`) and imports no feature that
-brings a stage. Two others it asks directly, through their contracts: `events` draws the number
-of an incident, because it stands on the block page, and `metrics` has the counters.
+What a feature does in these stages lies in its `impl`. The gate calls it through the one
+interface `CalledFromHotPath` in the top package of the feature
+(`called_from_hot_path.go`), and the hot path imports nothing else of it. A search for the name
+shows everything that runs with a request. `events` has one too: it draws the number of an
+incident, because it stands on the block page. The counters come from `metrics`.
 
 After the answer the listeners learn what became of the request (`FinishedStage`):
 `monitoring`, `events`, `waf` for the hits of its rules, and the counters of the hot path itself. They have no order among them
@@ -268,12 +269,15 @@ the `schild` binary imports it.
   `moduleImportsForNow` lists the exceptions and what ends each.
 - **The core imports no feature** (`TestCoreImportsNoFeature`), without an exception. The rule
   is about the code: the tests of `internal/core` run a whole gateway with its features.
-- **The hot path imports no feature that brings a stage** (`TestHotPathImportsNoStage`).
-  `hotPathAsks` names the two features it asks besides, `events` and `metrics`, and it imports
-  their contracts only. A folder `for_hot_path` imports no `impl`, nothing of the storage and no
-  management API, not in a test either (`TestForHotPathImports`).
+- **The hot path imports contracts only** (`TestHotPathImportsContractsOnly`): of every other
+  feature the top package, and nothing below it. The contract of the hot path itself names only
+  the two features whose type stands in `RequestFacts`, `geo` and `allowlist`.
+- **`CalledFromHotPath` is the only way** (`TestCalledFromHotPathIsTheOnlyWay`): the interface lies
+  in `called_from_hot_path.go` in the top package of a feature, and no folder has the name
+  `for_hot_path`. No rule about imports keeps the code behind it from the database, because it lies
+  in `impl`: that is for the review.
 - **No stage is missing by accident**: `caddyplugin/standard` tests that the connected hot path
-  has a stage of every module, and `caddyplugin/without_crawlers` that a build without one
+  has every module it asks, and `caddyplugin/without_crawlers` that a build without one
   module passes that stage alone.
 - **No `init()`** in `internal/core`, the protections, the modules or `core/modules`
   (`TestNoInitInFeaturesOrApp`).
@@ -313,10 +317,10 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
 | Request pipeline | [internal/feature/hot_path/impl/request_path/gate.go](internal/feature/hot_path/impl/request_path/gate.go) |
 | The gate and its features in one config | [internal/feature/hot_path/impl/hot_path_service.go](internal/feature/hot_path/impl/hot_path_service.go) |
-| What a feature can do with a request | [internal/feature/hot_path/stages.go](internal/feature/hot_path/stages.go), [inspection.go](internal/feature/hot_path/inspection.go), [finished_request.go](internal/feature/hot_path/finished_request.go) |
+| What a feature can do with a request | [internal/feature/hot_path/answer.go](internal/feature/hot_path/answer.go), [inspection.go](internal/feature/hot_path/inspection.go), [finished_request.go](internal/feature/hot_path/finished_request.go) |
 | What becomes of a finished request | [internal/feature/monitoring/impl/for_hot_path.go](internal/feature/monitoring/impl/for_hot_path.go), [internal/feature/events/impl/for_hot_path.go](internal/feature/events/impl/for_hot_path.go) |
 | How many requests and bodies at once | [internal/feature/hot_path/impl/admission/admission.go](internal/feature/hot_path/impl/admission/admission.go) |
-| What the rules do with a request | [internal/feature/waf/for_hot_path/inspect_stage.go](internal/feature/waf/for_hot_path/inspect_stage.go) |
+| What the rules do with a request | [internal/feature/waf/impl/request_inspection/inspector.go](internal/feature/waf/impl/request_inspection/inspector.go) |
 | What the gate asks its modules | [internal/feature/hot_path/impl/request_path/model.go](internal/feature/hot_path/impl/request_path/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |

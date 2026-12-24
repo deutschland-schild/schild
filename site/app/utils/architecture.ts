@@ -141,12 +141,12 @@ const components = [
   {
     name: 'Access', sync: 'Settings', icon: 'log', area: 'Gate ↔ Access checks',
     description: 'The gate checks the policy for the requested website. Access locks and maintenance rules can stop the request here.',
-    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/accesslock/for_hot_path/access_lock_stage') },
+    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/accesslock/impl/called_from_hot_path') },
   },
   {
     name: 'WAF', sync: 'Settings', icon: 'shield', area: 'Gate ↔ WAF',
     description: 'The gate runs the firewall inspection with a time budget. Rule matches inform the decision. If inspection fails, the gate returns HTTP 503.',
-    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/waf/for_hot_path/inspect_stage'), 'Rule handling': code('feature/waf/for_hot_path/rule_effects') },
+    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/waf/impl/request_inspection/inspector'), 'Rule handling': code('feature/waf/impl/request_inspection/rule_effects') },
   },
 ] as const
 
