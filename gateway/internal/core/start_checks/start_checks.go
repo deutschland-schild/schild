@@ -9,8 +9,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
@@ -50,11 +50,22 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 // checkKeys looks for keys and certificates of the test lab in the config at path, whose
 // schild.yaml is cfg. An error says that the dashboard cannot listen as its settings say.
 func checkKeys(path string, cfg *config.Site) (dashboard.Listener, *preflight.Report, error) {
-	listener, err := core.DashboardListenerInFile(path)
+	listener, err := dashboardListener(path)
 	if err != nil {
 		return dashboard.Listener{}, nil, err
 	}
 	report := preflight.Site(cfg)
 	report.ServingCert(dashboard.CertFileKey, listener.CertFile)
 	return listener, report, nil
+}
+
+// dashboardListener is where the dashboard listens by the config at path, without an address
+// in a build without it.
+func dashboardListener(path string) (dashboard.Listener, error) {
+	for _, m := range caddymodule.Modules() {
+		if m, ok := m.(dashboard.ReadsListener); ok {
+			return m.ListenerInFile(path)
+		}
+	}
+	return dashboard.Listener{}, nil
 }

@@ -28,6 +28,13 @@ type HasListener interface {
 	Listener() Listener
 }
 
+// ReadsListener is the factory of the dashboard, for a command that runs next to the gateway.
+type ReadsListener interface {
+	// ListenerInFile is where the dashboard listens by the config at path. Settings the
+	// module refuses are an error.
+	ListenerInFile(path string) (Listener, error)
+}
+
 // NoListener is a dashboard that listens nowhere. It stands for the module in a build
 // without it.
 var NoListener HasListener = noListener{}

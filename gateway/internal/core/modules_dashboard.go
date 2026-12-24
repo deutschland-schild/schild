@@ -3,14 +3,9 @@ package core
 import (
 	"context"
 	"net/http"
-	"strings"
 	"time"
 
-	"github.com/caddyserver/caddy/v2"
-
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -27,33 +22,6 @@ func dashboardListeners(loaded map[string]modules.SchildServiceFactory) (listene
 		}
 	}
 	return listeners
-}
-
-// DashboardListenerInFile is where the dashboard listens by the config at path, for a
-// command that runs next to the gateway. Settings the module refuses are an error. A
-// build without the dashboard has none: the address is empty.
-func DashboardListenerInFile(path string) (dashboard.Listener, error) {
-	for id, m := range caddymodule.Modules() {
-		has, ok := m.(dashboard.HasListener)
-		if !ok {
-			continue
-		}
-		if err := config_file.ModuleSettings(path, strings.TrimPrefix(id, "schild."), m); err != nil {
-			return dashboard.Listener{}, err
-		}
-		if m, ok := m.(caddy.Provisioner); ok {
-			if err := m.Provision(caddy.Context{}); err != nil {
-				return dashboard.Listener{}, err
-			}
-		}
-		if m, ok := m.(caddy.Validator); ok {
-			if err := m.Validate(); err != nil {
-				return dashboard.Listener{}, err
-			}
-		}
-		return has.Listener(), nil
-	}
-	return dashboard.Listener{}, nil
 }
 
 // dashboardListener is the one of the config that runs, switched off without the module.
