@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 
 // IntegrationAPIConfig is the API for the portal of a hoster or an agency (MVP-35, D107,
@@ -65,21 +66,13 @@ func (c *IntegrationAPIConfig) Loopback() bool {
 
 // SetDefaults fills in what is not set.
 func (c *IntegrationAPIConfig) SetDefaults() {
-	defaultTo(&c.Listen, DefaultListen)
-	defaultTo(&c.RequestsPerMinute, 600)
-	defaultTo(&c.MaxConcurrent, 8)
-	defaultTo(&c.SessionsPerMinute, 600)
-	defaultTo(&c.WritesPerHour, 60)
-	defaultTo(&c.GatewayWritesPerHour, 600)
-	defaultTo(&c.MaxConcurrentTotal, 32)
-}
-
-// defaultTo sets v when it has no value yet.
-func defaultTo[T comparable](v *T, value T) {
-	var none T
-	if *v == none {
-		*v = value
-	}
+	config_defaults.SetIfZero(&c.Listen, DefaultListen)
+	config_defaults.SetIfZero(&c.RequestsPerMinute, 600)
+	config_defaults.SetIfZero(&c.MaxConcurrent, 8)
+	config_defaults.SetIfZero(&c.SessionsPerMinute, 600)
+	config_defaults.SetIfZero(&c.WritesPerHour, 60)
+	config_defaults.SetIfZero(&c.GatewayWritesPerHour, 600)
+	config_defaults.SetIfZero(&c.MaxConcurrentTotal, 32)
 }
 
 // Check refuses settings the API must not run with: it is called by the backend of a

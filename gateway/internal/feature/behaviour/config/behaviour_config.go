@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 
 // BehaviourConfig is the scenarios over several requests, the rate limits per route and
@@ -76,31 +77,23 @@ func (b *BehaviourConfig) SetDefaults() {
 			b.ObservedInsteadOfChallenge = append(b.ObservedInsteadOfChallenge, id)
 			scenario.Mode = config.BehaviourObserve
 		}
-		defaultTo(&scenario.Mode, config.ScenarioRecommended[id])
+		config_defaults.SetIfZero(&scenario.Mode, config.ScenarioRecommended[id])
 	}
 	d := &b.Distributed
-	defaultTo(&d.LearningDays, 14)
+	config_defaults.SetIfZero(&d.LearningDays, 14)
 	for _, id := range config.DetectorIDs {
-		defaultTo(&d.Detectors.Get(id).Mode, config.DistributedObserve)
+		config_defaults.SetIfZero(&d.Detectors.Get(id).Mode, config.DistributedObserve)
 	}
-	defaultTo(&d.Responses.RouteTighten.Minutes, 20)
-	defaultTo(&d.Responses.RouteTighten.MaxMinutes, 120)
-	defaultTo(&d.Responses.RouteTighten.LimitPerMinute, 10)
-	defaultTo(&d.Responses.AccountSlowdown.StartS, 5)
-	defaultTo(&d.Responses.AccountSlowdown.MaxS, 60)
+	config_defaults.SetIfZero(&d.Responses.RouteTighten.Minutes, 20)
+	config_defaults.SetIfZero(&d.Responses.RouteTighten.MaxMinutes, 120)
+	config_defaults.SetIfZero(&d.Responses.RouteTighten.LimitPerMinute, 10)
+	config_defaults.SetIfZero(&d.Responses.AccountSlowdown.StartS, 5)
+	config_defaults.SetIfZero(&d.Responses.AccountSlowdown.MaxS, 60)
 	for i := range b.RateLimits {
 		l := &b.RateLimits[i]
-		defaultTo(&l.ID, "config-"+strconv.Itoa(i+1))
-		defaultTo(&l.Mode, config.BehaviourObserve)
-		defaultTo(&l.Burst, l.Limit)
-	}
-}
-
-// defaultTo sets v when it has no value yet.
-func defaultTo[T comparable](v *T, value T) {
-	var none T
-	if *v == none {
-		*v = value
+		config_defaults.SetIfZero(&l.ID, "config-"+strconv.Itoa(i+1))
+		config_defaults.SetIfZero(&l.Mode, config.BehaviourObserve)
+		config_defaults.SetIfZero(&l.Burst, l.Limit)
 	}
 }
 

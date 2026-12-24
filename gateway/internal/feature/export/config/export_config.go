@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 
 // ExportConfig says what this gateway sends of its own events and requests, and where
@@ -122,21 +123,13 @@ func (e *ExportConfig) SetDefaults() {
 		on := true
 		e.Streams.Events = &on
 	}
-	defaultTo(&e.IPMode, IPTruncated)
-	defaultTo(&e.QueueSize, DefaultQueueSize)
-	defaultTo(&e.BatchSize, DefaultBatchSize)
-	defaultTo(&e.FlushIntervalMS, defaultFlushIntervalMS)
-	defaultTo(&e.OTLP.TimeoutMS, defaultTimeoutMS)
-	defaultTo(&e.NATS.SubjectPrefix, DefaultSubjectPrefix)
-	defaultTo(&e.NATS.TimeoutMS, defaultTimeoutMS)
-}
-
-// defaultTo sets v when it has no value yet.
-func defaultTo[T comparable](v *T, value T) {
-	var none T
-	if *v == none {
-		*v = value
-	}
+	config_defaults.SetIfZero(&e.IPMode, IPTruncated)
+	config_defaults.SetIfZero(&e.QueueSize, DefaultQueueSize)
+	config_defaults.SetIfZero(&e.BatchSize, DefaultBatchSize)
+	config_defaults.SetIfZero(&e.FlushIntervalMS, defaultFlushIntervalMS)
+	config_defaults.SetIfZero(&e.OTLP.TimeoutMS, defaultTimeoutMS)
+	config_defaults.SetIfZero(&e.NATS.SubjectPrefix, DefaultSubjectPrefix)
+	config_defaults.SetIfZero(&e.NATS.TimeoutMS, defaultTimeoutMS)
 }
 
 // Check refuses settings that no export can run with. Call it after SetDefaults.

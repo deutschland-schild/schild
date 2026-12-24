@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 
 // AgentAPIConfig is the API for programs on this server, on a listener of its own
@@ -46,20 +47,12 @@ func (c *AgentAPIConfig) SetDefaults() {
 		on := true
 		c.Enabled = &on
 	}
-	defaultTo(&c.Listen, contractapi.DefaultListen)
-	defaultTo(&c.RequestsPerMinute, 120)
-	defaultTo(&c.MaxConcurrent, 2)
-	defaultTo(&c.LogDays, contractapi.DefaultLogDays)
-	defaultTo(&c.BlockWritesPerHour, contractapi.DefaultBlockWritesPerHour)
-	defaultTo(&c.MaxAgentBlocks, contractapi.DefaultMaxAgentBlocks)
-}
-
-// defaultTo sets v when it has no value yet.
-func defaultTo[T comparable](v *T, value T) {
-	var none T
-	if *v == none {
-		*v = value
-	}
+	config_defaults.SetIfZero(&c.Listen, contractapi.DefaultListen)
+	config_defaults.SetIfZero(&c.RequestsPerMinute, 120)
+	config_defaults.SetIfZero(&c.MaxConcurrent, 2)
+	config_defaults.SetIfZero(&c.LogDays, contractapi.DefaultLogDays)
+	config_defaults.SetIfZero(&c.BlockWritesPerHour, contractapi.DefaultBlockWritesPerHour)
+	config_defaults.SetIfZero(&c.MaxAgentBlocks, contractapi.DefaultMaxAgentBlocks)
 }
 
 // address has no address of a network: the API speaks plain HTTP.

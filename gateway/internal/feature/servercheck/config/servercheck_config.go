@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 
 // ServerCheckConfig says where the reports about the servers come from
@@ -56,18 +57,10 @@ const AllowAgentsEnv = "SCHILD_HOST_AGENTS"
 
 // SetDefaults fills in what is not set.
 func (c *ServerCheckConfig) SetDefaults() {
-	defaultTo(&c.ReportDir, host_check.DefaultReportDir)
-	defaultTo(&c.KeepReports, 30)
-	defaultTo(&c.Agents.IntervalMinutes, 1440)
-	defaultTo(&c.Agents.EnrolmentCodeMinutes, 30)
-}
-
-// defaultTo sets v when it has no value yet.
-func defaultTo[T comparable](v *T, value T) {
-	var none T
-	if *v == none {
-		*v = value
-	}
+	config_defaults.SetIfZero(&c.ReportDir, host_check.DefaultReportDir)
+	config_defaults.SetIfZero(&c.KeepReports, 30)
+	config_defaults.SetIfZero(&c.Agents.IntervalMinutes, 1440)
+	config_defaults.SetIfZero(&c.Agents.EnrolmentCodeMinutes, 30)
 }
 
 // Check refuses values out of range. Call it after SetDefaults. What a gateway may not run with, CheckAgentsAllowed and TestKeys say.

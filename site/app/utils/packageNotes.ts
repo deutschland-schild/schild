@@ -171,6 +171,7 @@ export const packageNotes: Record<string, string> = {
   'lib/body_temp': 'Keeps the space on disk for request bodies that do not fit into memory.',
   'lib/buildinfo': 'Exposes version information embedded in the binary at build time.',
   'lib/clientip': 'Determines the client address using the configured trusted proxies.',
+  'lib/config_defaults': 'Fills the fields that a config leaves out.',
   'lib/decide': 'Combines matched rules into a decision for one request.',
   'lib/listenaddr': 'Says who reaches a listen address.',
   'lib/own_listener': 'Opens the listeners of the management APIs, so that two configs can share an address during a reload.',

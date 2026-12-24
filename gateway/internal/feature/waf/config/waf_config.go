@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 
 // WAFConfig are the settings of the rule repositories (D73, contract/rules). In Caddy's
@@ -97,10 +98,10 @@ func (c *WAFConfig) Disabled(repository rules.Repository) []string {
 
 // SetDefaults fills in what is not set, but the states (CRSConfig.State).
 func (c *WAFConfig) SetDefaults() {
-	defaultTo(&c.CRS.ParanoiaLevel, config.DefaultParanoiaLevel)
-	defaultTo(&c.CRS.InboundAnomalyThreshold, config.DefaultInboundAnomalyThreshold)
-	defaultTo(&c.Crowdsec.IntervalS, defaultIntervalS)
-	defaultTo(&c.Local.Dir, defaultLocalDir)
+	config_defaults.SetIfZero(&c.CRS.ParanoiaLevel, config.DefaultParanoiaLevel)
+	config_defaults.SetIfZero(&c.CRS.InboundAnomalyThreshold, config.DefaultInboundAnomalyThreshold)
+	config_defaults.SetIfZero(&c.Crowdsec.IntervalS, defaultIntervalS)
+	config_defaults.SetIfZero(&c.Local.Dir, defaultLocalDir)
 	if c.CRS.LivewireException == nil {
 		c.CRS.LivewireException = new(true)
 	}
@@ -109,14 +110,6 @@ func (c *WAFConfig) SetDefaults() {
 	}
 	if c.Crowdsec.SettlingS == nil {
 		c.Crowdsec.SettlingS = new(defaultSettlingS)
-	}
-}
-
-// defaultTo sets v when it has no value yet.
-func defaultTo[T comparable](v *T, value T) {
-	var none T
-	if *v == none {
-		*v = value
 	}
 }
 

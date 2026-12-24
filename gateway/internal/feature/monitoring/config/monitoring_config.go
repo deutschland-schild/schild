@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 
 // MonitoringConfig says what is counted and sampled, and how long it is kept (MVP-21, D33).
@@ -101,21 +102,13 @@ func (m *MonitoringConfig) SetDefaults() {
 	if m.Host == nil {
 		m.Host = &on
 	}
-	defaultTo(&m.Keep.TenSecondsHours, DefaultKeepTenSecondsHours)
-	defaultTo(&m.Keep.MinuteHours, DefaultKeepMinuteHours)
-	defaultTo(&m.Keep.TenMinuteDays, DefaultKeepTenMinuteDays)
-	defaultTo(&m.Requests.KeepHours, defaultRequestsKeepHours)
-	defaultTo(&m.Requests.MaxSizeMB, defaultRequestsMaxSizeMB)
-	defaultTo(&m.Websites.MaxTracked, DefaultMaxTracked)
-	defaultTo(&m.Websites.TopLists, TopListsFull)
-}
-
-// defaultTo sets v when it has no value yet.
-func defaultTo[T comparable](v *T, value T) {
-	var none T
-	if *v == none {
-		*v = value
-	}
+	config_defaults.SetIfZero(&m.Keep.TenSecondsHours, DefaultKeepTenSecondsHours)
+	config_defaults.SetIfZero(&m.Keep.MinuteHours, DefaultKeepMinuteHours)
+	config_defaults.SetIfZero(&m.Keep.TenMinuteDays, DefaultKeepTenMinuteDays)
+	config_defaults.SetIfZero(&m.Requests.KeepHours, defaultRequestsKeepHours)
+	config_defaults.SetIfZero(&m.Requests.MaxSizeMB, defaultRequestsMaxSizeMB)
+	config_defaults.SetIfZero(&m.Websites.MaxTracked, DefaultMaxTracked)
+	config_defaults.SetIfZero(&m.Websites.TopLists, TopListsFull)
 }
 
 // Check refuses settings that no monitoring can run with. Call it after SetDefaults.
