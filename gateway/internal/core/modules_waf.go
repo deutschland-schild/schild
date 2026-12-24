@@ -17,7 +17,7 @@ func (gw *Gateway) forWAF() modules.ForWAF {
 		now = time.Now
 	}
 	return modules.ForWAF{SettingsChanged: gw.rulesChanged, Released: gw.Released,
-		OnLocal: gw.setConfigHash, ReloadShared: gw.reloadSharedRules, Now: now}
+		OnLocal: gw.setConfigHash, Now: now}
 }
 
 // rulesWithoutModule are the values of schild.db that the module shares with the group, for

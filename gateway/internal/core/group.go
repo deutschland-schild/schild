@@ -20,7 +20,6 @@ func (gw *Gateway) forCluster() modules.ForCluster {
 		SharedValues: gw.sharedValues,
 		SharedTables: gw.sharedTables,
 		Retired:      retiredSettings,
-		RetryRules:   gw.retrySharedRules,
 		Erase:        gw.eraseForGroup,
 		InstalledAt: func(ctx context.Context) string {
 			at, _ := gw.Store.Get(ctx, installedAtKey)

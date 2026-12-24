@@ -24,10 +24,7 @@ type ForWAF struct {
 	Released ReleasedClients
 	// OnLocal is called with the text of rules.d after it changed.
 	OnLocal func(text string)
-	// ReloadShared calls Rules.ReloadShared, and again when the rules did not
-	// build.
-	ReloadShared func(ctx context.Context)
-	Now          func() time.Time
+	Now     func() time.Time
 }
 
 // ForBehaviour is what the gate does for the module. TEMPORARY: until the
@@ -57,9 +54,6 @@ type ForCluster struct {
 	// Retired are values an earlier build shared. This one neither hands them over nor
 	// takes them.
 	Retired map[string]bool
-	// RetryRules builds the rules again when they did not build with what the group sent.
-	// It is called before each look at the shared values.
-	RetryRules func(ctx context.Context)
 	// Erase deletes what the core holds of a client that another gateway erased.
 	Erase func(ctx context.Context, client netip.Addr, e *contractcluster.Erasure)
 	// InstalledAt names the data directory by its first start, "" when unknown.

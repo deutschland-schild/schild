@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // agentPseudonymKey is the key behind the pseudonyms of clients in the agent API.
@@ -47,33 +46,5 @@ func (gw *Gateway) sharedTables() []modules.TableForGroup {
 			}
 		}},
 		{Class: contract.ClassLogins, Name: "agent_tokens"},
-	}
-}
-
-// ruleRetryAfter is when rules that did not build with what the group sent are built
-// again.
-var ruleRetryAfter = 15 * time.Second
-
-// reloadSharedRules runs in the sync of the group. Once the store has accepted the
-// change, subsequent rounds see identical records. Retry activation separately
-// from replication and always rebuild from the latest state.
-func (gw *Gateway) reloadSharedRules(ctx context.Context) {
-	if gw.rules() == nil {
-		return
-	}
-	crs, err := gw.rules().ReloadShared(ctx)
-	gw.Metrics.BaselineProtection.Set(boolf(crs))
-	if err != nil {
-		gw.ruleRetry = time.Now().Add(ruleRetryAfter)
-		ratelog.Error(gw.log, "cluster: rule activation failed, retry scheduled", "err", err)
-		return
-	}
-	gw.ruleRetry = time.Time{}
-}
-
-// retrySharedRules builds the rules again that did not build, once it is time.
-func (gw *Gateway) retrySharedRules(ctx context.Context) {
-	if !gw.ruleRetry.IsZero() && !time.Now().Before(gw.ruleRetry) {
-		gw.reloadSharedRules(ctx)
 	}
 }

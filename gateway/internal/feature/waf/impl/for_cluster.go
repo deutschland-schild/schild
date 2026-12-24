@@ -16,9 +16,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
-// GroupExchanges hand on the index of the hub one gateway downloaded.
+// GroupExchanges hand on the index of the hub one gateway downloaded, and build the rules
+// again that did not build with what the group sent.
 func (s *WAFService) GroupExchanges() []cluster.GroupExchange {
-	return []cluster.GroupExchange{s.hubExchange.GroupExchange()}
+	return []cluster.GroupExchange{s.hubExchange.GroupExchange(), s.rulesOfGroup.GroupExchange()}
 }
 
 func (s *WAFService) FollowedKeys() []cluster.FollowedKey { return s.hubExchange.FollowedKeys() }
@@ -26,7 +27,7 @@ func (s *WAFService) FollowedKeys() []cluster.FollowedKey { return s.hubExchange
 // SharedTables are the rules that were switched off, and why. The rules are built again from
 // what is stored.
 func (s *WAFService) SharedTables() []cluster.SharedTable {
-	return []cluster.SharedTable{{Class: contract.ClassAccess, Name: "rule_decisions", Taken: s.core.ForWAF.ReloadShared}}
+	return []cluster.SharedTable{{Class: contract.ClassAccess, Name: "rule_decisions", Taken: s.rulesOfGroup.Build}}
 }
 
 // SharedValues are what people changed of the settings, who did, and the rule exceptions.
@@ -45,7 +46,7 @@ func (s *WAFService) takeSettingsOfGroup(ctx context.Context, old, shared []byte
 		return fmt.Errorf("the settings of the rules of the group do not fit this node: %w", err)
 	}
 	if differs {
-		s.core.ForWAF.ReloadShared(ctx)
+		s.rulesOfGroup.Build(ctx)
 	}
 	return nil
 }

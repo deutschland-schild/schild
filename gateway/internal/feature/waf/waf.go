@@ -36,8 +36,4 @@ type Rules interface {
 	LocalText() string
 	// ReloadLocal reads rules.d again, after SIGHUP.
 	ReloadLocal(ctx context.Context)
-	// ReloadShared takes the states, settings and disabled rules another node of the
-	// group stored. crs says whether the CRS runs afterwards. TEMPORARY: until the core has
-	// nothing left to do after it.
-	ReloadShared(ctx context.Context) (crs bool, err error)
 }

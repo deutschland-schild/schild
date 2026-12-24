@@ -105,9 +105,6 @@ type Gateway struct {
 	loops background_loops.BackgroundLoops
 	// loopsCtx is the context of Loops, which ends them.
 	loopsCtx context.Context
-	// ruleRetry is when the rules are built again that did not build with what the
-	// group sent (reloadSharedRules). Only the sync of the group touches it.
-	ruleRetry time.Time
 	// rulesOn: people switched a rule repository on, in a build without the module that
 	// has them (modules_waf.go).
 	rulesOn atomic.Bool
@@ -179,13 +176,6 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	}
 	gw.registerDefaultComponents()
 	return gw, nil
-}
-
-func boolf(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // Loops starts the background goroutines (no listeners): those of the gateway itself, and

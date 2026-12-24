@@ -43,8 +43,9 @@ type WAFState struct {
 	metrics *metrics.Metrics // of the first config, see useMetrics
 
 	// instantiated
-	Engine      *engine.Engine
-	hubExchange *HubExchange
+	Engine       *engine.Engine
+	hubExchange  *HubExchange
+	rulesOfGroup *RulesOfGroup
 	// inspectStage keeps the slots: an inspection that ran out of its time holds one until
 	// it has stopped, also over a reload.
 	inspectStage *for_hot_path.InspectStage
@@ -69,6 +70,7 @@ type WAFState struct {
 func NewWAFState(c modules.SchildCore) *WAFState {
 	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), core: c, hubExchange: NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
 	s.inspectStage = for_hot_path.NewInspectStage(s)
+	s.rulesOfGroup = newRulesOfGroup(s.buildStoredRules, c.Log)
 	return s
 }
 
@@ -188,10 +190,16 @@ func (s *WAFState) SetExceptions(text string) error {
 	return err
 }
 
-// ReloadShared follows a change of another node, which the store has already.
-func (s *WAFState) ReloadShared(ctx context.Context) (crs bool, err error) {
-	err = s.Reload(ctx)
-	return s.Composer.Config().CRS, err
+// buildStoredRules follows a change of another gateway, which the store has already. After an
+// error the rules of before may still run, and the metric tells of those.
+func (s *WAFState) buildStoredRules(ctx context.Context) error {
+	err := s.Reload(ctx)
+	active := 0.0
+	if s.Composer.Config().CRS {
+		active = 1
+	}
+	s.metrics.BaselineProtection.Set(active)
+	return err
 }
 
 // addRunningConfig starts the updates of the hub with the first config that runs,
