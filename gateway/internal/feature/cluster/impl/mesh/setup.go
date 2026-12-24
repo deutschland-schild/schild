@@ -38,28 +38,6 @@ func memberOf(name, address string, pub ed25519.PublicKey, now time.Time) (*cont
 	return &contract.Member{Name: name, Role: contract.RoleGateway, PublicKey: base64.StdEncoding.EncodeToString(pub), Address: ap.String(), Joined: contract.TimeText(now)}, nil
 }
 
-// metaHashKey is where a node keeps the key of the keyed hashes of its
-// group (16 bytes): the nodes compare hashes of user names and merge
-// sketches, so they hash under one key. Every node derives it from the
-// group secret (state.enter).
-const metaHashKey = "hash_key"
-
-// HashKey returns the group's hash key of a data directory; ok false: the
-// node belongs to no group.
-func HashKey(dir string) (key [16]byte, ok bool) {
-	s, err := openState(dir, false, nil)
-	if err != nil {
-		return key, false
-	}
-	defer s.close()
-	v, err := s.meta(metaHashKey)
-	if err != nil || len(v) != 16 {
-		return key, false
-	}
-	copy(key[:], v)
-	return key, true
-}
-
 // Remove ends the membership of a node, named by its name or id: from then
 // on no member talks to it and none takes a record it signs. The tombstone
 // keeps the member's key, so what it decided before still verifies.
@@ -457,17 +435,6 @@ func Configure(dir, name, address string, secret []byte, now func() time.Time) (
 	}
 	_, err = s.publish(contract.ClassMembers, s.id, m, false, time.Time{})
 	return group, nil, err
-}
-
-// Identity returns the node id of a data directory; ok false: the node
-// belongs to no group.
-func Identity(dir string) (id string, ok bool) {
-	s, err := openState(dir, false, nil)
-	if err != nil {
-		return "", false
-	}
-	defer s.close()
-	return s.id, s.group != ""
 }
 
 // maxGateways is the size a group of this version takes: a full mesh
