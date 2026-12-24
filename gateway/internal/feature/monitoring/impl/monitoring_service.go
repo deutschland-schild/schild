@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
@@ -77,6 +80,31 @@ func (m *MonitoringService) Requests() monitoring.Requests {
 	return m.state.ring
 }
 
+// GroupExchanges bring the numbers of each gateway to the others.
+func (m *MonitoringService) GroupExchanges() []cluster.GroupExchange {
+	if m.state.metricsExchange == nil {
+		return nil
+	}
+	return []cluster.GroupExchange{m.state.metricsExchange.GroupExchange()}
+}
+
+// SharedRequests bring the single requests of each gateway to the others.
+func (m *MonitoringService) SharedRequests() cluster.SharesRequests {
+	if m.state.ring == nil {
+		return nil
+	}
+	return for_cluster.NewRequestExchange(m.state.ring, func() time.Duration {
+		return time.Duration(min(m.state.settings.Requests.KeepHours, m.core.Config().Retention.RawIPDays*24)) * time.Hour
+	})
+}
+
+// AddVitals are the numbers of the last minute.
+func (m *MonitoringService) AddVitals(v *cluster.GroupVitals, now time.Time) {
+	if m.state.monitor != nil {
+		for_cluster.AddVitals(m.state.monitor, v, now)
+	}
+}
+
 func (m *MonitoringService) Settings() monitoring.Settings {
 	cfg := &m.state.settings
 	return monitoring.Settings{Enabled: cfg.On(), Host: cfg.HostOn(), Keep: monitoring.Keep(cfg.Keep), RequestsKeepHours: cfg.Requests.KeepHours}
@@ -87,8 +115,11 @@ func (m *MonitoringService) StorageBounds() monitoring.StorageBounds {
 }
 
 var (
-	_ modules.SchildService    = (*MonitoringService)(nil)
-	_ monitoring.Monitoring    = (*MonitoringService)(nil)
-	_ modules.TakesSettings    = (*MonitoringService)(nil)
-	_ modules.ConnectsToOthers = (*MonitoringService)(nil)
+	_ modules.SchildService     = (*MonitoringService)(nil)
+	_ monitoring.Monitoring     = (*MonitoringService)(nil)
+	_ cluster.HasGroupExchanges = (*MonitoringService)(nil)
+	_ cluster.HasSharedRequests = (*MonitoringService)(nil)
+	_ cluster.AddsVitals        = (*MonitoringService)(nil)
+	_ modules.TakesSettings     = (*MonitoringService)(nil)
+	_ modules.ConnectsToOthers  = (*MonitoringService)(nil)
 )

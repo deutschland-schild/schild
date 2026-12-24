@@ -16,7 +16,6 @@ import (
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -52,12 +51,6 @@ type ClusterState struct {
 	running atomic.Bool
 	// draining: this node left traffic and stops.
 	draining atomic.Bool
-	// numbers and requests are of the monitoring, nil while they are off. They are
-	// the same through every reload.
-	numbers  monitoring.Numbers
-	requests monitoring.Requests
-	// requestsKeepHours is monitoring.requests.keep_hours, also the same.
-	requestsKeepHours int
 	// files are the certificates, nil without a Caddyfile.
 	files *groupFiles
 
@@ -66,9 +59,7 @@ type ClusterState struct {
 	// groupData shares events, incidents and requests (data.go);
 	// erased: when each address was erased in the group.
 	groupData *groupData
-	// groupMetrics: the metric buckets of the other gateways (metrics.go).
-	groupMetrics *groupMetrics
-	erased       erasedSet
+	erased    erasedSet
 	// groupVersions: the config and build versions the other gateways of
 	// the group told; groupConfig is this node's (status.go).
 	groupVersions groupVersions
@@ -185,9 +176,6 @@ func (s *ClusterState) stop() {
 // the mesh runs, so no record or message that arrives at once misses its handler.
 func (s *ClusterState) startNode() {
 	ctx, node := s.background, s.node
-	counting := s.connected.Load().monitoring
-	s.numbers, s.requests = counting.Numbers(), counting.Requests()
-	s.requestsKeepHours = counting.Settings().RequestsKeepHours
 	node.SetBlockCount(s.groupBlockCount)
 	s.running.Store(true)
 	// The gateway ends the loops of all modules at once, before it stops this one. A loop
@@ -205,7 +193,6 @@ func (s *ClusterState) startNode() {
 	s.startSharedState(ctx)
 	s.startCounts(ctx)
 	s.startGroupData(ctx)
-	s.startGroupMetrics(ctx)
 	s.startExchanges(ctx)
 	s.startGroupVersions(ctx)
 	s.startClockWatch(ctx)

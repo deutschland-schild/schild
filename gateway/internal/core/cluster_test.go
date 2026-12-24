@@ -30,8 +30,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -945,9 +947,9 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 	// served before the erasure is not stored, whoever hands it over. One
 	// served after it is a new request.
 	b.h.WaitFor("web-2 took the erasure", func() bool {
-		return !stateOf(b.h).TakesForeignRequest(&reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(erased), Host: "shop.example"})
+		return !takesForeignRequest(b.h, &reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(erased), Host: "shop.example"})
 	})
-	if !stateOf(b.h).TakesForeignRequest(&reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(missed), Host: "shop.example"}) {
+	if !takesForeignRequest(b.h, &reqring.RequestEntry{T: time.Now().Add(-time.Hour).UnixMilli(), Client: netip.MustParseAddr(missed), Host: "shop.example"}) {
 		t.Error("web-2 refuses the request of an address that was not erased")
 	}
 	// What a member hands over is bounded.
@@ -959,10 +961,17 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 		"a host too long":  {T: time.Now().UnixMilli(), Client: netip.MustParseAddr(missed), Host: string(make([]byte, 300))},
 		"a rule id of 1 k": {T: time.Now().UnixMilli(), Client: netip.MustParseAddr(missed), Rules: [3]string{string(make([]byte, 1024))}},
 	} {
-		if stateOf(b.h).TakesForeignRequest(&e) {
+		if takesForeignRequest(b.h, &e) {
 			t.Errorf("web-2 takes a request with %s", name)
 		}
 	}
+}
+
+// takesForeignRequest reports whether a gateway would store a request a member of its group
+// hands over.
+func takesForeignRequest(h *apptest.Harness, e *reqring.RequestEntry) bool {
+	shared := core.RunningModule[cluster.HasSharedRequests](h.T, h.Gateway).SharedRequests()
+	return shared.(*for_cluster.RequestExchange).Takes(e, stateOf(h).ErasedAt, time.Now())
 }
 
 // A node that was away longer than the log in memory of the others reaches

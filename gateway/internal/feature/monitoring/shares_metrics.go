@@ -7,7 +7,8 @@ import (
 )
 
 // SharesMetrics is the module with the numbers of the monitoring, in buckets of
-// 10 s, 1 min and 10 min. Every gateway keeps those of every other one.
+// 10 s, 1 min and 10 min. Every gateway keeps those of every other one: for_cluster brings
+// them over.
 type SharesMetrics interface {
 	// SetSelf names this gateway among the nodes of its group.
 	SetSelf(id, name string)

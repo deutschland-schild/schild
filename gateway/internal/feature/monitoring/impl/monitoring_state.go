@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -36,8 +37,9 @@ type MonitoringState struct {
 	settings config.MonitoringConfig
 
 	// instantiated
-	monitor *Monitor                  // nil: off, or metrics.db cannot be opened
-	ring    *request_ring.RequestRing // nil: off, or its directory cannot be used
+	monitor         *Monitor                     // nil: off, or metrics.db cannot be opened
+	ring            *request_ring.RequestRing    // nil: off, or its directory cannot be used
+	metricsExchange *for_cluster.MetricsExchange // nil without monitor
 
 	// state
 	core      atomic.Pointer[modules.SchildCore] // of the config that runs
@@ -91,6 +93,7 @@ func OpenMonitoringState(c modules.SchildCore, cfg config.MonitoringConfig) *Mon
 		return s
 	}
 	s.monitor = m
+	s.metricsExchange = for_cluster.NewMetricsExchange(m, c.Log)
 	if err := c.Metrics.Reg.Register(m.prometheusCollector()); err != nil {
 		c.Log.Warn("monitoring: prometheus collector not registered", "err", err)
 	}
