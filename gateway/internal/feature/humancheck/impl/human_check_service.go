@@ -18,8 +18,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -145,14 +143,12 @@ func (s *HumanCheckService) VerifiedBotCategory(userAgent string, client netip.A
 	return monitoring.BotCategories[category]
 }
 
-func (s *HumanCheckService) DashboardEndpoints() []dashboard.Endpoint {
-	return for_dashboard_api.Endpoints(s, s.core.Log)
-}
-
 // HasSettings reports whether a website has a policy that a reload could leave
 // behind.
 func (s *HumanCheckService) HasSettings(website string) bool { return s.Lookup(website) != nil }
 
+// SetPolicy is in force before it returns. A policy that is not valid is a *FieldError of
+// contract/humancheck.
 func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor, user string) (*humancheck.StoredHumanCheckPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
@@ -197,37 +193,6 @@ func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *Persis
 		return err
 	}
 	s.HumanCheckState.PutInForce(next)
-	return nil
-}
-
-// SharedValues are the policies of all websites and the keys behind the
-// cookies, so a visitor who passed on one node passes on the next.
-func (s *HumanCheckService) SharedValues() []cluster.SharedValue {
-	return for_cluster.SharedValues(StoreKey, s)
-}
-
-// TakeHumanCheck takes the browser check of the group in place of the stored one:
-// old is what this node holds, value what the group has.
-func (s *HumanCheckService) TakeHumanCheck(ctx context.Context, old, value []byte) error {
-	if len(value) == 0 {
-		return nil // a node always has its own keys
-	}
-	shared := NewPersistentHumanCheckState(time.Now().UTC())
-	if err := json.Unmarshal(value, shared); err != nil {
-		return err
-	}
-	if shared.Entries == nil {
-		shared.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
-	}
-	if len(shared.ChallengeKey) == 0 || len(shared.ClearanceKey) == 0 {
-		return errors.New("browser check of the group without keys")
-	}
-	s.changeLock.Lock()
-	defer s.changeLock.Unlock()
-	if err := s.store.Swap(ctx, StoreKey, old, value); err != nil {
-		return err
-	}
-	s.HumanCheckState.PutInForce(shared)
 	return nil
 }
 
@@ -294,7 +259,6 @@ var (
 	_ modules.LoadsStoredState             = (*HumanCheckService)(nil)
 	_ modules.HasWebsiteSettings           = (*HumanCheckService)(nil)
 	_ humancheck.CalledFromHotPath         = (*HumanCheckService)(nil)
-	_ humancheck.HumanCheckPolicies        = (*HumanCheckService)(nil)
 	_ hot_path.ProvidesHumanCheckStage     = (*HumanCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)
 	_ cluster.HasSharedValues              = (*HumanCheckService)(nil)

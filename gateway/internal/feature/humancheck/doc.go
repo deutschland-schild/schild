@@ -22,7 +22,7 @@
 // (AnswerEndpoint), and later whether the visitor has to solve one (Answer). What for_hot_path
 // needs for that is CalledFromHotPath.
 //
-// HumanCheckPolicies shows and changes what a website has set. for_dashboard_api asks it.
+// The dashboard API has endpoints that show and change what a website has set.
 //
 // # Implementation idea
 //
