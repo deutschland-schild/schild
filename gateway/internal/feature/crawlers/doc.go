@@ -14,8 +14,8 @@
 //
 // # API
 //
-// The hot path asks about each request (CalledFromHotPath): for the policy of the website,
-// and that policy about the bot that the request names.
+// The hot path has each request answered (CalledFromHotPath): the policy of the website refuses
+// the bot that the request names, or lets it pass.
 //
 // The dashboard API and the agent API have endpoints that show and change the policies, so
 // that the operator and a program with a token can set one.

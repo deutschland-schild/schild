@@ -71,24 +71,6 @@ func (s noAccessLockStage) AccessLockStage() AccessLockStage { return s }
 
 func (noAccessLockStage) Answer(*http.Request, RequestFacts) StageResult { return StageResult{} }
 
-// CrawlerStage refuses the crawlers that a website does not want. It counts them itself.
-type CrawlerStage interface {
-	Answer(r *http.Request, facts RequestFacts) StageResult
-}
-
-type ProvidesCrawlerStage interface {
-	CrawlerStage() CrawlerStage
-}
-
-// NoCrawlerStage lets every crawler pass.
-var NoCrawlerStage ProvidesCrawlerStage = noCrawlerStage{}
-
-type noCrawlerStage struct{}
-
-func (s noCrawlerStage) CrawlerStage() CrawlerStage { return s }
-
-func (noCrawlerStage) Answer(*http.Request, RequestFacts) StageResult { return StageResult{} }
-
 // HumanCheckStage checks that a browser asks, and not a program. The hot path asks it
 // twice.
 type HumanCheckStage interface {
@@ -200,7 +182,6 @@ func (noGroupStage) Leaving() bool { return false }
 
 var (
 	_ AccessLockStage = noAccessLockStage{}
-	_ CrawlerStage    = noCrawlerStage{}
 	_ HumanCheckStage = noHumanCheckStage{}
 	_ BehaviourStage  = noBehaviourStage{}
 	_ WatchedRequest  = notWatched{}

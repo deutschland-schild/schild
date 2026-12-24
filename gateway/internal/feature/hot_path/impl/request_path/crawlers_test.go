@@ -68,7 +68,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 			t.Fatalf("unknown bots %v", unk)
 		}
 	}
-	alsoUse(e.g, Modules{Crawlers: c.CrawlerStage()})
+	alsoUse(e.g, Modules{Crawlers: c})
 	return e, c, m
 }
 
@@ -256,18 +256,21 @@ func TestCrawlerHeadNoBody(t *testing.T) {
 	}
 }
 
-// The request path: CrawlerPolicy, BotOf and Match do not allocate.
+// What the gate calls does not allocate, with a match and without one.
 func TestCrawlerHotPathNoAlloc(t *testing.T) {
 	_, c, _ := crawlerEnv(t, decide.ModeAutoblock, &cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block})
 	known := c.BotCatalogue()
-	a := netip.MustParseAddr(otherIP)
+	facts := hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}
+	elsewhere := facts
+	elsewhere.Website = "other.example"
 	for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 		known.MatchUA(ua) // fill the UA cache
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("User-Agent", ua)
 		var asked crawlers_contract.CalledFromHotPath = c
 		n := testing.AllocsPerRun(200, func() {
-			t := asked.CrawlerPolicy("shop.example")
-			_ = t.Match(asked.BotOf(ua), a)
-			_ = asked.CrawlerPolicy("other.example")
+			_ = asked.AnswerCrawler(r, facts)
+			_ = asked.AnswerCrawler(r, elsewhere)
 		})
 		if n != 0 {
 			t.Fatalf("%q: %.1f allocations", ua, n)

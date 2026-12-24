@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -51,7 +52,7 @@ type Modules struct {
 	Allowlist allowlist.CalledFromHotPath
 	// AccessLock comes before everything that could pass a request on (FEAT-09).
 	AccessLock hot_path.AccessLockStage
-	Crawlers   hot_path.CrawlerStage
+	Crawlers   crawlers.CalledFromHotPath
 	// BlockedAddresses is not asked for an own address.
 	BlockedAddresses blocked_addresses.CalledFromHotPath
 	// Behaviour is not asked for a client without a known address.
@@ -76,7 +77,7 @@ func NoModules() Modules {
 		Geo:              geo.NoGeo,
 		Allowlist:        allowlist.NoAllowlist,
 		AccessLock:       hot_path.NoAccessLockStage.AccessLockStage(),
-		Crawlers:         hot_path.NoCrawlerStage.CrawlerStage(),
+		Crawlers:         crawlers.NoCrawlers,
 		BlockedAddresses: blocked_addresses.NoBlockedAddresses,
 		Behaviour:        hot_path.NoBehaviourStage.BehaviourStage(),
 		HumanCheck:       hot_path.NoHumanCheckStage.HumanCheckStage(),

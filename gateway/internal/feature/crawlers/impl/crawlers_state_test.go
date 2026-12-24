@@ -124,7 +124,7 @@ func TestNoTableWithoutBlock(t *testing.T) {
 	for _, p := range []cc.Policy{{}, {Categories: map[string]string{"ai_training": cc.Allow}}, {Bots: map[string]string{"gptbot": cc.Allow}, Impersonators: cc.Allow},
 		{Bots: map[string]string{"gone-from-catalogue": cc.Block}}} {
 		c, tb := control(t, p)
-		if tb != nil || c.CompiledPolicyOf("other.example") != nil || c.CrawlerPolicy("shop.example") != nil {
+		if tb != nil || c.CompiledPolicyOf("other.example") != nil {
 			t.Errorf("%+v: table", p)
 		}
 	}

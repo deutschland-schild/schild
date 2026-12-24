@@ -65,7 +65,6 @@ export const packageNotes: Record<string, string> = {
   'feature/cluster/impl/mesh': 'Manages peer membership and exchanges signed changes in the background. Requests never wait for a peer.',
   'feature/crawlers': 'Defines how the crawler policies are changed, and what its stage of the hot path needs.',
   'feature/crawlers/caddymodule': 'Registers the crawler control as a Caddy module.',
-  'feature/crawlers/for_hot_path': 'Refuses the crawlers that the policy of a website blocks.',
   'feature/crawlers/impl': 'Stores the crawler policies, compiles them for the hot path and counts what they did.',
   'feature/dashboard': 'Says what the dashboard is, and how other modules add their part to it.',
   'feature/dashboard/caddymodule': 'Registers the dashboard as a Caddy module.',

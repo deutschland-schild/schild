@@ -6,7 +6,6 @@ import (
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 )
 
 // CompiledPolicy is the policy of one website, made for the gate: the check of a request
@@ -89,18 +88,10 @@ func newOutcomeCounts(numBots int) *outcomeCounts {
 	return &outcomeCounts{ofBot: make([][outcomeKinds]atomic.Uint64, numBots+1)}
 }
 
-// Match names the rule that blocks the crawler, nil when it may pass.
-func (p *CompiledPolicy) Match(bot uint16, client netip.Addr) (sources []string) {
+// match names the rule that blocks the crawler, as the sources of a decision have it
+// ("crawler:bot"); nil when it may pass.
+func (p *CompiledPolicy) match(bot uint16, client netip.Addr) (sources []string) {
 	return ruleSources[p.BlockingRule(bot, client)]
-}
-
-// Count counts a request with a match, for the numbers in the dashboard.
-func (p *CompiledPolicy) Count(bot uint16, blocked bool) {
-	if blocked {
-		p.add(bot, outcomeBlocked)
-		return
-	}
-	p.add(bot, outcomeWouldBlock)
 }
 
 // BlockingRule returns the rule that blocks a request of a client that names bot (0: no
@@ -117,12 +108,10 @@ func (p *CompiledPolicy) BlockingRule(bot uint16, client netip.Addr) uint8 {
 	return p.ruleOfBot[bot]
 }
 
-// add counts one request. It does not allocate.
+// add counts one request with a match, for the numbers in the dashboard. It does not allocate.
 func (p *CompiledPolicy) add(bot uint16, outcome int) {
 	if p == nil || int(bot) >= len(p.counts.ofBot) || outcome < 0 || outcome >= outcomeKinds {
 		return
 	}
 	p.counts.ofBot[bot][outcome].Add(1)
 }
-
-var _ crawlers.CrawlerPolicy = (*CompiledPolicy)(nil)

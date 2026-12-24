@@ -56,8 +56,7 @@ func (m accessLockModule) Answer(*http.Request, hot_path.RequestFacts) hot_path.
 	return hot_path.StageResult{}
 }
 
-func (m crawlersModule) CrawlerStage() hot_path.CrawlerStage { return m }
-func (m crawlersModule) Answer(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
+func (m crawlersModule) AnswerCrawler(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
 	m.note("crawlers")
 	return hot_path.StageResult{}
 }

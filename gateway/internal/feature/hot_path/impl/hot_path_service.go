@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -50,11 +51,9 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.AccessLock = accessLock.AccessLockStage()
-	crawlers, err := modules.FindOrAbsent(others, hot_path.NoCrawlerStage)
-	if err != nil {
+	if s.asks.Crawlers, err = modules.FindOrAbsent(others, crawlers.NoCrawlers); err != nil {
 		return err
 	}
-	s.asks.Crawlers = crawlers.CrawlerStage()
 	if s.asks.BlockedAddresses, err = modules.FindOrAbsent(others, blocked_addresses.NoBlockedAddresses); err != nil {
 		return err
 	}
