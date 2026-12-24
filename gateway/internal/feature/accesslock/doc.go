@@ -46,10 +46,10 @@
 //   - Only two passwords are hashed at once, because a hash takes much memory. Others wait up
 //     to 2 s.
 //   - The session is a signed cookie. Every change of a lock ends the sessions of the website.
-//   - A reload must not open what is closed. for_caddy_config compares everything that decides
-//     a request for a name of a locked website in the running and the next config, and
-//     refuses the next one when anything differs. It reads the locks from schild.db, and no
-//     lock changes while a reload runs (PauseChanges). A config with sites schild does not
-//     know is refused while a website is locked.
+//   - A reload must not open what is closed. The module compares everything that decides a
+//     request for a name of a locked website in the running and the next config
+//     (impl/served_routes), and refuses the next one when anything differs. It reads the locks
+//     from schild.db, and no lock changes while a reload runs (PauseChanges). A config with
+//     sites schild does not know is refused while a website is locked.
 //   - `schild front` reads the closed websites from a file, for the time schild does not run.
 package accesslock

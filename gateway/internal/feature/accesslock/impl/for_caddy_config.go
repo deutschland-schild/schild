@@ -1,25 +1,29 @@
-package for_caddy_config
+package impl
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/served_routes"
 )
 
-// ServedConfig is a config of Caddy, with the name of the website in every handler schild,
-// and the websites that were read from its Caddyfile.
-type ServedConfig struct {
-	JSON     []byte
-	Websites *modules.WebsitesOfConfig
-}
-
-// CheckLockedWebsites refuses next when it takes a website of locked out of how running
-// serves it. These are the ids of the websites with an access lock or a maintenance mode.
-func CheckLockedWebsites(locked []string, running, next ServedConfig) error {
-	gone, err := lockedAndGone(locked, running, next)
+// CheckCaddyConfig refuses a reload that changes how a locked website is served. Behind
+// upstream.url no reload takes the one website out of the lock. The factory calls it, because
+// no service exists while a config is checked.
+func CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) error {
+	if running == nil || !of.Site.CaddyIngress() || of.Websites == nil {
+		return nil
+	}
+	locked, err := storedLocks(of.DataDir)
+	if err != nil {
+		return err
+	}
+	gone, err := lockedAndGone(locked, served_routes.ServedConfig{JSON: running, Websites: of.RunningWebsites}, served_routes.ServedConfig{JSON: next, Websites: of.Websites})
 	if err != nil {
 		return err
 	}
@@ -29,12 +33,16 @@ func CheckLockedWebsites(locked []string, running, next ServedConfig) error {
 	return nil
 }
 
-// CheckNothingLocked refuses a config with sites schild does not know while one of the
+// CheckUnknownSites refuses a config with sites schild does not know while one of the
 // running websites is locked: the config may serve it without the lock.
-func CheckNothingLocked(locked []string, running *modules.WebsitesOfConfig) error {
+func CheckUnknownSites(of modules.CaddyConfigFor) error {
+	locked, err := storedLocks(of.DataDir)
+	if err != nil {
+		return err
+	}
 	var on []string
 	for _, id := range locked {
-		if _, ok := running.Website(id); ok {
+		if _, ok := of.RunningWebsites.Website(id); ok {
 			on = append(on, id)
 		}
 	}
@@ -44,14 +52,21 @@ func CheckNothingLocked(locked []string, running *modules.WebsitesOfConfig) erro
 	return fmt.Errorf("the access lock or the maintenance mode is on for %s, and schild cannot tell whether the new config still serves it that way. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), then reload", strings.Join(on, ", "))
 }
 
+func storedLocks(dataDir string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return storedLockedWebsites(ctx, dataDir)
+}
+
 // lockedAndGone returns the websites of locked that next would not serve as running does.
+// These are the ids of the websites with an access lock or a maintenance mode.
 //
 // Such a website has to be served by the same routes as before: everything
 // in the config that can decide a request for one of its names stays as it
-// is (routesServing). Comparing the Caddyfile block by block missed
+// is (served_routes). Comparing the Caddyfile block by block missed
 // a way out in every review: the order Caddy gives the blocks, a path, a
 // port, a branch without schild, the errors of a block.
-func lockedAndGone(locked []string, running, next ServedConfig) ([]string, error) {
+func lockedAndGone(locked []string, running, next served_routes.ServedConfig) ([]string, error) {
 	var out []string
 	for _, id := range locked {
 		old, ok := running.Websites.Website(id)
@@ -63,11 +78,11 @@ func lockedAndGone(locked []string, running, next ServedConfig) ([]string, error
 			continue
 		}
 		anyName := running.Websites.AnyHost(id)
-		was, err := servedAs(running, old.Hosts, anyName)
+		was, err := running.DecidingFor(old.Hosts, anyName)
 		if err != nil {
 			return nil, err
 		}
-		now, err := servedAs(next, old.Hosts, anyName)
+		now, err := next.DecidingFor(old.Hosts, anyName)
 		if err != nil {
 			return nil, err
 		}
@@ -76,16 +91,4 @@ func lockedAndGone(locked []string, running, next ServedConfig) ([]string, error
 		}
 	}
 	return out, nil
-}
-
-// servedAs is all in config that decides a request for a name one of hosts matches: the
-// routes, and the blocks the websites of these names come from, because a handler schild
-// without a website of its own looks the host up in them. The order of the websites decides
-// a name that two wildcard hosts match equally well.
-func servedAs(config ServedConfig, hosts []string, anyName bool) ([][]string, error) {
-	routes, err := routesServing(config.JSON, hosts, anyName)
-	if err != nil {
-		return nil, err
-	}
-	return [][]string{routes, blocksServing(config.Websites.Blocks, hosts, anyName), websitesServing(config.Websites.Websites, hosts, anyName)}, nil
 }

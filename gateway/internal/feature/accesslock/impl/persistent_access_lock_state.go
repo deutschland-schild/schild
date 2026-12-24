@@ -104,12 +104,12 @@ func readStoredLocks(ctx context.Context, from *store.Store) (stored *Persistent
 	return stored, moved, nil
 }
 
-// StoredLockedWebsites are the websites with an access lock or a maintenance mode, sorted,
+// storedLockedWebsites are the websites with an access lock or a maintenance mode, sorted,
 // as the schild.db of the data directory has them. A lock is stored before it is in force.
 // It is for the factory, which has no service to ask, and writes nothing. A database that is
 // not there is an error like any other that cannot be read: the factory asks while a gateway
 // runs, and that one has the database open and knows its locks.
-func StoredLockedWebsites(ctx context.Context, dataDir string) ([]string, error) {
+func storedLockedWebsites(ctx context.Context, dataDir string) ([]string, error) {
 	database, err := storage.OpenForReading(dataDir)
 	if err != nil {
 		return nil, fmt.Errorf("access lock: nobody knows which websites are locked, schild.db cannot be read: %w", err)

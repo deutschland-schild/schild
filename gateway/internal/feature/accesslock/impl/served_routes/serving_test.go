@@ -1,4 +1,4 @@
-package for_caddy_config
+package served_routes
 
 import (
 	"encoding/json"
