@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_integration_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -266,12 +267,12 @@ func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *Persis
 
 // SharedValues are the locks and the maintenance modes of all websites.
 func (a *AccessLockService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: StoreKey, Depth: 2, Take: a.takeShared}}
+	return for_cluster.SharedValues(StoreKey, a)
 }
 
-// takeShared takes the locks of the group in place of the stored ones: old is
+// TakeLocks takes the locks of the group in place of the stored ones: old is
 // what this node holds, value what the group has.
-func (a *AccessLockService) takeShared(ctx context.Context, old, value []byte) error {
+func (a *AccessLockService) TakeLocks(ctx context.Context, old, value []byte) error {
 	shared := NewPersistentAccessLockState()
 	if len(value) > 0 {
 		if err := json.Unmarshal(value, shared); err != nil {
