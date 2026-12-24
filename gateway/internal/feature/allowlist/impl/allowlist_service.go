@@ -240,6 +240,7 @@ var (
 	_ modules.LoadsStoredState                    = (*AllowlistService)(nil)
 	_ modules.ConnectsToOthers                    = (*AllowlistService)(nil)
 	_ allowlist.EditsAllowlist                    = (*AllowlistService)(nil)
+	_ allowlist.CalledFromHotPath                 = (*AllowlistService)(nil)
 	_ allowlist.OperatorEntries                   = (*AllowlistService)(nil)
 	_ allowlist.WebsiteEntries                    = (*AllowlistService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AllowlistService)(nil)

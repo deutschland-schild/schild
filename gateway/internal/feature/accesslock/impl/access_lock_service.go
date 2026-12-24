@@ -311,6 +311,7 @@ var (
 	_ modules.LoadsStoredState                    = (*AccessLockService)(nil)
 	_ modules.PausesChangesDuringReload           = (*AccessLockService)(nil)
 	_ accesslock.AccessLocks                      = (*AccessLockService)(nil)
+	_ accesslock.CalledFromHotPath                = (*AccessLockService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AccessLockService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)
 	_ cluster.ProvidesSharedValues                = (*AccessLockService)(nil)

@@ -185,6 +185,7 @@ var (
 	_ modules.ConnectsToOthers             = (*CrawlersService)(nil)
 	_ modules.LoadsStoredState             = (*CrawlersService)(nil)
 	_ modules.HasWebsiteSettings           = (*CrawlersService)(nil)
+	_ crawlers.CalledFromHotPath           = (*CrawlersService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*CrawlersService)(nil)
 	_ agentapi.ProvidesAgentEndpoints      = (*CrawlersService)(nil)
 	_ cluster.ProvidesSharedValues         = (*CrawlersService)(nil)

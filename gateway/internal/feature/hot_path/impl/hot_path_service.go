@@ -150,5 +150,6 @@ var (
 	_ modules.SchildService    = (*HotPathService)(nil)
 	_ modules.ConnectsToOthers = (*HotPathService)(nil)
 	_ modules.UsesSettings     = (*HotPathService)(nil)
+	_ modules.TakesRequests    = (*HotPathService)(nil)
 	_ hot_path.HotPath         = (*HotPathService)(nil)
 )

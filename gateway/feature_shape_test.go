@@ -645,7 +645,7 @@ func (s *gatewaySource) guardsOfModule(folder string) []moduleGuard {
 var foundButNotAsked = []string{"metrics"}
 
 // calledFromHotPathProblems: called_from_hot_path.go says what runs of a feature with a request. So
-// it is there exactly when the hot path asks the feature.
+// it is there exactly when the hot path asks the feature, and the service has a guard for it.
 func (s *gatewaySource) calledFromHotPathProblems(name, folder string) []string {
 	asked := s.hotPathFinds(folder) && !slices.Contains(foundButNotAsked, name)
 	exists := slices.ContainsFunc(s.code(folder, false), func(file *sourceFile) bool {
@@ -656,6 +656,8 @@ func (s *gatewaySource) calledFromHotPathProblems(name, folder string) []string 
 		return []string{"the hot path asks the feature, and there is no called_from_hot_path.go"}
 	case !asked && exists:
 		return []string{"there is a called_from_hot_path.go, and the hot path does not ask the feature"}
+	case asked && !slices.Contains(s.guardsOfModule(folder), moduleGuard{folder: folder, name: "CalledFromHotPath"}):
+		return []string{"the hot path asks the feature, and the service has no guard for CalledFromHotPath"}
 	}
 	return nil
 }

@@ -6,12 +6,6 @@ import (
 	"time"
 )
 
-// ProvidesMembership is the module before anything is built, with the settings of its config.
-type ProvidesMembership interface {
-	// Membership is nil without cluster.enabled: this gateway runs alone.
-	Membership() *Membership
-}
-
 // Membership is what a group changes in the config of Caddy, which is made before the
 // gateway joined.
 type Membership struct {
