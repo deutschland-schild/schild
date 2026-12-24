@@ -72,6 +72,7 @@ export const packageNotes: Record<string, string> = {
   'feature/cluster/impl/mesh': 'Manages peer membership and exchanges signed changes in the background. Requests never wait for a peer.',
   'feature/crawlers': 'Defines what the gate asks the crawler control, and how its policies are changed.',
   'feature/crawlers/caddymodule': 'Registers the crawler control as a Caddy module.',
+  'feature/crawlers/for_cluster': 'Shares the crawler policies of the websites with the group.',
   'feature/crawlers/for_agent_api': 'Adds the endpoints for the crawler policies to the agent API.',
   'feature/crawlers/for_dashboard_api': 'Adds the endpoints for the crawler policy of a website to the dashboard API.',
   'feature/crawlers/impl': 'Applies a website’s crawler policy during request inspection.',

@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_agent_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
@@ -26,7 +27,7 @@ import (
 //
 //   - Start puts the bot catalogue of the config in force
 //   - SetPolicy changes the policy of a website, for the dashboard and the agent API
-//   - takeShared takes the policies of the group
+//   - TakePolicies takes the policies of the group
 //
 // The gate asks the embedded CrawlersState, which outlives a reload.
 type CrawlersService struct {
@@ -138,12 +139,12 @@ func (s *CrawlersService) store(ctx context.Context, policies *PersistentCrawler
 
 // SharedValues are the policies of all websites.
 func (s *CrawlersService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: StoreKey, Depth: 2, Take: s.takeShared}}
+	return for_cluster.SharedValues(StoreKey, s)
 }
 
-// takeShared takes the policies of the group in place of the stored ones: old is what
+// TakePolicies takes the policies of the group in place of the stored ones: old is what
 // this node holds, shared what the group has.
-func (s *CrawlersService) takeShared(ctx context.Context, old, shared []byte) error {
+func (s *CrawlersService) TakePolicies(ctx context.Context, old, shared []byte) error {
 	policies := NewPersistentCrawlersState()
 	if len(shared) > 0 {
 		if err := json.Unmarshal(shared, policies); err != nil {
