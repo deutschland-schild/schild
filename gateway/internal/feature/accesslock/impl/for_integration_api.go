@@ -1,4 +1,4 @@
-package for_integration_api
+package impl
 
 import (
 	"errors"
@@ -35,25 +35,20 @@ type maintenanceSettings struct {
 	Message string `json:"message"`
 }
 
-type accessLockEndpoints struct {
-	accessLocks accesslock.AccessLocks
-}
-
-func Endpoints(accessLocks accesslock.AccessLocks) []integrationapi.Endpoint {
-	e := &accessLockEndpoints{accessLocks: accessLocks}
+func (a *AccessLockService) IntegrationEndpoints() []integrationapi.Endpoint {
 	return []integrationapi.Endpoint{
-		{Method: "GET", Path: "/access", Operation: "getAccess", Capability: contract.CapAccessWrite, Handler: e.get},
-		{Method: "PUT", Path: "/access", Operation: "setAccess", Capability: contract.CapAccessWrite, Change: "access_lock.set", Handler: e.set},
-		{Method: "DELETE", Path: "/access", Operation: "removeAccess", Capability: contract.CapAccessWrite, Change: "access_lock.remove", Handler: e.remove},
-		{Method: "PUT", Path: "/maintenance", Operation: "setMaintenance", Capability: contract.CapAccessWrite, Change: "maintenance.set", Handler: e.setMaintenance},
+		{Method: "GET", Path: "/access", Operation: "getAccess", Capability: contract.CapAccessWrite, Handler: a.getAccessForPortal},
+		{Method: "PUT", Path: "/access", Operation: "setAccess", Capability: contract.CapAccessWrite, Change: "access_lock.set", Handler: a.setAccessForPortal},
+		{Method: "DELETE", Path: "/access", Operation: "removeAccess", Capability: contract.CapAccessWrite, Change: "access_lock.remove", Handler: a.removeAccessForPortal},
+		{Method: "PUT", Path: "/maintenance", Operation: "setMaintenance", Capability: contract.CapAccessWrite, Change: "maintenance.set", Handler: a.setMaintenanceForPortal},
 	}
 }
 
-func (e *accessLockEndpoints) get(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
-	integrationapi.WriteJSON(w, accessSettingsOf(e.accessLocks.Lookup(c.Website), e.accessLocks.MaintenanceOf(c.Website)))
+func (a *AccessLockService) getAccessForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+	integrationapi.WriteJSON(w, accessSettingsOf(a.Lookup(c.Website), a.MaintenanceOf(c.Website)))
 }
 
-func (e *accessLockEndpoints) set(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (a *AccessLockService) setAccessForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	var req struct {
 		Scope          string   `json:"scope"`
 		Paths          []string `json:"paths"`
@@ -85,7 +80,7 @@ func (e *accessLockEndpoints) set(w http.ResponseWriter, r *http.Request, c inte
 		OwnNetworks: req.OwnNetworks,
 		Message:     req.Message,
 	}
-	stored, err := e.accessLocks.SetAccess(ctx, c.Website, accesslock.AccessLockChange{Protection: protection, Password: req.Password, RemovePassword: req.RemovePassword,
+	stored, err := a.SetAccess(ctx, c.Website, accesslock.AccessLockChange{Protection: protection, Password: req.Password, RemovePassword: req.RemovePassword,
 		Actor: contractapi.SetByIntegration, User: c.Actor})
 	if err != nil {
 		var fieldError *access.FieldError
@@ -96,21 +91,21 @@ func (e *accessLockEndpoints) set(w http.ResponseWriter, r *http.Request, c inte
 		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not update access protection.")
 		return
 	}
-	integrationapi.WriteJSON(w, accessSettingsOf(stored, e.accessLocks.MaintenanceOf(c.Website)))
+	integrationapi.WriteJSON(w, accessSettingsOf(stored, a.MaintenanceOf(c.Website)))
 }
 
-func (e *accessLockEndpoints) remove(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (a *AccessLockService) removeAccessForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	if !c.CountChange() {
 		return
 	}
-	if _, err := e.accessLocks.RemoveAccess(r.Context(), c.Website, contractapi.SetByIntegration, c.Actor); err != nil {
+	if _, err := a.RemoveAccess(r.Context(), c.Website, contractapi.SetByIntegration, c.Actor); err != nil {
 		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not remove access protection.")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (e *accessLockEndpoints) setMaintenance(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (a *AccessLockService) setMaintenanceForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
 	var req struct {
 		Enabled bool   `json:"enabled"`
 		Message string `json:"message"`
@@ -127,7 +122,7 @@ func (e *accessLockEndpoints) setMaintenance(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	ctx := integrationapi.WithReason(r.Context(), req.Reason)
-	maintenance, err := e.accessLocks.SetMaintenance(ctx, c.Website, req.Enabled, req.Message, contractapi.SetByIntegration, c.Actor)
+	maintenance, err := a.SetMaintenance(ctx, c.Website, req.Enabled, req.Message, contractapi.SetByIntegration, c.Actor)
 	if err != nil {
 		var fieldError *access.FieldError
 		if errors.As(err, &fieldError) {

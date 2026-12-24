@@ -1,8 +1,7 @@
-package for_dashboard_api
+package impl
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -58,67 +57,61 @@ type maintenanceInput struct {
 	Message string `json:"message,omitempty"`
 }
 
-type accessLockEndpoints struct {
-	accessLocks accesslock.AccessLocks
-	log         *slog.Logger
-}
+// setByDashboard is who made a change there, as the lock and the events name it.
+const setByDashboard = "dashboard"
 
-// setBy is who made a change, as the lock and the events name it.
-const setBy = "dashboard"
-
-// Endpoints log the errors that are not the caller's.
-func Endpoints(accessLocks accesslock.AccessLocks, log *slog.Logger) []dashboard.Endpoint {
-	e := &accessLockEndpoints{accessLocks: accessLocks, log: log}
+// DashboardEndpoints log the errors that are not the caller's.
+func (a *AccessLockService) DashboardEndpoints() []dashboard.Endpoint {
 	return []dashboard.Endpoint{
-		{Method: "GET", Path: "/websites/{website}/access", Operation: "getAccessProtection", Handler: e.get},
-		{Method: "PUT", Path: "/websites/{website}/access", Operation: "setAccessProtection", Handler: e.set},
-		{Method: "DELETE", Path: "/websites/{website}/access", Operation: "removeAccessProtection", Handler: e.remove},
-		{Method: "PUT", Path: "/websites/{website}/maintenance", Operation: "setMaintenance", Handler: e.setMaintenance},
+		{Method: "GET", Path: "/websites/{website}/access", Operation: "getAccessProtection", Handler: a.getAccessForDashboard},
+		{Method: "PUT", Path: "/websites/{website}/access", Operation: "setAccessProtection", Handler: a.setAccessForDashboard},
+		{Method: "DELETE", Path: "/websites/{website}/access", Operation: "removeAccessProtection", Handler: a.removeAccessForDashboard},
+		{Method: "PUT", Path: "/websites/{website}/maintenance", Operation: "setMaintenance", Handler: a.setMaintenanceForDashboard},
 	}
 }
 
-func (e *accessLockEndpoints) get(w http.ResponseWriter, _ *http.Request, c dashboard.Call) {
-	dashboard.WriteJSON(w, http.StatusOK, e.view(c.Website.ID, e.accessLocks.Lookup(c.Website.ID)))
+func (a *AccessLockService) getAccessForDashboard(w http.ResponseWriter, _ *http.Request, c dashboard.Call) {
+	dashboard.WriteJSON(w, http.StatusOK, a.websiteAccessOf(c.Website.ID, a.Lookup(c.Website.ID)))
 }
 
-func (e *accessLockEndpoints) set(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
+func (a *AccessLockService) setAccessForDashboard(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
 	var in accessProtectionInput
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
-	stored, err := e.accessLocks.SetAccess(r.Context(), c.Website.ID, accesslock.AccessLockChange{Protection: access.Protection{Scope: in.Scope, Paths: in.Paths, Except: in.Except,
+	stored, err := a.SetAccess(r.Context(), c.Website.ID, accesslock.AccessLockChange{Protection: access.Protection{Scope: in.Scope, Paths: in.Paths, Except: in.Except,
 		Addresses: in.Addresses, OwnNetworks: in.OwnNetworks, Message: in.Message},
-		Password: in.Password, RemovePassword: in.RemovePassword, Actor: setBy, User: c.User})
+		Password: in.Password, RemovePassword: in.RemovePassword, Actor: setByDashboard, User: c.User})
 	if err != nil {
-		e.refuse(w, err, "Nicht jede Anfrage dieser Website läuft durch Schild. Der Passwortschutz würde nicht überall greifen.")
+		a.refuseForDashboard(w, err, "Nicht jede Anfrage dieser Website läuft durch Schild. Der Passwortschutz würde nicht überall greifen.")
 		return
 	}
-	dashboard.WriteJSON(w, http.StatusOK, e.view(c.Website.ID, stored))
+	dashboard.WriteJSON(w, http.StatusOK, a.websiteAccessOf(c.Website.ID, stored))
 }
 
-func (e *accessLockEndpoints) remove(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
-	if _, err := e.accessLocks.RemoveAccess(r.Context(), c.Website.ID, setBy, c.User); err != nil {
-		dashboard.Internal(w, e.log, err)
+func (a *AccessLockService) removeAccessForDashboard(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
+	if _, err := a.RemoveAccess(r.Context(), c.Website.ID, setByDashboard, c.User); err != nil {
+		dashboard.Internal(w, a.core.Log, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (e *accessLockEndpoints) setMaintenance(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
+func (a *AccessLockService) setMaintenanceForDashboard(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
 	var in maintenanceInput
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
-	if _, err := e.accessLocks.SetMaintenance(r.Context(), c.Website.ID, in.On, in.Message, setBy, c.User); err != nil {
-		e.refuse(w, err, "Nicht jede Anfrage dieser Website läuft durch Schild. Der Wartungsmodus würde nicht überall greifen.")
+	if _, err := a.SetMaintenance(r.Context(), c.Website.ID, in.On, in.Message, setByDashboard, c.User); err != nil {
+		a.refuseForDashboard(w, err, "Nicht jede Anfrage dieser Website läuft durch Schild. Der Wartungsmodus würde nicht überall greifen.")
 		return
 	}
-	dashboard.WriteJSON(w, http.StatusOK, e.view(c.Website.ID, e.accessLocks.Lookup(c.Website.ID)))
+	dashboard.WriteJSON(w, http.StatusOK, a.websiteAccessOf(c.Website.ID, a.Lookup(c.Website.ID)))
 }
 
-// refuse answers a change that failed. notAll is the text for a
+// refuseForDashboard answers a change that failed. notAll is the text for a
 // website whose requests do not all pass this gateway.
-func (e *accessLockEndpoints) refuse(w http.ResponseWriter, err error, notAll string) {
+func (a *AccessLockService) refuseForDashboard(w http.ResponseWriter, err error, notAll string) {
 	var fieldError *access.FieldError
 	switch {
 	case errors.As(err, &fieldError) && fieldError.Field == "website":
@@ -126,13 +119,13 @@ func (e *accessLockEndpoints) refuse(w http.ResponseWriter, err error, notAll st
 	case errors.As(err, &fieldError):
 		dashboard.Invalid(w, fieldError.Error(), dashboard.FieldError{Pointer: "/" + fieldError.Field, Detail: fieldError.Msg})
 	default:
-		dashboard.Internal(w, e.log, err)
+		dashboard.Internal(w, a.core.Log, err)
 	}
 }
 
-func (e *accessLockEndpoints) view(website string, stored *accesslock.StoredAccessProtection) WebsiteAccess {
+func (a *AccessLockService) websiteAccessOf(website string, stored *accesslock.StoredAccessProtection) WebsiteAccess {
 	view := WebsiteAccess{Website: website}
-	if maintenance := e.accessLocks.MaintenanceOf(website); maintenance != nil {
+	if maintenance := a.MaintenanceOf(website); maintenance != nil {
 		view.Maintenance = MaintenanceMode{On: true, Message: maintenance.Message, UpdatedAt: formatTime(maintenance.UpdatedAt), Actor: maintenance.Actor}
 	}
 	if stored == nil {

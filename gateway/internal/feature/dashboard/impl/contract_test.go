@@ -26,7 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	access_lock_api "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_dashboard_api"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	allowlist_api "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
@@ -163,9 +163,9 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"getGroupStatus": {"GroupStatus", cluster.GroupStatus{}},
 		"createBlock":    {"RunningBlock", dashboard.RunningBlock{}},
 		// FEAT-09 step 1
-		"getAccessProtection": {"WebsiteAccess", access_lock_api.WebsiteAccess{}}, "setAccessProtection": {"WebsiteAccess", access_lock_api.WebsiteAccess{}},
+		"getAccessProtection": {"WebsiteAccess", accesslock.WebsiteAccess{}}, "setAccessProtection": {"WebsiteAccess", accesslock.WebsiteAccess{}},
 		// FEAT-09
-		"setMaintenance": {"WebsiteAccess", access_lock_api.WebsiteAccess{}},
+		"setMaintenance": {"WebsiteAccess", accesslock.WebsiteAccess{}},
 		// FEAT-07
 		"getCrawlerPolicy": {"WebsiteCrawlerPolicy", crawlers.WebsiteCrawlerPolicy{}}, "setCrawlerPolicy": {"WebsiteCrawlerPolicy", crawlers.WebsiteCrawlerPolicy{}},
 		// FEAT-16: the audit log.

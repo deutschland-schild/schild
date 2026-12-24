@@ -17,9 +17,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_dashboard_api"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_integration_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -113,14 +110,6 @@ func (*AccessLockService) StopSlot() modules.StopSlot { return modules.StopSlotF
 func (a *AccessLockService) Start() {}
 
 func (a *AccessLockService) Stop() {}
-
-func (a *AccessLockService) DashboardEndpoints() []dashboard.Endpoint {
-	return for_dashboard_api.Endpoints(a, a.core.Log)
-}
-
-func (a *AccessLockService) IntegrationEndpoints() []integrationapi.Endpoint {
-	return for_integration_api.Endpoints(a)
-}
 
 // PauseChanges has every change of a lock wait until the reload is through, also one that
 // comes from the group: nobody locks a website that the reload takes away. The configs of a
@@ -254,33 +243,6 @@ func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *Persis
 	}
 	a.AccessLockState.PutInForce(next)
 	writeActiveProtections(a.core, next)
-	return nil
-}
-
-// SharedValues are the locks and the maintenance modes of all websites.
-func (a *AccessLockService) SharedValues() []cluster.SharedValue {
-	return for_cluster.SharedValues(StoreKey, a)
-}
-
-// TakeLocks takes the locks of the group in place of the stored ones: old is
-// what this node holds, value what the group has.
-func (a *AccessLockService) TakeLocks(ctx context.Context, old, value []byte) error {
-	shared := NewPersistentAccessLockState()
-	if len(value) > 0 {
-		if err := json.Unmarshal(value, shared); err != nil {
-			return err
-		}
-	}
-	if shared.Entries == nil {
-		shared.Entries = map[string]*accesslock.StoredAccessProtection{}
-	}
-	a.changeLock.Lock()
-	defer a.changeLock.Unlock()
-	if err := a.store.Swap(ctx, StoreKey, old, value); err != nil {
-		return err
-	}
-	a.AccessLockState.PutInForce(shared)
-	writeActiveProtections(a.core, shared)
 	return nil
 }
 
