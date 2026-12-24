@@ -857,8 +857,10 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The import tests no longer keep the code of a check away from the storage and the management APIs, because it lies in `impl` (section 3.6). `hotPathPackages` still does for `accesslock/impl/access_page` and `humancheck/impl/interstitial_page`.
   - `WatchedRequest` and `InspectedRequest` stay in the top package of `hot_path`, next to `StageResult` in `answer.go` (was `stages.go`).
   - The three tests of the allocations pass. In the benchmarks of the gate the allocations per request are the same as before. Only `numbers_ring` varied from run to run: 36, 51 and 51 before, 51 each time after.
+  - Fixed after the review, on 2026-12-24:
+    - The test that each value for "not there" has nothing to say went with the stage interfaces, and six features got none of their own. `geo`, `allowlist`, `accesslock`, `blocked_addresses`, `crawlers` and `humancheck` have one again in `called_from_hot_path_test.go` (`TestNoGeoHasNothingToSay` and the like). The values were right. Each test was seen failing with a value changed by hand.
   - Open: `TestAccessSiteLock` in `request_path` failed once while its temporary folder was removed ("directory not empty"). All later runs passed, and the cause is not known.
-  - Not run yet: the integration tests. Of `internal/core` only a selection of 81 tests ran, and that before the branch was put on top of the folders that went into `impl`. The race detector, the test lab, `make contracts-test`, `pnpm check`, the build of the website and anything on Linux did not run either.
+  - Not run yet: the integration tests. Of `internal/core` only a selection of 81 tests ran, and that before the branch was put on top of the folders that went into `impl`; the whole of it ran and passed with the fixes after the review. The race detector, the test lab, `make contracts-test`, `pnpm check`, the build of the website and anything on Linux did not run either.
 
 **Caddy's config and websites**
 
@@ -917,12 +919,15 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - Fixed after the review, on 2026-12-24, each with a test that failed before:
     - `schild off` in a part of a site block without a host is refused (`TestSchildOffWithoutAHost`). Before, it opened every other backend of that block.
     - A request of a named route counts for the website of its site block, so a lock holds there (`TestLockHoldsInANamedRoute`). Each website gets its own copy of a named route, but only when some website of the Caddyfile has a `name`; without any name, requests are handled as before.
-    - A block with neither host nor name still goes by the `Host`. When two websites share a host it got the earlier one, and a lock, the maintenance mode, a blocked address or a crawler rule of the later one did not hold on that port. Such a config is refused now, at a start and at a reload, and the error asks for a `name` in that block (`TestNameOfAWebsite`, `TestIngressReloadRefused`). This is the stricter reading: it does not look whether a request for the shared host can reach that block, and it also refuses a route of the API or the group that gives the host its second website.
+    - A block with neither host nor name still goes by the `Host`. When two websites share a host it got the earlier one, and a lock, the maintenance mode, a blocked address or a crawler rule of the later one did not hold on that port. Such a config is refused now, at a start and at a reload, and the error asks for a `name` in that block (`TestNameOfAWebsite`, `TestIngressReloadRefused`). This is the stricter reading: it does not look whether a request for the shared host can reach that block. The case of the reload came together with the fix and was not seen failing.
+    - Open, read in the code and not tested: the same rule refuses a dynamic route of the API or the group that gives a host its second website. A stored route of that kind stops a start. To decide: whether a start leaves it out and names it, as it does with a route on a port that is not open.
+    - Open, read in the code and not tested: on the port of a block with neither host nor name an exact host beats a wildcard. With the websites `*.example` and `a.example` on different ports, a lock on `*.example` does not hold for `a.example` there (`FEAT-09`).
+    - A block without a host that gets its own `name` is a website of its own, so the locks of the two websites that share the host do not cover its port. `docs/gateway/02-betrieb.md` says so.
   - Left for later steps:
     - ADR-0014 still names `ingress.unprotected_sites`.
     - Old measuring scripts under `tests/testlab/measure/monitoring` still use `unprotected_sites` and `core/sites`.
     - Of the German user docs only `docs/gateway/02-betrieb.md` is changed.
-  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the reload, the locks, the websites and the settings, and they ran before this step was put on top of the steps for `waf` and `cluster`. The test lab and `pnpm check` of the dashboards did not run; in the client dashboard, descriptions in the generated API schema and one text were changed by hand. `TestMonitorPerWebsite` failed once, with one estimate of the visitors off, and passed in every run after that; the cause is not known. Worth a look: the old and the new config side by side during a reload with named routes, and the numbers per website after a reload.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the reload, the locks, the websites and the settings, and they ran before this step was put on top of the steps for `waf` and `cluster`; the whole of it ran and passed with the fixes after the review. For the refusal of a host in two websites, the race detector, `make contracts-test` and the build of the website did not run either. The test lab and `pnpm check` of the dashboards did not run; in the client dashboard, descriptions in the generated API schema and one text were changed by hand. `TestMonitorPerWebsite` failed once, with one estimate of the visitors off, and passed in every run after that; the cause is not known. Worth a look: the old and the new config side by side during a reload with named routes, and the numbers per website after a reload.
 - [x] Dynamic routes as a table in `schild.db`; several modules may add site blocks
   - The table `dynamic_routes` is migration 4 of `schild.db`. `routes.json` and `routes-handover.json` are not read. The list of routes that a gateway hands over when it gets a group is the column `hand_over` of the table; a route set without a group is marked at once. Routes are written with `synchronous=FULL`.
   - After an upgrade of the schema, the first start runs for a moment without the dynamic routes and then loads them. Only `Build` upgrades `schild.db`, and the site blocks are read before it.
@@ -1015,8 +1020,10 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The command of a host puts its caller into the context (`host_commands.WithCaller`), and `audit_log` makes the origin of the entry from it.
   - Changed: the log lines `schild running` and `schild running as ingress` name the listener of every module that opens one, with the name of the module as the key. Before, they named only the dashboard. A dashboard that is switched off is no longer named.
   - The core no longer refuses two modules that both fulfil `agentapi.HasSwitch`, `dashboard.Pages` or `bots.Bots`. The modules that look for one of them in `Connect` still do.
+  - Fixed after the review, on 2026-12-24:
+    - The stub of the hot path in the tests of `internal/core` was only a `modules.TakesRequests`, so `agentapi` found no hot path in `Connect` and `TestFirewallBlocksLeaveOutOwnAndCapByPriority` failed before it checked a block. The stub is a `hot_path.HotPath` again and the test passes. Only the test code changed.
   - Left for a later step: the tests of `internal/core` that need features can move to their feature or to a build under `caddyplugin`.
-  - Not run yet: the integration tests. The start and the drain of a real group, `/readyz`, `/metrics` and every script that reads the key `dashboard` of the line `schild running` are worth a look there. The race detector and `pnpm check` did not run either.
+  - Not run yet: the integration tests. The start and the drain of a real group, `/readyz`, `/metrics` and every script that reads the key `dashboard` of the line `schild running` are worth a look there. The race detector and `pnpm check` did not run either. The whole of `internal/core` ran and passed with the fix after the review.
 
 **Around it**
 
@@ -1032,7 +1039,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - Open, and named as gaps in the specs, read in the code and not tried:
     - A route of the group whose host is also in the Caddyfile stops the start (`FEAT-01`).
     - Setting a route while another one is held for its port is probably refused (`FEAT-01`).
-    - A lock may not hold on the port of a site block with neither host nor name when two websites share the host (`FEAT-09`).
+    - A lock may not hold on the port of a site block with neither host nor name when two websites share the host (`FEAT-09`). Closed since: such a config is refused, see the box about the websites.
   - Open: `contracts/api/integration.openapi.yaml` promises the automatic blocks in `GET /blocks`, and the gateway does not list them. `FEAT-14` names the gap; the API document is unchanged.
   - Left for a later step: ADR-0001 speaks of 2,520 vectors, and `make contracts-test` counts 2341. A step that moves or renames a file after this one has to check the code location notes again.
   - `gateway/ARCHITECTURE.md` describes the core as mechanism only, the kinds of features, the four steps, the slots, how a module finds others, and what each test enforces. What described the wiring root and the components of the core is gone.
