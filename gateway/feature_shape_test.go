@@ -343,7 +343,7 @@ func TestCoreImportsNoFeature(t *testing.T) {
 // new import, and for one that is gone and still listed, so the list only shrinks.
 //
 // The storage is on it for the rows of the incidents and the released clients.
-var hotPathStillImports = []string{"cluster", "metrics", "monitoring", "storage", "waf"}
+var hotPathStillImports = []string{"metrics", "monitoring", "storage", "waf"}
 
 // TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
 func TestHotPathImportsNoFeature(t *testing.T) {

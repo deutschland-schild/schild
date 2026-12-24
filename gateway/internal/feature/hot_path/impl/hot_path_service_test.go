@@ -87,6 +87,46 @@ func (m humanCheckModule) Answer(*http.Request, hot_path.RequestFacts, bool) hot
 	return hot_path.StageResult{}
 }
 
+type groupModule struct {
+	notesCalls
+	inService, leaving bool
+}
+
+func (m groupModule) GroupStage() hot_path.GroupStage { return m }
+func (m groupModule) InService() bool                 { return m.inService }
+func (m groupModule) Leaving() bool                   { return m.leaving }
+
+// TestGroupDecidesAboutTraffic: the balancer sees 503 while the gateway is out of service,
+// and every answer of one that leaves ends its connection. A gateway alone serves.
+func TestGroupDecidesAboutTraffic(t *testing.T) {
+	for name, tc := range map[string]struct {
+		others     modules.Others
+		status     int
+		connection string
+	}{
+		"alone":          {nil, http.StatusOK, ""},
+		"in service":     {modules.Others{groupModule{inService: true}}, http.StatusOK, ""},
+		"not in step":    {modules.Others{groupModule{}}, http.StatusServiceUnavailable, ""},
+		"leaves traffic": {modules.Others{groupModule{leaving: true}}, http.StatusServiceUnavailable, "close"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resolver, _ := clientip.New(nil, nil)
+			g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: time.Second, Resolver: resolver})
+			g.RulesOff = func() bool { return true }
+			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
+			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {
+				t.Fatal(err)
+			}
+			s.TakeOver()
+			w := httptest.NewRecorder()
+			g.Handler(http.NotFoundHandler()).ServeHTTP(w, httptest.NewRequest("GET", gate.ReadyPath, nil))
+			if w.Code != tc.status || w.Header().Get("Connection") != tc.connection {
+				t.Errorf("status %d, Connection %q, want %d, %q", w.Code, w.Header().Get("Connection"), tc.status, tc.connection)
+			}
+		})
+	}
+}
+
 // TestBuildWithoutAStage: a build without one of the modules, or without any, passes its
 // stage as if it had nothing to say. The others are asked in the same order.
 func TestBuildWithoutAStage(t *testing.T) {

@@ -370,7 +370,8 @@ func TestModuleImports(t *testing.T) {
 // for_cluster. So a build can leave the feature out, and a new one needs no change in cluster.
 //
 // The storage is no such feature: every build has it, it shares nothing itself, and the group
-// reads and writes the shared rows in it.
+// reads and writes the shared rows in it. Nor is the hot path, whose contract says what the
+// stage of the group is.
 func TestClusterNamesNoFeature(t *testing.T) {
 	walkNonTestGoFiles(t, "internal/feature/cluster", func(path, _ string, file *ast.File) {
 		for _, imp := range file.Imports {
@@ -378,7 +379,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 			if err != nil {
 				continue
 			}
-			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); feature != "" && feature != "cluster" && feature != "storage" {
+			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); feature != "" && !slices.Contains([]string{"cluster", "storage", "hot_path"}, feature) {
 				t.Errorf("%s: imports %s; let %s bring it in feature/%s/for_cluster", path, target, feature, feature)
 			}
 		}

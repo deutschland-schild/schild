@@ -66,16 +66,9 @@ func (g *Gate) Loaded() bool {
 	return g.rulesOff()
 }
 
-// Ready reports readiness: Loaded, and in a group the node is in service.
-func (g *Gate) Ready() bool {
-	if !g.Loaded() {
-		return false
-	}
-	if f := g.InService; f != nil {
-		return f()
-	}
-	return true
-}
+// Ready reports readiness: Loaded, and in a group the node is in service. A node is out
+// of service until its first sync and while it drains (ADR-0010).
+func (g *Gate) Ready() bool { return g.Loaded() && g.mods.Load().Group.InService() }
 
 // RunIncidents writes incidents until ctx ends.
 func (g *Gate) RunIncidents(ctx context.Context, st *store.Store) {
@@ -165,7 +158,10 @@ func (g *Gate) Serve(w http.ResponseWriter, r *http.Request, next http.Handler) 
 // hand-over and forwarding). A stage that ends the request writes the answer
 // itself.
 func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, st *Recheck, website string) {
-	if f := g.Leaving; f != nil && f() {
+	if g.mods.Load().Group.Leaving() {
+		// The node stops soon. A client that keeps connections open through a balancer
+		// leaves before that, and none of its requests is cut (finding F3 of the lab
+		// measurement). On HTTP/2 the server turns the header into a GOAWAY.
 		w.Header().Set("Connection", "close")
 	}
 	if r.URL.Path == HealthPath || r.URL.Path == ReadyPath {

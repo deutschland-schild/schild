@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
@@ -28,15 +27,14 @@ type HotPathService struct {
 	state *HotPathState
 
 	// dependencies
-	asks  gate.Modules     // of Connect
-	group cluster.HasGroup // of Connect
-	store *store.Store     // of Connect, for the incidents
+	asks  gate.Modules // of Connect
+	store *store.Store // of Connect, for the incidents
 
 	started bool
 }
 
 func NewHotPathService(state *HotPathState) *HotPathService {
-	return &HotPathService{state: state, group: cluster.Alone}
+	return &HotPathService{state: state}
 }
 
 // Connect finds what the gate asks. TEMPORARY: the WAF and the monitoring have no
@@ -82,6 +80,11 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.HumanCheck = humanCheck.HumanCheckStage()
+	group, err := modules.FindOrAbsent(others, hot_path.NoGroupStage)
+	if err != nil {
+		return err
+	}
+	s.asks.Group = group.GroupStage()
 	if s.asks.WAF, err = modules.FindOrAbsent[waf.Rules](others, nil); err != nil {
 		return err
 	}
@@ -97,8 +100,7 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.state.useMetrics(with.Metrics())
-	s.group, err = modules.FindOrAbsent(others, cluster.Alone)
-	return err
+	return nil
 }
 
 func (*HotPathService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
@@ -107,13 +109,7 @@ func (*HotPathService) StartSlot() modules.StartSlot { return modules.StartSlotF
 func (*HotPathService) StopSlot() modules.StopSlot { return modules.StopSlotEvents }
 
 func (s *HotPathService) TakeOver() {
-	s.state.inForce.Do(func() {
-		// The group is the same through every reload.
-		if group := s.group.Group(); group != nil {
-			s.state.Gate.InService, s.state.Gate.Leaving = group.InService, group.Leaving
-		}
-		s.state.Gate.SetReady(true)
-	})
+	s.state.inForce.Do(func() { s.state.Gate.SetReady(true) })
 	s.state.Gate.UseModules(s.asks)
 }
 
