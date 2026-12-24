@@ -549,7 +549,10 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 
 ## 7. Progress
 
-State of the branch `rfc/schild-core-caddy-module`. A box is ticked when the step is committed, builds and passes the tests. What turned out different from this RFC while it was built stands under the step.
+State of the branch `rfc/schild-core-caddy-module`. What turned out different from this RFC while it was built stands under the step.
+
+- The four steps of the module system were built one after the other. Each box there is ticked for a step that is committed, builds and passes the whole suite.
+- From "Out of the core" on, the steps are built side by side and land when they build. A box there is ticked for a step that is committed and builds. The whole suite runs next to the work and at its end, and what it finds is fixed in later commits. The state of the tests stands at the end of this section.
 
 **The module system**
 
