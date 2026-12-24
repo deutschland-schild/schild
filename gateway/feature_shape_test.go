@@ -174,6 +174,8 @@ var askedOfAnyModule = map[string]string{
 	"SchildServiceFactory":      "every module is one",
 	"SchildService":             "every module builds one",
 	"AnswersCalls":              "every module with a server of its own",
+	"ChangesCaddyConfig":        "any module may have a part in the config of Caddy",
+	"ChecksCaddyConfig":         "any module may refuse a config of Caddy",
 	"ChangesCaddyfile":          "belongs to HasCaddyfile",
 	"ConnectsToOthers":          "any module may call others",
 	"EventLogObserver":          "any module may follow the event log",
@@ -287,7 +289,7 @@ var coreStillImports = map[string][]string{
 	"internal/core/caddymodule":    {"cluster"},
 	"internal/core/diskbudget":     {"monitoring"},
 	"internal/core/caddy_config":   {"cluster"},
-	"internal/core/start_checks":   {"cluster", "dashboard", "monitoring"},
+	"internal/core/start_checks":   {"dashboard", "monitoring"},
 	"internal/core/status_command": {"allowlist", "dashboard"},
 	// The path of every request: how it asks the modules is decided separately.
 	"internal/core/gate": {"allowlist", "behaviour", "bots", "crawlers", "geo", "humancheck", "monitoring", "waf"},

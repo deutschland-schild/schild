@@ -76,28 +76,32 @@ func CheckWebsitesOfCaddy(http *caddyhttp.App, loaded map[string]modules.SchildS
 	return checkNoWebsiteOn(listenersOfModules(loaded), cfgJSON)
 }
 
-// CheckSiteListeners refuses a website of the adapter on the address of a module. It makes
-// the sites from cfg and file (nil: no Caddyfile) once more, so that `schild validate`
-// sees it too, which starts nothing. The settings of the modules are the ones they have.
-func CheckSiteListeners(cfg *config.Site, dataDir string, file *Caddyfile, loaded map[string]modules.SchildServiceFactory) error {
+// CheckSites checks the sites of the adapter once more where the modules have the settings
+// of Caddy's JSON: as the adapter does it, and that no website has the address of a module.
+// It makes them anew from f.Site and file (nil: no Caddyfile), so that `schild validate`
+// sees a refusal too, which starts nothing.
+func (f ConfigFor) CheckSites(file *Caddyfile) error {
 	var sites []byte
 	switch {
-	case !cfg.CaddyIngress():
-		site, err := upstreamSite(cfg, dataDir, MembershipOf(loaded))
+	case !f.Site.CaddyIngress():
+		site, err := changedUpstream(f.Site, f.DataDir, f.Loaded)
+		if err == nil {
+			_, err = checkUpstream(f.Loaded, site, nil)
+		}
 		if err != nil {
 			return err
 		}
 		sites = site
 	case file != nil:
-		ing, err := CheckCaddyfileText(cfg, dataDir, MembershipOf(loaded), WithAdditionalCaddyfile([]byte(file.Text), file.Additional))
+		n, err := f.CheckCaddyfile([]byte(file.Text), file.Additional)
 		if err != nil {
 			return fmt.Errorf("ingress: %w", err)
 		}
-		sites = ing.JSON
+		sites = n.Ingress.JSON
 	default:
 		return nil // the operator wrote the sites, and schild does not know them
 	}
-	return checkNoWebsiteOn(listenersOfModules(loaded), sites)
+	return checkNoWebsiteOn(listenersOfModules(f.Loaded), sites)
 }
 
 // checkNoWebsiteOn refuses the Caddy config cfgJSON when it has a website on the address

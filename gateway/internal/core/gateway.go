@@ -186,7 +186,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, membership: caddy_config.MembershipOf(opts.Modules.Factories), log: log, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
@@ -212,7 +212,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 		if err := caddy_config.DropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
 			return nil, err
 		}
-		if gw.first, err = opts.Caddyfile.Check(cfg, gw.dataDir, gw.membership, nil, gw.maxTrackedWebsites()); err != nil {
+		if gw.first, err = gw.configFor(cfg, opts.Modules.Factories).CheckCaddyfileOf(opts.Caddyfile); err != nil {
 			return nil, err
 		}
 	}

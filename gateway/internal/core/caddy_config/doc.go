@@ -1,6 +1,41 @@
-// Package caddy_config makes the config Caddy runs, and checks it: it reads the
-// Caddyfile that ingress.caddyfile names, puts the config of a module behind it
-// (modules.HasCaddyfile), lets Caddy's own adapter make JSON of both, and checks that
-// schild protects every website in it. The gateway and the commands of the host use the
-// same check.
+// Package caddy_config is the way of a config to Caddy. It is the same at a start, at every
+// reload, and in a command that only checks.
+//
+// # Problem
+//
+// Caddy runs one config, and many have a say in it: the operator with a Caddyfile, a module
+// with websites it adds while the gateway runs, a module that stores the certificates
+// elsewhere, and the core, which must not let a website reach its backend without schild.
+// Whoever checks has to see what all the others did.
+//
+// # The way
+//
+//  1. Read the Caddyfile that ingress.caddyfile names, or take listen.proxy and upstream.url
+//     as the one site.
+//  2. Put the site blocks of a module behind it (modules.HasCaddyfile).
+//  3. Let Caddy's own adapter make JSON of both, and set the root of the certificate storage.
+//  4. Let every module change its part (modules.ChangesCaddyConfig).
+//  5. Check that schild protects every site, harden the config, and give each site the name
+//     of its website.
+//  6. Let every module check the result, also against the config that runs
+//     (modules.ChecksCaddyConfig).
+//  7. Compare the addresses of all listeners: those of the sites, of schild and of its modules.
+//  8. Add the app schild and the admin API on a socket that only the user of schild opens
+//     (ADR-0018).
+//
+// Any step can refuse the config. At a reload the running one stays in force then.
+//
+// # Details
+//
+//   - ConfigFor.CheckCaddyfile takes steps 1 to 6. AdaptSchildYAML takes all of them: it is
+//     the adapter of `schild run` and `schild reload`, in the process of the command.
+//   - The gateway goes the same way once more with the text it finds in the config
+//     (Caddyfile), and refuses a config that comes out different (ConfigFor.CheckCaddyfileOf).
+//     What it compares with the config that runs lies in RunningConfig.
+//   - The two parts of the hardening that stay here for good are the admin API and the root
+//     of the certificate storage in the data directory.
+//     TEMPORARY: the other rules of steps 3 and 5 move to the modules they belong to
+//     (RFC-0174, 3.9).
+//   - A config whose sites the operator wrote as JSON for a Caddy of his own does not come
+//     through here: schild does not know its sites.
 package caddy_config

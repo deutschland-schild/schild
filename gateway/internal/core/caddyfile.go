@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -19,9 +20,36 @@ import (
 // config (LoadAdditional). The module schild checks it before Caddy starts the
 // config (CheckLoad), and puts it in force when the whole config runs (Apply).
 
+// configFor is what a config with the settings cfg and the modules loaded is made and
+// checked for: it takes the place of the one that runs.
+func (gw *Gateway) configFor(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) caddy_config.ConfigFor {
+	f := caddy_config.ConfigFor{Site: cfg, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, MaxTracked: gw.maxTrackedWebsites()}
+	if gw.Sites != nil { // nil while the gateway is made
+		f.RunningWebsites = gw.Sites.View()
+	}
+	return f
+}
+
+// logWarningsOfModules says what the modules found in the config of a reload. The command
+// has printed its warnings, but only here a module can compare with the config that runs.
+func (gw *Gateway) logWarningsOfModules(warnings []string) {
+	for _, w := range warnings {
+		gw.log.Warn("the config of Caddy", "warning", w)
+	}
+}
+
+// checkUpstream lets the modules of a reload check the config of a gateway without a
+// Caddyfile.
+func (gw *Gateway) checkUpstream(next *config.Site, loaded map[string]modules.SchildServiceFactory) error {
+	warnings, err := caddy_config.CheckUpstreamReload(gw.configFor(gw.Config(), gw.modules.Load().factories), gw.configFor(next, loaded))
+	gw.logWarningsOfModules(warnings)
+	return err
+}
+
 // checkLoaded checks the Caddyfile of a config that shall take the place of
-// the running one. Called while the changes are paused.
-func (gw *Gateway) checkLoaded(cfg *config.Site, file *caddy_config.Caddyfile) (*caddy_config.CheckedCaddyfile, error) {
+// the running one. loaded are the modules of that config. Called while the
+// changes are paused.
+func (gw *Gateway) checkLoaded(cfg *config.Site, file *caddy_config.Caddyfile, loaded map[string]modules.SchildServiceFactory) (*caddy_config.CheckedCaddyfile, error) {
 	running := gw.ingress.Now()
 	if running.JSON == nil || gw.Draining() {
 		return nil, errors.New("ingress: this gateway is starting or stopping")
@@ -35,10 +63,11 @@ func (gw *Gateway) checkLoaded(cfg *config.Site, file *caddy_config.Caddyfile) (
 			return nil, err
 		}
 	}
-	n, err := file.Check(cfg, gw.dataDir, gw.membership, gw.Sites.View(), gw.maxTrackedWebsites())
+	n, err := gw.configFor(cfg, loaded).CheckCaddyfileOf(file)
 	if err != nil {
 		return nil, err
 	}
+	gw.logWarningsOfModules(n.WarningsOfModules)
 	if err := running.CheckSameStorage(n.Ingress); err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}

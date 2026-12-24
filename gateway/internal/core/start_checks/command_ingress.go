@@ -51,12 +51,12 @@ func runIngress(args []string) error {
 	if !cfg.CaddyIngress() {
 		return errors.New("ingress validate: schild.yaml has no ingress.caddyfile")
 	}
-	membership, err := membershipIn(*cfgPath)
+	loaded, err := loadModules(*cfgPath)
 	if err != nil {
 		return err
 	}
 	dataDir := config_file.DataDir(cfg, *data)
-	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, membership)
+	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, loaded)
 	if note != "" {
 		fmt.Printf("  NOTE      %s\n", note)
 	}

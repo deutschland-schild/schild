@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/ingress"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // Directive check on the adapted Caddy JSON config: every site block that
@@ -62,6 +63,7 @@ var knownHandlers = map[string]bool{
 	"file_server": true, "headers": true, "intercept": true, "invoke": true, "log_append": true, "map": true, "metrics": true, "push": true,
 	"request_body": true, "reverse_proxy": true, "rewrite": true, "schild": true, "static_response": true, "subroute": true,
 	"templates": true, "tracing": true, "vars": true, "waf": true,
+	caddymodule.RequestSeenHandler: true, // tells the connection limit of the request, and lets it pass
 }
 
 type walker struct {

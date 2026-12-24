@@ -1,7 +1,6 @@
 package start_checks
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -12,9 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
@@ -22,12 +19,12 @@ import (
 // checkCaddyfile is the preflight part of ingress mode (ADR-0014): the Caddyfile
 // exists, adapts with the stock adapter and every site that reaches a
 // backend uses the schild directive. print writes the result (schild
-// preflight); otherwise only the error is returned.
-func checkCaddyfile(cfg *config.Site, dataDir string, membership *cluster.Membership, print bool) error {
+// preflight); otherwise only the error is returned. loaded are the modules of the config.
+func checkCaddyfile(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory, print bool) error {
 	if !cfg.CaddyIngress() {
 		return nil
 	}
-	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, membership)
+	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, loaded)
 	if print {
 		if note != "" {
 			fmt.Printf("  NOTE      %s\n", note)
@@ -38,16 +35,6 @@ func checkCaddyfile(cfg *config.Site, dataDir string, membership *cluster.Member
 		return fmt.Errorf("ingress: %w", err)
 	}
 	return nil
-}
-
-// membershipIn is what the configuration at path says of the group of this gateway, nil
-// without one. A schild.yaml says nothing of it.
-func membershipIn(path string) (*cluster.Membership, error) {
-	var settings json.RawMessage
-	if err := config_file.ModuleSettings(path, "cluster", &settings); err != nil {
-		return nil, err
-	}
-	return caddy_config.MembershipFromSettings(settings)
 }
 
 // localChecks are the notes of `schild preflight` beyond the key check:

@@ -21,7 +21,8 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if err := checkModules(path, cfg); err != nil {
+	loaded, err := checkModules(path, cfg)
+	if err != nil {
 		return "", err
 	}
 	_, report, err := checkKeys(path, cfg)
@@ -32,11 +33,7 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 		return "", err
 	}
 	dir := config_file.DataDir(cfg, "")
-	membership, err := membershipIn(path)
-	if err != nil {
-		return "", err
-	}
-	if err := checkCaddyfile(cfg, dir, membership, false); err != nil {
+	if err := checkCaddyfile(cfg, dir, loaded, false); err != nil {
 		return "", err
 	}
 	if err := checkDiskBudget(path, cfg, dir, false); err != nil {

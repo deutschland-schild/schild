@@ -99,11 +99,13 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 			err = errors.New("ingress: the settings of the modules changed since the command read them, run it again")
 			break
 		}
-		c.next, err = gw.checkLoaded(gw.Config(), file)
+		c.next, err = gw.checkLoaded(gw.Config(), file, loaded.Factories)
 	case gw.opts.Caddyfile != nil:
 		err = errors.New("ingress: this gateway runs a Caddyfile that schild checks, and the config comes without one: load it with schild reload")
 	case ownSites:
 		err = gw.checkNothingLocked()
+	case !c.site.CaddyIngress():
+		err = gw.checkUpstream(c.site, loaded.Factories)
 	}
 	if err == nil {
 		c.modules, err = gw.makeModules(ctx, loaded, c.site)

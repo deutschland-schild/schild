@@ -35,10 +35,7 @@ func runPreflight(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := checkModules(*cfgPath, cfg); err != nil {
-		return err
-	}
-	membership, err := membershipIn(*cfgPath)
+	loaded, err := checkModules(*cfgPath, cfg)
 	if err != nil {
 		return err
 	}
@@ -52,7 +49,7 @@ func runPreflight(args []string) error {
 	for _, n := range notes {
 		fmt.Printf("  %s\n", n)
 	}
-	ingressErr := checkCaddyfile(cfg, dir, membership, true)
+	ingressErr := checkCaddyfile(cfg, dir, loaded, true)
 	budgetErr := checkDiskBudget(*cfgPath, cfg, dir, true)
 	pf.Print(os.Stdout)
 	if err := pf.Err(); err != nil {

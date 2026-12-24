@@ -8,8 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // Caddyfile is the Caddyfile a Caddy config was made from, part of the JSON
@@ -35,6 +35,9 @@ type CheckedCaddyfile struct {
 	Text       []byte
 	Additional string
 	View       *sites.View
+	// WarningsOfModules are those of Ingress.Check.Warnings that come from the checks of
+	// the modules.
+	WarningsOfModules []string
 }
 
 // Caddyfile is n for the JSON of the app schild. replaces is Caddyfile.Replaces.
@@ -42,33 +45,57 @@ func (n *CheckedCaddyfile) Caddyfile(replaces string) *Caddyfile {
 	return &Caddyfile{Text: string(n.Text), Additional: n.Additional, Digest: textSHA(n.Ingress.JSON), Replaces: replaces}
 }
 
-// CheckCaddyfileWithWebsites adapts text with additional behind it, checks it and derives
-// its websites. prev is the view of the running gateway, nil at a start. maxTracked is as
-// for DeriveWebsites.
-func CheckCaddyfileWithWebsites(cfg *config.Site, dataDir string, membership *cluster.Membership, prev *sites.View, maxTracked int, text []byte, additional string) (*CheckedCaddyfile, error) {
+// ConfigFor says for which gateway a config of Caddy is made.
+type ConfigFor struct {
+	Site    *config.Site
+	DataDir string
+	// Loaded are the modules of the config by their ID, with their settings. They change
+	// and check it.
+	Loaded map[string]modules.SchildServiceFactory
+	// RunningJSON is the config that runs and RunningWebsites are its websites, both nil at
+	// a start and in the process of a command.
+	RunningJSON     []byte
+	RunningWebsites *sites.View
+	// MaxTracked is as for DeriveWebsites.
+	MaxTracked int
+}
+
+// CheckCaddyfile takes text (nil: the file of ingress.caddyfile) with additional behind it
+// all the way to a config: Caddy's adapter makes JSON of it, the modules change it, the
+// core checks and hardens it, each website gets its name, and the modules check the result.
+// After an error Ingress has what the report shows, nil when there is nothing.
+func (f ConfigFor) CheckCaddyfile(text []byte, additional string) (*CheckedCaddyfile, error) {
 	n := &CheckedCaddyfile{Text: text, Additional: additional}
 	body := WithAdditionalCaddyfile(text, additional)
 	var err error
-	if n.Ingress, err = CheckCaddyfileText(cfg, dataDir, membership, body); err != nil {
+	if n.Ingress, err = prepareText(f.Site, f.DataDir, f.Loaded, body); err != nil {
 		return n, err
 	}
-	n.View = deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, body)
+	n.View = websitesOf(f.Site, body, n.Ingress, nil, f.RunningWebsites, f.MaxTracked)
 	if NotDerived(n.View) {
 		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.View.Err)
 	}
-	n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.View.Set.RouteWebsite)
-	return n, err
+	if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.View.Set.RouteWebsite); err != nil {
+		return n, err
+	}
+	var refused []error
+	n.WarningsOfModules, refused = checkByModules(f.Loaded, n.Ingress.JSON, f.RunningJSON)
+	n.Ingress.Check.Warnings = append(n.Ingress.Check.Warnings, n.WarningsOfModules...)
+	for _, err := range refused {
+		n.Ingress.Check.Errors = append(n.Ingress.Check.Errors, err.Error())
+	}
+	return n, errors.Join(refused...)
 }
 
-// Check is CheckCaddyfileWithWebsites for the Caddyfile of a config that Caddy
+// CheckCaddyfileOf is CheckCaddyfile for the Caddyfile of a config that Caddy
 // provisions.
-func (file *Caddyfile) Check(cfg *config.Site, dataDir string, membership *cluster.Membership, prev *sites.View, maxTracked int) (*CheckedCaddyfile, error) {
-	n, err := CheckCaddyfileWithWebsites(cfg, dataDir, membership, prev, maxTracked, []byte(file.Text), file.Additional)
+func (f ConfigFor) CheckCaddyfileOf(file *Caddyfile) (*CheckedCaddyfile, error) {
+	n, err := f.CheckCaddyfile([]byte(file.Text), file.Additional)
 	if err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
 	if textSHA(n.Ingress.JSON) != file.Digest {
-		if membership != nil {
+		if membershipOf(f.Loaded) != nil {
 			// A group changes the config of Caddy, such as the storage of the certificates.
 			return nil, errors.New("ingress: the Caddyfile gives another config here than in the command. After a change of cluster settings in the JSON of Caddy load that file with --adapter schild, which makes the config anew for a gateway of a group. Otherwise a file the Caddyfile imports changed while it was read, or the command has other variables of the environment than schild")
 		}

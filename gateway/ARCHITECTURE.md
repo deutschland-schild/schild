@@ -125,6 +125,14 @@ the `schild` binary imports it.
   `PauseChanges` before the checks and `ResumeChanges` after the swap or the refusal, however
   the reload ends. A change in between waits and is not refused, and requests are
   answered as before.
+- *The config of Caddy.* It always goes the same way
+  ([core/caddy_config](internal/core/caddy_config/doc.go)), at a start, at every reload and
+  in a command that only checks. A factory sets its own part with
+  `modules.ChangesCaddyConfig` and refuses a config with `modules.ChecksCaddyConfig`.
+  Every module changes before the first one checks, so a check sees the config as it will
+  run. The core checks after all changes that no site lost the handler `schild`, and sets
+  the admin API last. Both hooks are on the factory, because no service exists while a
+  config is checked.
 - *What survives a reload* is a small value called `...State` in a
   `state_pool.StatePool` of the package `caddymodule`. The core gives it back
   when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).
