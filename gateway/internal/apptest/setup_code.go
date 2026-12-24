@@ -1,3 +1,5 @@
+//go:build !release
+
 package apptest
 
 // CurrentSetupCode is the setup code of the first start, "" once it ended and in a build
