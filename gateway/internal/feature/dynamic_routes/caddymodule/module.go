@@ -28,7 +28,7 @@ func (*DynamicRoutesServiceFactory) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.dynamic_routes", New: func() caddy.Module { return new(DynamicRoutesServiceFactory) }}
 }
 
-// Caddyfile returns the added websites, so that a start or a reload serves them
+// SiteBlocks returns the added websites, so that a start or a reload serves them
 // from its first moment.
 func (*DynamicRoutesServiceFactory) SiteBlocks(dataDir string) (string, error) {
 	return impl.CaddyfileOfStoredRoutes(dataDir)

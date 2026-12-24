@@ -322,10 +322,6 @@ func (m *DynamicRoutesState) routesOfGroup() bool {
 	return m.groupRoutes() != nil
 }
 
-// LoadingSiteBlocks reports a load on its way. A reload in between would take the
-// new route away again, and is refused.
-func (m *DynamicRoutesState) LoadingSiteBlocks() bool { return m.changing.Load() }
-
 // Destruct ends the load that a record scheduled: no config uses the routes any
 // more.
 func (m *DynamicRoutesState) Destruct() error {

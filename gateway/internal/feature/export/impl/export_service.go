@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
@@ -158,46 +157,6 @@ func (e *ExportService) Start() {
 			w.run(e.sendContext)
 		}(w)
 	}
-}
-
-// OnEventsStored queues events. It never waits for a sink: what does not fit into a
-// queue is dropped and counted.
-func (e *ExportService) OnEventsStored(rows []*stored_events.EventRow) {
-	if len(e.workers) == 0 || !e.cfg.EventsEnabled() || len(rows) == 0 {
-		return
-	}
-	e.queuesClosedLock.RLock()
-	if e.queuesClosed {
-		e.queuesClosedLock.RUnlock()
-		return
-	}
-	for _, r := range rows {
-		if r == nil {
-			continue
-		}
-		record := export_record.NewFromEvent(e.gatewayNodeID, e.cfg.IPMode, r)
-		e.enqueueForAllSinks(record)
-	}
-	e.queuesClosedLock.RUnlock()
-}
-
-// ObservesRequests reports whether served requests are sent at all, that is, whether
-// streams.requests is on and there is a sink. If not, OnRequestServed drops them.
-func (e *ExportService) ObservesRequests() bool { return len(e.workers) > 0 && e.cfg.Streams.Requests }
-
-// OnRequestServed queues a request, as OnEventsStored does with events.
-func (e *ExportService) OnRequestServed(r monitoring.ServedRequest) {
-	if !e.ObservesRequests() {
-		return
-	}
-	e.queuesClosedLock.RLock()
-	if e.queuesClosed {
-		e.queuesClosedLock.RUnlock()
-		return
-	}
-	record := export_record.NewFromRequest(e.gatewayNodeID, e.cfg.IPMode, r)
-	e.enqueueForAllSinks(record)
-	e.queuesClosedLock.RUnlock()
 }
 
 // enqueueForAllSinks puts record into the queue of every sink that has room.
