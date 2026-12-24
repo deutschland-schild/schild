@@ -1021,6 +1021,22 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 **Around it**
 
 - [ ] Feature specs (code location notes, `FEAT-01`), `gateway/ARCHITECTURE.md`, `gateway/CODING_GUIDELINES.md`
+  - The feature specs are done; `gateway/ARCHITECTURE.md` and `gateway/CODING_GUIDELINES.md` are the reason why this box is not ticked.
+  - All 17 specs were read and 16 changed; `FEAT-17` needed nothing. Beside the code location notes, these say something new:
+    - `FEAT-01`: every module of the build runs. AC-12 is a route with `schild: false`, AC-13 a stored route on a port that the Caddyfile does not open.
+    - `FEAT-04`: a website is its name, and a request has the website of its site block. Dynamic routes are a table in `schild.db`, and `schild: false` is refused or held (AC-4).
+    - `FEAT-09`: a reload is refused for any change of how a locked website is served (AC-3), and a lock that is set during a reload waits (AC-4).
+    - `FEAT-11`: the module `schild.events`, which stood in no spec, and that a website keeps its place in the counters over a reload.
+  - `contracts/website-scope.md` changed too, although no note above names it: section 1 still said that a request always belongs to the website its `Host` resolves to. Only its text changed, no schema and no vector.
+  - `FEAT-06` no longer says that an active wave triggers the browser check. The code does not do this, and `FEAT-08` listed it as a gap already. This is older than this RFC.
+  - ADR-0002, 0003, 0004, 0007, 0008, 0011, 0014, 0015 and 0017 have a dated section "Notes" at the end, which names where the packages of the ADR lie now. ADR-0014 also says that `ingress.unprotected_sites` is `schild off`. No decision changed. The notes also cover packages that moved before this RFC.
+  - Open, and named as gaps in the specs, read in the code and not tried:
+    - A route of the group whose host is also in the Caddyfile stops the start (`FEAT-01`).
+    - Setting a route while another one is held for its port is probably refused (`FEAT-01`).
+    - A lock may not hold on the port of a site block with neither host nor name when two websites share the host (`FEAT-09`).
+  - Open: `contracts/api/integration.openapi.yaml` promises the automatic blocks in `GET /blocks`, and the gateway does not list them. `FEAT-14` names the gap; the API document is unchanged.
+  - Left for a later step: ADR-0001 speaks of 2,520 vectors, and `make contracts-test` counts 2341. A step that moves or renames a file after this one has to check the code location notes again.
+  - Not run yet: the integration tests, the race detector, `pnpm check` and the build of the website. Only Markdown changed.
 - [ ] One overview of what a module can do beyond `Build`, in `gateway/ARCHITECTURE.md` and on the website under `/developers`: every optional interface of a factory and of a service (`ChangesCaddyConfig`, `AddsSiteBlocks`, `LoadsStoredState`, `HasOwnListener`, …), also those a host module defines for its guests (`ProvidesAgentEndpoints`, `ProvidesDashboardEndpoints`, `HasSharedTables`, `HasPreflightChecks`, `HasGroupJobs`, `HasMetrics`, …), who defines it (the core or which host), when it is called, and one module that has it. A test keeps the overview complete
 - [ ] One way to name what a module can do (decided on 2026-12-24), as pure renames: `Provides<Thing>` with the method `<Thing>()` where the module gives its host something once (`HasPreflightChecks` becomes `ProvidesPreflightChecks`); `<Verb>s<Thing>` with the method `<Verb><Thing>` where the host calls the module at a moment (`ChangesCaddyConfig`); no prefix for the API of a module that others find (`HasGroup` becomes `cluster.Group`), and the large `Shares…` contracts are named after what is shared
   - Decided on 2026-12-24: the parameter of `Connect` and its type are named `builtModules modules.BuiltModules` (today `others Others`). The name says what holds there: every module is built, none is connected or has loaded. The own module is among them, so "others" was wrong. Finding becomes a method, which Go allows since 1.27: `builtModules.FindRequired[storage.Storage]()`, `builtModules.FindOrAbsent[geo.Geo](geo.NoGeo)`, and `builtModules.FindAll[T]()` in place of `All`.
