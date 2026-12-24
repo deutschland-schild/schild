@@ -26,6 +26,7 @@ import (
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -223,7 +224,7 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
 	const ip, x = "203.0.113.64", "TTTT-AAA4"
 	// The record of a block of web-1 that web-2 never saw.
 	if err := b.h.Stop(); err != nil {

@@ -30,6 +30,8 @@ type RetentionResult struct {
 	// deleted (ADR-0011).
 	KeptBlocks int
 	Allow      int
+	// Ended are the rows of the features whose time was over, by table.
+	Ended map[string]int
 	// Cap is the size-cap pass (nil with max_size_mb 0).
 	Cap *CapResult
 }
@@ -95,7 +97,7 @@ func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, 
 	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM exceptions WHERE expires_ms < ?", Millis(now)); err != nil {
 		return res, err
 	}
-	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM sessions WHERE expires_ms < ?", Millis(now)); err != nil {
+	if res.Ended, err = s.deleteEnded(ctx, now); err != nil {
 		return res, err
 	}
 	sumCut := now.Add(-time.Duration(r.SummariesDays)*24*time.Hour).Unix() / 3600

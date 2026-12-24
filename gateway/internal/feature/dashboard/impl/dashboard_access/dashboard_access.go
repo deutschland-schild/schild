@@ -17,6 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -53,13 +54,13 @@ func hashSetupCode(code string) []byte {
 // schild.dashboard.access_reset.v1 in the same transaction. It returns the
 // code (to be shown once, never logged or stored in plain) and the written
 // event. Events, settings and blocks are not touched.
-func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser string, now time.Time) (string, *stored_events.EventRow, store.AccessReset, error) {
+func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser string, now time.Time) (string, *stored_events.EventRow, stored_accounts.AccessReset, error) {
 	if via != ViaHostCLI && via != ViaControlPath {
-		return "", nil, store.AccessReset{}, fmt.Errorf("dashboard: unknown reset path %q", via)
+		return "", nil, stored_accounts.AccessReset{}, fmt.Errorf("dashboard: unknown reset path %q", via)
 	}
 	code := newSetupCode()
 	var row *stored_events.EventRow
-	res, err := st.ResetDashboardAccess(ctx, hashSetupCode(code), now, func(ctx context.Context, r store.AccessReset) error {
+	res, err := stored_accounts.NewStoredAccounts(st).ResetAccess(ctx, hashSetupCode(code), now, func(ctx context.Context, r stored_accounts.AccessReset) error {
 		ev := events.New(events.DashboardAccessReset, node, now, events.AccessReset{
 			Via: via, UsersRemoved: r.UsersRemoved, SessionsEnded: r.SessionsEnded, HostUser: hostUserOfEvent(hostUser)})
 		if err := ev.Validate(); err != nil {
@@ -82,7 +83,7 @@ func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser strin
 // the host account as the command saw it. The setup code and its hash are
 // no part of it. The numbers stand as removed, so a reset of an access
 // without a user (it still replaces the setup code) has its entry too.
-func ResetAuditEntry(account string, res store.AccessReset) audit_log.AuditEntry {
+func ResetAuditEntry(account string, res stored_accounts.AccessReset) audit_log.AuditEntry {
 	return audit_log.AuditEntry{Action: "password.reset", Operation: "cli:dashboard reset-password", Actor: audit_log.CLI(account),
 		Before: map[string]any{"users": res.UsersRemoved, "sessions": res.SessionsEnded}}
 }
@@ -107,7 +108,7 @@ func newSetupCode() string {
 // lies in schild.db. It lives as long as the gateway.
 type SetupCodeState struct {
 	// dependencies
-	store *store.Store // nil before Load
+	accounts *stored_accounts.StoredAccounts // nil before Load
 
 	// state
 	mu   sync.Mutex
@@ -117,9 +118,9 @@ type SetupCodeState struct {
 
 // Load takes over the code of a reset, or makes one when there is no user yet. Called
 // once, before anybody asks for the code.
-func (s *SetupCodeState) Load(ctx context.Context, st *store.Store) {
-	s.store = st
-	if !st.HasUsers(ctx) && !s.LoadPending(ctx) {
+func (s *SetupCodeState) Load(ctx context.Context, accounts *stored_accounts.StoredAccounts) {
+	s.accounts = accounts
+	if !accounts.HasUsers(ctx) && !s.LoadPending(ctx) {
 		s.code = newSetupCode()
 	}
 }
@@ -127,7 +128,7 @@ func (s *SetupCodeState) Load(ctx context.Context, st *store.Store) {
 // LoadPending takes over the hash that ResetAccess stored. It reports whether
 // there was one.
 func (s *SetupCodeState) LoadPending(ctx context.Context) bool {
-	h := s.store.PendingSetupHash(ctx)
+	h := s.accounts.PendingSetupHash(ctx)
 	if h == nil {
 		return false
 	}
@@ -168,7 +169,7 @@ func (s *SetupCodeState) Used(ctx context.Context) error {
 	s.mu.Lock()
 	s.hash, s.code = nil, ""
 	s.mu.Unlock()
-	if err := s.store.ClearPendingSetup(ctx); err != nil && !errors.Is(err, context.Canceled) {
+	if err := s.accounts.ClearPendingSetup(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil
@@ -180,10 +181,10 @@ func (s *SetupCodeState) Used(ctx context.Context) error {
 func (s *SetupCodeState) ClearWithUsers(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.store.ClearPendingSetupWithUsers(ctx); err != nil && !errors.Is(err, context.Canceled) {
+	if err := s.accounts.ClearPendingSetupWithUsers(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
-	if s.store.HasUsers(ctx) {
+	if s.accounts.HasUsers(ctx) {
 		s.hash, s.code = nil, ""
 	}
 	return nil

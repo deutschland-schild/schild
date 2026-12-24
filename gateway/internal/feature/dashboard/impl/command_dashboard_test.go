@@ -22,6 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -181,7 +182,7 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 	if got := setupRemote(t, h, r.Code); got != 409 {
 		t.Fatalf("second setup with the same code: %d, want 409", got)
 	}
-	if h.Gateway.Store.PendingSetupHash(context.Background()) != nil {
+	if stored_accounts.NewStoredAccounts(h.Gateway.Store).PendingSetupHash(context.Background()) != nil {
 		t.Fatal("pending setup hash kept after setup")
 	}
 	h.Flush()
@@ -220,7 +221,7 @@ func TestResetPasswordStopped(t *testing.T) {
 	}
 	after := takeSnapshot(t, st)
 	audit := auditEvents(t, st)
-	users, _ := st.GetUser(context.Background(), "admin")
+	users, _ := stored_accounts.NewStoredAccounts(st).GetUser(context.Background(), "admin")
 	st.Close()
 	if after != before {
 		t.Fatalf("reset touched events, settings or blocks:\nbefore %+v\nafter  %+v", before, after)
@@ -273,7 +274,7 @@ func TestResetPasswordRefused(t *testing.T) {
 	if code, _ := h.API("GET", "/overview", nil); code != 200 {
 		t.Fatalf("session ended although refused: %d", code)
 	}
-	if !h.Gateway.Store.HasUsers(context.Background()) || len(auditEvents(t, h.Gateway.Store)) != 0 {
+	if !stored_accounts.NewStoredAccounts(h.Gateway.Store).HasUsers(context.Background()) || len(auditEvents(t, h.Gateway.Store)) != 0 {
 		t.Fatal("store changed although refused")
 	}
 }

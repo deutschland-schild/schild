@@ -20,8 +20,6 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
-
-	events_tables "github.com/deutschland-schild/schild/gateway/internal/feature/events/for_storage"
 )
 
 // ErrNotFound is returned when a row does not exist.
@@ -43,6 +41,7 @@ type Store struct {
 	outbox outbox
 }
 
+// baseSchema are the tables that no single feature owns, or whose owner does not have them yet.
 const baseSchema = `
 CREATE TABLE exceptions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,21 +63,6 @@ CREATE TABLE allowlist (
   source TEXT NOT NULL
 );
 
-CREATE TABLE users (
-  name TEXT PRIMARY KEY,
-  hash TEXT NOT NULL,
-  role TEXT NOT NULL,
-  created_ms INTEGER NOT NULL
-);
-
-CREATE TABLE sessions (
-  token_hash TEXT PRIMARY KEY,
-  user TEXT NOT NULL,
-  csrf TEXT NOT NULL,
-  created_ms INTEGER NOT NULL,
-  expires_ms INTEGER NOT NULL
-);
-
 CREATE TABLE kv (
   k TEXT PRIMARY KEY,
   v BLOB NOT NULL
@@ -91,11 +75,7 @@ CREATE TABLE summaries (
   count INTEGER NOT NULL,
   PRIMARY KEY (hour, outcome, country)
 );
-`
-
-// schema is every table, index and trigger of the baseline of schild.db
-// (migrate.go), created at once in a new file.
-const schema = baseSchema + events_tables.Tables + agentSchema + websitesSchema + blocksSchema + decisionsSchema
+` + agentSchema + websitesSchema + blocksSchema + decisionsSchema
 
 // Open opens the database at path and creates it with the schema when the
 // file is new or empty. It never converts an existing database: one of an

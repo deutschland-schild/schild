@@ -9,8 +9,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // HostCommands are `schild dashboard setup-code` and `reset-password` in the running gateway
@@ -28,7 +28,7 @@ func (s *DashboardService) HostCommands() []host_commands.Command {
 // showSetupCode hands out the code of the start log. It gives nothing a reader of the log or
 // `reset-password` would not get.
 func (s *DashboardService) showSetupCode(ctx context.Context, req host_commands.Request) host_commands.Response {
-	if s.store.HasUsers(ctx) {
+	if s.accounts.HasUsers(ctx) {
 		return host_commands.Response{Error: "a dashboard password is already set, so there is no setup code. Lost the password? schild dashboard reset-password"}
 	}
 	code := s.FirstRunCode()
@@ -60,7 +60,7 @@ func (s *DashboardService) resetByHost(ctx context.Context, req host_commands.Re
 //
 // Only the store is called inside the transaction; what takes the lock of the setup code
 // follows after it (store.InTx).
-func (s *DashboardService) resetAccess(ctx context.Context, account string) (code string, removed store.AccessReset, err error) {
+func (s *DashboardService) resetAccess(ctx context.Context, account string) (code string, removed stored_accounts.AccessReset, err error) {
 	var row *stored_events.EventRow
 	err = s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		var err error

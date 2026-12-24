@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
@@ -40,7 +40,7 @@ var unknownUserHash = sync.OnceValue(func() string { return passhash.Hash("schil
 // password, a changed password. The actor is the new session. The subject
 // is the user without a name: every viewer sees a subject, the name of a
 // person stands with the actor alone.
-func (s *DashboardService) newSessionStartEntry(r *http.Request, operation string, session *store.Session) audit_log.AuditEntry {
+func (s *DashboardService) newSessionStartEntry(r *http.Request, operation string, session *stored_accounts.Session) audit_log.AuditEntry {
 	e := s.newAuditEntry(r, "session.start", operation)
 	e.Actor = audit_log.Dashboard(session.User, audit_log.SessionID(session.TokenHash))
 	return e
@@ -57,7 +57,7 @@ func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if s.store.HasUsers(ctx) {
+	if s.accounts.HasUsers(ctx) {
 		problem(w, http.StatusConflict, "conflict", "Das Passwort ist schon gesetzt. Melde dich an.", nil)
 		return
 	}
@@ -85,7 +85,7 @@ func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 	session, token := s.newSession("admin")
 	var exists bool
 	err := s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
-		if err := s.store.CreateFirstUser(ctx, store.User{Name: "admin", Hash: hash, Role: "admin"}); err != nil {
+		if err := s.accounts.CreateFirstUser(ctx, stored_accounts.User{Name: "admin", Hash: hash, Role: "admin"}); err != nil {
 			exists = true
 			return err
 		}
@@ -93,7 +93,7 @@ func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 		e.Actor = audit_log.Dashboard(session.User, audit_log.SessionID(session.TokenHash))
 		e.After = map[string]any{"password": true}
 		rec.Add(e, s.newSessionStartEntry(r, "setupPassword", session))
-		return s.store.CreateSession(ctx, *session)
+		return s.accounts.CreateSession(ctx, *session)
 	})
 	if exists {
 		problem(w, http.StatusConflict, "conflict", "Das Passwort ist schon gesetzt. Melde dich an.", nil)
@@ -129,7 +129,9 @@ func loginAttemptKey(r *http.Request) string {
 // (password change, the confirmation of updateSettings): a stolen session
 // gets a few guesses at the password, not an unlimited number, and the
 // owner's other sessions and logins keep their own budget.
-func sessionAttemptKey(session *store.Session) string { return "session:" + session.TokenHash }
+func sessionAttemptKey(session *stored_accounts.Session) string {
+	return "session:" + session.TokenHash
+}
 
 // maxAttempts per key in the 15 minute window.
 const maxAttempts = 5
@@ -248,7 +250,7 @@ func (s *DashboardService) login(w http.ResponseWriter, r *http.Request) {
 	if user == "" {
 		user = "admin"
 	}
-	u, err := s.store.GetUser(r.Context(), user)
+	u, err := s.accounts.GetUser(r.Context(), user)
 	if err != nil {
 		s.checkPassword(r.Context(), unknownUserHash(), req.Password) // same work as for a known user
 	}
@@ -261,7 +263,7 @@ func (s *DashboardService) login(w http.ResponseWriter, r *http.Request) {
 	session, token := s.newSession(u.Name)
 	err = s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) error {
 		rec.Add(s.newSessionStartEntry(r, "login", session))
-		return s.store.CreateSession(ctx, *session)
+		return s.accounts.CreateSession(ctx, *session)
 	})
 	if err != nil {
 		s.internal(w, err)
@@ -275,7 +277,7 @@ func (s *DashboardService) logout(w http.ResponseWriter, r *http.Request) {
 	session := sessionOf(r)
 	err := s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) error {
 		rec.Add(s.newAuditEntry(r, "session.end", "logout"))
-		return s.store.DeleteSession(ctx, session.TokenHash)
+		return s.accounts.DeleteSession(ctx, session.TokenHash)
 	})
 	if err != nil {
 		// The session still stands: say so, and keep the cookie, so the
@@ -298,7 +300,7 @@ func (s *DashboardService) changePassword(w http.ResponseWriter, r *http.Request
 		s.countRefusedCall(r, "password.change", "changePassword")
 		return
 	}
-	u, err := s.store.GetUser(r.Context(), session.User)
+	u, err := s.accounts.GetUser(r.Context(), session.User)
 	if err != nil || !s.checkPassword(r.Context(), u.Hash, req.CurrentPassword) {
 		s.countRefusedCall(r, "password.change", "changePassword")
 		problem(w, http.StatusUnauthorized, "unauthenticated", "Das aktuelle Passwort stimmt nicht.", []dashboard.FieldError{{Pointer: "/current_password", Detail: "stimmt nicht"}})
@@ -314,13 +316,13 @@ func (s *DashboardService) changePassword(w http.ResponseWriter, r *http.Request
 	hash := passhash.Hash(req.NewPassword)
 	next, token := s.newSession(session.User)
 	err = s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) error {
-		if err := s.store.SetPassword(ctx, session.User, hash); err != nil {
+		if err := s.accounts.SetPassword(ctx, session.User, hash); err != nil {
 			return err
 		}
 		e := s.newAuditEntry(r, "password.change", "changePassword")
 		e.Before, e.After = map[string]any{"password": true}, map[string]any{"password": false}
 		rec.Add(e, s.newSessionStartEntry(r, "changePassword", next))
-		return s.store.CreateSession(ctx, *next)
+		return s.accounts.CreateSession(ctx, *next)
 	})
 	if err != nil {
 		s.internal(w, err)

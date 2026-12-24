@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
@@ -30,7 +31,7 @@ func TestGroupSharesTheAllowlistDownToItsLastEntry(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
 	b.h.Login()
 
 	add := func(g *groupNode, ip string) string {
@@ -94,7 +95,7 @@ func TestGroupSharesPasswordChangeAndLogout(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
 	b.h.Login()
 	sameTable(t, nodes, "sessions", "after a login on each")
 	// with reports whether a gateway takes the session of another one.
@@ -182,7 +183,7 @@ func TestGroupSharesRuleDecisions(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
 	b.h.Login()
 	set := func(g *groupNode, rule string, disabled bool, note string) {
 		t.Helper()

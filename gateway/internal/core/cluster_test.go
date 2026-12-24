@@ -33,6 +33,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	monitoring "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -355,7 +356,7 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 
 	// The first password is set on web-1; web-2 knows the user and the session.
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
 	b.h.Client, b.h.CSRF = a.h.Client, a.h.CSRF
 	b.h.WaitFor("the session of web-1 holds on web-2", func() bool {
 		req, _ := http.NewRequest("GET", b.h.Dash.URL+"/api/v0/overview", nil)
@@ -782,7 +783,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
 	// The sessions as the browsers keep them: a restart makes a new harness.
 	sessions := map[string][]*http.Cookie{}
 	keep := func(g *groupNode) { sessions[g.name] = g.h.Client.Jar.Cookies(mustURL(g.h.Dash.URL)) }
@@ -864,9 +865,9 @@ func TestFreshGroupKeepsAWriteMadeRightAfterStart(t *testing.T) {
 	a.h.Login()
 	start(b)
 	ctx := context.Background()
-	b.h.WaitFor("web-2 knows the user set on web-1", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user set on web-1", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
 	time.Sleep(2 * time.Second)
-	if !a.h.Gateway.Store.HasUsers(ctx) || !b.h.Gateway.Store.HasUsers(ctx) {
+	if !stored_accounts.NewStoredAccounts(a.h.Gateway.Store).HasUsers(ctx) || !stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) {
 		t.Fatal("the first password is gone")
 	}
 	if code, body := a.h.API("GET", "/overview", nil); code != 200 {
@@ -888,9 +889,9 @@ func TestJoiningNodeWithNothingDoesNotEmptyTheGroup(t *testing.T) {
 	a.h.Login()
 	b.start(t)
 	ctx := context.Background()
-	b.h.WaitFor("web-2 took the users of the group", func() bool { return b.h.Gateway.Store.HasUsers(ctx) })
+	b.h.WaitFor("web-2 took the users of the group", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
 	time.Sleep(1500 * time.Millisecond) // a round of both nodes
-	if !a.h.Gateway.Store.HasUsers(ctx) {
+	if !stored_accounts.NewStoredAccounts(a.h.Gateway.Store).HasUsers(ctx) {
 		t.Fatal("web-1 lost its users to the empty table of the node that joined")
 	}
 	if code, body := a.h.API("GET", "/overview", nil); code != 200 {

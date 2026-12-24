@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -181,7 +182,7 @@ func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult
 	// schild is stopped: the reset, its event and its audit entry are one
 	// transaction of the store; the gateway moves the entry at its next start.
 	var code string
-	var res store.AccessReset
+	var res stored_accounts.AccessReset
 	err = outbox.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		var err error
 		code, _, res, err = dashboard_access.ResetAccess(ctx, st, node, dashboard_access.ViaHostCLI, hostUser, time.Now().UTC())

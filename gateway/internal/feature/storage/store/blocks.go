@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"net/netip"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
@@ -103,28 +102,16 @@ func (s *Store) ListBlocks(ctx context.Context) ([]events.ActiveBlock, error) {
 	return out, rows.Err()
 }
 
-// blockKeyOf is the client key of a kept block for ip: the address for
-// IPv4, the first address of the /64 for IPv6.
-func blockKeyOf(ip string) string {
-	a, err := netip.ParseAddr(ip)
-	if err != nil {
-		return ""
-	}
-	a = a.Unmap()
-	if a.Is4() {
-		return a.String()
-	}
-	p, _ := a.WithZone("").Prefix(64)
-	return p.Addr().String()
-}
-
 // DeleteDecisionsAbout deletes what was decided about an address, by a person or by the gateway:
 // its kept block, its exceptions, and its entries of the allowlist, except those of the
 // configuration. It says how many entries the allowlist lost.
 func (s *Store) DeleteDecisionsAbout(ctx context.Context, ip string) (ownIPs int, err error) {
 	err = s.InTx(ctx, func(ctx context.Context) error {
 		tx := s.q(ctx)
-		if k := blockKeyOf(ip); k != "" {
+		if err := s.deleteRowsOfClient(ctx, ip); err != nil {
+			return err
+		}
+		if k := clientKeyOf(ip); k != "" {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM kept_blocks WHERE client_key = ?`, k); err != nil {
 				return err
 			}

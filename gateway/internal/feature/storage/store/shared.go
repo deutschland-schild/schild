@@ -17,16 +17,14 @@ type sharedTable struct {
 	order string // the columns that name a row
 }
 
-var sharedTables = map[string]sharedTable{
+var sharedTables = withTablesOfFeatures(map[string]sharedTable{
 	"allowlist": {"allowlist", []string{"id", "ip", "cidr", "host", "label", "level", "expires", "created_ms", "source"}, "id"},
 	// Without the id: two nodes number their rows alone, and a row is the
 	// same exception on every node by what it says.
 	"ip_exceptions":  {"exceptions", []string{"ip", "sources", "expires_ms", "incident"}, "ip, sources, expires_ms, incident"},
 	"rule_decisions": {"rule_decisions", []string{"repository", "rule", "kind", "version", "by", "token_id", "token_label", "note", "at"}, "repository, rule, kind"},
-	"users":          {"users", []string{"name", "hash", "role", "created_ms"}, "name"},
-	"sessions":       {"sessions", []string{"token_hash", "user", "csrf", "created_ms", "expires_ms"}, "token_hash"},
 	"agent_tokens":   {"agent_tokens", []string{"id", "hash", "scope", "label", "created_ms", "expires_ms", "revoked_ms"}, "id"},
-}
+})
 
 type sharedDump struct {
 	Columns []string `json:"columns"`

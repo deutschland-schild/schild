@@ -125,6 +125,7 @@ var (
 		"internal/feature/storage",
 		"internal/feature/storage/retention",
 		"internal/feature/storage/store",
+		"internal/feature/storage/table_definitions",
 		"internal/feature/waf",
 		"internal/feature/waf/ruleset",
 	}

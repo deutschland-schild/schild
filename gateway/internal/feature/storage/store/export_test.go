@@ -25,3 +25,18 @@ func OutboxFree(s *Store) bool {
 	s.outbox.wmu.Unlock()
 	return true
 }
+
+// User, CreateFirstUser and HasUsers are the rows of a feature for the tests of the upgrade. The
+// queries of the dashboard lie in dashboard/impl/stored_accounts, which imports store.
+type User struct{ Name, Hash, Role string }
+
+func (s *Store) CreateFirstUser(ctx context.Context, u User) error {
+	_, err := s.db.ExecContext(ctx, "INSERT INTO users(name, hash, role, created_ms) VALUES(?, ?, ?, 0)", u.Name, u.Hash, u.Role)
+	return err
+}
+
+func (s *Store) HasUsers(ctx context.Context) bool {
+	var n int
+	_ = s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users").Scan(&n)
+	return n > 0
+}

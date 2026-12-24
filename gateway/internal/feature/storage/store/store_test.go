@@ -219,29 +219,3 @@ func TestAgentCallLogNeverPushesOutEvents(t *testing.T) {
 		t.Fatal("newest call deleted")
 	}
 }
-
-func TestUsersSessions(t *testing.T) {
-	s := open(t)
-	ctx := context.Background()
-	if s.HasUsers(ctx) {
-		t.Fatal("fresh db has users")
-	}
-	if err := s.CreateFirstUser(ctx, store.User{Name: "admin", Hash: "h", Role: "admin"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.CreateFirstUser(ctx, store.User{Name: "evil", Hash: "h", Role: "admin"}); err == nil {
-		t.Fatal("second first user must fail")
-	}
-	now := time.Now()
-	_ = s.CreateSession(ctx, store.Session{TokenHash: "t", User: "admin", CSRF: "c", Created: now, Expires: now.Add(time.Hour)})
-	if _, err := s.GetSession(ctx, "t", now); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.GetSession(ctx, "t", now.Add(2*time.Hour)); err != store.ErrNotFound {
-		t.Fatal("expired session returned")
-	}
-	_ = s.SetPassword(ctx, "admin", "h2")
-	if _, err := s.GetSession(ctx, "t", now); err != store.ErrNotFound {
-		t.Fatal("password change must end sessions")
-	}
-}

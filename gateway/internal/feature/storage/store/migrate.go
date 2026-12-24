@@ -17,14 +17,13 @@ import (
 // Schema versions of schild.db (ADR-0011).
 //
 // baselineVersion is the schema of the first public release
-// (0.1.0-alpha.1): baseSchema and the other *Schema constants, created at
-// once in a new file. Every later change is a migration in migrations, with
+// (0.1.0-alpha.1): baselineSchema, created at once in a new file. Every later change is a migration in migrations, with
 // the next version number. PRAGMA user_version holds the version of a file;
 // the table schema_migrations is its history.
 //
 // Rules for a migration: forward only, never edited after a release, plain
-// SQL that works on the data of every earlier version. The *Schema constants
-// stay the baseline; a new file gets the baseline and then every migration,
+// SQL that works on the data of every earlier version. The tables of the
+// baseline never change; a new file gets the baseline and then every migration,
 // so there is one path to the newest schema.
 const baselineVersion = 1
 
@@ -250,7 +249,7 @@ func upgrade(db *sql.DB, path string, expect int, expectEmpty bool) (applied int
 	}
 	now := time.Now().UnixMilli()
 	if empty {
-		if _, err := tx.Exec(schema); err != nil {
+		if _, err := tx.Exec(baselineSchema()); err != nil {
 			return 0, fmt.Errorf("store: schema: %w", err)
 		}
 		version = baselineVersion

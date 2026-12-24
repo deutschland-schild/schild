@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -22,7 +23,8 @@ func TestResetNextToTakenLoginsKeepsItsCode(t *testing.T) {
 	defer st.Close()
 	ctx := context.Background()
 	s := new(SetupCodeState)
-	s.Load(ctx, st)
+	accounts := stored_accounts.NewStoredAccounts(st)
+	s.Load(ctx, accounts)
 	// As the control path of the gateway does it.
 	reset := func() (string, error) {
 		code, _, _, err := ResetAccess(ctx, st, "test-node", ViaControlPath, "op", time.Now())
@@ -34,10 +36,10 @@ func TestResetNextToTakenLoginsKeepsItsCode(t *testing.T) {
 	var memory, stored int
 	const n = 300
 	for range n {
-		if err := st.ClearPendingSetup(ctx); err != nil {
+		if err := accounts.ClearPendingSetup(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.CreateFirstUser(ctx, store.User{Name: "admin", Hash: "x", Role: "admin"}); err != nil {
+		if err := accounts.CreateFirstUser(ctx, stored_accounts.User{Name: "admin", Hash: "x", Role: "admin"}); err != nil {
 			t.Fatal(err)
 		}
 		var wg sync.WaitGroup
@@ -51,13 +53,13 @@ func TestResetNextToTakenLoginsKeepsItsCode(t *testing.T) {
 			t.Fatal(err)
 		}
 		wg.Wait()
-		if st.HasUsers(ctx) {
+		if accounts.HasUsers(ctx) {
 			t.Fatal("the reset left a user")
 		}
 		if !s.Matches(code) {
 			memory++
 		}
-		if st.PendingSetupHash(ctx) == nil {
+		if accounts.PendingSetupHash(ctx) == nil {
 			stored++
 		}
 	}
@@ -76,13 +78,13 @@ func TestResetNextToTakenLoginsKeepsItsCode(t *testing.T) {
 		t.Error("the code of a reset is gone although there are no users")
 	}
 	// Once there are users the code is gone, in both places.
-	if err := st.CreateFirstUser(ctx, store.User{Name: "admin", Hash: "x", Role: "admin"}); err != nil {
+	if err := accounts.CreateFirstUser(ctx, stored_accounts.User{Name: "admin", Hash: "x", Role: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.ClearWithUsers(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if s.Pending() || st.PendingSetupHash(ctx) != nil {
+	if s.Pending() || accounts.PendingSetupHash(ctx) != nil {
 		t.Error("the code of a reset is still there although users arrived")
 	}
 }

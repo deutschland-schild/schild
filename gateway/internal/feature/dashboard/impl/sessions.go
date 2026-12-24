@@ -13,7 +13,7 @@ import (
 	"time"
 
 	dashboardconfig "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 )
 
 // Session is the answer of getSession, setupPassword and login.
@@ -33,12 +33,12 @@ const cookieName = "schild_session"
 
 // newSession draws a session of user and its token. The caller stores it
 // (in the transaction of its change) and sets the cookie afterwards.
-func (s *DashboardService) newSession(user string) (*store.Session, string) {
+func (s *DashboardService) newSession(user string) (*stored_accounts.Session, string) {
 	random := make([]byte, 32)
 	_, _ = rand.Read(random)
 	token := base64.RawURLEncoding.EncodeToString(random)
 	now := s.now()
-	return &store.Session{TokenHash: hashSessionToken(token), User: user, CSRF: randomHex(16), Created: now, Expires: now.Add(s.sessionTTL())}, token
+	return &stored_accounts.Session{TokenHash: hashSessionToken(token), User: user, CSRF: randomHex(16), Created: now, Expires: now.Add(s.sessionTTL())}, token
 }
 
 func hashSessionToken(token string) string {
@@ -96,12 +96,12 @@ func secureCookie(r *http.Request) bool {
 }
 
 // currentSession is nil without a session, or with one that has ended.
-func (s *DashboardService) currentSession(r *http.Request) *store.Session {
+func (s *DashboardService) currentSession(r *http.Request) *stored_accounts.Session {
 	c, err := r.Cookie(cookieName)
 	if err != nil || c.Value == "" || len(c.Value) > 128 {
 		return nil
 	}
-	session, err := s.store.GetSession(r.Context(), hashSessionToken(c.Value), s.now())
+	session, err := s.accounts.GetSession(r.Context(), hashSessionToken(c.Value), s.now())
 	if err != nil {
 		return nil
 	}
@@ -129,8 +129,8 @@ func (s *DashboardService) requireSession(next http.HandlerFunc) http.Handler {
 }
 
 // sessionOf is the session requireSession found, nil on a route without it.
-func sessionOf(r *http.Request) *store.Session {
-	session, _ := r.Context().Value(sessionContextKey{}).(*store.Session)
+func sessionOf(r *http.Request) *stored_accounts.Session {
+	session, _ := r.Context().Value(sessionContextKey{}).(*stored_accounts.Session)
 	return session
 }
 
@@ -183,12 +183,12 @@ func (s *DashboardService) whileSession(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (s *DashboardService) sessionView(session *store.Session) Session {
+func (s *DashboardService) sessionView(session *stored_accounts.Session) Session {
 	return Session{Authenticated: true, FirstRun: false, User: session.User, Role: "admin", CSRFToken: session.CSRF, ExpiresAt: timeText(session.Expires), Via: "password"}
 }
 
 func (s *DashboardService) getSession(w http.ResponseWriter, r *http.Request) {
-	if !s.store.HasUsers(r.Context()) {
+	if !s.accounts.HasUsers(r.Context()) {
 		writeJSON(w, 200, Session{Authenticated: false, FirstRun: true})
 		return
 	}

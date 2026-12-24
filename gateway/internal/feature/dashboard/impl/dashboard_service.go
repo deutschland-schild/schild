@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	dashboardconfig "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -64,6 +65,7 @@ type DashboardService struct {
 	// that counts, group on a gateway without one. RuleRepositories, bots, blocks, rules,
 	// wafRules and agentAPI are nil in a build without the module.
 	store            *store.Store
+	accounts         *stored_accounts.StoredAccounts
 	events           event_log.EventLog
 	audit            audit_log.AuditLog
 	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
@@ -143,6 +145,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
+	s.accounts = stored_accounts.NewStoredAccounts(s.store)
 	errs := make([]error, 15)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
@@ -169,7 +172,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 
 // Load makes the setup code when nobody has a password yet.
 func (s *DashboardService) Load(ctx context.Context) error {
-	s.state.loadSetupCode.Do(func() { s.state.setupCode.Load(ctx, s.store) })
+	s.state.loadSetupCode.Do(func() { s.state.setupCode.Load(ctx, s.accounts) })
 	return nil
 }
 
