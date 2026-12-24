@@ -1,6 +1,7 @@
 package caddyplugin
 
 import (
+	"bufio"
 	"io"
 	"net"
 	"net/http"
@@ -246,11 +247,7 @@ http://a.example.test:`+p1+` {
 // the e2e helper do does for a.example.test.
 func doHost(t *testing.T, host, addr, path, xff string) (int, string) {
 	t.Helper()
-	req, _ := http.NewRequest("GET", "http://"+addr+path, nil)
-	req.Host = host
-	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
-	req.Header.Set("Accept", "text/html")
-	req.Header.Set("X-Forwarded-For", xff)
+	req := hostRequest(host, addr, path, xff)
 	var resp *http.Response
 	var err error
 	for range 200 {
@@ -265,6 +262,47 @@ func doHost(t *testing.T, host, addr, path, xff string) (int, string) {
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, string(b)
+}
+
+func hostRequest(host, addr, path, xff string) *http.Request {
+	req, _ := http.NewRequest("GET", "http://"+addr+path, nil)
+	req.Host = host
+	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
+	req.Header.Set("Accept", "text/html")
+	req.Header.Set("X-Forwarded-For", xff)
+	return req
+}
+
+// overOneConnection returns a doHost for / that sends every request over one connection to
+// addr, opened now. While a config loads, Caddy may listen on addr with the old and the new
+// server at once, and the kernel picks one for a new connection. After its first answer this
+// connection belongs to the server that runs now.
+func overOneConnection(t *testing.T, addr string) func(host string) (int, string) {
+	t.Helper()
+	conn, err := net.DialTimeout("tcp", addr, 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	answers := bufio.NewReader(conn)
+	return func(host string) (int, string) {
+		t.Helper()
+		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+		req := hostRequest(host, addr, "/", "")
+		if err := req.Write(conn); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.ReadResponse(answers, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, string(b)
+	}
 }
 
 // TestTmpdirStack: TMPDIR claimed by two live BodyTemp gateways is restored

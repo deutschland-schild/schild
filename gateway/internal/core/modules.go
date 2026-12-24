@@ -62,6 +62,7 @@ type moduleSet struct {
 	caddyfile          modules.ChangesCaddyfile
 	takeSettings       []modules.TakesSettings
 	locksWebsites      []modules.LocksWebsites
+	pausesChanges      []modules.PausesChangesDuringReload
 	hasWebsiteSettings []modules.HasWebsiteSettings
 	hasCommands        []host_commands.HasCommands
 	// groupJobs are the jobs that only one gateway of a group does, by their name.
@@ -190,6 +191,7 @@ func (set *moduleSet) connect() (err error) {
 	set.takeEvents = modules.All[modules.EventLogObserver](set.running)
 	set.takeSettings = modules.All[modules.TakesSettings](set.running)
 	set.locksWebsites = modules.All[modules.LocksWebsites](set.running)
+	set.pausesChanges = modules.All[modules.PausesChangesDuringReload](set.running)
 	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
 	set.hasCommands = modules.All[host_commands.HasCommands](set.running)
 	set.groupJobs = map[string]modules.GroupJob{}

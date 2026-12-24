@@ -87,7 +87,7 @@ func (gw *Gateway) readLoaded(cfg *config.Site, prev *sites.View, file *Caddyfil
 }
 
 // checkLoaded checks the Caddyfile of a config that shall take the place of
-// the running one. Called with the access lock held.
+// the running one. Called while the changes are paused.
 func (gw *Gateway) checkLoaded(cfg *config.Site, file *Caddyfile) (*nextIngress, error) {
 	running := gw.ingress.now()
 	if running.json == nil || gw.Draining() {

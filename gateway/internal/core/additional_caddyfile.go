@@ -17,34 +17,41 @@ func (r runningCaddyfile) Additional() (text string, ok bool) {
 }
 
 func (r runningCaddyfile) LoadAdditional(additional string) (loaded bool, err error) {
-	gw := r.gw
-	cfg := gw.Config()
-	// A reload holds the access lock until it is done, so the load starts from what
-	// runs. The module schild holds it for its own check: it is
-	// given back before Caddy loads, and a config that came in between makes
-	// this load fail (Caddyfile.Replaces).
-	unlock := gw.holdLocks()
-	defer unlock()
-	running := gw.ingress.now()
-	if running.json == nil || gw.Draining() {
-		return false, errors.New("this gateway is starting or stopping")
-	}
-	if additional == running.additional {
-		return false, nil
-	}
-	n, err := readCaddyfile(cfg, gw.dataDir, gw.membership, gw.Sites.View(), gw.maxTrackedWebsites(), running.text, additional)
-	if err != nil {
+	next, replaces, err := r.gw.readAdditional(additional)
+	if err != nil || next == nil {
 		return false, err
 	}
-	// The added config opens no other port than the Caddyfile of the operator.
-	if err := sameListeners(running.json, n.ing.JSON); err != nil {
-		return false, err
-	}
-	unlock()
-	if err := gw.loadThroughCaddy(n, running.sha); err != nil {
+	// The load pauses the changes again, for its own check (CheckLoad). A config that came
+	// in between makes it fail (Caddyfile.Replaces).
+	if err := r.gw.loadThroughCaddy(next, replaces); err != nil {
 		return false, fmt.Errorf("load the routes: %w", err)
 	}
 	return true, nil
+}
+
+// readAdditional reads the running Caddyfile of the operator with additional behind it.
+// replaces is the SHA-256 of what runs. next is nil when additional runs already.
+func (gw *Gateway) readAdditional(additional string) (next *nextIngress, replaces string, err error) {
+	cfg := gw.Config()
+	// A reload pauses the changes until it is through. So this waits for its end, and
+	// starts from what runs then.
+	defer resumeChanges(gw.pauseChanges())
+	running := gw.ingress.now()
+	if running.json == nil || gw.Draining() {
+		return nil, "", errors.New("this gateway is starting or stopping")
+	}
+	if additional == running.additional {
+		return nil, "", nil
+	}
+	next, err = readCaddyfile(cfg, gw.dataDir, gw.membership, gw.Sites.View(), gw.maxTrackedWebsites(), running.text, additional)
+	if err != nil {
+		return nil, "", err
+	}
+	// The added config opens no other port than the Caddyfile of the operator.
+	if err := sameListeners(running.json, next.ing.JSON); err != nil {
+		return nil, "", err
+	}
+	return next, running.sha, nil
 }
 
 var _ modules.RunningCaddyfile = runningCaddyfile{}
