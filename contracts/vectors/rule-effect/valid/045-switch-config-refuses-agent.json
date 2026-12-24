@@ -1,0 +1,26 @@
+{
+  "contract": "rule-effect",
+  "description": "An agent cannot either.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"actor\":\"agent\",\"config\":\"detect\",\"op\":\"switch\",\"repository\":\"local\",\"requested\":\"off\"}",
+  "input_decoded": {
+    "actor": "agent",
+    "config": "detect",
+    "op": "switch",
+    "repository": "local",
+    "requested": "off"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "state": "detect",
+      "source": "config",
+      "changed": false,
+      "rebuild": false,
+      "differs": false,
+      "refused": true
+    }
+  }
+}

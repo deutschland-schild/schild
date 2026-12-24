@@ -244,6 +244,8 @@ func writeRuleProblem(w http.ResponseWriter, err error) {
 		writeProblem(w, http.StatusNotFound, "not_found", "No such rule repository or rule, see listAgentRuleRepositories and listAgentRules.")
 	case errors.Is(err, ruleset.ErrNotSupported):
 		writeProblem(w, http.StatusConflict, "not_supported", "This repository has no such operation: crs has no sync, only crowdsec has a reset.")
+	case errors.Is(err, ruleset.ErrSetInConfig):
+		writeProblem(w, http.StatusConflict, "config_limit", "This value is set in the Caddyfile (module waf) and can only be changed there.")
 	case errors.Is(err, ruleset.ErrConfigLimit):
 		writeProblem(w, http.StatusConflict, "config_limit", "This rule is disabled in the configuration (disabled_rules of the module waf) and can only be enabled there.")
 	case errors.Is(err, ruleset.ErrNoSnapshot):

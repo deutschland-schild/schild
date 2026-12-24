@@ -13,7 +13,6 @@ import (
 	"slices"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
@@ -35,12 +34,26 @@ type WAFConfig struct {
 type CRSConfig struct {
 	// State has no default from SetDefaults: the APIs say whether the operator chose it.
 	// With fills it in.
-	State                   rules.State `json:"state,omitzero" caddyfile:"dashboard"`
-	ParanoiaLevel           int         `json:"paranoia_level" caddyfile:"dashboard"`
-	InboundAnomalyThreshold int         `json:"inbound_anomaly_threshold" caddyfile:"dashboard"`
+	State rules.State `json:"state,omitzero" caddyfile:"dashboard"`
+	// Zero is not set, as for State.
+	ParanoiaLevel           int `json:"paranoia_level" caddyfile:"dashboard"`
+	InboundAnomalyThreshold int `json:"inbound_anomaly_threshold" caddyfile:"dashboard"`
 	// LivewireException leaves the signed Livewire snapshot uninspected (D52).
 	LivewireException *bool    `json:"livewire_exception"`
 	DisabledRules     []string `json:"disabled_rules"`
+}
+
+// FixedNumbers are the keys of the numbers the config sets: nobody can change them in the
+// dashboard.
+func (c *CRSConfig) FixedNumbers() []string {
+	fixed := []string{}
+	if c.ParanoiaLevel != 0 {
+		fixed = append(fixed, "paranoia_level")
+	}
+	if c.InboundAnomalyThreshold != 0 {
+		fixed = append(fixed, "inbound_anomaly_threshold")
+	}
+	return fixed
 }
 
 // CrowdsecConfig are the virtual patches of the public CrowdSec Hub
@@ -96,10 +109,9 @@ func (c *WAFConfig) Disabled(repository rules.Repository) []string {
 	return nil
 }
 
-// SetDefaults fills in what is not set, but the states (CRSConfig.State).
+// SetDefaults fills in what is not set, but what people can change in the dashboard: With has
+// to see whether the config sets it.
 func (c *WAFConfig) SetDefaults() {
-	config_defaults.SetIfZero(&c.CRS.ParanoiaLevel, config.DefaultParanoiaLevel)
-	config_defaults.SetIfZero(&c.CRS.InboundAnomalyThreshold, config.DefaultInboundAnomalyThreshold)
 	config_defaults.SetIfZero(&c.Crowdsec.IntervalS, defaultIntervalS)
 	config_defaults.SetIfZero(&c.Local.Dir, defaultLocalDir)
 	if c.CRS.LivewireException == nil {
@@ -116,8 +128,8 @@ func (c *WAFConfig) SetDefaults() {
 // Check refuses settings the rules cannot run with. Call it after SetDefaults.
 func (c *WAFConfig) Check() error {
 	if err := checkNumbers(
-		number{"crs.paranoia_level", c.CRS.ParanoiaLevel, 1, maxParanoiaLevel},
-		number{"crs.inbound_anomaly_threshold", c.CRS.InboundAnomalyThreshold, 1, maxInboundAnomalyThreshold},
+		number{"crs.paranoia_level", c.CRS.ParanoiaLevel, 0, maxParanoiaLevel},
+		number{"crs.inbound_anomaly_threshold", c.CRS.InboundAnomalyThreshold, 0, maxInboundAnomalyThreshold},
 		number{"crowdsec.interval_s", c.Crowdsec.IntervalS, 300, 604800},
 		number{"crowdsec.settling_s", *c.Crowdsec.SettlingS, 0, 2592000},
 	); err != nil {

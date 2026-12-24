@@ -5206,7 +5206,7 @@
       "$ref": "#/components/schemas/RuleRepositoryCRS"
      },
      "differs": {
-      "description": "The overlay value and the configuration differ; the UI says so and offers reset_state.",
+      "description": "The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_state.",
       "type": "boolean"
      },
      "effect": {
@@ -5261,7 +5261,7 @@
       "description": "Only with state_source agent."
      },
      "state_source": {
-      "description": "dashboard or agent: the settings overlay wins over the configuration; state_set_by names an agent's token.",
+      "description": "config: the Caddyfile sets the state, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; state_set_by names an agent's token.",
       "enum": [
        "default",
        "config",
@@ -5307,8 +5307,20 @@
       "minimum": 1,
       "type": "integer"
      },
+     "fixed": {
+      "description": "The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`.",
+      "items": {
+       "enum": [
+        "paranoia_level",
+        "inbound_anomaly_threshold"
+       ],
+       "type": "string"
+      },
+      "maxItems": 2,
+      "type": "array"
+     },
      "inbound_anomaly_threshold": {
-      "description": "The threshold that runs: the value set in the dashboard, else config_inbound_anomaly_threshold.",
+      "description": "The threshold that runs: the value of the Caddyfile, else the one set in the dashboard, else the default.",
       "maximum": 100,
       "minimum": 1,
       "type": "integer"
@@ -5317,7 +5329,7 @@
       "type": "boolean"
      },
      "paranoia_level": {
-      "description": "The level that runs: the value set in the dashboard, else config_paranoia_level.",
+      "description": "The level that runs: the value of the Caddyfile, else the one set in the dashboard, else the default.",
       "maximum": 4,
       "minimum": 1,
       "type": "integer"
@@ -5333,6 +5345,7 @@
      "inbound_anomaly_threshold",
      "config_paranoia_level",
      "config_inbound_anomaly_threshold",
+     "fixed",
      "livewire_exception",
      "version"
     ],
@@ -5563,7 +5576,7 @@
     "properties": {
      "reset_state": {
       "const": true,
-      "description": "Drop the overlay value, whoever set it: the configuration counts again."
+      "description": "Drop the value set in the dashboard or by an agent: the default counts again."
      },
      "state": {
       "$ref": "#/components/schemas/RuleRepositoryState"
@@ -8825,7 +8838,7 @@
     ]
    },
    "patch": {
-    "description": "Set `state` to off, detect (matches are logged, nothing blocks) or block. `reset_state` goes back to the value of the configuration. In force at once. Scope rules:write.\n\nErrors: 503 `busy` (other rule changes are running, retry).",
+    "description": "Set `state` to off, detect (matches are logged, nothing blocks) or block. `reset_state` goes back to the default. A state set in the Caddyfile can only be changed there: 409 `config_limit`. In force at once. Scope rules:write.\n\nErrors: 503 `busy` (other rule changes are running, retry).",
     "operationId": "updateAgentRuleRepository",
     "parameters": [
      {

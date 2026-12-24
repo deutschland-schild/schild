@@ -20,7 +20,8 @@
       "source": "agent",
       "changed": false,
       "rebuild": false,
-      "differs": true
+      "differs": true,
+      "refused": false
     }
   }
 }

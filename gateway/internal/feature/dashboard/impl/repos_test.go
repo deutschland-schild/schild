@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -447,5 +448,33 @@ func TestCRSSettings(t *testing.T) {
 		if code, b := h.API("PATCH", "/rule-repositories/"+id+"/settings", map[string]any{"paranoia_level": 2}); code != want {
 			t.Errorf("%s: %d, want %d: %s", id, code, want, b)
 		}
+	}
+}
+
+// A value of the config is fixed: the dashboard shows it and cannot change it. What the config
+// leaves out can be changed.
+func TestValuesOfTheConfigAreFixed(t *testing.T) {
+	h := apptest.New(t, apptest.Options{Rules: "  crs: {state: block, paranoia_level: 1}\n"})
+	h.Login()
+	if c := repo(t, h, "crs"); c.StateSource != rules.ByConfig || !slices.Equal(c.CRS.Fixed, []string{"paranoia_level"}) {
+		t.Fatalf("%+v %+v", c, c.CRS)
+	}
+	for path, body := range map[string]map[string]any{
+		"/rule-repositories/crs":          {"state": "detect"},
+		"/rule-repositories/crs/settings": {"paranoia_level": 2},
+	} {
+		if code, b := h.API("PATCH", path, body); code != 409 || !strings.Contains(string(b), "config_limit") || !strings.Contains(string(b), "Caddyfile") {
+			t.Errorf("%s: %d: %s", path, code, b)
+		}
+	}
+	if c := repo(t, h, "crs"); c.State != rules.StateBlock || c.CRS.ParanoiaLevel != 1 {
+		t.Fatalf("a refused change is in force: %+v %+v", c, c.CRS)
+	}
+	expect(t, h, "PATCH", "/rule-repositories/crs/settings", map[string]any{"paranoia_level": 1, "inbound_anomaly_threshold": 7}, 200, "RuleRepository")
+	if c := repo(t, h, "crs"); c.CRS.InboundAnomalyThreshold != 7 {
+		t.Fatalf("%+v", c.CRS)
+	}
+	if v := setState(t, h, "local", map[string]any{"state": "detect"}); v.State != rules.StateDetect || v.StateSource != rules.ByDashboard {
+		t.Fatalf("%+v", v)
 	}
 }

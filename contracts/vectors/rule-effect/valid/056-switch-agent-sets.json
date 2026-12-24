@@ -4,10 +4,9 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"actor\":\"agent\",\"config\":\"detect\",\"op\":\"switch\",\"repository\":\"crowdsec\",\"requested\":\"block\"}",
+  "input_raw": "{\"actor\":\"agent\",\"op\":\"switch\",\"repository\":\"crowdsec\",\"requested\":\"block\"}",
   "input_decoded": {
     "actor": "agent",
-    "config": "detect",
     "op": "switch",
     "repository": "crowdsec",
     "requested": "block"
@@ -19,7 +18,8 @@
       "source": "agent",
       "changed": true,
       "rebuild": false,
-      "differs": true
+      "differs": true,
+      "refused": false
     }
   }
 }

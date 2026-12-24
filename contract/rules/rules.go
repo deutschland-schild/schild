@@ -210,34 +210,37 @@ type Switch struct {
 	Source  string `json:"source"`  // default | config | dashboard | agent
 	Changed bool   `json:"changed"` // the effective state changed: write the change history
 	Rebuild bool   `json:"rebuild"` // off against the others: the WAF is built again
-	Differs bool   `json:"differs"` // the overlay value and schild.yaml differ
+	Differs bool   `json:"differs"` // the state in force is another one than without the overlay
+	Refused bool   `json:"refused"` // the config has a state, so nobody can set another one
 }
 
-// EffectiveState resolves the state of a repository: the settings overlay
-// wins over schild.yaml. overlayBy is ByDashboard
-// or ByAgent; "" counts as the dashboard.
+// EffectiveState resolves the state of a repository. A state in the config is fixed: what
+// was set in the dashboard or by an agent (the overlay) counts only without one. overlayBy
+// is ByDashboard or ByAgent; "" counts as the dashboard.
 func EffectiveState(repository Repository, config, overlay State, overlayBy string) (State, string) {
 	switch {
+	case !config.IsZero():
+		return config, ByConfig
 	case !overlay.IsZero() && overlayBy == ByAgent:
 		return overlay, ByAgent
 	case !overlay.IsZero():
 		return overlay, ByDashboard
-	case !config.IsZero():
-		return config, ByConfig
 	}
 	return DefaultState(repository), ByDefault
 }
 
 // ApplySwitch computes the state after a change by actor (ByDashboard or
-// ByAgent; "" counts as the dashboard). Without a requested state the overlay stays and who
+// ByAgent; "" counts as the dashboard). A request against a state in the config is refused and
+// changes nothing. Without a requested state the overlay stays and who
 // set it, reset drops both. No password on any transition. A rebuild is
 // needed only when the rules load or unload (off against the others): detect
 // and block run the same instance.
 func ApplySwitch(repository Repository, config, overlay State, overlayBy string, requested State, actor string, reset bool) Switch {
 	before, _ := EffectiveState(repository, config, overlay, overlayBy)
+	refused := !reset && !requested.IsZero() && !config.IsZero()
 	if reset {
 		overlay, overlayBy = State{}, ""
-	} else if !requested.IsZero() {
+	} else if !requested.IsZero() && !refused {
 		overlay, overlayBy = requested, actor
 	}
 	after, src := EffectiveState(repository, config, overlay, overlayBy)
@@ -246,5 +249,5 @@ func ApplySwitch(repository Repository, config, overlay State, overlayBy string,
 		cfg = DefaultState(repository)
 	}
 	return Switch{State: after, Source: src, Changed: before != after,
-		Rebuild: (before == StateOff) != (after == StateOff), Differs: !overlay.IsZero() && after != cfg}
+		Rebuild: (before == StateOff) != (after == StateOff), Differs: !overlay.IsZero() && after != cfg, Refused: refused}
 }

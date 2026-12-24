@@ -2445,10 +2445,10 @@ components:
         name: { type: string, maxLength: 64, description: "Display name: OWASP CRS, CrowdSec Hub, Eigene Regeln." }
         state: { $ref: "#/components/schemas/RuleRepositoryState" }
         config_state: { $ref: "#/components/schemas/RuleRepositoryState", description: "The value of the configuration (or its default: crs and local block, crowdsec detect)." }
-        state_source: { type: string, enum: [default, config, dashboard, agent], description: "dashboard or agent: the settings overlay wins over the configuration; state_set_by names an agent's token." }
+        state_source: { type: string, enum: [default, config, dashboard, agent], description: "config: the Caddyfile sets the state, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; state_set_by names an agent's token." }
         state_set_at: { $ref: "#/components/schemas/Timestamp", description: "When the overlay value was set; only with state_source dashboard or agent." }
         state_set_by: { $ref: "#/components/schemas/RuleTokenRef", description: "Only with state_source agent." }
-        differs: { type: boolean, description: "The overlay value and the configuration differ; the UI says so and offers reset_state." }
+        differs: { type: boolean, description: "The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_state." }
         effect: { $ref: "#/components/schemas/RuleEffect", description: "The state after the test profile." }
         limited_by: { type: string, enum: [gateway_observe], description: "Only when the test profile holds state block back." }
         origin: { type: string, enum: [built_in, remote, operator], description: "built_in: rules in the binary. remote: an image snapshot plus rules fetched while the gateway runs. operator: the operator's files." }
@@ -2487,12 +2487,17 @@ components:
     RuleRepositoryCRS:
       type: object
       additionalProperties: false
-      required: [paranoia_level, inbound_anomaly_threshold, config_paranoia_level, config_inbound_anomaly_threshold, livewire_exception, version]
+      required: [paranoia_level, inbound_anomaly_threshold, config_paranoia_level, config_inbound_anomaly_threshold, fixed, livewire_exception, version]
       properties:
-        paranoia_level: { type: integer, minimum: 1, maximum: 4, description: "The level that runs: the value set in the dashboard, else config_paranoia_level." }
-        inbound_anomaly_threshold: { type: integer, minimum: 1, maximum: 100, description: "The threshold that runs: the value set in the dashboard, else config_inbound_anomaly_threshold." }
+        paranoia_level: { type: integer, minimum: 1, maximum: 4, description: "The level that runs: the value of the Caddyfile, else the one set in the dashboard, else the default." }
+        inbound_anomaly_threshold: { type: integer, minimum: 1, maximum: 100, description: "The threshold that runs: the value of the Caddyfile, else the one set in the dashboard, else the default." }
         config_paranoia_level: { type: integer, minimum: 1, maximum: 4, description: "The value of the configuration (or its default 1). Differs from paranoia_level when the dashboard set one (D101)." }
         config_inbound_anomaly_threshold: { type: integer, minimum: 1, maximum: 100, description: "The value of the configuration (or its default 5). Differs from inbound_anomaly_threshold when the dashboard set one (D101)." }
+        fixed:
+          type: array
+          maxItems: 2
+          items: { type: string, enum: [paranoia_level, inbound_anomaly_threshold] }
+          description: "The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`."
         livewire_exception: { type: boolean }
         version: { type: string, maxLength: 32, description: "CRS version of the image." }
     RuleRepositoryCrowdsec:
@@ -2645,7 +2650,7 @@ components:
         - { required: [reset_state] }
       properties:
         state: { $ref: "#/components/schemas/RuleRepositoryState" }
-        reset_state: { const: true, description: "Drop the overlay value, whoever set it: the configuration counts again." }
+        reset_state: { const: true, description: "Drop the value set in the dashboard or by an agent: the default counts again." }
     RuleRepositorySettingsPatch:
       type: object
       additionalProperties: false

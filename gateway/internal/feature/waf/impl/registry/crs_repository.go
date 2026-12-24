@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -33,11 +34,11 @@ func (c *crsRepository) Rules() []RepositoryRule {
 
 func (c *crsRepository) Describe(v *ruleset.RepositoryView, _ rules.State) {
 	now := c.registry.settings.inForce()
-	crs, base := now.CRS, now.base.CRS
+	crs, base := now.CRS, now.base.With(config.WAFRuntimeConfig{}).CRS
 	v.Name, v.Origin, v.Licence = "OWASP CRS", "built_in", "Apache-2.0"
 	v.CRS = &ruleset.CRSInfo{ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
 		ConfigParanoiaLevel: base.ParanoiaLevel, ConfigInboundAnomalyThreshold: base.InboundAnomalyThreshold,
-		LivewireException: *crs.LivewireException, Version: c.version}
+		Fixed: now.base.CRS.FixedNumbers(), LivewireException: *crs.LivewireException, Version: c.version}
 }
 
 // Apply sets the CRS of the WAF: off leaves it out, detect and block build

@@ -4,9 +4,8 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"config\":\"detect\",\"op\":\"switch\",\"repository\":\"crowdsec\",\"requested\":\"detect\"}",
+  "input_raw": "{\"op\":\"switch\",\"repository\":\"crowdsec\",\"requested\":\"detect\"}",
   "input_decoded": {
-    "config": "detect",
     "op": "switch",
     "repository": "crowdsec",
     "requested": "detect"
@@ -18,7 +17,8 @@
       "source": "dashboard",
       "changed": false,
       "rebuild": false,
-      "differs": false
+      "differs": false,
+      "refused": false
     }
   }
 }

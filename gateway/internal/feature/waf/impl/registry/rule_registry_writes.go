@@ -50,7 +50,7 @@ func (r *RuleRegistry) applyState(ctx context.Context, id rules.Repository, stat
 	}
 }
 
-// SetState sets the state of a repository, or drops the value set in the
+// SetState sets the state of a repository, unless the config does (ruleset.ErrSetInConfig), or drops the value set in the
 // dashboard or through the agent API with reset. No password on any
 // transition. off against the others rebuilds the WAF; detect against block
 // changes only the decision.
@@ -68,6 +68,9 @@ func (r *RuleRegistry) SetState(ctx context.Context, id rules.Repository, state 
 	owner := r.settings.owners(ctx)[id.String()]
 	before, _ := rules.EffectiveState(id, base, overlay, owner.By)
 	sw := rules.ApplySwitch(id, base, overlay, owner.By, state, a.Kind, reset)
+	if sw.Refused {
+		return ruleset.RepositoryView{}, ruleset.ErrSetInConfig
+	}
 	now := r.now()
 	o := ruleset.Owner{}
 	if !reset {
@@ -94,7 +97,8 @@ func baselineProtection(crsState rules.State) float64 {
 
 // SetCRSSettings sets the paranoia level and the blocking threshold of the
 // CRS from the dashboard (FEAT-02). The values replace what was set before, a
-// zero falls back to the config or the built-in default. A change builds the
+// zero falls back to the built-in default. A value of the config cannot be changed
+// (ruleset.ErrSetInConfig). A change builds the
 // WAF again next to the running one; a build that fails leaves the running
 // rules until the next change, as for a state.
 func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id rules.Repository, s ruleset.CRSSettings) (ruleset.RepositoryView, error) {
@@ -107,6 +111,9 @@ func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id rules.Repository, 
 	}
 	r.writeLock.Lock()
 	defer r.writeLock.Unlock()
+	if r.settings.setInConfig(s) {
+		return ruleset.RepositoryView{}, ruleset.ErrSetInConfig
+	}
 	before := r.CRSSettings()
 	if err := r.settings.setCRS(ctx, s); err != nil {
 		return ruleset.RepositoryView{}, err

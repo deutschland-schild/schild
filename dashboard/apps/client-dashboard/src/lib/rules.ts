@@ -115,11 +115,12 @@ export const REPOSITORY_EFFECT: Record<RuleEffect, { label: string, tone: Status
   off: { label: 'Aus', tone: 'neutral' },
 }
 
-/** Who set the switch, when it is not the configuration or the default. */
+/** Who set the switch, when it is not the default. A state in the Caddyfile can only be changed there. */
 export function ownerText(r: Pick<RuleRepository, 'state_source' | 'state_set_at' | 'state_set_by'>): string | null {
   const when = r.state_set_at ? `, ${formatRelative(r.state_set_at)}` : ''
   if (r.state_source === 'agent') return `Über Agent „${r.state_set_by?.label ?? 'ohne Namen'}“ gesetzt${when}.`
   if (r.state_source === 'dashboard') return `Hier im Dashboard gesetzt${when}.`
+  if (r.state_source === 'config') return 'Steht im Caddyfile und lässt sich nur dort ändern.'
   return null
 }
 

@@ -135,6 +135,13 @@ func (s *ruleSettings) setState(ctx context.Context, repository rules.Repository
 	})
 }
 
+// setInConfig says whether v has another value than the config for what the config sets.
+func (s *ruleSettings) setInConfig(v ruleset.CRSSettings) bool {
+	crs := s.base.Load().CRS
+	other := func(fixed, wanted int) bool { return fixed != 0 && wanted != 0 && wanted != fixed }
+	return other(crs.ParanoiaLevel, v.ParanoiaLevel) || other(crs.InboundAnomalyThreshold, v.InboundAnomalyThreshold)
+}
+
 // setCRS replaces the values of the CRS people chose. Zero takes one back.
 func (s *ruleSettings) setCRS(ctx context.Context, v ruleset.CRSSettings) error {
 	chosen := func(n int) *int {
@@ -245,7 +252,7 @@ func flatSettings(c config.WAFConfig) map[string]string {
 	return flat
 }
 
-// State is the state in force of a repository: what people chose counts before the config.
+// State is the state in force of a repository: the config counts before what people chose.
 func (r *RuleRegistry) State(repository rules.Repository) rules.State {
 	return r.settings.inForce().State(repository)
 }

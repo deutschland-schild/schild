@@ -4,10 +4,9 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"actor\":\"dashboard\",\"config\":\"detect\",\"op\":\"switch\",\"overlay\":\"block\",\"overlay_by\":\"agent\",\"repository\":\"crowdsec\",\"requested\":\"detect\"}",
+  "input_raw": "{\"actor\":\"dashboard\",\"op\":\"switch\",\"overlay\":\"block\",\"overlay_by\":\"agent\",\"repository\":\"crowdsec\",\"requested\":\"detect\"}",
   "input_decoded": {
     "actor": "dashboard",
-    "config": "detect",
     "op": "switch",
     "overlay": "block",
     "overlay_by": "agent",
@@ -21,7 +20,8 @@
       "source": "dashboard",
       "changed": true,
       "rebuild": false,
-      "differs": false
+      "differs": false,
+      "refused": false
     }
   }
 }

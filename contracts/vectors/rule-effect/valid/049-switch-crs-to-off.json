@@ -17,7 +17,8 @@
       "source": "dashboard",
       "changed": true,
       "rebuild": true,
-      "differs": true
+      "differs": true,
+      "refused": false
     }
   }
 }

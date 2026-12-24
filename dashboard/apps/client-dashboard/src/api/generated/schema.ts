@@ -1625,7 +1625,7 @@ export interface components {
             /** @description The value of the configuration (or its default: crs and local block, crowdsec detect). */
             config_state: components["schemas"]["RuleRepositoryState"];
             /**
-             * @description dashboard or agent: the settings overlay wins over the configuration; state_set_by names an agent's token.
+             * @description config: the Caddyfile sets the state, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; state_set_by names an agent's token.
              * @enum {string}
              */
             state_source: "default" | "config" | "dashboard" | "agent";
@@ -1633,7 +1633,7 @@ export interface components {
             state_set_at?: components["schemas"]["Timestamp"];
             /** @description Only with state_source agent. */
             state_set_by?: components["schemas"]["RuleTokenRef"];
-            /** @description The overlay value and the configuration differ; the UI says so and offers reset_state. */
+            /** @description The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_state. */
             differs: boolean;
             /** @description The state after the test profile. */
             effect: components["schemas"]["RuleEffect"];
@@ -1674,14 +1674,16 @@ export interface components {
             effect: components["schemas"]["RuleEffect"];
         };
         RuleRepositoryCRS: {
-            /** @description The level that runs: the value set in the dashboard, else config_paranoia_level. */
+            /** @description The level that runs: the value of the Caddyfile, else the one set in the dashboard, else the default. */
             paranoia_level: number;
-            /** @description The threshold that runs: the value set in the dashboard, else config_inbound_anomaly_threshold. */
+            /** @description The threshold that runs: the value of the Caddyfile, else the one set in the dashboard, else the default. */
             inbound_anomaly_threshold: number;
             /** @description The value of the configuration (or its default 1). Differs from paranoia_level when the dashboard set one (D101). */
             config_paranoia_level: number;
             /** @description The value of the configuration (or its default 5). Differs from inbound_anomaly_threshold when the dashboard set one (D101). */
             config_inbound_anomaly_threshold: number;
+            /** @description The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`. */
+            fixed: ("paranoia_level" | "inbound_anomaly_threshold")[];
             livewire_exception: boolean;
             /** @description CRS version of the image. */
             version: string;
@@ -1799,7 +1801,7 @@ export interface components {
         RuleRepositoryPatch: {
             state?: components["schemas"]["RuleRepositoryState"];
             /**
-             * @description Drop the overlay value, whoever set it: the configuration counts again.
+             * @description Drop the value set in the dashboard or by an agent: the default counts again.
              * @constant
              */
             reset_state?: true;

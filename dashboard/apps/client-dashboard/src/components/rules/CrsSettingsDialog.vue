@@ -31,6 +31,9 @@ watch(open, (v) => {
   failed.value = null
 }, { immediate: true })
 
+/** Set in the Caddyfile, so it can only be changed there. */
+const fixed = computed(() => ({ level: !!crs.value?.fixed.includes('paranoia_level'), threshold: !!crs.value?.fixed.includes('inbound_anomaly_threshold') }))
+
 const atConfig = computed(() => level.value === config.value.level && threshold.value === config.value.threshold)
 function fillConfig() {
   level.value = config.value.level
@@ -79,11 +82,14 @@ async function submit() {
 
         <div class="grid gap-2">
           <label for="crs-settings-level" class="text-sm font-medium">Strenge (Paranoia-Level)</label>
-          <NativeSelect id="crs-settings-level" v-model.number="level" :aria-invalid="!!errors.level" data-testid="crs-settings-level">
+          <NativeSelect id="crs-settings-level" v-model.number="level" :disabled="fixed.level" :aria-invalid="!!errors.level" data-testid="crs-settings-level">
             <NativeSelectOption v-for="l in CRS_LEVELS" :key="l.value" :value="l.value">
               {{ l.label }}
             </NativeSelectOption>
           </NativeSelect>
+          <p v-if="fixed.level" class="text-sm text-muted-foreground" data-testid="crs-settings-level-fixed">
+            Steht im Caddyfile und lässt sich nur dort ändern.
+          </p>
           <p v-if="errors.level" class="text-sm text-destructive" role="alert">
             {{ errors.level }}
           </p>
@@ -101,9 +107,12 @@ async function submit() {
           <span class="text-sm font-medium">Schwelle</span>
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <span>Sperrt ab</span>
-            <Input v-model.number="threshold" type="number" min="1" max="100" class="w-24" aria-label="Punkte, ab denen gesperrt wird" :aria-invalid="!!errors.threshold" data-testid="crs-settings-threshold" />
+            <Input v-model.number="threshold" type="number" min="1" max="100" class="w-24" :disabled="fixed.threshold" aria-label="Punkte, ab denen gesperrt wird" :aria-invalid="!!errors.threshold" data-testid="crs-settings-threshold" />
             <span>Punkten</span>
           </div>
+          <p v-if="fixed.threshold" class="text-sm text-muted-foreground" data-testid="crs-settings-threshold-fixed">
+            Steht im Caddyfile und lässt sich nur dort ändern.
+          </p>
           <p v-if="errors.threshold" class="text-sm text-destructive" role="alert">
             {{ errors.threshold }}
           </p>

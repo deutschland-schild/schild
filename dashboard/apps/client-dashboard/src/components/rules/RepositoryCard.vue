@@ -104,7 +104,7 @@ async function doReset() {
           :model-value="repo.state"
           :options="options"
           :label="`Schalter für ${name}`"
-          :disabled="update.isPending.value"
+          :disabled="update.isPending.value || repo.state_source === 'config'"
           size="md"
           data-testid="repository-switch"
           @update:model-value="setState"
@@ -178,12 +178,12 @@ async function doReset() {
           </dt>
           <dd>{{ crs.version }}<template v-if="repo.licence">, Lizenz {{ repo.licence }}</template></dd>
         </dl>
-        <Button class="mt-3" size="sm" variant="outline" data-testid="crs-settings-open" @click="crsDialog = true">
+        <Button v-if="crs.fixed.length < 2" class="mt-3" size="sm" variant="outline" data-testid="crs-settings-open" @click="crsDialog = true">
           <SlidersHorizontal aria-hidden="true" />
           Strenge und Schwelle anpassen
         </Button>
         <p class="mt-2 text-xs text-muted-foreground">
-          Strenge und Schwelle stellst du hier ein oder im JSON von Caddy unter apps.schild.modules.waf.crs. Was du hier einstellst, gilt vor der Konfiguration. Die Regeln kommen mit Schild und ändern sich mit einem neuen Image.
+          Strenge und Schwelle stellst du hier ein oder im Caddyfile unter schild, waf, crs. Ein Wert im Caddyfile lässt sich nur dort ändern. Die Regeln kommen mit Schild und ändern sich mit einem neuen Image.
         </p>
         <CrsSettingsDialog v-model:open="crsDialog" :repo="repo" />
       </section>

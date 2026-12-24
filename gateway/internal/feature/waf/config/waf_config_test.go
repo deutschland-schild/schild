@@ -25,17 +25,42 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := WAFConfig{
-		CRS:      CRSConfig{ParanoiaLevel: 1, InboundAnomalyThreshold: 5, LivewireException: new(true)},
+		CRS:      CRSConfig{LivewireException: new(true)},
 		Crowdsec: CrowdsecConfig{AutoUpdate: new(true), IntervalS: 3600, SettlingS: new(86400)},
 		Local:    LocalConfig{Dir: "/etc/schild/rules.d"},
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("%+v, want %+v", c, want)
 	}
+	if crs := c.With(WAFRuntimeConfig{}).CRS; crs.ParanoiaLevel != 1 || crs.InboundAnomalyThreshold != 5 {
+		t.Errorf("in force: %+v", crs)
+	}
 	// What is written out stays, also a zero that means something.
 	c, err = load(t, `{"crs": {"livewire_exception": false}, "crowdsec": {"auto_update": false, "settling_s": 0}}`)
 	if err != nil || *c.CRS.LivewireException || *c.Crowdsec.AutoUpdate || *c.Crowdsec.SettlingS != 0 {
 		t.Errorf("%+v %v", c, err)
+	}
+}
+
+// A value of the config is fixed, and a change counts for what the config leaves out.
+func TestConfigWinsOverChanges(t *testing.T) {
+	c, err := load(t, `{"crs": {"state": "block", "paranoia_level": 1}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes, err := ParseWAFRuntimeConfig([]byte(`{"crs": {"state": "off", "paranoia_level": 3, "inbound_anomaly_threshold": 9}, "local": {"state": "detect"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := c.With(changes)
+	if got.CRS.State.String() != "block" || got.CRS.ParanoiaLevel != 1 {
+		t.Errorf("a change replaced a value of the config: %+v", got.CRS)
+	}
+	if got.CRS.InboundAnomalyThreshold != 9 || got.Local.State.String() != "detect" || got.Crowdsec.State.String() != "detect" {
+		t.Errorf("a change is not in force: %+v", got)
+	}
+	if fixed := c.CRS.FixedNumbers(); !reflect.DeepEqual(fixed, []string{"paranoia_level"}) {
+		t.Errorf("fixed: %v", fixed)
 	}
 }
 

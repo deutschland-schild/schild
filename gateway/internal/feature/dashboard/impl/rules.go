@@ -35,6 +35,8 @@ func ruleProblem(w http.ResponseWriter, err error) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Regelquelle oder Regel ist hier nicht bekannt.", nil)
 	case errors.Is(err, ruleset.ErrNotSupported):
 		problem(w, http.StatusConflict, "not_supported", "Das geht bei dieser Regelquelle nicht.", nil)
+	case errors.Is(err, ruleset.ErrSetInConfig):
+		problem(w, http.StatusConflict, "config_limit", "Dieser Wert steht im Caddyfile (Modul waf) und lässt sich nur dort ändern.", nil)
 	case errors.Is(err, ruleset.ErrConfigLimit):
 		problem(w, http.StatusConflict, "config_limit", "Diese Regel ist in der Konfiguration ausgeschaltet (disabled_rules beim Modul waf) und lässt sich nur dort wieder einschalten.", nil)
 	case errors.Is(err, ruleset.ErrNoSnapshot):

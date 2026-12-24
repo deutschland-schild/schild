@@ -7,11 +7,13 @@ import (
 	"errors"
 	"io"
 
+	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
 )
 
 // WAFRuntimeConfig is what people changed in the dashboard or over the agent API while the
-// gateway runs. What is nil or no state is not set: the value of WAFConfig holds. It is stored in schild.db
+// gateway runs. What is nil or no state is not set. A value of WAFConfig is fixed, and a
+// change of it here has no effect (WAFConfig.With). It is stored in schild.db
 // (waf_runtime_config_v1) and shared with the group:
 //
 //	{"crs": {"state": "detect", "paranoia_level": 2}, "local": {"state": "off"}}
@@ -92,17 +94,20 @@ func (c *WAFRuntimeConfig) SetState(repository rules.Repository, state rules.Sta
 	}
 }
 
-// With returns the settings in force: c, with what people changed since in its place, and
-// a state for every repository.
+// With returns the settings in force: c, with what people changed where c says nothing, and
+// the defaults for the rest.
 func (c WAFConfig) With(changes WAFRuntimeConfig) WAFConfig {
-	c.CRS.State = cmp.Or(changes.CRS.State, c.CRS.State, rules.DefaultState(rules.RepoCRS))
-	c.Crowdsec.State = cmp.Or(changes.Crowdsec.State, c.Crowdsec.State, rules.DefaultState(rules.RepoCrowdsec))
-	c.Local.State = cmp.Or(changes.Local.State, c.Local.State, rules.DefaultState(rules.RepoLocal))
-	if v := changes.CRS.ParanoiaLevel; v != nil {
-		c.CRS.ParanoiaLevel = *v
-	}
-	if v := changes.CRS.InboundAnomalyThreshold; v != nil {
-		c.CRS.InboundAnomalyThreshold = *v
-	}
+	c.CRS.State = cmp.Or(c.CRS.State, changes.CRS.State, rules.DefaultState(rules.RepoCRS))
+	c.Crowdsec.State = cmp.Or(c.Crowdsec.State, changes.Crowdsec.State, rules.DefaultState(rules.RepoCrowdsec))
+	c.Local.State = cmp.Or(c.Local.State, changes.Local.State, rules.DefaultState(rules.RepoLocal))
+	c.CRS.ParanoiaLevel = cmp.Or(c.CRS.ParanoiaLevel, valueOrZero(changes.CRS.ParanoiaLevel), config.DefaultParanoiaLevel)
+	c.CRS.InboundAnomalyThreshold = cmp.Or(c.CRS.InboundAnomalyThreshold, valueOrZero(changes.CRS.InboundAnomalyThreshold), config.DefaultInboundAnomalyThreshold)
 	return c
+}
+
+func valueOrZero(v *int) int {
+	if v == nil {
+		return 0
+	}
+	return *v
 }

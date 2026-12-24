@@ -4123,7 +4123,7 @@ def rule_repository(d):
 
 
 def rule_effective(repo, config, overlay, by):
-    if overlay:
+    if overlay and not config:
         return overlay, "agent" if by == "agent" else "dashboard"
     if config:
         return config, "config"
@@ -4134,15 +4134,17 @@ def rule_switch(d):
     repo = d["repository"]
     config, overlay, by = d.get("config", ""), d.get("overlay", ""), d.get("overlay_by", "")
     before, _ = rule_effective(repo, config, overlay, by)
+    refused = bool(config and d.get("requested") and not d.get("reset"))
     if d.get("reset"):
         overlay, by = "", ""
-    elif d.get("requested"):
+    elif d.get("requested") and not refused:
         overlay, by = d["requested"], d.get("actor", "")
     after, src = rule_effective(repo, config, overlay, by)
     default = "detect" if repo == "crowdsec" else "block"
     return {"state": after, "source": src, "changed": before != after,
             "rebuild": (before == "off") != (after == "off"),
-            "differs": overlay != "" and after != (config or default)}
+            "differs": overlay != "" and after != (config or default),
+            "refused": refused}
 
 
 def rule_agent_write(d):

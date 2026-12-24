@@ -16,7 +16,8 @@
       "source": "default",
       "changed": false,
       "rebuild": false,
-      "differs": false
+      "differs": false,
+      "refused": false
     }
   }
 }

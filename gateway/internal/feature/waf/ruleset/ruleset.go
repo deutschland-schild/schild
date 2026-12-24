@@ -15,6 +15,8 @@ var (
 	ErrNotSupported = errors.New("ruleset: not supported by this repository")
 	// ErrNotFound: no such repository or rule.
 	ErrNotFound = errors.New("ruleset: not found")
+	// ErrSetInConfig: the config sets the value, so it can only be changed there.
+	ErrSetInConfig = errors.New("ruleset: set in the config")
 	// ErrConfigLimit: the rule is disabled in the config and only the config
 	// can enable it.
 	ErrConfigLimit = errors.New("ruleset: disabled in the config")
@@ -119,10 +121,12 @@ type CRSInfo struct {
 	InboundAnomalyThreshold int `json:"inbound_anomaly_threshold"`
 	// The values of the config or their defaults: what holds without the
 	// dashboard (FEAT-02).
-	ConfigParanoiaLevel           int    `json:"config_paranoia_level"`
-	ConfigInboundAnomalyThreshold int    `json:"config_inbound_anomaly_threshold"`
-	LivewireException             bool   `json:"livewire_exception"`
-	Version                       string `json:"version"`
+	ConfigParanoiaLevel           int `json:"config_paranoia_level"`
+	ConfigInboundAnomalyThreshold int `json:"config_inbound_anomaly_threshold"`
+	// Fixed are the keys of the values the config sets: they can only be changed there.
+	Fixed             []string `json:"fixed"`
+	LivewireException bool     `json:"livewire_exception"`
+	Version           string   `json:"version"`
 }
 
 // CRSSettings are the values of the crs repository the dashboard sets

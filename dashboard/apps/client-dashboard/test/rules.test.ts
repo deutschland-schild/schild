@@ -66,7 +66,8 @@ describe('rule copy', () => {
 
   it('names who set a switch and who decided on a rule', () => {
     expect(ownerText({ state_source: 'agent', state_set_by: { token_id: 'tok_000000000000', label: 'coding-agent' } })).toContain('Agent „coding-agent“')
-    expect(ownerText({ state_source: 'config' })).toBeNull()
+    expect(ownerText({ state_source: 'config' })).toBe('Steht im Caddyfile und lässt sich nur dort ändern.')
+    expect(ownerText({ state_source: 'default' })).toBeNull()
     expect(decisionText({ kind: 'disabled', by: 'config' })).toBe('Ausgeschaltet in der Konfiguration')
   })
 
@@ -75,7 +76,7 @@ describe('rule copy', () => {
     expect(effectText({ id: 'crowdsec', state: 'block', effect: 'block', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toContain('24 Stunden lang nur')
     expect(effectText({ id: 'crowdsec', state: 'detect', effect: 'detect', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toBeNull()
     expect(effectText({ id: 'crs', state: 'block', effect: 'block' })).toBeNull()
-    expect(stateExplain({ id: 'crs', state: 'block', crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, livewire_exception: false, version: '4.30.0' } })).toContain('Ab 5 Punkten')
+    expect(stateExplain({ id: 'crs', state: 'block', crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: '4.30.0' } })).toContain('Ab 5 Punkten')
   })
 
   it('labels and links the annotation of a switch', () => {
