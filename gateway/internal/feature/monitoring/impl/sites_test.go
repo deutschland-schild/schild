@@ -25,8 +25,8 @@ func testSites(t *testing.T) *sites.Registry {
 	v := sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example.org", "www.shop.example.org"}, Schild: true},
 		{Addresses: []string{"verein.example"}, Schild: true},
-		{Addresses: []string{"legacy.example.org"}, Proxies: true},
-	}, UnprotectedSites: []string{"legacy.example.org"}})
+		{Addresses: []string{"legacy.example.org"}, Proxies: true, Off: true},
+	}})
 	if v.Err != nil {
 		t.Fatal(v.Err)
 	}

@@ -30,6 +30,7 @@ http://static.test:19190 {
 }
 
 http://legacy.test:19190 {
+	schild off
 	reverse_proxy 127.0.0.1:19101
 }
 

@@ -38,9 +38,8 @@ func genSiteConfigV04Standalone(g *gen) {
 
 	add(true, "", "standalone-autoblock", "v0.4 MVP-19: production without the network, autoblock with local decisions, no keys.", standaloneConfig())
 	m := caddyIngress(standaloneConfig())
-	m["ingress"].(map[string]any)["unprotected_sites"] = []string{"static.verein.example", "*.preview.verein.example"}
 	m["listen"] = map[string]any{"metrics": "127.0.0.1:9101"}
-	add(true, "", "standalone-ingress", "v0.4 MVP-19: without the network, the operator's Caddyfile and Caddy storage, two sites deliberately without schild.", m)
+	add(true, "", "standalone-ingress", "v0.4 MVP-19: without the network, the operator's Caddyfile and Caddy storage.", m)
 	g.retire(c, true) // ingress-networked (D72: no network)
 	g.retire(c, true) // network-enabled-explicit (D72: no network)
 	m = siteConfig()
@@ -91,18 +90,14 @@ func genSiteConfigV04Standalone(g *gen) {
 		{"ingress-storage-without-caddyfile", contract.CodeSchema, standaloneConfig, func(m map[string]any) {
 			m["ingress"] = map[string]any{"storage": "/data/caddy"}
 		}, "v0.4 MVP-19: ingress.storage needs ingress.caddyfile."},
-		{"ingress-unprotected-without-caddyfile", contract.CodeSchema, standaloneConfig, func(m map[string]any) {
-			m["ingress"] = map[string]any{"unprotected_sites": []string{"static.verein.example"}}
-		}, "v0.4 MVP-19: ingress.unprotected_sites needs ingress.caddyfile."},
+		{"ingress-unprotected-without-caddyfile", "", standaloneConfig, nil, "RFC-0174: retired, see ingress-unprotected-sites."},
 		{"ingress-caddyfile-relative", contract.CodeSchema, func() map[string]any { return caddyIngress(standaloneConfig()) }, func(m map[string]any) {
 			m["ingress"].(map[string]any)["caddyfile"] = "Caddyfile"
 		}, "v0.4 MVP-19: the Caddyfile path is absolute."},
-		{"ingress-unprotected-url", contract.CodeSchema, func() map[string]any { return caddyIngress(standaloneConfig()) }, func(m map[string]any) {
-			m["ingress"].(map[string]any)["unprotected_sites"] = []string{"https://static.verein.example"}
-		}, "v0.4 MVP-19: unprotected_sites are host names, not URLs."},
-		{"ingress-unprotected-duplicate", contract.CodeSchema, func() map[string]any { return caddyIngress(standaloneConfig()) }, func(m map[string]any) {
-			m["ingress"].(map[string]any)["unprotected_sites"] = []string{"static.verein.example", "static.verein.example"}
-		}, "v0.4 MVP-19: each unprotected site once."},
+		{"ingress-unprotected-sites", contract.CodeSchema, func() map[string]any { return caddyIngress(standaloneConfig()) }, func(m map[string]any) {
+			m["ingress"].(map[string]any)["unprotected_sites"] = []string{"static.verein.example"}
+		}, "RFC-0174: ingress.unprotected_sites is an unknown key; a site without schild on purpose says schild off in the Caddyfile."},
+		{"ingress-unprotected-duplicate", "", standaloneConfig, nil, "RFC-0174: retired, see ingress-unprotected-sites."},
 	} {
 		if f.mut == nil {
 			g.retire(c, false)

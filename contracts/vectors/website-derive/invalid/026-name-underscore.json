@@ -1,0 +1,25 @@
+{
+  "contract": "website-derive",
+  "description": "RFC-0174: _any and _other are ids schild gives itself; a name has no underscore.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"example.org\"],\"name\":\"_any\",\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\"}",
+  "input_decoded": {
+    "blocks": [
+      {
+        "addresses": [
+          "example.org"
+        ],
+        "name": "_any",
+        "proxies": true,
+        "schild": true
+      }
+    ],
+    "mode": "ingress"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

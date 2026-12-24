@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # No error path: route hides the query from schild, then restores the original URI from the placeholder and proxies.
 http://a.example.test:18080 {

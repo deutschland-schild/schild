@@ -97,6 +97,7 @@ func TestRouteWebsite(t *testing.T) {
 		{Addresses: []string{"[2001:db8::1]"}, Schild: true, Proxies: true},
 		{Addresses: []string{"bücher.example"}, Schild: true, Proxies: true},
 		{Addresses: []string{":8080"}, Schild: true, Proxies: true},
+		{Addresses: []string{"admin.example.org", "secret.example.org:8443"}, Schild: true, Proxies: true, Name: "admin"},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -111,13 +112,27 @@ func TestRouteWebsite(t *testing.T) {
 		{[]string{"2001:db8::1"}, "ipv6-2001-db8--1"},
 		{[]string{"[2001:0db8::1]"}, "ipv6-2001-db8--1"},
 		{[]string{"bücher.example"}, "xn--bcher-kva.example"},
-		{nil, ""},                              // no host matcher: left to Resolve
+		{nil, "_any"},                          // no host matcher: the block without a host
 		{[]string{"a.kunden.example.org"}, ""}, // a request host, not an address
 		{[]string{"secret.example.org", "*.kunden.example.org"}, ""}, // two websites
 		{[]string{"other.example.org"}, ""},
+		{[]string{"admin.example.org"}, ""}, // its block has a name, the route carries it
 	} {
 		if got := s.RouteWebsite(c.hosts); got != c.want {
 			t.Errorf("RouteWebsite(%q) = %q, want %q", c.hosts, got, c.want)
+		}
+	}
+}
+
+func TestCheckName(t *testing.T) {
+	for _, name := range []string{"intranet", "shop.example.org", "a", "7", "xn--bcher-kva.example"} {
+		if err := CheckName(name); err != nil {
+			t.Errorf("CheckName(%q): %v", name, err)
+		}
+	}
+	for _, name := range []string{"", "default", "_any", "_other", "_.example.org", "Shop", "a..b", ".a", "a b", "-a", "a/b", strings.Repeat("a", 64)} {
+		if err := CheckName(name); err == nil {
+			t.Errorf("CheckName(%q): accepted", name)
 		}
 	}
 }

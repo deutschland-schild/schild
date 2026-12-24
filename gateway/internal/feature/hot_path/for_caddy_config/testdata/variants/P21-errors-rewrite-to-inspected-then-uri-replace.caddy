@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # handle_errors saves the original query, rewrites to exactly the URI the site's schild inspected (marker matches, no second evaluation), then puts the query back with uri replace and proxies.
 http://a.example.test:18080 {

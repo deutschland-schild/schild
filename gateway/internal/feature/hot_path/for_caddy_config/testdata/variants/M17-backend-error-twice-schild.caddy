@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Backend answers 500 for /__status; handle_response turns it into an error; handle_errors with schild (one evaluation expected).
 http://a.example.test:18080 {

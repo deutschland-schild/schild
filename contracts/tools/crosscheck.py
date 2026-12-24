@@ -2061,18 +2061,6 @@ def ws_label(key, kind):
     return key
 
 
-def ws_listed(h, lst):
-    for e in lst:
-        e = ws_ascii_lower(e)
-        if e == h:
-            return True
-        if e.startswith("*.") and h.endswith(e[1:]):
-            lbl = h[: len(h) - len(e) + 1]
-            if lbl != "" and "." not in lbl:
-                return True
-    return False
-
-
 def website_derive(v):
     mode = v["mode"]
     index = None
@@ -2088,7 +2076,6 @@ def website_derive(v):
     else:
         blocks = v["blocks"]
         parsed = [[ws_address(a) for a in b["addresses"]] for b in blocks]
-        unprot = v.get("unprotected_sites", [])
         parent = list(range(len(blocks)))
 
         def find(i):
@@ -2098,16 +2085,20 @@ def website_derive(v):
         counting = [False] * len(blocks)
         owner = {}
         for i, b in enumerate(blocks):
-            listed = all(kind != "any" and ws_listed(key, unprot) for key, kind in parsed[i])
+            off, name = b.get("off", False), b.get("name", "")
+            if off and (b["schild"] or name != ""):
+                raise Reject("config", "block %d has schild and schild off" % (i + 1))
             if b["schild"]:
                 pass
-            elif b["proxies"] and listed:
+            elif b["proxies"] and off:
                 pass
             elif b["proxies"]:
                 raise Reject("config", "block %d proxies without schild" % (i + 1))
             else:
                 continue
             counting[i] = True
+            if name != "":
+                continue  # a block with a name belongs to that name only
             for key, kind in parsed[i]:
                 if key in owner:
                     a, c = find(i), find(owner[key])
@@ -2116,45 +2107,52 @@ def website_derive(v):
                     parent[a] = c
                 else:
                     owner[key] = i
+        unnamed = {}
+        for i, b in enumerate(blocks):
+            if counting[i] and b.get("name", "") == "":
+                unnamed.setdefault(find(i), []).extend(parsed[i])
         groups, order = {}, []
         for i, b in enumerate(blocks):
             if not counting[i]:
                 continue
-            r = find(i)
-            if r not in groups:
-                groups[r] = {"hosts": [], "protected": 0, "listed": 0}
-                order.append(groups[r])
-            g = groups[r]
+            wid = label = b.get("name", "")
+            if wid == "":
+                first = next((h for h in unnamed[find(i)] if h[1] != "any"), ("", "any"))
+                wid, label = ws_id(*first), ws_label(*first)
+            if wid not in groups:
+                groups[wid] = {"id": wid, "label": label, "hosts": [], "protected": 0, "off": 0}
+                order.append(groups[wid])
+            g = groups[wid]
             for h in parsed[i]:
                 if h[0] not in [x[0] for x in g["hosts"]]:
                     g["hosts"].append(h)
             if b["schild"]:
                 g["protected"] += 1
             else:
-                g["listed"] += 1
+                g["off"] += 1
         sites, tracked = [], 0
         index = {"exact": {}, "wild": [], "any": None}
         for g in order:
-            key0, kind0 = next((h for h in g["hosts"] if h[1] != "any"), ("", "any"))
             prot = "protected"
             if g["protected"] == 0:
                 prot = "unprotected"
-            elif g["listed"] > 0:
+            elif g["off"] > 0:
                 prot = "partial"
-            w = {"id": ws_id(key0, kind0), "label": ws_label(key0, kind0), "hosts": [], "protection": prot, "tracked": False}
+            w = {"id": g["id"], "label": g["label"], "hosts": [], "protection": prot, "tracked": False}
             if prot != "unprotected" and tracked < WS_MAX_TRACKED:
                 w["tracked"] = True
                 tracked += 1
             idx = len(sites)
             for key, kind in g["hosts"]:
                 if kind == "any":
-                    index["any"] = idx
+                    if index["any"] is None:
+                        index["any"] = idx
                     continue
                 w["hosts"].append(key)
                 if "*" in key:
                     index["wild"].append((key.split("."), idx, key.count("*")))
                 else:
-                    index["exact"][key] = idx
+                    index["exact"].setdefault(key, idx)
             sites.append(w)
     out = {"websites": sites}
     if "resolve" in v:

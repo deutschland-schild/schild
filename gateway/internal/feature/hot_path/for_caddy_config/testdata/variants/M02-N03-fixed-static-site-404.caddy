@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # N03 after the advice: static site next to a catch-all whose handle_errors runs schild.
 http://:18080 {

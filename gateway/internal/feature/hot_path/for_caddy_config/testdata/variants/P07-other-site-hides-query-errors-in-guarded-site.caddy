@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Site a hides the query from its schild and fails; handle_errors written in site b (server-wide) runs schild and proxies.
 http://a.example.test:18080 {

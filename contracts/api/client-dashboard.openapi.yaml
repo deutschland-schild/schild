@@ -2468,7 +2468,7 @@ components:
             D110 (MVP-34, website-scope.md section 3): the websites that have a state of their own for this repository
             in schild.yaml (websites.<id>.rules.<repository>.state), by website id. state, config_state and effect
             above are those of the gateway and hold on every other website. Absent when no website has one. A website
-            only in ingress.unprotected_sites and an id that no website has are not listed.
+            with schild off only and an id that no website has are not listed.
           type: array
           maxItems: 1024
           items: { $ref: "#/components/schemas/RuleRepositoryWebsite" }
@@ -3671,8 +3671,8 @@ components:
     MetricId:
       description: >-
         Fixed metric ids (getMetricCatalogue describes each). traffic.* count every request that reaches
-        the schild handler (proxy mode, ingress mode and schild front; not the health paths, not sites listed in
-        ingress.unprotected_sites, not requests Caddy refuses before the handler). Invariant per bucket:
+        the schild handler (proxy mode, ingress mode and schild front; not the health paths, not sites that say
+        schild off, not requests Caddy refuses before the handler). Invariant per bucket:
         requests = forwarded + stopped + fail_closed; stopped = blocked_waf + blocked_behaviour + rate_limited +
         rejected_limit + challenged + blocked_crawler. traffic.clients_unique and traffic.clients_new are visitors: distinct clients with a browser request schild forwarded (contract/monitoring.Visitor); bots,
         tools, requests without User-Agent and likely automated clients are in MetricBucket clients.bots instead.
@@ -5121,7 +5121,7 @@ components:
         hosts: { type: array, maxItems: 100, items: { type: string, maxLength: 253, pattern: "^[a-z0-9*:.-]{1,253}$" } }
         hosts_total: { type: integer, minimum: 0 }
         source: { type: string, enum: [caddyfile, proxy] }
-        protection: { type: string, enum: [protected, partial, unprotected], description: "partial: some site blocks of it run schild, others are listed in ingress.unprotected_sites." }
+        protection: { type: string, enum: [protected, partial, unprotected], description: "partial: some site blocks of it run schild, others say schild off." }
         tracked: { type: boolean, description: "Own series in the monitoring rings (the first 32 websites schild sees); false: counted in _other." }
         status: { $ref: "#/components/schemas/WebsiteStatus" }
         reasons: { type: array, maxItems: 64, items: { $ref: "#/components/schemas/WebsiteStatusReason" } }

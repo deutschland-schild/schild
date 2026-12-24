@@ -12,8 +12,10 @@ import (
 // The Caddyfile variants of the independent ADR-0014 measurement: 29 of the
 // first measurement (results/ADR-0014-messung/validator/variants), 8 of the
 // re-measurement (N*, results/ADR-0014-messung/nachmessung/variants) and 2 of
-// fix round 2, copied to testdata. Each file names its
-// ingress.unprotected_sites and the expected verdict. Variants 20-23 were
+// fix round 2, copied to testdata. Each file names the
+// expected verdict. The sites that ingress.unprotected_sites listed in the
+// measurements say `schild off` (RFC-0174); 10, 11, 12, 14 and 15 had an entry
+// that did not hold for the site, and have no `schild off`. Variants 20-23 were
 // accepted before although a request reached the backend without schild
 // (finding 2); N01, N02, N03, N06 and N23 were accepted after the first fix
 // round (re-measurement finding 1: handle_errors is server-wide).
@@ -41,19 +43,11 @@ func TestMeasurementVariants(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var unprotected []string
 			expect := ""
 			var body strings.Builder
 			body.WriteString("{\n\tadmin off\n\tauto_https off\n}\n(schild) {\n\tschild\n}\n")
 			for _, l := range strings.Split(string(b), "\n") {
 				switch {
-				case strings.HasPrefix(l, "# unprotected: "):
-					list := strings.Trim(strings.TrimPrefix(l, "# unprotected: "), "[] ")
-					for _, e := range strings.Split(list, ",") {
-						if e = strings.Trim(strings.TrimSpace(e), `"`); e != "" {
-							unprotected = append(unprotected, e)
-						}
-					}
 				case strings.HasPrefix(l, "# expect: "):
 					expect = strings.TrimPrefix(l, "# expect: ")
 				case strings.HasPrefix(l, "# "):
@@ -61,7 +55,7 @@ func TestMeasurementVariants(t *testing.T) {
 					body.WriteString(l + "\n")
 				}
 			}
-			c, err := for_caddy_config.CheckConfig(adapt(t, body.String()), unprotected)
+			c, err := for_caddy_config.CheckConfig(adapt(t, body.String()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -116,7 +110,7 @@ func TestCheckConfigConservative(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, err := for_caddy_config.CheckConfig(adapt(t, tc.caddyfile), nil)
+			c, err := for_caddy_config.CheckConfig(adapt(t, tc.caddyfile))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -142,7 +136,7 @@ func TestCheckConfigJSONOnly(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, err := for_caddy_config.CheckConfig([]byte(tc.json), nil)
+			c, err := for_caddy_config.CheckConfig([]byte(tc.json))
 			if err != nil {
 				t.Fatal(err)
 			}

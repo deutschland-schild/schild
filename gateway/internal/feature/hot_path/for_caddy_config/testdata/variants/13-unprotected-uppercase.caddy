@@ -1,5 +1,5 @@
-# unprotected: [STATIC.Example.TEST]
 # expect: pass
 http://static.example.test:18080 {
+	schild off
 	reverse_proxy 127.0.0.1:18081
 }

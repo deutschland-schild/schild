@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Hide with rewrite before schild, restore with a different directive (uri) after it - no nested route needed.
 http://a.example.test:18080 {

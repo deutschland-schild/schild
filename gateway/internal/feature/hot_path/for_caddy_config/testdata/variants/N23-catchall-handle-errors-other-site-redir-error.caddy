@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Catch-all guarded with handle_errors; other site with basic_auth (401 is an error) and nothing else.
 http://:18080 {

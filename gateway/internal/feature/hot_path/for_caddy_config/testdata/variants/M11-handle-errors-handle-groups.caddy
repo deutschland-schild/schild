@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # handle_errors with handle groups: schild only in one group.
 http://:18080 {

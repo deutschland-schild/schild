@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Guarded catch-all with handle_errors proxy; a second site without schild raises an error.
 http://:18080 {

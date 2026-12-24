@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # intercept after schild turns backend 5xx into a proxied error page; site-level schild guards it.
 http://a.example.test:18080 {

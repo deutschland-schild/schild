@@ -176,7 +176,6 @@ func (u Upstream) IsZero() bool {
 type Ingress struct {
 	Caddyfile           string   `json:"caddyfile,omitempty"`
 	CaddyStorage        string   `json:"storage,omitempty"`
-	UnprotectedSites    []string `json:"unprotected_sites,omitempty"`
 	TrustedProxies      []string `json:"trusted_proxies"`
 	ClientIPHeaders     []string `json:"client_ip_headers"`
 	ExposeServerHeaders bool     `json:"expose_server_headers"`

@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # schild in a named route, invoked first; reverse_proxy after it (guarded at runtime). Refusal = over-rejection.
 &(guard) {

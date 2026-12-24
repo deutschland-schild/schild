@@ -20,6 +20,20 @@ func blk(schild, proxies bool, addrs ...string) map[string]any {
 	return map[string]any{"addresses": addrs, "schild": schild, "proxies": proxies}
 }
 
+// off is a block that reaches its backend without schild on purpose.
+func off(addrs ...string) map[string]any {
+	b := blk(false, true, addrs...)
+	b["off"] = true
+	return b
+}
+
+// named is a block with a name of its own.
+func named(name string, addrs ...string) map[string]any {
+	b := blk(true, true, addrs...)
+	b["name"] = name
+	return b
+}
+
 func site(id, label string, prot string, tracked bool, hosts ...string) map[string]any {
 	if hosts == nil {
 		hosts = []string{}
@@ -98,18 +112,16 @@ func genWebsiteDerive(g *gen) {
 			site("xn--bcher-kva.example", "bücher.example", P, true, "xn--bcher-kva.example", "www.xn--bcher-kva.example"),
 			site("xn--mnchen-verein-wob.example", "münchen-verein.example", P, true, "xn--mnchen-verein-wob.example")},
 		"xn--bcher-kva.example", "xn--bcher-kva.example", "xn--mnchen-verein-wob.example")
-	in = ing(blk(true, true, "example.org"), blk(false, true, "legacy.example.org"), blk(false, false, "static.example.org"), blk(true, true, "verein.example"))
-	in["unprotected_sites"] = []string{"legacy.example.org"}
+	in = ing(blk(true, true, "example.org"), off("legacy.example.org"), blk(false, false, "static.example.org"), blk(true, true, "verein.example"))
 	in["resolve"] = []string{"legacy.example.org", "static.example.org"}
-	ok("unprotected", "D36: a block listed in ingress.unprotected_sites is an unprotected website (listed, never tracked: schild sees none of its requests); a static block without schild is no website.",
+	ok("unprotected", "D36: a block that says schild off is an unprotected website (listed, never tracked: schild sees none of its requests); a static block without schild is no website.",
 		in, []map[string]any{
 			site("example.org", "example.org", P, true, "example.org"),
 			site("legacy.example.org", "legacy.example.org", U, false, "legacy.example.org"),
 			site("verein.example", "verein.example", P, true, "verein.example")},
 		"legacy.example.org", nil)
-	in = ing(blk(true, true, "app.example.org"), blk(false, true, "http://app.example.org:8080"))
-	in["unprotected_sites"] = []string{"*.example.org"}
-	ok("partial", "D36: one host in a schild block and in a listed block without schild: one website, protection partial.",
+	in = ing(blk(true, true, "app.example.org"), off("http://app.example.org:8080"))
+	ok("partial", "D36: one host in a schild block and in a block that says schild off: one website, protection partial.",
 		in, []map[string]any{site("app.example.org", "app.example.org", PA, true, "app.example.org")})
 	in = ing(blk(true, true, "example.org"), blk(true, true, ":8080", "http://"))
 	in["resolve"] = []string{"Example.ORG:443", "unknown.example.net", "[2001:db8::7]:80", "", "bad host"}
@@ -126,7 +138,7 @@ func genWebsiteDerive(g *gen) {
 	for i := 1; i <= 34; i++ {
 		h := fmt.Sprintf("s%02d.example.org", i)
 		if i == 5 {
-			many = append(many, blk(false, true, h))
+			many = append(many, off(h))
 			exp = append(exp, site(h, h, U, false, h))
 			continue
 		}
@@ -134,7 +146,6 @@ func genWebsiteDerive(g *gen) {
 		exp = append(exp, site(h, h, P, i <= 33, h))
 	}
 	in = ing(many...)
-	in["unprotected_sites"] = []string{"s05.example.org"}
 	ok("cap-32", "D36: the first 32 websites schild sees are tracked (own series); later ones are summed as _other; an unprotected website does not use a place.",
 		in, exp)
 	in = map[string]any{"mode": "proxy", "site_hosts": []string{"Verein.example", "www.verein.example", "verein.example"}, "resolve": []string{"anything.example.net", "verein.example"}}
@@ -148,11 +159,11 @@ func genWebsiteDerive(g *gen) {
 	bad := func(name string, code contract.Code, desc string, in map[string]any) {
 		g.add(c, name, false, code, desc, ctx, mustJSON(in), in)
 	}
-	bad("proxies-without-schild", contract.CodeConfig, "D36: a block that reaches a backend without schild and is not listed is refused (MVP-19 validator).",
+	bad("proxies-without-schild", contract.CodeConfig, "D36: a block that reaches a backend and has neither schild nor schild off is refused (MVP-19 validator).",
 		ing(blk(true, true, "example.org"), blk(false, true, "admin.example.org")))
-	in = ing(blk(false, true, "admin.example.org", "example.org"))
-	in["unprotected_sites"] = []string{"admin.example.org"}
-	bad("listed-partly", contract.CodeConfig, "D36: a block counts as listed only when every host of it is listed.", in)
+	both := blk(true, true, "admin.example.org", "example.org")
+	both["off"] = true
+	bad("schild-and-off", contract.CodeConfig, "RFC-0174: a block has schild or says schild off, never both.", ing(both))
 	bad("scheme", contract.CodeSchema, "D36: only http and https.", ing(blk(true, true, "ftp://example.org")))
 	bad("placeholder", contract.CodeSchema, "D36: addresses are derived after environment substitution; a placeholder is refused.", ing(blk(true, true, "{$DOMAIN}")))
 	bad("port-zero", contract.CodeSchema, "D36: port 1..65535.", ing(blk(true, true, "example.org:0")))

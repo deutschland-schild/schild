@@ -645,7 +645,7 @@ websites:
 - Websites ohne eigenen Eintrag übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
 - Steht ein Repository für das gesamte Gateway auf `off`, bleibt es auf jeder Website aus, weil Schild dessen Regeln dann gar nicht lädt.
 - Ein eigener Wert in `schild.yaml` hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
-- Enthält `websites` einen Namen, der im Caddyfile nicht vorkommt (oder nur unter `ingress.unprotected_sites` steht), startet Schild trotzdem und gibt eine Warnung im Log aus.
+- Enthält `websites` einen Namen, der im Caddyfile nicht vorkommt (oder dort nur `schild off` hat), startet Schild trotzdem und gibt eine Warnung im Log aus.
 
 In dieser Version lässt sich pro Website nur `state` festlegen, und ausschließlich in `schild.yaml`. Im Dashboard zeigt „Regeln“ bei jedem Repository, welche Websites einen eigenen Zustand haben; der Schalter dort gilt für alle übrigen Websites. Steht das Core Rule Set für eine Website auf `off` oder `detect`, erscheint sie mit dem Status „bitte ansehen“ samt Begründung, und die Startseite listet sie unter der Zeile zum Grundschutz auf. Die Zeile selbst und die Metrik `schild_baseline_protection_active` beziehen sich weiter auf das gesamte Gateway. Auch der Regeltest der Agent-API wertet Anfragen mit dem Zustand der jeweils angegebenen Website aus.
 

@@ -3,7 +3,7 @@ id: FEAT-01
 title: Ingress, Proxy Mode, Live Reload & Readiness
 domain: core
 status: live
-updated: 2026-12-22
+updated: 2026-12-24
 summary: Runs schild as an embedded Caddy v2 ingress (default) or HTTP reverse proxy with live Caddyfile reloads, Hetzner DNS ACME, fail-open front proxy, and dedicated readiness listener.
 ---
 
@@ -18,7 +18,8 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 
 ## 2. Behavior & Rules
 
-- **`schild` directive ordering:** Registered as `http.handlers.schild` ordered **before `redir`**, so Schild inspects the original request before `rewrite`, `try_files`, `basic_auth`, `reverse_proxy`, or `php_fastcgi`. Every site block reaching a backend (`reverse_proxy`, `php_fastcgi`, `handle_errors`, named routes) must have an unconditional `schild` directive unless listed in `ingress.unprotected_sites` (`contract/ingress`).
+- **`schild` directive ordering:** Registered as `http.handlers.schild` ordered **before `redir`**, so Schild inspects the original request before `rewrite`, `try_files`, `basic_auth`, `reverse_proxy`, or `php_fastcgi`. Every site block reaching a backend (`reverse_proxy`, `php_fastcgi`, `handle_errors`, named routes) must have an unconditional `schild` directive or say `schild off` (`contract/ingress`).
+- **`schild off`:** a site block without Schild on purpose. Its requests are not inspected, counted or logged, and the dashboard shows the website without numbers. It holds for the whole site block with its `handle_errors`: with a matcher, in a part of the block, or next to `schild` it is refused. A site block that reaches a backend with neither `schild` nor `schild off` is refused, and the error names both ways.
 - **Certificate storage:** `ingress.storage` defaults to `<storage.path>/caddy`. `schild init --caddyfile` guides a one-time copy of stock Caddy's storage so rolling back to stock Caddy never loses certificates.
 - **Zero-downtime Caddyfile reloads (`schild reload`):** reads `schild.yaml` and `ingress.caddyfile` again and loads both through Caddy, on Linux without closing a listening socket that stays, with a 500 ms drain window. Every load goes through Caddy, that of the dynamic routes included: the app module `schild` checks the Caddyfile before Caddy starts the config and puts the websites in force once the whole config runs. Refused, with the running config in place: another certificate storage, a change of a website with an access lock or the maintenance mode, and files or routes that changed while they were read. Listen addresses may change with a reload.
 - **Dynamic routes (`/api/v0/routes`):** a start and a reload put the routes of `<data>/routes.json` behind the Caddyfile before Caddy adapts it, so a reload has no moment without them, and every check looks at both. A reload is refused while the file cannot be read. A start goes on without the routes and says so. A build without the module `schild.dynamic_routes` does not serve them. A load of the routes opens no other port. Schild stores no Caddyfile of its own: a `<data>/ingress/sent.caddyfile` of 0.1.0-alpha.17 or older is removed at the start when it holds nothing but the Caddyfile and the routes, else the start is refused.
@@ -33,14 +34,15 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `ingress.caddyfile`, `ingress.storage`, `ingress.unprotected_sites`, `ingress.trusted_proxies`, `ingress.client_ip_headers`, `ingress.expose_server_headers`, `listen.proxy`, `listen.health`, `upstream.url`, `upstream.site_hosts`.
+- **Config (`schild.yaml`):** `ingress.caddyfile`, `ingress.storage`, `ingress.trusted_proxies`, `ingress.client_ip_headers`, `ingress.expose_server_headers`, `listen.proxy`, `listen.health`, `upstream.url`, `upstream.site_hosts`.
+- **Caddyfile:** `schild`, `schild off`.
 - **CLI:** `schild init --caddyfile|--upstream`, `schild run`, `schild preflight`, `schild ingress validate [--adapt-only]`, `schild reload [--force]`, `schild front`, `schild health`.
 - **Caddy plugin:** `gateway/caddyplugin/` (app module `schild`, `README.md`), built with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. `gateway/caddyplugin` alone is the core without the modules. It refuses to start without the modules `schild.hot_path` and `schild.storage`; with these two alone it starts, and nothing inspects the requests. Settings of a module that the build lacks are refused, and the module is named.
 - **Contracts:** [`contracts/ingress-order.md`](../../contracts/ingress-order.md), [`contracts/config/schild.schema.json`](../../contracts/config/schild.schema.json).
 
 ## 4. Invariants & Acceptance Criteria
 
-- **AC-1:** A Caddyfile reaching `reverse_proxy` or `php_fastcgi` without an unconditional `schild` directive (and not in `unprotected_sites`) is refused by `schild run`, `preflight`, and `ingress validate`.
+- **AC-1:** A Caddyfile reaching `reverse_proxy` or `php_fastcgi` without an unconditional `schild` directive (and without `schild off`) is refused by `schild run`, `preflight`, and `ingress validate`.
 - **AC-2:** `schild reload` swaps the Caddyfile on Linux without resetting active connections, serves the dynamic routes without a break, and refuses changes that would drop an active access lock or maintenance page.
 - **AC-3:** `listen.health` answers `200`/`503` identically with or without PROXY protocol v1/v2 headers.
 - **AC-4:** `schild front` fails open strictly on `ECONNREFUSED` when no access lock is active and returns `503` on timeout or active/unreadable lock state.

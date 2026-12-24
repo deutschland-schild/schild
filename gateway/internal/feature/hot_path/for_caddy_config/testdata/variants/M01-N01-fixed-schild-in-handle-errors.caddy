@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # N01 after the validator's advice: schild inside handle_errors; second site raises 500 without schild.
 http://:18080 {

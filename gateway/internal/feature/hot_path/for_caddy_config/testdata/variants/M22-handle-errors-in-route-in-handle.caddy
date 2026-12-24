@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # handle_errors proxy wrapped in route inside handle_errors, schild only under a path matcher.
 http://:18080 {

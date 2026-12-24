@@ -94,7 +94,7 @@ func blockAlone(path string, sbs []caddyfile.ServerBlock, idx int) (websites.Blo
 	if err != nil {
 		return websites.Block{}, err
 	}
-	found, err := site_routes.Read(raw, nil)
+	found, err := site_routes.Read(raw)
 	if err != nil {
 		return websites.Block{}, err
 	}
@@ -266,7 +266,7 @@ func reachesBackend(cfgJSON []byte) bool {
 // blockFromSites: the block runs schild when it serves something and every
 // route of it (handle_errors aside) does, at the top or in every branch
 // that reaches a backend (SiteRoute.Guarded); it proxies when one of its routes
-// reaches a backend without schild.
+// reaches a backend without schild. `schild off` holds for every route of the block.
 func blockFromSites(scs []site_routes.SiteRoute) websites.Block {
 	b := websites.Block{}
 	routes := 0
@@ -277,6 +277,7 @@ func blockFromSites(scs []site_routes.SiteRoute) websites.Block {
 			continue
 		}
 		routes++
+		b.Off = b.Off || sc.Off
 		schild = schild && (sc.Schild || sc.Guarded)
 	}
 	b.Schild = routes > 0 && schild

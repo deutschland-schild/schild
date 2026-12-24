@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Control for P21: handle_errors runs schild first (original URI, marker does not match), then the same uri replace.
 http://a.example.test:18080 {

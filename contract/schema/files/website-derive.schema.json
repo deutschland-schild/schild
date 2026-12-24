@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/website-derive.schema.json",
   "title": "Website derivation input (v0.5, D36)",
-  "description": "Input of the website derivation as the gateway runs it at every config load, used by the website-derive vectors. A website is what the dashboard shows as one card. Ingress mode (MVP-19): `blocks` are the site blocks of the operator's Caddyfile in file order (imports expanded in place, environment variables substituted, global options, snippets and named routes left out), each with its addresses as written and two facts from the adapted config: `schild` (the block runs the schild handler in front of what it serves, caddymod.SiteCheck.Schild) and `proxies` (the block reaches a backend through reverse_proxy or php_fastcgi). `unprotected_sites` is ingress.unprotected_sites. Proxy mode: `site_hosts` is upstream.site_hosts. The result is {websites: [{id, label, hosts, protection, tracked}], resolved?, own?} (contract/websites.Derive, Set.Resolve and Set.OwnHost). Never sent anywhere.",
+  "description": "Input of the website derivation as the gateway runs it at every config load, used by the website-derive vectors. A website is what the dashboard shows as one card. Ingress mode (MVP-19): `blocks` are the site blocks of the operator's Caddyfile in file order (imports expanded in place, environment variables substituted, global options, snippets and named routes left out), each with its addresses as written and what the adapted config says of it: `schild` (the block runs the schild handler in front of what it serves), `proxies` (the block reaches a backend through reverse_proxy or php_fastcgi), `off` (the block says `schild off`: without schild on purpose) and `name` (the name in `schild { name ... }`). Proxy mode: `site_hosts` is upstream.site_hosts. The result is {websites: [{id, label, hosts, protection, tracked}], resolved?, own?} (contract/websites.Derive, Set.Resolve and Set.OwnHost). Never sent anywhere.",
   "type": "object",
   "additionalProperties": false,
   "required": ["mode"],
@@ -25,11 +25,18 @@
             "items": { "type": "string", "minLength": 1, "maxLength": 1024 }
           },
           "schild": { "type": "boolean" },
-          "proxies": { "type": "boolean" }
+          "proxies": { "type": "boolean" },
+          "off": { "type": "boolean" },
+          "name": {
+            "description": "Name of the website, whatever its hosts are. Without one the website has the name of its first host. `default` is reserved.",
+            "type": "string",
+            "maxLength": 253,
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$",
+            "not": { "const": "default" }
+          }
         }
       }
     },
-    "unprotected_sites": { "type": "array", "maxItems": 256, "uniqueItems": true, "items": { "$ref": "config/schild.schema.json#/$defs/siteHost" } },
     "site_hosts": { "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": { "$ref": "config/schild.schema.json#/$defs/siteHost" } },
     "resolve": {
       "description": "Vector only: Host header values of requests to map to a website id (result `resolved`, null for none; contract/websites Set.Resolve).",
@@ -48,6 +55,6 @@
   },
   "allOf": [
     { "if": { "properties": { "mode": { "const": "ingress" } } }, "then": { "required": ["blocks"], "not": { "required": ["site_hosts"] } } },
-    { "if": { "properties": { "mode": { "const": "proxy" } } }, "then": { "allOf": [ { "not": { "required": ["blocks"] } }, { "not": { "required": ["unprotected_sites"] } } ] } }
+    { "if": { "properties": { "mode": { "const": "proxy" } } }, "then": { "not": { "required": ["blocks"] } } }
   ]
 }

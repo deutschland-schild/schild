@@ -12,9 +12,9 @@ func TestViewSlotsAndOther(t *testing.T) {
 	for i := 0; i < 34; i++ {
 		blocks = append(blocks, websites.Block{Addresses: []string{fmt.Sprintf("site%02d.example", i)}, Schild: true})
 	}
-	blocks = append(blocks, websites.Block{Addresses: []string{"legacy.example"}, Proxies: true})
+	blocks = append(blocks, websites.Block{Addresses: []string{"legacy.example"}, Proxies: true, Off: true})
 	blocks = append(blocks, websites.Block{Addresses: []string{":8080"}, Schild: true})
-	v := NewView(websites.Input{Mode: websites.ModeIngress, Blocks: blocks, UnprotectedSites: []string{"legacy.example"}})
+	v := NewView(websites.Input{Mode: websites.ModeIngress, Blocks: blocks})
 	if v.Err != nil {
 		t.Fatal(v.Err)
 	}

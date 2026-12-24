@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"reflect"
 	"sort"
 	"strings"
 )
@@ -21,8 +22,14 @@ type SiteRoute struct {
 	// Schild: the site uses the schild directive in front of everything it
 	// serves.
 	Schild bool `json:"schild"`
-	// Listed: every host is in ingress.unprotected_sites.
-	Listed bool `json:"listed,omitempty"`
+	// Off: the site block says `schild off`, for all its requests. It holds for its
+	// handle_errors too.
+	Off bool `json:"off,omitempty"`
+	// OffForAPart: a `schild off` that does not hold for the whole site block, because it
+	// has a matcher, lies in another block or in handle_errors of a site that is not off.
+	OffForAPart bool `json:"-"`
+	// RunsSchild: a schild handler lies somewhere in the site.
+	RunsSchild bool `json:"-"`
 	// Backends are reverse_proxy / php_fastcgi handlers reached without
 	// schild; Files is true when file_server is reached without schild.
 	Backends []string `json:"backends,omitempty"`
@@ -51,9 +58,9 @@ func (s SiteRoute) Name() string {
 }
 
 // Read returns the sites of an adapted config, the servers in the order of their names. A
-// handle_errors route is among them when it reaches a backend without schild, or with
-// PluginConfig. unprotected is ingress.unprotected_sites (SiteRoute.Listed).
-func Read(cfgJSON []byte, unprotected []string) ([]SiteRoute, error) {
+// handle_errors route is among them when it reaches a backend without schild, with
+// OffForAPart or with PluginConfig.
+func Read(cfgJSON []byte) ([]SiteRoute, error) {
 	var c jsonConfig
 	if err := json.Unmarshal(cfgJSON, &c); err != nil {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
@@ -70,25 +77,25 @@ func Read(cfgJSON []byte, unprotected []string) ([]SiteRoute, error) {
 	for _, name := range names {
 		found = append(found, sitesOfServer(name, c.Apps.HTTP.Servers[name])...)
 	}
-	for i := range found {
-		found[i].Listed = allListed(found[i].Hosts, unprotected)
-	}
 	return found, nil
 }
 
 // sitesOfServer are the site routes of a server in their order, then its error routes.
 func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	var found []SiteRoute
-	for _, r := range srv.Routes {
+	sites := srv.Routes
+	for _, r := range sites {
 		w := &walker{named: srv.NamedRoutes}
 		g := w.routes([]route{siteRoute(r)}, false)
-		s := SiteRoute{Server: name, Hosts: routeHosts(r), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files, PluginConfig: w.pluginConfig}
+		s := SiteRoute{Server: name, Hosts: routeHosts(r), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files, PluginConfig: w.pluginConfig,
+			Off: w.off, OffForAPart: w.offForAPart, RunsSchild: w.schild}
 		s.Guarded = w.schild && len(w.backends) == 0
 		if w.slashStar && !g {
 			s.Reason = "`schild /*` does not count as unconditional: Caddy's path matcher /* does not match the request target * (OPTIONS *), so such a request skips schild; write `schild` without a matcher"
 		}
 		found = append(found, s)
 	}
+	oneBlockInAllItsRoutes(sites, found)
 	if srv.Errors == nil {
 		return found
 	}
@@ -102,10 +109,13 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	for _, r := range srv.Errors.Routes {
 		w := &walker{named: srv.NamedRoutes}
 		w.routes([]route{siteRoute(r)}, false)
-		if len(w.backends) == 0 && !w.pluginConfig {
+		off := ofSiteThatIsOff(r, sites, found)
+		offForAPart := w.offForAPart || w.off && !off
+		if len(w.backends) == 0 && !w.pluginConfig && !offForAPart {
 			continue
 		}
-		s := SiteRoute{Server: name, Hosts: routeHosts(r), Backends: w.backends, Errors: true, PluginConfig: w.pluginConfig}
+		s := SiteRoute{Server: name, Hosts: routeHosts(r), Backends: w.backends, Errors: true, PluginConfig: w.pluginConfig,
+			Off: off, OffForAPart: offForAPart, RunsSchild: w.schild}
 		for i := range s.Backends {
 			s.Backends[i] += " (handle_errors)"
 		}
@@ -115,13 +125,46 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	return found
 }
 
-func allListed(hosts, unprotected []string) bool {
-	for _, h := range hosts {
-		if !HostListed(h, unprotected) {
-			return false
+// oneBlockInAllItsRoutes spreads `schild off` over the routes of one site block. Caddy's
+// adapter puts each site block into one route that ends the request (terminal). Only a
+// site block without a host that is alone on its server lies there as the routes of its
+// directives.
+func oneBlockInAllItsRoutes(sites []route, found []SiteRoute) {
+	off, runsSchild := false, false
+	for i, r := range sites {
+		if r.Terminal {
+			continue
+		}
+		if found[i].Off && len(r.Match) > 0 {
+			found[i].Off, found[i].OffForAPart = false, true
+		}
+		off = off || found[i].Off
+		runsSchild = runsSchild || found[i].RunsSchild
+	}
+	for i, r := range sites {
+		if !r.Terminal && off {
+			found[i].Off, found[i].RunsSchild = true, runsSchild
 		}
 	}
-	return len(hosts) > 0
+}
+
+// ofSiteThatIsOff reports whether an error route lies in a site block that says `schild
+// off`. Caddy's adapter gives it the matchers of the site block, or puts it bare on the
+// server like the site block itself (oneBlockInAllItsRoutes). It may get errors of another
+// site too, when its matchers cover the host of that one. That opens nothing: everyone
+// reaches the same backend without schild through the site that is off.
+func ofSiteThatIsOff(errors route, sites []route, found []SiteRoute) bool {
+	some := false
+	for i, r := range sites {
+		if r.Terminal != errors.Terminal || errors.Terminal && !reflect.DeepEqual(r.Match, errors.Match) {
+			continue
+		}
+		if !found[i].Off {
+			return false
+		}
+		some = true
+	}
+	return some
 }
 
 type jsonConfig struct {
@@ -142,9 +185,10 @@ type jsonServer struct {
 }
 
 type route struct {
-	Group  string                       `json:"group"`
-	Match  []map[string]json.RawMessage `json:"match"`
-	Handle []json.RawMessage            `json:"handle"`
+	Group    string                       `json:"group"`
+	Match    []map[string]json.RawMessage `json:"match"`
+	Handle   []json.RawMessage            `json:"handle"`
+	Terminal bool                         `json:"terminal"`
 }
 
 type handler struct {
@@ -171,12 +215,16 @@ var knownHandlers = map[string]bool{
 	"file_server": true, "headers": true, "intercept": true, "invoke": true, "log_append": true, "map": true, "metrics": true, "push": true,
 	"request_body": true, "reverse_proxy": true, "rewrite": true, "schild": true, "static_response": true, "subroute": true,
 	"templates": true, "tracing": true, "vars": true, "waf": true,
+	"schild_off":          true, // `schild off`
 	"schild_request_seen": true, // tells the connection limit of the request, and lets it pass
 }
 
 type walker struct {
 	named map[string]*route
 	depth int
+	// inPart counts the parts of the site around the handler the walk is at that not every
+	// request reaches.
+	inPart int
 	// out of the walk
 	schild   bool
 	backends []string
@@ -184,6 +232,8 @@ type walker struct {
 	// slashStar: schild only under the path matcher /*, which is not
 	// unconditional (the request target * of OPTIONS * does not match).
 	slashStar bool
+	// off and offForAPart are those of SiteRoute, as far as this route says.
+	off, offForAPart bool
 	// pluginConfig: a schild handler carries the config option of the
 	// Caddy plugin, which names the schild.yaml of a `schild run` process
 	// instead of the one it loaded (SiteRoute.PluginConfig).
@@ -249,6 +299,12 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 			w.slashStar = true
 		}
 		return true, !conditional
+	case "schild_off":
+		if conditional || w.inPart > 0 {
+			w.offForAPart = true
+		} else {
+			w.off = true
+		}
 	case "reverse_proxy":
 		if !p {
 			w.backends = append(w.backends, describeBackend(h))
@@ -258,7 +314,7 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 			w.files = true
 		}
 	case "subroute":
-		if w.routes(h.Routes, p) {
+		if w.routesInPart(h.Routes, p, conditional) {
 			return true, !conditional
 		}
 	case "invoke":
@@ -267,7 +323,7 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 		// so a named route whose schild guards it unconditionally
 		// guards what follows the invoke as well.
 		if nr := w.named[h.Name]; nr != nil {
-			if w.routes([]route{*nr}, p) {
+			if w.routesInPart([]route{*nr}, p, conditional) {
 				return true, !conditional
 			}
 		} else if !p {
@@ -289,8 +345,18 @@ func (w *walker) walkNested(raw json.RawMessage, h handler, p bool) {
 		if n.errors {
 			pp = false // errors of a subroute may come from before its schild
 		}
-		w.routes(n.routes, pp)
+		w.routesInPart(n.routes, pp, true)
 	}
+}
+
+// routesInPart is routes for the routes inside a handler that runs for a part of the
+// requests only (conditional).
+func (w *walker) routesInPart(rs []route, protected, conditional bool) bool {
+	if conditional {
+		w.inPart++
+		defer func() { w.inPart-- }()
+	}
+	return w.routes(rs, protected)
 }
 
 // onlySlashStar reports whether the matcher sets are exactly one path
@@ -388,25 +454,6 @@ func routeHosts(r route) []string {
 		}
 	}
 	return hosts
-}
-
-// HostListed reports whether host is in the unprotected list: an exact
-// name, or "*.example.de" for one more label (and the literal wildcard).
-func HostListed(host string, list []string) bool {
-	host = strings.ToLower(host)
-	for _, e := range list {
-		e = strings.ToLower(e)
-		if e == host {
-			return true
-		}
-		if suffix, ok := strings.CutPrefix(e, "*"); ok && strings.HasPrefix(suffix, ".") && strings.HasSuffix(host, suffix) {
-			label := strings.TrimSuffix(host, suffix)
-			if label != "" && !strings.Contains(label, ".") {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // AddressOfHost turns a host of a Caddy host matcher into an address that

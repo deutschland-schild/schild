@@ -28,14 +28,13 @@ func (f *Findings) Err() error {
 
 // CheckConfig checks an adapted Caddy JSON config: every site block that
 // reaches a backend (reverse_proxy, php_fastcgi, also inside handle_errors)
-// must do so behind the schild handler, unless all its hosts are in
-// unprotected; file_server without schild is a warning. No request rewrite
+// must do so behind the schild handler, or say `schild off` for the whole
+// site block; file_server without schild is a warning. No request rewrite
 // may run before the schild handler that first inspects the request
-// (contract/ingress, rule rewrite_before_schild, ADR-0014 amendment), in listed
-// sites too. The check reads the
+// (contract/ingress, rule rewrite_before_schild, ADR-0014 amendment). The check reads the
 // adapted JSON, never the Caddyfile text, so imports, snippets and named
 // routes count as Caddy sees them.
-func CheckConfig(cfgJSON []byte, unprotected []string) (Findings, error) {
+func CheckConfig(cfgJSON []byte) (Findings, error) {
 	servers, cfgJSON, err := asOperatorWrote(cfgJSON)
 	if err != nil {
 		return Findings{}, err
@@ -43,7 +42,7 @@ func CheckConfig(cfgJSON []byte, unprotected []string) (Findings, error) {
 	if len(servers) == 0 {
 		return Findings{Errors: []string{"the Caddyfile defines no site"}}, nil
 	}
-	sites, err := site_routes.Read(cfgJSON, unprotected)
+	sites, err := site_routes.Read(cfgJSON)
 	if err != nil {
 		return Findings{}, err
 	}
@@ -51,7 +50,6 @@ func CheckConfig(cfgJSON []byte, unprotected []string) (Findings, error) {
 	for _, s := range sites {
 		out.judge(s)
 	}
-	out.warnUnusedUnprotected(sites, unprotected)
 	found, err := ingress.Check(servers)
 	if err != nil {
 		out.Errors = append(out.Errors, "ingress order check: "+err.Error())
@@ -98,7 +96,14 @@ func (c *Findings) judge(s site_routes.SiteRoute) {
 		// process, there is no second one.
 		c.Errors = append(c.Errors, fmt.Sprintf("site %s: the schild option `config` is for a Caddy built with github.com/deutschland-schild/schild/gateway/caddyplugin; under `schild run` the configuration is the schild.yaml that started the process", s.Name()))
 	}
-	if s.Listed {
+	switch {
+	case s.OffForAPart:
+		c.Errors = append(c.Errors, fmt.Sprintf("site %s: `schild off` holds for a whole site block: write it at the top of the site block, without a matcher", s.Name()))
+		return
+	case s.Off && s.RunsSchild:
+		c.Errors = append(c.Errors, fmt.Sprintf("site %s has `schild` and `schild off`: a site block has one of them", s.Name()))
+		return
+	case s.Off:
 		return
 	}
 	if len(s.Backends) == 0 {
@@ -114,30 +119,6 @@ func (c *Findings) judge(s site_routes.SiteRoute) {
 	case s.Reason != "":
 		c.Errors = append(c.Errors, reaches+s.Reason)
 	default:
-		c.Errors = append(c.Errors, reaches+"add `schild` (or `import schild`) to the site block, before it, or list the site in ingress.unprotected_sites")
+		c.Errors = append(c.Errors, reaches+"add `schild` (or `import schild`) to the site block, before it. A site that shall stay without schild on purpose says `schild off`")
 	}
-}
-
-// warnUnusedUnprotected warns per entry of ingress.unprotected_sites that
-// matched no site of the Caddyfile.
-func (c *Findings) warnUnusedUnprotected(sites []site_routes.SiteRoute, unprotected []string) {
-	for _, entry := range unprotected {
-		if !usedBy(sites, entry) {
-			c.Warnings = append(c.Warnings, fmt.Sprintf("ingress.unprotected_sites: %s matches no site of the Caddyfile", entry))
-		}
-	}
-}
-
-func usedBy(sites []site_routes.SiteRoute, entry string) bool {
-	for _, s := range sites {
-		if !s.Listed {
-			continue
-		}
-		for _, h := range s.Hosts {
-			if site_routes.HostListed(h, []string{entry}) {
-				return true
-			}
-		}
-	}
-	return false
 }

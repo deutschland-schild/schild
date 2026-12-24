@@ -45,8 +45,8 @@ func TestWebsites(t *testing.T) {
 	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example", "www.shop.example"}, Schild: true},
 		{Addresses: []string{"verein.example"}, Schild: true},
-		{Addresses: []string{"legacy.example"}, Proxies: true},
-	}, UnprotectedSites: []string{"legacy.example"}}))
+		{Addresses: []string{"legacy.example"}, Proxies: true, Off: true},
+	}}))
 	for i := 0; i < 3; i++ {
 		if c := visitHost(t, h, "shop.example", "/produkte/1", "198.51.100.23"); c != 200 {
 			t.Fatalf("shop: %d", c)

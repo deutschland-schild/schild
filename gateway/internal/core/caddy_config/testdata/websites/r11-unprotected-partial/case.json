@@ -1,9 +1,4 @@
 {
- "unprotected_sites": [
-  "legacy.example.org",
-  "mixed.example.org",
-  "*.legacy.example.org"
- ],
  "resolve": [
   "legacy.example.org",
   "mixed.example.org",
@@ -16,7 +11,8 @@
     "legacy.example.org"
    ],
    "Schild": false,
-   "Proxies": true
+   "Proxies": true,
+   "Off": true
   },
   {
    "Addresses": [
@@ -30,14 +26,16 @@
     "http://mixed.example.org"
    ],
    "Schild": false,
-   "Proxies": true
+   "Proxies": true,
+   "Off": true
   },
   {
    "Addresses": [
     "old.legacy.example.org"
    ],
    "Schild": false,
-   "Proxies": true
+   "Proxies": true,
+   "Off": true
   },
   {
    "Addresses": [

@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Fix round 2: a handle_errors proxy must run schild itself; the one-line fix is the A-* variant.
 http://a.example.test:18080 {

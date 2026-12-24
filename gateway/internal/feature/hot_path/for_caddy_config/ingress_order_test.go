@@ -78,7 +78,7 @@ func TestIngressOrderVectorsAdapt(t *testing.T) {
 				t.Fatalf("adapted servers differ\n got %s\nwant %s", g, w)
 			}
 			// The validator reports each expected finding as its message.
-			c, err := for_caddy_config.CheckConfig(raw, nil)
+			c, err := for_caddy_config.CheckConfig(raw)
 			if err != nil {
 				t.Fatal(err)
 			}

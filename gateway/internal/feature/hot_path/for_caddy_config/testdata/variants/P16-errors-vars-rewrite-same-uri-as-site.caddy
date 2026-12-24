@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # The site's schild sees the full URI; handle_errors restores nothing but its own route rewrites the URI to exactly what the site inspected after saving it (marker matches) - control for P15 with a site that did not hide anything.
 http://a.example.test:18080 {

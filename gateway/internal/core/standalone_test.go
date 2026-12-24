@@ -128,7 +128,7 @@ func TestStandaloneIngressRun(t *testing.T) {
 }
 
 // TestIngressRefusesUnprotectedSite: a site that proxies without schild and
-// is not listed in ingress.unprotected_sites stops `schild run`.
+// does not say `schild off` stops `schild run`.
 func TestIngressRefusesUnprotectedSite(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, StartFails: true, Caddyfile: "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\treverse_proxy {backend}\n}\n"})
 	err := h.Stop()

@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Common shape: static files under /assets via handle_path, missing ones go to the app through handle_errors with schild. Counts evaluations and monitoring per request.
 http://a.example.test:18080 {

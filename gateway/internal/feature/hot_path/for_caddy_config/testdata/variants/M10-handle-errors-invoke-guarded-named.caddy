@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # handle_errors invokes a named route that starts with schild; other site raises 500.
 &(guarded) {

@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # handle_errors imported before schild, guarded site.
 (errs) {

@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Guarded site with header, root and request_body before schild (directive order) and handle_errors proxy.
 http://a.example.test:18080 {

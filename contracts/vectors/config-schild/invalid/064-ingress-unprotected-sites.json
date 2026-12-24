@@ -1,17 +1,16 @@
 {
   "contract": "config/schild",
-  "description": "v0.4 MVP-19: each unprotected site once.",
+  "description": "RFC-0174: ingress.unprotected_sites is an unknown key; a site without schild on purpose says schild off in the Caddyfile.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"config_version\":0,\"ingress\":{\"caddyfile\":\"/etc/caddy/Caddyfile\",\"storage\":\"/data/caddy\",\"unprotected_sites\":[\"static.verein.example\",\"static.verein.example\"]},\"node_name\":\"web-1\",\"profile\":\"production\"}",
+  "input_raw": "{\"config_version\":0,\"ingress\":{\"caddyfile\":\"/etc/caddy/Caddyfile\",\"storage\":\"/data/caddy\",\"unprotected_sites\":[\"static.verein.example\"]},\"node_name\":\"web-1\",\"profile\":\"production\"}",
   "input_decoded": {
     "config_version": 0,
     "ingress": {
       "caddyfile": "/etc/caddy/Caddyfile",
       "storage": "/data/caddy",
       "unprotected_sites": [
-        "static.verein.example",
         "static.verein.example"
       ]
     },

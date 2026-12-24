@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 # Two status-filtered handle_errors blocks; only the 404 block runs schild.
 http://:18080 {

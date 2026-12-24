@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # request_header Host before schild, error, handle_errors with schild; Caddy does not restore the Host, so what schild saw is what the backend gets.
 http://a.example.test:18080 {

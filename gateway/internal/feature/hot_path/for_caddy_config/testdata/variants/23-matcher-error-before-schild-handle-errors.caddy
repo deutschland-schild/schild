@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: refuse
 http://a.example.test:18080 {
 	@bad expression `int({http.request.uri.query.n}) > 5`

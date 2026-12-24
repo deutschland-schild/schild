@@ -1,7 +1,4 @@
 {
- "unprotected_sites": [
-  "app.example.org"
- ],
  "resolve": [
   "app.example.org",
   "app.example.org:8443"
@@ -19,7 +16,8 @@
     "app.example.org:8443"
    ],
    "Schild": false,
-   "Proxies": true
+   "Proxies": true,
+   "Off": true
   }
  ]
 }

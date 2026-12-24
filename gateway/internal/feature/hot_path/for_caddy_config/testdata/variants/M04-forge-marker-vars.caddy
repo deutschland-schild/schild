@@ -1,4 +1,3 @@
-# unprotected: []
 # expect: pass
 # Try to forge the passed marker with vars in a site without schild, then raise an error into a guarded handle_errors.
 http://:18080 {
