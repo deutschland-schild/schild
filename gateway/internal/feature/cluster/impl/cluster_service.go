@@ -25,15 +25,14 @@ type ClusterService struct {
 // connectedModules are the modules of one config that the group calls. blocks and counts are
 // nil in a build without the module.
 type connectedModules struct {
-	blocks          group.SharesBlocks
-	counts          group.SharesCounts
-	routes          group.TakesGroupRoutes
-	monitoring      monitoring.Monitoring
-	exchanges       []group.GroupExchange
-	sharedValues    []group.HasSharedValues
-	sharedTables    []group.HasSharedTables
-	followedKeys    []group.FollowedKey
-	followSharedKey []group.FollowsSharedKey
+	blocks       group.SharesBlocks
+	counts       group.SharesCounts
+	routes       group.TakesGroupRoutes
+	monitoring   monitoring.Monitoring
+	exchanges    []group.GroupExchange
+	sharedValues []group.HasSharedValues
+	sharedTables []group.HasSharedTables
+	followedKeys []group.FollowedKey
 }
 
 func NewClusterService(enabled bool, state *ClusterState) *ClusterService {
@@ -53,7 +52,6 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	for _, module := range modules.All[group.HasFollowedKeys](others) {
 		c.followedKeys = append(c.followedKeys, module.FollowedKeys()...)
 	}
-	c.followSharedKey = modules.All[group.FollowsSharedKey](others)
 	return errors.Join(errs...)
 }
 

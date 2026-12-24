@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -200,6 +201,11 @@ func (s *AgentAPIService) prepareRoutes() {
 	})
 }
 
+// FollowedKeys is the switch: it holds for all gateways of the group.
+func (s *AgentAPIService) FollowedKeys() []cluster.FollowedKey {
+	return for_cluster.FollowedKeys(switchKey, s)
+}
+
 func (s *AgentAPIService) now() time.Time { return time.Now().UTC() }
 
 func (s *AgentAPIService) cfg() *config.Site { return s.config() }
@@ -207,7 +213,7 @@ func (s *AgentAPIService) cfg() *config.Site { return s.config() }
 var (
 	_ modules.SchildService    = (*AgentAPIService)(nil)
 	_ agentapi.HasSwitch       = (*AgentAPIService)(nil)
-	_ cluster.FollowsSharedKey = (*AgentAPIService)(nil)
+	_ cluster.HasFollowedKeys  = (*AgentAPIService)(nil)
 	_ modules.AnswersCalls     = (*AgentAPIService)(nil)
 	_ modules.ConnectsToOthers = (*AgentAPIService)(nil)
 )
