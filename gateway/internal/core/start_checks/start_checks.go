@@ -1,18 +1,23 @@
 // Package start_checks looks for what would keep the gateway from starting, before it does:
 // the keys, the Caddyfile, the disk budget, and what the user schild runs as may read and
-// write. `schild run` refuses with it, `schild preflight` and `schild ingress validate` show
-// it. Nothing here changes anything on the host.
+// write. `schild run` refuses with it, `schild preflight` shows it. Nothing here changes anything on the host.
 package start_checks
 
 import (
+	"io"
 	"log/slog"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 )
+
+// budgetCheck is replaced in tests.
+var budgetCheck diskbudget.CheckFunc = diskbudget.Check
 
 // BeforeRun checks the schild.yaml at path as `schild run` does before Caddy starts. It
 // returns the data directory.
@@ -21,7 +26,7 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 	if err != nil {
 		return "", err
 	}
-	loaded, err := checkModules(path, cfg)
+	loaded, err := caddy_config.CheckModules(path, cfg)
 	if err != nil {
 		return "", err
 	}
@@ -33,10 +38,10 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 		return "", err
 	}
 	dir := config_file.DataDir(cfg, "")
-	if err := checkCaddyfile(cfg, dir, loaded, false); err != nil {
+	if err := caddy_config.CheckCaddyfileBeforeStart(io.Discard, cfg, dir, loaded); err != nil {
 		return "", err
 	}
-	if err := checkDiskBudget(path, cfg, dir, false); err != nil {
+	if err := diskbudget.CheckBeforeStart(io.Discard, budgetCheck, path, cfg, dir); err != nil {
 		return "", err
 	}
 	return dir, nil

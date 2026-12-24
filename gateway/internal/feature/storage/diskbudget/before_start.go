@@ -1,7 +1,8 @@
-package start_checks
+package diskbudget
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/storage"
@@ -9,42 +10,37 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 )
 
-// budgetCheck is replaced in tests.
-var budgetCheck = diskbudget.Check
+// CheckFunc is Check, or what stands for it in a test.
+type CheckFunc func(cfg *config.Site, bounds monitoring.StorageBounds, dataDir string, websites int) (Figures, error)
 
-// checkDiskBudget is the disk budget of ADR-0011 (contracts/storage-bounds.md
+// CheckBeforeStart is the disk budget of ADR-0011 (contracts/storage-bounds.md
 // section 2): the bounds schild keeps on storage.path must fit the file
 // system, else `schild preflight` and `schild run` refuse (contract code
-// config, /retention/max_size_mb). path is the config that holds cfg. print writes the
+// config, /retention/max_size_mb). path is the config that holds cfg. out gets the
 // figures.
-func checkDiskBudget(path string, cfg *config.Site, dataDir string, print bool) error {
+func CheckBeforeStart(out io.Writer, check CheckFunc, path string, cfg *config.Site, dataDir string) error {
 	bounds, err := monitoringBounds(path)
 	if err != nil {
 		return fmt.Errorf("preflight: %w", err)
 	}
-	f, err := budgetCheck(cfg, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
+	f, err := check(cfg, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
 	if err != nil {
-		if print {
-			fmt.Printf("  note      storage budget not checked: %v\n", err)
-		}
+		fmt.Fprintf(out, "  note      storage budget not checked: %v\n", err)
 		return nil
 	}
-	if print {
-		state := "ok      "
-		switch f.Verdict {
-		case storage.BudgetHint:
-			state = "WARN    "
-		case storage.BudgetError:
-			state = "REFUSE  "
-		}
-		fmt.Printf("  %s  storage budget %s (used %s) on %s: total %s, available %s, reserve %s\n", state,
-			diskbudget.MiB(f.BudgetBytes), diskbudget.MiB(f.UsedBytes), f.Path, diskbudget.MiB(f.TotalBytes), diskbudget.MiB(f.AvailBytes), diskbudget.MiB(f.ReserveBytes))
-		if f.Verdict == storage.BudgetHint {
-			fmt.Println("            filling the bounds would leave less than the reserve available (hint storage_budget)")
-		}
+	state := "ok      "
+	switch f.Verdict {
+	case storage.BudgetHint:
+		state = "WARN    "
+	case storage.BudgetError:
+		state = "REFUSE  "
+	}
+	fmt.Fprintf(out, "  %s  storage budget %s (used %s) on %s: total %s, available %s, reserve %s\n", state,
+		MiB(f.BudgetBytes), MiB(f.UsedBytes), f.Path, MiB(f.TotalBytes), MiB(f.AvailBytes), MiB(f.ReserveBytes))
+	if f.Verdict == storage.BudgetHint {
+		fmt.Fprintln(out, "            filling the bounds would leave less than the reserve available (hint storage_budget)")
 	}
 	if err := f.Err(); err != nil {
 		return fmt.Errorf("preflight: %w", err)

@@ -1,4 +1,4 @@
-package start_checks
+package ingress_command
 
 import (
 	"strings"

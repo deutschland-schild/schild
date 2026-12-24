@@ -1,4 +1,7 @@
-package start_checks
+// Package ingress_command is `schild ingress validate`: whether the Caddyfile is one schild
+// takes, and what the user schild runs as may read and write. Nothing here changes anything on
+// the host.
+package ingress_command
 
 import (
 	"errors"
@@ -51,7 +54,7 @@ func runIngress(args []string) error {
 	if !cfg.CaddyIngress() {
 		return errors.New("ingress validate: schild.yaml has no ingress.caddyfile")
 	}
-	loaded, err := loadModules(*cfgPath)
+	loaded, err := caddy_config.LoadModules(*cfgPath)
 	if err != nil {
 		return err
 	}
