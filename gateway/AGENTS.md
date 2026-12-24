@@ -41,7 +41,7 @@ Decision table — pick the row before creating a file:
 
 | Task | Home | Contract |
 | --- | --- | --- |
-| New protection | `internal/feature/<name>` as a module | An interface in `internal/feature/<name>` that the gate asks; brings its own routes |
+| New protection | `internal/feature/<name>` as a module | A stage in `internal/feature/hot_path/stages.go`, and the code for it in `for_hot_path/` of the feature; brings its own routes |
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to (`for_dashboard_api/`, `for_integration_api/`, `for_agent_api/`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
 | New check of the server | `internal/feature/servercheck/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |

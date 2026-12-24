@@ -105,8 +105,5 @@ func (s *HotPathState) stop() {
 }
 
 func (s *HotPathState) netClass(address netip.Addr) string {
-	if geo := s.Gate.Modules().Geo; geo != nil {
-		return geo.Lookup(address).NetClass
-	}
-	return modules.UnknownGeo.NetClass
+	return s.Gate.Modules().Geo.Lookup(address).NetClass
 }

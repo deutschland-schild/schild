@@ -85,7 +85,9 @@ func NewGate(t testing.TB) *gate.Gate {
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: Blocking{inst}})
+	asks := gate.NoModules()
+	asks.Allowlist, asks.WAF = allowlist.NewAllowlistState(), Blocking{inst}
+	g.UseModules(asks)
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)
 	return g

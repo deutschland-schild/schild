@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	geo_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_hot_path"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -91,7 +92,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
 	_ = geo.WriteFixture(gp)
 	db, _ := geo.OpenGeoDatabase(gp)
-	alsoUse(g, Modules{Allowlist: e.allow, Geo: db})
+	alsoUse(g, Modules{Allowlist: e.allow, Geo: geo_for_hot_path.NewGeoStage(db)})
 	g.Events = e.ev
 	g.Counters = stats.NewCounters()
 	g.Log = quiet
@@ -150,7 +151,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		g := New(Settings{Mode: mode, Limits: waf.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
 		useEngine(g, inst)
 		e.allow = allowlist.NewAllowlistState()
-		alsoUse(g, Modules{Allowlist: e.allow, Geo: geoReader})
+		alsoUse(g, Modules{Allowlist: e.allow, Geo: geo_for_hot_path.NewGeoStage(geoReader)})
 		g.Events = e.ev
 		g.Counters = stats.NewCounters()
 		g.Log = quiet

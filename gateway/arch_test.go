@@ -279,8 +279,11 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 
 			// Rule 3: the hot path imports neither the SQLite store nor a management API.
 			_, toManagement := oneOf(managementPackages, target)
-			if own, ok := oneOf(hotPathPackages, pkgRel); ok && !slices.Contains(notHotPath, pkgRel) && (target == storePackage || toManagement) {
-				t.Errorf("%s: %s is on the hot path and must not import %s", path, own, target)
+			// What a feature does with every request lies in its folder for_hot_path.
+			_, onHotPath := oneOf(hotPathPackages, pkgRel)
+			onHotPath = onHotPath && !slices.Contains(notHotPath, pkgRel) || strings.HasSuffix(pkgRel, "/for_hot_path")
+			if onHotPath && (target == storePackage || toManagement) {
+				t.Errorf("%s: %s is on the hot path and must not import %s", path, pkgRel, target)
 			}
 
 			// Rule 4: a management API imports no feature, only its contract.

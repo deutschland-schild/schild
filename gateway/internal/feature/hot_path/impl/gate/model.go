@@ -25,7 +25,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -57,6 +56,8 @@ type Settings struct {
 
 // Modules are the modules the gate asks for each request.
 type Modules struct {
+	Geo hot_path.GeoStage
+
 	// Guards answer requests themselves, asked in this order.
 	Guards []modules.Guard
 	// Allowlist knows the own addresses.
@@ -67,9 +68,6 @@ type Modules struct {
 	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut),
 	// nil without the module.
 	HumanCheck humancheck.HumanCheck
-	// Geo knows the country and the network of an address, nil without its
-	// module.
-	Geo geo.Geo
 	// Bots tells who a client claims to be and whether that is true. nil
 	// without its module: then nobody is verified and nobody an impersonator.
 	Bots bots.BotMatcher
@@ -82,6 +80,11 @@ type Modules struct {
 	// Monitoring counts every finished request (FEAT-11). nil: its module is not
 	// in the build, or monitoring.enabled is false.
 	Monitoring monitoring.CountsRequests
+}
+
+// NoModules is a build without any of them.
+func NoModules() Modules {
+	return Modules{Geo: hot_path.NoGeoStage.GeoStage()}
 }
 
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not

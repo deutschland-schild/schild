@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
 )
 
@@ -20,11 +20,11 @@ func TestFixtureLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := map[string]modules.GeoInfo{
+	cases := map[string]geo.GeoInfo{
 		"203.0.113.42": {Country: "NL", City: "Amsterdam", ASN: 64500, ASOrg: "Example Hosting B.V.", NetClass: "hosting"},
 		"198.51.100.7": {Country: "DE", City: "Berlin", ASN: 64496, ASOrg: "Example Telekom", NetClass: "residential"},
 		"2001:db8::17": {Country: "NL", City: "Amsterdam", ASN: 64500, ASOrg: "Example Hosting B.V.", NetClass: "hosting"},
-		"8.8.8.8":      modules.UnknownGeo,
+		"8.8.8.8":      geo.UnknownGeo,
 		"100.64.1.1":   {Country: "ZZ", City: "", ASN: 0, ASOrg: "", NetClass: "cgnat"},
 	}
 	for ip, want := range cases {

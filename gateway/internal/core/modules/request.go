@@ -40,16 +40,3 @@ type Refusal struct {
 	// Write writes the page and returns its status.
 	Write func(w http.ResponseWriter, r *http.Request) int
 }
-
-// GeoInfo is what is known of an address (events.Geo without the JSON tags).
-type GeoInfo struct {
-	Country  string
-	City     string
-	ASN      uint32
-	ASOrg    string
-	NetClass string
-}
-
-// UnknownGeo is an address nothing is known of. Without the module it is every
-// address.
-var UnknownGeo = GeoInfo{Country: "ZZ", NetClass: "unknown"}

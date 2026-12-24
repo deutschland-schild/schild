@@ -68,7 +68,9 @@ func TestEmbeddedCaddy(t *testing.T) {
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: embedded_caddy.Blocking{Rules: inst}})
+	asks := gate.NoModules()
+	asks.Allowlist, asks.WAF = allowlist.NewAllowlistState(), embedded_caddy.Blocking{Rules: inst}
+	g.UseModules(asks)
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)
 	embedded_caddy.Bind(t, g)
@@ -136,7 +138,9 @@ func BenchmarkCaddyPath(b *testing.B) {
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
-	g.UseModules(gate.Modules{Allowlist: allowlist.NewAllowlistState(), WAF: embedded_caddy.Blocking{Rules: inst}})
+	asks := gate.NoModules()
+	asks.Allowlist, asks.WAF = allowlist.NewAllowlistState(), embedded_caddy.Blocking{Rules: inst}
+	g.UseModules(asks)
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)
 	embedded_caddy.Bind(b, g)

@@ -100,7 +100,9 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 			}
 		})
 	case waitingpage.ReasonNotReady:
-		g.UseModules(Modules{WAF: &testWAF{}})
+		notReady := NoModules()
+		notReady.WAF = &testWAF{}
+		g.UseModules(notReady)
 	case waitingpage.ReasonBodyBusy:
 		s := g.Settings()
 		s.Body.MaxInFlight = 1

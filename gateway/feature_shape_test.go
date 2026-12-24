@@ -57,9 +57,9 @@ var commandsOnly = []string{
 	"status_command",
 }
 
-// forFolders are what a feature can add something to: the APIs, the group of gateways, the
-// monitoring, the checks before a start, and the storage of the core.
-var forFolders = []string{"for_agent_api", "for_cluster", "for_dashboard_api", "for_integration_api", "for_monitoring", "for_preflight", "for_storage"}
+// forFolders are what a feature can add something to: the way of a request, the APIs, the
+// group of gateways, the monitoring, the checks before a start, and the storage of the core.
+var forFolders = []string{"for_agent_api", "for_cluster", "for_dashboard_api", "for_hot_path", "for_integration_api", "for_monitoring", "for_preflight", "for_storage"}
 
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
 // the list still lacks.
@@ -205,7 +205,7 @@ var askedOfAnyModule = map[string]string{
 // TEMPORARY: each leaves with the feature that gets its stage, whose contract lies in
 // feature/hot_path (RFC-0174). The test fails for one that is gone or that the core needs,
 // so the list only shrinks.
-var askedInARequest = []string{"GeoInfo", "Guard", "GuardAnswer", "GuardRequest", "Refusal"}
+var askedInARequest = []string{"Guard", "GuardAnswer", "GuardRequest", "Refusal"}
 
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any
 // module, or gives them. A type that only features use, or an interface that only one
@@ -358,7 +358,7 @@ func TestCoreImportsNoFeature(t *testing.T) {
 // new import, and for one that is gone and still listed, so the list only shrinks.
 //
 // The storage is on it for the rows of the incidents and the released clients.
-var hotPathStillImports = []string{"allowlist", "behaviour", "bots", "cluster", "crawlers", "geo", "humancheck", "metrics", "monitoring", "storage", "waf"}
+var hotPathStillImports = []string{"allowlist", "behaviour", "bots", "cluster", "crawlers", "humancheck", "metrics", "monitoring", "storage", "waf"}
 
 // TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
 func TestHotPathImportsNoFeature(t *testing.T) {

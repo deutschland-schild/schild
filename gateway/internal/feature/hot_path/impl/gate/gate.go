@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -26,7 +25,7 @@ import (
 func New(s Settings) *Gate {
 	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}), Exceptions: released_clients.NewReleasedClients(),
 		agg: newAggregator(storage.MaxOpenAggregates)}
-	g.UseModules(Modules{})
+	g.UseModules(NoModules())
 	g.sessionKey = make([]byte, 32)
 	_, _ = rand.Read(g.sessionKey)
 	g.SetSettings(s)
@@ -265,10 +264,7 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 	if v := r.Header.Get("X-Request-Id"); v != "" && requestIDRe.MatchString(v) && facts.PeerIsProxy {
 		facts.RequestID = v
 	}
-	facts.Geo = hot_path.UnknownGeoFacts
-	if m := ri.mods.Geo; m != nil {
-		facts.Geo = hot_path.GeoFacts(m.Lookup(facts.Client))
-	}
+	facts.Geo = ri.mods.Geo.Lookup(facts.Client)
 	if own := ri.mods.Allowlist; own != nil {
 		facts.Allowlist.Level, facts.Allowlist.OfWebsite = own.Allowed(facts.Client, facts.Website, facts.Start)
 	}

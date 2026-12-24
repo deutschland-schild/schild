@@ -16,7 +16,7 @@ import (
 	"testing"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
 	"github.com/oschwald/maxminddb-golang/v2"
@@ -192,7 +192,7 @@ func TestProvidersMapToSameFields(t *testing.T) {
 		ni, oki := lookupRecord(cgeo.IPInfo, ipi, la)
 		nm, okm := lookupRecord(cgeo.MaxMind, mm, la)
 		gi, gm := geoInfoFromRecord(a, ni, oki), geoInfoFromRecord(a, nm, okm)
-		want := modules.GeoInfo{Country: n.Country, ASN: n.ASN, ASOrg: n.ASOrg, NetClass: guessNetClass(a, n.ASOrg)}
+		want := geo.GeoInfo{Country: n.Country, ASN: n.ASN, ASOrg: n.ASOrg, NetClass: guessNetClass(a, n.ASOrg)}
 		if gi != want || gm != want {
 			t.Errorf("%s: ipinfo %+v maxmind %+v want %+v", n.CIDR, gi, gm, want)
 		}

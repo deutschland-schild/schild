@@ -12,7 +12,6 @@ import (
 	"time"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/database_record"
 	"github.com/oschwald/maxminddb-golang/v2"
@@ -115,10 +114,10 @@ func modificationTimes(paths []string) []time.Time {
 
 // Lookup runs on the way of every request: it reads mapped files and opens no
 // connection.
-func (d *GeoDatabase) Lookup(addr netip.Addr) modules.GeoInfo {
+func (d *GeoDatabase) Lookup(addr netip.Addr) geo.GeoInfo {
 	addr = addr.Unmap()
 	if !addr.IsValid() {
-		return modules.UnknownGeo
+		return geo.UnknownGeo
 	}
 	var loaded *loadedDatabase
 	if d != nil {
