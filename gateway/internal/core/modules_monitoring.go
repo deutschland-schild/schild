@@ -13,10 +13,6 @@ func (gw *Gateway) forMonitoring() modules.ForMonitoring {
 		EvalSlots: func() (used, most int64) {
 			slots := gw.HotPath().EvaluationSlots()
 			return slots.Running, int64(slots.Most)
-		},
-		StoreCapUnreachable: func() bool {
-			set := gw.modules.Load()
-			return set != nil && set.storage.SizeCapUnreachable()
 		}}
 }
 

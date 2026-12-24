@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )
 
 // MonitoringService is the monitoring of one config: it tells the counting, which
@@ -25,6 +26,7 @@ type MonitoringService struct {
 	core      modules.SchildCore
 	state     *MonitoringState
 	connected connectedModules // from Connect
+	storage   storage.Storage  // from Connect
 
 	// state
 	started bool
@@ -43,10 +45,19 @@ func (m *MonitoringService) Connect(others modules.Others) error {
 	reports, reportsErr := modules.FindOrAbsent(others, servercheck.NoHostReports)
 	m.connected = connectedModules{bots: catalogue, hostReports: reports, observers: modules.All[monitoring.RequestObserver](others)}
 	with, metricsErr := modules.FindOrAbsent(others, metrics.NoMetrics)
-	if err := errors.Join(botsErr, reportsErr, metricsErr); err != nil {
+	var storageErr error
+	m.storage, storageErr = modules.FindRequired[storage.Storage](others)
+	if err := errors.Join(botsErr, reportsErr, metricsErr, storageErr); err != nil {
 		return err
 	}
 	m.state.useMetrics(with.Metrics())
+	return nil
+}
+
+// Load has the counting read the storage, and bounds the single requests by the retention,
+// which people may have changed. At a reload both are there already.
+func (m *MonitoringService) Load(context.Context) error {
+	m.state.load(m.core, m.storage)
 	return nil
 }
 
@@ -122,6 +133,7 @@ func (m *MonitoringService) StorageBounds() monitoring.StorageBounds {
 
 var (
 	_ modules.SchildService     = (*MonitoringService)(nil)
+	_ modules.LoadsStoredState  = (*MonitoringService)(nil)
 	_ monitoring.Monitoring     = (*MonitoringService)(nil)
 	_ cluster.HasGroupExchanges = (*MonitoringService)(nil)
 	_ cluster.HasSharedRequests = (*MonitoringService)(nil)

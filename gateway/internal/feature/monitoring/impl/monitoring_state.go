@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -46,6 +47,9 @@ type MonitoringState struct {
 	// state
 	core      atomic.Pointer[modules.SchildCore] // of the config that runs
 	connected atomic.Pointer[connectedModules]   // its other modules, nil before the first use
+	storage   storage.Storage                    // nil until load; the same through every reload
+	// storeBytes is the size of schild.db when it was last looked at.
+	storeBytes atomic.Int64
 
 	observers   requestObservers
 	usesMetrics sync.Once
@@ -120,11 +124,10 @@ func (s *MonitoringState) openRing(cfg config.MonitoringConfig) *request_ring.Re
 		c.Log.Info("monitoring.requests off: no single requests kept")
 		return nil
 	}
-	rq, retention := cfg.Requests, c.Config().Retention
-	// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
-	keep := min(rq.KeepHours, retention.RawIPDays*24)
-	r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: c.DataDir, KeepHours: keep, PinKeepHours: min(retention.EventsDays, retention.RawIPDays) * 24,
-		MaxBytes: int64(rq.MaxSizeMB) << 20, Log: c.Log, RobotsDisallowed: s.robotsDisallowed, OnServedHere: s.observers.requestServed,
+	// Opening deletes what is too old. It must not take what the retention that people
+	// have chosen still keeps: load knows it and sets the hours.
+	r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: c.DataDir, KeepHours: cfg.Requests.KeepHours, PinKeepHours: pinsUntilLoad,
+		MaxBytes: int64(cfg.Requests.MaxSizeMB) << 20, Log: c.Log, RobotsDisallowed: s.robotsDisallowed, OnServedHere: s.observers.requestServed,
 		// FEAT-11: every record keeps the real (redacted) path.
 		RawPath: func(string) bool { return true }})
 	if err != nil {
@@ -134,15 +137,31 @@ func (s *MonitoringState) openRing(cfg config.MonitoringConfig) *request_ring.Re
 	return r
 }
 
+// pinsUntilLoad keeps every pinned request until load sets the real hours.
+const pinsUntilLoad = 10 * 365 * 24
+
+// load takes the storage for the first config, before the counting starts.
+func (s *MonitoringState) load(c modules.SchildCore, from storage.Storage) {
+	if s.storage != nil {
+		return
+	}
+	s.storage = from
+	s.storeBytes.Store(from.Database().SizeBytes())
+	if s.ring != nil {
+		// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
+		retention := c.Config().Retention
+		s.ring.SetKeepHours(min(s.settings.Requests.KeepHours, retention.RawIPDays*24), min(retention.EventsDays, retention.RawIPDays)*24)
+	}
+}
+
 func (s *MonitoringState) robotsDisallowed(site string, bot uint16, path string) bool {
 	c := s.connected.Load()
 	return c != nil && c.bots != nil && c.bots.RobotsDisallowed(site, bot, path)
 }
 
-// internals reads schild's own queues and stores.
+// internals reads schild's own queues and stores. The monitor asks once it has started, so
+// after load.
 func (s *MonitoringState) internals() func(full bool) GatewayInternals {
-	var storeBytes atomic.Int64
-	storeBytes.Store(s.core.Load().Store.SizeBytes())
 	return func(full bool) GatewayInternals {
 		c := s.core.Load()
 		var in GatewayInternals
@@ -151,11 +170,11 @@ func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 		in.EventsDroppedTotal = c.Events.Dropped()
 		in.EvalSlotsUsed, in.EvalSlotsMax = c.ForMonitoring.EvalSlots()
 		if full {
-			storeBytes.Store(c.Store.SizeBytes())
+			s.storeBytes.Store(s.storage.Database().SizeBytes())
 		}
-		in.StoreBytes = storeBytes.Load()
+		in.StoreBytes = s.storeBytes.Load()
 		in.StoreMaxBytes = int64(c.Config().Retention.MaxSizeMB) << 20
-		in.StoreCapUnreachable = c.ForMonitoring.StoreCapUnreachable()
+		in.StoreCapUnreachable = s.storage.SizeCapUnreachable()
 		return in
 	}
 }
