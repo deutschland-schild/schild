@@ -8,10 +8,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
@@ -81,6 +83,11 @@ func (s *ServerCheckService) GroupExchanges() []cluster.GroupExchange {
 // SharedValues are the accepted findings of all gateways.
 func (s *ServerCheckService) SharedValues() []cluster.SharedValue {
 	return []cluster.SharedValue{for_cluster.SharedAcceptedFindings(s, func() cluster.Group { return s.group })}
+}
+
+// OperatingSystemSource is the system of this server as its newest report names it.
+func (s *ServerCheckService) OperatingSystemSource() monitoring.OperatingSystemSource {
+	return for_monitoring.NewOperatingSystemOfReport(s)
 }
 
 // DashboardEndpoints are the operations of the Server section.
@@ -200,6 +207,7 @@ var (
 	_ servercheck.HostReports              = (*ServerCheckService)(nil)
 	_ cluster.HasGroupExchanges            = (*ServerCheckService)(nil)
 	_ cluster.HasSharedValues              = (*ServerCheckService)(nil)
+	_ monitoring.ProvidesOperatingSystem   = (*ServerCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*ServerCheckService)(nil)
 	_ servercheck.CheckedHosts             = (*ServerCheckService)(nil)
 	_ servercheck.HasServers               = (*ServerCheckService)(nil)

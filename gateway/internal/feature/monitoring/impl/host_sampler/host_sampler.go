@@ -12,6 +12,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"golang.org/x/sys/unix"
 )
 
@@ -21,6 +22,9 @@ import (
 type HostSampler struct {
 	// dependencies
 	cfg HostSamplerConfig
+
+	// instantiated
+	hostOS func() *HostOS
 
 	// state
 	previous       previousReading
@@ -45,8 +49,8 @@ type HostSamplerConfig struct {
 	StoragePath string
 	Started     time.Time
 	Version     string
-	// OS returns the latest local FEAT-16 host report's OS (nil: uname only).
-	OS func() *HostOS
+	// OperatingSystem knows the system from the server itself (nil: uname only).
+	OperatingSystem monitoring.OperatingSystemSource
 }
 
 // SamplerBudget is the budget of one sample (spec: at most 50 ms CPU).
@@ -112,7 +116,10 @@ func NewHostSampler(cfg HostSamplerConfig) *HostSampler {
 	if cfg.Root == "" {
 		cfg.Root = "/"
 	}
-	s := &HostSampler{cfg: cfg, statfs: statfs, rootOn: map[rootPair]int{}}
+	if cfg.OperatingSystem == nil {
+		cfg.OperatingSystem = monitoring.UnknownOperatingSystem.OperatingSystemSource()
+	}
+	s := &HostSampler{cfg: cfg, hostOS: hostOS(cfg.OperatingSystem), statfs: statfs, rootOn: map[rootPair]int{}}
 	s.runtimeMetrics = []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/sched/goroutines:goroutines"}, {Name: "/gc/pauses:seconds"}}
 	return s
 }
@@ -210,11 +217,9 @@ func (s *HostSampler) Take(now time.Time) *HostSample {
 }
 
 func (s *HostSampler) os(snap *ServerSnapshot, unav func(string, string)) {
-	if s.cfg.OS != nil {
-		if o := s.cfg.OS(); o != nil {
-			snap.OS = o
-			return
-		}
+	if o := s.hostOS(); o != nil {
+		snap.OS = o
+		return
 	}
 	var u unix.Utsname
 	if err := unix.Uname(&u); err != nil {

@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -66,9 +65,9 @@ type MonitoringState struct {
 // connectedModules are the other modules of one config that the monitoring calls, nil
 // for each that is missing.
 type connectedModules struct {
-	bots        bots.Bots
-	hostReports servercheck.HostReports
-	observers   []monitoring.RequestObserver
+	bots            bots.Bots
+	operatingSystem monitoring.OperatingSystemSource // never nil
+	observers       []monitoring.RequestObserver
 }
 
 // OpenMonitoringState opens the files of the monitoring as the settings want it. It never
@@ -89,7 +88,7 @@ func OpenMonitoringState(c modules.SchildCore, cfg config.MonitoringConfig) *Mon
 		Websites:    cfg.Websites,
 		Log:         c.Log,
 		Sampler: host_sampler.HostSamplerConfig{Linux: runtime.GOOS == "linux", Host: cfg.HostOn(), Mounts: cfg.Mounts,
-			Interfaces: cfg.Interfaces, Started: c.Started, Version: "schild " + buildinfo.Version, OS: s.hostOS()},
+			Interfaces: cfg.Interfaces, Started: c.Started, Version: "schild " + buildinfo.Version, OperatingSystem: s},
 		Internals: s.internals(),
 	}, time.Now())
 	if err != nil {
@@ -158,6 +157,15 @@ func (s *MonitoringState) load(c modules.SchildCore, from storage.Storage) {
 func (s *MonitoringState) robotsDisallowed(site string, bot uint16, path string) bool {
 	c := s.connected.Load()
 	return c != nil && c.bots != nil && c.bots.RobotsDisallowed(site, bot, path)
+}
+
+// OperatingSystem asks the module of the config that runs: the sampler outlives it.
+func (s *MonitoringState) OperatingSystem(ctx context.Context) (monitoring.OperatingSystem, bool) {
+	c := s.connected.Load()
+	if c == nil {
+		return monitoring.OperatingSystem{}, false
+	}
+	return c.operatingSystem.OperatingSystem(ctx)
 }
 
 // internals reads schild's own queues and stores. The monitor asks once it has started, so
@@ -245,3 +253,5 @@ func (s *MonitoringState) close() {
 		}
 	}
 }
+
+var _ monitoring.OperatingSystemSource = (*MonitoringState)(nil)

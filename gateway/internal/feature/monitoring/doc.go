@@ -22,6 +22,8 @@
 //   - StorageBounds: how much the monitoring may store. The disk budget asks the module,
 //     and its factory (PlansStorage) before a gateway runs
 //   - Settings: whether it is on, and how long it keeps what
+//   - ProvidesOperatingSystem: a module that looks at the server itself says what system it
+//     has. The monitoring asks it, because it often runs in a container
 //   - for_cluster: every gateway of a group has the numbers and the single requests of all
 //
 // # Implementation idea

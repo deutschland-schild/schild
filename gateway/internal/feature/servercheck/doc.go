@@ -15,7 +15,7 @@
 //
 //   - CheckedHosts: the servers, their findings and their agents. for_dashboard_api asks it
 //   - HasServers: the Server card on the overview of the dashboard
-//   - HostReports: the monitoring reads the system of this server from its report
+//   - for_monitoring: the monitoring shows the system of this server that its report names
 //   - for_cluster: the group brings the report of each gateway to the others, and shares the
 //     accepted findings
 //   - `schild check` runs the check on the host, and `schild check install` sets it up as a
