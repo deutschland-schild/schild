@@ -69,7 +69,6 @@ type moduleSet struct {
 	// caddyfile changes the Caddyfile while the gateway runs.
 	caddyfile          modules.LoadsSiteBlocks
 	takeSettings       []modules.TakesSettings
-	locksWebsites      []modules.LocksWebsites
 	pausesChanges      []modules.PausesChangesDuringReload
 	hasWebsiteSettings []modules.HasWebsiteSettings
 	hasCommands        []host_commands.HasCommands
@@ -194,7 +193,6 @@ func (set *moduleSet) connect() (err error) {
 	}
 	set.takeEvents = modules.All[modules.EventLogObserver](set.running)
 	set.takeSettings = modules.All[modules.TakesSettings](set.running)
-	set.locksWebsites = modules.All[modules.LocksWebsites](set.running)
 	set.pausesChanges = modules.All[modules.PausesChangesDuringReload](set.running)
 	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
 	set.hasCommands = modules.All[host_commands.HasCommands](set.running)

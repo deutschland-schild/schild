@@ -35,10 +35,10 @@
 //     What it compares with the config that runs lies in RunningConfig.
 //   - The rules of the core are few: the admin API, no ACME server, the root of the
 //     certificate storage, the addresses. Every other rule belongs to a module and lies in
-//     its folder for_caddy_config. TEMPORARY: the rule of a locked website is still
-//     here (RFC-0174, 3.9).
+//     its folder for_caddy_config.
 //   - The report of a Caddyfile (Ingress.Check) lists the sites as the operator wrote them,
 //     so it is read before a module changes the config (site_routes).
 //   - A config whose sites the operator wrote as JSON for a Caddy of his own does not come
-//     through here: schild does not know its sites.
+//     through here: schild does not know its sites. At a reload a module can still refuse it
+//     (ConfigFor.CheckUnknownSites).
 package caddy_config

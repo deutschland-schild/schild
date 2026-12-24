@@ -71,9 +71,6 @@ func (gw *Gateway) checkLoaded(cfg *config.Site, file *caddy_config.Caddyfile, l
 	if err := running.CheckSameStorage(n.Ingress); err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
-	if err := gw.checkLocked(running, n); err != nil {
-		return nil, fmt.Errorf("ingress: %w", err)
-	}
 	return n, nil
 }
 

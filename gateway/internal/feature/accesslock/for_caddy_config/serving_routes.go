@@ -1,4 +1,4 @@
-package caddy_config
+package for_caddy_config
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
-// RoutesServing returns everything in an adapted config that can decide a
+// routesServing returns everything in an adapted config that can decide a
 // request for a name one of patterns matches: per server the routes whose
 // host matchers overlap a pattern, in their order, the routes of its
 // handle_errors likewise, its named routes, and its settings: the TLS
@@ -33,7 +33,7 @@ import (
 // A pattern is a host as contract/websites normalises it, with "*" for one
 // label. A route counts when the check cannot say that it does not: without
 // a host matcher, with a host it cannot read, with a placeholder.
-func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, error) {
+func routesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, error) {
 	var c adaptedConfig
 	if err := json.Unmarshal(cfgJSON, &c); err != nil {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
@@ -70,7 +70,7 @@ func RoutesServing(cfgJSON []byte, patterns []string, anyName bool) ([]string, e
 	return out, nil
 }
 
-// adaptedConfig is the part of an adapted config that RoutesServing reads:
+// adaptedConfig is the part of an adapted config that routesServing reads:
 // its servers, its tls app and its other apps.
 type adaptedConfig struct {
 	Apps struct {
@@ -81,7 +81,7 @@ type adaptedConfig struct {
 	} `json:"apps"`
 }
 
-// adaptedServer is the part of a server that RoutesServing reads for its
+// adaptedServer is the part of a server that routesServing reads for its
 // routes.
 type adaptedServer struct {
 	Listen []string          `json:"listen"`
@@ -92,7 +92,7 @@ type adaptedServer struct {
 	NamedRoutes map[string]json.RawMessage `json:"named_routes"`
 }
 
-// servingContext holds what every helper of RoutesServing filters by.
+// servingContext holds what every helper of routesServing filters by.
 type servingContext struct {
 	patterns []string
 	anyName  bool

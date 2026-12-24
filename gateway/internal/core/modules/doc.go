@@ -15,10 +15,10 @@
 //
 //   - SchildServiceFactory and SchildService: how a module is built, started and stopped
 //     (module.go, slots.go).
-//   - AddsSiteBlocks, ChangesCaddyConfig, ChecksCaddyConfig: its part in the config of Caddy,
-//     all of the factory, because a config is checked before there is a service.
-//   - PausesChangesDuringReload, LocksWebsites, HasWebsiteSettings: what a reload has to
-//     know.
+//   - AddsSiteBlocks, ChangesCaddyConfig, ChecksCaddyConfig, ChecksUnknownSites: its part in
+//     the config of Caddy, all of the factory, because a config is checked before there is a
+//     service.
+//   - PausesChangesDuringReload, HasWebsiteSettings: what a reload has to know.
 //   - HasOwnListener, HasGroupJobs, EventLogObserver: what it opens,
 //     checks on the host, does once for its group, and wants to hear.
 //

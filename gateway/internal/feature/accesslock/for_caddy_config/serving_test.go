@@ -1,4 +1,4 @@
-package caddy_config
+package for_caddy_config
 
 import (
 	"encoding/json"
@@ -83,7 +83,7 @@ func TestRoutesServing(t *testing.T) {
 	shop := `{"match":[{"host":["shop.example"]}]}`
 	serving := func(c []byte) []string {
 		t.Helper()
-		out, err := RoutesServing(c, []string{"intern.example"}, false)
+		out, err := routesServing(c, []string{"intern.example"}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -142,15 +142,15 @@ func TestBlocksServing(t *testing.T) {
 		{Addresses: []string{":8080", "c.example:8080"}, Schild: true},
 		{Addresses: []string{"x.*.example"}, Schild: true},
 	}
-	got := BlocksServing(blocks, []string{"*.intern.example"}, false)
+	got := blocksServing(blocks, []string{"*.intern.example"}, false)
 	if len(got) != 3 {
 		t.Fatalf("%q", got)
 	}
 	swapped := []websites.Block{blocks[0], blocks[3], blocks[2], blocks[1]}
-	if slices.Equal(BlocksServing(swapped, []string{"*.intern.example"}, false), got) {
+	if slices.Equal(blocksServing(swapped, []string{"*.intern.example"}, false), got) {
 		t.Fatal("the order of the blocks does not count")
 	}
-	if all := BlocksServing(blocks, nil, true); len(all) != 4 {
+	if all := blocksServing(blocks, nil, true); len(all) != 4 {
 		t.Fatalf("every block counts for the block without a host: %q", all)
 	}
 }
@@ -161,12 +161,12 @@ func TestWebsitesServing(t *testing.T) {
 		{ID: "x._.example", Hosts: []string{"x.*.example"}},
 		{ID: "shop.example", Hosts: []string{"shop.example"}},
 	}
-	got := WebsitesServing(ws, []string{"x.*.example"}, false)
+	got := websitesServing(ws, []string{"x.*.example"}, false)
 	want := []string{"c.example\x00c.example *.intern.example", "x._.example\x00x.*.example"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q", got)
 	}
-	if n := len(WebsitesServing(ws, []string{"x.*.example"}, true)); n != 3 {
+	if n := len(websitesServing(ws, []string{"x.*.example"}, true)); n != 3 {
 		t.Fatalf("every name: %d websites", n)
 	}
 }
@@ -180,11 +180,11 @@ func TestRoutesServingTLS(t *testing.T) {
 	base := cfg(mtls, "", `"intern.example"`)
 	same := func(name string, other []byte, want bool) {
 		t.Helper()
-		a, err := RoutesServing(base, []string{"intern.example"}, false)
+		a, err := routesServing(base, []string{"intern.example"}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := RoutesServing(other, []string{"intern.example"}, false)
+		b, err := routesServing(other, []string{"intern.example"}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -212,11 +212,11 @@ func TestRoutesServingAround(t *testing.T) {
 	base := cfg("", "", "", "", "")
 	same := func(name string, other []byte, want bool) {
 		t.Helper()
-		a, err := RoutesServing(base, []string{"intern.example"}, false)
+		a, err := routesServing(base, []string{"intern.example"}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := RoutesServing(other, []string{"intern.example"}, false)
+		b, err := routesServing(other, []string{"intern.example"}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -272,7 +272,7 @@ func TestRoutesServingOwnRoutes(t *testing.T) {
 	}
 	serving := func(c []byte) []string {
 		t.Helper()
-		out, err := RoutesServing(c, []string{"intern.example"}, false)
+		out, err := routesServing(c, []string{"intern.example"}, false)
 		if err != nil {
 			t.Fatal(err)
 		}

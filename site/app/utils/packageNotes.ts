@@ -29,6 +29,7 @@ export const packageNotes: Record<string, string> = {
   'core/stats': 'Maintains rolling counters in memory.',
   'feature/accesslock': 'Defines what others can ask the access locks and maintenance modes.',
   'feature/accesslock/caddymodule': 'Registers the access lock as a Caddy module.',
+  'feature/accesslock/for_caddy_config': 'Refuses a reload that changes how a locked website is served.',
   'feature/accesslock/for_cluster': 'Shares the access locks and maintenance modes with the group.',
   'feature/accesslock/for_dashboard_api': 'Adds the endpoints for access locks and maintenance modes to the dashboard API.',
   'feature/accesslock/for_hot_path': 'Answers requests to a closed website: the login form, and the pages of the lock and the maintenance mode.',

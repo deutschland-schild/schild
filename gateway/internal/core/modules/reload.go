@@ -9,16 +9,6 @@ import (
 
 // What a reload and the modules know of each other.
 
-// LocksWebsites is a module that keeps visitors out of websites. While a
-// website is locked, a reload that changes how it is served is refused: it
-// could open the website.
-//
-// TEMPORARY: the comparison becomes a check of accesslock itself (RFC-0174).
-type LocksWebsites interface {
-	// LockedWebsites are the ids of the websites that are locked now.
-	LockedWebsites() []string
-}
-
 // PausesChangesDuringReload is a service that changes nothing of its own while a config is
 // checked and swapped. Otherwise a website could be locked after the check has found it open,
 // and the new config would serve it without the lock.

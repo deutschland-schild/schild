@@ -58,6 +58,20 @@ func (f ConfigFor) checkByModules(next, running []byte, websites *sites.View) (f
 	return found
 }
 
+// CheckUnknownSites asks the modules about a reload to a config whose sites the operator
+// wrote in the JSON of Caddy.
+func (f ConfigFor) CheckUnknownSites() error {
+	of := modules.CaddyConfigFor{Site: f.Site, DataDir: f.DataDir, RunningWebsites: f.RunningWebsites}
+	for _, id := range slices.Sorted(maps.Keys(f.Loaded)) {
+		if m, ok := f.Loaded[id].(modules.ChecksUnknownSites); ok {
+			if err := m.CheckUnknownSites(of); err != nil {
+				return fmt.Errorf("module %s: %w", id, err)
+			}
+		}
+	}
+	return nil
+}
+
 // linesOf is the text of each error in an errors.Join, and that of err for any other.
 func linesOf(err error) []string {
 	joined, ok := err.(interface{ Unwrap() []error })

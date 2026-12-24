@@ -1,4 +1,4 @@
-package caddy_config
+package for_caddy_config
 
 import (
 	"bytes"

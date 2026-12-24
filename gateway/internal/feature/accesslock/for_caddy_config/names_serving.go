@@ -1,4 +1,4 @@
-package caddy_config
+package for_caddy_config
 
 import (
 	"fmt"
@@ -8,14 +8,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 )
 
-// BlocksServing returns the site blocks that decide which website a name
+// blocksServing returns the site blocks that decide which website a name
 // one of patterns matches belongs to, in the order of the Caddyfile: the
 // blocks with an address that overlaps a pattern, with an address without a
 // host, or with an address the check cannot read. A schild handler without
 // a website of its own (in a route without a host matcher, in a named
 // route) looks the Host up in the websites, and those come from the blocks
 // and their order, which the routes do not show in full.
-func BlocksServing(blocks []websites.Block, patterns []string, anyName bool) []string {
+func blocksServing(blocks []websites.Block, patterns []string, anyName bool) []string {
 	var out []string
 	for _, b := range blocks {
 		serves := anyName
@@ -38,12 +38,12 @@ func BlocksServing(blocks []websites.Block, patterns []string, anyName bool) []s
 	return out
 }
 
-// WebsitesServing returns the websites with a host that overlaps a pattern,
+// websitesServing returns the websites with a host that overlaps a pattern,
 // in their order, each with its hosts. A name that two wildcard hosts match
 // equally well belongs to the earlier website, and the order of the websites
 // is the order of their first blocks: a new first block that shares no name
 // with a locked website can still move another website in front of it.
-func WebsitesServing(ws []websites.Website, patterns []string, anyName bool) []string {
+func websitesServing(ws []websites.Website, patterns []string, anyName bool) []string {
 	var out []string
 	for _, w := range ws {
 		if anyName || namesOverlap(w.Hosts, patterns) {
