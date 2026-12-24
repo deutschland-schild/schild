@@ -92,7 +92,7 @@ watch(path, () => { if (detail.value) detail.value.scrollTop = 0 })
           <button v-for="item in children(path)" :key="item.path" @click="open(item.path)">{{ item.path }}</button>
         </div>
         <template v-else>
-          <button v-for="[name,title] in [['feature/hot_path/impl/gate','Follow a request'],['feature/behaviour/impl/behaviour_engine','Explore rate limits and presets'],['feature/dashboard','Find the APIs'],['cluster','See how gateways synchronize']]" :key="name" class="start" @click="open(name)">
+          <button v-for="[name,title] in [['feature/hot_path/impl/request_path','Follow a request'],['feature/behaviour/impl/behaviour_engine','Explore rate limits and presets'],['feature/dashboard','Find the APIs'],['cluster','See how gateways synchronize']]" :key="name" class="start" @click="open(name)">
             {{ title }} <ChevronRight />
           </button>
         </template>

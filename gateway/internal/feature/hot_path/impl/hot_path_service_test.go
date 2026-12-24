@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -113,7 +113,7 @@ func TestGroupDecidesAboutTraffic(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
-			g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
+			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
 			g.RulesOff = func() bool { return true }
 			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
 			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {
@@ -121,7 +121,7 @@ func TestGroupDecidesAboutTraffic(t *testing.T) {
 			}
 			s.TakeOver()
 			w := httptest.NewRecorder()
-			g.Handler(http.NotFoundHandler()).ServeHTTP(w, httptest.NewRequest("GET", gate.ReadyPath, nil))
+			g.Handler(http.NotFoundHandler()).ServeHTTP(w, httptest.NewRequest("GET", request_path.ReadyPath, nil))
 			if w.Code != tc.status || w.Header().Get("Connection") != tc.connection {
 				t.Errorf("status %d, Connection %q, want %d, %q", w.Code, w.Header().Get("Connection"), tc.status, tc.connection)
 			}
@@ -171,7 +171,7 @@ func TestBuildWithoutAStage(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
-			g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
+			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
 			g.RulesOff = func() bool { return true }
 			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
 			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {

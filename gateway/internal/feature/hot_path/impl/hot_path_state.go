@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
@@ -19,7 +19,7 @@ import (
 // HotPathState outlives a reload: the gate with its counts, and the open
 // connections. A request on its way belongs to it and to no config.
 type HotPathState struct {
-	Gate *gate.Gate
+	Gate *request_path.Gate
 	// Connections bounds the open connections (ADR-0003).
 	Connections *connlimit.Limiter
 
@@ -49,7 +49,7 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	s := &HotPathState{memory: mem, metrics: metrics.NoMetrics.Metrics(), dataDir: c.DataDir, log: c.Log, loops: background_loops.BackgroundLoops{Log: c.Log}}
 	bodies, requests := bodyLimits(cfg, mem, c.Log)
 	s.Connections = s.newConnectionLimits(c, requests)
-	s.Gate = gate.New(gate.Settings{Mode: cfg.Mode, Limits: hard_limits.Limits{Body: int64(cfg.WAF.RequestBodyLimitBytes), Raw: cfg.WAF.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
+	s.Gate = request_path.New(request_path.Settings{Mode: cfg.Mode, Limits: hard_limits.Limits{Body: int64(cfg.WAF.RequestBodyLimitBytes), Raw: cfg.WAF.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
 		Body: bodies, Requests: requests, Resolver: c.ForHotPath.Resolver})
 	s.Gate.RulesOff = c.ForHotPath.RulesOff
 	s.Gate.Metrics = s.metrics

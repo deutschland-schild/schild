@@ -19,7 +19,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
   - Scoped to a whole website (`site`) or specific path prefixes (`paths`, covering all subpaths beneath each configured prefix).
   - Conditions use strict **`AND` logic**: every configured condition (shared Argon2id password, explicit IP/CIDR addresses, operator own networks) must hold; no automatic expiry (stays active until lifted).
   - Browser sign-in runs at `POST /.schild/access/login` with signed `HttpOnly` session cookies replicated across cluster nodes (`ClassLogins` / `ClassAccess`).
-  - Runs at the very top of `internal/feature/hot_path/impl/gate` (right after allowlist lookup) so nothing of a locked website reaches the backend or WAF without authorization.
+  - Runs at the very top of `internal/feature/hot_path/impl/request_path` (right after allowlist lookup) so nothing of a locked website reaches the backend or WAF without authorization.
 - **Maintenance mode:** Independent switch per website alongside the access lock; serves a calm `503` maintenance page with optional custom message to visitors while still letting own networks through when configured.
 - **Fail-closed lock file (`<storage>/access/active.json`):** Written at startup and on every lock/maintenance change so external front proxies (`schild front`, nginx/Caddy templates) refuse fail-open (`503`) whenever any lock is active or the marker file is unreadable.
 - **Reload safety:** `schild reload` refuses any Caddyfile change that would remove a website or host currently under an active access lock or maintenance mode. A config that does not come from Schild (no `--adapter schild`) is refused by a gateway that started with a Caddyfile from Schild. A Caddy built with `xcaddy` that runs a Caddyfile of its own refuses every reload while a lock or a maintenance mode is on.
@@ -45,5 +45,5 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 - **Implementation:** `gateway/internal/feature/accesslock/impl/` (the Caddy module `schild.accesslock`; a build without it closes no website), `gateway/internal/feature/accesslock/for_hot_path/` (its stage of the hot path with the pages and the login), `gateway/internal/feature/accesslock/for_caddy_config/` (a reload keeps the routes of a locked website), `gateway/internal/feature/accesslock/impl/command_lock.go`, `dashboard/apps/client-dashboard/src/views/WebsiteAccessView.vue`
 - **Contracts:** `contract/access/`, `contracts/vectors/access-gate/`
-- **Tests:** `gateway/internal/feature/accesslock/{caddymodule,for_caddy_config,for_hot_path,impl}/*_test.go`, `gateway/internal/feature/hot_path/impl/gate/access_test.go`, `gateway/internal/host/failopen/*_test.go`
+- **Tests:** `gateway/internal/feature/accesslock/{caddymodule,for_caddy_config,for_hot_path,impl}/*_test.go`, `gateway/internal/feature/hot_path/impl/request_path/access_test.go`, `gateway/internal/host/failopen/*_test.go`
 - **Related ADRs:** [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

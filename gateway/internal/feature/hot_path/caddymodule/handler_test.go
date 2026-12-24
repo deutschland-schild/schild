@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 )
 
 // TestHandlerNeedsPlugin: in a Caddy without the app module schild of
@@ -54,7 +54,7 @@ func TestHandlerWithoutGateAnswers503(t *testing.T) {
 // its gate once it has started.
 func TestRequestWaitsForTheStart(t *testing.T) {
 	gw := &gateway_of_config.Gateway{Started: make(chan struct{})}
-	want := new(gate.Gate)
+	want := new(request_path.Gate)
 	go func() {
 		time.Sleep(20 * time.Millisecond)
 		gw.HotPath = impl.NewHotPathService(&impl.HotPathState{Gate: want})

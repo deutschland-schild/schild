@@ -61,7 +61,7 @@ gateway-race: ## tests with the race detector (needs cgo; short mode like make t
 	cd gateway && export CGO_ENABLED=1 && $(call GATEWAY_GO_TEST,-race $(GO_TEST_FLAGS))
 
 gateway-bench: ## B01-style overhead benchmarks (gate, WAF, full Caddy path)
-	cd gateway && $(GO) test -run '^$$' -bench . -benchtime 3s ./internal/feature/hot_path/impl/gate ./internal/feature/waf/impl/engine ./internal/core/caddymodule
+	cd gateway && $(GO) test -run '^$$' -bench . -benchtime 3s ./internal/feature/hot_path/impl/request_path ./internal/feature/waf/impl/engine ./internal/core/caddymodule
 
 gateway-coraza: ## Coraza conformance of all valid SecLang vectors
 	cd gateway && $(GO) test -count=1 -run 'TestCoraza|TestCRSLoadsAndScores|TestArgumentsLimit' -v ./internal/feature/waf/impl/engine

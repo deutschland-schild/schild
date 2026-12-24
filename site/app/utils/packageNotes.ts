@@ -103,7 +103,7 @@ export const packageNotes: Record<string, string> = {
   'feature/hot_path/impl/admission/connlimit': 'Bounds the number of open incoming connections.',
   'feature/hot_path/impl/admission/memlimit': 'Sets the Go runtime memory limit for the gateway.',
   'feature/hot_path/impl/admission/waitpage': 'Serves the waiting page when capacity is limited.',
-  'feature/hot_path/impl/gate': 'Coordinates one HTTP request from the initial checks through inspection and the final handoff to the next handler.',
+  'feature/hot_path/impl/request_path': 'Coordinates one HTTP request from the initial checks through inspection and the final handoff to the next handler.',
   'feature/hot_path/impl/reload_socket': 'Keeps the listening sockets open over every reload.',
   'feature/hot_path/impl/request_counters': 'Counts the requests of the last 24 hours in memory.',
   'feature/humancheck': 'Defines how the policies of the browser check are changed, and what its stage of the hot path needs.',

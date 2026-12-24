@@ -11,7 +11,7 @@ summary: Runs schild as an embedded Caddy v2 ingress (default) or HTTP reverse p
 
 ## 1. Purpose & Scope
 
-Schild operates in two deployment modes feeding the exact same request pipeline (`internal/feature/hot_path/impl/gate`):
+Schild operates in two deployment modes feeding the exact same request pipeline (`internal/feature/hot_path/impl/request_path`):
 
 1. **Ingress mode (default):** Embedded Caddy v2 (`v2.11.9`) on ports `80`/`443` with TLS/ACME, loading the operator's Caddyfile with the `schild` directive.
 2. **Proxy mode:** Plain HTTP reverse proxy (`listen.proxy`, default `0.0.0.0:8080`, `schild init` writes `127.0.0.1:8080`) behind nginx, Apache, `schild front`, or a load balancer.

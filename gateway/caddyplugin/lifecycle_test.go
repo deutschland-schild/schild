@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -223,7 +223,7 @@ func loadSite(t *testing.T, path string) *App {
 }
 
 // gateOf is the gate the handlers of a loaded config get.
-func gateOf(t *testing.T, a *App) *gate.Gate {
+func gateOf(t *testing.T, a *App) *request_path.Gate {
 	t.Helper()
 	g, err := a.Acquire("")
 	if err != nil {
@@ -237,7 +237,9 @@ func gateOf(t *testing.T, a *App) *gate.Gate {
 }
 
 // gateIn is the gate of a running gateway.
-func gateIn(gw *core.Gateway) *gate.Gate { return gw.HotPath().(*hot_path.HotPathService).Gate() }
+func gateIn(gw *core.Gateway) *request_path.Gate {
+	return gw.HotPath().(*hot_path.HotPathService).Gate()
+}
 
 // sessionOf is the running gateway behind a loaded config.
 func sessionOf(a *App) *core.Gateway { return a.st.app }

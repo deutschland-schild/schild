@@ -66,7 +66,7 @@
 //   - A request that cannot be inspected gets 503: no rules yet, no free slot, a check that
 //     takes too long, a panic.
 //   - A WebSocket holds its request until it ends, so the gate counts the open ones and
-//     knows which began on a config before (impl/gate, openStreams). Caddy has no numbers
+//     knows which began on a config before (impl/request_path, openStreams). Caddy has no numbers
 //     for them.
 //   - A listening socket stays open over a reload (impl/reload_socket), so that no visitor
 //     loses a connection.

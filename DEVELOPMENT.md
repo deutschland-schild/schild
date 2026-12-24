@@ -32,7 +32,7 @@ python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 | Layer | Path | Responsibility |
 | --- | --- | --- |
 | Contracts between modules | `gateway/internal/core/modules` | What the core and the modules know of each other |
-| Request gate | `gateway/internal/feature/hot_path/impl/gate` | Checks each HTTP request in a fixed order |
+| Request gate | `gateway/internal/feature/hot_path/impl/request_path` | Checks each HTTP request in a fixed order |
 | Core | `gateway/internal/core/*` | What every feature needs: `caddymodule`, `gateway_of_config`, `sites`, `jobs`, `metrics`, `ratelog`, `released_clients`, `host_commands` |
 | Protections | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`: self-contained, no imports between them |
 | Other features | `gateway/internal/feature/*` | `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck` (with `host_check`, `host_agent`, `host_cli`, `host_setup`), `waf` (with `ruleset`), `waf_crowdsec` |

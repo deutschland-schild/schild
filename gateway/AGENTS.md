@@ -15,7 +15,7 @@ The request path is one chain, top-down, and imports only point down:
 | Layer | Package | You touch it when… |
 | --- | --- | --- |
 | Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `ConnectsToOthers`, `AddsSiteBlocks`, …) |
-| Request gate | `internal/feature/hot_path/impl/gate` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
+| Request gate | `internal/feature/hot_path/impl/request_path` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
 | Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `gateway_of_config`, `sites`, `jobs`, `metrics`, `ratelog`, `released_clients`, `host_commands` |
 | Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck` |
 | Other features | `internal/feature/*` | Changing one capability around them: `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
@@ -26,7 +26,7 @@ The request path is one chain, top-down, and imports only point down:
 | Wiring root | `internal/core` | Constructing components, swaps, loops, listeners |
 
 One request: Caddy calls `http.handlers.schild` (`feature/hot_path/caddymodule`), which
-has the one `gate.Gate` from the module `schild.hot_path`. A build without it is refused. `Gate.Serve` runs the stages, each reading compiled state
+has the one `request_path.Gate` from the module `schild.hot_path`. A build without it is refused. `Gate.Serve` runs the stages, each reading compiled state
 from an `atomic.Pointer`; a rule swap is compile-once, swap-once in the
 background. Management packages never wrap the hot path. The hot-path packages
 (`hotPathPackages` in `arch_test.go`) never import `store` or a management package. The request path
@@ -104,7 +104,7 @@ make gateway-test          # vet (dev and release tags) + full suite (internal/c
 Use `make gateway-unit` while editing and `make gateway-test` before a commit:
 `internal/core` starts real gateways and measures time windows, so `gateway-test`
 runs it in separate processes (`APP_TEST_PROCS`). `make gateway-bench` runs the
-overhead benchmarks (`internal/feature/hot_path/impl/gate`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
+overhead benchmarks (`internal/feature/hot_path/impl/request_path`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
 In a sandbox with a read-only module cache, run Go with
 `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
 `/cache/go/mod`.

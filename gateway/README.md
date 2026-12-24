@@ -228,7 +228,7 @@ ADR-0014. One switch in `schild.yaml` (contracts v0.4, [contracts/config/example
 - **Additional runtime capabilities:** Dedicated readiness listener `listen.health` accepting PROXY protocol v1/v2 headers (FEAT-01, `internal/core/gateway.go`); declarative cluster-replicated website routes (`GET/PUT/DELETE /api/v0/routes`, `ClassRoutes` in [contracts/cluster.md](../contracts/cluster.md)); compiled-in Hetzner DNS ACME provider (`github.com/caddy-dns/hetzner/v2`, `internal/core/caddymodule/dns.go`); per-website rule repository states (`websites.<id>.rules.<repo>.state`, FEAT-02, FEAT-04); content-addressed rule exceptions (`id` = 64-hex SHA-256 + node-local `rule_number`, ADR-0006); integration API (module `integrationapi`, [docs/gateway/04-integration-api.md](../docs/gateway/04-integration-api.md)); separate tamper-checked audit log (`audit.db`, `audit.keep_days`, `audit.stream`, [contracts/audit.md](../contracts/audit.md)).
 - Operating it (German): [docs/gateway/02-betrieb.md](../docs/gateway/02-betrieb.md).
 
-## Request path (internal/feature/hot_path/impl/gate)
+## Request path (internal/feature/hot_path/impl/request_path)
 
 1. Client attribution (G5): TCP peer, or `X-Forwarded-For`/`Forwarded`/... only when the peer is in `ingress.trusted_proxies` (rightmost untrusted address wins). Without `client_ip_headers` a trusted peer's `X-Forwarded-For` is used. Too broad trusted ranges (< /8 IPv4, < /32 IPv6): forwarding headers are ignored, every client counts as its TCP peer, and the dashboard shows `trusted_proxies_too_broad` (FEAT-01).
 2. Allowlist (own IPs, ranges, DynDNS names, expiry; config + dashboard + CLI). `bypass_waf` skips everything, `no_block` inspects and logs but never blocks.

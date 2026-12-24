@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
@@ -24,7 +24,7 @@ type HotPathService struct {
 	state *HotPathState
 
 	// dependencies
-	asks gate.Modules // of Connect
+	asks request_path.Modules // of Connect
 
 	started bool
 }
@@ -128,7 +128,7 @@ func (s *HotPathService) Stop() {
 }
 
 // Gate checks the requests of the handler.
-func (s *HotPathService) Gate() *gate.Gate { return s.state.Gate }
+func (s *HotPathService) Gate() *request_path.Gate { return s.state.Gate }
 
 // Connections bounds the open connections of the listeners.
 func (s *HotPathService) Connections() *connlimit.Limiter { return s.state.Connections }

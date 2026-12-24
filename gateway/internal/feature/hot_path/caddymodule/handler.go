@@ -14,7 +14,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -25,7 +25,7 @@ func init() { caddy.RegisterModule(Handler{}) }
 var startWait = 10 * time.Second
 
 // gateOf is the gate of a request, nil when the gateway g does not start.
-func gateOf(ctx context.Context, g *gateway_of_config.Gateway) *gate.Gate {
+func gateOf(ctx context.Context, g *gateway_of_config.Gateway) *request_path.Gate {
 	select {
 	case <-g.Started: // always, but for the first moments of the process
 	default:
@@ -115,9 +115,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 	mark := markOf(r)
 	// One re-check state per request, shared by every schild evaluation of
 	// it, so a request schild inspects twice counts once (FEAT-11, FEAT-13 amendment).
-	st, _ := caddyhttp.GetVar(r.Context(), recheckVar).(*gate.Recheck)
+	st, _ := caddyhttp.GetVar(r.Context(), recheckVar).(*request_path.Recheck)
 	if st == nil {
-		st = gate.NewRecheck()
+		st = request_path.NewRecheck()
 		caddyhttp.SetVar(r.Context(), recheckVar, st)
 	}
 	tw := &trackWriter{ResponseWriter: w}
@@ -159,7 +159,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		}
 		if status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout {
 			// The proxy got no (timely) answer from the app (FEAT-11).
-			gate.NoteUpstream(w2, status)
+			request_path.NoteUpstream(w2, status)
 		}
 		if h.WriteErrors {
 			// Write the upstream error ourselves so that the gate records
@@ -171,7 +171,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		}
 		// Ingress mode: Caddy writes the error (handle_errors); the gate
 		// records the status it will get.
-		gate.NoteStatus(w2, status)
+		request_path.NoteStatus(w2, status)
 		st.MayFollow()
 		nextErr = e
 	}), st, h.Website)
@@ -179,7 +179,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 }
 
 // recheckVar is the Caddy request variable holding the request's
-// *gate.Recheck (unexported to configs as passedVar).
+// *request_path.Recheck (unexported to configs as passedVar).
 const recheckVar = "schild.recheck"
 
 // passedVar is the Caddy request variable that marks a request schild has

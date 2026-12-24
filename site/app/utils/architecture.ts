@@ -112,9 +112,9 @@ export const areas = [
 ]
 const code = (file: string) => sourceUrl('gateway/internal/' + file + '.go')
 const gate = {
-  ...gateway, name: 'Gate', area: 'internal/feature/hot_path/impl/gate',
+  ...gateway, name: 'Gate', area: 'internal/feature/hot_path/impl/request_path',
   description: 'Caddy hands each request to the gate. The gate checks access, evaluates rules and decides whether to stop the request or pass it on. Select a module to see how it connects to the gate.',
-  links: { 'Gate stages': code('feature/hot_path/impl/gate/doc'), ...gateway.links },
+  links: { 'Gate stages': code('feature/hot_path/impl/request_path/doc'), ...gateway.links },
 }
 const components = [
   gate,
@@ -126,12 +126,12 @@ const components = [
   {
     name: 'Browser', icon: 'visitor', area: 'Gate ↔ Browser check',
     description: 'When a policy requires verification, the gate can return a browser challenge before the request reaches the application.',
-    links: { 'Browser verification': feature('browser-check'), 'Challenge format': contract('human-check'), 'Gate integration': code('feature/hot_path/impl/gate/humancheck') },
+    links: { 'Browser verification': feature('browser-check'), 'Challenge format': contract('human-check'), 'Gate integration': code('feature/hot_path/impl/request_path/humancheck') },
   },
   {
     name: 'Rate limits', sync: 'Counters', icon: 'dashboard', area: 'Gate ↔ Rate limits',
     description: 'The gate checks request rates and behaviour scenarios against local counters. A scenario such as waf_repeat blocks a client that keeps tripping WAF rules. Cluster peers share counter updates in the background so a limit can account for traffic across gateways.',
-    links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('feature/hot_path/impl/gate/behaviour') },
+    links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('feature/hot_path/impl/request_path/behaviour') },
   },
   {
     name: 'Caddy', sync: 'Routes', icon: 'relay', area: 'Caddy → Gate',
@@ -141,12 +141,12 @@ const components = [
   {
     name: 'Access', sync: 'Settings', icon: 'log', area: 'Gate ↔ Access checks',
     description: 'The gate checks the policy for the requested website. Access locks and maintenance rules can stop the request here.',
-    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/hot_path/impl/gate/access') },
+    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/hot_path/impl/request_path/access') },
   },
   {
     name: 'WAF', sync: 'Settings', icon: 'shield', area: 'Gate ↔ WAF',
     description: 'The gate runs the firewall inspection with a time budget. Rule matches inform the decision. If inspection fails, the gate returns HTTP 503.',
-    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/hot_path/impl/gate/evaluate'), 'Rule handling': code('feature/hot_path/impl/gate/rules') },
+    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/hot_path/impl/request_path/evaluate'), 'Rule handling': code('feature/hot_path/impl/request_path/rules') },
   },
 ] as const
 

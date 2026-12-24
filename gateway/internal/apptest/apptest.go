@@ -70,7 +70,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
@@ -415,7 +415,7 @@ func InspectStageOf(gw *core.Gateway) *for_hot_path.InspectStage {
 }
 
 // GateOf is the gate that checks the requests of gw.
-func GateOf(gw *core.Gateway) *gate.Gate { return HotPathOf(gw).Gate() }
+func GateOf(gw *core.Gateway) *request_path.Gate { return HotPathOf(gw).Gate() }
 
 // adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it. Such
 // a JSON goes through the adapter again, because settings can change the rest of the

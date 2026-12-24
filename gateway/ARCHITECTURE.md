@@ -15,12 +15,12 @@ needs, and features that can be left out. Every feature but `waf_crowdsec`,
 | Folder | What lies there |
 | --- | --- |
 | `core/` | The wiring root, and what every feature needs: the config of Caddy for one application and the modules of the build (`caddymodule`), how a Caddy module finds the gateway of its config (`gateway_of_config`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), `sites`, `released_clients`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
-| `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/gate`), the limits of connections and memory and the waiting page (`impl/admission`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `audit_log` (who changed what), `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `events` (writes what happened), `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `preflight` (`schild preflight` and the checks of `schild run`, commands only), `servercheck`, `setup_wizard` (`schild init`, commands only), `status_command` (`schild status` and `schild health`, commands only), `storage` (`schild.db`; `storage/store`: SQLite, `storage/retention`: what deletes old data, `storage/diskbudget`: the space on the disk), `waf`, `waf_crowdsec` |
+| `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/request_path`), the limits of connections and memory and the waiting page (`impl/admission`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `audit_log` (who changed what), `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `events` (writes what happened), `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `preflight` (`schild preflight` and the checks of `schild run`, commands only), `servercheck`, `setup_wizard` (`schild init`, commands only), `status_command` (`schild status` and `schild health`, commands only), `storage` (`schild.db`; `storage/store`: SQLite, `storage/retention`: what deletes old data, `storage/diskbudget`: the space on the disk), `waf`, `waf_crowdsec` |
 | `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
 
-`internal/feature/hot_path/impl/gate` is the request path proper: it drives one HTTP request through
+`internal/feature/hot_path/impl/request_path` is the request path proper: it drives one HTTP request through
 attribution, limits, the timed WAF phases, the decision and the hand-over to
 the reverse proxy. `internal/core` is the **explicit wiring root**: it loads
 configuration, constructs every component and runs the
@@ -287,11 +287,11 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Topic | File |
 | --- | --- |
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
-| Request pipeline | [internal/feature/hot_path/impl/gate/gate.go](internal/feature/hot_path/impl/gate/gate.go) |
+| Request pipeline | [internal/feature/hot_path/impl/request_path/gate.go](internal/feature/hot_path/impl/request_path/gate.go) |
 | The gate and its features in one config | [internal/feature/hot_path/impl/hot_path_service.go](internal/feature/hot_path/impl/hot_path_service.go) |
 | What a feature can do with a request | [internal/feature/hot_path/stages.go](internal/feature/hot_path/stages.go), [inspection.go](internal/feature/hot_path/inspection.go), [finished_request.go](internal/feature/hot_path/finished_request.go) |
 | What the rules do with a request | [internal/feature/waf/for_hot_path/inspect_stage.go](internal/feature/waf/for_hot_path/inspect_stage.go) |
-| What the gate asks its modules | [internal/feature/hot_path/impl/gate/model.go](internal/feature/hot_path/impl/gate/model.go) (`Modules`) |
+| What the gate asks its modules | [internal/feature/hot_path/impl/request_path/model.go](internal/feature/hot_path/impl/request_path/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |
 | Caddy handler and directive | [internal/feature/hot_path/caddymodule/handler.go](internal/feature/hot_path/caddymodule/handler.go) |

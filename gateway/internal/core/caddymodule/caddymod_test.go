@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the handler and the directive
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -65,8 +65,8 @@ func TestEmbeddedCaddy(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
-	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, Resolver: res})
-	asks := gate.NoModules()
+	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: res})
+	asks := request_path.NoModules()
 	asks.Inspect = embedded_caddy.NewInspectStage(inst)
 	g.UseModules(asks)
 	g.SetReady(true)
@@ -113,7 +113,7 @@ func TestEmbeddedCaddy(t *testing.T) {
 	if hits.Load() != 1 {
 		t.Fatalf("backend hits %d", hits.Load())
 	}
-	if r, _ := get(gate.ReadyPath, nil); r.StatusCode != 200 {
+	if r, _ := get(request_path.ReadyPath, nil); r.StatusCode != 200 {
 		t.Fatal("readyz")
 	}
 	backend.Close()
@@ -134,8 +134,8 @@ func BenchmarkCaddyPath(b *testing.B) {
 		b.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
-	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, Resolver: res})
-	asks := gate.NoModules()
+	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: res})
+	asks := request_path.NoModules()
 	asks.Inspect = embedded_caddy.NewInspectStage(inst)
 	g.UseModules(asks)
 	g.SetReady(true)

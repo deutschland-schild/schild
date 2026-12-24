@@ -50,7 +50,7 @@ Inspects HTTP request phases 1 and 2 in-process via Coraza (`v3.8.1`) with atomi
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.waf` in `gateway/internal/feature/waf/` (contract: `.` and `ruleset/`; `config/`, `impl/engine/`, `impl/registry/`, `for_hot_path/` for the stage that inspects every request, `caddymodule/`), `gateway/internal/feature/waf_crowdsec/`, `gateway/internal/feature/hot_path/impl/gate/`, `gateway/internal/lib/decide/`, `gateway/internal/lib/blockpage/`, `gateway/internal/core/exceptions.go`
+- **Implementation:** the module `schild.waf` in `gateway/internal/feature/waf/` (contract: `.` and `ruleset/`; `config/`, `impl/engine/`, `impl/registry/`, `for_hot_path/` for the stage that inspects every request, `caddymodule/`), `gateway/internal/feature/waf_crowdsec/`, `gateway/internal/feature/hot_path/impl/request_path/`, `gateway/internal/lib/decide/`, `gateway/internal/lib/blockpage/`, `gateway/internal/core/exceptions.go`
 - **Contracts:** `contract/rules/`, `contract/crowdsec/`, `contract/seclang/`, `contract/agentapi/exceptions.go`
-- **Tests:** `gateway/internal/feature/waf/**/*_test.go`, `gateway/internal/core/waf_module_test.go`, `gateway/internal/feature/hot_path/impl/gate/withoutrules_test.go`, `gateway/caddyplugin/waf_reload_test.go`, `gateway/internal/lib/decide/*_test.go`, `make gateway-coraza`, `go-fuzz` (`FuzzValidate`)
+- **Tests:** `gateway/internal/feature/waf/**/*_test.go`, `gateway/internal/core/waf_module_test.go`, `gateway/internal/feature/hot_path/impl/request_path/withoutrules_test.go`, `gateway/caddyplugin/waf_reload_test.go`, `gateway/internal/lib/decide/*_test.go`, `make gateway-coraza`, `go-fuzz` (`FuzzValidate`)
 - **Related ADRs:** [`ADR-0004`](../adr/0004-unified-rule-repositories.md), [`ADR-0005`](../adr/0005-seclang-allowlist-subset.md), [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md)

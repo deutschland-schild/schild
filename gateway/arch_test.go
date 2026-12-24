@@ -22,7 +22,7 @@ const (
 // gone passes and checks nothing.
 var (
 	contractsPackage    = "internal/core/modules"
-	gatePackage         = "internal/feature/hot_path/impl/gate"
+	requestPathPackage  = "internal/feature/hot_path/impl/request_path"
 	corePackage         = "internal/core"
 	storePackage        = "internal/feature/storage/store"
 	storedEventsPackage = "internal/feature/events/stored_events"
@@ -188,7 +188,7 @@ func featureOf(pkg string) string {
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
 func TestNamedPackagesExist(t *testing.T) {
-	named := slices.Concat([]string{contractsPackage, gatePackage, corePackage, storePackage, auditLogPackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules, exportsMoreThanNeeded)
+	named := slices.Concat([]string{contractsPackage, requestPathPackage, corePackage, storePackage, auditLogPackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules, exportsMoreThanNeeded)
 	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -344,9 +344,9 @@ var moduleImportsForNow = map[string]string{
 	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/engine":                   "never: it runs a real gate behind Caddy for tests, no build has it",
 	"internal/apptest -> internal/feature/events/impl":                                      "never: it waits until the events are stored and checks each against its schema, no build has it",
 	"internal/apptest -> internal/feature/hot_path/impl":                                    "never: it sends requests through the gate without Caddy, no build has it",
-	"internal/apptest -> internal/feature/hot_path/impl/gate":                               "never: as internal/feature/hot_path/impl",
+	"internal/apptest -> internal/feature/hot_path/impl/request_path":                       "never: as internal/feature/hot_path/impl",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl":                     "never: it runs a real gate behind Caddy for tests, no build has it",
-	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/gate":                "never: as internal/feature/hot_path/impl",
+	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/request_path":        "never: as internal/feature/hot_path/impl",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/admission/connlimit": "never: as internal/feature/hot_path/impl",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec":                   "when the crowdsec rules are a module",
 	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":                     "when the crowdsec rules are a module",
@@ -461,7 +461,7 @@ func TestNoInitInFeaturesOrApp(t *testing.T) {
 // fmt.Print* on the hot path and in feature packages.
 func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != gatePackage && pkgRel != contractsPackage {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != requestPathPackage && pkgRel != contractsPackage {
 			return
 		}
 		ast.Inspect(file, func(n ast.Node) bool {

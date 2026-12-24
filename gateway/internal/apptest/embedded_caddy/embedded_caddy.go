@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -27,13 +27,13 @@ import (
 )
 
 // Bind makes g the gate of every config this test loads.
-func Bind(t testing.TB, g *gate.Gate) {
+func Bind(t testing.TB, g *request_path.Gate) {
 	t.Helper()
 	BindGateway(t, g, connlimit.New(connlimit.Options{}))
 }
 
 // BindGateway is Bind with the limiter l.
-func BindGateway(t testing.TB, g *gate.Gate, l *connlimit.Limiter) {
+func BindGateway(t testing.TB, g *request_path.Gate, l *connlimit.Limiter) {
 	t.Helper()
 	if IsBound() {
 		t.Fatal("another gate is bound")
@@ -59,7 +59,7 @@ func Stop() error { return caddy.Stop() }
 // RequestsSettled returns the request counter once it has
 // reached atLeast and stands still. schild counts a request after its response
 // is written, so a client can be ahead of the counter.
-func RequestsSettled(t testing.TB, g *gate.Gate, atLeast int64) int64 {
+func RequestsSettled(t testing.TB, g *request_path.Gate, atLeast int64) int64 {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	last := int64(-1)
@@ -77,15 +77,15 @@ func RequestsSettled(t testing.TB, g *gate.Gate, atLeast int64) int64 {
 }
 
 // NewGate is a gate that blocks what the CRS finds, and is in service.
-func NewGate(t testing.TB) *gate.Gate {
+func NewGate(t testing.TB) *request_path.Gate {
 	t.Helper()
 	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
-	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, Resolver: res})
-	asks := gate.NoModules()
+	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: res})
+	asks := request_path.NoModules()
 	asks.Inspect = NewInspectStage(inst)
 	g.UseModules(asks)
 	g.SetReady(true)
@@ -100,7 +100,7 @@ func NewInspectStage(rules *engine.Instance) *for_hot_path.InspectStage {
 }
 
 // InspectStageOf is the stage that NewGate gave to g.
-func InspectStageOf(g *gate.Gate) *for_hot_path.InspectStage {
+func InspectStageOf(g *request_path.Gate) *for_hot_path.InspectStage {
 	return g.Modules().Inspect.(*for_hot_path.InspectStage)
 }
 
