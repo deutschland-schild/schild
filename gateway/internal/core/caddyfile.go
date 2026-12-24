@@ -23,7 +23,7 @@ import (
 // configFor is what a config with the settings cfg and the modules loaded is made and
 // checked for: it takes the place of the one that runs.
 func (gw *Gateway) configFor(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) caddy_config.ConfigFor {
-	f := caddy_config.ConfigFor{Site: cfg, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, MaxTracked: gw.maxTrackedWebsites()}
+	f := caddy_config.ConfigFor{Site: cfg, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, MaxTracked: gw.maxTrackedWebsites(), InGroup: gw.membership != nil}
 	if gw.Sites != nil { // nil while the gateway is made
 		f.RunningWebsites = gw.Sites.View()
 	}

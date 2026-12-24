@@ -72,6 +72,7 @@ export const packageNotes: Record<string, string> = {
   'feature/cluster': 'Defines what the gateway asks its group of gateways.',
   'feature/cluster/caddymodule': 'Registers the group of gateways as a Caddy module.',
   'feature/cluster/config': 'Holds the settings of the group with their defaults and checks.',
+  'feature/cluster/for_caddy_config': 'Lets the gateways of a group share their certificates, and refuses a PROXY header from just anybody.',
   'feature/cluster/impl': 'Keeps this gateway in step with its group: settings, access, certificates, counts and what the dashboard shows of it.',
   'feature/cluster/impl/mesh': 'Manages peer membership and exchanges signed changes in the background. Requests never wait for a peer.',
   'feature/crawlers': 'Defines how the crawler policies are changed, and what its stage of the hot path needs.',

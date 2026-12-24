@@ -97,10 +97,6 @@ func (f ConfigFor) upstreamSite() ([]byte, error) {
 	if len(resolver.TooBroad()) > 0 {
 		trusted = nil // Caddy believes no forwarding header either (FEAT-01)
 	}
-	var grace time.Duration
-	if membership := membershipOf(f.Loaded); membership != nil {
-		grace = membership.DrainGrace
-	}
 	return caddymodule.BuildConfig(caddymodule.Options{Listen: cfg.Listen.Proxy, Upstream: cfg.Upstream.URL, UpstreamTimeout: time.Duration(cfg.Upstream.TimeoutMS) * time.Millisecond,
-		TrustedProxies: trusted, DataDir: f.DataDir, Grace: grace})
+		TrustedProxies: trusted, DataDir: f.DataDir})
 }

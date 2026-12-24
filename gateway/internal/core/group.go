@@ -111,7 +111,7 @@ var testGroupHashKey *[16]byte
 
 // joinerOf is the module of the group in the modules of a config, nil without it.
 func joinerOf(loaded map[string]modules.SchildServiceFactory) group.Joiner {
-	joiner, _ := loaded[caddy_config.ClusterModule].(group.Joiner)
+	joiner, _ := loaded["schild.cluster"].(group.Joiner)
 	return joiner
 }
 

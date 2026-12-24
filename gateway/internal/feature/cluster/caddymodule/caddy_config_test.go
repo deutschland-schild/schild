@@ -1,4 +1,4 @@
-package caddy_config_test
+package caddymodule
 
 import (
 	"encoding/json"
@@ -10,13 +10,12 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	cluster "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
 // ingressOf is the config of a Caddyfile, for a gateway that runs alone or in a group.
 func ingressOf(caddyfile, dataDir string, inGroup bool) (*caddy_config.Ingress, error) {
-	group := new(cluster.ClusterServiceFactory)
+	group := new(ClusterServiceFactory)
 	group.Enabled = inGroup
 	group.SetDefaults()
 	n, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: config.Ingress{Caddyfile: caddyfile}}, DataDir: dataDir,
@@ -105,5 +104,32 @@ func TestClusterIngressSharesStorageAndTicketKeys(t *testing.T) {
 	_, err = ingressOf(write("{\n\tauto_https off\n\tstorage consul {\n\t}\n}\n"+site), dataDir, true)
 	if err == nil {
 		t.Skip("no other storage module in this build to adapt")
+	}
+}
+
+// A stop of a gateway in a group ends within cluster.drain.grace_s, unless the Caddyfile says
+// otherwise. Behind upstream.url there are no certificates to share.
+func TestGracePeriodOfAGroup(t *testing.T) {
+	member := new(ClusterServiceFactory)
+	member.Enabled = true
+	member.SetDefaults()
+	for name, c := range map[string]struct {
+		module        *ClusterServiceFactory
+		http          map[string]any
+		caddyfile     string
+		grace, stored any
+	}{
+		"Caddyfile":                 {member, map[string]any{}, "/etc/caddy/Caddyfile", "30s", "schild_cluster"},
+		"Caddyfile with its own":    {member, map[string]any{"grace_period": "5s"}, "/etc/caddy/Caddyfile", "5s", "schild_cluster"},
+		"upstream.url":              {member, map[string]any{}, "", "30s", "file_system"},
+		"a gateway that runs alone": {new(ClusterServiceFactory), map[string]any{}, "/etc/caddy/Caddyfile", nil, "file_system"},
+	} {
+		next := map[string]any{"storage": map[string]any{"module": "file_system", "root": "/x"}, "apps": map[string]any{"http": c.http}}
+		if err := c.module.ChangeCaddyConfig(next, modules.CaddyConfigFor{Site: &config.Site{Ingress: config.Ingress{Caddyfile: c.caddyfile}}}); err != nil {
+			t.Fatal(err)
+		}
+		if c.http["grace_period"] != c.grace || next["storage"].(map[string]any)["module"] != c.stored {
+			t.Errorf("%s: %v", name, next)
+		}
 	}
 }
