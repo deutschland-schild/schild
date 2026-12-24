@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // allowedHostsKey is the setting the refusal names.

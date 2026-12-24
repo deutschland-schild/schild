@@ -8,11 +8,11 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // Monitor makes buckets of the counted requests and the samples of the server, stores

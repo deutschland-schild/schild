@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // wireItem is one record of a mesh answer as it came, with its decoded form.

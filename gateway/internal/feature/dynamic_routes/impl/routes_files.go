@@ -11,9 +11,9 @@ import (
 	"sort"
 
 	"github.com/deutschland-schild/schild/contract/routes"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 func (m *DynamicRoutesState) routesPath() string {

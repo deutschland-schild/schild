@@ -12,9 +12,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // The routes of this gateway: what holds, and what settles a doubt.

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // refusedCalls counts the 429 answers per token and minute. Each is one row of

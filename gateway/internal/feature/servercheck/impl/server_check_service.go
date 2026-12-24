@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
@@ -14,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // ServerCheckService is the server check in one config:

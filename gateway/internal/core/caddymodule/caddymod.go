@@ -46,9 +46,9 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 func init() { caddy.RegisterModule(Handler{}) }
