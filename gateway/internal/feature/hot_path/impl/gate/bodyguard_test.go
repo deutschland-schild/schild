@@ -580,7 +580,7 @@ func TestDrainIsBounded(t *testing.T) {
 
 // The meter gives what bodylimit.Rate gives, on every rate vector.
 func TestRateMeterVectors(t *testing.T) {
-	files, err := vectors.Files("../../../../contracts/vectors/body-limits/valid")
+	files, err := vectors.Files("../../../../../../contracts/vectors/body-limits/valid")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("vectors: %v (%d)", err, len(files))
 	}

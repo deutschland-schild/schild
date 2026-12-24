@@ -49,7 +49,7 @@ Raises the computational cost of automated scraping and distributed attacks on H
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/humancheck/impl/` (the Caddy module `schild.humancheck`; a build without it has no browser check), `gateway/internal/core/gate/humancheck.go`
+- **Implementation:** `gateway/internal/feature/humancheck/impl/` (the Caddy module `schild.humancheck`; a build without it has no browser check), `gateway/internal/feature/hot_path/impl/gate/humancheck.go`
 - **Contracts:** `contract/humancheck/`, `contracts/vectors/human-check/`
-- **Tests:** `gateway/internal/feature/humancheck/impl/*_test.go`, `gateway/internal/core/gate/humancheck_test.go`, `gateway/internal/core/humancheck_test.go`
+- **Tests:** `gateway/internal/feature/humancheck/impl/*_test.go`, `gateway/internal/feature/hot_path/impl/gate/humancheck_test.go`, `gateway/internal/core/humancheck_test.go`
 - **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0017`](../adr/0017-stateless-browser-check-without-third-parties.md)

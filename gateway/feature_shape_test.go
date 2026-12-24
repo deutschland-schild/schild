@@ -23,6 +23,7 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
+	"hot_path",
 	"waf_crowdsec",
 }
 
@@ -193,6 +194,14 @@ var askedOfAnyModule = map[string]string{
 	"EditsReleasedClients":      "TEMPORARY: as ReleasedClients",
 }
 
+// askedInARequest are the types of internal/core/modules that the gate and the features
+// hand each other during a request. The core asks for none of them any more.
+//
+// TEMPORARY: each leaves with the feature that gets its stage, whose contract lies in
+// feature/hot_path (RFC-0174). The test fails for one that is gone or that the core needs,
+// so the list only shrinks.
+var askedInARequest = []string{"Refusal"}
+
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any
 // module, or gives them. A type that only features use, or an interface that only one
 // feature can fulfil, lies in feature/<name> of the one that offers it.
@@ -272,8 +281,13 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 			t.Errorf("askedOfAnyModule names modules.%s, and there is no such interface", name)
 		}
 	}
+	for _, name := range askedInARequest {
+		if _, ok := uses[name]; !ok || needed[name] {
+			t.Errorf("askedInARequest names modules.%s, which is gone or needed by the core: take it off the list", name)
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(uses)) {
-		if ast.IsExported(name) && !needed[name] {
+		if ast.IsExported(name) && !needed[name] && !slices.Contains(askedInARequest, name) {
 			t.Errorf("modules.%s is used by features only: move it to feature/<name> of the one that offers it (CODING_GUIDELINES.md, section 8)", name)
 		}
 	}
@@ -284,15 +298,13 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
 // gone and still listed.
 var coreStillImports = map[string][]string{
-	"internal/core":                {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "metrics", "monitoring", "waf"},
-	"internal/core/caddymodule":    {"cluster"},
+	"internal/core":                {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "hot_path", "humancheck", "metrics", "monitoring", "waf"},
+	"internal/core/caddymodule":    {"cluster", "hot_path"},
 	"internal/core/diskbudget":     {"monitoring"},
 	"internal/core/caddy_config":   {"cluster"},
 	"internal/core/eventlog":       {"metrics"},
 	"internal/core/start_checks":   {"dashboard", "monitoring"},
 	"internal/core/status_command": {"allowlist", "dashboard"},
-	// The path of every request: how it asks the modules is decided separately.
-	"internal/core/gate": {"allowlist", "behaviour", "bots", "crawlers", "geo", "humancheck", "metrics", "monitoring", "waf"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer

@@ -5,8 +5,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 )
 
 // bind makes g the gate of every config this test loads.

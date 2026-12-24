@@ -134,7 +134,7 @@ func (o *overloaded) do(in wpInput) *httptest.ResponseRecorder {
 }
 
 func TestWaitingPageVectorsThroughGate(t *testing.T) {
-	files, err := vectors.Files("../../../../contracts/vectors/waiting-page/valid")
+	files, err := vectors.Files("../../../../../../contracts/vectors/waiting-page/valid")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("vectors: %v (%d)", err, len(files))
 	}

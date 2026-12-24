@@ -4,7 +4,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 ## 1. Package boundaries
 
-- **Hot path vs. management:** Keep request-path logic (`internal/core/gate`, `internal/core/caddymodule`, `internal/feature/*`) strictly separate from management APIs (`internal/feature/dashboard`, `internal/feature/agentapi`, `internal/feature/integrationapi`).
+- **Hot path vs. management:** Keep request-path logic (`internal/feature/hot_path/impl/gate`, `internal/core/caddymodule`, `internal/feature/*`) strictly separate from management APIs (`internal/feature/dashboard`, `internal/feature/agentapi`, `internal/feature/integrationapi`).
 - **No cross-feature imports:** `internal/feature/<A>` must never import the code of `internal/feature/<B>` or `internal/core`. The contract of another feature is fine: `export` imports `feature/monitoring` for the requests, never `monitoring/impl`. So a build can leave a feature out.
 - **Every feature has the same folders:** `feature/<name>` is what others may import (or only a package comment), `impl/` holds the code, `caddymodule/` registers it with Caddy. There is no exception for a small feature.
 - **Package names with several words use underscores** (`portal_api_keys`, `waf_crowdsec`), and the folder has the same name. This differs from the Go convention on purpose: long names stay readable. Existing names stay as they are.

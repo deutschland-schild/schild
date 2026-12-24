@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
 )
 
 // spoolScanEvery is how often the temp files of bodies are measured

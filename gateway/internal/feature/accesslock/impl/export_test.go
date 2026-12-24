@@ -2,7 +2,7 @@ package impl
 
 // What the tests of `schild lock` need.
 var (
-	LockSpec = lockSpec
+	LockSpec     = lockSpec
 	ReadPassword = readPassword
-	LockCall = lockCall
+	LockCall     = lockCall
 )
