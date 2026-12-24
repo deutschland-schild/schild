@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -142,7 +143,7 @@ type DynamicRoutesState struct {
 
 	// state
 	loadLock sync.Mutex // held for a whole load
-	viewLock sync.Mutex // for all fields below but changing
+	viewLock sync.Mutex // for all fields below but the last three
 
 	// view is what this gateway holds, by id; loaded: it was read from routes.json.
 	view   map[string]routes.Route
@@ -203,6 +204,10 @@ type DynamicRoutesState struct {
 	// changing: a call loads routes, and routes.json holds them a moment
 	// later (LoadingSiteBlocks).
 	changing atomic.Bool
+	// runningConfigs is how many configs started and did not stop yet: two during a reload.
+	runningConfigs atomic.Int32
+	// loads are the loads the look began. They go on when the config of that look ends.
+	loads background_loops.BackgroundLoops
 }
 
 // invalidRoute is a row of routes.json that does not keep the bounds of a

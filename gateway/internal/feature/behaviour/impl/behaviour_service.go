@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
 // BehaviourService is the behaviour rules, rate limits and blocks of one config, on
@@ -41,7 +42,7 @@ type BehaviourService struct {
 	*requests.Checker
 
 	// state
-	stopLoops []func()
+	loops background_loops.BackgroundLoops
 	// settings are config with what people changed: those in force.
 	settings atomic.Pointer[config.BehaviourConfig]
 	// site is what the core said last (UseSettings). Under runtime.mu.
@@ -58,7 +59,7 @@ const (
 // NewBehaviourService returns an error when what people changed does not fit cfg. For the first
 // config of the gateway it leaves that out instead, so that the gateway starts.
 func NewBehaviourService(ctx context.Context, cfg config.BehaviourConfig, core modules.SchildCore, s *BehaviourState) (*BehaviourService, error) {
-	m := &BehaviourService{BehaviourState: s, core: core, config: cfg, site: modules.Settings{Site: core.Config()}}
+	m := &BehaviourService{BehaviourState: s, core: core, config: cfg, loops: background_loops.BackgroundLoops{Log: core.Log}, site: modules.Settings{Site: core.Config()}}
 	m.loadRuntimeSettings(ctx)
 	s.runtime.mu.Lock()
 	defer s.runtime.mu.Unlock()
@@ -122,20 +123,14 @@ func (m *BehaviourService) Start() {
 	if old := m.settings.Load().ObservedInsteadOfChallenge; len(old) > 0 {
 		m.core.Log.Warn("the mode challenge of behaviour scenarios is gone and read as observe: set block or observe instead", "scenarios", strings.Join(old, ", "))
 	}
-	m.stopLoops = append(m.stopLoops,
-		m.core.Loop("behaviour-blocks", m.kept.run),
-		m.core.Loop("behaviour-sweep", every(sweepEvery, m.Engine.Sweep)))
+	m.loops.Start(context.Background(), "behaviour-blocks", m.kept.run)
+	m.loops.Start(context.Background(), "behaviour-sweep", every(sweepEvery, m.Engine.Sweep))
 	if m.core.InGroup {
-		m.stopLoops = append(m.stopLoops, m.core.Loop("cluster-blocks", every(roundEvery, m.publishGroupBlocks)))
+		m.loops.Start(context.Background(), "cluster-blocks", every(roundEvery, m.publishGroupBlocks))
 	}
 }
 
-func (m *BehaviourService) Stop() {
-	for _, stop := range m.stopLoops {
-		stop()
-	}
-	m.stopLoops = nil
-}
+func (m *BehaviourService) Stop() { m.loops.Stop() }
 
 func every(d time.Duration, f func()) func(context.Context) {
 	return func(ctx context.Context) {

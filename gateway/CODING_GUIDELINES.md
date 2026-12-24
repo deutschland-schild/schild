@@ -13,7 +13,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 ## 2. Explicit wiring & lifecycle (Caddy-inspired, without `init()` magic)
 
 - **No `init()` in `internal/core` or `internal/feature/*`:** Only the packages `caddymodule` have one, to register with Caddy. Wire components explicitly in `core.NewGateway` so every dependency is traceable with "Go to Definition".
-- **Use the lifecycle interfaces:** New background loops implement `LoopRunner` (or `Starter`), runtime-reloaded components implement `Reloadable`, and resources with shutdown work implement `Cleaner`. Avoid adding ad-hoc goroutines or `Close()` calls directly to `gateway.go`.
+- **Use the lifecycle interfaces:** New background loops implement `LoopRunner` (or `Starter`), runtime-reloaded components implement `Reloadable`, and resources with shutdown work implement `Cleaner`. Avoid adding ad-hoc goroutines or `Close()` calls directly to `gateway.go`. A module holds its loops in a `background_loops.BackgroundLoops` of its own and ends them in `Stop`; it opens and closes its listener with `own_listener.Listen` and `own_listener.StopServer`.
 - **Build new → validate → swap → cleanup:** Runtime config changes build an immutable new instance, validate it, swap it atomically, and clean up the old one. Long-lived counters and learning state live outside the reloadable snapshot.
 - **Return endpoints, don't import management servers:** A feature that offers management endpoints returns `[]Endpoint` from `DashboardEndpoints()`, `IntegrationEndpoints()` or `AgentEndpoints()`. The list is made in `for_<name>/endpoints.go`.
 

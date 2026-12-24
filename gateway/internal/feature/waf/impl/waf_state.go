@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"reflect"
-	"runtime/debug"
 	"sync"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -42,7 +42,7 @@ type WAFState struct {
 	// state
 	runningConfigsLock sync.Mutex
 	runningConfigs     int
-	stopHubUpdates     func() // set by the first config that runs
+	hubUpdates         background_loops.BackgroundLoops // from the first config that runs to the last
 }
 
 // LoadWAFState reads the repositories and compiles the first rules. It fails when the
@@ -54,7 +54,7 @@ func LoadWAFState(ctx context.Context, settings config.WAFConfig, c modules.Schi
 	if base.Exceptions, err = c.ForWAF.Exceptions(); err != nil {
 		return nil, err
 	}
-	s := &WAFState{Engine: &engine.Engine{}, core: c}
+	s := &WAFState{Engine: &engine.Engine{}, core: c, hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
 	s.Composer = registry.NewComposer(s.Engine, base, c.Log, c.Metrics)
 	start := time.Now()
 	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: c.Store, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: c.Events, Log: c.Log, Metrics: c.Metrics,
@@ -121,45 +121,15 @@ func (s *WAFState) addRunningConfig() {
 	if s.runningConfigs++; s.runningConfigs > 1 {
 		return
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	ended := make(chan struct{})
-	go func() {
-		defer close(ended)
-		for s.updateHubRules(ctx) {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(time.Minute):
-			}
-		}
-	}()
-	s.stopHubUpdates = func() {
-		cancel()
-		<-ended
-	}
+	s.hubUpdates.Start(context.Background(), "crowdsec", s.Run)
 }
 
 func (s *WAFState) removeRunningConfig() {
 	s.runningConfigsLock.Lock()
 	defer s.runningConfigsLock.Unlock()
 	if s.runningConfigs--; s.runningConfigs == 0 {
-		s.stopHubUpdates()
+		s.hubUpdates.Stop()
 	}
-}
-
-// updateHubRules updates the crowdsec rules until ctx ends and reports whether it
-// panicked: they are data from outside, and may neither take the proxy down
-// nor stop for good without a trace.
-func (s *WAFState) updateHubRules(ctx context.Context) (panicked bool) {
-	defer func() {
-		if p := recover(); p != nil {
-			panicked = true
-			s.core.Log.Error("background loop crashed, starts again in a minute (request handling is not affected)",
-				"loop", "crowdsec", "panic", p, "stack", string(debug.Stack()))
-		}
-	}()
-	s.Run(ctx)
-	return false
 }
 
 // auditRulesLoaded writes rule_repository.sync for rules the gateway loaded

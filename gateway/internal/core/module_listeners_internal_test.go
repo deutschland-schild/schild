@@ -30,7 +30,7 @@ func (l *slowListener) OnEventsStored([]*store.EventRow) {
 // it has the batch it is being given, so the batch is not lost.
 func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	old := &slowListener{busy: make(chan struct{}), finish: make(chan struct{})}
-	gw := &Gateway{Gate: new(gate.Gate)}
+	gw := &Gateway{Gate: new(gate.Gate), loopsCtx: t.Context()}
 	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	given, replaced := make(chan struct{}), make(chan struct{})
 	go func() { gw.eventsWritten(nil); close(given) }()
@@ -47,7 +47,7 @@ func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	close(old.finish)
 	<-given
 	<-replaced
-	if !gw.waitLoops(5*time.Second) || !old.stopped.Load() {
+	if gw.loops.Wait(5*time.Second) != nil || !old.stopped.Load() {
 		t.Error("the old module still runs")
 	}
 }
@@ -67,7 +67,7 @@ func (*slowSender) OnEventsStored([]*store.EventRow) {}
 // reload. The end of the gateway waits for what is still being sent.
 func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	old := &slowSender{finish: make(chan struct{})}
-	gw := &Gateway{Gate: new(gate.Gate)}
+	gw := &Gateway{Gate: new(gate.Gate), loopsCtx: t.Context()}
 	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	replaced := make(chan struct{})
 	go func() { gw.replaceModules(t.Context(), &moduleSet{group: group.Alone}); close(replaced) }()
@@ -76,11 +76,11 @@ func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Error("the reload waits for the old module")
 	}
-	if gw.waitLoops(50 * time.Millisecond) {
+	if gw.loops.Wait(50*time.Millisecond) == nil {
 		t.Error("the gateway would end while the old module still sends")
 	}
 	close(old.finish)
-	if !gw.waitLoops(5 * time.Second) {
+	if gw.loops.Wait(5*time.Second) != nil {
 		t.Error("the old module does not end")
 	}
 }

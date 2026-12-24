@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,22 +32,8 @@ func startService(t *testing.T) (*DynamicRoutesService, *fakeCaddy) {
 	cfg := &config.Site{}
 	cfg.Ingress.Caddyfile = "Caddyfile"
 	s := NewDynamicRoutesService(NewDynamicRoutesState(modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
-		Config: func() *config.Site { return cfg }, Loop: loop}))
+		Config: func() *config.Site { return cfg }}))
 	return s, caddy
-}
-
-// loop is modules.SchildCore.Loop.
-func loop(_ string, f func(context.Context)) (stop func()) {
-	ctx, cancel := context.WithCancel(context.Background())
-	ended := make(chan struct{})
-	go func() {
-		defer close(ended)
-		f(ctx)
-	}()
-	return func() {
-		cancel()
-		<-ended
-	}
 }
 
 // ends fails when done is not closed soon: Stop and a load wait for each other.
@@ -82,14 +69,17 @@ func TestStopDuringALoadOfItsOwn(t *testing.T) {
 		s, caddy := startService(t)
 		caddy.text = "# other routes run\n"
 		started, stopped := make(chan struct{}), make(chan struct{})
-		caddy.end = func() {
+		next := NewDynamicRoutesService(s.DynamicRoutesState)
+		caddy.end = sync.OnceFunc(func() {
 			<-started // Caddy ends no config that still starts
+			next.Start()
 			s.Stop()
 			close(stopped)
-		}
+		})
 		s.Start()
 		close(started)
 		ends(t, "the load of the look", stopped)
+		next.Stop()
 	})
 }
 

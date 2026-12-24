@@ -27,6 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
 // Options of a run.
@@ -130,10 +131,10 @@ type Gateway struct {
 	Conns *connlimit.Limiter
 	// configHash is the config version of the agent API (ADR-0003).
 	configHash atomic.Pointer[string]
-	// loops are the background loops of goLoop; Run waits for them before it
-	// closes the stores.
-	loops sync.WaitGroup
-	// loopsCtx is the context of Loops, which the loops of the modules end with.
+	// loops are the background loops of the gateway itself. Stop waits for them before it
+	// closes the stores. The modules have their own, and end them in their Stop.
+	loops background_loops.BackgroundLoops
+	// loopsCtx is the context of Loops, which ends them.
 	loopsCtx context.Context
 	// membership is set for a gateway of a group, from the first config on
 	// (checkSameGroup). groupName and groupNodeID are its name and its node id there;
@@ -183,7 +184,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {

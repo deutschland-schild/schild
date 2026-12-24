@@ -141,6 +141,7 @@ export const packageNotes: Record<string, string> = {
   'host/failopen/front_command': 'Runs the front proxy from the command line.',
   'host/logcheck': 'Reads server access logs and reports findings by website.',
   'host/nftfw': 'Connects gateway blocks to the host firewall using nftables.',
+  'lib/background_loops': 'Runs work in the background and starts it again after a crash.',
   'lib/blockpage': 'Renders the page visitors see when a request is stopped.',
   'lib/buildinfo': 'Exposes version information embedded in the binary at build time.',
   'lib/clientip': 'Determines the client address using the configured trusted proxies.',

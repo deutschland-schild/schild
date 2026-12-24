@@ -43,13 +43,7 @@ func testCore(t *testing.T) modules.SchildCore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now(),
-		Loop: func(_ string, f func(context.Context)) func() {
-			ctx, cancel := context.WithCancel(context.Background())
-			var wg sync.WaitGroup
-			wg.Go(func() { f(ctx) })
-			return func() { cancel(); wg.Wait() }
-		}}
+	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now()}
 }
 
 func listed(l allowlist.Allowlist, ip, website string) bool {
@@ -174,10 +168,10 @@ func TestReloadThatCannotRead(t *testing.T) {
 	if !listed(s, "203.0.113.5", "shop.example") {
 		t.Error("a reload whose context has ended lost the entries of a website")
 	}
-	core.Loop = func(string, func(context.Context)) func() { return func() {} }
 	s = NewAllowlistService(cfg, core, l, false)
 	core.Store.Close()
 	s.Start()
+	defer s.Stop()
 	if !listed(s, "192.0.2.10", "") || s.loadedVersion.Load() != -1 {
 		t.Errorf("listed %v, version %d after a start that cannot read", listed(s, "192.0.2.10", ""), s.loadedVersion.Load())
 	}

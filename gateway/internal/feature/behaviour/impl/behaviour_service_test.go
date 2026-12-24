@@ -1,7 +1,6 @@
 package impl
 
 import (
-	"context"
 	"log/slog"
 	"net/netip"
 	"path/filepath"
@@ -44,26 +43,21 @@ func TestLoopsOfAConfig(t *testing.T) {
 		false: {"behaviour-blocks", "behaviour-sweep"},
 		true:  {"behaviour-blocks", "behaviour-sweep", "cluster-blocks"},
 	} {
-		var running []string
 		core := newCore(t)
 		core.InGroup = inGroup
-		core.Loop = func(name string, _ func(context.Context)) (stop func()) {
-			running = append(running, name)
-			return func() { running = slices.DeleteFunc(running, func(n string) bool { return n == name }) }
-		}
 		m, err := NewBehaviourService(t.Context(), defaultSettings(), core, NewBehaviourState(t.Context(), core))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(running) != 0 {
+		if running := m.loops.Running(); len(running) != 0 {
 			t.Errorf("loops of a config that may be refused: %v", running)
 		}
 		m.Start()
-		if !slices.Equal(running, want) {
+		if running := m.loops.Running(); !slices.Equal(running, want) {
 			t.Errorf("in a group %v: loops %v, want %v", inGroup, running, want)
 		}
 		m.Stop()
-		if len(running) != 0 {
+		if running := m.loops.Running(); len(running) != 0 {
 			t.Errorf("in a group %v: loops after the stop: %v", inGroup, running)
 		}
 	}

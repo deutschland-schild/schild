@@ -27,6 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 )
 
@@ -80,10 +81,10 @@ type AgentAPIService struct {
 
 	// state
 	*AgentAPIState
-	listener    listener
-	stopCallLog func() // nil before Start
-	stopOnce    sync.Once
-	stopping    chan struct{} // closed by EndCalls or Stop
+	listener listener
+	loops    background_loops.BackgroundLoops
+	stopOnce sync.Once
+	stopping chan struct{} // closed by EndCalls or Stop
 	// streamCheck overrides streamRecheck (tests).
 	streamCheck time.Duration
 }
@@ -93,7 +94,7 @@ type AgentAPIService struct {
 func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
 	s := &AgentAPIService{apiConfig: apiConfig, core: c, store: c.Store, eventLog: c.Events, sites: c.Sites, auditLog: c.Audit, config: c.Config, log: c.Log,
 		exceptions:    c.ForAgentAPI.Exceptions,
-		AgentAPIState: state, stopping: make(chan struct{})}
+		AgentAPIState: state, loops: background_loops.BackgroundLoops{Log: c.Log}, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
 	s.Firewall = &firewallHandoff{Blocks: s.firewallBlocks, firewallReports: &state.firewall}
 	return s
@@ -129,7 +130,7 @@ func (s *AgentAPIService) Start() {
 	if s.core.NoListeners {
 		return
 	}
-	s.stopCallLog = s.core.Loop("agent-api-log", s.writeCallLog)
+	s.loops.Start(context.Background(), "agent-api-log", s.writeCallLog)
 	s.agentSwitch.mu.Lock()
 	defer s.agentSwitch.mu.Unlock()
 	s.agentSwitch.serving = s
@@ -168,10 +169,7 @@ func (s *AgentAPIService) Stop() {
 		l.ln, l.server = nil, nil
 	}
 	s.agentSwitch.mu.Unlock()
-	if s.stopCallLog != nil {
-		s.stopCallLog()
-		s.stopCallLog = nil
-	}
+	s.loops.Stop()
 }
 
 func (s *AgentAPIService) endWaiting() { s.stopOnce.Do(func() { close(s.stopping) }) }

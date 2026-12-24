@@ -16,7 +16,7 @@ needs, and features that can be left out. Every feature but `waf_crowdsec` and
 | --- | --- |
 | `core/` | The wiring root, and what every feature needs: the pipeline (`gate`), the Caddy modules (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile (`caddy_config`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `jobs`, connection limits and the waiting page (`limits/connlimit`, `limits/waitpage`), `metrics`, `stats`, `memlimit`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
 | `feature/` | One folder for each capability. Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `waf`, `waf_crowdsec` |
-| `lib/` | Libraries that know neither the gateway nor a feature: `blockpage`, `buildinfo`, `clientip`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
+| `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `buildinfo`, `clientip`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
 
@@ -65,8 +65,8 @@ these interfaces (`internal/core/lifecycle.go`):
 
 - `Component` — `Name() string`, the base of everything registered.
 - `LoopRunner` — `Run(ctx context.Context)`: a long-lived background loop.
-  `Gateway` starts it through `goLoop`, which recovers a panic, logs the stack and
-  restarts the loop after a pause; shutdown is context cancellation.
+  `Gateway` starts it through `lib/background_loops`, which recovers a panic, logs the
+  stack and restarts the loop after a pause; shutdown is context cancellation.
 - `Starter` — `Start(ctx context.Context)`: a component that spawns its own
   background work and returns immediately.
 - `Reloadable` — `Apply(ctx, cfg)`: reacts to runtime configuration in the
@@ -121,6 +121,11 @@ the `schild` binary imports it.
   `modules.AnswersCalls` comes before any module stops, so that a running call still
   stores what it changes. At a reload the new modules start before the old ones stop, and
   nobody waits for the old listeners, which may still send what they have.
+- *Background loops of a module* run in a `background_loops.BackgroundLoops` that the
+  service holds itself: `Start` begins them, and `Stop` ends them and waits. So they end in
+  the slot of their module, and no one else has to know them. A loop that goes on over a
+  reload lies in the state that survives it, which counts the configs that run: the last
+  one ends the loop.
 - *Changes wait during a reload.* A service whose changes must not fall between the check
   of a config and its swap implements `modules.PausesChangesDuringReload`, as `accesslock`
   does: a website must not be locked after the check has found it open. The core calls

@@ -299,8 +299,7 @@ func core(t *testing.T) modules.SchildCore {
 	cfg, log, m := &config.Site{}, slog.New(slog.DiscardHandler), &metrics.Metrics{Reg: prometheus.NewRegistry()}
 	return modules.SchildCore{Store: st, DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
 		Events: eventlog.New(st, "test", m, log), Metrics: m, Started: time.Now(),
-		ForMonitoring: modules.ForMonitoring{EvalSlots: func() (used, most int64) { return 0, 1 }, StoreCapUnreachable: func() bool { return false }},
-		Loop:          func(string, func(context.Context)) func() { return func() {} }}
+		ForMonitoring: modules.ForMonitoring{EvalSlots: func() (used, most int64) { return 0, 1 }, StoreCapUnreachable: func() bool { return false }}}
 }
 
 // aTick waits for the first second of the counting: a monitor that ends before it
