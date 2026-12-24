@@ -270,7 +270,7 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 
 // guardStop runs the stages that stop a request before any WAF work: the
 // access lock, the browser verification endpoints, named crawlers, the
-// website-scoped manual block, the behaviour scenarios and browser
+// addresses blocked for the website, the behaviour scenarios and browser
 // verification. It reports whether the request was answered here.
 func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	// The access lock comes before everything that could pass a request on (FEAT-09):
@@ -286,8 +286,11 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 	if g.crawlerStop(w, r, ri) {
 		return true
 	}
-	// Blocks of the client, for this website or everywhere, and rate limits
-	// (FEAT-04 to FEAT-06).
+	// What the owner of the website has blocked for it (FEAT-04). An own address wins.
+	if !ri.facts.FromOwnAddress() && g.answered(w, r, ri, ri.mods.BlockedAddresses.Answer(r, ri.facts)) {
+		return true
+	}
+	// Blocks of the client for all websites, and rate limits (FEAT-04 to FEAT-06).
 	if ri.mods.Behaviour != nil && ri.facts.Client.IsValid() {
 		watched, no := ri.mods.Behaviour.Check(r, g.behaviourRequest(r, ri))
 		if no != nil {

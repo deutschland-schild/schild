@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -35,13 +36,13 @@ func BenchmarkGateBehaviour(b *testing.B) {
 		name, method, path, body string
 		set                      behaviourconfig.BehaviourConfig
 		blocked                  bool
-		site                     []behaviour.WebsiteBlock
+		site                     []blocked_addresses.BlockedAddress
 		status                   int
 	}{
 		{name: "passes", method: "GET", path: "/blog/hello-world/?page=2", set: set, status: 200},
 		{name: "login", method: "POST", path: "/wp-login.php", body: "log=admin&pwd=x", set: set, status: 200},
 		{name: "blocked", method: "GET", path: "/", set: set, blocked: true, status: 403},
-		{name: "website_block", method: "GET", path: "/", set: set, site: []behaviour.WebsiteBlock{{ID: "wb-1", Website: "shop.example", IP: ip}}, status: 403},
+		{name: "website_block", method: "GET", path: "/", set: set, site: []blocked_addresses.BlockedAddress{{ID: "wb-1", Website: "shop.example", IP: ip}}, status: 403},
 		{name: "rate_limited", method: "GET", path: "/", set: limited, status: 429},
 	} {
 		b.Run(bm.name, func(b *testing.B) {
@@ -56,7 +57,8 @@ func BenchmarkGateBehaviour(b *testing.B) {
 				eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")
 			}
 			alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(allowlist.NewAllowlistState())})
-			useBehaviour(g, eng, bm.site...)
+			useBehaviour(g, eng)
+			blockForWebsite(g, bm.site...)
 			h := g.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
 			do := func() int {
 				req := httptest.NewRequest(bm.method, bm.path, strings.NewReader(bm.body))

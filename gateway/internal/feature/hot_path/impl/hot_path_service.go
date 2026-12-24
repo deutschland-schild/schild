@@ -69,6 +69,11 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.Crawlers = crawlers.CrawlerStage()
+	blockedAddresses, err := modules.FindOrAbsent(others, hot_path.NoBlockedAddressesStage)
+	if err != nil {
+		return err
+	}
+	s.asks.BlockedAddresses = blockedAddresses.BlockedAddressesStage()
 	humanCheck, err := modules.FindOrAbsent(others, hot_path.NoHumanCheckStage)
 	if err != nil {
 		return err

@@ -23,10 +23,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
 
-// Checker checks a request before the WAF: the blocks for one website, then the engine.
+// Checker checks a request before the WAF.
 type Checker struct {
-	Engine        *behaviour_engine.Engine
-	WebsiteBlocks *behaviour_engine.PersistentWebsiteBlocksState
+	Engine *behaviour_engine.Engine
 	// Released may be nil: then no client is.
 	Released modules.ReleasedClients
 }
@@ -49,12 +48,6 @@ type watched struct {
 var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 
 func (p *Checker) Check(r *http.Request, q behaviour.BehaviourRequest) (behaviour.WatchedRequest, *modules.Refusal) {
-	if !q.Own {
-		if reason := p.WebsiteBlocks.Match(q.Website, q.Client, q.Time); reason != "" {
-			w := &watched{Request: behaviour_engine.Request{Received: q.Time}}
-			return nil, w.refuse(reason, "", w.writeBlocked)
-		}
-	}
 	w := &watched{engine: p.Engine, own: q.Own}
 	p.fill(&w.Request, r, q)
 	block, blocked, hit := p.Engine.Check(&w.Request)

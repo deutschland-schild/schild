@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	allowlist_api "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_integration_api"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	blocked_addresses_api "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/for_integration_api"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
@@ -450,17 +451,17 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	same("suggestException", c1, b1, c2, b2, 404)
 
 	// 2. Website-scoped manual block: blocks 127.0.0.1 on A only, B stays 200.
-	var blkA integrationapi.BlockEntry
-	_ = json.Unmarshal([]byte(p.ok(integrationapi.OpCreateBlock, 201, "POST", "/blocks", shA, map[string]any{
+	var blkA blocked_addresses_api.BlockEntry
+	_ = json.Unmarshal([]byte(p.ok("createBlock", 201, "POST", "/blocks", shA, map[string]any{
 		"ip": "127.0.0.1", "duration_s": 300, "reason": "scanner on a",
 	})), &blkA)
 	if blkA.ID == "" || !blkA.Removable {
 		t.Fatalf("createBlock: %+v", blkA)
 	}
-	if b := p.ok(integrationapi.OpListBlocks, 200, "GET", "/blocks", shA, nil); !strings.Contains(b, blkA.ID) {
+	if b := p.ok("listBlocks", 200, "GET", "/blocks", shA, nil); !strings.Contains(b, blkA.ID) {
 		t.Errorf("listBlocks A missing %s: %s", blkA.ID, b)
 	}
-	if b := p.ok(integrationapi.OpListBlocks, 200, "GET", "/blocks", shB, nil); strings.Contains(b, blkA.ID) {
+	if b := p.ok("listBlocks", 200, "GET", "/blocks", shB, nil); strings.Contains(b, blkA.ID) {
 		t.Errorf("listBlocks B leaks A's block: %s", b)
 	}
 	if code := visit("a.example", "/only-a"); code != 403 {
@@ -500,7 +501,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 		t.Errorf("B removeAllowlistEntry A: %d, want 404", code)
 	}
 	p.ok("removeAllowlistEntry", 204, "DELETE", "/allowlist/"+allowA.ID, shA, nil)
-	p.ok(integrationapi.OpRemoveBlock, 204, "DELETE", "/blocks/"+blkA.ID, shA, nil)
+	p.ok("removeBlock", 204, "DELETE", "/blocks/"+blkA.ID, shA, nil)
 	if code := visit("a.example", "/only-a"); code != 200 {
 		t.Errorf("website A after removing manual block: got %d, want 200", code)
 	}
@@ -509,7 +510,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if code, b := p.do("POST", "/blocks/K7QM-2D4X/release", shA, map[string]any{"reason": "false positive"}); code != 404 {
 		t.Errorf("releaseBlock unknown incident: %d %s, want 404", code, b)
 	}
-	p.called[integrationapi.OpReleaseBlock] = true
+	p.called["releaseBlock"] = true
 
 	// 5. Access protection & maintenance mode: affects A only, never B, never
 	// returns password.

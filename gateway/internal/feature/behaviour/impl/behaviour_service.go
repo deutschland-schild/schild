@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
@@ -66,9 +67,8 @@ func NewBehaviourService(cfg config.BehaviourConfig, core modules.SchildCore, s 
 	s.runtime.mu.Lock()
 	defer s.runtime.mu.Unlock()
 	m.Checker = &requests.Checker{
-		Engine:        behaviour_engine.NewEngine(s.engine, m.engineConfig()),
-		WebsiteBlocks: s.websites.PersistentWebsiteBlocksState,
-		Released:      core.ForBehaviour.Released,
+		Engine:   behaviour_engine.NewEngine(s.engine, m.engineConfig()),
+		Released: core.ForBehaviour.Released,
 	}
 	return m
 }
@@ -104,8 +104,7 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 
 // Load puts what people changed on top of the config. It returns an error when that does not
 // fit the config. For the first config of the gateway it leaves that out instead, so that the
-// gateway starts. The first config also reads the blocks for one website; those of clients
-// wait for UseSettings.
+// gateway starts. The blocks of clients wait for UseSettings.
 func (m *BehaviourService) Load(ctx context.Context) error {
 	r := &m.runtime
 	r.mu.Lock()
@@ -113,7 +112,6 @@ func (m *BehaviourService) Load(ctx context.Context) error {
 	if !r.loaded {
 		r.loaded = true
 		m.kept.store = m.store
-		m.loadWebsiteBlocks(ctx)
 		m.loadRuntimeSettings(ctx)
 	}
 	settings, err := m.effective(r.change)
@@ -176,16 +174,17 @@ func every(d time.Duration, f func()) func(context.Context) {
 }
 
 var (
-	_ modules.SchildService    = (*BehaviourService)(nil)
-	_ modules.LoadsStoredState = (*BehaviourService)(nil)
-	_ modules.ConnectsToOthers = (*BehaviourService)(nil)
-	_ behaviour.Behaviour      = (*BehaviourService)(nil)
-	_ modules.TakesSettings    = (*BehaviourService)(nil)
-	_ behaviour.Blocks         = (*BehaviourService)(nil)
-	_ behaviour.EndsBlocks     = (*BehaviourService)(nil)
-	_ behaviour.WebsiteBlocks  = (*BehaviourService)(nil)
-	_ behaviour.Rules          = (*BehaviourService)(nil)
-	_ cluster.SharesBlocks     = (*BehaviourService)(nil)
-	_ cluster.SharesCounts     = (*BehaviourService)(nil)
-	_ cluster.HasSharedValues  = (*BehaviourService)(nil)
+	_ modules.SchildService                       = (*BehaviourService)(nil)
+	_ modules.LoadsStoredState                    = (*BehaviourService)(nil)
+	_ modules.ConnectsToOthers                    = (*BehaviourService)(nil)
+	_ behaviour.Behaviour                         = (*BehaviourService)(nil)
+	_ modules.TakesSettings                       = (*BehaviourService)(nil)
+	_ behaviour.Blocks                            = (*BehaviourService)(nil)
+	_ behaviour.EndsBlocks                        = (*BehaviourService)(nil)
+	_ behaviour.ReleasesIncidents                 = (*BehaviourService)(nil)
+	_ integrationapi.ProvidesIntegrationEndpoints = (*BehaviourService)(nil)
+	_ behaviour.Rules                             = (*BehaviourService)(nil)
+	_ cluster.SharesBlocks                        = (*BehaviourService)(nil)
+	_ cluster.SharesCounts                        = (*BehaviourService)(nil)
+	_ cluster.HasSharedValues                     = (*BehaviourService)(nil)
 )

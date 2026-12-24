@@ -17,29 +17,21 @@ import (
 // settings in force are not in it: during a reload two configs work on one state,
 // each by its own.
 type BehaviourState struct {
-	engine   *behaviour_engine.EngineState
-	group    groupBlocks
-	kept     *keptBlocks
-	websites websiteBlocks
-	runtime  runtimeSettings
+	engine  *behaviour_engine.EngineState
+	group   groupBlocks
+	kept    *keptBlocks
+	runtime runtimeSettings
 	// restore reads the kept blocks of clients once per start of the gateway.
 	restore sync.Once
 }
 
-// websiteBlocks are the blocks for one website.
-type websiteBlocks struct {
-	mu sync.Mutex // one change at a time
-	*behaviour_engine.PersistentWebsiteBlocksState
-}
-
-// NewBehaviourState has counted nothing, and has no block until BehaviourService.Load.
+// NewBehaviourState has counted nothing, and has no block until BehaviourService.UseSettings.
 func NewBehaviourState(core modules.SchildCore) *BehaviourState {
 	if core.GroupHashKey != nil {
 		// Before the engine: its tables spread their entries by these hashes.
 		behaviour_engine.SetHashKey(*core.GroupHashKey)
 	}
-	s := &BehaviourState{engine: behaviour_engine.NewEngineState(), kept: newKeptBlocks(core.Log),
-		websites: websiteBlocks{PersistentWebsiteBlocksState: behaviour_engine.NewPersistentWebsiteBlocksState()}}
+	s := &BehaviourState{engine: behaviour_engine.NewEngineState(), kept: newKeptBlocks(core.Log)}
 	s.engine.KnownHost = func(host string) bool { return isWebsite(core.Sites, host) }
 	s.engine.Sink = behaviour_engine.Sink{
 		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {

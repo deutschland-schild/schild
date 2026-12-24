@@ -7,9 +7,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
+	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
+	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
@@ -79,6 +80,9 @@ func alsoUse(g *Gate, m Modules) {
 	if m.Crawlers == nil {
 		m.Crawlers = NoModules().Crawlers
 	}
+	if m.BlockedAddresses == nil {
+		m.BlockedAddresses = now.BlockedAddresses
+	}
 	if m.HumanCheck == nil {
 		m.HumanCheck = NoModules().HumanCheck
 	}
@@ -113,15 +117,19 @@ func withoutMonitoring(g *Gate) {
 	g.UseModules(m)
 }
 
-// useBehaviour puts the module schild.behaviour on e with these blocks for a
-// website, or takes it away (nil).
-func useBehaviour(g *Gate, e *behaviour_engine.Engine, blocks ...behaviour.WebsiteBlock) {
+// useBehaviour puts the module schild.behaviour on e, or takes it away (nil).
+func useBehaviour(g *Gate, e *behaviour_engine.Engine) {
 	m := *g.mods.Load()
 	m.Behaviour = nil
 	if e != nil {
-		p := &requests.Checker{Engine: e, WebsiteBlocks: behaviour_engine.NewPersistentWebsiteBlocksState(), Released: g.Exceptions}
-		p.WebsiteBlocks.Set(blocks)
-		m.Behaviour = p
+		m.Behaviour = &requests.Checker{Engine: e, Released: g.Exceptions}
 	}
 	g.UseModules(m)
+}
+
+// blockForWebsite puts the module schild.blocked_addresses with these blocks on g.
+func blockForWebsite(g *Gate, blocks ...blocked_addresses_contract.BlockedAddress) {
+	state := blocked_addresses.NewBlockedAddressesState()
+	state.PutInForce(blocks)
+	alsoUse(g, Modules{BlockedAddresses: state.BlockedAddressesStage()})
 }

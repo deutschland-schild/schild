@@ -11,22 +11,19 @@ import (
 type SettingsOfGroup interface {
 	TakeRateLimits(ctx context.Context, old, value []byte) error
 	TakeRuntimeConfig(ctx context.Context, old, value []byte) error
-	TakeWebsiteBlocks(ctx context.Context, old, value []byte) error
 }
 
 // Keys are where the values lie in schild.db.
 type Keys struct {
-	RateLimits, RuntimeConfig, WebsiteBlocks string
+	RateLimits, RuntimeConfig string
 }
 
-// SharedValues are the changed settings, and the blocks for one website. Each field, each rate
-// limit and each block is an entry of its own, so two gateways that change different ones both
-// keep their change.
+// SharedValues are the changed settings. Each field and each rate limit is an entry of its
+// own, so two gateways that change different ones both keep their change.
 func SharedValues(keys Keys, settings SettingsOfGroup) []cluster.SharedValue {
 	return []cluster.SharedValue{
 		{Key: keys.RateLimits, ListID: "id", Take: settings.TakeRateLimits},
 		// Deeper than any field.
 		{Key: keys.RuntimeConfig, Depth: 8, Take: settings.TakeRuntimeConfig},
-		{Key: keys.WebsiteBlocks, ListID: "id", Take: settings.TakeWebsiteBlocks},
 	}
 }

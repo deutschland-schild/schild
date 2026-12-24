@@ -1,12 +1,12 @@
-package behaviour
+package blocked_addresses
 
 import (
 	"time"
 )
 
-// WebsiteBlock is a block of an address or a network for one website. It is
+// BlockedAddress is an address or a network that is blocked for one website. It is
 // stored in this form.
-type WebsiteBlock struct {
+type BlockedAddress struct {
 	ID         string    `json:"id"`
 	Website    string    `json:"website"`
 	IP         string    `json:"ip,omitempty"`
@@ -21,6 +21,6 @@ type WebsiteBlock struct {
 }
 
 // Expired reports whether the block is over at now.
-func (b WebsiteBlock) Expired(now time.Time) bool {
+func (b BlockedAddress) Expired(now time.Time) bool {
 	return !b.Until.IsZero() && !now.Before(b.Until)
 }
