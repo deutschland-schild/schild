@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
@@ -111,7 +112,7 @@ func timeProbe(inst *Instance, p *crowdsec.CostProbe) (time.Duration, error) {
 	defer func() { _ = tx.Close() }()
 	start := time.Now()
 	for_hot_path.ProcessHeaders(tx, r, "192.0.2.10", 40000)
-	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{}); err != nil {
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, hard_limits.Limits{}); err != nil {
 		return 0, fmt.Errorf("waf: cost probe %s: %w", p.Target, err)
 	}
 	if _, err := tx.ProcessRequestBody(); err != nil {

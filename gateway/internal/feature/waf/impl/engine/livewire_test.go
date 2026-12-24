@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
@@ -51,7 +52,7 @@ func anomalyOn(t *testing.T, inst *Instance, host, target, ctype, body string) *
 	tx, c := inst.NewTransaction()
 	defer func() { c.Finish(); _ = tx.Close() }()
 	for_hot_path.ProcessHeaders(tx, r, "198.51.100.77", 40000)
-	if _, _, err := for_hot_path.ReadBody(tx, r, waf.DefaultLimits); err != nil {
+	if _, _, err := for_hot_path.ReadBody(tx, r, hard_limits.DefaultLimits); err != nil {
 		t.Fatal(err)
 	}
 	_, _ = tx.ProcessRequestBody()

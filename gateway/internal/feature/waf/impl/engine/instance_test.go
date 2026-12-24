@@ -15,6 +15,7 @@ import (
 	coreruleset "github.com/corazawaf/coraza-coreruleset/crs/v4"
 
 	"github.com/deutschland-schild/schild/contract/seclang"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -37,13 +38,13 @@ func crs(t testing.TB) *Instance {
 
 func eval(t testing.TB, inst *Instance, r *http.Request) (*waf.Analysis, error) {
 	t.Helper()
-	if err := waf.Precheck(r, waf.DefaultLimits); err != nil {
+	if err := hard_limits.Precheck(r, hard_limits.DefaultLimits); err != nil {
 		return nil, err
 	}
 	tx := inst.WAF.NewTransaction()
 	defer tx.Close()
 	for_hot_path.ProcessHeaders(tx, r, "203.0.113.7", 40000)
-	if _, _, err := for_hot_path.ReadBody(tx, r, waf.DefaultLimits); err != nil {
+	if _, _, err := for_hot_path.ReadBody(tx, r, hard_limits.DefaultLimits); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ProcessRequestBody(); err != nil {
@@ -128,10 +129,10 @@ func TestJSONBodyInspected(t *testing.T) {
 	if !a.CRSBlock {
 		t.Fatalf("sqli in JSON not detected: %+v", a.Matches)
 	}
-	if _, err = eval(t, crs(t), browserReq("POST", "/api/search", "application/json", `{"q":`)); !errors.Is(err, waf.ErrBodyUnparseable) {
+	if _, err = eval(t, crs(t), browserReq("POST", "/api/search", "application/json", `{"q":`)); !errors.Is(err, hard_limits.ErrBodyUnparseable) {
 		t.Fatalf("broken JSON must be rejected: %v", err)
 	}
-	if _, err = eval(t, crs(t), browserReq("POST", "/api/search", "application/json", `{"q":1}{"q":2}`)); !errors.Is(err, waf.ErrBodyUnparseable) {
+	if _, err = eval(t, crs(t), browserReq("POST", "/api/search", "application/json", `{"q":1}{"q":2}`)); !errors.Is(err, hard_limits.ErrBodyUnparseable) {
 		t.Fatalf("two JSON documents must be rejected: %v", err)
 	}
 }
@@ -206,21 +207,21 @@ func TestHardLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lim := waf.Limits{Body: 1024, Args: 10, JSONDepth: 8}
+	lim := hard_limits.Limits{Body: 1024, Args: 10, JSONDepth: 8}
 	cases := []struct {
 		name string
 		req  *http.Request
-		want *waf.LimitError
+		want *hard_limits.LimitError
 	}{
 		{"declared too large", func() *http.Request {
 			r := browserReq("POST", "/", "text/plain", strings.Repeat("a", 2000))
 			return r
-		}(), waf.ErrBodyTooLarge},
+		}(), hard_limits.ErrBodyTooLarge},
 		{"chunked too large", func() *http.Request {
 			r := browserReq("POST", "/", "text/plain", strings.Repeat("a", 2000))
 			r.ContentLength = -1
 			return r
-		}(), waf.ErrBodyTooLarge},
+		}(), hard_limits.ErrBodyTooLarge},
 		// Caddy's request_body max_size in front of schild: 413 as in stock
 		// Caddy, never 400 body_read_error.
 		{"request_body max_size in front", func() *http.Request {
@@ -228,34 +229,34 @@ func TestHardLimits(t *testing.T) {
 			r.ContentLength = -1
 			r.Body = http.MaxBytesReader(nil, r.Body, 500)
 			return r
-		}(), waf.ErrBodyTooLarge},
+		}(), hard_limits.ErrBodyTooLarge},
 		{"request_body max_size wrapped", func() *http.Request {
 			r := browserReq("POST", "/", "text/plain", strings.Repeat("a", 600))
 			r.ContentLength = -1
 			r.Body = wrapErr{http.MaxBytesReader(nil, r.Body, 500)}
 			return r
-		}(), waf.ErrBodyTooLarge},
+		}(), hard_limits.ErrBodyTooLarge},
 		{"gzip body", func() *http.Request {
 			r := browserReq("POST", "/", "application/json", `{"a":1}`)
 			r.Header.Set("Content-Encoding", "gzip")
 			return r
-		}(), waf.ErrBodyEncoding},
+		}(), hard_limits.ErrBodyEncoding},
 		// Every header line counts, not only the first.
 		{"gzip in a second header", func() *http.Request {
 			r := browserReq("POST", "/", "application/json", `{"a":1}`)
 			r.Header.Add("Content-Encoding", "identity")
 			r.Header.Add("Content-Encoding", "gzip")
 			return r
-		}(), waf.ErrBodyEncoding},
+		}(), hard_limits.ErrBodyEncoding},
 		{"gzip after identity in a list", func() *http.Request {
 			r := browserReq("POST", "/", "application/json", `{"a":1}`)
 			r.Header.Set("Content-Encoding", "identity, gzip")
 			return r
-		}(), waf.ErrBodyEncoding},
-		{"too many query args", browserReq("GET", "/?"+strings.Repeat("a=1&", 11)+"b=2", "", ""), waf.ErrTooManyArgs},
-		{"too many form args", browserReq("POST", "/", "application/x-www-form-urlencoded", strings.Repeat("a=1&", 11)+"b=2"), waf.ErrTooManyArgs},
-		{"json too deep", browserReq("POST", "/", "application/json", strings.Repeat("[", 9)+strings.Repeat("]", 9)), waf.ErrJSONTooDeep},
-		{"json too many values", browserReq("POST", "/", "application/json", "["+strings.Repeat("1,", 25)+"1]"), waf.ErrTooManyArgs},
+		}(), hard_limits.ErrBodyEncoding},
+		{"too many query args", browserReq("GET", "/?"+strings.Repeat("a=1&", 11)+"b=2", "", ""), hard_limits.ErrTooManyArgs},
+		{"too many form args", browserReq("POST", "/", "application/x-www-form-urlencoded", strings.Repeat("a=1&", 11)+"b=2"), hard_limits.ErrTooManyArgs},
+		{"json too deep", browserReq("POST", "/", "application/json", strings.Repeat("[", 9)+strings.Repeat("]", 9)), hard_limits.ErrJSONTooDeep},
+		{"json too many values", browserReq("POST", "/", "application/json", "["+strings.Repeat("1,", 25)+"1]"), hard_limits.ErrTooManyArgs},
 		{"multipart too many parts", func() *http.Request {
 			var b strings.Builder
 			for i := 0; i < 12; i++ {
@@ -263,10 +264,10 @@ func TestHardLimits(t *testing.T) {
 			}
 			b.WriteString("--XyZ--\r\n")
 			return browserReq("POST", "/", "multipart/form-data; boundary=XyZ", b.String())
-		}(), waf.ErrMultipartParts},
+		}(), hard_limits.ErrMultipartParts},
 	}
 	for _, c := range cases {
-		err := waf.Precheck(c.req, lim)
+		err := hard_limits.Precheck(c.req, lim)
 		if err == nil {
 			tx := inst.WAF.NewTransaction()
 			_, _, err = for_hot_path.ReadBody(tx, c.req, lim)

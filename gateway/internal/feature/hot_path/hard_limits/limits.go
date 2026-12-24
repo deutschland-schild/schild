@@ -1,4 +1,11 @@
-package waf
+// Package hard_limits says what no request may be over, whether rules inspect it or not: the
+// size of the body, and the size and shape of everything in front of it (ADR-0003,
+// contracts/body-limits.md).
+//
+// Precheck looks at what a request announces, before anybody reads the body. LimitedBody
+// counts while it is read, for the plain copy of the gate (CopyBody) and for the transaction
+// of the rules. Every refusal is a LimitError, with the status and the code of the answer.
+package hard_limits
 
 import (
 	"errors"

@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
@@ -95,7 +96,7 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	dur := now.Sub(ri.facts.Start)
 	set := g.settings.Load()
 	outcome := ri.decision.Outcome
-	if ri.limit == waf.ErrClientGone {
+	if ri.limit == hard_limits.ErrClientGone {
 		// Nobody blocked this request: the client left or stalled (ADR-0003).
 		outcome = bodylimit.OutcomeClientGone
 	}
@@ -170,7 +171,7 @@ func (g *Gate) eventEmitted(ri *reqInfo, outcome string, now time.Time, set *Set
 	// a crawler must not fill the event store.
 	interesting := !ri.stopped && !ri.waiting && !ri.quiet && (outcome != decide.Passed && !ri.crawlerOnly || ri.facts.FromOwnAddress() || (a != nil && len(a.Matches) > 0))
 	// A client that left leaves no event at all (ADR-0003).
-	emitted := ri.limit != waf.ErrClientGone && (interesting || g.sample(now, set))
+	emitted := ri.limit != hard_limits.ErrClientGone && (interesting || g.sample(now, set))
 	ri.sampled = emitted && !interesting
 	return emitted
 }

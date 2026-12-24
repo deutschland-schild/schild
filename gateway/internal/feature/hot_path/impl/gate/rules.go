@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -132,11 +133,11 @@ func (g *Gate) evalFailed(w http.ResponseWriter, r *http.Request, ri *reqInfo, r
 	switch res {
 	case evalTimedOut:
 		*owned = false
-		ri.limit = waf.ErrTimeout
+		ri.limit = hard_limits.ErrTimeout
 	case evalBusy:
-		ri.limit = waf.ErrBusy
+		ri.limit = hard_limits.ErrBusy
 	default:
-		ri.limit = waf.ErrTimeout
+		ri.limit = hard_limits.ErrTimeout
 	}
 	g.block(w, r, ri)
 }

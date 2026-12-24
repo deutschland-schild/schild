@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -33,7 +34,7 @@ import (
 // Settings can change at runtime (dashboard) and are swapped atomically.
 type Settings struct {
 	Mode   string
-	Limits waf.Limits
+	Limits hard_limits.Limits
 	// Body are the body limits of ADR-0003 (bodylimit). Unset values take the
 	// defaults, MaxInFlight bodylimit.FallbackInFlight.
 	Body bodylimit.Limits
@@ -152,7 +153,7 @@ type reqInfo struct {
 
 	analysis  *waf.Analysis
 	wafTime   time.Duration
-	limit     *waf.LimitError
+	limit     *hard_limits.LimitError
 	decision  decide.Output
 	hits      []decide.Hit
 	status    int

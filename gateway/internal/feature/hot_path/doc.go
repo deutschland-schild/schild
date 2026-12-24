@@ -20,6 +20,9 @@
 // Provides<Name>Stage. No<Name>Stage stands for it in a build without the feature. Every
 // stage gets the RequestFacts, and a FinishedStage the FinishedRequest at the end.
 //
+// hard_limits says what no request may be over, with rules or without. waf reads a body
+// within them, and `schild logcheck` checks old access logs against them.
+//
 // In a Caddyfile the directive schild puts a site behind the checks:
 //
 //	shop.example {

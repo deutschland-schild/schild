@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -94,7 +94,7 @@ func form(n int) string {
 // cheap; the re-measurement's attack shapes are expensive.
 func TestEstimateClasses(t *testing.T) {
 	l := DefaultEvalLimits()
-	q := func(s string) Shape { return Shape{QueryArgs: waf.QueryArgs(s), QueryBytes: len(s)} }
+	q := func(s string) Shape { return Shape{QueryArgs: hard_limits.QueryArgs(s), QueryBytes: len(s)} }
 	cheap := map[string]Shape{
 		"GET /":                          {},
 		"GET with a few args":            q("page=2&sort=name&q=schuhe"),
@@ -562,7 +562,7 @@ func TestManyArgsFloodMemoryBound(t *testing.T) {
 		s.Limits.Args = 1000
 		e.g.SetSettings(s)
 		query := manyArgs(400)
-		cost := e.g.EvalLimits().Estimate(Shape{QueryArgs: waf.QueryArgs(query), QueryBytes: len(query)})
+		cost := e.g.EvalLimits().Estimate(Shape{QueryArgs: hard_limits.QueryArgs(query), QueryBytes: len(query)})
 		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 16, MaxHeavy: 8, PerClient: 16, MemBudget: 2*cost.Mem + cost.Mem/2, QueueWait: 20 * time.Millisecond})
 		// Hold after phase 2, when the transaction holds the most.
 		h := newHolder("body-done")

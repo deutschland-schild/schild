@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/waitingpage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/waitpage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -25,12 +25,12 @@ func (g *Gate) WaitingPage() bool { return !g.waitingOff.Load() }
 // every other limit, a WAF block).
 func overloadReason(ri *reqInfo) string {
 	switch {
-	case ri.limit == waf.ErrBusy:
+	case ri.limit == hard_limits.ErrBusy:
 		return waitingpage.ReasonWAFBusy
-	case ri.limit == waf.ErrTimeout && !ri.notReady:
+	case ri.limit == hard_limits.ErrTimeout && !ri.notReady:
 		return waitingpage.ReasonWAFTimeout
-	case ri.limit == waf.ErrBodyBusy, ri.limit == waf.ErrBodyShareBusy, ri.limit == waf.ErrBodyWaitShareBusy,
-		ri.limit == waf.ErrRequestBusy, ri.limit == waf.ErrRequestShareBusy:
+	case ri.limit == hard_limits.ErrBodyBusy, ri.limit == hard_limits.ErrBodyShareBusy, ri.limit == hard_limits.ErrBodyWaitShareBusy,
+		ri.limit == hard_limits.ErrRequestBusy, ri.limit == hard_limits.ErrRequestShareBusy:
 		return waitingpage.ReasonBodyBusy
 	}
 	return ""

@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
@@ -310,12 +311,12 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, ri *reqInfo, set
 	}
 	if inst == nil && (ri.mods.WAF != nil || !g.rulesOff()) {
 		// No WAF yet (startup): fail closed, never pass uninspected.
-		ri.limit = waf.ErrTimeout
+		ri.limit = hard_limits.ErrTimeout
 		ri.notReady = true
 		g.block(w, r, ri)
 		return false
 	}
-	if waf.HasBody(r) {
+	if hard_limits.HasBody(r) {
 		// Admission comes before any WAF work, so a refused client costs no
 		// transaction (ADR-0003). The count ends with the read, at the latest here.
 		if !g.admitBody(w, r, ri, set) {
@@ -324,8 +325,8 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, ri *reqInfo, set
 		defer ri.endRead()
 	}
 	ri.evaluated = inst != nil
-	if err := waf.Precheck(r, set.Limits); err != nil {
-		ri.limit, _ = waf.IsLimit(err)
+	if err := hard_limits.Precheck(r, set.Limits); err != nil {
+		ri.limit, _ = hard_limits.IsLimit(err)
 		g.block(w, r, ri)
 		return false
 	}
@@ -353,7 +354,7 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 		ipStr = ri.facts.Client.String()
 	}
 	pool := g.evals.Load()
-	shape := Shape{QueryArgs: waf.QueryArgs(r.URL.RawQuery), QueryBytes: len(r.URL.RawQuery), TargetBytes: waf.TargetBytes(r) + len(r.Host), Cookies: waf.CookieCount(r)}
+	shape := Shape{QueryArgs: hard_limits.QueryArgs(r.URL.RawQuery), QueryBytes: len(r.URL.RawQuery), TargetBytes: hard_limits.TargetBytes(r) + len(r.Host), Cookies: hard_limits.CookieCount(r)}
 	cost := g.cost(pool.lim, shape, ri)
 	t0 := time.Now()
 	res := g.runEval(cost, set.EvalTimeout, cancel, func() {
@@ -402,14 +403,14 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 	ri.analysis = inst.Analyze(mrs)
 	g.applyRules(ri, set)
 	if ri.analysis.BodyError {
-		ri.limit = waf.ErrBodyUnparseable
+		ri.limit = hard_limits.ErrBodyUnparseable
 		g.block(w, r, ri)
 		return false
 	}
 	if ri.analysis.ArgsLimit {
 		// Coraza >= 3.8 drops arguments beyond SecArgumentsLimit, so the
 		// tail of the request was never inspected (M1, K3).
-		ri.limit = waf.ErrTooManyArgs
+		ri.limit = hard_limits.ErrTooManyArgs
 		g.block(w, r, ri)
 		return false
 	}
@@ -422,7 +423,7 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 // without rules (withoutRules).
 func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx types.Transaction, set *Settings, ev *requestEval) (for_hot_path.BodyInfo, error) {
 	orig := r.Body
-	if waf.HasBody(r) {
+	if hard_limits.HasBody(r) {
 		ev.guard = g.newBodyGuard(r, ri, set)
 		r.Body = ev.guard
 	}
@@ -444,11 +445,11 @@ func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx 
 	ri.endRead()
 	if err != nil {
 		ri.limit = ev.guard.verdict(r, err)
-		if ri.limit == waf.ErrClientGone {
+		if ri.limit == hard_limits.ErrClientGone {
 			g.clientGone(w, r, ri)
 			return info, err
 		}
-		ri.quiet = ri.limit == waf.ErrBodyBusy
+		ri.quiet = ri.limit == hard_limits.ErrBodyBusy
 		g.block(w, r, ri)
 		return info, err
 	}
@@ -471,7 +472,7 @@ func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo
 		return true
 	}
 	inspected := hot_path.InspectedRequest{CountedRules: wafRuleIDs(ri), Parameters: ri.params}
-	if waf.HasBody(r) {
+	if hard_limits.HasBody(r) {
 		inspected.Body = ev.tx.RequestBodyReader
 	}
 	return !g.answered(w, r, ri, ri.watched.AnswerInspected(r, inspected))
@@ -491,7 +492,7 @@ func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handle
 		var err error
 		if wb, err = newWaitingBody(ev.body, ev.bodyBytes); err != nil {
 			// The copy failed on our disk: the client is not at fault.
-			ri.limit, ri.quiet = waf.ErrBodyBusy, true
+			ri.limit, ri.quiet = hard_limits.ErrBodyBusy, true
 			g.block(w, r, ri)
 			return
 		}

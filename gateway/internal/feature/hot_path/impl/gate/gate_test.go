@@ -27,8 +27,8 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	geo_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_hot_path"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -87,7 +87,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	e.ev.Validate = true
 	go e.ev.Run(ctx)
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
-	g := New(Settings{Mode: mode, Limits: waf.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
+	g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
 	useEngine(g, crsInstance(t))
 	e.allow = allowlist.NewAllowlistState()
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
@@ -149,7 +149,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		e.cancel = cancel
 		e.ev = eventlog.New(st, "test-node", nil, quiet)
 		e.ev.Validate = true
-		g := New(Settings{Mode: mode, Limits: waf.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
+		g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
 		useEngine(g, inst)
 		e.allow = allowlist.NewAllowlistState()
 		alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(e.allow), Geo: geo_for_hot_path.NewGeoStage(geoReader)})
