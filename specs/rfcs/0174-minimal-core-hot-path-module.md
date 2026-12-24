@@ -899,6 +899,10 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - `monitoring.Request` has the new field `Website`. `websites.Input.MaxTracked` left the Go contract.
   - Changed: the old and the new websites are not known side by side during a reload any more. For a moment, a request that goes by its `Host` to a name that only the old config has belongs to no website. Locked websites are not affected, because `accesslock` refuses such a config.
   - Changed: with the monitoring off, the list of websites says `tracked` for the first 32, whatever `max_tracked` is. The log line `websites` at the start has only their count.
+  - Fixed after the review, on 2026-12-24, each with a test that failed before:
+    - `schild off` in a part of a site block without a host is refused (`TestSchildOffWithoutAHost`). Before, it opened every other backend of that block.
+    - A request of a named route counts for the website of its site block, so a lock holds there (`TestLockHoldsInANamedRoute`). Each website gets its own copy of a named route, but only when some website of the Caddyfile has a `name`; without any name, requests are handled as before.
+    - Open, read in the code and not tested: a block with neither host nor name still goes by the `Host`. When two websites share that host it gets the earlier one, and a lock on the later one would not hold on that port.
   - Left for later steps:
     - ADR-0014 still names `ingress.unprotected_sites`.
     - Old measuring scripts under `tests/testlab/measure/monitoring` still use `unprotected_sites` and `core/sites`.
@@ -910,6 +914,11 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The core keeps the site blocks of each module apart. A module sees and changes its own only. The Caddyfile that schild prints, the report of `schild ingress validate` and every error name the module.
   - Two modules conflict when they name the same host, whatever the scheme and the port. The operator against a module is left to Caddy, which refuses only the same address twice. The text of a module cannot use the snippets of the operator.
   - Changed: a site block of a module on a port that the Caddyfile does not open is now refused at a start and at a reload too. So a Caddyfile that loses the port of a stored route is refused, and the error names the module.
+  - Fixed after the review, on 2026-12-24, each with a test that failed before. The first two take the stricter of two readings and wait for the maintainer:
+    - A route with `schild: false` is refused at the call with 400 and the reason. A stored one, or one from the group, stays held, is named in the log and is not served; it never becomes `schild off`, and it stops no start (`TestARouteWithoutSchildIsNotServed`, `TestAStoredRouteWithoutSchildIsNamed`). The contract of the group still accepts such a record. `TestEveryRouteRecordAGatewayWritesPassesTheReader` sets `schild: true` in its largest route now.
+    - This replaces the line above for a start: a start leaves out the site blocks of a module on an address that the Caddyfile does not open, and names them (`TestAStartWithARouteOnAnotherPort`). A reload is still refused, until the route is gone or the Caddyfile opens the port. So a route set on another gateway of the group stops no start any more.
+    - A route with `tls off` is taken next to a Caddyfile that has sites for HTTPS only (`TestSiteBlocksOnThePortOfTheRedirects`).
+    - Open, read in the code and not tested: a route from the group whose host is also in the Caddyfile of this gateway stops the start, as before the rebuild. And while a route is held, setting another one is probably refused, because a load takes all routes together.
   - Two of the four cases of `TestRouteRemovedBeforeItsHandoverStaysRemoved` are gone, because they tested two files that no longer exist. `TestOneModuleAddsToTheCaddyfile` is replaced by tests with several modules, because its rule is reversed.
   - Two rules of the box about `for_caddy_config` became stricter:
     - A missing `schild.db` refuses a reload, because nobody can read the locks then. A missing row still means that nothing is locked. This replaces the note above.
