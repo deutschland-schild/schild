@@ -5,7 +5,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
@@ -27,6 +26,10 @@ const aggFlushInterval = 500 * time.Millisecond
 // deleted).
 const aggMaxTries = 3
 
+// incidentKey says which blocked requests are one incident: those of one client
+// (clientip.ClientKey) with one rule key (storage.RuleKey).
+type incidentKey struct{ client, rule string }
+
 type aggHits struct {
 	stored_events.IncidentHits
 	tries int
@@ -36,7 +39,8 @@ type aggregator struct {
 	mu      sync.Mutex
 	max     int
 	newest  int64 // newest UTC minute seen (unix ms), -1 before the first
-	open    map[event_log.IncidentKey]string
+	open    map[incidentKey]string
+	keys    map[string]incidentKey // of the numbers in open
 	pending map[string]*aggHits
 	// dropped counts hits lost because pending was full or their row never
 	// appeared; the block page keeps the incident number either way.
@@ -44,7 +48,7 @@ type aggregator struct {
 }
 
 func newAggregator(max int) *aggregator {
-	return &aggregator{max: max, newest: -1, open: map[event_log.IncidentKey]string{}, pending: map[string]*aggHits{}}
+	return &aggregator{max: max, newest: -1, open: map[incidentKey]string{}, keys: map[string]incidentKey{}, pending: map[string]*aggHits{}}
 }
 
 // assign returns the incident number of a blocked request at tMS (unix
@@ -52,12 +56,13 @@ func newAggregator(max int) *aggregator {
 // no row must be inserted). A request of a later minute than any before
 // closes every open aggregate; a request of an earlier minute, or a new key
 // with every slot taken, gets a single-request incident.
-func (a *aggregator) assign(k event_log.IncidentKey, tMS int64, draw func() string) (string, bool) {
+func (a *aggregator) assign(k incidentKey, tMS int64, draw func() string) (string, bool) {
 	minute := tMS - tMS%60000
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if minute > a.newest {
 		clear(a.open)
+		clear(a.keys)
 		a.newest = minute
 	}
 	if minute == a.newest {
@@ -81,19 +86,20 @@ func (a *aggregator) assign(k event_log.IncidentKey, tMS int64, draw func() stri
 	}
 	id := draw()
 	if minute == a.newest && len(a.open) < a.max {
-		a.open[k] = id
+		a.open[k], a.keys[id] = id, k
 	}
 	return id, false
 }
 
-// forget closes the aggregate of k when it is incident id (its row was not
-// stored, so later requests must not point at it).
-func (a *aggregator) forget(k event_log.IncidentKey, id string) {
+// forget closes the aggregate of incident id, if there is one: its row was not
+// stored, so later requests must not point at it.
+func (a *aggregator) forget(id string) {
 	a.mu.Lock()
-	if a.open[k] == id {
+	defer a.mu.Unlock()
+	if k, ok := a.keys[id]; ok {
+		delete(a.keys, id)
 		delete(a.open, k)
 	}
-	a.mu.Unlock()
 }
 
 // take returns the pending hits and how often each was tried before, and

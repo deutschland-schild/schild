@@ -89,7 +89,7 @@ func (s *requestState) RecordRequest(request hot_path.FinishedRequest) {
 	}
 	s.mods.tellFinished(request)
 	if request.DrewIncident() && g.Events != nil {
-		g.writeIncident(&request, s.incidentKey)
+		g.writeIncident(&request)
 	}
 	if request.Logged {
 		g.emit(&request)
@@ -139,7 +139,7 @@ func (g *Gate) sample(now time.Time, set *Settings) bool {
 	return mrand.Float64() < set.SampleRate
 }
 
-func (g *Gate) writeIncident(request *hot_path.FinishedRequest, key event_log.IncidentKey) {
+func (g *Gate) writeIncident(request *hot_path.FinishedRequest) {
 	reason := ""
 	if request.LimitCode != "" {
 		reason = "limit " + request.LimitCode
@@ -157,7 +157,7 @@ func (g *Gate) writeIncident(request *hot_path.FinishedRequest, key event_log.In
 		ip = request.Facts.Client.String()
 	}
 	g.Events.QueueIncident(&stored_events.Incident{Incident: request.Incident, EventID: request.Facts.EventID, Time: request.Facts.Start.UTC(), IP: ip, Status: "blocked",
-		Reason: redact.Text(reason), Sources: request.Sources, Host: request.Request.Host}, key)
+		Reason: redact.Text(reason), Sources: request.Sources, Host: request.Request.Host})
 }
 
 // maxEventRules is what the schema of the events allows.

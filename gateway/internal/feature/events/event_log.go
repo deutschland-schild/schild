@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"encoding/json"
+	"net/netip"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
@@ -26,13 +27,13 @@ type EventLog interface {
 	NotifySubscribers()
 
 	// DrawIncident returns the number of the incident of a request that was blocked at that
-	// time. Requests with the same key share one number for a minute (ADR-0011). joined says
-	// that the request has the number of one before it: it is counted there already, and its
-	// incident must not be queued.
-	DrawIncident(key IncidentKey, at time.Time) (number string, joined bool)
-	// QueueIncident has an incident stored in the background and never waits, as Emit. key is
-	// that of DrawIncident, or the zero value for an incident that shares its number with none.
-	QueueIncident(incident *stored_events.Incident, key IncidentKey)
+	// time, by these rules or by a limit. For a minute the requests of one client (an IPv4
+	// address, a /64 of IPv6) with the same rules or limit share one number (ADR-0011). joined
+	// says that the request has the number of one before it: it is counted there already, and
+	// its incident must not be queued. A client nobody knows shares its number with none.
+	DrawIncident(client netip.Addr, rules []string, limitCode string, at time.Time) (number string, joined bool)
+	// QueueIncident has an incident stored in the background and never waits, as Emit.
+	QueueIncident(incident *stored_events.Incident)
 	// FlushIncidents stores the incidents in the queue, until ctx ends: for an answer that
 	// shows one.
 	FlushIncidents(ctx context.Context)
@@ -48,10 +49,6 @@ type EventLog interface {
 	// LastDropped is when the last one was lost, zero for never since the start.
 	LastDropped() time.Time
 }
-
-// IncidentKey says which blocked requests are one incident: those of one client (an IPv4
-// address, a /64 of IPv6) with one rule key (storage.RuleKey).
-type IncidentKey struct{ Client, Rule string }
 
 // NoEventLog is the event log of a build without this module: nothing is written down.
 var NoEventLog EventLog = noEventLog{}
@@ -119,11 +116,11 @@ func (noEventLog) Subscribe() (changed <-chan struct{}, end func()) { return nil
 
 func (noEventLog) NotifySubscribers() {}
 
-func (noEventLog) DrawIncident(IncidentKey, time.Time) (number string, joined bool) {
+func (noEventLog) DrawIncident(netip.Addr, []string, string, time.Time) (number string, joined bool) {
 	return events.NewIncident(), false
 }
 
-func (noEventLog) QueueIncident(*stored_events.Incident, IncidentKey) {}
+func (noEventLog) QueueIncident(*stored_events.Incident) {}
 
 func (noEventLog) FlushIncidents(context.Context) {}
 

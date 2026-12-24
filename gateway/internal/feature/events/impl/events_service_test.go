@@ -101,7 +101,7 @@ func TestARequestOnAReplacedConfigLandsItsEvent(t *testing.T) {
 	after.Start()
 	before.Stop()
 	id := emitLogin(before)
-	before.QueueIncident(&stored_events.Incident{Incident: "K7QM-4XWD", EventID: id, Time: time.Now(), IP: "198.51.100.7", Status: "blocked"}, event_log.IncidentKey{})
+	before.QueueIncident(&stored_events.Incident{Incident: "K7QM-4XWD", EventID: id, Time: time.Now(), IP: "198.51.100.7", Status: "blocked"})
 	after.Stop() // it stores what is left first
 	if _, err := stored_events.GetEvent(t.Context(), database, id); err != nil {
 		t.Errorf("the event of the old config is not stored: %v", err)

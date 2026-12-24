@@ -3,14 +3,15 @@ package impl
 import (
 	"context"
 	"log/slog"
+	"net/netip"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/storage"
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -41,25 +42,25 @@ func (l *Log) RunIncidents(ctx context.Context) { l.incidents.run(ctx, l.st) }
 
 func (l *Log) FlushIncidents(ctx context.Context) { l.incidents.flush(ctx) }
 
-func (l *Log) DrawIncident(key event_log.IncidentKey, at time.Time) (number string, joined bool) {
+func (l *Log) DrawIncident(client netip.Addr, rules []string, limitCode string, at time.Time) (number string, joined bool) {
+	key := incidentKey{client: clientip.ClientKey(client), rule: storage.RuleKey(rules, limitCode)}
+	if key.client == "" {
+		return events.NewIncident(), false
+	}
 	return l.incidents.numbers.assign(key, at.UnixMilli(), events.NewIncident)
 }
 
-func (l *Log) QueueIncident(incident *stored_events.Incident, key event_log.IncidentKey) {
-	l.incidents.add(incident, key)
-}
+func (l *Log) QueueIncident(incident *stored_events.Incident) { l.incidents.add(incident) }
 
 // LimitOpenIncidents has at most n numbers be shared at once, for a test of that limit.
 func (l *Log) LimitOpenIncidents(n int) { l.incidents.numbers = newAggregator(n) }
 
-func (l *incidentLog) add(incident *stored_events.Incident, key event_log.IncidentKey) {
+func (l *incidentLog) add(incident *stored_events.Incident) {
 	select {
 	case l.queue <- incident:
 	default:
 		l.drop(incident.Incident)
-		if key != (event_log.IncidentKey{}) {
-			l.numbers.forget(key, incident.Incident)
-		}
+		l.numbers.forget(incident.Incident)
 	}
 }
 

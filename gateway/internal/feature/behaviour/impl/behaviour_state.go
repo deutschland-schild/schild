@@ -35,7 +35,7 @@ func NewBehaviourState(core modules.SchildCore) *BehaviourState {
 		},
 		Incident: func(in behaviour_engine.Incident) {
 			s.eventLog.QueueIncident(&stored_events.Incident{Incident: in.Incident, EventID: in.EventID, Time: in.Time, IP: in.IP, Host: in.Host,
-				Status: "blocked", Reason: in.Reason, Sources: []string{in.Source}}, events.IncidentKey{})
+				Status: "blocked", Reason: in.Reason, Sources: []string{in.Source}})
 		},
 	}
 	s.kept.from(&s.engine.Sink)

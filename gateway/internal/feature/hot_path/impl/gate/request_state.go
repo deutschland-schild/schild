@@ -8,8 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
-
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 )
 
 // requestState is what the gate notes of a request on its way. Nobody else sees it. What
@@ -39,7 +37,6 @@ type requestState struct {
 	// (ADR-0003).
 	admission     *admission
 	waitAdmission *requestAdmission
-	incidentKey   events.IncidentKey
 
 	// What the stages want to have back later. The gate does not look into watched.
 	watched  hot_path.WatchedRequest // nil: the address of the client is not known

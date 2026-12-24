@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/storage"
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 )
 
 // pending stays bounded while the writer does not run (security review
@@ -19,8 +18,8 @@ func TestAggregatePendingBounded(t *testing.T) {
 	n := 0
 	draw := func() string { n++; return fmt.Sprintf("incident-%d", n) }
 	for _, c := range []string{"a", "b"} {
-		a.assign(event_log.IncidentKey{Client: c}, 0, draw)
-		if _, joined := a.assign(event_log.IncidentKey{Client: c}, 1, draw); !joined {
+		a.assign(incidentKey{client: c}, 0, draw)
+		if _, joined := a.assign(incidentKey{client: c}, 1, draw); !joined {
 			t.Fatal("second hit did not join")
 		}
 	}
@@ -28,8 +27,8 @@ func TestAggregatePendingBounded(t *testing.T) {
 		t.Fatalf("pending %d", len(a.pending))
 	}
 	// Every minute opens new aggregates; without a flush nothing leaves.
-	id, _ := a.assign(event_log.IncidentKey{Client: "x"}, 60000, draw)
-	got, joined := a.assign(event_log.IncidentKey{Client: "x"}, 60001, draw)
+	id, _ := a.assign(incidentKey{client: "x"}, 60000, draw)
+	got, joined := a.assign(incidentKey{client: "x"}, 60001, draw)
 	if !joined || got != id {
 		t.Fatalf("number changed: %s %s", id, got)
 	}
@@ -86,14 +85,14 @@ func TestIncidentAggregateVectors(t *testing.T) {
 			rows := map[string]*storage.Aggregated{}
 			var numbers []string
 			for _, r := range v.Input.Requests {
-				k := event_log.IncidentKey{Client: r.Client, Rule: storage.RuleKey(r.Rules, r.Limit)}
+				k := incidentKey{client: r.Client, rule: storage.RuleKey(r.Rules, r.Limit)}
 				id, joined := a.assign(k, r.T, func() string { return r.Draw })
 				numbers = append(numbers, id)
 				if !joined {
 					if rows[id] != nil {
 						t.Fatalf("number %s drawn twice", id)
 					}
-					rows[id] = &storage.Aggregated{Incident: id, Client: r.Client, RuleKey: k.Rule, MinuteMS: r.T - r.T%60000, Count: 1, FirstMS: r.T, LastMS: r.T}
+					rows[id] = &storage.Aggregated{Incident: id, Client: r.Client, RuleKey: k.rule, MinuteMS: r.T - r.T%60000, Count: 1, FirstMS: r.T, LastMS: r.T}
 				}
 			}
 			hits, _ := a.take()
@@ -124,7 +123,7 @@ func TestIncidentAggregateVectors(t *testing.T) {
 // A hit whose row is missing is retried and dropped after aggMaxTries.
 func TestIncidentAggregateRetry(t *testing.T) {
 	a := newAggregator(storage.MaxOpenAggregates)
-	k := event_log.IncidentKey{Client: "c1", Rule: "942100"}
+	k := incidentKey{client: "c1", rule: "942100"}
 	id, _ := a.assign(k, 1000, func() string { return "K7QM-4XWD" })
 	if got, joined := a.assign(k, 2000, nil); got != id || !joined {
 		t.Fatal("join")
@@ -140,7 +139,7 @@ func TestIncidentAggregateRetry(t *testing.T) {
 		t.Fatalf("hits kept after %d tries", aggMaxTries)
 	}
 	// forget closes the aggregate: the next request draws a new number.
-	a.forget(k, id)
+	a.forget(id)
 	if got, joined := a.assign(k, 3000, func() string { return "A2BC-3DEF" }); got != "A2BC-3DEF" || joined {
 		t.Fatal("forget")
 	}

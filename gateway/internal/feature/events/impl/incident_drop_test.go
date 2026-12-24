@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
@@ -24,19 +23,19 @@ func TestIncidentQueueFullRateLimited(t *testing.T) {
 	in := &stored_events.Incident{Incident: "inc"}
 	for i := 0; i < 100_000; i++ {
 		now = t0.Add(time.Duration(i) * time.Microsecond)
-		l.add(in, event_log.IncidentKey{})
+		l.add(in)
 	}
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
 	if len(lines) != 1 || !strings.Contains(lines[0], `msg="incident queue full, incidents not stored"`) {
 		t.Fatalf("first drop: %q", lines)
 	}
 	now = t0.Add(time.Minute + time.Second)
-	l.add(in, event_log.IncidentKey{})
+	l.add(in)
 	lines = strings.Split(strings.TrimSpace(buf.String()), "\n")
 	if len(lines) != 2 || !strings.Contains(lines[1], "(99999 suppressed)") {
 		t.Fatalf("summary: %q", lines)
 	}
-	if n := testing.AllocsPerRun(1000, func() { l.add(in, event_log.IncidentKey{}) }); n != 0 {
+	if n := testing.AllocsPerRun(1000, func() { l.add(in) }); n != 0 {
 		t.Fatalf("a suppressed drop allocates: %v", n)
 	}
 }

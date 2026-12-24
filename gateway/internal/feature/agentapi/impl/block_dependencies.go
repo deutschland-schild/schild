@@ -53,7 +53,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 		emit: func(id, typ string, t time.Time, data any, idx events.Index) {
 			s.eventLog.EmitWithID(id, typ, t, data, idx)
 		},
-		Incident:       func(in *stored_events.Incident) { s.eventLog.QueueIncident(in, events.IncidentKey{}) },
+		Incident:       func(in *stored_events.Incident) { s.eventLog.QueueIncident(in) },
 		FlushIncidents: func(ctx context.Context) { s.eventLog.FlushIncidents(ctx) }}
 }
 
