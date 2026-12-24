@@ -29,6 +29,10 @@ func (g *Gate) forward(r *http.Request, next http.Handler, ri *reqInfo) {
 	dropTunnelUpgrades(r.Header)
 	t0 := time.Now()
 	sw.forwarding = true
+	if stream := g.followStream(r, ri); stream != nil {
+		defer ri.recheck.leaveStream()
+		defer stream.end()
+	}
 	next.ServeHTTP(sw, r)
 	ri.upstreamDur = time.Since(t0)
 	ri.status = sw.status

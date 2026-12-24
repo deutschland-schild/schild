@@ -118,6 +118,7 @@ type Gate struct {
 
 	settings   atomic.Pointer[Settings]
 	bodies     bodyLimiter
+	streams    openStreams
 	sessionKey []byte
 	ready      atomic.Bool
 	rate       struct {
@@ -129,7 +130,7 @@ type Gate struct {
 
 // UseModules puts the modules of a config in place of those of the config
 // before. A request keeps the ones it began with.
-func (g *Gate) UseModules(m Modules) { g.mods.Store(&m) }
+func (g *Gate) UseModules(m Modules) { g.streams.useModules(&g.mods, &m) }
 
 // Modules are those of the config that runs.
 func (g *Gate) Modules() Modules { return *g.mods.Load() }
@@ -228,6 +229,8 @@ type statusWriter struct {
 	// response headers lose a Schild-Waiting marker (stripMarker) unless
 	// own is set.
 	forwarding bool
+	// stream is set for a request that asks for a WebSocket (followStream).
+	stream *openStream
 	// own: a schild handler further down the chain (a re-check, FEAT-11, FEAT-13) wrote
 	// its own waiting answer through this writer (markOwn).
 	own bool
@@ -239,12 +242,18 @@ func (s *statusWriter) WriteHeader(code int) {
 		s.status, s.wrote = code, true
 	}
 	s.ResponseWriter.WriteHeader(code)
+	if s.stream != nil && s.stream.extendedConnect && code == http.StatusOK {
+		s.stream.begin()
+	}
 }
 
 func (s *statusWriter) Write(b []byte) (int, error) {
 	if !s.wrote {
 		s.stripMarker()
 		s.status, s.wrote = http.StatusOK, true
+	}
+	if s.stream != nil {
+		s.stream.noteWritten(b)
 	}
 	n, err := s.ResponseWriter.Write(b)
 	s.bytes += int64(n)
@@ -265,7 +274,12 @@ func (s *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 		// A proxy writes the 101 headers itself after the hijack.
 		s.stripMarker()
 		s.status, s.wrote = http.StatusSwitchingProtocols, true
-		return h.Hijack()
+		conn, rw, err := h.Hijack()
+		if err != nil || s.stream == nil {
+			return conn, rw, err
+		}
+		s.stream.begin()
+		return &streamConn{Conn: conn, stream: s.stream}, rw, nil
 	}
 	return nil, nil, errors.New("hijack not supported")
 }

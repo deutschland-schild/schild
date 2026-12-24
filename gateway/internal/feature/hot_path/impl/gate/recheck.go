@@ -36,7 +36,9 @@ type Recheck struct {
 	after bool // the end-of-request flush is registered
 	body  bool // the body was admitted: one admission per request (ADR-0003)
 	held  bool // an evaluation holds the place of this request (ADR-0003)
-	evals []evalRec
+	// stream: an evaluation follows this request as a WebSocket (openStream).
+	stream bool
+	evals  []evalRec
 }
 
 type evalRec struct {
@@ -93,6 +95,26 @@ func (st *Recheck) noteRequest(held bool) {
 	if st != nil {
 		st.mu.Lock()
 		st.held = held
+		st.mu.Unlock()
+	}
+}
+
+// takeStream reports whether the caller is the one that counts the request as a WebSocket.
+func (st *Recheck) takeStream() bool {
+	if st == nil {
+		return true
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	taken := st.stream
+	st.stream = true
+	return !taken
+}
+
+func (st *Recheck) leaveStream() {
+	if st != nil {
+		st.mu.Lock()
+		st.stream = false
 		st.mu.Unlock()
 	}
 }

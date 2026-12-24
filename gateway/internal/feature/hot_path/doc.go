@@ -34,7 +34,8 @@
 // into every server of a config itself.
 //
 // for_caddy_config has the rules of the module for that config. It refuses one with a site
-// that reaches a backend without schild, unless its site block says `schild off`.
+// that reaches a backend without schild, unless its site block says `schild off`. It also keeps
+// open WebSockets over a reload.
 //
 // # Implementation idea
 //
@@ -65,6 +66,9 @@
 //     A service holds what belongs to one config: the features to ask.
 //   - A request that cannot be inspected gets 503: no rules yet, no free slot, a check that
 //     takes too long, a panic.
+//   - A WebSocket holds its request until it ends, so the gate counts the open ones and
+//     knows which began on a config before (impl/gate, openStreams). Caddy has no numbers
+//     for them.
 //   - A listening socket stays open over a reload (impl/reload_socket), so that no visitor
 //     loses a connection.
 //   - Nothing waits for the database during a request. Events and incidents go to a queue.

@@ -40,10 +40,11 @@ func (*HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (mo
 	return impl.NewHotPathService(state), nil
 }
 
-// ChangeCaddyConfig hardens every server. The answers of a website behind upstream.url keep
-// Server and Via.
+// ChangeCaddyConfig hardens every server and keeps open WebSockets over a reload. The
+// answers of a website behind upstream.url keep Server and Via.
 func (*HotPathServiceFactory) ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) error {
 	for_caddy_config.HardenServers(next, hidesServerHeaders(of))
+	for_caddy_config.KeepStreams(next)
 	return nil
 }
 

@@ -237,7 +237,7 @@ Lehnt Schild das neue Caddyfile ab, läuft das alte weiter und der Befehl nennt 
 Wichtige Details zum Reload:
 
 - Ein Reload dauert mindestens eine halbe Sekunde, damit das alte Caddyfile bereits angenommene Verbindungen noch verarbeiten kann.
-- Offene WebSockets werden beim Reload beendet. Über `stream_close_delay` in `reverse_proxy` laufen sie entsprechend länger weiter.
+- Offene WebSockets laufen nach einem Reload noch 5 Minuten mit dem alten Caddyfile weiter. Eine andere Zeit legst du mit `stream_close_delay` in `reverse_proxy` fest.
 - Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) haben laufende Anfragen nach einem Reload noch `cluster.drain.grace_s` Zeit (Standard: 30 Sekunden); danach brechen offene Übertragungen wie große Downloads ab. Ein `grace_period` im Caddyfile hat Vorrang, auch ohne Cluster.
 - `schild reload --force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
 - Browser-Prüfung und Crawler-Regeln hängen am Namen einer Website (dem ersten Host ihres Blocks). Wenn du einen anderen Host nach vorne stellst, gelten beide Einstellungen nicht mehr für diese Website. Der Befehl warnt dann, lädt aber trotzdem (genau wie bei einem Neustart).
@@ -905,6 +905,9 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 | `schild_summary_counts_dropped_total` | Anfragen, die in der Stundenstatistik fehlen, weil die Datenbank ihr Intervall nicht angenommen hat; alarmieren bei Anstieg |
 | `schild_hard_limit_rejects_total` | Abweisungen durch harte Grenzen (nach `code`) |
 | `schild_requests_total` | Anfragen nach Ergebnis (`outcome`) |
+| `schild_streams_open` | Offene WebSockets (nach `website`) |
+| `schild_streams_on_replaced_config` | Offene WebSockets, die nach einem Reload noch mit dem alten Caddyfile laufen (nach `website`) |
+| `schild_streams_ended_by_reload_total` | WebSockets, die nach einem Reload beendet wurden, weil `stream_close_delay` abgelaufen war (nach `website`) |
 | `schild_waf_seconds` | WAF-Latenz pro Anfrage (Histogramm) |
 | `schild_export_sent_total` | An ein Export-Ziel zugestellte Einträge (nach `sink`) |
 | `schild_export_dropped_total` | Verworfene Export-Einträge bei voller Queue oder Zustellfehler (nach `sink`); alarmieren bei Anstieg |

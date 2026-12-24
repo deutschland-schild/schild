@@ -52,6 +52,10 @@ type Metrics struct {
 	ConnsRefused      *prometheus.CounterVec
 	ConnsEvicted      *prometheus.CounterVec
 	LocalRulesReloads *prometheus.CounterVec
+	// WebSockets, by website (FEAT-01).
+	StreamsOpen             *prometheus.GaugeVec
+	StreamsOnReplacedConfig *prometheus.GaugeVec
+	StreamsEndedByReload    *prometheus.CounterVec
 	// AccessLogins counts logins of the access lock by result (FEAT-09).
 	AccessLogins       *prometheus.CounterVec
 	BodyWaitingBytes   prometheus.Gauge
@@ -93,6 +97,9 @@ func NewMetrics() *Metrics {
 	m.ConnectionsOpen = prometheus.NewGauge(prometheus.GaugeOpts{Name: bodylimit.PromConnections, Help: "Open connections of the ingress."})
 	m.ConnsRefused = prometheus.NewCounterVec(prometheus.CounterOpts{Name: bodylimit.PromConnsRefused, Help: "Connections closed at accept because a limit was full and nothing idle could give way, by scope."}, []string{"scope"})
 	m.ConnsEvicted = prometheus.NewCounterVec(prometheus.CounterOpts{Name: bodylimit.PromConnsEvicted, Help: "Idle connections closed to make room for a new one, by scope."}, []string{"scope"})
+	m.StreamsOpen = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "schild_streams_open", Help: "Open WebSockets by website."}, []string{"website"})
+	m.StreamsOnReplacedConfig = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "schild_streams_on_replaced_config", Help: "Open WebSockets by website that run on a config a reload has replaced."}, []string{"website"})
+	m.StreamsEndedByReload = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "schild_streams_ended_by_reload_total", Help: "WebSockets by website that ended because their config was replaced and stream_close_delay was over."}, []string{"website"})
 	m.LocalRulesReloads = prometheus.NewCounterVec(prometheus.CounterOpts{Name: bodylimit.PromLocalRulesReloads, Help: "Reloads of rules.d by result."}, []string{"result"})
 	for _, scope := range []string{bodylimit.ScopeClient, bodylimit.ScopeNetwork, bodylimit.ScopeGateway} {
 		m.ConnsRefused.WithLabelValues(scope)
@@ -118,7 +125,7 @@ func NewMetrics() *Metrics {
 	m.ExportErrors = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "schild_export_errors_total", Help: "Failed batch deliveries to an external export sink."}, []string{"sink"})
 	m.ExportQueueLen = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "schild_export_queue_len", Help: "Current number of records queued for an external export sink."}, []string{"sink"})
 	for _, c := range []prometheus.Collector{m.BodiesInFlight, m.BodyBytesInFlight, m.BodiesWaiting, m.BodyWaitingBytes, m.RequestsWaiting, m.MemoryPressure, m.BodySpoolBytes, m.BodiesAborted, m.BodiesBelowMinRate, m.BodyReadSeconds, m.BodyRate,
-		m.ConnectionsOpen, m.ConnsRefused, m.ConnsEvicted, m.LocalRulesReloads, m.AccessLogins, m.ExportSent, m.ExportDropped, m.ExportErrors, m.ExportQueueLen} {
+		m.ConnectionsOpen, m.ConnsRefused, m.ConnsEvicted, m.StreamsOpen, m.StreamsOnReplacedConfig, m.StreamsEndedByReload, m.LocalRulesReloads, m.AccessLogins, m.ExportSent, m.ExportDropped, m.ExportErrors, m.ExportQueueLen} {
 		f(c)
 	}
 	for _, c := range []prometheus.Collector{m.Requests, m.WAFSeconds, m.HardLimits, m.EventsWritten, m.EventsDropped, m.SummaryCountsDropped, m.IncidentHitsDropped,
