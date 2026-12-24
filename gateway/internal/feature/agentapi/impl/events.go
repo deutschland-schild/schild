@@ -305,7 +305,7 @@ func eventRules(in []string) []string {
 // would_block reason, timing, and in detail the rule matches.
 func (s *AgentAPIService) addEventBody(out *contractapi.Event, b *eventBody, detail bool) {
 	d := b.Data
-	out.Geo = eventGeo(d.Client.Geo)
+	out.Geo = d.Client.Geo.geo()
 	out.Sampled = d.Sampled
 	if out.Outcome == "would_block" && strings.HasPrefix(out.Type, "schild.request.") && slices.Contains(events.WouldBlockReasons, d.WouldBlockReason) {
 		out.WouldBlockReason = d.WouldBlockReason
@@ -321,9 +321,9 @@ func (s *AgentAPIService) addEventBody(out *contractapi.Event, b *eventBody, det
 	}
 }
 
-// eventGeo is the geo of an event when its country code is valid; an
+// geo is the Geo of the contract, nil when the country code is not valid; an
 // unknown net class reads as "unknown".
-func eventGeo(g eventGeoBody) *contractapi.Geo {
+func (g eventGeoBody) geo() *contractapi.Geo {
 	if !countryPattern.MatchString(g.Country) {
 		return nil
 	}
@@ -342,7 +342,7 @@ func eventMatches(in []eventRuleBody) []contractapi.RuleMatch {
 		if len(out) == 128 {
 			break
 		}
-		match, ok := eventMatch(m)
+		match, ok := m.match()
 		if ok {
 			out = append(out, match)
 		}
@@ -350,9 +350,9 @@ func eventMatches(in []eventRuleBody) []contractapi.RuleMatch {
 	return out
 }
 
-// eventMatch is one rule match; false when its id or repository is not
-// allowed or its crowdsec details are missing.
-func eventMatch(m eventRuleBody) (contractapi.RuleMatch, bool) {
+// match is the RuleMatch of the contract; false when the id or repository is
+// not allowed or the crowdsec details are missing.
+func (m eventRuleBody) match() (contractapi.RuleMatch, bool) {
 	id := strconv.Itoa(m.ID)
 	if len(id) > 32 {
 		return contractapi.RuleMatch{}, false
