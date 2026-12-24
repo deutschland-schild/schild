@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
@@ -50,46 +49,39 @@ func (g *Gate) block(w http.ResponseWriter, r *http.Request, state *requestState
 // requestIDRe is the events.schema.json request_id format.
 var requestIDRe = regexp.MustCompile(`^[A-Za-z0-9-]{8,64}$`)
 
-// RecordRequest counts the request and tells the listeners what became of it. Of a request
-// that was checked more than once, s is the state of the last check.
+// RecordRequest tells the listeners what became of the request. Of a request that was checked
+// more than once, s is the state of the last check.
 func (s *requestState) RecordRequest(request hot_path.FinishedRequest) {
-	g, now := s.gate, request.Facts.Start.Add(request.Duration)
-	outcome := request.Outcome
-	if request.LimitCode == hard_limits.ErrClientGone.Code {
-		// Nobody blocked this request: the client left or stalled (ADR-0003).
-		outcome = bodylimit.OutcomeClientGone
-	}
-	g.countOutcome(&request, outcome, now)
-	if g.Summary != nil {
-		g.Summary(outcome, request.Facts.Geo.Country, now)
-	}
 	// Before the listeners: the monitoring shows a request with its event, whether the events
 	// had their turn before or not.
-	request.Logged, request.Sampled = s.isLogged(&request, now)
-	if g.Metrics != nil {
-		g.Metrics.Requests.WithLabelValues(outcome).Inc()
-		if request.WAFInspected {
-			g.Metrics.WAFSeconds.Observe(request.WAFDuration.Seconds())
-		}
-	}
+	request.Logged, request.Sampled = s.isLogged(&request)
 	if s.watched != nil && !request.Answered {
 		s.watched.Finished(request)
 	}
-	s.mods.tellFinished(request)
+	s.gate.tellListeners(s.mods, request)
 }
 
 // RecordPanic tells the listeners of a request whose handler panicked and was answered 503
 // by the Caddy adapter. website is that of the site block.
 func (g *Gate) RecordPanic(r *http.Request, website string) {
-	g.mods.Load().tellFinished(hot_path.FinishedRequest{Panicked: true, Request: r, Status: http.StatusServiceUnavailable,
+	g.tellListeners(g.mods.Load(), hot_path.FinishedRequest{Panicked: true, Request: r, Status: http.StatusServiceUnavailable,
 		Facts: hot_path.RequestFacts{Website: g.websiteOf(r, website)}})
+}
+
+// tellListeners comes after the answer and still inside the request. The listeners have no
+// order among them.
+func (g *Gate) tellListeners(mods *Modules, request hot_path.FinishedRequest) {
+	requestCounting{g}.Finished(request)
+	for _, stage := range mods.Finished {
+		stage.Finished(request)
+	}
 }
 
 // isLogged decides whether this request writes an event, and whether it counts as sampled.
 // Requests stopped by a running behaviour block, a rate limit or an overload are sampled like
 // unremarkable ones: the hit itself is its own event, and a flood from a blocked address must
 // not flood the event store.
-func (s *requestState) isLogged(request *hot_path.FinishedRequest, now time.Time) (logged, sampled bool) {
+func (s *requestState) isLogged(request *hot_path.FinishedRequest) (logged, sampled bool) {
 	// A client that left leaves no event at all (ADR-0003).
 	if s.mods.nobodyWritesEvents() || request.LimitCode == hard_limits.ErrClientGone.Code {
 		return false, false
@@ -102,7 +94,7 @@ func (s *requestState) isLogged(request *hot_path.FinishedRequest, now time.Time
 	if remarkable {
 		return true, false
 	}
-	logged = s.gate.sample(now, s.gate.settings.Load())
+	logged = s.gate.sample(request.Facts.Start.Add(request.Duration), s.gate.settings.Load())
 	return logged, logged
 }
 

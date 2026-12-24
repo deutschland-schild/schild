@@ -87,12 +87,6 @@ func (m *Modules) nobodyInspects() bool { return m.Inspect == hot_path.NoInspect
 
 func (m *Modules) nobodyWritesEvents() bool { return m.Events == events.NoEvents }
 
-func (m *Modules) tellFinished(request hot_path.FinishedRequest) {
-	for _, stage := range m.Finished {
-		stage.Finished(request)
-	}
-}
-
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not
 // be inspected never reaches the backend (limits reject it, an inspection that
 // failed is answered 503); storage is never in the request path; the modules are

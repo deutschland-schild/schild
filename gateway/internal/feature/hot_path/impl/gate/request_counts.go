@@ -3,14 +3,36 @@ package gate
 import (
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// countOutcome adds the request, its evaluation and its outcome to the
-// counters.
-func (g *Gate) countOutcome(request *hot_path.FinishedRequest, outcome string, now time.Time) {
+// requestCounting is the listener of the hot path itself. It counts every request for the last
+// 24 hours, for Prometheus and for the hourly statistics.
+type requestCounting struct{ gate *Gate }
+
+func (c requestCounting) Finished(request hot_path.FinishedRequest) {
+	if request.Panicked {
+		return // the handler counts it as a hard limit
+	}
+	g, now := c.gate, request.Facts.Start.Add(request.Duration)
+	outcome := request.Outcome
+	if request.LimitCode == hard_limits.ErrClientGone.Code {
+		// Nobody blocked this request: the client left or stalled (ADR-0003).
+		outcome = bodylimit.OutcomeClientGone
+	}
+	if g.Summary != nil {
+		g.Summary(outcome, request.Facts.Geo.Country, now)
+	}
+	if g.Metrics != nil {
+		g.Metrics.Requests.WithLabelValues(outcome).Inc()
+		if request.WAFInspected {
+			g.Metrics.WAFSeconds.Observe(request.WAFDuration.Seconds())
+		}
+	}
 	g.Counters.Add(request_counters.Requests, 1, now)
 	if request.WAFInspected {
 		g.Counters.Add(request_counters.Evaluated, 1, now)
@@ -36,3 +58,5 @@ func (g *Gate) RequestCounts(now time.Time) hot_path.RequestCounts {
 		WouldBlockByHour: g.Counters.Hourly(request_counters.WouldBlock, now),
 	}
 }
+
+var _ hot_path.FinishedStage = requestCounting{}
