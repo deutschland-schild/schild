@@ -29,20 +29,20 @@ const crawlerBody = "This website does not allow this crawler.\n"
 // reports whether it answered the request. Without a policy that blocks
 // something it costs one map lookup.
 func (g *Gate) crawlerStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
-	policy := ri.mods.Crawlers.CrawlerPolicy(g.reqSite(r, ri))
+	policy := ri.mods.Crawlers.CrawlerPolicy(ri.facts.Website)
 	if policy == nil || ri.mods.Bots == nil {
 		return false
 	}
 	id, _ := ri.mods.Bots.MatchUA(r.UserAgent())
-	sources := policy.Match(id, ri.client.IP)
+	sources := policy.Match(id, ri.facts.Client)
 	if sources == nil {
 		return false
 	}
 	ri.crawlerSources = sources
 	switch {
-	case ri.mode == decide.ModeObserve:
+	case ri.facts.Mode == decide.ModeObserve:
 		ri.crawler, ri.crawlerReason = crawlerWould, decide.ReasonGatewayObserve
-	case ri.allow != "":
+	case ri.facts.FromOwnAddress():
 		ri.crawler, ri.crawlerReason = crawlerWould, decide.ReasonAllowlist
 	default:
 		ri.crawler = crawlerBlocked
@@ -66,16 +66,6 @@ func (g *Gate) crawlerStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) 
 	}
 	g.finish(r, ri)
 	return true
-}
-
-// reqSite is the website of the request, looked up once for the access
-// lock, crawler control and the settings of the website (in ingress mode
-// the website of the Caddy route, FEAT-04).
-func (g *Gate) reqSite(r *http.Request, ri *reqInfo) string {
-	if !ri.siteKnown {
-		ri.site, ri.siteKnown = g.websiteOf(r.Host), true
-	}
-	return ri.site
 }
 
 // crawlerOutcome turns a request a crawler rule would have blocked into

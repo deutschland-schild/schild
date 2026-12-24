@@ -61,7 +61,7 @@ func (g *Gate) block(w http.ResponseWriter, r *http.Request, ri *reqInfo) {
 	}
 	ri.status = status
 	g.drain(w, r, ri)
-	blockpage.Write(w, r, status, ri.incident, ri.start)
+	blockpage.Write(w, r, status, ri.incident, ri.facts.Start)
 	g.finish(r, ri)
 }
 
@@ -92,7 +92,7 @@ func (g *Gate) finish(r *http.Request, ri *reqInfo) {
 // incident and event. r is the request as schild inspected it.
 func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	now := ri.end
-	dur := now.Sub(ri.start)
+	dur := now.Sub(ri.facts.Start)
 	set := g.settings.Load()
 	outcome := ri.decision.Outcome
 	if ri.limit == waf.ErrClientGone {
@@ -101,7 +101,7 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	}
 	g.countOutcome(ri, outcome, now)
 	if g.Summary != nil {
-		g.Summary(outcome, ri.geo.Country, now)
+		g.Summary(outcome, ri.facts.Geo.Country, now)
 	}
 	// Whether an event is written is decided here, before the monitor
 	// records the request, so the request ring (FEAT-11) can carry the event
@@ -167,7 +167,7 @@ func (g *Gate) eventEmitted(ri *reqInfo, outcome string, now time.Time, set *Set
 	a := ri.analysis
 	// A would_block of the crawler policy alone is sampled too (FEAT-07):
 	// a crawler must not fill the event store.
-	interesting := !ri.stopped && !ri.waiting && !ri.quiet && (outcome != decide.Passed && !ri.crawlerOnly || ri.allow != "" || (a != nil && len(a.Matches) > 0))
+	interesting := !ri.stopped && !ri.waiting && !ri.quiet && (outcome != decide.Passed && !ri.crawlerOnly || ri.facts.FromOwnAddress() || (a != nil && len(a.Matches) > 0))
 	// A client that left leaves no event at all (ADR-0003).
 	emitted := ri.limit != waf.ErrClientGone && (interesting || g.sample(now, set))
 	ri.sampled = emitted && !interesting
@@ -236,10 +236,10 @@ func (g *Gate) writeIncident(ri *reqInfo, ruleIDs []string, host string) {
 		reason = reason[:300]
 	}
 	ip := ""
-	if ri.client.IP.IsValid() {
-		ip = ri.client.IP.String()
+	if ri.facts.Client.IsValid() {
+		ip = ri.facts.Client.String()
 	}
-	in := &store.Incident{Incident: ri.incident, EventID: ri.eventID, Time: ri.start.UTC(), IP: ip, Status: "blocked",
+	in := &store.Incident{Incident: ri.incident, EventID: ri.facts.EventID, Time: ri.facts.Start.UTC(), IP: ip, Status: "blocked",
 		Reason: redact.Text(reason), Sources: sources, Host: host}
 	select {
 	case g.incidents <- in:
@@ -288,8 +288,8 @@ func shapeContentType(ct string) string {
 
 func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Time, dur time.Duration) {
 	ip := ""
-	if ri.client.IP.IsValid() {
-		ip = ri.client.IP.String()
+	if ri.facts.Client.IsValid() {
+		ip = ri.facts.Client.String()
 	}
 	method := strings.ToUpper(r.Method)
 	if !methodRe.MatchString(method) {
@@ -301,17 +301,17 @@ func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Tim
 	}
 	path := redact.Path(r.URL.EscapedPath())
 	ua := redact.UserAgent(r.UserAgent())
-	session := g.session(ri.client.IP, r.UserAgent(), ri.start)
+	session := g.session(ri.facts.Client, r.UserAgent(), ri.facts.Start)
 	data := events.Request{
-		RequestID: ri.requestID, Incident: ri.incident,
-		Client: events.Client{IP: ip, Port: ri.client.Port, Attribution: ri.client.Attribution, Allowlisted: ri.allow != "",
-			Geo: events.Geo{Country: ri.geo.Country, City: trim(ri.geo.City, 128), ASN: ri.geo.ASN, ASOrg: trim(ri.geo.ASOrg, 256), NetClass: ri.geo.NetClass}},
+		RequestID: ri.facts.RequestID, Incident: ri.incident,
+		Client: events.Client{IP: ip, Port: ri.facts.ClientPort, Attribution: ri.facts.ClientAttribution, Allowlisted: ri.facts.FromOwnAddress(),
+			Geo: events.Geo{Country: ri.facts.Geo.Country, City: trim(ri.facts.Geo.City, 128), ASN: ri.facts.Geo.ASN, ASOrg: trim(ri.facts.Geo.ASOrg, 256), NetClass: ri.facts.Geo.NetClass}},
 		Method: method, Host: host, Path: path, Query: redact.Query(r.URL.RawQuery), Protocol: protocols[r.Proto],
-		Status: ri.status, UserAgent: ua, SessionID: session, Rules: []events.MatchedRule{}, Outcome: ri.decision.Outcome, Mode: ri.mode,
+		Status: ri.status, UserAgent: ua, SessionID: session, Rules: []events.MatchedRule{}, Outcome: ri.decision.Outcome, Mode: ri.facts.Mode,
 		DurationMS: round3(float64(dur) / float64(time.Millisecond)), WAFMS: round3(float64(ri.wafTime) / float64(time.Millisecond)),
 		Sampled: ri.sampled,
 	}
-	if ri.client.Port <= 0 || ri.client.Attribution != clientip.TCPPeer {
+	if ri.facts.ClientPort <= 0 || ri.facts.ClientAttribution != clientip.TCPPeer {
 		data.Client.Port = 0
 	}
 	if data.Status < 100 || data.Status > 599 {
@@ -354,8 +354,8 @@ func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Tim
 	if len(ri.checkedPaths) > 0 {
 		body = eventlog.RequestData{Request: data, CheckedPaths: ri.checkedPaths}
 	}
-	g.Events.EmitWithID(ri.eventID, typ, ri.start, body, eventlog.Index{
-		IP: ip, Country: ri.geo.Country, ASN: ri.geo.ASN, Method: method, Host: host, Path: path, Status: data.Status, Score: score,
+	g.Events.EmitWithID(ri.facts.EventID, typ, ri.facts.Start, body, eventlog.Index{
+		IP: ip, Country: ri.facts.Geo.Country, ASN: ri.facts.Geo.ASN, Method: method, Host: host, Path: path, Status: data.Status, Score: score,
 		Outcome: ri.decision.Outcome, Rules: ruleIDs, Incident: ri.incident, Session: session, UA: ua, Summary: summary,
 	})
 }

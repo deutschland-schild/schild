@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -155,25 +156,20 @@ func (g *Gate) UseModules(m Modules) { g.mods.Store(&m) }
 func (g *Gate) Modules() Modules { return *g.mods.Load() }
 
 type reqInfo struct {
-	mods         *Modules
-	start        time.Time
-	eventID      string
-	requestID    string // X-Request-Id of a trusted proxy, else the event id
-	client       clientip.Result
-	geo          modules.GeoInfo
-	allow        string
-	allowWebsite bool
-	analysis     *waf.Analysis
-	wafTime      time.Duration
-	limit        *waf.LimitError
-	decision     decide.Output
-	hits         []decide.Hit
-	status       int
-	incident     string
-	mode         string
-	sampled      bool
-	params       []string
-	evaluated    bool
+	mods *Modules
+	// facts are complete once start returned.
+	facts hot_path.RequestFacts
+
+	analysis  *waf.Analysis
+	wafTime   time.Duration
+	limit     *waf.LimitError
+	decision  decide.Output
+	hits      []decide.Hit
+	status    int
+	incident  string
+	sampled   bool
+	params    []string
+	evaluated bool
 	// FEAT-05
 	watched   behaviour.WatchedRequest // nil: the behaviour module does not follow it
 	stopped   bool                     // answered by a module
@@ -223,10 +219,6 @@ type reqInfo struct {
 	crawlerSources []string
 	crawlerReason  string
 	crawlerOnly    bool
-	// site is the website of the request once reqSite looked it up, or
-	// the website of the Caddy route from the start (ServeRouted).
-	site      string
-	siteKnown bool
 }
 
 // countingBody counts the request body bytes the gate reads (bytes_in).

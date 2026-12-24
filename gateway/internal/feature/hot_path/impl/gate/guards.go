@@ -32,5 +32,5 @@ func (g *Gate) guarded(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool
 
 // guardRequest is what the gate tells a module of a request.
 func (g *Gate) guardRequest(r *http.Request, ri *reqInfo) modules.GuardRequest {
-	return modules.GuardRequest{Website: g.reqSite(r, ri), Client: ri.client.IP, Own: ri.allow != "", Time: ri.start}
+	return modules.GuardRequest{Website: ri.facts.Website, Client: ri.facts.Client, Own: ri.facts.FromOwnAddress(), Time: ri.facts.Start}
 }

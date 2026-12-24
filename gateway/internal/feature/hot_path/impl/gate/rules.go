@@ -27,12 +27,12 @@ func CrowdsecSource(baseID int) string {
 // leaves the analysis: it does not count for anything. Only a match that may
 // block feeds behaviour counters (Match.Counts); a repository in detect never
 // blocks, also not indirectly. The CRS score was computed before and stays.
-func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
+func (g *Gate) applyRules(ri *reqInfo, set *Settings) {
 	a := ri.analysis
-	ip := ri.client.IP
-	q := rules.Request{Allow: ri.allow}
+	ip := ri.facts.Client
+	q := rules.Request{Allow: ri.facts.Allowlist.Level}
 	act := func(src string, r rules.Rule) rules.Action {
-		q.Excepted = g.Exceptions.Has(ip, src, ri.start)
+		q.Excepted = g.Exceptions.Has(ip, src, ri.facts.Start)
 		x := rules.Apply(r, q)
 		if x.Action != rules.ActionNone {
 			ri.hits = append(ri.hits, decide.Hit{Source: src, Action: x.Action, WouldBlockReason: x.WouldBlockReason})
@@ -41,9 +41,9 @@ func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 	}
 	// The website of the request: a repository has the state the website
 	// sets, else the one of the gateway (FEAT-02, FEAT-04).
-	website := g.reqSite(r, ri)
-	crs := ri.mods.WAF.Effect(website, rules.RepoCRS, 0, set.Mode, ri.start)
-	local := ri.mods.WAF.Effect(website, rules.RepoLocal, 0, set.Mode, ri.start)
+	website := ri.facts.Website
+	crs := ri.mods.WAF.Effect(website, rules.RepoCRS, 0, set.Mode, ri.facts.Start)
+	local := ri.mods.WAF.Effect(website, rules.RepoLocal, 0, set.Mode, ri.facts.Start)
 	// Off on this website: the request reads as on a gateway that has not
 	// loaded the rules of the repository: no match, no points, no score.
 	a.Without(crs.Effect == rules.EffectOff, local.Effect == rules.EffectOff)
@@ -58,7 +58,7 @@ func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 	for _, m := range a.Matches {
 		switch m.Source {
 		case waf.SourceCrowdsec:
-			x := act(CrowdsecSource(m.Hub.BaseID), ri.mods.WAF.Effect(website, rules.RepoCrowdsec, m.Hub.BaseID, set.Mode, ri.start))
+			x := act(CrowdsecSource(m.Hub.BaseID), ri.mods.WAF.Effect(website, rules.RepoCrowdsec, m.Hub.BaseID, set.Mode, ri.facts.Start))
 			if x.Action == rules.ActionNone {
 				continue
 			}
@@ -76,8 +76,8 @@ func (g *Gate) applyRules(r *http.Request, ri *reqInfo, set *Settings) {
 // cost estimates one evaluation phase and keys it to the client.
 func (g *Gate) cost(l EvalLimits, s Shape, ri *reqInfo) Cost {
 	c := l.Estimate(s)
-	c.Client, c.Net = clientKey(ri.client.IP), netKey(ri.client.IP)
-	c.Shared = ri.geo.NetClass == "cgnat" || ri.geo.NetClass == "mobile"
+	c.Client, c.Net = clientKey(ri.facts.Client), netKey(ri.facts.Client)
+	c.Shared = ri.facts.Geo.NetClass == "cgnat" || ri.facts.Geo.NetClass == "mobile"
 	return c
 }
 

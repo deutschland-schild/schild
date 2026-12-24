@@ -245,7 +245,7 @@ func combine(evals []evalRec) (*reqInfo, *http.Request) {
 	}
 	c := *last.ri
 	c.rechecked, c.checkedPaths = true, res.CheckedPaths
-	c.start = evals[0].ri.start
+	c.facts.Start = evals[0].ri.facts.Start
 	c.wafTime = 0
 	for _, e := range evals {
 		x := e.ri

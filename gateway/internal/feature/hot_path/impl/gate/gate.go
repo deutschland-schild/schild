@@ -12,10 +12,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -216,7 +216,7 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 // allowBypass forwards a request whose allowlist level skips the WAF
 // (allowlist.AllowBypassWAF): it is answered as passed without any inspection.
 func (g *Gate) allowBypass(r *http.Request, ri *reqInfo, next http.Handler) bool {
-	if ri.allow != allowlist.AllowBypassWAF {
+	if ri.facts.Allowlist.Level != allowlist.AllowBypassWAF {
 		return false
 	}
 	ri.decision = decide.Output{Outcome: decide.Passed}
@@ -236,11 +236,14 @@ type requestEval struct {
 
 // start creates the request info, wraps the writer and the body, and
 // attributes the client: address, optional trusted-proxy request id,
-// geolocation and allowlist.
+// geolocation and allowlist. website is that of the Caddy route in ingress mode
+// (ServeRouted), and "" takes the one of the Host header.
 func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *Recheck, website string) *reqInfo {
-	ri := &reqInfo{start: g.Now(), eventID: msg.NewID(), mode: set.Mode, mods: g.mods.Load()}
-	if website != "" {
-		ri.site, ri.siteKnown = website, true
+	ri := &reqInfo{mods: g.mods.Load()}
+	facts := &ri.facts
+	facts.Start, facts.EventID, facts.Mode = g.Now(), msg.NewID(), set.Mode
+	if facts.Website = website; website == "" {
+		facts.Website = g.websiteOf(r.Host)
 	}
 	if st != nil {
 		ri.recheck, ri.req = st, inspected(r)
@@ -251,20 +254,23 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 		ri.body.rc = r.Body
 		r.Body = &ri.body
 	}
-	ri.client = set.Resolver.Resolve(r)
-	g.Proxies.Note(ri.start, ri.client.Ignored)
-	ri.requestID = ri.eventID
+	client := set.Resolver.Resolve(r)
+	g.Proxies.Note(facts.Start, client.Ignored)
+	facts.Client, facts.ClientPort, facts.ClientAttribution = client.IP, client.Port, client.Attribution
+	facts.ClientIsProxy = set.Resolver.Trusted(client.IP)
+	facts.PeerIsProxy = client.Peer.IsValid() && set.Resolver.Trusted(client.Peer)
+	facts.RequestID = facts.EventID
 	// A trusted front proxy's request id joins the local event to the proxy's
 	// logs (and the test lab's ground truth). Local only.
-	if v := r.Header.Get("X-Request-Id"); v != "" && requestIDRe.MatchString(v) && ri.client.Peer.IsValid() && set.Resolver.Trusted(ri.client.Peer) {
-		ri.requestID = v
+	if v := r.Header.Get("X-Request-Id"); v != "" && requestIDRe.MatchString(v) && facts.PeerIsProxy {
+		facts.RequestID = v
 	}
-	ri.geo = modules.UnknownGeo
+	facts.Geo = hot_path.UnknownGeoFacts
 	if m := ri.mods.Geo; m != nil {
-		ri.geo = m.Lookup(ri.client.IP)
+		facts.Geo = hot_path.GeoFacts(m.Lookup(facts.Client))
 	}
 	if own := ri.mods.Allowlist; own != nil {
-		ri.allow, ri.allowWebsite = own.Allowed(ri.client.IP, g.reqSite(r, ri), ri.start)
+		facts.Allowlist.Level, facts.Allowlist.OfWebsite = own.Allowed(facts.Client, facts.Website, facts.Start)
 	}
 	return ri
 }
@@ -289,7 +295,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 	}
 	// Blocks of the client, for this website or everywhere, and rate limits
 	// (FEAT-04 to FEAT-06).
-	if ri.mods.Behaviour != nil && ri.client.IP.IsValid() {
+	if ri.mods.Behaviour != nil && ri.facts.Client.IsValid() {
 		watched, no := ri.mods.Behaviour.Check(r, g.behaviourRequest(r, ri))
 		if no != nil {
 			g.stopFor(w, r, ri, no)
@@ -354,8 +360,8 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 		ev.guard.release()
 	}
 	ipStr := ""
-	if ri.client.IP.IsValid() {
-		ipStr = ri.client.IP.String()
+	if ri.facts.Client.IsValid() {
+		ipStr = ri.facts.Client.String()
 	}
 	pool := g.evals.Load()
 	shape := Shape{QueryArgs: waf.QueryArgs(r.URL.RawQuery), QueryBytes: len(r.URL.RawQuery), TargetBytes: waf.TargetBytes(r) + len(r.Host), Cookies: waf.CookieCount(r)}
@@ -365,7 +371,7 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 		if g.TestHook != nil {
 			g.TestHook("headers")
 		}
-		waf.ProcessHeaders(tx, r, ipStr, ri.client.Port)
+		waf.ProcessHeaders(tx, r, ipStr, ri.facts.ClientPort)
 	}, closeTx)
 	ri.wafTime = time.Since(t0)
 	if res != evalDone {
@@ -405,7 +411,7 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 		return false
 	}
 	ri.analysis = inst.Analyze(mrs)
-	g.applyRules(r, ri, set)
+	g.applyRules(ri, set)
 	if ri.analysis.BodyError {
 		ri.limit = waf.ErrBodyUnparseable
 		g.block(w, r, ri)
@@ -464,8 +470,8 @@ func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx 
 // when the request is stopped: a block, a shape block or an account slowdown.
 // It reports whether the request may be forwarded.
 func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo, ev *requestEval) bool {
-	ri.decision = decide.Decide(decide.Input{Allow: ri.allow, Hits: ri.hits, AnyMatch: len(ri.analysis.Matches) > 0})
-	if len(ri.analysis.Matches) > 0 && ri.allow == "" {
+	ri.decision = decide.Decide(decide.Input{Allow: ri.facts.Allowlist.Level, Hits: ri.hits, AnyMatch: len(ri.analysis.Matches) > 0})
+	if len(ri.analysis.Matches) > 0 && !ri.facts.FromOwnAddress() {
 		ri.params = paramNames(r, ev.tx)
 	}
 	if ri.decision.Outcome == decide.Blocked {
@@ -504,7 +510,7 @@ func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handle
 			g.block(w, r, ri)
 			return
 		}
-		defer g.bodies.wait(ri.client.IP, ev.bodyBytes, g.Metrics).end()
+		defer g.bodies.wait(ri.facts.Client, ev.bodyBytes, g.Metrics).end()
 		orig := r.Body
 		r.Body = struct {
 			io.Reader
