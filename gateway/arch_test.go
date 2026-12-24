@@ -256,8 +256,7 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 // store, which impl does: so the store can read it.
 func definesTables(importer, target string) bool {
 	feature := featureOf(target)
-	tables := target == "internal/feature/"+feature+"/impl/"+feature+"_tables" || filepath.Base(target) == "for_storage"
-	return tables && (importer == storePackage || featureOf(importer) == feature)
+	return target == "internal/feature/"+feature+"/impl/"+feature+"_tables" && (importer == storePackage || featureOf(importer) == feature)
 }
 
 // legacyManagementFeatureImports freezes pre-existing files during the

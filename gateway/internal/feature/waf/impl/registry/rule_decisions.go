@@ -31,7 +31,7 @@ type ruleDecision struct {
 	At         time.Time
 }
 
-// storedDecisions are the decisions of people and agents in schild.db (for_storage).
+// storedDecisions are the decisions of people and agents in schild.db (waf_tables).
 type storedDecisions struct {
 	database *store.Store
 }

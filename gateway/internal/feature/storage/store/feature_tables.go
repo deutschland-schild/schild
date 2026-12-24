@@ -10,11 +10,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/table_definitions"
-	waf_tables "github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/waf_tables"
 )
 
-// tablesOfFeatures are the tables that a feature owns. Its folder for_storage describes
-// them, and its queries lie with it. The list names every feature, also one that a build
+// tablesOfFeatures are the tables that a feature owns. Its package impl/<name>_tables
+// describes them, and its queries lie with it. The list names every feature, also one that a build
 // leaves out: schild.db has one version, and it is the same file in every build.
 var tablesOfFeatures = []table_definitions.TablesOfFeature{
 	{Baseline: events_tables.Tables},

@@ -1,5 +1,5 @@
 // Package table_definitions is how a feature describes its tables in schild.db to the
-// storage. The folder for_storage of the feature holds the description, and the storage
+// storage. The package impl/<name>_tables of the feature holds the description, and the storage
 // makes, cleans, erases and shares the rows without knowing what they mean.
 //
 // It holds data and no functions, and imports nothing: store reads the descriptions of all

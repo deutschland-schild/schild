@@ -1,6 +1,6 @@
-// Package for_storage defines the table of the decisions about rules (ADR-0004). The queries are
+// Package waf_tables defines the table of the decisions about rules (ADR-0004). The queries are
 // in impl/registry.
-package for_storage
+package waf_tables
 
 import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/table_definitions"

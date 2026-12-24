@@ -18,7 +18,7 @@
 //     changed settings of the retention still apply, and whether the disk has room for all
 //     the gateway may store.
 //   - store is the open file: transactions, values under a key, the upgrade, the clean-up.
-//     A feature describes its tables in its folder for_storage (table_definitions), and
+//     A feature describes its tables in impl/<name>_tables (table_definitions), and
 //     store makes, cleans and shares them. Tables that more than one module works with
 //     lie in store with their queries.
 //   - retention has the settings that people change.
