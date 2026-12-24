@@ -1,9 +1,6 @@
 package core
 
 import (
-	"context"
-
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
@@ -35,13 +32,5 @@ func (gw *Gateway) forDashboard() modules.ForDashboard {
 
 		Apply:       gw.Apply,
 		InstalledAt: gw.InstalledAt,
-
-		Exceptions: gw.listRuleExceptions,
-		CreateException: func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
-			return gw.createRuleException(ctx, req, "", "")
-		},
-		RemoveException: func(ctx context.Context, key string, rules []string) (bool, error) {
-			return gw.removeRuleException(ctx, key, rules, "", "", "")
-		},
 	}
 }

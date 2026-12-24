@@ -8,15 +8,11 @@ import (
 	"net/http"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 func (s *AgentAPIService) listExceptions(w http.ResponseWriter, r *http.Request) {
-	if s.exceptions.List == nil {
-		writeProblem(w, http.StatusNotFound, "not_found", "Rule exceptions are not available on this gateway.")
-		return
-	}
-	writeJSON(w, contractapi.ExceptionList{Items: s.exceptions.List(r.Context()), Max: contractapi.MaxExceptions})
+	writeJSON(w, contractapi.ExceptionList{Items: s.exceptions.AllExceptions(), Max: contractapi.MaxExceptions})
 }
 
 func (s *AgentAPIService) createException(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +33,7 @@ func (s *AgentAPIService) createException(w http.ResponseWriter, r *http.Request
 		return
 	}
 	req.Reason = contractapi.Sanitize(req.Reason, contractapi.MaxReason)
-	exception, err := s.exceptions.Create(r.Context(), req, call.token.ID, call.token.Label)
+	exception, err := s.exceptions.SetException(r.Context(), req, call.asActor())
 	if err != nil {
 		refuseException(w, err)
 		return
@@ -71,7 +67,7 @@ func (s *AgentAPIService) removeException(w http.ResponseWriter, r *http.Request
 		writeProblem(w, http.StatusBadRequest, "invalid", fmt.Sprintf("rules names 1 to %d rule ids of the exception, each once; leave it out to remove the whole exception.", contractapi.MaxExceptionRules))
 		return
 	}
-	ok, err := s.exceptions.Remove(r.Context(), key, req.Rules, contractapi.Sanitize(req.Reason, contractapi.MaxReason), call.token.ID, call.token.Label)
+	ok, err := s.exceptions.RemoveException(r.Context(), key, req.Rules, contractapi.Sanitize(req.Reason, contractapi.MaxReason), call.asActor())
 	if err != nil {
 		refuseException(w, err)
 		return
@@ -80,7 +76,7 @@ func (s *AgentAPIService) removeException(w http.ResponseWriter, r *http.Request
 		writeProblem(w, http.StatusNotFound, "not_found", "No exception with this id, or it does not hold these rules (see listAgentExceptions).")
 		return
 	}
-	writeJSON(w, contractapi.ExceptionList{Items: s.exceptions.List(r.Context()), Max: contractapi.MaxExceptions})
+	writeJSON(w, contractapi.ExceptionList{Items: s.exceptions.AllExceptions(), Max: contractapi.MaxExceptions})
 }
 
 // exceptionWriter checks the scope and returns the token of a write.
@@ -92,10 +88,6 @@ func (s *AgentAPIService) exceptionWriter(w http.ResponseWriter, r *http.Request
 	}
 	if !contractapi.AllowsWrite(call.token.Scope, op) {
 		writeProblem(w, http.StatusForbidden, contractapi.CodeScopeRequired, "This token may not set exceptions. Create one on the host: schild token add --scope exceptions:write --expires 90d --label NAME")
-		return nil
-	}
-	if s.exceptions.List == nil {
-		writeProblem(w, http.StatusNotFound, "not_found", "Rule exceptions are not available on this gateway.")
 		return nil
 	}
 	return call
@@ -115,7 +107,7 @@ func readExceptionBody(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 func refuseException(w http.ResponseWriter, err error) {
-	var ref *modules.ErrExceptionRefused
+	var ref *ruleset.ErrExceptionRefused
 	if errors.As(err, &ref) {
 		writeProblem(w, ref.Status, ref.Code, ref.Detail)
 		return

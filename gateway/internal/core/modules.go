@@ -10,7 +10,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
@@ -109,7 +108,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			}
 			return gw.Config()
 		},
-		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
+		ForWAF:       gw.forWAF(),
 		ForBehaviour: modules.ForBehaviour{Released: gw.Released, SettingsChanged: gw.noteChangedSettings},
 		ForHotPath:   modules.ForHotPath{RulesOff: func() bool { return !gw.rulesOn.Load() }},
 		ForCluster:   gw.forCluster(),
@@ -288,15 +287,4 @@ func (s *moduleSet) endCalls(ctx context.Context) {
 		}
 	}
 	servers.Wait()
-}
-
-// forIntegrationAPI is what the gateway does for the integration API in place of
-// features that are no modules yet. TEMPORARY, see modules.ForIntegrationAPI.
-func (gw *Gateway) forIntegrationAPI() modules.ForIntegrationAPI {
-	return modules.ForIntegrationAPI{
-		Exceptions: &modules.ExceptionDeps{List: gw.portalExceptions,
-			Create: func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error) {
-				return gw.createRuleExceptionBy(ctx, req, contractapi.SetByIntegration, keyID, label)
-			},
-			Remove: gw.removePortalException}}
 }

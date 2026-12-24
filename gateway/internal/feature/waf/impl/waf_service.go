@@ -113,4 +113,5 @@ var (
 	_ cluster.HasSharedTables        = (*WAFService)(nil)
 	_ cluster.HasSharedValues        = (*WAFService)(nil)
 	_ ruleset.RuleRepositories       = (*WAFService)(nil)
+	_ ruleset.RuleExceptions         = (*WAFService)(nil)
 )

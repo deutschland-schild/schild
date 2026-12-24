@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/rule_exceptions"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -52,6 +53,7 @@ type WAFState struct {
 	times *inspectionTimes
 	// nil until load
 	*registry.RuleRegistry
+	*rule_exceptions.RuleExceptions
 	Composer *registry.Composer
 	auditLog audit_log.AuditLog
 
@@ -78,7 +80,8 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database
 	c := s.core
 	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: hard_limits.DefaultLimits.Args}
 	var err error
-	if base.Exceptions, err = c.ForWAF.Exceptions(); err != nil {
+	s.RuleExceptions = rule_exceptions.NewRuleExceptions(rule_exceptions.RuleExceptionsOptions{Database: database, Events: eventLog, Audit: auditLog, Websites: c.Websites, Log: c.Log, Rules: s})
+	if base.Exceptions, err = s.LoadExceptions(ctx); err != nil {
 		return err
 	}
 	s.Composer = registry.NewComposer(s.Engine, base, c.Log)
@@ -179,7 +182,7 @@ func (s *WAFState) ReloadLocal(ctx context.Context) {
 	s.auditRulesLoaded(ctx, rules.RepoLocal, "system:sighup", func() { _, _ = s.Sync(ctx, rules.RepoLocal) })
 }
 
-// SetExceptions lets the app, which stores the exceptions, build them in.
+// SetExceptions builds the rules with other rule exceptions (rule_exceptions.BuiltRules).
 func (s *WAFState) SetExceptions(text string) error {
 	_, err := s.Composer.SetExceptions(text)
 	return err
@@ -255,4 +258,7 @@ func (s *WAFState) ruleSetMark(repository rules.Repository) string {
 	return ""
 }
 
-var _ waf.CalledFromHotPath = (*WAFState)(nil)
+var (
+	_ waf.CalledFromHotPath      = (*WAFState)(nil)
+	_ rule_exceptions.BuiltRules = (*WAFState)(nil)
+)

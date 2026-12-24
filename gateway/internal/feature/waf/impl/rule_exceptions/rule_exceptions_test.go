@@ -1,4 +1,4 @@
-package core
+package rule_exceptions
 
 import (
 	"encoding/json"

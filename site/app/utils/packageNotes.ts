@@ -168,6 +168,7 @@ export const packageNotes: Record<string, string> = {
   'feature/waf/impl': 'Inspects requests with the configured rule repositories and keeps the rules through a reload.',
   'feature/waf/impl/engine': 'Builds Coraza firewall instances from the rules.',
   'feature/waf/impl/registry': 'Loads, switches and updates the rule repositories.',
+  'feature/waf/impl/rule_exceptions': 'Keeps the exceptions from rules that the operator, agents and portals set, and puts them into the rules.',
   'feature/waf/ruleset': 'Describes rules and rule repositories the way the APIs show them.',
   'feature/waf_crowdsec': 'Manages the gateway’s local collection of public CrowdSec Hub rules.',
   'feature/waf_crowdsec/gen': 'Prepares the rule snapshot shipped with the gateway.',

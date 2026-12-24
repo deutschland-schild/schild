@@ -2,26 +2,26 @@ package core
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"time"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // agentPseudonymKey is the key behind the pseudonyms of clients in the agent API.
 const agentPseudonymKey = "agent_pseudonym_key_v1"
 
-// sharedValues are the settings the dashboard changes and the rule exceptions.
+// retiredSettings are things of class settings this build does not share.
+var retiredSettings = map[string]bool{waf.RuleExceptionsV2Key: true, overlayKey: true}
+
+// sharedValues are the settings the dashboard changes, and what modules share that this
+// build does not have.
 func (gw *Gateway) sharedValues() []modules.ValueForGroup {
 	return append(gw.rulesWithoutModule(), []modules.ValueForGroup{
 		{Key: retention.StoreKey, Depth: 1, Take: gw.takeRetention},
-		{Key: ruleExceptionsKey, NameItem: nameGrant, Take: gw.takeRuleExceptions},
 
 		// The agent API reads this key at its first call: a node that served agents
 		// before it joined names clients its own way until its next start.
@@ -50,24 +50,6 @@ func (gw *Gateway) sharedTables() []modules.TableForGroup {
 	}
 }
 
-// nameGrant names a rule exception by its key and its rule
-// (contractapi.GrantEntryKey), so the rules of one exception are entries of their
-// own: two gateways that set different rules for one value both keep theirs, and a
-// removal removes the rules it names and no other. Only a grant is taken from
-// another gateway.
-func nameGrant(item []byte) (name string, valid bool, err error) {
-	var g struct {
-		Key  *string `json:"exception"`
-		Rule *string `json:"rule"`
-	}
-	if json.Unmarshal(item, &g) != nil || g.Key == nil || g.Rule == nil {
-		return "", false, errors.New("item of the rule exceptions has no exception and rule")
-	}
-	var whole contractapi.ExceptionGrant
-	valid = json.Unmarshal(item, &whole) == nil && contractapi.ValidGrant(whole)
-	return contractapi.GrantEntryKey(*g.Key, *g.Rule), valid, nil
-}
-
 // ruleRetryAfter is when rules that did not build with what the group sent are built
 // again.
 var ruleRetryAfter = 15 * time.Second
@@ -94,53 +76,4 @@ func (gw *Gateway) retrySharedRules(ctx context.Context) {
 	if !gw.ruleRetry.IsZero() && !time.Now().Before(gw.ruleRetry) {
 		gw.reloadSharedRules(ctx)
 	}
-}
-
-// takeRuleExceptions builds the rules with the grants of the group, then
-// stores them. A build that fails leaves the running rules and the stored
-// grants.
-//
-// Nothing is settled here. A grant is one rule of one exception and an
-// entry of its own (nameGrant), so what two gateways set for one value
-// at the same moment are different entries unless they name the same rule,
-// and then both say the same: that rule is off for that value. The record
-// with the later clock names who took it off and why.
-func (gw *Gateway) takeRuleExceptions(ctx context.Context, old, v []byte) error {
-	next, dropped, err := readExceptionGrants(v)
-	if err != nil {
-		return err
-	}
-	if dropped > 0 {
-		// nameGrant lets none in, so this is a value written past it.
-		return fmt.Errorf("%d entries of the group are no grant of a rule exception", dropped)
-	}
-	gw.exceptionsMu.Lock()
-	defer gw.exceptionsMu.Unlock()
-	view, nums, err := gw.exceptionNums.numbered(next)
-	if err != nil {
-		return err
-	}
-	text, err := renderRuleExceptions(view)
-	if err != nil {
-		return err
-	}
-	if err := gw.buildExceptions(text); err != nil {
-		return fmt.Errorf("the rules did not build with the exceptions of the group: %w", err)
-	}
-	wrote := !nums.same(gw.exceptionNums)
-	if wrote {
-		err = gw.putExceptionNumbers(ctx, nums)
-	}
-	if err == nil {
-		err = gw.Store.Swap(ctx, ruleExceptionsKey, old, v)
-	}
-	if err != nil {
-		gw.keepExceptionNumbers(ctx, wrote)
-		if old, rerr := renderRuleExceptions(gw.exceptions); rerr == nil {
-			_ = gw.buildExceptions(old)
-		}
-		return err
-	}
-	gw.grants, gw.exceptions, gw.exceptionNums = next, view, nums
-	return nil
 }

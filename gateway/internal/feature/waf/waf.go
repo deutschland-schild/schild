@@ -22,7 +22,6 @@ type WAF interface {
 // Rules is the module that inspects requests, as the app needs it.
 type Rules interface {
 	WAF
-	HasRule(repository rules.Repository, id string) bool
 	// State is the state in force of a repository: off, detect or block.
 	State(repository rules.Repository) rules.State
 	// CRSSettings are the values in force of the OWASP CRS.
@@ -37,10 +36,6 @@ type Rules interface {
 	LocalText() string
 	// ReloadLocal reads rules.d again, after SIGHUP.
 	ReloadLocal(ctx context.Context)
-	// SetExceptions builds the rules with other rule exceptions (ADR-0006). A
-	// build that fails changes nothing. TEMPORARY: until the exceptions are a
-	// part of the module.
-	SetExceptions(text string) error
 	// ReloadShared takes the states, settings and disabled rules another node of the
 	// group stored. crs says whether the CRS runs afterwards. TEMPORARY: until the core has
 	// nothing left to do after it.

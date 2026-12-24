@@ -68,8 +68,9 @@ type DashboardService struct {
 	accounts         *stored_accounts.StoredAccounts
 	events           event_log.EventLog
 	audit            audit_log.AuditLog
-	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
-	requestRing      reqring.Requests         // nil answers 409 requests_off
+	monitor          monitoring.Monitor // nil answers 409 monitoring_off
+	requestRing      reqring.Requests   // nil answers 409 requests_off
+	RuleExceptions   ruleset.RuleExceptions
 	RuleRepositories ruleset.RuleRepositories // nil answers 404
 	bots             bots.Bots
 	geo              geo.Geo
@@ -123,7 +124,7 @@ type DashboardState struct {
 func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
 	listener := ListenerOf(settings)
 	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), config: c.Config, log: c.Log, settings: settings,
-		audit: audit_log.NoAuditLog, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
+		audit: audit_log.NoAuditLog, RuleExceptions: ruleset.NoRuleExceptions, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
 	if listener.Enabled && !c.NoListeners {
@@ -146,7 +147,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	}
 	s.store = found.Database()
 	s.accounts = stored_accounts.NewStoredAccounts(s.store)
-	errs := make([]error, 15)
+	errs := make([]error, 16)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
@@ -166,6 +167,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	s.inspections, errs[12] = modules.FindOrAbsent(others, waf.NoInspections)
 	s.events, errs[13] = modules.FindOrAbsent(others, event_log.NoEventLog)
 	s.audit, errs[14] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.RuleExceptions, errs[15] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
 	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
 	return errors.Join(errs...)
 }

@@ -48,8 +48,6 @@ type AgentAPIService struct {
 	runningWebsites func() *modules.WebsitesOfConfig
 	config          func() *config.Site
 	log             *slog.Logger
-	// exceptions are the rule exceptions (ADR-0006).
-	exceptions modules.AgentExceptions
 
 	// instantiated
 	Blocks   *blockDependencies
@@ -71,6 +69,7 @@ type AgentAPIService struct {
 	monitor            monitoring.Monitor
 	requests           reqring.Requests
 	RuleRepositories   ruleset.RuleRepositories
+	exceptions         ruleset.RuleExceptions
 	botDirectory       reqring.BotDirectory
 	pages              dashboard.Pages
 	geo                geo.Geo
@@ -97,7 +96,7 @@ type AgentAPIService struct {
 // next.
 func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
 	s := &AgentAPIService{apiConfig: apiConfig, core: c, runningWebsites: c.Websites, auditLog: audit_log.NoAuditLog, config: c.Config, log: c.Log,
-		exceptions:    c.ForAgentAPI.Exceptions,
+		exceptions:    ruleset.NoRuleExceptions,
 		AgentAPIState: state, loops: background_loops.BackgroundLoops{Log: c.Log}, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
 	s.Firewall = &firewallHandoff{Blocks: s.firewallBlocks, firewallReports: &state.firewall}
@@ -110,7 +109,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 13)
+	errs := make([]error, 14)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitoringSettings = counting.Settings()
@@ -130,6 +129,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	s.auditLog, errs[10] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
 	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
 	s.allowlist, errs[12] = modules.FindOrAbsent[allowlist.Allowlist](others, allowlist.NoAllowlist)
+	s.exceptions, errs[13] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
 	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
 	return errors.Join(errs...)
 }

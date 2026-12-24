@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	monitoringimpl "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 )
@@ -26,6 +27,9 @@ func (gw *Gateway) ConfigHash() string {
 	}
 	return ""
 }
+
+// EventLog is the one of the config that runs.
+func (gw *Gateway) EventLog() events.EventLog { return gw.modules.Load().events }
 
 // MonitorImpl and Ring are the monitoring behind Monitor and Requests.
 func (gw *Gateway) MonitorImpl() *monitoringimpl.Monitor { return gw.Monitor.(*monitoringimpl.Monitor) }

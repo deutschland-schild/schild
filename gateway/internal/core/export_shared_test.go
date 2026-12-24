@@ -7,10 +7,12 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // The keys of the store behind shared things, and the calls of the dashboard
@@ -20,7 +22,7 @@ const (
 	OverlayKey          = overlayKey
 	RulesKey            = waf.RuntimeConfigKey
 	RuleStateByKey      = waf.RuleOwnersKey
-	RuleExceptionsKey   = ruleExceptionsKey
+	RuleExceptionsKey   = waf.RuleExceptionsKey
 	WebsiteAllowlistKey = allowlist.WebsiteAllowlistKey
 	WebsiteBlocksKey    = blocked_addresses.StoreKey
 )
@@ -32,22 +34,26 @@ func (gw *Gateway) TakeRulesOfGroup(ctx context.Context, value string) error {
 	return gw.rulesWithoutModule()[0].Take(ctx, old, []byte(value))
 }
 
+// ruleExceptions are those of the module schild.waf; without it there are none.
+func (gw *Gateway) ruleExceptions() ruleset.RuleExceptions {
+	x, _ := modules.FindOrAbsent(gw.RunningModules(), ruleset.NoRuleExceptions)
+	return x
+}
+
 // RuleExceptions is listRuleExceptions of the dashboard.
 func (gw *Gateway) RuleExceptions() []contractapi.RuleException {
-	gw.exceptionsMu.Lock()
-	defer gw.exceptionsMu.Unlock()
-	return append([]contractapi.RuleException(nil), gw.exceptions...)
+	return gw.ruleExceptions().AllExceptions()
 }
 
 // CreateRuleException is createRuleException of the dashboard.
 func (gw *Gateway) CreateRuleException(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
-	return gw.createRuleException(ctx, req, "", "")
+	return gw.ruleExceptions().SetException(ctx, req, ruleset.Actor{Kind: contractapi.SetByDashboard})
 }
 
 // RemoveRuleException is removeRuleException of the dashboard; with rules
 // it takes only those out (removeRuleExceptionRule).
 func (gw *Gateway) RemoveRuleException(ctx context.Context, key string, rules []string) (bool, error) {
-	return gw.removeRuleException(ctx, key, rules, "test", "", "")
+	return gw.ruleExceptions().RemoveException(ctx, key, rules, "test", ruleset.Actor{Kind: contractapi.SetByDashboard})
 }
 
 // WebsiteBlocks is the list of the blocks set by hand for a website.

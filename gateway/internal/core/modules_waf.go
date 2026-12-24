@@ -17,12 +17,7 @@ func (gw *Gateway) forWAF() modules.ForWAF {
 		now = time.Now
 	}
 	return modules.ForWAF{SettingsChanged: gw.rulesChanged, Released: gw.Released,
-		OnLocal: gw.setConfigHash, ReloadShared: gw.reloadSharedRules, Now: now,
-		Exceptions: func() (string, error) {
-			gw.exceptionsMu.Lock()
-			defer gw.exceptionsMu.Unlock()
-			return renderRuleExceptions(gw.exceptions)
-		}}
+		OnLocal: gw.setConfigHash, ReloadShared: gw.reloadSharedRules, Now: now}
 }
 
 // rulesWithoutModule are the values of schild.db that the module shares with the group, for
@@ -40,7 +35,8 @@ func (gw *Gateway) rulesWithoutModule() []modules.ValueForGroup {
 		gw.rulesOn.Store(len(waf.SwitchedOn(shared)) > 0)
 		return nil
 	}
-	return []modules.ValueForGroup{{Key: waf.RuntimeConfigKey, Depth: 2, Take: take}, {Key: waf.RuleOwnersKey, Depth: 1}}
+	return []modules.ValueForGroup{{Key: waf.RuntimeConfigKey, Depth: 2, Take: take}, {Key: waf.RuleOwnersKey, Depth: 1},
+		{Key: waf.RuleExceptionsKey, NameItem: waf.NameExceptionGrant}}
 }
 
 // rulesChanged notes the settings the module has now for the annotations of the charts.
@@ -57,13 +53,4 @@ func (gw *Gateway) rules() waf.Rules {
 		return set.rules
 	}
 	return nil // not wired yet
-}
-
-// buildExceptions puts rule exceptions into the rules that run. Without the
-// module there are none, and the exceptions are only stored.
-func (gw *Gateway) buildExceptions(text string) error {
-	if r := gw.rules(); r != nil {
-		return r.SetExceptions(text)
-	}
-	return nil
 }

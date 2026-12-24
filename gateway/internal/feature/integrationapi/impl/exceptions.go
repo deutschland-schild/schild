@@ -7,7 +7,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // Exception is a rule exception of the website: a rule that no longer looks
@@ -63,12 +63,9 @@ type exceptionSuggestion struct {
 }
 
 func (s *IntegrationAPIService) listExceptions(w http.ResponseWriter, r *http.Request) {
-	if s.refuseWithoutExceptions(w) {
-		return
-	}
 	session := callerOf(r).session
 	out := exceptionList{Items: []Exception{}, Max: contract.MaxExceptionsPerWebsite}
-	for _, x := range s.exceptions.List(r.Context(), session.Website) {
+	for _, x := range s.exceptions.ExceptionsOfWebsite(session.Website) {
 		if x.Website == session.Website {
 			out.Items = append(out.Items, toException(x))
 		}
@@ -77,9 +74,6 @@ func (s *IntegrationAPIService) listExceptions(w http.ResponseWriter, r *http.Re
 }
 
 func (s *IntegrationAPIService) createException(w http.ResponseWriter, r *http.Request) {
-	if s.refuseWithoutExceptions(w) {
-		return
-	}
 	caller := callerOf(r)
 	var in exceptionRequest
 	if !readBody(w, r, &in) {
@@ -104,7 +98,7 @@ func (s *IntegrationAPIService) createException(w http.ResponseWriter, r *http.R
 	if !s.countChange(w, r) {
 		return
 	}
-	x, err := s.exceptions.Create(r.Context(), req, caller.key.ID, caller.key.Label)
+	x, err := s.exceptions.SetException(r.Context(), req, caller.asActor())
 	if err != nil {
 		s.writeExceptionProblem(w, err)
 		return
@@ -114,9 +108,6 @@ func (s *IntegrationAPIService) createException(w http.ResponseWriter, r *http.R
 }
 
 func (s *IntegrationAPIService) removeException(w http.ResponseWriter, r *http.Request) {
-	if s.refuseWithoutExceptions(w) {
-		return
-	}
 	caller := callerOf(r)
 	key := r.PathValue("id")
 	var in removeExceptionRequest
@@ -135,7 +126,7 @@ func (s *IntegrationAPIService) removeException(w http.ResponseWriter, r *http.R
 	if !s.countChange(w, r) {
 		return
 	}
-	found, own, err := s.exceptions.Remove(r.Context(), caller.session.Website, key, in.Reason, caller.key.ID, caller.key.Label)
+	found, own, err := s.exceptions.RemoveExceptionOfPortal(r.Context(), caller.session.Website, key, in.Reason, caller.asActor())
 	switch {
 	case err != nil:
 		s.writeExceptionProblem(w, err)
@@ -206,19 +197,11 @@ func toException(x contractapi.RuleException) Exception {
 	return out
 }
 
-func (s *IntegrationAPIService) refuseWithoutExceptions(w http.ResponseWriter) bool {
-	if s.exceptions == nil {
-		writeProblem(w, http.StatusNotFound, "not_found", "This gateway runs no rules a website could except from.")
-		return true
-	}
-	return false
-}
-
 func (s *IntegrationAPIService) writeExceptionProblem(w http.ResponseWriter, err error) {
-	var ref *modules.ErrExceptionRefused
+	var ref *ruleset.ErrExceptionRefused
 	if errors.As(err, &ref) {
 		detail := ref.Detail
-		// The texts of the app name operations of the agent API.
+		// The texts of the module name operations of the agent API.
 		switch ref.Code {
 		case "not_found":
 			detail = "The website of this session is gone."

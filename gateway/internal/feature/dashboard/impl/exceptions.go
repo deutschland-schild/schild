@@ -7,8 +7,8 @@ import (
 	"unicode/utf8"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // exceptionRefusals words the refusals of createRuleException.
@@ -22,16 +22,12 @@ var exceptionRefusals = map[string]string{
 
 // listRuleExceptions shows the exceptions in force, set here or through the
 // agent API (FEAT-02).
-func (s *DashboardService) listRuleExceptions(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.exceptionList(r))
+func (s *DashboardService) listRuleExceptions(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, s.exceptionList())
 }
 
-func (s *DashboardService) exceptionList(r *http.Request) contractapi.ExceptionList {
-	items := []contractapi.RuleException{}
-	if s.Exceptions != nil {
-		items = s.Exceptions(r.Context())
-	}
-	return contractapi.ExceptionList{Items: items, Max: contractapi.MaxExceptions}
+func (s *DashboardService) exceptionList() contractapi.ExceptionList {
+	return contractapi.ExceptionList{Items: s.RuleExceptions.AllExceptions(), Max: contractapi.MaxExceptions}
 }
 
 // exceptionReason: the operator says why, in one line.
@@ -78,7 +74,7 @@ func exceptionFields(req contractapi.ExceptionRequest) []dashboard.FieldError {
 }
 
 func (s *DashboardService) refuseException(w http.ResponseWriter, err error) {
-	var ref *modules.ErrExceptionRefused
+	var ref *ruleset.ErrExceptionRefused
 	if !errors.As(err, &ref) {
 		s.internal(w, err)
 		return
@@ -96,10 +92,6 @@ func (s *DashboardService) createRuleException(w http.ResponseWriter, r *http.Re
 	if !decode(w, r, &req) {
 		return
 	}
-	if s.CreateException == nil {
-		problem(w, http.StatusNotFound, "not_found", "Ausnahmen gibt es auf diesem Gateway nicht.", nil)
-		return
-	}
 	if req.Repository == "local" {
 		problem(w, http.StatusConflict, contractapi.CodeNotSupported, "Eigene Regeln bekommen keine Ausnahme: Du änderst sie direkt in deiner Datei.", nil)
 		return
@@ -109,7 +101,7 @@ func (s *DashboardService) createRuleException(w http.ResponseWriter, r *http.Re
 		return
 	}
 	req.Reason = contractapi.Sanitize(req.Reason, contractapi.MaxReason)
-	x, err := s.CreateException(r.Context(), req)
+	x, err := s.RuleExceptions.SetException(r.Context(), req, s.ruleChangeActor())
 	if err != nil {
 		s.refuseException(w, err)
 		return
@@ -120,11 +112,11 @@ func (s *DashboardService) createRuleException(w http.ResponseWriter, r *http.Re
 // removeRuleException takes one back, whoever set it.
 func (s *DashboardService) removeRuleException(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("id")
-	if !contractapi.ValidExceptionKey(key) || s.RemoveException == nil {
+	if !contractapi.ValidExceptionKey(key) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Ausnahme gibt es nicht.", nil)
 		return
 	}
-	ok, err := s.RemoveException(r.Context(), key, nil)
+	ok, err := s.RuleExceptions.RemoveException(r.Context(), key, nil, "", s.ruleChangeActor())
 	if err != nil {
 		s.refuseException(w, err)
 		return
@@ -133,7 +125,7 @@ func (s *DashboardService) removeRuleException(w http.ResponseWriter, r *http.Re
 		problem(w, http.StatusNotFound, "not_found", "Diese Ausnahme gibt es nicht mehr.", nil)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.exceptionList(r))
+	writeJSON(w, http.StatusOK, s.exceptionList())
 }
 
 // removeRuleExceptionRule takes one rule out of an exception (ADR-0006); the
@@ -141,11 +133,11 @@ func (s *DashboardService) removeRuleException(w http.ResponseWriter, r *http.Re
 func (s *DashboardService) removeRuleExceptionRule(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("id")
 	rule := r.PathValue("rule")
-	if !contractapi.ValidExceptionKey(key) || s.RemoveException == nil || !contractapi.ValidRuleList([]string{rule}) {
+	if !contractapi.ValidExceptionKey(key) || !contractapi.ValidRuleList([]string{rule}) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Ausnahme gibt es nicht.", nil)
 		return
 	}
-	ok, err := s.RemoveException(r.Context(), key, []string{rule})
+	ok, err := s.RuleExceptions.RemoveException(r.Context(), key, []string{rule}, "", s.ruleChangeActor())
 	if err != nil {
 		s.refuseException(w, err)
 		return
@@ -154,5 +146,5 @@ func (s *DashboardService) removeRuleExceptionRule(w http.ResponseWriter, r *htt
 		problem(w, http.StatusNotFound, "not_found", "Diese Regel ist in der Ausnahme nicht mehr enthalten.", nil)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.exceptionList(r))
+	writeJSON(w, http.StatusOK, s.exceptionList())
 }

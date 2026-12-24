@@ -29,9 +29,12 @@ func (s *WAFService) SharedTables() []cluster.SharedTable {
 	return []cluster.SharedTable{{Class: contract.ClassAccess, Name: "rule_decisions", Taken: s.core.ForWAF.ReloadShared}}
 }
 
-// SharedValues are what people changed of the settings, and who did.
+// SharedValues are what people changed of the settings, who did, and the rule exceptions.
 func (s *WAFService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: waf.RuntimeConfigKey, Depth: 2, Take: s.takeSettingsOfGroup}, {Key: waf.RuleOwnersKey, Depth: 1}}
+	return []cluster.SharedValue{{Key: waf.RuntimeConfigKey, Depth: 2, Take: s.takeSettingsOfGroup}, {Key: waf.RuleOwnersKey, Depth: 1},
+		{Key: waf.RuleExceptionsKey, NameItem: waf.NameExceptionGrant, Take: func(ctx context.Context, old, shared []byte) error {
+			return s.TakeExceptionsOfGroup(ctx, old, shared) // the exceptions are there once the rules are loaded
+		}}}
 }
 
 // takeSettingsOfGroup stores the settings of the group in place of old. States and settings of

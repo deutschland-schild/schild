@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
 )
@@ -38,8 +39,6 @@ type IntegrationAPIService struct {
 	core     modules.SchildCore
 	websites func() *modules.WebsitesOfConfig // of the config that runs
 	log      *slog.Logger
-	// exceptions are the rule exceptions (nil: their operations answer 404).
-	exceptions *modules.ExceptionDeps
 	// Now is the clock, nil for the real one.
 	Now func() time.Time
 
@@ -55,6 +54,7 @@ type IntegrationAPIService struct {
 	portalKeys *portal_api_keys.Store
 	pages      dashboard.Pages
 	auditLog   audit_log.AuditLog
+	exceptions ruleset.RuleExceptions
 	// monitoringNumbers are the history of every gateway of the group, nil without a
 	// monitoring that counts.
 	monitoringNumbers monitoring.NodeView
@@ -80,7 +80,7 @@ type listener struct {
 // portal key.
 func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
 	return &IntegrationAPIService{settings: settings, core: core, websites: core.Websites, auditLog: audit_log.NoAuditLog, log: core.Log,
-		exceptions: core.Exceptions, IntegrationAPIState: state}
+		exceptions: ruleset.NoRuleExceptions, IntegrationAPIState: state}
 }
 
 func (s *IntegrationAPIService) Connect(others modules.Others) error {
@@ -90,7 +90,7 @@ func (s *IntegrationAPIService) Connect(others modules.Others) error {
 	}
 	s.store = found.Database()
 	s.portalKeys = portal_api_keys.NewStore(s.store)
-	errs := make([]error, 3)
+	errs := make([]error, 4)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	if n := counting.Numbers(); n != nil {
@@ -98,6 +98,7 @@ func (s *IntegrationAPIService) Connect(others modules.Others) error {
 	}
 	s.pages, errs[1] = modules.FindOrAbsent[dashboard.Pages](others, nil)
 	s.auditLog, errs[2] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.exceptions, errs[3] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
 	s.endpoints = modules.All[integrationapi.ProvidesIntegrationEndpoints](others)
 	return errors.Join(errs...)
 }

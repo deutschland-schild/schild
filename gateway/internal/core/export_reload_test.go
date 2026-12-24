@@ -81,7 +81,7 @@ func exportTo(l *logTarget) string {
 }
 
 func emit(gw *core.Gateway) string {
-	return gw.Events.Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, event_log.Index{})
+	return gw.EventLog().Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, event_log.Index{})
 }
 
 // TestReloadSwapsTheExport (RFC-0153): a reload sends events and requests to the

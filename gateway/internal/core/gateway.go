@@ -7,13 +7,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -80,18 +78,8 @@ type Gateway struct {
 	Store *store.Store
 	// retentionRuntime is what people changed of the settings of the retention, under mu.
 	retentionRuntime *retention.RuntimeConfigStore
-	// Rule exceptions of agents (ADR-0006), exceptionsMu around changes.
-	// grants is what the store holds, exceptions the same read as
-	// exceptions with the SecRule ids of this gateway (exceptionNums).
-	exceptionsMu  sync.Mutex
-	grants        []contractapi.ExceptionGrant
-	exceptions    []contractapi.RuleException
-	exceptionNums exceptionNumbers
-	// Events is the event log of the modules, from useStorage on. TEMPORARY: until the rule
-	// exceptions, which emit events, belong to a module.
-	Events events.EventLog
-	// Audit is the audit log of the modules, from useStorage on. TEMPORARY: until the rule
-	// exceptions and the settings of the retention belong to a module.
+	// Audit is the audit log of the modules, from useStorage on. TEMPORARY: until
+	// the settings of the retention belong to a module.
 	Audit   audit_log.AuditLog
 	Metrics *metrics.Metrics
 	// Released are the clients the operator released for a time.

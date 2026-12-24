@@ -7,9 +7,11 @@ import (
 	"slices"
 	"strings"
 
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -19,6 +21,11 @@ type portalCaller struct {
 	// session is nil for a call with the portal key itself.
 	session *contract.Claims
 	op      operation
+}
+
+// asActor is who a rule exception names as its author.
+func (c *portalCaller) asActor() ruleset.Actor {
+	return ruleset.Actor{Kind: contractapi.SetByIntegration, TokenID: c.key.ID, Label: c.key.Label}
 }
 
 type callerContextKey struct{}

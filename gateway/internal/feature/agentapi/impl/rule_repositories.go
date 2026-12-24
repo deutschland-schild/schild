@@ -225,7 +225,7 @@ func (s *AgentAPIService) ruleWriter(w http.ResponseWriter, r *http.Request, op 
 	if s.refuseWithoutRepositories(w) {
 		return ruleset.Actor{}, false
 	}
-	return ruleset.Actor{Kind: rules.ByAgent, TokenID: call.token.ID, Label: call.token.Label}, true
+	return call.asActor(), true
 }
 
 func (s *AgentAPIService) refuseWithoutRepositories(w http.ResponseWriter) bool {

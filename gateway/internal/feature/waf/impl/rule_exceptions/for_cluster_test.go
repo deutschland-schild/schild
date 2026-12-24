@@ -1,6 +1,6 @@
 //go:build !release
 
-package core
+package rule_exceptions
 
 import (
 	"encoding/json"
@@ -10,12 +10,13 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // The codec of the grants: one entry per rule of an exception, and only a
 // grant under its own key is put in.
 func TestExceptionCodec(t *testing.T) {
-	split, join := clusterimpl.NamedCodec(nameGrant)
+	split, join := clusterimpl.NamedCodec(waf.NameExceptionGrant)
 	a, b := testGrant("/a", "941100", "2026-12-14T10:00:00Z"), testGrant("/a", "942100", "2026-12-14T10:00:00Z")
 	blob, _ := json.Marshal([]contractapi.ExceptionGrant{a, b})
 	entries, err := split(blob)

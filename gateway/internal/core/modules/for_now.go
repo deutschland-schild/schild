@@ -5,7 +5,6 @@ import (
 	"net/netip"
 	"time"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contractcluster "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -13,17 +12,14 @@ import (
 )
 
 // What the core still does for single features, because the job has no place of its
-// own yet: the rule exceptions, the changes of the settings, the released clients, the
-// incidents and the state of the gate. TEMPORARY (RFC-0153, phase 4): each struct
-// leaves this file with its job.
+// own yet: the changes of the settings and the released clients. TEMPORARY (RFC-0153,
+// phase 4): each struct leaves this file with its job.
 
 // ForWAF is what the app does for the module schild.waf. TEMPORARY: until the
-// settings and the rule exceptions have a place of their own.
+// log of config changes and the released clients have a place of their own.
 type ForWAF struct {
 	// SettingsChanged is called after a change of the settings of the rules.
 	SettingsChanged func(ctx context.Context)
-	// Exceptions are the rule exceptions in force as SecLang (ADR-0006).
-	Exceptions func() (string, error)
 	// Released are the clients the operator released for a time.
 	Released ReleasedClients
 	// OnLocal is called with the text of rules.d after it changed.
@@ -51,8 +47,8 @@ type ForHotPath struct {
 	RulesOff func() bool
 }
 
-// ForCluster is what the core does for the group of gateways. TEMPORARY: until the rule
-// exceptions, the released clients and the retention are modules, and every module shares and
+// ForCluster is what the core does for the group of gateways. TEMPORARY: until the
+// released clients and the retention are modules, and every module shares and
 // erases what is its own.
 type ForCluster struct {
 	// SharedValues and SharedTables are what the core shares, said as a module says it.
@@ -93,59 +89,16 @@ type TableForGroup struct {
 }
 
 // ForAgentAPI is what the app does for the agent API in place of features that
-// are no modules yet: the rule exceptions and the released clients. TEMPORARY (RFC-0153, phase 4), as ForIntegrationAPI.
+// are no modules yet: the released clients. TEMPORARY (RFC-0153, phase 4).
 type ForAgentAPI struct {
 	// ConfigVersion is the hash of schild.yaml and rules.d as loaded.
 	ConfigVersion func() string
 	// Released: the operator released this client with an exception that runs.
-	Released   func(client netip.Addr) bool
-	Exceptions AgentExceptions
+	Released func(client netip.Addr) bool
 }
-
-// AgentExceptions are the rule exceptions (ADR-0006) as a token of the agent API
-// reads and changes them.
-type AgentExceptions struct {
-	List   func(ctx context.Context) []contractapi.RuleException
-	Create func(ctx context.Context, req contractapi.ExceptionRequest, tokenID, label string) (contractapi.RuleException, error)
-	// Remove reports false for an unknown key or a rule the exception does
-	// not hold. With rules it takes only those out (ADR-0006).
-	Remove func(ctx context.Context, key string, rules []string, reason, tokenID, label string) (bool, error)
-}
-
-// ForIntegrationAPI is that part of Core.
-type ForIntegrationAPI struct {
-	Exceptions *ExceptionDeps
-}
-
-// ExceptionDeps are the rule exceptions, implemented by the app. Every call
-// names the website of the session; the app answers and changes nothing of
-// another website.
-type ExceptionDeps struct {
-	// List returns the exceptions of one website.
-	List func(ctx context.Context, website string) []contractapi.RuleException
-	// Create sets an exception as the portal key. It refuses with
-	// integration.CodeExceptionCap when the website holds
-	// integration.MaxExceptionsPerWebsite set through the integration API.
-	Create func(ctx context.Context, req contractapi.ExceptionRequest, keyID, label string) (contractapi.RuleException, error)
-	// Remove takes out of an exception of the website the rules that were
-	// set through the integration API. found is false for an unknown key and for a key
-	// of another website; own is false for an exception that holds no such
-	// rule.
-	Remove func(ctx context.Context, website, key string, reason, keyID, label string) (found, own bool, err error)
-}
-
-// ErrExceptionRefused wraps the reason of a refused exception; the code is the
-// problem code of the answer.
-type ErrExceptionRefused struct {
-	Code   string
-	Status int
-	Detail string
-}
-
-func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
 
 // ForDashboard is what the app does for the dashboard in place of features that
-// are no modules yet: the settings, the rule exceptions, the released clients. TEMPORARY
+// are no modules yet: the settings and the released clients. TEMPORARY
 // (RFC-0153, phase 4), as ForAgentAPI.
 type ForDashboard struct {
 	// Releases are the clients the operator released.
@@ -158,12 +111,6 @@ type ForDashboard struct {
 	// The settings the dashboard changes, each on top of schild.yaml.
 	Apply       func(ctx context.Context, p SettingsPatch) (*config.Site, error)
 	InstalledAt func(ctx context.Context) time.Time
-
-	// The rule exceptions (ADR-0006). A refusal is an *ErrExceptionRefused.
-	Exceptions      func(ctx context.Context) []contractapi.RuleException
-	CreateException func(ctx context.Context, req contractapi.ExceptionRequest) (contractapi.RuleException, error)
-	// RemoveException with rules takes only those out.
-	RemoveException func(ctx context.Context, key string, rules []string) (bool, error)
 }
 
 // SettingsPatch is a partial update of the settings (updateSettings).

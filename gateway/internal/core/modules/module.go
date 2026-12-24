@@ -94,8 +94,7 @@ type SchildCore struct {
 	// AtConfigEnd has f run when the config has ended or was refused, after the
 	// gateway if it ends too. For a StatePool, and for what Build or Load has to open, such
 	// as a port: a config that is refused never comes to Stop.
-	AtConfigEnd func(f func() error)
-	ForIntegrationAPI
+	AtConfigEnd  func(f func() error)
 	ForWAF       ForWAF
 	ForBehaviour ForBehaviour
 	ForHotPath   ForHotPath

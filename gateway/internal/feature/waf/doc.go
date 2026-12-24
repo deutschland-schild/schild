@@ -25,6 +25,8 @@
 //     monitoring, the agent API and the dashboard
 //   - ruleset.RuleRepositories: the dashboard and the agent API show the repositories and
 //     their rules, and switch them
+//   - ruleset.RuleExceptions: the dashboard, the agent API and the integration API take one
+//     field of a website off single rules
 //   - a group of gateways runs the same rules of the CrowdSec Hub on each one, with
 //     the same settings
 //   - `schild preflight` says whether changed settings can be used
@@ -47,6 +49,8 @@
 // # Implementation details
 //
 //   - RuleRegistry: which repository is on, and which rules are disabled.
+//   - RuleExceptions: the exceptions people and agents set, one grant for each rule of an
+//     exception, so that gateways of a group never have to settle two of them.
 //   - Composer: compiles the new set next to the running one. When that fails, the
 //     running one stays. At the start, crowdsec rules that do not compile are left out;
 //     rules of rules.d that do not compile stop the start.

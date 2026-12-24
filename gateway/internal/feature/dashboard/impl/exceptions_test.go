@@ -17,13 +17,24 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
+
+// oneRuleException is a gateway that holds one exception.
+type oneRuleException struct {
+	ruleset.RuleExceptions
+	one agentapi.RuleException
+}
+
+func (x oneRuleException) AllExceptions() []agentapi.RuleException {
+	return []agentapi.RuleException{x.one}
+}
 
 // The exceptions of the agent API are readable in the dashboard (FEAT-02).
 func TestRuleExceptionsList(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
-	if dashboardOf(h).Exceptions == nil {
+	if x := dashboardOf(h).RuleExceptions; x == nil || x == ruleset.NoRuleExceptions {
 		t.Fatal("the app does not hand its exceptions to the dashboard")
 	}
 	l := decode[agentapi.ExceptionList](t, expect(t, h, "GET", "/rule-exceptions", nil, 200, "RuleExceptionList"))
@@ -34,7 +45,7 @@ func TestRuleExceptionsList(t *testing.T) {
 		Target: "ARGS:json.components.*.updates.body", Repository: "crs", Rules: []string{"932235"}, Reason: "code samples in a text field",
 		SetBy: agentapi.SetByAgent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z",
 		Grants: []agentapi.RuleGrant{{Rule: "932235", Reason: "code samples in a text field", SetBy: agentapi.SetByAgent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z"}}}
-	dashboardOf(h).Exceptions = func(context.Context) []agentapi.RuleException { return []agentapi.RuleException{one} }
+	dashboardOf(h).RuleExceptions = oneRuleException{RuleExceptions: ruleset.NoRuleExceptions, one: one}
 	l = decode[agentapi.ExceptionList](t, expect(t, h, "GET", "/rule-exceptions", nil, 200, "RuleExceptionList"))
 	if len(l.Items) != 1 || l.Items[0].Key != one.Key || l.Items[0].RuleNumber != one.RuleNumber || l.Items[0].Rules[0] != "932235" {
 		t.Fatalf("one: %+v", l)
