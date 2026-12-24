@@ -1,8 +1,7 @@
-package for_dashboard_api
+package impl
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -39,56 +38,49 @@ type humanCheckInput struct {
 	Difficulty    int            `json:"difficulty,omitempty"`
 }
 
-type humanCheckEndpoints struct {
-	policies humancheck.HumanCheckPolicies
-	log      *slog.Logger
-}
+// setByDashboard is who sets a policy here, as it is stored.
+const setByDashboard = "dashboard"
 
-// setBy is who sets a policy here, as it is stored.
-const setBy = "dashboard"
-
-// Endpoints log the errors that are not the caller's.
-func Endpoints(policies humancheck.HumanCheckPolicies, log *slog.Logger) []dashboard.Endpoint {
-	e := &humanCheckEndpoints{policies: policies, log: log}
+func (s *HumanCheckService) DashboardEndpoints() []dashboard.Endpoint {
 	return []dashboard.Endpoint{
-		{Method: "GET", Path: "/websites/{website}/human-check", Operation: "getHumanCheck", Handler: e.get},
-		{Method: "PUT", Path: "/websites/{website}/human-check", Operation: "setHumanCheck", Handler: e.set},
-		{Method: "DELETE", Path: "/websites/{website}/human-check", Operation: "removeHumanCheck", Handler: e.remove},
+		{Method: "GET", Path: "/websites/{website}/human-check", Operation: "getHumanCheck", Handler: s.getHumanCheck},
+		{Method: "PUT", Path: "/websites/{website}/human-check", Operation: "setHumanCheck", Handler: s.setHumanCheck},
+		{Method: "DELETE", Path: "/websites/{website}/human-check", Operation: "removeHumanCheck", Handler: s.removeHumanCheck},
 	}
 }
 
-func (e *humanCheckEndpoints) get(w http.ResponseWriter, _ *http.Request, c dashboard.Call) {
-	dashboard.WriteJSON(w, http.StatusOK, e.view(c.Website.ID))
+func (s *HumanCheckService) getHumanCheck(w http.ResponseWriter, _ *http.Request, c dashboard.Call) {
+	dashboard.WriteJSON(w, http.StatusOK, s.dashboardViewOf(c.Website.ID))
 }
 
-func (e *humanCheckEndpoints) set(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
+func (s *HumanCheckService) setHumanCheck(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
 	var in humanCheckInput
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
-	_, err := e.policies.SetPolicy(r.Context(), c.Website.ID, hc.Policy{Mode: in.Mode, UnderAttack: in.UnderAttack, Except: in.Except,
-		ClearanceTTLS: in.ClearanceTTLS, Difficulty: in.Difficulty}, setBy, c.User)
+	_, err := s.SetPolicy(r.Context(), c.Website.ID, hc.Policy{Mode: in.Mode, UnderAttack: in.UnderAttack, Except: in.Except,
+		ClearanceTTLS: in.ClearanceTTLS, Difficulty: in.Difficulty}, setByDashboard, c.User)
 	var fieldError *hc.FieldError
 	switch {
 	case errors.As(err, &fieldError):
 		dashboard.Invalid(w, fieldError.Error(), dashboard.FieldError{Pointer: "/" + fieldError.Field, Detail: fieldError.Msg})
 	case err != nil:
-		dashboard.Internal(w, e.log, err)
+		dashboard.Internal(w, s.core.Log, err)
 	default:
-		dashboard.WriteJSON(w, http.StatusOK, e.view(c.Website.ID))
+		dashboard.WriteJSON(w, http.StatusOK, s.dashboardViewOf(c.Website.ID))
 	}
 }
 
-func (e *humanCheckEndpoints) remove(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
-	if err := e.policies.RemovePolicy(r.Context(), c.Website.ID); err != nil {
-		dashboard.Internal(w, e.log, err)
+func (s *HumanCheckService) removeHumanCheck(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
+	if err := s.RemovePolicy(r.Context(), c.Website.ID); err != nil {
+		dashboard.Internal(w, s.core.Log, err)
 		return
 	}
-	dashboard.WriteJSON(w, http.StatusOK, e.view(c.Website.ID))
+	dashboard.WriteJSON(w, http.StatusOK, s.dashboardViewOf(c.Website.ID))
 }
 
-func (e *humanCheckEndpoints) view(website string) WebsiteHumanCheck {
-	stored := e.policies.PolicyOf(website)
+func (s *HumanCheckService) dashboardViewOf(website string) WebsiteHumanCheck {
+	stored := s.PolicyOf(website)
 	view := HumanCheckPolicyView{
 		Mode:              stored.Policy.Mode,
 		UnderAttack:       stored.Policy.UnderAttack,
@@ -101,5 +93,5 @@ func (e *humanCheckEndpoints) view(website string) WebsiteHumanCheck {
 	if !stored.UpdatedAt.IsZero() {
 		view.UpdatedAt = stored.UpdatedAt.UTC().Format("2006-01-02T15:04:05Z")
 	}
-	return WebsiteHumanCheck{Website: website, Policy: view, Counts: e.policies.Counts()}
+	return WebsiteHumanCheck{Website: website, Policy: view, Counts: s.Counts()}
 }

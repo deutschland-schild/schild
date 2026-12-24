@@ -105,8 +105,6 @@ export const packageNotes: Record<string, string> = {
   'feature/hot_path/impl/request_counters': 'Counts the requests of the last 24 hours in memory.',
   'feature/humancheck': 'Defines how the policies of the browser check are changed, and what its stage of the hot path needs.',
   'feature/humancheck/caddymodule': 'Registers the browser check as a Caddy module.',
-  'feature/humancheck/for_cluster': 'Shares the keys and the policies of the browser check with the group.',
-  'feature/humancheck/for_dashboard_api': 'Adds the endpoints for the browser check of a website to the dashboard API.',
   'feature/humancheck/for_hot_path': 'Sends a visitor the browser check and takes the solution.',
   'feature/humancheck/impl': 'Stores the policies and the keys of the browser check, and counts its outcomes.',
   'feature/integrationapi': 'Contract for modules that add to the integration API.',

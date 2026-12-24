@@ -74,6 +74,8 @@ func (g *HumanCheckState) Lookup(website string) *humancheck.StoredHumanCheckPol
 	return g.current.Load().Entries[website]
 }
 
+// PolicyOf returns the policy of a website, with the default for what it leaves open. Without
+// one the check is off, and UpdatedAt is zero.
 func (g *HumanCheckState) PolicyOf(website string) humancheck.StoredHumanCheckPolicy {
 	stored := g.Lookup(website)
 	if stored == nil {
@@ -93,6 +95,7 @@ func (g *HumanCheckState) PolicyOf(website string) humancheck.StoredHumanCheckPo
 	return withDefaults
 }
 
+// Counts are those of all websites together.
 func (g *HumanCheckState) Counts() humancheck.HumanCheckCounters {
 	if g == nil {
 		return humancheck.HumanCheckCounters{}
