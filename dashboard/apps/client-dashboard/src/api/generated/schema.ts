@@ -4088,7 +4088,7 @@ export interface components {
             /** @description One or more http(s):// upstream targets. */
             upstreams: string[];
             /**
-             * @description Enable Schild protection (true) or proxy without WAF (false).
+             * @description Always true. False is refused with 400 route_rejected - only a site block of the Caddyfile leaves a website without Schild, with `schild off`.
              * @default true
              */
             schild: boolean;

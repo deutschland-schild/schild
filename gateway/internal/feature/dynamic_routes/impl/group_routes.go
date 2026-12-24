@@ -46,13 +46,17 @@ func (m *DynamicRoutesState) handOverRoute(r routes.Route) (*contract.Record, er
 
 // resolveRoutes decides which of the routes are loaded (point 6 at the top
 // of dynamic_routes_state.go): in the order of their records, a route is loaded unless a
-// route before it that is loaded has one of its hosts.
+// route before it that is loaded has one of its hosts. One without schild is never loaded
+// (point 9 there).
 func resolveRoutes(items map[string]routes.Route, order map[string]routeOrder) (load []routes.Route, lost map[string]RouteConflict) {
 	ids := routesInOrder(items, order)
 	owner := map[string]string{}
 	load = make([]routes.Route, 0, len(ids))
 	for _, id := range ids {
 		r := items[id]
+		if !r.SchildOn() {
+			continue
+		}
 		var c *RouteConflict
 		for _, h := range r.Hosts {
 			if by, ok := owner[h]; ok {
@@ -160,6 +164,7 @@ func (m *DynamicRoutesState) putRouteRecordLocked(rec *contract.Record) (changed
 		return false
 	}
 	m.view[rec.ID], m.order[rec.ID] = *rt, o
+	m.warnWithoutSchildLocked(*rt)
 	m.viewVersion++
 	return true
 }

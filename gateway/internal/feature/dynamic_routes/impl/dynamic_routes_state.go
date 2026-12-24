@@ -116,6 +116,11 @@ import (
 //     loaded and not handed over, and it stays stored as it is until a call
 //     sets or removes its id.
 //
+//  9. A route is a website behind schild. Only the operator leaves one without it, with
+//     `schild off` in the Caddyfile: whoever may set a route must not open a website that
+//     way. A call with schild: false is refused. Such a route that is stored or comes from
+//     the group stays in the view and in the table, is named in the log and is not loaded.
+//
 // Lock order: loadLock, then viewLock. The handler of the class (TakeGroupRoute) runs
 // in the goroutine of the sync, which holds the node's lock of one take at a
 // time (takeMu) and no other lock of the node. With viewLock held this file calls
@@ -340,6 +345,9 @@ func (m *DynamicRoutesState) Destruct() error {
 func (m *DynamicRoutesState) Put(ctx context.Context, route routes.Route) error {
 	if err := route.Validate(); err != nil {
 		return err
+	}
+	if !route.SchildOn() {
+		return fmt.Errorf("route %q has schild: false: a route is always behind schild. A website without it is a site block with `schild off` in the Caddyfile", route.ID)
 	}
 	return m.changeRoute(route.ID, &route)
 }

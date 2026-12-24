@@ -39,6 +39,7 @@ func (m *DynamicRoutesState) ensureRoutesLocked() error {
 			continue
 		}
 		items[row.stored.ID] = row.route
+		m.warnWithoutSchildLocked(row.route)
 		if row.stored.HandOver {
 			handover[row.stored.ID] = true
 		}
@@ -56,6 +57,14 @@ func (m *DynamicRoutesState) ensureRoutesLocked() error {
 	m.viewVersion++
 	m.applyRouteCancelsLocked()
 	return nil
+}
+
+// warnWithoutSchildLocked names a route this gateway holds and never loads (point 9 at the
+// top of dynamic_routes_state.go).
+func (m *DynamicRoutesState) warnWithoutSchildLocked(r routes.Route) {
+	if !r.SchildOn() {
+		m.core.Log.Warn("routes: a route is held and not loaded, it says schild: false. Only a site block of the Caddyfile can leave a website without schild, with `schild off`. Set the route again without this field (PUT /routes/{id}), or remove it (DELETE /routes/{id})", "id", r.ID)
+	}
 }
 
 // storedRoute is a row of the table. breaksBounds says why route is not to be used: it does

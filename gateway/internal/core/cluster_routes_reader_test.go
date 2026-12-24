@@ -94,8 +94,8 @@ func TestEveryRouteRecordAGatewayWritesPassesTheReader(t *testing.T) {
 
 	// The largest route the bounds allow: every list full, every text at
 	// its bound.
-	no := false
-	largest := routes.Route{ID: strings.Repeat("z", routes.MaxIDLen), Schild: &no, TLS: routes.TLSOnDemand, UpstreamTLSInsecure: true, PreserveHost: &no, ForwardRealIP: &no,
+	yes, no := true, false
+	largest := routes.Route{ID: strings.Repeat("z", routes.MaxIDLen), Schild: &yes, TLS: routes.TLSOnDemand, UpstreamTLSInsecure: true, PreserveHost: &no, ForwardRealIP: &no,
 		HealthURI: "/" + strings.Repeat("<", routes.MaxHealthURILen-1)}
 	label := strings.Repeat("a", 61)
 	for i := 0; i < routes.MaxHosts; i++ {
