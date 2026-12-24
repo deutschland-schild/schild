@@ -70,6 +70,9 @@ func alsoUse(g *Gate, m Modules) {
 	if m.AccessLock == nil {
 		m.AccessLock = NoModules().AccessLock
 	}
+	if m.Crawlers == nil {
+		m.Crawlers = NoModules().Crawlers
+	}
 	if m.Bots == nil {
 		m.Bots = now.Bots
 	}

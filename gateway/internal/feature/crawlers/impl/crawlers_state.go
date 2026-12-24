@@ -12,6 +12,8 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
@@ -119,13 +121,27 @@ func (c *CrawlersState) StoredPolicyOf(website string) *crawlers.StoredPolicy {
 	return c.CurrentPolicies().Entries[website]
 }
 
-// CrawlerPolicy returns the policy the gate checks a request against, nil when the
+func (c *CrawlersState) CrawlerStage() hot_path.CrawlerStage {
+	return for_hot_path.NewCrawlerStage(c)
+}
+
+// BotOf asks the catalogue the policies are compiled for.
+func (c *CrawlersState) BotOf(userAgent string) uint16 {
+	botCatalogue := c.BotCatalogue()
+	if botCatalogue == nil {
+		return 0
+	}
+	id, _ := botCatalogue.MatchUA(userAgent)
+	return id
+}
+
+// CrawlerPolicy returns the policy a request is checked against, nil when the
 // website blocks no crawler.
 func (c *CrawlersState) CrawlerPolicy(website string) crawlers.CrawlerPolicy {
 	if policy := c.CompiledPolicyOf(website); policy != nil {
 		return policy
 	}
-	return nil // not a nil *Table: the gate compares with nil
+	return nil // not a nil *CompiledPolicy: the stage compares with nil
 }
 
 // CompiledPolicyOf returns nil when the policy of a website blocks nothing: the request
@@ -309,4 +325,7 @@ func (s *PersistentCrawlersState) clone() *PersistentCrawlersState {
 	return copied
 }
 
-var _ crawlers.CrawlerControl = (*CrawlersState)(nil)
+var (
+	_ crawlers.CalledFromHotPath    = (*CrawlersState)(nil)
+	_ hot_path.ProvidesCrawlerStage = (*CrawlersState)(nil)
+)

@@ -152,7 +152,7 @@ func TestHumanCheckMoments(t *testing.T) {
 	// A crawler the website blocks still reaches the endpoints, and no more.
 	ce, c, _ := crawlerEnv(t, decide.ModeAutoblock, blockTraining())
 	asked = nil
-	alsoUse(ce.g, Modules{Crawlers: c, HumanCheck: check})
+	alsoUse(ce.g, Modules{Crawlers: c.CrawlerStage(), HumanCheck: check})
 	if r := ce.do(t, "POST", "/check", "", "", map[string]string{"User-Agent": uaGPTBot}); r.StatusCode != http.StatusNoContent {
 		t.Errorf("endpoint for a blocked crawler: %d", r.StatusCode)
 	}

@@ -1,71 +1,33 @@
 package gate
 
 import (
-	"io"
 	"net/http"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// Crawler control (FEAT-07): the crawler policy of the request's website,
-// which the module schild.crawlers keeps. A request whose User-Agent names a
-// crawler the policy blocks is answered 403 before behaviour, admission and
-// the WAF; in observe mode, or from an allowlisted address, it goes on and is
-// recorded as would_block. No incident: its event is sampled like a rate
-// limit.
-
-// States of reqInfo.crawler.
+// States of reqInfo.crawler (FEAT-07).
 const (
 	crawlerNone uint8 = iota
 	crawlerWould
 	crawlerBlocked
 )
 
-// crawlerBody is the answer to a blocked crawler: short, plain, for a
-// machine.
-const crawlerBody = "This website does not allow this crawler.\n"
-
-// crawlerStop applies the crawler policy of the request's website and
-// reports whether it answered the request. Without a policy that blocks
-// something it costs one map lookup.
+// crawlerStop reports whether the crawler policy of the website answered the request.
+// One it only would have blocked goes on and is recorded as would_block.
 func (g *Gate) crawlerStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
-	policy := ri.mods.Crawlers.CrawlerPolicy(ri.facts.Website)
-	if policy == nil || ri.mods.Bots == nil {
+	result := ri.mods.Crawlers.Answer(r, ri.facts)
+	switch result.Outcome {
+	case hot_path.GoesOn:
 		return false
-	}
-	id, _ := ri.mods.Bots.MatchUA(r.UserAgent())
-	sources := policy.Match(id, ri.facts.Client)
-	if sources == nil {
-		return false
-	}
-	ri.crawlerSources = sources
-	switch {
-	case ri.facts.Mode == decide.ModeObserve:
-		ri.crawler, ri.crawlerReason = crawlerWould, decide.ReasonGatewayObserve
-	case ri.facts.FromOwnAddress():
-		ri.crawler, ri.crawlerReason = crawlerWould, decide.ReasonAllowlist
-	default:
+	case hot_path.WouldHaveBlocked:
+		ri.crawler = crawlerWould
+	case hot_path.Answered:
 		ri.crawler = crawlerBlocked
 	}
-	if ri.crawler == crawlerWould {
-		policy.Count(id, false)
-		return false
-	}
-	policy.Count(id, true)
-	ri.stopped = true
-	g.drain(w, r, ri)
-	ri.status = http.StatusForbidden
-	ri.decision = decide.Output{Outcome: decide.Blocked, Status: ri.status, Sources: sources}
-	h := w.Header()
-	h.Set("Content-Type", "text/plain; charset=utf-8")
-	h.Set("Cache-Control", "no-store")
-	h.Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(ri.status)
-	if r.Method != http.MethodHead {
-		_, _ = io.WriteString(w, crawlerBody)
-	}
-	g.finish(r, ri)
-	return true
+	ri.crawlerSources, ri.crawlerReason = result.Sources, result.Reason
+	return g.answered(w, r, ri, result)
 }
 
 // crawlerOutcome turns a request a crawler rule would have blocked into

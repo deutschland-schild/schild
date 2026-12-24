@@ -283,7 +283,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 		return true
 	}
 	// Crawlers that name themselves, before any work for them (FEAT-07).
-	if ri.mods.Crawlers != nil && g.crawlerStop(w, r, ri) {
+	if g.crawlerStop(w, r, ri) {
 		return true
 	}
 	// Blocks of the client, for this website or everywhere, and rate limits
