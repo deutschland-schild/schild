@@ -15,7 +15,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
@@ -178,25 +177,6 @@ func (m *HostInventory) RemovePeer(ctx context.Context, nodeID string) error {
 		}
 	}
 	return tx.Commit()
-}
-
-// SharedValues are the accepted findings of all gateways. They lie in the table
-// host_accepted, so the group reads them here.
-func (s *ServerCheckService) SharedValues() []cluster.SharedValue {
-	self := func() string {
-		if s.group == nil {
-			return "" // there is nothing to share
-		}
-		if records := s.group.Records(); records != nil {
-			return records.ID()
-		}
-		return "" // the group has not started
-	}
-	return []cluster.SharedValue{{Key: "host_accepted", Depth: 1,
-		Read: func(ctx context.Context) ([]byte, error) { return s.DumpClusterAccepted(ctx, self()) },
-		Take: func(ctx context.Context, old, value []byte) error {
-			return s.SwapClusterAccepted(ctx, self(), old, value)
-		}}}
 }
 
 // DumpClusterAccepted returns all accepted findings for cluster gateways (local

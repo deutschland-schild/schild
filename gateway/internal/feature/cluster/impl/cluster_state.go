@@ -212,7 +212,7 @@ func (s *ClusterState) startNode() {
 	s.startGroupData(ctx)
 	s.startGroupMetrics(ctx)
 	s.startGroupHub(ctx)
-	s.startGroupHostCheck(ctx)
+	s.startExchanges(ctx)
 	s.startGroupVersions(ctx)
 	s.startClockWatch(ctx)
 	if s.core.Config().CaddyIngress() {

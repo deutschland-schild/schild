@@ -9,7 +9,8 @@
 // # API
 //
 // What a feature shares it says itself, and this module asks it: HasSharedValues,
-// HasSharedTables, SharesBlocks, SharesCounts and the like.
+// HasSharedTables, HasGroupExchanges, SharesBlocks, SharesCounts and the like. Most of it lies
+// in the folder for_cluster of the feature.
 //
 // The node starts with the first config and ends with the last one. Others find it with
 // HasGroup, nil on a gateway that runs alone:
