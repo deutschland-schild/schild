@@ -195,6 +195,7 @@ var askedOfAnyModule = map[string]string{
 	"LoadsSiteBlocks":           "belongs to AddsSiteBlocks",
 	"LoadsStoredState":          "any module may have stored something",
 	"PausesChangesDuringReload": "any module may have changes that a reload must not meet, today only accesslock does",
+	"RecordsAppliedConfig":      "any module may note which config runs, today only audit_log does",
 	"RunningCaddyfile":          "the core fulfils it",
 	"TakesSettings":             "behaviour and monitoring",
 	"ReleasedClients":           "TEMPORARY: the core fulfils it, until the released clients belong to a module",
@@ -293,13 +294,11 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // gone and still listed.
 //
 // The storage is on it for each package that keeps something of its own in schild.db. It
-// goes with the events, the audit log and the incidents, which become modules, and with
-// the tables, which go to their owners.
+// goes with the tables, which go to their owners.
 var coreStillImports = map[string][]string{
 	"internal/core":                   {"agentapi", "allowlist", "audit_log", "behaviour", "bots", "dashboard", "events", "hot_path", "metrics", "monitoring", "storage", "waf"},
-	"internal/core/command_line":      {"audit_log", "storage"},
 	"internal/core/gateway_of_config": {"cluster", "hot_path"},
-	"internal/core/modules":           {"audit_log", "storage"},
+	"internal/core/modules":           {"storage"},
 	"internal/core/released_clients":  {"storage"},
 }
 

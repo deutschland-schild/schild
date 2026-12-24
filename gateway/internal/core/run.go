@@ -108,11 +108,8 @@ func (gw *Gateway) stop() {
 	// What is no module yet, the gateway ends where its slot stands.
 	for slot := range modules.StopSlots() {
 		set.stopSlot(slot)
-		switch slot {
-		case modules.StopSlotEvents:
+		if slot == modules.StopSlotEvents {
 			gw.endLoops(ctx)
-		case modules.StopSlotAuditLog:
-			gw.closeAudit()
 		}
 	}
 }

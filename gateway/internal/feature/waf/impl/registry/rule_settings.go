@@ -22,7 +22,7 @@ import (
 type ruleSettings struct {
 	// dependencies
 	store *store.Store
-	audit *audit_log.Log
+	audit audit_log.RecordsChanges
 	// told is called after each change.
 	told func(ctx context.Context)
 

@@ -1,0 +1,136 @@
+package impl
+
+import (
+	"context"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+)
+
+func openTestStore(t *testing.T) *store.Store {
+	t.Helper()
+	database, err := store.Open(filepath.Join(t.TempDir(), "schild.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+	return database
+}
+
+func newTestState() *AuditLogState {
+	return NewAuditLogState(modules.SchildCore{Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{NodeName: "gw-1"} }})
+}
+
+// serviceOf is the audit log of one config on state, loaded and not started.
+func serviceOf(t *testing.T, state *AuditLogState, database *store.Store, dataDir string) *AuditLogService {
+	t.Helper()
+	s := NewAuditLogService(state, dataDir)
+	if err := test_config.Load(t, s, test_config.Storage(database)); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func entriesOf(t *testing.T, l *Log, action string) []map[string]any {
+	t.Helper()
+	entries, _, err := l.List(t.Context(), audit_log.Filter{Action: action}, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entries
+}
+
+// A reload keeps the log open: what a request on the replaced config writes afterwards is in
+// it, and only the last Stop closes audit.db.
+func TestAReloadKeepsOneAuditLog(t *testing.T) {
+	state, database, dir := newTestState(), openTestStore(t), t.TempDir()
+	before := serviceOf(t, state, database, dir)
+	before.Start()
+	after := serviceOf(t, state, database, dir)
+	after.Start()
+	before.Stop()
+	if err := before.Write(t.Context(), allow("al_1", "203.0.113.7")); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(entriesOf(t, after.Log, "allowlist.add")); n != 1 {
+		t.Errorf("%d entries of the replaced config, want 1", n)
+	}
+	if n := len(entriesOf(t, after.Log, "audit.start")); n != 1 {
+		t.Errorf("%d logs were started, want one", n)
+	}
+	after.Stop()
+	if err := state.db.PingContext(t.Context()); err == nil {
+		t.Error("audit.db is open after the last config")
+	}
+	if n, _, err := database.AuditOutboxLen(context.Background()); err != nil || n != 0 {
+		t.Errorf("%d entries wait after the last move (%v)", n, err)
+	}
+}
+
+// A config that was refused never starts. Its Stop must not close the log of the one that runs.
+func TestARefusedConfigDoesNotCloseTheAuditLog(t *testing.T) {
+	state, database, dir := newTestState(), openTestStore(t), t.TempDir()
+	running, refused := serviceOf(t, state, database, dir), serviceOf(t, state, database, dir)
+	running.Start()
+	refused.Stop()
+	if err := state.db.PingContext(t.Context()); err != nil {
+		t.Errorf("audit.db after the refused config: %v", err)
+	}
+	running.Stop()
+}
+
+// The entry names the keys that changed and none of their values.
+func TestAnAppliedConfigIsRecordedOnce(t *testing.T) {
+	l := serviceOf(t, newTestState(), openTestStore(t), t.TempDir())
+	defer l.Destruct()
+	apply := func(content string) {
+		t.Helper()
+		if err := l.RecordAppliedConfig(t.Context(), modules.AppliedConfig{Source: modules.FromSchildYAML, Content: []byte(content)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(`{"mode":"block","storage":{"path":"/var/lib/secret-place"}}`)
+	apply(`{"storage":{"path":"/var/lib/secret-place"},"mode":"block"}`)
+	if n := len(entriesOf(t, l.Log, "config.apply")); n != 1 {
+		t.Fatalf("%d entries for one config, want 1", n)
+	}
+	apply(`{"mode":"block","storage":{"path":"/var/lib/other-place"}}`)
+	entries := entriesOf(t, l.Log, "config.apply")
+	if len(entries) != 2 || entries[0]["operation"] != "config:schild_yaml" {
+		t.Fatalf("entries after a change: %v", entries)
+	}
+	raw, err := marshal(entries[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "/storage/path") || strings.Contains(string(raw), "/mode") || strings.Contains(string(raw), "-place") {
+		t.Errorf("the entry names not just the key that changed: %s", raw)
+	}
+}
+
+// Without the module a change is made, and its error comes back as it is.
+func TestNoAuditLogMakesTheChange(t *testing.T) {
+	ctx := audit_log.WithOrigin(t.Context(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
+	made := 0
+	change := func(context.Context) error { made++; return store.ErrNotFound }
+	if err := audit_log.NoAuditLog.Change(ctx, audit_log.One("settings.set", "", "", nil, nil), change); err != store.ErrNotFound {
+		t.Errorf("Change: %v", err)
+	}
+	err := audit_log.NoAuditLog.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+		rec.Add(allow("al_1", "203.0.113.7"))
+		return change(ctx)
+	})
+	if err != store.ErrNotFound || made != 2 {
+		t.Errorf("Tx: %v, %d changes made, want 2", err, made)
+	}
+	if ok, _ := audit_log.NoAuditLog.BudgetLeft("token"); !ok {
+		t.Error("a token may change nothing")
+	}
+}

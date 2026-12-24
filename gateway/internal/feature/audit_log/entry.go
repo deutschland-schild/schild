@@ -1,0 +1,196 @@
+package audit_log
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/audit"
+)
+
+// Ways an entry is made through.
+const (
+	WayDashboard   = "dashboard"
+	WayAgent       = "agent"
+	WayIntegration = "integration"
+	WayCLI         = "cli"
+	WayConfig      = "config"
+	WaySystem      = "system"
+)
+
+// Actor of an entry: who made the change.
+type Actor struct {
+	Kind string
+	// User and Session of the dashboard; Session is the short id, never
+	// the token.
+	User, Session string
+	// ID and Label of an agent token.
+	ID, Label string
+	// Account of the host, as a command saw it.
+	Account string
+	// OnBehalfOf is who a portal says it acts for (integration), with ID
+	// and Label of its portal key and Session of its session.
+	OnBehalfOf string
+}
+
+// Dashboard is the actor of a dashboard session.
+func Dashboard(user, session string) Actor {
+	return Actor{Kind: WayDashboard, User: user, Session: session}
+}
+
+// Agent is the actor of an agent token.
+func Agent(id, label string) Actor { return Actor{Kind: WayAgent, ID: id, Label: label} }
+
+// Integration is the actor of a session of the integration API: the portal
+// key, the short id of the session and who the portal says it acts for.
+func Integration(id, label, session, onBehalfOf string) Actor {
+	return Actor{Kind: WayIntegration, ID: id, Label: label, Session: session, OnBehalfOf: onBehalfOf}
+}
+
+// CLI is the actor of a command on the host.
+func CLI(account string) Actor { return Actor{Kind: WayCLI, Account: account} }
+
+// Config is the actor of an applied configuration.
+func Config() Actor { return Actor{Kind: WayConfig} }
+
+// System is the actor of what schild does itself.
+func System() Actor { return Actor{Kind: WaySystem} }
+
+// Object is the actor as an entry has it.
+func (a Actor) Object() map[string]any {
+	m := map[string]any{"kind": a.Kind}
+	put := func(k, v string, n int) {
+		if v = audit.Text(v, n); v != "" {
+			m[k] = v
+		}
+	}
+	switch a.Kind {
+	case WayDashboard:
+		put("user", a.User, 128)
+		put("session", a.Session, 8)
+	case WayAgent:
+		put("id", a.ID, 64)
+		put("label", a.Label, 64)
+	case WayIntegration:
+		put("id", a.ID, 64)
+		put("label", a.Label, 64)
+		put("session", a.Session, 8)
+		put("on_behalf_of", a.OnBehalfOf, 128)
+	case WayCLI:
+		put("account", a.Account, 128)
+	}
+	return m
+}
+
+// Entry is one entry to write. The class, the kind of the subject and the
+// fields whose values are recorded come from the action
+// (contracts/audit-actions.json).
+type Entry struct {
+	Action    string
+	Operation string // <way>:<operation id, command or source>
+	Actor     Actor
+	// Address the call came from; "" on the host.
+	Address string
+	// Subject is the id of what changed, never an address; "" when the
+	// kind alone names it.
+	Subject string
+	// Website the change belongs to; "" for what is global.
+	Website string
+	// Event or Incident the call named as its cause; at most one.
+	Event, Incident string
+	// Before and After are the state of what changed as JSON objects (a
+	// struct, a map), nil for not there. Only their difference is stored.
+	Before, After any
+	// IfChanged: the entry is of a setting, and a call that leaves the
+	// state as it was writes none.
+	IfChanged bool
+	// Reason is text the caller gave, untrusted.
+	Reason string
+	// Time of the change; zero is now.
+	Time time.Time
+}
+
+// SessionID is the short id of a session for an entry: eight hex characters
+// of the hash of its token, never the token.
+func SessionID(tokenHash string) string {
+	if len(tokenHash) < 8 {
+		return ""
+	}
+	return strings.ToLower(tokenHash[:8])
+}
+
+// Rec collects the entries of one change.
+type Rec struct {
+	entries []Entry
+}
+
+// Add notes an entry; it is written when the transaction of the change
+// ends.
+func (r *Rec) Add(e ...Entry) {
+	if r != nil {
+		r.entries = append(r.entries, e...)
+	}
+}
+
+// Entries are those of the change so far, for who writes them.
+func (r *Rec) Entries() []Entry { return r.entries }
+
+// Origin is where a change comes from: the call that asked for it. A
+// handler puts it into the context (WithOrigin); the code that makes the
+// change, often several calls further down and under its own lock, takes it
+// from there and notes the entry with the state before and after, which
+// only it knows (Origin.Entry). A change without an origin in its context
+// came from no call of this node (a member of the group handed it over, the
+// start read it) and writes no entry.
+type Origin struct {
+	// Operation is <way>:<operation id, command or source>.
+	Operation string
+	Actor     Actor
+	Address   string
+	// Reason is text the caller gave, untrusted.
+	Reason string
+	// Event or Incident the call named as its cause.
+	Event, Incident string
+}
+
+type originKey struct{}
+
+// WithOrigin returns a context that carries the origin of a change.
+func WithOrigin(ctx context.Context, o Origin) context.Context {
+	return context.WithValue(ctx, originKey{}, o)
+}
+
+// OriginOf returns the origin of a change, false without one.
+func OriginOf(ctx context.Context) (Origin, bool) {
+	o, ok := ctx.Value(originKey{}).(Origin)
+	return o, ok
+}
+
+// Entry starts the entry of an action from this origin.
+func (o Origin) Entry(action string) Entry {
+	return Entry{Action: action, Operation: o.Operation, Actor: o.Actor, Address: o.Address, Reason: o.Reason, Event: o.Event, Incident: o.Incident}
+}
+
+// One is the entries of a change with a single entry.
+func One(action, subject, website string, before, after any) func(o Origin) []Entry {
+	return func(o Origin) []Entry {
+		e := o.Entry(action)
+		e.Subject, e.Website, e.Before, e.After = subject, website, before, after
+		e.IfChanged = true
+		return []Entry{e}
+	}
+}
+
+// AsMap is a value as the JSON object it marshals to.
+func AsMap(v any) map[string]any {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(raw, &m) != nil {
+		return nil
+	}
+	return m
+}

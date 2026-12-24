@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
@@ -23,7 +24,7 @@ func TestStopWithoutStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	rules, err := registry.NewRuleRegistry(t.Context(), registry.RuleRegistryOptions{Store: st, Log: slog.New(slog.DiscardHandler)})
+	rules, err := registry.NewRuleRegistry(t.Context(), registry.RuleRegistryOptions{Store: st, Audit: audit_log.NoAuditLog, Log: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

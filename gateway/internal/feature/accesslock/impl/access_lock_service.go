@@ -36,6 +36,7 @@ type AccessLockService struct {
 	core   modules.SchildCore
 	store  *store.Store       // of Connect
 	events event_log.EventLog // of Connect
+	audit  audit_log.AuditLog // of Connect
 }
 
 // setByCLI is who set a lock with `schild lock`.
@@ -60,7 +61,10 @@ func (a *AccessLockService) Connect(others modules.Others) error {
 		return err
 	}
 	a.useMetrics(with.Metrics())
-	a.events, err = modules.FindOrAbsent(others, event_log.NoEventLog)
+	if a.events, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
+		return err
+	}
+	a.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
 	return err
 }
 
@@ -239,7 +243,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 func (a *AccessLockService) storeAndPutInForce(ctx context.Context, next *PersistentAccessLockState, auditEntries func(o audit_log.Origin) []audit_log.Entry) error {
 	raw, err := json.Marshal(next)
 	if err == nil {
-		err = a.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return a.store.Put(ctx, StoreKey, raw) })
+		err = a.audit.Change(ctx, auditEntries, func(ctx context.Context) error { return a.store.Put(ctx, StoreKey, raw) })
 	}
 	if err != nil {
 		return fmt.Errorf("access lock not stored: %w", err)

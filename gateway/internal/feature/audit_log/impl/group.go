@@ -1,4 +1,4 @@
-package audit_log
+package impl
 
 import (
 	"bytes"
@@ -11,14 +11,13 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // The audit log in a group (contracts/audit.md section 9): members ask for
 // entries and hand on all they hold, also those of other nodes, so a node
 // that joins later has the history of nodes that are gone.
-
-// AskBatch is the most entries one answer carries.
-const AskBatch = 500
 
 // Epoch names this audit.db: a member that sees another one starts to ask
 // from the beginning.
@@ -42,16 +41,16 @@ func (l *Log) Epoch(ctx context.Context) (string, error) {
 }
 
 // After returns the entries this node stored after the place `after`, in the
-// order it stored them, at most AskBatch, and the place of the last one. A
+// order it stored them, at most audit_log.AskBatch, and the place of the last one. A
 // refused call that still counts is not handed on; it gets a later place
 // when its minute is over.
 func (l *Log) After(ctx context.Context, after int64) (rows []json.RawMessage, next int64, err error) {
 	next = after
-	if l == nil || l.db == nil {
+	if l.db == nil {
 		return nil, next, nil
 	}
 	_ = l.Move(ctx)
-	rs, err := l.db.QueryContext(ctx, `SELECT seq, body FROM entries WHERE seq > ? AND open = 0 ORDER BY seq LIMIT ?`, after, AskBatch)
+	rs, err := l.db.QueryContext(ctx, `SELECT seq, body FROM entries WHERE seq > ? AND open = 0 ORDER BY seq LIMIT ?`, after, audit_log.AskBatch)
 	if err != nil {
 		return nil, next, err
 	}
@@ -76,7 +75,7 @@ func (l *Log) After(ctx context.Context, after int64) (rows []json.RawMessage, n
 // Head is the place of the newest entry this node hands on, 0 without one.
 // It moves when an entry is stored, whoever wrote it.
 func (l *Log) Head(ctx context.Context) (int64, error) {
-	if l == nil || l.db == nil {
+	if l.db == nil {
 		return 0, nil
 	}
 	var seq int64
@@ -92,7 +91,7 @@ func (l *Log) Head(ctx context.Context) (int64, error) {
 // place `after`: news for the members. An entry a member handed over is none,
 // every member that holds it says so itself.
 func (l *Log) OwnSince(ctx context.Context, after int64) (bool, error) {
-	if l == nil || l.db == nil {
+	if l.db == nil {
 		return false, nil
 	}
 	var one int
@@ -109,10 +108,10 @@ func (l *Log) OwnSince(ctx context.Context, after int64) (bool, error) {
 // is taken out. One that does not pass is counted and skipped, one that is
 // too old here is skipped, an id this node holds is not stored again.
 func (l *Log) Import(ctx context.Context, rows []json.RawMessage) (int, error) {
-	if l == nil || l.db == nil || l.kick == nil || len(rows) == 0 {
+	if l.db == nil || l.kick == nil || len(rows) == 0 {
 		return 0, nil
 	}
-	now := l.now()
+	now := l.Time()
 	tx, err := l.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -126,7 +125,7 @@ func (l *Log) Import(ctx context.Context, rows []json.RawMessage) (int, error) {
 			continue
 		}
 		c := columns(e)
-		if l.tooOld(c.class, c.timeMS, now) {
+		if l.TooOld(c.class, c.timeMS, now) {
 			continue
 		}
 		body := []byte(raw)
@@ -147,8 +146,8 @@ func (l *Log) Import(ctx context.Context, rows []json.RawMessage) (int, error) {
 		var have []byte
 		if err := tx.QueryRowContext(ctx, `SELECT body FROM entries WHERE id = ?`, c.id).Scan(&have); err == nil && !sameEntry(have, body) {
 			l.differing.Add(1)
-			if l.opts.Log != nil {
-				l.opts.Log.Warn("audit log: a member handed over another content under an id this node holds; not taken", "id", c.id)
+			if l.log != nil {
+				l.log.Warn("audit log: a member handed over another content under an id this node holds; not taken", "id", c.id)
 			}
 		}
 	}

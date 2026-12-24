@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -101,12 +102,12 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		}
 		defer st.Close()
 		ctx := context.Background()
-		al := audit_log.ForStore(ctx, st, cfg.NodeName)
+		al := outbox.ForStore(ctx, st, cfg.NodeName)
 		e, err := mesh.Remove(dir, pos[0], now)
 		if err != nil {
 			return err
 		}
-		if err := al.Write(ctx, audit_log.Entry{Action: "cluster.remove", Operation: "cli:cluster remove", Actor: command_line.Actor(), Subject: e.ID,
+		if err := al.Write(ctx, audit_log.Entry{Action: "cluster.remove", Operation: "cli:cluster remove", Actor: audit_log.CLI(command_line.Account()), Subject: e.ID,
 			Before: map[string]any{"name": e.Member.Name}}); err != nil {
 			return fmt.Errorf("cluster remove: %s (%s) is no member any more; the change stands, but it is not in the audit log: %w", e.Member.Name, e.ID, err)
 		}

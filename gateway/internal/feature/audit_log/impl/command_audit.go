@@ -1,6 +1,4 @@
-// Package audit_command is `schild audit`: it prints the audit log for a person or as JSON, and
-// looks for holes in it. It reads only, also next to a running gateway.
-package audit_command
+package impl
 
 import (
 	"bytes"
@@ -26,7 +24,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-// AuditCommand is `schild audit`.
+// AuditCommand is `schild audit`: it prints the audit log for a person or as JSON, and
+// looks for holes in it. It reads only, also next to a running gateway.
 var AuditCommand = command_line.Command{
 	Name: "audit", Short: "Shows the audit log",
 	Long: `  schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]
@@ -134,7 +133,7 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	l, err := audit_log.OpenRead(ctx, st, filepath.Join(dir, audit_log.FileName), cfg.NodeName)
+	l, err := OpenRead(ctx, st, filepath.Join(dir, audit_log.FileName), cfg.NodeName)
 	if err != nil {
 		return fmt.Errorf("audit: %w", err)
 	}
@@ -159,7 +158,7 @@ func parseSince(s string) (time.Duration, error) {
 
 // auditList prints the entries of a filter, newest first: page by page, so
 // a long log does not have to fit into memory as a whole.
-func auditList(ctx context.Context, l *audit_log.Log, f audit_log.Filter, asJSON bool, out io.Writer) error {
+func auditList(ctx context.Context, l *Log, f audit_log.Filter, asJSON bool, out io.Writer) error {
 	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
 	if !asJSON {
 		fmt.Fprintln(tw, "TIME\tWAY\tWHO\tACTION\tOBJECT\tWEBSITE\tCHANGE")
@@ -230,7 +229,7 @@ func newestFirst(items []map[string]any) {
 }
 
 // auditCheck names the holes of the logs this node wrote.
-func auditCheck(ctx context.Context, l *audit_log.Log, out io.Writer) error {
+func auditCheck(ctx context.Context, l *Log, out io.Writer) error {
 	holes, err := l.Holes(ctx)
 	if err != nil {
 		return fmt.Errorf("audit check: %w", err)

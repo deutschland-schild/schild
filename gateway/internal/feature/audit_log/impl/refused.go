@@ -1,4 +1,4 @@
-package audit_log
+package impl
 
 import (
 	"context"
@@ -8,6 +8,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 )
 
 // Refused calls (contracts/audit.md section 5): one entry per action,
@@ -18,22 +21,13 @@ import (
 
 const refusedFlush = 10 * time.Second
 
-// RefusedCall is one call that was refused.
-type RefusedCall struct {
-	// Action the call tried (agent_api.call when the token is unknown).
-	Action    string
-	Operation string
-	Actor     Actor
-	Address   string
-}
-
 type refusedKey struct {
 	action, operation, actor, client string
 	minute                           int64
 }
 
 type refusedEntry struct {
-	call        RefusedCall
+	call        audit_log.RefusedCall
 	id          string
 	first, last time.Time
 	count       int64
@@ -65,11 +59,11 @@ func clientKey(s string) string {
 }
 
 // Refused counts a refused call. It never waits for the database.
-func (l *Log) Refused(c RefusedCall) {
-	if l == nil || l.db == nil || l.kick == nil || audit.Lookup(c.Action) == nil {
+func (l *Log) Refused(c audit_log.RefusedCall) {
+	if l.db == nil || l.kick == nil || audit.Lookup(c.Action) == nil {
 		return
 	}
-	now := l.now()
+	now := l.Time()
 	r := &l.refused
 	r.mu.Lock()
 	if r.open == nil {
@@ -112,10 +106,10 @@ func (l *Log) Refused(c RefusedCall) {
 func (l *Log) refusedBody(e *refusedEntry) ([]byte, map[string]any, error) {
 	a := audit.Lookup(e.call.Action)
 	m := map[string]any{
-		"schema": Schema, "id": e.id, "time": e.first.UTC().Format(timeFormat), "node": audit.Text(l.Node(), 128),
+		"schema": outbox.Schema, "id": e.id, "time": e.first.UTC().Format(outbox.TimeFormat), "node": audit.Text(l.NodeName, 128),
 		"class": audit.ClassRefused, "action": a.Action, "operation": e.call.Operation, "result": audit.ResultRefused,
-		"actor": e.call.Actor.object(), "subject": map[string]any{"kind": a.Subject},
-		"count": e.count, "last": e.last.UTC().Format(timeFormat),
+		"actor": e.call.Actor.Object(), "subject": map[string]any{"kind": a.Subject},
+		"count": e.count, "last": e.last.UTC().Format(outbox.TimeFormat),
 	}
 	if e.call.Address != "" {
 		m["address"] = e.call.Address
@@ -132,7 +126,7 @@ func (l *Log) refusedBody(e *refusedEntry) ([]byte, map[string]any, error) {
 // entries of minutes that are over (all of them with final).
 func (l *Log) flushRefused(ctx context.Context, final bool) {
 	r := &l.refused
-	now := l.now()
+	now := l.Time()
 	cur := now.Unix() / 60
 	type job struct {
 		k     refusedKey
@@ -152,7 +146,7 @@ func (l *Log) flushRefused(ctx context.Context, final bool) {
 		e := j.e
 		fresh := e.id == ""
 		if fresh {
-			id, err := l.st.NextAuditID(ctx, audit.LetterRefused)
+			id, err := l.Store.NextAuditID(ctx, audit.LetterRefused)
 			if err != nil {
 				l.warn("audit log: a refused call is not written", err)
 				continue
@@ -229,8 +223,8 @@ func (l *Log) closeOpenRefused(ctx context.Context, _ bool) error {
 }
 
 func (l *Log) warn(msg string, err error) {
-	if l.opts.Log != nil {
-		l.opts.Log.Warn(msg, "err", err)
+	if l.log != nil {
+		l.log.Warn(msg, "err", err)
 	}
 }
 
@@ -243,10 +237,7 @@ type budget struct {
 // BudgetLeft reports whether a token may write another entry
 // (audit.TokenEntriesPerHour), and after how many seconds when not.
 func (l *Log) BudgetLeft(tokenID string) (ok bool, retryAfter int) {
-	if l == nil {
-		return true, 0
-	}
-	now := l.now()
+	now := l.Time()
 	b := &l.budget
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -268,13 +259,13 @@ func (l *Log) BudgetLeft(tokenID string) (ok bool, retryAfter int) {
 }
 
 // spend counts the entries of agent tokens that were written.
-func (l *Log) spend(entries []Entry) {
-	now := l.now()
+func (l *Log) spend(entries []audit_log.Entry) {
+	now := l.Time()
 	b := &l.budget
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, e := range entries {
-		if e.Actor.Kind != WayAgent || e.Actor.ID == "" {
+		if e.Actor.Kind != audit_log.WayAgent || e.Actor.ID == "" {
 			continue
 		}
 		if b.tokens == nil {

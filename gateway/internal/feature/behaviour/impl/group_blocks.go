@@ -145,7 +145,7 @@ func (m *BehaviourService) holdGroupBlock(rec *contract.Record, lifted func(stri
 // writes it to the group. It reports whether the lift is noted: when not,
 // the block is held as any other, and "Freigeben" on it lifts it.
 func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
-	if m.store == nil || m.core.Audit == nil {
+	if m.store == nil {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -153,7 +153,7 @@ func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
 	incident := b.Incident
 	// The incident with the record, so the lift marks it unblocked here.
 	m.noteGroupIncident(b)
-	err := m.core.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+	err := m.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := m.store.NoteLifts(ctx, m.group.state.Now(), incident); err != nil {
 			return err
 		}

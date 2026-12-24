@@ -1,4 +1,4 @@
-package audit_log
+package impl
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -25,14 +26,14 @@ func TestRestoredStoreDrawsNoIDOfTheFile(t *testing.T) {
 	if err := e.l.Move(ctx); err != nil {
 		t.Fatal(err)
 	}
-	name := e.l.Name(ctx)
-	before := len(list(t, e.l, Filter{Action: "allowlist.add"}))
+	name := logName(ctx, e.l)
+	before := len(list(t, e.l, audit_log.Filter{Action: "allowlist.add"}))
 	e.l.Close()
 	// The state of the backup: the same log, one change entry written.
 	if err := e.st.AdoptAuditLog(ctx, name, map[string]int64{"k": 1}); err != nil {
 		t.Fatal(err)
 	}
-	l, err := Open(ctx, e.st, filepath.Join(dir, FileName), Options{Node: "gw-1", Now: e.clock.now})
+	l, err := openLog(ctx, e.st, filepath.Join(dir, audit_log.FileName), Options{Node: "gw-1", Now: e.clock.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestRestoredStoreDrawsNoIDOfTheFile(t *testing.T) {
 	if err := l.Move(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(list(t, l, Filter{Action: "allowlist.add"})); got != before+2 {
+	if got := len(list(t, l, audit_log.Filter{Action: "allowlist.add"})); got != before+2 {
 		t.Fatalf("%d entries after two writes on %d: an entry was lost under an id of the file", got, before)
 	}
 	if holes, err := l.Holes(ctx); err != nil || len(holes) != 0 {
@@ -58,14 +59,14 @@ func TestNoChangeSpendsNoBudget(t *testing.T) {
 	e := open(t, t.TempDir())
 	ctx := context.Background()
 	same := map[string]any{"disabled": true}
-	en := Entry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: Agent("tok_0123456789ab", "a"), Subject: "crs/942100",
+	en := audit_log.Entry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent("tok_0123456789ab", "a"), Subject: "crs/942100",
 		Before: same, After: same, IfChanged: true}
 	for i := 0; i < audit.TokenEntriesPerHour+5; i++ {
 		if err := e.l.Write(ctx, en); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := len(list(t, e.l, Filter{Action: "rule.set"})); got != 0 {
+	if got := len(list(t, e.l, audit_log.Filter{Action: "rule.set"})); got != 0 {
 		t.Fatalf("%d entries of a call that changes nothing", got)
 	}
 	if ok, _ := e.l.BudgetLeft("tok_0123456789ab"); !ok {
@@ -80,7 +81,7 @@ func TestAnEntryTooOldLeavesNoHole(t *testing.T) {
 	ctx := context.Background()
 	old := allow("al_old", "203.0.113.9")
 	old.Time = e.clock.now().Add(-400 * 24 * time.Hour)
-	for _, en := range []Entry{allow("al_1", "203.0.113.7"), old, allow("al_2", "203.0.113.7")} {
+	for _, en := range []audit_log.Entry{allow("al_1", "203.0.113.7"), old, allow("al_2", "203.0.113.7")} {
 		if err := e.l.Write(ctx, en); err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +89,7 @@ func TestAnEntryTooOldLeavesNoHole(t *testing.T) {
 	if err := e.l.Move(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(list(t, e.l, Filter{Action: "allowlist.add"})); got != 2 {
+	if got := len(list(t, e.l, audit_log.Filter{Action: "allowlist.add"})); got != 2 {
 		t.Fatalf("%d entries, want the two that are young enough", got)
 	}
 	if holes, err := e.l.Holes(ctx); err != nil || len(holes) != 0 {
@@ -107,7 +108,10 @@ func TestTheOutboxIsPaged(t *testing.T) {
 	defer st.Close()
 	ctx := context.Background()
 	// A command on the host: no audit.db, everything waits.
-	cli := ForStore(ctx, st, "gw-1")
+	cli, err := OpenRead(ctx, st, filepath.Join(dir, "audit.db"), "gw-1")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 5; i++ {
 		if err := cli.Write(ctx, allow(fmt.Sprintf("al_%d", i), "203.0.113.7")); err != nil {
 			t.Fatal(err)
@@ -117,7 +121,7 @@ func TestTheOutboxIsPaged(t *testing.T) {
 	var order []string
 	cursor, pages := "", 0
 	for {
-		items, next, err := cli.List(ctx, Filter{}, cursor, 2)
+		items, next, err := cli.List(ctx, audit_log.Filter{}, cursor, 2)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +152,7 @@ func TestTheOutboxIsPaged(t *testing.T) {
 	if order[0] != "al_4" || order[4] != "al_0" {
 		t.Fatalf("not newest first: %v", order)
 	}
-	if _, _, err := cli.List(ctx, Filter{}, "ox", 2); err != ErrCursor {
+	if _, _, err := cli.List(ctx, audit_log.Filter{}, "ox", 2); err != audit_log.ErrCursor {
 		t.Fatalf("a broken cursor: %v", err)
 	}
 }

@@ -25,7 +25,7 @@ import (
 type Retention struct {
 	// dependencies
 	store *store.Store
-	audit *audit_log.Log
+	audit audit_log.AuditLog // nil until UseAuditLog
 	// settings are the effective ones. They are asked for at every pass, so a change in the dashboard or a
 	// reload needs no restart.
 	settings func() RetentionConfig
@@ -37,9 +37,13 @@ type Retention struct {
 	sizeCapWarnedAt time.Time
 }
 
-func NewRetention(st *store.Store, audit *audit_log.Log, settings func() RetentionConfig, log *slog.Logger) *Retention {
-	return &Retention{store: st, audit: audit, settings: settings, log: log}
+func NewRetention(st *store.Store, settings func() RetentionConfig, log *slog.Logger) *Retention {
+	return &Retention{store: st, settings: settings, log: log}
 }
+
+// UseAuditLog names the log that gets the entries and loses its old ones. Called once, before
+// Run.
+func (r *Retention) UseAuditLog(audit audit_log.AuditLog) { r.audit = audit }
 
 // SizeCapUnreachable reports that schild.db stays above retention.max_size_mb
 // although everything that may go is gone (hint store_cap_unreachable, ADR-0011).

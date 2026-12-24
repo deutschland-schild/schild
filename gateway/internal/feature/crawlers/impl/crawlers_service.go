@@ -41,6 +41,7 @@ type CrawlersService struct {
 	bots   bots.Bots // nil without schild.bots
 	store  *store.Store
 	events event_log.EventLog
+	audit  audit_log.AuditLog
 }
 
 func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *CrawlersService {
@@ -61,7 +62,10 @@ func (s *CrawlersService) Connect(others modules.Others) (err error) {
 		return err
 	}
 	s.useMetrics(with.Metrics(), s.core.Log)
-	s.events, err = modules.FindOrAbsent(others, event_log.NoEventLog)
+	if s.events, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
+		return err
+	}
+	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
 	return err
 }
 
@@ -173,7 +177,7 @@ func (s *CrawlersService) storePolicies(ctx context.Context, policies *Persisten
 		}
 		return audit_log.One("crawlers.set", website, website, before, after)(origin)
 	}
-	return s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, value) })
+	return s.audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, value) })
 }
 
 var (

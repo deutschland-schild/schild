@@ -326,7 +326,7 @@ func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.hot_path", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.events", "schild.metrics", "schild.monitoring", "schild.storage"} {
+	for _, id := range []string{"schild.hot_path", "schild.audit_log", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.events", "schild.metrics", "schild.monitoring", "schild.storage"} {
 		only[id] = all[id]
 	}
 	return only

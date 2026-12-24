@@ -31,9 +31,10 @@ type HumanCheckService struct {
 
 	// dependencies
 	core    modules.SchildCore
-	store   *store.Store // of Connect
-	bots    bots.Bots    // of Connect, nil without schild.bots
-	inGroup bool         // of Connect
+	store   *store.Store       // of Connect
+	audit   audit_log.AuditLog // of Connect
+	bots    bots.Bots          // of Connect, nil without schild.bots
+	inGroup bool               // of Connect
 }
 
 const keyRotationJob = "human_check_keys"
@@ -56,6 +57,9 @@ func (s *HumanCheckService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
+	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog); err != nil {
+		return err
+	}
 	if s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil); err != nil {
 		return err
 	}
@@ -189,7 +193,7 @@ func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *Persis
 	if err != nil {
 		return err
 	}
-	if err := s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
+	if err := s.audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
 		return err
 	}
 	s.HumanCheckState.PutInForce(next)

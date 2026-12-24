@@ -172,7 +172,7 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allow
 	if err != nil {
 		return err
 	}
-	if err := s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, WebsiteAllowlistKey, raw) }); err != nil {
+	if err := s.audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, WebsiteAllowlistKey, raw) }); err != nil {
 		return err
 	}
 	_ = s.Reload(ctx)

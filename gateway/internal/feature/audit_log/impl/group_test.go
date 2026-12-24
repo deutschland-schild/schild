@@ -1,8 +1,9 @@
-package audit_log
+package impl
 
 import (
 	"context"
 	"fmt"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"testing"
 )
 
@@ -75,8 +76,8 @@ func TestHeadMovesAndOnlyOwnEntriesAreNews(t *testing.T) {
 func TestAfterGoesThroughTheLogInAnswers(t *testing.T) {
 	a, b, c := open(t, t.TempDir()), open(t, t.TempDir()), open(t, t.TempDir())
 	ctx := context.Background()
-	const n = 2*AskBatch + 10
-	entries := make([]Entry, n)
+	const n = 2*audit_log.AskBatch + 10
+	entries := make([]audit_log.Entry, n)
 	for i := range entries {
 		entries[i] = allow(fmt.Sprintf("al_%d", i), "203.0.113.7")
 	}
@@ -102,7 +103,7 @@ func TestAfterGoesThroughTheLogInAnswers(t *testing.T) {
 		sizes = append(sizes, len(rows))
 		after = next
 	}
-	if len(sizes) != 3 || sizes[0] != AskBatch || sizes[1] != AskBatch || sizes[2] != n+1-2*AskBatch {
+	if len(sizes) != 3 || sizes[0] != audit_log.AskBatch || sizes[1] != audit_log.AskBatch || sizes[2] != n+1-2*audit_log.AskBatch {
 		t.Fatalf("answers of %v rows for %d entries and audit.start", sizes, n)
 	}
 	if got := len(idsOf(t, b)); got != n+2 {

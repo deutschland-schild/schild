@@ -35,7 +35,8 @@ type AllowlistService struct {
 	core modules.SchildCore
 	// endsBlocks are of Connect: the allowlist wins over their blocks.
 	endsBlocks []behaviour.EndsBlocks
-	store      *store.Store // of Connect
+	store      *store.Store       // of Connect
+	audit      audit_log.AuditLog // of Connect
 
 	// state
 	// isFirstConfig: no config ran before this one, so Load has just read the state and no
@@ -66,7 +67,8 @@ func (s *AllowlistService) Connect(others modules.Others) error {
 	}
 	s.store = found.Database()
 	s.endsBlocks = modules.All[behaviour.EndsBlocks](others)
-	return nil
+	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	return err
 }
 
 // Load puts the entries of a gateway that starts in force. At a reload the entries before
@@ -175,7 +177,7 @@ func (s *AllowlistService) NewEntry(ip netip.Addr, label, ttl string, now time.T
 
 // AddEntry writes the entry and its audit entry in one transaction.
 func (s *AllowlistService) AddEntry(ctx context.Context, e *store.AllowEntry) error {
-	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+	err := s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := s.store.AddAllow(ctx, e); err != nil {
 			return err
 		}
@@ -197,7 +199,7 @@ func (s *AllowlistService) RemoveEntry(ctx context.Context, id string) error {
 	if strings.HasPrefix(id, configEntryPrefix) {
 		return allowlist.ErrEntryOfConfig
 	}
-	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+	err := s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		old, err := s.store.GetAllow(ctx, id)
 		if err != nil {
 			return err

@@ -1,0 +1,67 @@
+package impl
+
+import (
+	"context"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+)
+
+// AuditLogService is the audit log of one config. It has nothing of its own: everything lies
+// in AuditLogState, which all configs of a gateway share.
+type AuditLogService struct {
+	*AuditLogState
+
+	// dependencies
+	dataDir string
+
+	// state
+	started bool
+}
+
+func NewAuditLogService(state *AuditLogState, dataDir string) *AuditLogService {
+	return &AuditLogService{AuditLogState: state, dataDir: dataDir}
+}
+
+func (s *AuditLogService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	if err != nil {
+		return err
+	}
+	s.connect(found.Database(), group.Identity())
+	return nil
+}
+
+func (s *AuditLogService) Load(ctx context.Context) error { return s.load(ctx, s.dataDir) }
+
+func (*AuditLogService) StartSlot() modules.StartSlot { return modules.StartSlotAuditLog }
+
+func (*AuditLogService) StopSlot() modules.StopSlot { return modules.StopSlotAuditLog }
+
+func (s *AuditLogService) Start() {
+	s.started = true
+	s.start()
+}
+
+// Stop also comes for a config that never started: it must not count that one.
+func (s *AuditLogService) Stop() {
+	if s.started {
+		s.started = false
+		s.stop()
+	}
+}
+
+var (
+	_ modules.SchildService        = (*AuditLogService)(nil)
+	_ modules.ConnectsToOthers     = (*AuditLogService)(nil)
+	_ modules.LoadsStoredState     = (*AuditLogService)(nil)
+	_ modules.RecordsAppliedConfig = (*AuditLogService)(nil)
+	_ audit_log.AuditLog           = (*AuditLogService)(nil)
+	_ audit_log.SharesEntries      = (*AuditLogService)(nil)
+)

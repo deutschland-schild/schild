@@ -49,10 +49,7 @@ type DashboardService struct {
 	config func() *config.Site
 	log    *slog.Logger
 	// settings are those of this config; the zero value in tests of a part.
-	settings dashboardconfig.DashboardConfig
-	// audit takes the entry of a change in the transaction of that change
-	// (FEAT-16). Nil in tests of a part: the change happens without an entry.
-	audit           *audit_log.Log
+	settings        dashboardconfig.DashboardConfig
 	runningWebsites func() *modules.WebsitesOfConfig
 	startedAt       time.Time // of the gateway, not of this config
 	// listenAddress is settings.Listen; its host passes the check of the host name
@@ -68,6 +65,7 @@ type DashboardService struct {
 	// wafRules and agentAPI are nil in a build without the module.
 	store            *store.Store
 	events           event_log.EventLog
+	audit            audit_log.AuditLog
 	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
 	requestRing      reqring.Requests         // nil answers 409 requests_off
 	RuleRepositories ruleset.RuleRepositories // nil answers 404
@@ -123,7 +121,7 @@ type DashboardState struct {
 func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
 	listener := ListenerOf(settings)
 	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), config: c.Config, log: c.Log, settings: settings,
-		audit: c.Audit, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
+		audit: audit_log.NoAuditLog, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
 	if listener.Enabled && !c.NoListeners {
@@ -145,7 +143,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 14)
+	errs := make([]error, 15)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
@@ -164,6 +162,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
 	s.inspections, errs[12] = modules.FindOrAbsent(others, waf.NoInspections)
 	s.events, errs[13] = modules.FindOrAbsent(others, event_log.NoEventLog)
+	s.audit, errs[14] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
 	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
 	return errors.Join(errs...)
 }

@@ -123,7 +123,6 @@ func forCluster() modules.ForCluster {
 		Ready:        func() bool { return true },
 		InstalledAt:  func(context.Context) string { return "" },
 		LoadedConfig: func() ([]byte, string) { return nil, "" },
-		NameGateway:  func(string) {},
 	}
 }
 

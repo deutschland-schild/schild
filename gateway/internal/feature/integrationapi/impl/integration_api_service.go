@@ -37,7 +37,6 @@ type IntegrationAPIService struct {
 	settings config.IntegrationAPIConfig
 	core     modules.SchildCore
 	websites func() *modules.WebsitesOfConfig // of the config that runs
-	auditLog *audit_log.Log                   // nil in tests of a part
 	log      *slog.Logger
 	// exceptions are the rule exceptions (nil: their operations answer 404).
 	exceptions *modules.ExceptionDeps
@@ -55,6 +54,7 @@ type IntegrationAPIService struct {
 	store      *store.Store
 	portalKeys *portal_api_keys.Store
 	pages      dashboard.Pages
+	auditLog   audit_log.AuditLog
 	// monitoringNumbers are the history of every gateway of the group, nil without a
 	// monitoring that counts.
 	monitoringNumbers monitoring.NodeView
@@ -79,7 +79,7 @@ type listener struct {
 // website of the session in every query, and writes rule exceptions as the
 // portal key.
 func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
-	return &IntegrationAPIService{settings: settings, core: core, websites: core.Websites, auditLog: core.Audit, log: core.Log,
+	return &IntegrationAPIService{settings: settings, core: core, websites: core.Websites, auditLog: audit_log.NoAuditLog, log: core.Log,
 		exceptions: core.Exceptions, IntegrationAPIState: state}
 }
 
@@ -90,13 +90,14 @@ func (s *IntegrationAPIService) Connect(others modules.Others) error {
 	}
 	s.store = found.Database()
 	s.portalKeys = portal_api_keys.NewStore(s.store)
-	errs := make([]error, 2)
+	errs := make([]error, 3)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	if n := counting.Numbers(); n != nil {
 		s.monitoringNumbers = n.Group()
 	}
 	s.pages, errs[1] = modules.FindOrAbsent[dashboard.Pages](others, nil)
+	s.auditLog, errs[2] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
 	s.endpoints = modules.All[integrationapi.ProvidesIntegrationEndpoints](others)
 	return errors.Join(errs...)
 }

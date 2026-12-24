@@ -113,7 +113,7 @@ func (s *RuntimeConfigStore) EffectiveConfig(file RetentionConfig) RetentionConf
 
 // Change stores the fields that change sets, with the entry of the audit log in the
 // same transaction. After an error everything is as before.
-func (s *RuntimeConfigStore) Change(ctx context.Context, audit *audit_log.Log, file RetentionConfig, change RetentionRuntimeConfig) error {
+func (s *RuntimeConfigStore) Change(ctx context.Context, audit audit_log.RecordsChanges, file RetentionConfig, change RetentionRuntimeConfig) error {
 	next := s.current.with(change)
 	if err := next.Check(); err != nil {
 		return err

@@ -101,10 +101,11 @@ func (s *MonitoringState) watchAudit(ctx context.Context) {
 // gets stuck or writes again is logged once.
 func (s *MonitoringState) checkAuditStatus(ctx context.Context) {
 	c := s.core.Load()
-	if c.Audit == nil {
+	auditLog := s.connected.Load().auditLog
+	if auditLog == nil {
 		return
 	}
-	now := auditHintStatus(c.Audit.Status(ctx))
+	now := auditHintStatus(auditLog.Status(ctx))
 	prev := s.monitor.AuditStatus()
 	s.monitor.setAuditStatus(now)
 	was := prev != nil && prev.Stuck

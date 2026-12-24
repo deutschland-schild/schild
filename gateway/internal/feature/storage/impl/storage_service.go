@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
@@ -26,8 +27,15 @@ func NewStorageService(state *StorageState) *StorageService {
 }
 
 func (s *StorageService) Connect(others modules.Others) (err error) {
-	s.monitoring, err = modules.FindOrAbsent(others, monitoring.NoMonitoring)
-	return err
+	if s.monitoring, err = modules.FindOrAbsent(others, monitoring.NoMonitoring); err != nil {
+		return err
+	}
+	audit, err := modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	if err != nil {
+		return err
+	}
+	s.usesAuditLog.Do(func() { s.retention.UseAuditLog(audit) })
+	return nil
 }
 
 // Database is storage.Storage.

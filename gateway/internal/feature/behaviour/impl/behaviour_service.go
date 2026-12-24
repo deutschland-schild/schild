@@ -9,6 +9,7 @@ import (
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -45,6 +46,7 @@ type BehaviourService struct {
 	inGroup   bool
 	store     *store.Store
 	events    events.EventLog
+	audit     audit_log.AuditLog
 
 	// instantiated
 	Engine     *behaviour_engine.Engine
@@ -113,7 +115,10 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 		return err
 	}
 	m.store = found.Database()
-	m.events, err = modules.FindOrAbsent(others, events.NoEventLog)
+	if m.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
+		return err
+	}
+	m.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
 	return err
 }
 

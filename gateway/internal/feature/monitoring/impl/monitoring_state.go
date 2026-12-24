@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -72,6 +73,7 @@ type connectedModules struct {
 	inspections     waf.Inspections                  // never nil
 	observers       []monitoring.RequestObserver
 	events          events.EventLog
+	auditLog        audit_log.AuditLog // nil in a build without one
 }
 
 // OpenMonitoringState opens the files of the monitoring as the settings want it. It never

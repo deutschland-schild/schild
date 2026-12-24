@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	wafconfig "github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
@@ -105,7 +106,7 @@ func newRegistry(t *testing.T, base wafconfig.WAFConfig) *renv {
 	}
 	image, _ := json.Marshal(set)
 	c := NewComposer(&engine.Engine{}, engine.Config{}, quiet)
-	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Composer: c, Config: base, Site: func() *config.Site { return e.site }, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Audit: audit_log.NoAuditLog, Composer: c, Config: base, Site: func() *config.Site { return e.site }, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Hub: waf_crowdsec.Options{Image: image, Client: srv.Client(),
 			Cost: func(context.Context, []waf.HubRule, []waf.HubRule) (crowdsec.CostSample, error) {
 				return crowdsec.CostSample{BaselineNS: 1, ReferenceNS: 2, CandidateNS: 2, Rounds: 1}, nil

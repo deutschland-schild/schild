@@ -31,15 +31,12 @@ func (gw *Gateway) prepareBodyTemp() error {
 }
 
 // prepareServices warns about the effective configuration and makes the
-// services every later phase reports to: the audit log and the websites. The modules get the
-// audit log in Build; it works from useStorage on, and in a group it gets the name of the node
-// before that (nameGateway).
+// services every later phase reports to: the websites.
 func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	if cfg.Profile == "test" {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
 	gw.Metrics = metrics.NoMetrics.Metrics() // until the modules are made (useMetrics)
-	gw.makeAudit(cfg)
 	gw.UseWebsites(gw.firstWebsites(cfg))
 	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Websites()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
@@ -79,7 +76,7 @@ func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
 		localRules = set.rules.LocalText()
 	}
 	gw.logConfigChange(ctx, gw.started, "", cfg)
-	gw.auditConfigApplied(ctx, cfg)
+	gw.recordSchildYAML(ctx)
 	gw.setConfigHash(localRules)
 	return nil
 }

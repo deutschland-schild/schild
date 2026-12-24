@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // SchildServiceFactory builds the service of one feature. It is the Caddy module
@@ -55,8 +54,9 @@ type SchildService interface {
 // LoadsStoredState is a service that reads what it has stored before it starts.
 type LoadsStoredState interface {
 	// Load is called once for each config, after Connect of every module and before
-	// Start of any. It reads what the service has stored into memory. It may call the
-	// modules found in Connect, but another one may not have loaded yet. A state that
+	// Start of any, in the order of the StartSlots. It reads what the service has stored
+	// into memory. It may call the modules found in Connect, but only one of an earlier slot
+	// has loaded already. A state that
 	// comes out of a state_pool.StatePool at a reload is loaded already: Load reads
 	// nothing again.
 	//
@@ -74,7 +74,6 @@ type GatewayIdentity struct{ _ byte } // not empty: two pointers to nothing may 
 type SchildCore struct {
 	// Gateway is the same through every reload. A StatePool finds the state by it.
 	Gateway *GatewayIdentity
-	Audit   *audit_log.Log
 	// Websites are those of the config that runs. While a config is built they are still
 	// those of the config before.
 	Websites func() *WebsitesOfConfig

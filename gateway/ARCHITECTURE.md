@@ -124,10 +124,9 @@ the `schild` binary imports it.
   | `StartSlot` | `Storage`, `AuditLog`, `Events`, `Cluster`, `Monitoring`, `Listeners`, `Features` |
   | `StopSlot` | `Features`, `Events`, `Listeners`, `Cluster`, `Monitoring`, `AuditLog`, `Storage` |
 
-  Listeners take events or requests, such as `export`. Features are everyone else. The
-  audit log and the background loops of the gateway are no
-  modules: the core starts and ends them itself, where their slot stands
-  (`Gateway.Loops`, `Gateway.stop`). TEMPORARY (RFC-0174). When the gateway ends,
+  Listeners take events or requests, such as `export`. Features are everyone else. `Load`
+  runs in the order of `StartSlot` too. The background loops of the gateway itself are no
+  module: the core ends them after `StopSlotEvents` (`Gateway.stop`). TEMPORARY (RFC-0174). When the gateway ends,
   `modules.AnswersCalls` comes before any module stops, so that a running call still
   stores what it changes. At a reload the new modules start before the old ones stop, and
   nobody waits for the old listeners, which may still send what they have.
@@ -146,6 +145,10 @@ the `schild` binary imports it.
   the slot of their module, and no one else has to know them. A loop that goes on over a
   reload lies in the state that survives it, which counts the configs that run: the last
   one ends the loop.
+- *The config that came into force.* The core tells the module that implements
+  `modules.RecordsAppliedConfig` which `schild.yaml` and which Caddyfile run now, after a
+  start and after each reload. `audit_log` writes `config.apply` from it. An error is
+  logged, and the config runs.
 - *Changes wait during a reload.* A service whose changes must not fall between the check
   of a config and its swap implements `modules.PausesChangesDuringReload`, as `accesslock`
   does: a website must not be locked after the check has found it open. The core calls

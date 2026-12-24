@@ -75,7 +75,7 @@ type auditNews struct {
 // and returns the count. It reads two rows at most plus the entries stored
 // since the last look. A look that is running is not waited for.
 func (g *groupData) auditNewsCount() int64 {
-	l := g.state.core.Audit
+	l := g.state.sharedEntries
 	s := &g.audit
 	if l == nil || g.asBuildBefore() || !s.mu.TryLock() {
 		return s.n.Load()
@@ -112,7 +112,7 @@ func (g *groupData) auditNewsCount() int64 {
 // speaks as the build before this one does not know the kind.
 func (g *groupData) startAudit() {
 	s := g.state
-	if s.core.Audit == nil || g.asBuildBefore() {
+	if s.sharedEntries == nil || g.asBuildBefore() {
 		return
 	}
 	s.node.OnAsk(askAudit, func(from string, body []byte) ([]byte, error) {
@@ -122,11 +122,11 @@ func (g *groupData) startAudit() {
 		}
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		epoch, err := s.core.Audit.Epoch(actx)
+		epoch, err := s.sharedEntries.Epoch(actx)
 		if err != nil {
 			return nil, err
 		}
-		rows, next, err := s.core.Audit.After(actx, max(q.After, 0))
+		rows, next, err := s.sharedEntries.After(actx, max(q.After, 0))
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +140,7 @@ func (g *groupData) startAudit() {
 // wantsAudit reports whether this node has to ask a member for its audit
 // log now. It is called after wants, which notes another run of the member.
 func (g *groupData) wantsAudit(peer string, now time.Time) bool {
-	if g.state.core.Audit == nil || g.asBuildBefore() {
+	if g.state.sharedEntries == nil || g.asBuildBefore() {
 		return false
 	}
 	h := g.heads
@@ -193,7 +193,7 @@ func (g *groupData) pullAudit(ctx context.Context, peer string) (more, ok, unkno
 		// What a member hands over is input from outside: Import checks
 		// every entry, skips what is too old here and stores no id twice.
 		ictx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		_, err = s.core.Audit.Import(ictx, ans.Rows[:min(len(ans.Rows), audit_log.AskBatch)])
+		_, err = s.sharedEntries.Import(ictx, ans.Rows[:min(len(ans.Rows), audit_log.AskBatch)])
 		cancel()
 		if err != nil {
 			ratelog.Warn(s.core.Log, "cluster: audit entries of another node not stored, asked for again", "from", s.node.PeerName(peer), "err", err)

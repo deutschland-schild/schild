@@ -31,6 +31,7 @@ var (
 	featurePackages = []string{
 		"internal/feature/accesslock",
 		"internal/feature/allowlist",
+		"internal/feature/audit_log",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
@@ -95,6 +96,7 @@ var (
 		"internal/feature/agentapi",
 		"internal/feature/allowlist",
 		"internal/feature/audit_log",
+		"internal/feature/audit_log/outbox",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
@@ -127,6 +129,7 @@ var (
 		"internal/feature/accesslock",
 		"internal/feature/agentapi",
 		"internal/feature/allowlist",
+		"internal/feature/audit_log",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
@@ -154,7 +157,6 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
-		"internal/feature/audit_log",
 		"internal/feature/waf_crowdsec",
 	}
 )
@@ -320,6 +322,8 @@ var moduleImportsForNow = map[string]string{
 	"cmd/schild -> internal/feature/preflight/impl":                                         "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
 	"cmd/schild -> internal/feature/setup_wizard/caddymodule":                               "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
 	"cmd/schild -> internal/feature/status_command/caddymodule":                             "never: the commands are those of the schild binary, a Caddy with the plugin has none",
+	"internal/apptest -> internal/feature/audit_log/impl":                                   "never: tests ask the log what no module asks, no build has it",
+	"internal/apptest/test_commands -> internal/feature/audit_log/impl":                     "never: it reads the entries as `schild audit` does, no build has it",
 	"internal/apptest -> internal/feature/bots/impl":                                        "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
 	"internal/apptest -> internal/feature/geo/impl":                                         "when the database for tests is a package of its own",
 	"internal/apptest -> internal/feature/waf/for_hot_path":                                 "never: tests fill the slots of the inspections, no build has it",

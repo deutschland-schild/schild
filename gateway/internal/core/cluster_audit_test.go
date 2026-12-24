@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
@@ -111,7 +112,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 		if got := auditOf(t, g, audit_log.Filter{Action: "audit.start"}); got != 3 {
 			t.Errorf("%s holds %d entries audit.start, want one per node", g.name, got)
 		}
-		if n := g.h.Gateway.Audit.Counters(); n.Differing != 0 || n.Skipped != 0 {
+		if n := apptest.AuditLogOf(g.h.Gateway).Counters(); n.Differing != 0 || n.Skipped != 0 {
 			t.Errorf("%s: %d entries with another content, %d that did not pass", g.name, n.Differing, n.Skipped)
 		}
 	}

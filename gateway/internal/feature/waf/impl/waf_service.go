@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -29,6 +30,8 @@ type WAFService struct {
 	store   *store.Store     // of Connect
 	events  events.EventLog  // of Connect
 	hotPath hot_path.HotPath // of Connect
+	// audit is of Connect, the same one in every config.
+	audit audit_log.AuditLog
 
 	// state
 	started bool
@@ -52,6 +55,9 @@ func (s *WAFService) Connect(others modules.Others) error {
 	if s.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
 		return err
 	}
+	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog); err != nil {
+		return err
+	}
 	if s.hotPath, err = modules.FindRequired[hot_path.HotPath](others); err != nil {
 		return err
 	}
@@ -65,7 +71,7 @@ func (s *WAFService) Connect(others modules.Others) error {
 // when it is refused.
 func (s *WAFService) Load(ctx context.Context) error {
 	if s.RuleRegistry == nil {
-		return s.load(ctx, s.settings, s.store, s.events, s.hotPath)
+		return s.load(ctx, s.settings, s.store, s.events, s.audit, s.hotPath)
 	}
 	if changed := s.ChangedSettings(s.settings); len(changed) > 0 {
 		for i, key := range changed {

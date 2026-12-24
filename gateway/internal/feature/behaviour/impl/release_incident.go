@@ -52,7 +52,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 	}
 	now := time.Now().UTC()
 	released, err = m.Lift(incident, func() error {
-		return m.core.Audit.Change(ctx, audit_log.One("block.lift", incident, website, map[string]any{"client": client}, nil),
+		return m.audit.Change(ctx, audit_log.One("block.lift", incident, website, map[string]any{"client": client}, nil),
 			func(ctx context.Context) error { return m.store.NoteLifts(ctx, now, incident) })
 	})
 	return true, released, err

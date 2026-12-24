@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
@@ -44,11 +45,12 @@ func (m *MonitoringService) Connect(others modules.Others) error {
 	system, systemErr := modules.FindOrAbsent(others, monitoring.UnknownOperatingSystem)
 	inspections, inspectionsErr := modules.FindOrAbsent(others, waf.NoInspections)
 	eventLog, eventsErr := modules.FindOrAbsent(others, events.NoEventLog)
-	m.connected = connectedModules{bots: catalogue, inspections: inspections, operatingSystem: system.OperatingSystemSource(), observers: modules.All[monitoring.RequestObserver](others), events: eventLog}
+	auditLog, auditErr := modules.FindOrAbsent[audit_log.AuditLog](others, nil)
+	m.connected = connectedModules{bots: catalogue, inspections: inspections, operatingSystem: system.OperatingSystemSource(), observers: modules.All[monitoring.RequestObserver](others), events: eventLog, auditLog: auditLog}
 	with, metricsErr := modules.FindOrAbsent(others, metrics.NoMetrics)
 	var storageErr error
 	m.storage, storageErr = modules.FindRequired[storage.Storage](others)
-	if err := errors.Join(botsErr, systemErr, inspectionsErr, eventsErr, metricsErr, storageErr); err != nil {
+	if err := errors.Join(botsErr, systemErr, inspectionsErr, eventsErr, auditErr, metricsErr, storageErr); err != nil {
 		return err
 	}
 	m.state.useMetrics(with.Metrics())

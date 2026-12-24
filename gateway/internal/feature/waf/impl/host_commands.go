@@ -74,7 +74,7 @@ func (s *WAFService) resetRules(ctx context.Context, req host_commands.Request) 
 // part of schild.db. When the entry cannot be written the answer is an
 // error that says the change stands (contracts/audit.md section 4).
 func (s *WAFService) auditStands(ctx context.Context, resp host_commands.Response, e audit_log.Entry) host_commands.Response {
-	if err := s.core.Audit.Write(ctx, e); err != nil {
+	if err := s.audit.Write(ctx, e); err != nil {
 		s.core.Log.Error("audit entry not written, the change stands", "action", e.Action, "operation", e.Operation, "err", err)
 		resp.OK, resp.Stands, resp.Error = false, true, "the audit entry could not be written: "+err.Error()
 	}

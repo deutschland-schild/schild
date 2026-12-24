@@ -1,4 +1,4 @@
-package audit_log
+package impl
 
 import (
 	"bytes"
@@ -8,8 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 )
 
 // cols are the columns of an entry in audit.db, taken from its body.
@@ -33,7 +35,7 @@ func columns(e map[string]any) cols {
 	if c.incident == "" && c.subject == "block" {
 		c.incident = c.subjectID
 	}
-	if t, err := time.Parse(timeFormat, str(e, "time")); err == nil {
+	if t, err := time.Parse(outbox.TimeFormat, str(e, "time")); err == nil {
 		c.timeMS = t.UnixMilli()
 	}
 	return c
@@ -65,7 +67,7 @@ const moveBatch = 200
 // the outbox afterwards. The id makes a second move harmless. A command on
 // the host moves nothing.
 func (l *Log) Move(ctx context.Context) error {
-	if l == nil || l.db == nil || l.kick == nil {
+	if l.db == nil || l.kick == nil {
 		return nil
 	}
 	l.moveMu.Lock()
@@ -81,11 +83,11 @@ func (l *Log) Move(ctx context.Context) error {
 
 func (l *Log) move(ctx context.Context) error {
 	for {
-		rows, err := l.st.AuditOutbox(ctx, moveBatch)
+		rows, err := l.Store.AuditOutbox(ctx, moveBatch)
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		now := l.now()
+		now := l.Time()
 		tx, err := l.db.BeginTx(ctx, nil)
 		if err != nil {
 			return err
@@ -94,14 +96,14 @@ func (l *Log) move(ctx context.Context) error {
 		var lines [][]byte
 		for _, r := range rows {
 			ids = append(ids, r.ID)
-			if l.tooOld(r.Class, r.TimeMS, now) {
+			if l.TooOld(r.Class, r.TimeMS, now) {
 				continue
 			}
 			e, err := jsonx.ParseObject(r.Body)
 			if err != nil {
 				// Written by this node and checked then; never expected.
-				if l.opts.Log != nil {
-					l.opts.Log.Error("audit log: an entry of the outbox is not readable and is dropped", "id", r.ID, "err", err)
+				if l.log != nil {
+					l.log.Error("audit log: an entry of the outbox is not readable and is dropped", "id", r.ID, "err", err)
 				}
 				continue
 			}
@@ -119,8 +121,8 @@ func (l *Log) move(ctx context.Context) error {
 			var have []byte
 			if err := tx.QueryRowContext(ctx, `SELECT body FROM entries WHERE id = ?`, r.ID).Scan(&have); err == nil && !bytes.Equal(have, r.Body) {
 				l.differing.Add(1)
-				if l.opts.Log != nil {
-					l.opts.Log.Error("audit log: the file holds another entry under the id of a new one; the new one is lost", "id", r.ID)
+				if l.log != nil {
+					l.log.Error("audit log: the file holds another entry under the id of a new one; the new one is lost", "id", r.ID)
 				}
 			}
 		}
@@ -128,7 +130,7 @@ func (l *Log) move(ctx context.Context) error {
 			return err
 		}
 		l.copyOut(lines)
-		if err := l.st.DeleteAuditOutbox(ctx, ids); err != nil {
+		if err := l.Store.DeleteAuditOutbox(ctx, ids); err != nil {
 			return err
 		}
 		if len(rows) < moveBatch {
@@ -140,7 +142,7 @@ func (l *Log) move(ctx context.Context) error {
 // copyOut writes entries to the copy (audit.stream), one JSON line each. A
 // line that cannot be written is counted; it never holds a change back.
 func (l *Log) copyOut(lines [][]byte) {
-	if l.opts.Stream == nil || len(lines) == 0 {
+	if l.stream == nil || len(lines) == 0 {
 		return
 	}
 	l.streamMu.Lock()
@@ -149,7 +151,7 @@ func (l *Log) copyOut(lines [][]byte) {
 		// One write per line, so two writers never mix their lines. The
 		// entry is at most audit.MaxEntryBytes.
 		line := append(bytes.Clone(b), '\n')
-		if _, err := l.opts.Stream.Write(line); err != nil {
+		if _, err := l.stream.Write(line); err != nil {
 			l.streamFailed.Add(1)
 		}
 	}
@@ -159,7 +161,7 @@ func (l *Log) copyOut(lines [][]byte) {
 // seconds, and writes the counts of refused calls. It returns when ctx ends,
 // after a last move.
 func (l *Log) Run(ctx context.Context) {
-	if l == nil || l.db == nil || l.kick == nil {
+	if l.db == nil || l.kick == nil {
 		return
 	}
 	t := time.NewTicker(refusedFlush)
@@ -173,8 +175,8 @@ func (l *Log) Run(ctx context.Context) {
 			cancel()
 			return
 		case <-l.kick:
-			if err := l.Move(ctx); err != nil && l.opts.Log != nil && ctx.Err() == nil {
-				l.opts.Log.Warn("audit log: entries wait in schild.db, audit.db could not be written", "err", err)
+			if err := l.Move(ctx); err != nil && l.log != nil && ctx.Err() == nil {
+				l.log.Warn("audit log: entries wait in schild.db, audit.db could not be written", "err", err)
 			}
 		case <-l.refused.wake:
 			l.flushRefused(ctx, false)
@@ -185,36 +187,18 @@ func (l *Log) Run(ctx context.Context) {
 	}
 }
 
-// Status of the log for the hints of the dashboard.
-type Status struct {
-	// Waiting entries in the outbox, and Stuck: they wait because audit.db
-	// cannot be written (hint audit_stuck).
-	Waiting int
-	Stuck   bool
-	// SizeBytes of audit.db; Large from SizeHintBytes on (hint audit_size).
-	SizeBytes int64
-	Large     bool
-	// Entries30d and TopActor (a token id, a way) of the last 30 days,
-	// filled when Large.
-	Entries30d int64
-	TopActor   string
-}
-
 // Status reads the state of the log.
-func (l *Log) Status(ctx context.Context) Status {
-	var s Status
-	if l == nil {
-		return s
-	}
-	n, oldest, err := l.st.AuditOutboxLen(ctx)
+func (l *Log) Status(ctx context.Context) audit_log.Status {
+	var s audit_log.Status
+	n, oldest, err := l.Store.AuditOutboxLen(ctx)
 	if err == nil {
 		s.Waiting = n
-		s.Stuck = n > 0 && l.moveErr.Load() != nil && l.now().Sub(time.UnixMilli(oldest)) > StuckAfter
+		s.Stuck = n > 0 && l.moveErr.Load() != nil && l.Time().Sub(time.UnixMilli(oldest)) > stuckAfter
 	}
 	s.SizeBytes = l.SizeBytes()
-	s.Large = s.SizeBytes >= SizeHintBytes
+	s.Large = s.SizeBytes >= audit_log.SizeHintBytes
 	if s.Large && l.db != nil {
-		since := l.now().Add(-30 * 24 * time.Hour).UnixMilli()
+		since := l.Time().Add(-30 * 24 * time.Hour).UnixMilli()
 		_ = l.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM entries WHERE time_ms >= ?`, since).Scan(&s.Entries30d)
 		var actor, way string
 		if err := l.db.QueryRowContext(ctx, `SELECT actor, way FROM entries WHERE time_ms >= ? GROUP BY actor, way ORDER BY COUNT(*) DESC LIMIT 1`, since).Scan(&actor, &way); err == nil {
@@ -227,11 +211,16 @@ func (l *Log) Status(ctx context.Context) Status {
 	return s
 }
 
-// tooOld reports whether an entry of a class and time is past what this
-// node keeps (contracts/audit.md section 6, without the caps of rows).
-func (l *Log) tooOld(class string, timeMS int64, now time.Time) bool {
-	return len(audit.Delete([]audit.Row{{ID: "x", Class: class, T: timeMS}}, now.UnixMilli(), l.keepDays(), audit.MaxAccessRows)) > 0
-}
-
 // marshal is the JSON of an entry as this node stores one it did not write.
 func marshal(e map[string]any) ([]byte, error) { return json.Marshal(e) }
+
+// wake asks the running gateway to move the outbox.
+func (l *Log) wake() {
+	if l.kick == nil {
+		return
+	}
+	select {
+	case l.kick <- struct{}{}:
+	default:
+	}
+}

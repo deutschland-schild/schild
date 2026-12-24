@@ -117,11 +117,10 @@ func (s *IntegrationAPIService) SetDataFrom(ctx context.Context, website, from s
 // transaction of schild.db (contracts/audit.md section 4): when the entry
 // cannot be written the change is not made, and the caller answers an
 // error. write returns what the entry shows as before and after. A call
-// without an origin, or a gateway without an audit log, writes the change
-// alone.
+// without an origin writes the change alone.
 func (s *IntegrationAPIService) portalAudited(ctx context.Context, action, subject, website string, write func(ctx context.Context) (before, after any, err error)) error {
 	o, ok := audit_log.OriginOf(ctx)
-	if s.auditLog == nil || !ok {
+	if !ok {
 		_, _, err := write(ctx)
 		return err
 	}

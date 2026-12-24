@@ -23,10 +23,6 @@ func (s *IntegrationAPIService) listChanges(w http.ResponseWriter, r *http.Reque
 	session := callerOf(r).session
 	q := r.URL.Query()
 	page := changePage{Items: []map[string]any{}}
-	if s.auditLog == nil {
-		writeJSON(w, page)
-		return
-	}
 	limit := 50
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)

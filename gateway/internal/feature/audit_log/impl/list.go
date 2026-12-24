@@ -1,40 +1,22 @@
-package audit_log
+package impl
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"math"
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
-// Filter of List. An empty field does not narrow.
-type Filter struct {
-	// From and To bound the time of the entries, [From, To); zero: open.
-	From, To time.Time
-	Website  string
-	Class    string
-	// Classes narrows to several classes (the view of an agent).
-	Classes   []string
-	Action    string
-	Way       string
-	Actor     string // token or portal key id
-	Subject   string
-	SubjectID string
-	Session   string
-	Event     string
-	// Incident: entries whose cause or subject is this incident.
-	Incident string
-}
-
-func (f Filter) where() (string, []any) {
+// where is a filter as the condition of a query of audit.db.
+func where(f audit_log.Filter) (string, []any) {
 	var conds []string
 	var args []any
 	add := func(c string, a ...any) {
@@ -75,8 +57,8 @@ func (f Filter) where() (string, []any) {
 	return strings.Join(conds, " AND "), args
 }
 
-// match is where for an entry that is not in audit.db yet.
-func (f Filter) match(c cols) bool {
+// matches is where for an entry that is not in audit.db yet.
+func matches(f audit_log.Filter, c cols) bool {
 	ok := func(want, have string) bool { return want == "" || want == have }
 	if !f.From.IsZero() && c.timeMS < f.From.UnixMilli() || !f.To.IsZero() && c.timeMS >= f.To.UnixMilli() {
 		return false
@@ -94,14 +76,8 @@ func (f Filter) match(c cols) bool {
 		ok(f.Subject, c.subject) && ok(f.SubjectID, c.subjectID) && ok(f.Session, c.session) && ok(f.Event, c.event) && ok(f.Incident, c.incident)
 }
 
-// MaxPage is the most entries one List returns.
-const MaxPage = 500
-
 // topCursor is the cursor before the newest entry of the file.
 const topCursor = "a9223372036854775807.9223372036854775807"
-
-// ErrCursor: the cursor of a List is not one of its own.
-var ErrCursor = fmt.Errorf("audit: invalid cursor")
 
 // outboxBatch entries of the outbox are read at once.
 const outboxBatch = 200
@@ -114,7 +90,7 @@ func outboxCursor(c string) (before int64, waiting bool, err error) {
 		return math.MaxInt64, true, nil
 	case strings.HasPrefix(c, "o"):
 		if before, err = strconv.ParseInt(c[1:], 10, 64); err != nil {
-			return 0, false, ErrCursor
+			return 0, false, audit_log.ErrCursor
 		}
 		return before, true, nil
 	}
@@ -124,13 +100,13 @@ func outboxCursor(c string) (before int64, waiting bool, err error) {
 func parseCursor(c string) (timeMS, seq int64, err error) {
 	t, s, ok := strings.Cut(strings.TrimPrefix(c, "a"), ".")
 	if !ok || !strings.HasPrefix(c, "a") {
-		return 0, 0, ErrCursor
+		return 0, 0, audit_log.ErrCursor
 	}
 	if timeMS, err = strconv.ParseInt(t, 10, 64); err != nil {
-		return 0, 0, ErrCursor
+		return 0, 0, audit_log.ErrCursor
 	}
 	if seq, err = strconv.ParseInt(s, 10, 64); err != nil {
-		return 0, 0, ErrCursor
+		return 0, 0, audit_log.ErrCursor
 	}
 	return timeMS, seq, nil
 }
@@ -144,12 +120,9 @@ type listItem struct {
 // List returns entries, newest first, and the cursor of the next page ("",
 // when there is none). It answers from audit.db and from the outbox: an
 // entry that waits there is on the first page.
-func (l *Log) List(ctx context.Context, f Filter, cursor string, limit int) ([]map[string]any, string, error) {
-	if l == nil {
-		return nil, "", nil
-	}
-	if limit <= 0 || limit > MaxPage {
-		limit = MaxPage
+func (l *Log) List(ctx context.Context, f audit_log.Filter, cursor string, limit int) ([]map[string]any, string, error) {
+	if limit <= 0 || limit > audit_log.MaxPage {
+		limit = audit_log.MaxPage
 	}
 	_ = l.Move(ctx) // best effort; what stays is read from the outbox below
 	// The entries that wait in the outbox come first, newest first, over as
@@ -184,10 +157,10 @@ func (l *Log) List(ctx context.Context, f Filter, cursor string, limit int) ([]m
 // until limit is reached or the outbox is empty. before is where the scan
 // starts (the seq of the last entry of the previous page); the returned
 // cursor names the entry to continue at, "" when the page went to the end.
-func (l *Log) outboxPage(ctx context.Context, f Filter, before int64, limit int) ([]listItem, string, error) {
+func (l *Log) outboxPage(ctx context.Context, f audit_log.Filter, before int64, limit int) ([]listItem, string, error) {
 	var items []listItem
 	for {
-		rows, err := l.st.AuditOutboxBefore(ctx, before, outboxBatch)
+		rows, err := l.Store.AuditOutboxBefore(ctx, before, outboxBatch)
 		if err != nil {
 			return nil, "", err
 		}
@@ -200,7 +173,7 @@ func (l *Log) outboxPage(ctx context.Context, f Filter, before int64, limit int)
 			if err != nil {
 				continue
 			}
-			if c := columns(e); f.match(c) {
+			if c := columns(e); matches(f, c) {
 				items = append(items, listItem{c.timeMS, e})
 			}
 		}
@@ -219,8 +192,8 @@ func (l *Log) outboxPage(ctx context.Context, f Filter, before int64, limit int)
 // outbox page already listed: an entry is moved while this reads, so it may
 // be in the outbox and in the file and is listed once. n is the number of
 // file entries the page took.
-func (l *Log) filePage(ctx context.Context, f Filter, cursor string, limit int, items []listItem, next string) ([]listItem, string, error) {
-	where, args := f.where()
+func (l *Log) filePage(ctx context.Context, f audit_log.Filter, cursor string, limit int, items []listItem, next string) ([]listItem, string, error) {
+	where, args := where(f)
 	if cursor != "" {
 		t, seq, err := parseCursor(cursor)
 		if err != nil {
@@ -272,7 +245,7 @@ func (l *Log) filePage(ctx context.Context, f Filter, cursor string, limit int, 
 // View is List for a viewer that does not see everything (contract/audit
 // View): entries the viewer may not see are left out, so a page may hold
 // fewer than limit.
-func (l *Log) View(ctx context.Context, f Filter, viewer, website, cursor string, limit int) ([]map[string]any, string, error) {
+func (l *Log) View(ctx context.Context, f audit_log.Filter, viewer, website, cursor string, limit int) ([]map[string]any, string, error) {
 	if viewer == audit.ViewAgent {
 		f.Classes = []string{audit.ClassChange, audit.ClassCredential}
 	}
@@ -303,7 +276,7 @@ type Hole struct {
 // this node wrote. What audit.keep_days deletes is the oldest part of a log
 // and leaves no hole.
 func (l *Log) Holes(ctx context.Context) ([]Hole, error) {
-	if l == nil || l.db == nil {
+	if l.db == nil {
 		return nil, nil
 	}
 	rows, err := l.db.QueryContext(ctx, `SELECT id FROM entries WHERE own = 1 AND class IN ('change', 'credential', 'privacy')`)
@@ -325,7 +298,7 @@ func (l *Log) Holes(ctx context.Context) ([]Hole, error) {
 		return nil, err
 	}
 	// The outbox holds the newest numbers of the running log.
-	if waiting, err := l.st.AuditOutbox(ctx, 100000); err == nil {
+	if waiting, err := l.Store.AuditOutbox(ctx, 100000); err == nil {
 		for _, r := range waiting {
 			if name, letter, n := splitID(r.ID); letter == audit.LetterKept {
 				nums[name] = append(nums[name], n)
@@ -357,11 +330,11 @@ func (l *Log) Holes(ctx context.Context) ([]Hole, error) {
 // address (privacy/export) and for nothing that runs often. A network that
 // holds the address is not a match: the entry names the network.
 func (l *Log) Naming(ctx context.Context, address string, limit int) ([]map[string]any, error) {
-	if l == nil || address == "" {
+	if address == "" {
 		return nil, nil
 	}
-	if limit <= 0 || limit > MaxPage+1 {
-		limit = MaxPage + 1
+	if limit <= 0 || limit > audit_log.MaxPage+1 {
+		limit = audit_log.MaxPage + 1
 	}
 	_ = l.Move(ctx)
 	quoted, err := json.Marshal(address)
@@ -378,7 +351,7 @@ func (l *Log) Naming(ctx context.Context, address string, limit int) ([]map[stri
 		}
 	}
 	for before := int64(math.MaxInt64); len(out) < limit; {
-		waiting, err := l.st.AuditOutboxBefore(ctx, before, outboxBatch)
+		waiting, err := l.Store.AuditOutboxBefore(ctx, before, outboxBatch)
 		if err != nil {
 			return nil, err
 		}

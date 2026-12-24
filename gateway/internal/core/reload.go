@@ -226,7 +226,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 		return nil
 	}
 	gw.cfg.Store(next)
-	gw.auditConfigApplied(ctx, next)
+	gw.recordSchildYAML(ctx)
 	gw.useSite(ctx, next)
 	return nil
 }
@@ -261,7 +261,7 @@ func (c *SiteChange) applyCaddyfile(ctx context.Context) {
 	if c.routes {
 		return // the call records it and says it in the log
 	}
-	gw.auditLoaded(ctx, c.next)
+	gw.recordCaddyfile(ctx, c.next)
 	if changed {
 		gw.logIngressRuns(gw.Config(), c.next.Ingress)
 	}

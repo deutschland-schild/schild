@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -32,6 +33,7 @@ type ServerCheckService struct {
 	core modules.SchildCore
 	// group is of Connect, nil without a group.
 	group cluster.Group
+	audit audit_log.AuditLog // of Connect
 
 	// state
 	mu         sync.Mutex // around endStarted
@@ -59,7 +61,8 @@ func (s *ServerCheckService) Connect(others modules.Others) error {
 		return err
 	}
 	s.db = found.Database().DB()
-	return nil
+	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	return err
 }
 
 // Load never refuses the config: request handling and the baseline protection do not

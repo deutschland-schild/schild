@@ -1,4 +1,4 @@
-package retention
+package retention_test
 
 import (
 	"bytes"
@@ -9,10 +9,12 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-var file = RetentionConfig{RawIPDays: 14, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}
+var file = retention.RetentionConfig{RawIPDays: 14, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}
 
 func openStore(t *testing.T, stored map[string]string) *store.Store {
 	t.Helper()
@@ -44,36 +46,36 @@ func TestLoadTakesOverWhatAnOlderVersionStored(t *testing.T) {
 	const overlay = `{"retention":{"raw_ip_days":3,"summaries_days":200},"rules":{"crs":{"state":"off"}}}`
 	for name, c := range map[string]struct {
 		stored     map[string]string
-		want       RetentionConfig
+		want       retention.RetentionConfig
 		wantStored string
 		notApplied bool
 	}{
 		"nothing stored": {nil, file, "", false},
-		"the first start": {map[string]string{sharedOverlayKey: overlay},
-			RetentionConfig{RawIPDays: 3, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 200}, `{"raw_ip_days":3,"summaries_days":200}`, false},
-		"a later start": {map[string]string{sharedOverlayKey: overlay, StoreKey: `{"events_days":30}`},
-			RetentionConfig{RawIPDays: 14, EventsDays: 30, MaxSizeMB: 100, SummariesDays: 90}, `{"events_days":30}`, false},
-		"no part of the retention": {map[string]string{sharedOverlayKey: `{"rules":{"crs":{"state":"off"}}}`}, file, "", false},
-		"an old value not valid":   {map[string]string{sharedOverlayKey: `{"retention":{"raw_ip_days":999}}`}, file, "", true},
-		"a value not valid":        {map[string]string{StoreKey: `{"raw_ip_days":999}`}, file, `{"raw_ip_days":999}`, true},
+		"the first start": {map[string]string{retention.SharedOverlayKey: overlay},
+			retention.RetentionConfig{RawIPDays: 3, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 200}, `{"raw_ip_days":3,"summaries_days":200}`, false},
+		"a later start": {map[string]string{retention.SharedOverlayKey: overlay, retention.StoreKey: `{"events_days":30}`},
+			retention.RetentionConfig{RawIPDays: 14, EventsDays: 30, MaxSizeMB: 100, SummariesDays: 90}, `{"events_days":30}`, false},
+		"no part of the retention": {map[string]string{retention.SharedOverlayKey: `{"rules":{"crs":{"state":"off"}}}`}, file, "", false},
+		"an old value not valid":   {map[string]string{retention.SharedOverlayKey: `{"retention":{"raw_ip_days":999}}`}, file, "", true},
+		"a value not valid":        {map[string]string{retention.StoreKey: `{"raw_ip_days":999}`}, file, `{"raw_ip_days":999}`, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			st := openStore(t, c.stored)
-			if err := CheckStored(t.Context(), st); (err != nil) != c.notApplied {
+			if err := retention.CheckStored(t.Context(), st); (err != nil) != c.notApplied {
 				t.Errorf("before the start: %v", err)
 			}
 			var log bytes.Buffer
-			s := LoadRuntimeConfig(t.Context(), st, slog.New(slog.NewTextHandler(&log, nil)))
+			s := retention.LoadRuntimeConfig(t.Context(), st, slog.New(slog.NewTextHandler(&log, nil)))
 			if got := s.EffectiveConfig(file); got != c.want {
 				t.Errorf("%+v, want %+v", got, c.want)
 			}
 			if s.NotApplied() != c.notApplied || strings.Contains(log.String(), "NOT applied") != c.notApplied {
 				t.Errorf("not applied: %v, want %v, log %q", s.NotApplied(), c.notApplied, log.String())
 			}
-			if got := storedUnder(t, st, StoreKey); got != c.wantStored {
+			if got := storedUnder(t, st, retention.StoreKey); got != c.wantStored {
 				t.Errorf("stored %s, want %s", got, c.wantStored)
 			}
-			if got := storedUnder(t, st, sharedOverlayKey); got != c.stored[sharedOverlayKey] {
+			if got := storedUnder(t, st, retention.SharedOverlayKey); got != c.stored[retention.SharedOverlayKey] {
 				t.Errorf("the old value is %s now", got)
 			}
 		})
@@ -81,40 +83,36 @@ func TestLoadTakesOverWhatAnOlderVersionStored(t *testing.T) {
 }
 
 func TestChangeStoresOnlyWhatPeopleSet(t *testing.T) {
-	st := openStore(t, map[string]string{StoreKey: `{"events_days":30}`})
-	audit, err := audit_log.Open(t.Context(), st, filepath.Join(t.TempDir(), audit_log.FileName), audit_log.Options{Node: "gw-1", KeepDays: func() int64 { return 365 }, Log: slog.New(slog.DiscardHandler)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { audit.Close() })
-	s := LoadRuntimeConfig(t.Context(), st, slog.New(slog.DiscardHandler))
+	st := openStore(t, map[string]string{retention.StoreKey: `{"events_days":30}`})
+	audit := outbox.ForStore(t.Context(), st, "gw-1")
+	s := retention.LoadRuntimeConfig(t.Context(), st, slog.New(slog.DiscardHandler))
 	ctx := audit_log.WithOrigin(context.Background(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
 
 	days, tooMany := 5, 31
-	if err := s.Change(ctx, audit, file, RetentionRuntimeConfig{RawIPDays: &tooMany}); err == nil {
+	if err := s.Change(ctx, audit, file, retention.RetentionRuntimeConfig{RawIPDays: &tooMany}); err == nil {
 		t.Error("31 days for addresses are not refused")
 	}
-	if got := storedUnder(t, st, StoreKey); got != `{"events_days":30}` {
+	if got := storedUnder(t, st, retention.StoreKey); got != `{"events_days":30}` {
 		t.Errorf("a refused change stored %s", got)
 	}
-	if err := s.Change(ctx, audit, file, RetentionRuntimeConfig{RawIPDays: &days}); err != nil {
+	if err := s.Change(ctx, audit, file, retention.RetentionRuntimeConfig{RawIPDays: &days}); err != nil {
 		t.Fatal(err)
 	}
-	if got := storedUnder(t, st, StoreKey); got != `{"raw_ip_days":5,"events_days":30}` {
+	if got := storedUnder(t, st, retention.StoreKey); got != `{"raw_ip_days":5,"events_days":30}` {
 		t.Errorf("stored %s", got)
 	}
 	if got := s.EffectiveConfig(file); got.RawIPDays != 5 || got.EventsDays != 30 || got.SummariesDays != 90 {
 		t.Errorf("in force: %+v", got)
 	}
-	entries, _, err := audit.List(t.Context(), audit_log.Filter{Action: "settings.set"}, "", 10)
-	if err != nil || len(entries) != 1 {
+	entries, err := st.AuditOutbox(t.Context(), 10)
+	if err != nil || len(entries) != 1 || !strings.Contains(string(entries[0].Body), `"settings.set"`) {
 		t.Errorf("%d audit entries, want 1 for the change that was made (%v)", len(entries), err)
 	}
 }
 
 func TestTakeFromGroup(t *testing.T) {
-	st := openStore(t, map[string]string{StoreKey: `{"events_days":30}`})
-	s := LoadRuntimeConfig(t.Context(), st, slog.New(slog.DiscardHandler))
+	st := openStore(t, map[string]string{retention.StoreKey: `{"events_days":30}`})
+	s := retention.LoadRuntimeConfig(t.Context(), st, slog.New(slog.DiscardHandler))
 	for _, c := range []struct {
 		name, old, value string
 		taken            bool

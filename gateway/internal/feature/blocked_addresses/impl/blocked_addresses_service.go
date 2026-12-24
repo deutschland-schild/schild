@@ -26,7 +26,8 @@ type BlockedAddressesService struct {
 
 	// dependencies
 	core  modules.SchildCore
-	store *store.Store // of Connect
+	store *store.Store       // of Connect
+	audit audit_log.AuditLog // of Connect
 }
 
 // StoreKey is the row of schild.db, a list of blocked_addresses.BlockedAddress.
@@ -43,7 +44,8 @@ func (s *BlockedAddressesService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	return nil
+	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	return err
 }
 
 // Load puts the stored blocks in force. The gateway also starts when it cannot read them. At
@@ -142,7 +144,7 @@ func (s *BlockedAddressesService) storeAndPutInForce(ctx context.Context, list [
 	if err != nil {
 		return err
 	}
-	if err := s.core.Audit.Change(ctx, entry, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
+	if err := s.audit.Change(ctx, entry, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
 		return err
 	}
 	s.PutInForce(list)

@@ -52,7 +52,7 @@ type RuleRegistryOptions struct {
 	Config   config.WAFConfig // with its defaults
 	// Site is the content of schild.yaml, with the states single websites set.
 	Site  func() *contractconfig.Site
-	Audit *audit_log.Log
+	Audit audit_log.RecordsChanges
 	// SettingsChanged is called after people here or in the group changed a setting.
 	SettingsChanged func(ctx context.Context)
 	Events          events.EventLog

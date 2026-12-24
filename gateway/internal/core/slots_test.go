@@ -34,6 +34,7 @@ type slotModule struct {
 	core  modules.SchildCore
 	store *store.Store // of Connect
 	log   event_log.EventLog
+	audit audit_log.AuditLog
 }
 
 type slotSteps struct {
@@ -54,7 +55,10 @@ func (m *slotModule) Connect(others modules.Others) error {
 		return err
 	}
 	m.store = found.Database()
-	m.log, err = modules.FindOrAbsent(others, event_log.NoEventLog)
+	if m.log, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
+		return err
+	}
+	m.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
 	return err
 }
 
@@ -72,7 +76,7 @@ func (m *slotModule) Stop() {
 	if m.steps.loopRuns.Load() {
 		open = append(open, "loops")
 	}
-	if _, _, err := m.core.Audit.List(context.Background(), audit_log.Filter{}, "", 1); err == nil {
+	if _, _, err := m.audit.List(context.Background(), audit_log.Filter{}, "", 1); err == nil {
 		open = append(open, "audit")
 	}
 	if _, err := m.store.Get(context.Background(), "nothing"); errors.Is(err, store.ErrNotFound) {
@@ -163,8 +167,8 @@ func TestModulesStartAndStopInTheOrderOfTheirSlots(t *testing.T) {
 		fmt.Sprint(modules.StopSlotListeners, " audit store"),
 		fmt.Sprint(modules.StopSlotCluster, " audit store"),
 		fmt.Sprint(modules.StopSlotMonitoring, " audit store"),
-		fmt.Sprint(modules.StopSlotAuditLog, " audit store"),
-		fmt.Sprint(modules.StopSlotStorage, " "), // the storage stops in this slot too, before the module of the test
+		fmt.Sprint(modules.StopSlotAuditLog, " store"), // the audit log stops in this slot too, before the module of the test
+		fmt.Sprint(modules.StopSlotStorage, " "),       // the storage stops in this slot too, before the module of the test
 	}
 	if !slices.Equal(steps.stopped, want) {
 		t.Errorf("stopped\n%q, want\n%q", steps.stopped, want)

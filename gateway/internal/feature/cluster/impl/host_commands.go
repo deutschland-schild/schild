@@ -21,7 +21,7 @@ func (s *ClusterService) drain(ctx context.Context, _ host_commands.Request) hos
 	origin, _ := audit_log.OriginOf(ctx)
 	entry := origin.Entry("cluster.drain")
 	entry.Subject = s.state.node.ID()
-	if err := s.state.core.Audit.Write(ctx, entry); err != nil {
+	if err := s.state.auditLog.Write(ctx, entry); err != nil {
 		s.state.core.Log.Error("drain refused: audit entry not written", "err", err)
 		return host_commands.Response{Error: "the node stays in traffic, because the audit entry could not be written: " + err.Error()}
 	}

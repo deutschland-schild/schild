@@ -1,24 +1,18 @@
 // Package command_line is what the commands of the host share, such as `schild allow`:
-// how they are registered, read their flags, open the store and name who ran them. A
+// how they are registered, read their flags and name who ran them. A
 // feature brings its own commands (impl/command_*.go) and registers them in its package
 // caddymodule.
 package command_line
 
 import (
-	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/user"
-	"path/filepath"
 
 	caddycmd "github.com/caddyserver/caddy/v2/cmd"
 	"github.com/spf13/cobra"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // Command is a command of the host next to those of Caddy.
@@ -66,24 +60,6 @@ func HostAccount(getenv func(string) string, current func() string) string {
 		}
 	}
 	return current()
-}
-
-// Actor is the actor of the audit entries of this command.
-func Actor() audit_log.Actor { return audit_log.CLI(Account()) }
-
-// OpenAudited opens the store of a command that changes it, with the audit
-// log that writes into its outbox (contracts/audit.md section 4): the change
-// and its entry are one transaction, also while schild is stopped.
-func OpenAudited(cfgPath, data string) (*store.Store, *audit_log.Log, error) {
-	cfg, _, err := caddy_config.LoadSettings(cfgPath)
-	if err != nil {
-		return nil, nil, err
-	}
-	st, err := store.Open(filepath.Join(caddy_config.DataDir(cfg, data), "schild.db"))
-	if err != nil {
-		return nil, nil, err
-	}
-	return st, audit_log.ForStore(context.Background(), st, cfg.NodeName), nil
 }
 
 // ParseInterleaved parses flags that stand before, between or after the

@@ -1,17 +1,7 @@
-// Package audit_log is the audit log of a gateway (FEAT-16, contracts/audit.md):
-// who changed what, when, through which way, and what it was before.
-//
-// An entry is written into the outbox of schild.db in the transaction of its
-// change (Tx, Write). The running gateway moves it to audit.db, a file of its
-// own outside the size cap, and reads from there. A command on the host
-// writes into the outbox alone (ForStore); the gateway moves its entries at
-// the next start or move.
-//
-// The contract of an entry (what is recorded, what a viewer sees, what its
-// age deletes) is contract/audit; nothing here decides it again.
-package audit_log
+package impl
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -27,18 +17,14 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-// FileName of the log in the data directory.
-const FileName = "audit.db"
-
-// SizeHintBytes: from this size on the hint audit_size names the growth.
-const SizeHintBytes = int64(1) << 30
-
-// StuckAfter: entries that wait longer in the outbox make the hint
+// stuckAfter: entries that wait longer in the outbox make the hint
 // audit_stuck.
-const StuckAfter = time.Minute
+const stuckAfter = time.Minute
 
 const fileSchema = `
 CREATE TABLE IF NOT EXISTS entries (
@@ -79,15 +65,14 @@ CREATE TABLE IF NOT EXISTS meta (
 
 // Reasons of audit.start.
 const (
-	StartFirst      = "first"
-	StartMissing    = "missing"
-	StartUnreadable = "unreadable"
+	startFirst      = "first"
+	startMissing    = "missing"
+	startUnreadable = "unreadable"
 )
 
-// Options of Open.
+// Options of NewLog.
 type Options struct {
-	// Node is the node name of this gateway's entries: the CloudEvents
-	// source of its events without schild://.
+	// Node is the name of this gateway in its entries. "" is schild.
 	Node string
 	// KeepDays is audit.keep_days now; 0 is unlimited.
 	KeepDays func() int64
@@ -95,20 +80,21 @@ type Options struct {
 	// (audit.stream); nil: no copy.
 	Stream io.Writer
 	Log    *slog.Logger
-	Now    func() time.Time
+	Now    func() time.Time // nil: time.Now
 }
 
-// Log is the audit log of a node.
+// Log is the audit log of a node. Its Outbox takes the entries, and works from UseStore on.
+// The rest is audit.db, which holds them from Open on.
 type Log struct {
-	st   *store.Store
-	db   *sql.DB // audit.db; nil for a command on the host
-	path string
-	opts Options
-	node atomic.Pointer[string]
+	outbox.Outbox
+	db     *sql.DB // audit.db; nil before Open, and for a command on a host without the file
+	path   string
+	stream io.Writer
+	log    *slog.Logger
 
 	// moveMu: one move at a time.
 	moveMu sync.Mutex
-	kick   chan struct{}
+	kick   chan struct{} // nil for a command on the host, which only reads
 	// moveErr is the error of the last move, nil after a good one.
 	moveErr atomic.Pointer[error]
 	// streamFailed counts the lines the copy could not take.
@@ -124,6 +110,21 @@ type Log struct {
 	budget  budget
 }
 
+// NewLog makes the log of a running gateway. The first entry can be written after UseStore,
+// and read after Open.
+func NewLog(opts Options) *Log {
+	l := &Log{stream: opts.Stream, log: opts.Log, kick: make(chan struct{}, 1)}
+	l.refused.wake = make(chan struct{}, 1)
+	l.Outbox = outbox.Outbox{NodeName: cmp.Or(opts.Node, "schild"), KeepDays: opts.KeepDays, Now: opts.Now, Written: func(entries []audit_log.Entry) {
+		l.spend(entries)
+		l.wake()
+	}}
+	return l
+}
+
+// UseStore names the database with the outbox. Called once, before anybody writes.
+func (l *Log) UseStore(st *store.Store) { l.Store = st }
+
 func dsn(path string, readOnly bool) string {
 	d := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(NORMAL)&_pragma=journal_size_limit(67108864)&_txlock=immediate"
 	if readOnly {
@@ -131,23 +132,6 @@ func dsn(path string, readOnly bool) string {
 	}
 	return d
 }
-
-// ForStore returns the log of a command on the host: it writes into the
-// outbox of st and reads nothing. node is the node name of the entries; the
-// name the gateway stored at its last start wins.
-func ForStore(ctx context.Context, st *store.Store, node string) *Log {
-	l := &Log{st: st}
-	if n, err := st.AuditState(ctx, nodeKey); err == nil && n != "" {
-		node = n
-	}
-	if node == "" {
-		node = "schild"
-	}
-	l.node.Store(&node)
-	return l
-}
-
-const nodeKey = "node"
 
 // openState carries what one Open learned about the file: the reason a new
 // log starts ("" for a file that keeps its log) and the log name the file
@@ -157,37 +141,12 @@ type openState struct {
 	name   string
 }
 
-// Open is NewLog and Log.Open in one, for who has the store already.
-func Open(ctx context.Context, st *store.Store, path string, opts Options) (*Log, error) {
-	l := NewLog(opts)
-	if err := l.Open(ctx, st, path); err != nil {
-		return nil, err
-	}
-	return l, nil
-}
-
-// NewLog makes the log of a running gateway. Those who write entries can keep it from
-// then on; the first entry can be written and read after Open. The node is called schild
-// when opts names none.
-func NewLog(opts Options) *Log {
-	l := &Log{opts: opts, kick: make(chan struct{}, 1)}
-	l.refused.wake = make(chan struct{}, 1)
-	node := opts.Node
-	if node == "" {
-		node = "schild"
-	}
-	l.node.Store(&node)
-	return l
-}
-
-// UseNode names this gateway in the entries in place of Options.Node. Called before Open.
-func (l *Log) UseNode(node string) { l.node.Store(&node) }
-
 // Open opens audit.db at path and starts a new log when there is none (audit.start). An
-// unreadable file is renamed, never deleted. Called once, before anybody uses the log.
-func (l *Log) Open(ctx context.Context, st *store.Store, path string) error {
-	l.st, l.path = st, path
-	if err := st.SetAuditState(ctx, nodeKey, l.Node()); err != nil {
+// unreadable file is renamed, never deleted. Called once, after UseStore.
+func (l *Log) Open(ctx context.Context, path string) error {
+	st := l.Store
+	l.path = path
+	if err := st.SetAuditState(ctx, outbox.NodeKey, l.NodeName); err != nil {
 		return fmt.Errorf("audit log: %w", err)
 	}
 	s := &openState{}
@@ -201,8 +160,8 @@ func (l *Log) Open(ctx context.Context, st *store.Store, path string) error {
 		s.closeDB(l)
 		return fmt.Errorf("audit log: %w", err)
 	}
-	if err := l.Move(ctx); err != nil && l.opts.Log != nil {
-		l.opts.Log.Warn("audit log: entries wait in schild.db, audit.db could not be written", "err", err)
+	if err := l.Move(ctx); err != nil && l.log != nil {
+		l.log.Warn("audit log: entries wait in schild.db, audit.db could not be written", "err", err)
 	}
 	return nil
 }
@@ -218,9 +177,9 @@ func (s *openState) checkPath(ctx context.Context, st *store.Store, path string)
 	if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	s.reason = StartMissing
+	s.reason = startMissing
 	if had, _ := st.AuditState(ctx, store.AuditHadFile); had == "" {
-		s.reason = StartFirst
+		s.reason = startFirst
 	}
 	return nil
 }
@@ -246,17 +205,17 @@ func (s *openState) open(ctx context.Context, l *Log) error {
 // new one. A file that cannot be moved away is the error of the first
 // attempt together with the reason it was not moved.
 func (s *openState) replace(ctx context.Context, l *Log, cause error) (*sql.DB, string, error) {
-	moved := l.path + ".unreadable-" + l.now().Format("20060102T150405Z")
+	moved := l.path + ".unreadable-" + l.Time().Format("20060102T150405Z")
 	if err := os.Rename(l.path, moved); err != nil {
 		return nil, "", fmt.Errorf("%s is unreadable (%v) and cannot be moved away: %w", l.path, cause, err)
 	}
 	for _, ext := range []string{"-wal", "-shm"} {
 		_ = os.Rename(l.path+ext, moved+ext)
 	}
-	if l.opts.Log != nil {
-		l.opts.Log.Error("audit.db is unreadable: kept under another name, a new log starts", "path", l.path, "kept_as", moved, "err", cause)
+	if l.log != nil {
+		l.log.Error("audit.db is unreadable: kept under another name, a new log starts", "path", l.path, "kept_as", moved, "err", cause)
 	}
-	s.reason = StartUnreadable
+	s.reason = startUnreadable
 	return openFile(l.path)
 }
 
@@ -276,11 +235,11 @@ func (s *openState) closeDB(l *Log) {
 // adopted.
 func (s *openState) resolveName(ctx context.Context, l *Log) (string, error) {
 	switch s.reason {
-	case StartFirst:
+	case startFirst:
 		// A command on the host may have written before the first start:
 		// its name stays.
-		return l.st.AuditLogName(ctx)
-	case StartMissing, StartUnreadable:
+		return l.Store.AuditLogName(ctx)
+	case startMissing, startUnreadable:
 		return l.freshName(ctx)
 	}
 	return l.keptName(ctx, s.name)
@@ -289,9 +248,9 @@ func (s *openState) resolveName(ctx context.Context, l *Log) (string, error) {
 // freshName starts a new log under a new name, with the configuration of
 // every source forgotten: a new log draws a new key (AuditConfigKey).
 func (l *Log) freshName(ctx context.Context) (string, error) {
-	name, err := l.st.NewAuditLog(ctx)
+	name, err := l.Store.NewAuditLog(ctx)
 	if err == nil {
-		err = l.st.ClearAuditConfig(ctx)
+		err = l.Store.ClearAuditConfig(ctx)
 	}
 	if err != nil {
 		return "", err
@@ -304,7 +263,7 @@ func (l *Log) freshName(ctx context.Context) (string, error) {
 // this node. The numbers schild.db keeps follow the file when the two
 // disagree.
 func (l *Log) keptName(ctx context.Context, name string) (string, error) {
-	have, err := l.st.AuditState(ctx, "log")
+	have, err := l.Store.AuditState(ctx, "log")
 	if err != nil {
 		return "", err
 	}
@@ -313,7 +272,7 @@ func (l *Log) keptName(ctx context.Context, name string) (string, error) {
 	}
 	switch {
 	case name == "":
-		return l.st.AuditLogName(ctx)
+		return l.Store.AuditLogName(ctx)
 	case have != name:
 		// Another schild.db than the one that wrote this file: go on
 		// after the numbers the file holds.
@@ -331,7 +290,7 @@ func (l *Log) keptName(ctx context.Context, name string) (string, error) {
 func (l *Log) adoptNumbers(ctx context.Context, name string) error {
 	nums, err := l.highest(ctx, name)
 	if err == nil {
-		err = l.st.AdoptAuditLog(ctx, name, nums)
+		err = l.Store.AdoptAuditLog(ctx, name, nums)
 	}
 	return err
 }
@@ -342,7 +301,7 @@ func (l *Log) adoptNumbers(ctx context.Context, name string) error {
 func (l *Log) raiseNumbers(ctx context.Context, name string) error {
 	nums, err := l.highest(ctx, name)
 	if err == nil {
-		err = l.st.RaiseAuditNumbers(ctx, nums)
+		err = l.Store.RaiseAuditNumbers(ctx, nums)
 	}
 	return err
 }
@@ -358,7 +317,7 @@ func (l *Log) finishOpen(ctx context.Context, s *openState) error {
 	if _, err := l.db.ExecContext(ctx, `INSERT INTO meta(k, v) VALUES('log', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, name); err != nil {
 		return err
 	}
-	if err := l.st.SetAuditState(ctx, store.AuditHadFile, "1"); err != nil {
+	if err := l.Store.SetAuditState(ctx, store.AuditHadFile, "1"); err != nil {
 		return err
 	}
 	if err := l.closeOpenRefused(ctx, true); err != nil {
@@ -367,7 +326,7 @@ func (l *Log) finishOpen(ctx context.Context, s *openState) error {
 	if s.reason == "" {
 		return nil
 	}
-	return l.Write(ctx, Entry{Action: "audit.start", Operation: "system:start", Actor: System(), Subject: name,
+	return l.Write(ctx, audit_log.Entry{Action: "audit.start", Operation: "system:start", Actor: audit_log.System(), Subject: name,
 		After: map[string]any{"reason": s.reason}})
 }
 
@@ -405,8 +364,7 @@ func openFile(path string) (*sql.DB, string, error) {
 // gateway: it reads the file and the outbox of st and writes into the
 // outbox alone. Without a file it reads the outbox.
 func OpenRead(ctx context.Context, st *store.Store, path, node string) (*Log, error) {
-	l := ForStore(ctx, st, node)
-	l.path = path
+	l := &Log{Outbox: *outbox.ForStore(ctx, st, node), path: path}
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return l, nil
@@ -423,34 +381,10 @@ func OpenRead(ctx context.Context, st *store.Store, path, node string) (*Log, er
 
 // Close closes audit.db.
 func (l *Log) Close() error {
-	if l == nil || l.db == nil {
+	if l.db == nil {
 		return nil
 	}
 	return l.db.Close()
-}
-
-func (l *Log) now() time.Time {
-	if l.opts.Now != nil {
-		return l.opts.Now().UTC()
-	}
-	return time.Now().UTC()
-}
-
-// Node is the node name of this log's entries.
-func (l *Log) Node() string { return *l.node.Load() }
-
-// Name is the name of the log this node writes.
-func (l *Log) Name(ctx context.Context) string {
-	n, _ := l.st.AuditLogName(ctx)
-	return n
-}
-
-// keepDays is audit.keep_days, 0 for unlimited.
-func (l *Log) keepDays() int64 {
-	if l.opts.KeepDays == nil {
-		return 365
-	}
-	return l.opts.KeepDays()
 }
 
 // highest returns the highest number of each letter the file holds of a
@@ -485,7 +419,7 @@ func splitID(id string) (log, letter string, n int64) {
 
 // SizeBytes is the size of audit.db with its WAL.
 func (l *Log) SizeBytes() int64 {
-	if l == nil || l.path == "" {
+	if l.path == "" {
 		return 0
 	}
 	var n int64
@@ -509,8 +443,5 @@ type Counters struct {
 
 // Counters returns the counters of the log.
 func (l *Log) Counters() Counters {
-	if l == nil {
-		return Counters{}
-	}
 	return Counters{StreamFailed: l.streamFailed.Load(), Differing: l.differing.Load(), Skipped: l.skipped.Load()}
 }

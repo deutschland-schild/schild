@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -152,7 +153,7 @@ func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) 
 	defer st.Close()
 	// The stored set and its audit entry go in one transaction. Without a
 	// stored set the image's rules run already: nothing changes, no entry.
-	err = audit_log.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+	err = outbox.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		_, err := st.Get(ctx, crowdsec.StoreKey)
 		if errors.Is(err, store.ErrNotFound) {
 			return nil

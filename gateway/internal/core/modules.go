@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -59,6 +60,10 @@ type moduleSet struct {
 	monitoring monitoring.Monitoring
 	// events is schild.events.
 	events events.EventLog
+	// auditLog is schild.audit_log.
+	auditLog audit_log.AuditLog
+	// recordsAppliedConfig is told which config came into force.
+	recordsAppliedConfig modules.RecordsAppliedConfig
 	// allowlist is the one to edit.
 	allowlist allowlist.EditsAllowlist
 	// dashboard listens for the dashboard.
@@ -94,7 +99,7 @@ func (gw *Gateway) RunningModules() modules.Others { return gw.modules.Load().ru
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
-	return modules.SchildCore{Gateway: gw.Identity, Audit: gw.Audit, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
+	return modules.SchildCore{Gateway: gw.Identity, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
 		Caddyfile:   runningCaddyfile{gw},
 		Started:     gw.started,
 		NoListeners: gw.opts.NoListeners,
@@ -177,6 +182,12 @@ func (set *moduleSet) connect() (err error) {
 	if set.events, err = modules.FindOrAbsent(set.running, events.NoEventLog); err != nil {
 		return err
 	}
+	if set.auditLog, err = modules.FindOrAbsent(set.running, audit_log.NoAuditLog); err != nil {
+		return err
+	}
+	if set.recordsAppliedConfig, err = modules.FindOrAbsent(set.running, modules.NeverRecordsAppliedConfig); err != nil {
+		return err
+	}
 	if set.allowlist, err = modules.FindOrAbsent(set.running, allowlist.NoAllowlist); err != nil {
 		return err
 	}
@@ -207,12 +218,14 @@ func (set *moduleSet) connect() (err error) {
 	return nil
 }
 
-// load has the modules read what they have stored.
+// load has the modules read what they have stored, in the order of their StartSlot.
 func (set *moduleSet) load(ctx context.Context) error {
-	for i, m := range set.running {
-		if m, ok := m.(modules.LoadsStoredState); ok {
-			if err := m.Load(ctx); err != nil {
-				return fmt.Errorf("module %s: %w", set.ids[i], err)
+	for slot := range modules.StartSlots() {
+		for i, m := range set.running {
+			if m, ok := m.(modules.LoadsStoredState); ok && set.running[i].StartSlot() == slot {
+				if err := m.Load(ctx); err != nil {
+					return fmt.Errorf("module %s: %w", set.ids[i], err)
+				}
 			}
 		}
 	}

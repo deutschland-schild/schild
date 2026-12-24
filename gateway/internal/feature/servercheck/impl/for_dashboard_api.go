@@ -252,7 +252,7 @@ func (s *ServerCheckService) writeAuditEntry(w http.ResponseWriter, r *http.Requ
 	o, _ := audit_log.OriginOf(r.Context())
 	en := o.Entry(action)
 	en.Subject, en.Reason, en.Before, en.After = subject, reason, before, after
-	return dashboard.Written(w, s.core.Log, s.core.Audit.Write(r.Context(), en))
+	return dashboard.Written(w, s.core.Log, s.audit.Write(r.Context(), en))
 }
 
 func (s *ServerCheckService) reopenHostFinding(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {

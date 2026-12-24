@@ -53,6 +53,7 @@ type WAFState struct {
 	// nil until load
 	*registry.RuleRegistry
 	Composer *registry.Composer
+	auditLog audit_log.AuditLog
 
 	// state
 	usesMetrics        sync.Once
@@ -72,7 +73,8 @@ func NewWAFState(c modules.SchildCore) *WAFState {
 // load reads the repositories and compiles the first rules. It fails when the rules of
 // rules.d do not compile: a gateway without them would let requests pass that the operator
 // blocks.
-func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store, eventLog events.EventLog, hotPath hot_path.HotPath) error {
+func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store, eventLog events.EventLog, auditLog audit_log.AuditLog, hotPath hot_path.HotPath) error {
+	s.auditLog = auditLog
 	c := s.core
 	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: hard_limits.DefaultLimits.Args}
 	var err error
@@ -82,7 +84,7 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database
 	s.Composer = registry.NewComposer(s.Engine, base, c.Log)
 	s.Composer.UseMetrics(s.metrics)
 	start := time.Now()
-	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: eventLog, Log: c.Log,
+	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: auditLog, SettingsChanged: c.ForWAF.SettingsChanged, Events: eventLog, Log: c.Log,
 		Now: c.ForWAF.Now, Mode: c.ForWAF.Mode, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: c.ForWAF.Websites})
 	if err != nil {
 		return err
@@ -217,10 +219,10 @@ func (s *WAFState) auditRulesLoaded(ctx context.Context, repository rules.Reposi
 	mark := s.ruleSetMark(repository)
 	load()
 	after := s.ruleSetOf(repository)
-	if s.core.Audit == nil || (reflect.DeepEqual(before, after) && mark == s.ruleSetMark(repository)) {
+	if reflect.DeepEqual(before, after) && mark == s.ruleSetMark(repository) {
 		return
 	}
-	if err := s.core.Audit.Write(ctx, audit_log.Entry{Action: "rule_repository.sync", Operation: operation, Actor: audit_log.System(), Subject: repository.String(),
+	if err := s.auditLog.Write(ctx, audit_log.Entry{Action: "rule_repository.sync", Operation: operation, Actor: audit_log.System(), Subject: repository.String(),
 		Before: before, After: after}); err != nil {
 		s.core.Log.Error("audit log: loaded rules are not recorded; they run", "repository", repository, "err", err)
 	}

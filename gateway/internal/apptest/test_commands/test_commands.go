@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -82,7 +83,7 @@ func AuditEntriesOfWay(t testing.TB, data, way string) []AuditEntry {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	l, err := audit_log.OpenRead(ctx, st, filepath.Join(data, audit_log.FileName), "test-node")
+	l, err := impl.OpenRead(ctx, st, filepath.Join(data, audit_log.FileName), "test-node")
 	if err != nil {
 		t.Fatal(err)
 	}

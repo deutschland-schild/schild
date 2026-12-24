@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -80,9 +79,6 @@ type Gateway struct {
 	Identity *modules.GatewayIdentity
 	// Store is schild.db, from useStorage on. The storage opened it and closes it.
 	Store *store.Store
-	// Audit is the audit log (FEAT-16): every change with who made it.
-	Audit       *audit_log.Log
-	auditStream io.Writer
 	// retentionRuntime is what people changed of the settings of the retention, under mu.
 	retentionRuntime *retention.RuntimeConfigStore
 	// Rule exceptions of agents (ADR-0006), exceptionsMu around changes.
@@ -94,7 +90,10 @@ type Gateway struct {
 	exceptionNums exceptionNumbers
 	// Events is the event log of the modules, from useStorage on. TEMPORARY: until the rule
 	// exceptions, which emit events, belong to a module.
-	Events  events.EventLog
+	Events events.EventLog
+	// Audit is the audit log of the modules, from useStorage on. TEMPORARY: until the rule
+	// exceptions and the settings of the retention belong to a module.
+	Audit   audit_log.AuditLog
 	Metrics *metrics.Metrics
 	// Released are the clients the operator released for a time.
 	Released *released_clients.ReleasedClients
@@ -169,7 +168,6 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	defer func() {
 		if err != nil {
 			gw.run.cancelNew()
-			_ = gw.Audit.Close()
 		}
 	}()
 	if opts.BodyTemp {

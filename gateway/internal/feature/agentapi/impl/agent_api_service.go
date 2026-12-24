@@ -44,7 +44,6 @@ type AgentAPIService struct {
 	apiConfig       agent_config.AgentAPIConfig // the settings of this API, config those of schild.yaml
 	core            modules.SchildCore
 	runningWebsites func() *modules.WebsitesOfConfig
-	auditLog        *audit_log.Log
 	config          func() *config.Site
 	log             *slog.Logger
 	// exceptions are the rule exceptions (ADR-0006).
@@ -66,6 +65,7 @@ type AgentAPIService struct {
 	// module. The blocks are in Blocks.
 	store              *store.Store
 	eventLog           events.EventLog
+	auditLog           audit_log.AuditLog
 	monitor            monitoring.Monitor
 	requests           reqring.Requests
 	RuleRepositories   ruleset.RuleRepositories
@@ -92,7 +92,7 @@ type AgentAPIService struct {
 // NewAgentAPIService counts on in state, which a reload hands from one config to the
 // next.
 func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
-	s := &AgentAPIService{apiConfig: apiConfig, core: c, runningWebsites: c.Websites, auditLog: c.Audit, config: c.Config, log: c.Log,
+	s := &AgentAPIService{apiConfig: apiConfig, core: c, runningWebsites: c.Websites, auditLog: audit_log.NoAuditLog, config: c.Config, log: c.Log,
 		exceptions:    c.ForAgentAPI.Exceptions,
 		AgentAPIState: state, loops: background_loops.BackgroundLoops{Log: c.Log}, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
@@ -106,7 +106,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 10)
+	errs := make([]error, 11)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitoringSettings = counting.Settings()
@@ -123,6 +123,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	s.Blocks.blocks, errs[7] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
 	s.inspections, errs[8] = modules.FindOrAbsent(others, waf.NoInspections)
 	s.eventLog, errs[9] = modules.FindOrAbsent(others, events.NoEventLog)
+	s.auditLog, errs[10] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
 	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
 	return errors.Join(errs...)
 }

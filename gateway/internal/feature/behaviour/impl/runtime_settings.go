@@ -199,7 +199,7 @@ func (m *BehaviourService) changeSettings(ctx context.Context, change func(next 
 		return err
 	}
 	err = m.use(next, func(was, is behaviour.SettingsInForce) error {
-		return m.core.Audit.Change(ctx, entries(was, is), func(ctx context.Context) error { return m.store.Put(ctx, runtimeConfigKey, raw) })
+		return m.audit.Change(ctx, entries(was, is), func(ctx context.Context) error { return m.store.Put(ctx, runtimeConfigKey, raw) })
 	})
 	if err == nil {
 		r.changeDropped = false
@@ -219,7 +219,7 @@ func (m *BehaviourService) SetDashboardLimits(ctx context.Context, limits []cont
 		return err
 	}
 	err = m.use(next, func(_, _ behaviour.SettingsInForce) error {
-		return m.core.Audit.Change(ctx, func(o audit_log.Origin) []audit_log.Entry { return limitEntries(o, old, limits) },
+		return m.audit.Change(ctx, func(o audit_log.Origin) []audit_log.Entry { return limitEntries(o, old, limits) },
 			func(ctx context.Context) error { return m.store.Put(ctx, rateLimitsKey, raw) })
 	})
 	if err == nil {

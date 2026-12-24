@@ -33,11 +33,15 @@ import (
 // are no exception: a reload that changes one is refused.
 type ClusterState struct {
 	// dependencies
-	core     modules.SchildCore
-	store    *store.Store    // from the Connect of the first config
-	events   events.EventLog // as store
-	settings config.ClusterConfig
-	identity group.Identity // of the join; empty without cluster.enabled
+	core   modules.SchildCore
+	store  *store.Store    // from the Connect of the first config
+	events events.EventLog // as store
+	// auditLog and sharedEntries are the audit log, as store. sharedEntries is nil in a build
+	// without one: this node answers then as one that knows none.
+	auditLog      audit_log.AuditLog
+	sharedEntries audit_log.SharesEntries
+	settings      config.ClusterConfig
+	identity      group.Identity // of the join; empty without cluster.enabled
 	// nameInEvents is the name of this gateway in its events, from the Connect of the first
 	// config.
 	nameInEvents string
@@ -430,14 +434,14 @@ func (s *ClusterState) startCounts(ctx context.Context) {
 // the node entered the group.
 func (s *ClusterState) auditClusterJoined(ctx context.Context) {
 	node := s.node
-	if s.core.Audit == nil || node.Removed() {
+	if s.sharedEntries == nil || node.Removed() {
 		return
 	}
 	mark := "joined:" + node.Group() + ":" + node.ID()
 	if v, err := s.store.AuditState(ctx, mark); err != nil || v != "" {
 		return
 	}
-	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+	err := s.auditLog.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		rec.Add(audit_log.Entry{Action: "cluster.join", Operation: "system:cluster", Actor: audit_log.System(), Subject: node.ID(),
 			After: map[string]any{"name": node.Name(), "version": buildinfo.String()}})
 		return s.store.SetAuditState(ctx, mark, "1")

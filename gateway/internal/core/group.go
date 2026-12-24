@@ -31,8 +31,7 @@ func (gw *Gateway) forCluster() modules.ForCluster {
 			loaded := gw.loaded.Load()
 			return loaded.schildYAML, loaded.localRules
 		},
-		EndProcess:  gw.Drain,
-		NameGateway: gw.nameGateway}
+		EndProcess: gw.Drain}
 }
 
 // eraseForGroup erases an address another node erased, as the dashboard does on
@@ -82,9 +81,4 @@ func (gw *Gateway) DrainTraffic() {
 	for _, m := range gw.modules.Load().leavesTraffic {
 		m.LeaveTraffic()
 	}
-}
-
-// nameGateway is modules.ForCluster.NameGateway.
-func (gw *Gateway) nameGateway(name string) {
-	gw.Audit.UseNode(name)
 }

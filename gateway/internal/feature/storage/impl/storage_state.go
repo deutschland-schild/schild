@@ -28,7 +28,8 @@ type StorageState struct {
 	regularWork map[string]func(context.Context)
 
 	// state
-	budget atomic.Pointer[diskbudget.Figures]
+	usesAuditLog sync.Once // it is the same one in every config
+	budget       atomic.Pointer[diskbudget.Figures]
 	// latest is the service that was started last.
 	latest atomic.Pointer[StorageService]
 	// lifecycleLock guards the count of the configs that are started. The database closes
@@ -50,7 +51,7 @@ func OpenStorageState(core modules.SchildCore) (*StorageState, error) {
 		return nil, fmt.Errorf("open store in %s: %w", core.DataDir, err)
 	}
 	keep := func() retention.RetentionConfig { return retention.RetentionConfig(core.Config().Retention) }
-	s := &StorageState{core: core, database: database, retention: retention.NewRetention(database, core.Audit, keep, core.Log),
+	s := &StorageState{core: core, database: database, retention: retention.NewRetention(database, keep, core.Log),
 		loops: background_loops.BackgroundLoops{Log: core.Log}}
 	s.regularWork = map[string]func(context.Context){"retention": s.retention.Run, "storage-budget": s.checkDiskBudgetRegularly}
 	return s, nil

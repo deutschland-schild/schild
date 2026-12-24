@@ -118,5 +118,4 @@ func (gw *Gateway) registerDefaultComponents() {
 			}
 		})
 	}))
-	gw.registerComponent(newLoopComponent("audit", gw.Audit.Run))
 }

@@ -63,9 +63,9 @@ type ForHotPath struct {
 	Summary func(outcome, country string, t time.Time)
 }
 
-// ForCluster is what the core does for the group of gateways. TEMPORARY: until the events,
-// the audit log, the rule exceptions, the released clients and the retention are modules,
-// which share and erase what is theirs, and ask the group themselves who this gateway is.
+// ForCluster is what the core does for the group of gateways. TEMPORARY: until the rule
+// exceptions, the released clients and the retention are modules, and every module shares and
+// erases what is its own.
 type ForCluster struct {
 	// SharedValues and SharedTables are what the core shares, said as a module says it.
 	SharedValues func() []ValueForGroup
@@ -88,9 +88,6 @@ type ForCluster struct {
 	LoadedConfig func() (schildYAML []byte, localRules string)
 	// EndProcess ends the process as SIGTERM does. It returns at once.
 	EndProcess func()
-	// NameGateway gives this gateway another name in the audit log than node_name. Called in the
-	// Connect of the first config, before it is written.
-	NameGateway func(name string)
 }
 
 // ValueForGroup is a cluster.SharedValue, which says what its fields mean.

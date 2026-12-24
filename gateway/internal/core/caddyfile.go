@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
 
@@ -85,18 +84,9 @@ func (gw *Gateway) FirstConfigRuns(ctx context.Context) {
 		return
 	}
 	n := gw.first
-	gw.auditLoaded(ctx, n)
+	gw.recordCaddyfile(ctx, n)
 	gw.ingress.Set(n)
 	gw.logIngressRuns(cfg, n.Ingress)
-}
-
-// auditLoaded records the Caddyfile of a start or a reload.
-func (gw *Gateway) auditLoaded(ctx context.Context, n *caddy_config.CheckedCaddyfile) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditWait)
-	defer cancel()
-	if err := gw.auditCaddyConfig(ctx, n.Ingress.JSON, audit_log.Origin{}); err != nil {
-		gw.log.Error("audit log: the applied configuration is not recorded", "source", configSourceCaddyfile, "err", err)
-	}
 }
 
 func (gw *Gateway) logIngressRuns(cfg *config.Site, ing *caddy_config.Ingress) {

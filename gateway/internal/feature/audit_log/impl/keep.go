@@ -1,4 +1,4 @@
-package audit_log
+package impl
 
 import (
 	"context"
@@ -15,11 +15,11 @@ const dayMS = int64(24 * 3600 * 1000)
 // the oldest beyond MaxAccessRows of each. Nothing else removes an entry.
 // It returns how many entries it deleted.
 func (l *Log) Retain(ctx context.Context) (int64, error) {
-	if l == nil || l.db == nil || l.kick == nil {
+	if l.db == nil || l.kick == nil {
 		return 0, nil
 	}
-	now := l.now()
-	keep := l.keepDays()
+	now := l.Time()
+	keep := l.Keeps()
 	access := int64(audit.AccessDays)
 	if keep > 0 && keep < access {
 		access = keep
@@ -55,18 +55,18 @@ func (l *Log) Retain(ctx context.Context) (int64, error) {
 		}
 	}
 	// The outbox: what waits there and is too old never reaches the file.
-	waiting, err := l.st.AuditOutbox(ctx, 100000)
+	waiting, err := l.Store.AuditOutbox(ctx, 100000)
 	if err != nil {
 		return deleted, err
 	}
 	var old []string
 	for _, r := range waiting {
-		if l.tooOld(r.Class, r.TimeMS, now) {
+		if l.TooOld(r.Class, r.TimeMS, now) {
 			old = append(old, r.ID)
 		}
 	}
 	if len(old) > 0 {
-		if err := l.st.DeleteAuditOutbox(ctx, old); err != nil {
+		if err := l.Store.DeleteAuditOutbox(ctx, old); err != nil {
 			return deleted, err
 		}
 		deleted += int64(len(old))
