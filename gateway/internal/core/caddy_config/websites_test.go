@@ -485,7 +485,7 @@ func TestNameOfAWebsite(t *testing.T) {
 				t.Fatal(err)
 			}
 			var got []string
-			for _, w := range n.View.Websites() {
+			for _, w := range n.Websites.Websites {
 				got = append(got, w.ID+": "+strings.Join(w.Hosts, " "))
 			}
 			if !reflect.DeepEqual(got, c.want) {

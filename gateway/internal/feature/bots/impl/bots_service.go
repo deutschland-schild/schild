@@ -7,7 +7,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -26,7 +25,7 @@ type BotsService struct {
 
 	// dependencies
 	site     *config.Site
-	websites *sites.Registry
+	websites func() *modules.WebsitesOfConfig
 	log      *slog.Logger
 
 	// instantiated
@@ -37,7 +36,7 @@ type BotsService struct {
 }
 
 // NewBotsService: now is the clock for the age of the ranges, nil for time.Now.
-func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites *sites.Registry, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
+func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites func() *modules.WebsitesOfConfig, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
 	catalogue, err := parseShippedCatalogue()
 	if err != nil {
 		return nil, err
@@ -62,7 +61,7 @@ func (s *BotsService) Connect(others modules.Others) error {
 // fetches the robots.txt of each website from the upstream once an hour. In ingress mode
 // there is no single upstream to ask (backends may be file servers or FastCGI); the
 // websites stay "unklar" there.
-func newRobotsObserverOf(cfg *config.Site, websites *sites.Registry, log *slog.Logger, state *BotsState) *RobotsObserver {
+func newRobotsObserverOf(cfg *config.Site, websites func() *modules.WebsitesOfConfig, log *slog.Logger, state *BotsState) *RobotsObserver {
 	if cfg.CaddyIngress() || cfg.Upstream.URL == "" {
 		return nil
 	}
@@ -71,7 +70,7 @@ func newRobotsObserverOf(cfg *config.Site, websites *sites.Registry, log *slog.L
 		log.Warn("robots.txt observation off", "err", err)
 		return nil
 	}
-	return newRobotsObserverWithState(state, func() []ObservedWebsite { return observedWebsitesOf(websites.View().Websites()) }, fetch)
+	return newRobotsObserverWithState(state, func() []ObservedWebsite { return observedWebsitesOf(websites().Websites) }, fetch)
 }
 
 func (*BotsService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }

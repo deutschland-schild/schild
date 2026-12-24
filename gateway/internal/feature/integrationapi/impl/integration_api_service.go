@@ -11,7 +11,6 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -38,8 +37,8 @@ type IntegrationAPIService struct {
 	// dependencies
 	settings config.IntegrationAPIConfig
 	core     modules.SchildCore
-	sites    *sites.Registry
-	auditLog *auditlog.Log // nil in tests of a part
+	websites func() *modules.WebsitesOfConfig // of the config that runs
+	auditLog *auditlog.Log                    // nil in tests of a part
 	log      *slog.Logger
 	// exceptions are the rule exceptions (nil: their operations answer 404).
 	exceptions *modules.ExceptionDeps
@@ -81,7 +80,7 @@ type listener struct {
 // website of the session in every query, and writes rule exceptions as the
 // portal key.
 func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
-	return &IntegrationAPIService{settings: settings, core: core, sites: core.Sites, auditLog: core.Audit, log: core.Log,
+	return &IntegrationAPIService{settings: settings, core: core, websites: core.Websites, auditLog: core.Audit, log: core.Log,
 		exceptions: core.Exceptions, IntegrationAPIState: state}
 }
 

@@ -14,7 +14,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -26,7 +26,7 @@ const crawlersPath = "/agent/v0/crawlers"
 func crawlerAgent(t *testing.T) *apptestAgent {
 	t.Helper()
 	a := blockAgent(t, "autoblock", "")
-	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	return a
 }
 

@@ -15,7 +15,7 @@ import (
 // monitoring.Request lives on the stack; nothing here allocates for a request
 // without a detection.
 func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted bool) {
-	q := monitoring.Request{R: r, Status: ri.status, BytesIn: ri.body.n, BytesOut: ri.sw.bytes, Total: dur, UpstreamDur: ri.upstreamDur,
+	q := monitoring.Request{R: r, Website: ri.facts.Website, Status: ri.status, BytesIn: ri.body.n, BytesOut: ri.sw.bytes, Total: dur, UpstreamDur: ri.upstreamDur,
 		Client: ri.facts.Client, Country: ri.facts.Geo.Country, ASN: ri.facts.Geo.ASN, ASOrg: ri.facts.Geo.ASOrg, NetClass: ri.facts.Geo.NetClass}
 	if q.Status == 0 {
 		q.Status = http.StatusOK
@@ -93,10 +93,10 @@ func classOf(ri *reqInfo) monitoring.Class {
 }
 
 // RecordPanic counts a request whose handler panicked and was answered 503
-// by the Caddy adapter (fail_closed_by.panic).
-func (g *Gate) RecordPanic(r *http.Request) {
+// by the Caddy adapter (fail_closed_by.panic). website is that of the site block.
+func (g *Gate) RecordPanic(r *http.Request, website string) {
 	if m := g.mods.Load().Monitoring; m != nil {
-		m.Record(monitoring.Request{R: r, Class: monitoring.FailPanic, Status: http.StatusServiceUnavailable})
+		m.Record(monitoring.Request{R: r, Website: g.websiteOf(r, website), Class: monitoring.FailPanic, Status: http.StatusServiceUnavailable})
 	}
 }
 

@@ -8,7 +8,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
@@ -53,10 +53,10 @@ func TestVisitorRuleMatchesContract(t *testing.T) {
 					continue
 				}
 				rc := newTestRecorder(time.Now())
-				rc.sites = reg
+				rc.websites = newSlotsOfRunningWebsites(reg, websites.MaxTracked)
 				r := siteReq("shop.example.org", "/")
 				r.Header.Set("User-Agent", ua)
-				rc.record(&monitoring.Request{R: r, Class: c, WouldBlock: would, Status: 200, Client: netip.MustParseAddr("198.51.100.7")})
+				rc.record(&monitoring.Request{R: r, Website: "shop.example.org", Class: c, WouldBlock: would, Status: 200, Client: netip.MustParseAddr("198.51.100.7")})
 				info := rc.userAgents.Load().classify(ua)
 				uaClass, cat := cm.UAClasses[info.Class], cm.BotCategories[info.Bot]
 				out := outcomeOf(c, would)
@@ -65,8 +65,7 @@ func TestVisitorRuleMatchesContract(t *testing.T) {
 				for i := range rc.shards {
 					a.merge(rc.shards[i].cur)
 				}
-				_, slot := reg.Resolve("shop.example.org")
-				st := a.sites[slot]
+				st := a.sites[rc.websites.now().slotOf("shop.example.org")]
 				gotV, gotB := !a.unique.empty(), !a.bots.empty()
 				if gotV != wantV || gotB != wantB || st == nil || !st.unique.empty() != wantV || !st.bots.empty() != wantB {
 					t.Errorf("ua %q (%s/%s) %s: visitor %v bot %v, want %v %v", ua, uaClass, cat, out, gotV, gotB, wantV, wantB)
@@ -82,10 +81,10 @@ func TestVisitorRuleMatchesContract(t *testing.T) {
 // TestRecordBotDoesNotAllocate: the bot client path stays allocation-free.
 func TestRecordBotDoesNotAllocate(t *testing.T) {
 	rc := newTestRecorder(time.Now())
-	rc.sites = testSites(t)
+	rc.websites = newSlotsOfRunningWebsites(testSites(t), websites.MaxTracked)
 	r := siteReq("shop.example.org", "/robots.txt")
 	r.Header.Set("User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")
-	q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.66"), Country: "US", ASN: 15169, NetClass: "hosting"}
+	q := monitoring.Request{R: r, Website: "shop.example.org", Class: monitoring.Forwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.66"), Country: "US", ASN: 15169, NetClass: "hosting"}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q)
 	}
@@ -107,7 +106,7 @@ func TestVisitorEstimates(t *testing.T) {
 	for {
 		var err error
 		m, err = NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, Sites: testSites(t)}, now.Add(-time.Second))
+			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, RunningWebsites: testSites(t)}, now.Add(-time.Second))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +120,7 @@ func TestVisitorEstimates(t *testing.T) {
 	rec := func(ua, ip string, c monitoring.Class) {
 		r := siteReq("shop.example.org", "/produkt")
 		r.Header.Set("User-Agent", ua)
-		m.Record(monitoring.Request{R: r, Class: c, Status: 200, Client: netip.MustParseAddr(ip), Country: "DE", NetClass: "residential"})
+		m.Record(monitoring.Request{R: r, Website: "shop.example.org", Class: c, Status: 200, Client: netip.MustParseAddr(ip), Country: "DE", NetClass: "residential"})
 	}
 	for s := 1; s <= 600; s++ {
 		at := now.Add(time.Duration(s) * time.Second)
@@ -164,7 +163,7 @@ func TestVisitorEstimates(t *testing.T) {
 			t.Errorf("realtime point %+v", p)
 		}
 	}
-	if n := m.Site(0, end); n.Now == nil || !is(n.Now.ClientsUnique, 3) {
+	if n := m.Site("shop.example.org", end); n.Now == nil || !is(n.Now.ClientsUnique, 3) {
 		t.Errorf("site now %+v", n.Now)
 	}
 	whole, err := m.Now("", end)
@@ -174,9 +173,9 @@ func TestVisitorEstimates(t *testing.T) {
 }
 
 // ownSites: four websites, one of them a wildcard, two IP literals.
-func ownSites(t *testing.T) *sites.Registry {
+func ownSites(t *testing.T) func() *modules.WebsitesOfConfig {
 	t.Helper()
-	v := sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
+	v := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example.org"}, Schild: true, Proxies: true},
 		{Addresses: []string{"*.kunden.example.org"}, Schild: true, Proxies: true},
 		{Addresses: []string{"192.0.2.10"}, Schild: true, Proxies: true},
@@ -187,14 +186,14 @@ func ownSites(t *testing.T) *sites.Registry {
 	if v.Err != nil {
 		t.Fatal(v.Err)
 	}
-	return sites.NewRegistry(v)
+	return func() *modules.WebsitesOfConfig { return v }
 }
 
 // TestReferrerOwnHosts: a Referer from a host of any website of this
 // gateway is _intern (FEAT-04 amendment, websites.Set.OwnHost), never through
 // the catch-all.
 func TestReferrerOwnHosts(t *testing.T) {
-	own := ownSites(t)
+	own := newSlotsOfRunningWebsites(ownSites(t), websites.MaxTracked).now()
 	var d registrableDomainCache
 	d.init()
 	for ref, want := range map[string]string{
@@ -225,11 +224,11 @@ func TestReferrerOwnHosts(t *testing.T) {
 // TestRecordOwnReferrerDoesNotAllocate: the own-host check is cached.
 func TestRecordOwnReferrerDoesNotAllocate(t *testing.T) {
 	rc := newTestRecorder(time.Now())
-	rc.sites = ownSites(t)
+	rc.websites = newSlotsOfRunningWebsites(ownSites(t), websites.MaxTracked)
 	for _, ref := range []string{"https://a.kunden.example.org/start", "https://www.google.com/search"} {
 		r := newReq("/produkt", chromeUA, ref)
 		r.Host = "shop.example.org"
-		q := monitoring.Request{R: r, Class: monitoring.Forwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.50"), Country: "DE", NetClass: "residential"}
+		q := monitoring.Request{R: r, Website: "shop.example.org", Class: monitoring.Forwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.50"), Country: "DE", NetClass: "residential"}
 		for i := 0; i < len(rc.shards)*2; i++ {
 			rc.record(&q)
 		}

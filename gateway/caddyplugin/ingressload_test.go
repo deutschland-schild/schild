@@ -123,7 +123,7 @@ func (s *ingressSite) reload() error {
 func (s *ingressSite) serves(hosts ...string) {
 	s.t.Helper()
 	var got []string
-	for _, w := range s.app.Sites.View().Websites() {
+	for _, w := range s.app.Websites().Websites {
 		got = append(got, w.ID)
 	}
 	if strings.Join(got, " ") != strings.Join(hosts, " ") {
@@ -344,7 +344,7 @@ func TestLoadsAtTheSameTime(t *testing.T) {
 	case <-time.After(60 * time.Second):
 		t.Fatal("the loads block each other")
 	}
-	for _, w := range s.app.Sites.View().Websites() {
+	for _, w := range s.app.Websites().Websites {
 		if code, _ := doHost(t, w.ID, s.addr, "/", ""); code != 200 {
 			t.Errorf("website %s of the gateway: Caddy answers %d", w.ID, code)
 		}

@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 
@@ -42,7 +42,7 @@ func visitHost(t *testing.T, h *apptest.Harness, host, path, ip string) int {
 func TestWebsites(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
-	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
+	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example", "www.shop.example"}, Schild: true},
 		{Addresses: []string{"verein.example"}, Schild: true},
 		{Addresses: []string{"legacy.example"}, Proxies: true, Off: true},
@@ -163,7 +163,7 @@ func TestWebsites(t *testing.T) {
 func TestWouldBlockReason(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe"})
 	h.Login()
-	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
+	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example"}, Schild: true},
 	}}))
 	if c := visitHost(t, h, "shop.example", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.5"); c != 200 {
@@ -199,7 +199,7 @@ func TestWouldBlockReason(t *testing.T) {
 func TestBlockLongCount(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
-	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
+	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example"}, Schild: true},
 	}}))
 	now := time.Now().UTC().Truncate(time.Second)

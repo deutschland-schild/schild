@@ -82,11 +82,11 @@ func (s *AgentAPIService) parseWebsite(w http.ResponseWriter, r *http.Request) (
 	if v == "" {
 		return "", true
 	}
-	if s.sites == nil || len(v) > 253 {
+	if s.runningWebsites == nil || len(v) > 253 {
 		writeInvalidParameter(w, "site", "unknown site")
 		return "", false
 	}
-	if _, ok := s.sites.View().Website(v); !ok {
+	if _, ok := s.runningWebsites().Website(v); !ok {
 		writeInvalidParameter(w, "site", "unknown site")
 		return "", false
 	}

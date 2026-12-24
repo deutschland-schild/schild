@@ -36,7 +36,7 @@ func (a *AccessLockService) lockOn(ctx context.Context, req host_commands.Reques
 }
 
 func (a *AccessLockService) lockOff(ctx context.Context, req host_commands.Request) host_commands.Response {
-	if _, ok := a.core.Sites.View().Website(req.Website); !ok && a.Lookup(req.Website) == nil && a.MaintenanceOf(req.Website) == nil {
+	if _, ok := a.core.Websites().Website(req.Website); !ok && a.Lookup(req.Website) == nil && a.MaintenanceOf(req.Website) == nil {
 		return host_commands.Response{Error: errUnknownWebsite.Error()}
 	}
 	removed, err := a.RemoveAccess(ctx, req.Website, setByCLI, req.HostUser)

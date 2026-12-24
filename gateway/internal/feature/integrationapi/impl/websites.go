@@ -44,7 +44,7 @@ type websiteAnswer struct {
 func (s *IntegrationAPIService) listWebsites(w http.ResponseWriter, r *http.Request) {
 	caller := callerOf(r)
 	out := keyWebsites{Websites: []keyWebsite{}}
-	for _, ws := range s.sites.View().Websites() {
+	for _, ws := range s.websites().Websites {
 		if !caller.key.Covers(ws.ID) {
 			continue
 		}

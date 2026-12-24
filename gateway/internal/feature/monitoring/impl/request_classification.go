@@ -6,7 +6,6 @@ import (
 	"sync/atomic"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
@@ -126,7 +125,7 @@ func statusIndex(code int) int {
 // own holds the websites of this gateway (nil: none): a Referer from a host
 // of any of them is _intern too (FEAT-04 amendment 2026-10-29,
 // websites.Set.OwnHost), also an IP literal website.
-func referrerKey(ref, host string, registrable func(string) string, own *sites.Registry) (key, label string) {
+func referrerKey(ref, host string, registrable func(string) string, own *websiteSlots) (key, label string) {
 	if ref == "" {
 		return cm.ReferrerDirect, ""
 	}
@@ -141,7 +140,7 @@ func referrerKey(ref, host string, registrable func(string) string, own *sites.R
 	if j := strings.LastIndexByte(h, '@'); j >= 0 {
 		h = h[j+1:]
 	}
-	if h != "" && own.OwnHost(h) {
+	if h != "" && own.ownHost(h) {
 		return cm.ReferrerIntern, ""
 	}
 	if strings.HasPrefix(h, "[") {

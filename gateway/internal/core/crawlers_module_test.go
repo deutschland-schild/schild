@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
@@ -97,8 +97,8 @@ func TestReloadKeepsCrawlerPolicies(t *testing.T) {
 // it when it has a policy that blocks something.
 func TestSettingsLeftNamesCrawlerRules(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	website := h.Gateway.Sites.View().Websites()[0].ID
-	next := sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"other.example"}})
+	website := h.Gateway.Websites().Websites[0].ID
+	next := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"other.example"}})
 	if left := h.Gateway.SettingsLeft(next); len(left) != 0 {
 		t.Fatalf("nothing is set, and %v is left", left)
 	}
@@ -113,7 +113,7 @@ func TestSettingsLeftNamesCrawlerRules(t *testing.T) {
 // it has no crawler control, after the check of the scope.
 func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	blockTraining(t, policies(t, h.Gateway), h.Gateway.Sites.View().Websites()[0].ID)
+	blockTraining(t, policies(t, h.Gateway), h.Gateway.Websites().Websites[0].ID)
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}

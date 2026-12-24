@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // SchildServiceFactory builds the service of one feature. It is the Caddy module
@@ -78,8 +77,10 @@ type SchildCore struct {
 	Gateway *GatewayIdentity
 	Audit   *auditlog.Log
 	Events  *eventlog.Log
-	Sites   *sites.Registry
-	DataDir string // storage.path
+	// Websites are those of the config that runs. While a config is built they are still
+	// those of the config before.
+	Websites func() *WebsitesOfConfig
+	DataDir  string // storage.path
 	// Caddyfile is the Caddyfile this gateway runs.
 	Caddyfile RunningCaddyfile
 	// Config are the settings of the config the module was made for, with the

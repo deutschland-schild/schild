@@ -25,7 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist_api "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_dashboard_api"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
@@ -59,7 +59,7 @@ func dashLog(t testing.TB, h *apptest.Harness) *audittest.Log {
 
 // oneSite makes the gateway know one website with a fixed id.
 func oneSite(h *apptest.Harness) {
-	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
+	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
 }
 
 // rawAudit is what the stores of the log hold as bytes: audit.db with its

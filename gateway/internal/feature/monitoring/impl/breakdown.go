@@ -6,7 +6,6 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -29,7 +28,7 @@ type breakdownWindow struct {
 type breakdownSums struct {
 	by        string
 	sel       siteSelection
-	view      *sites.View
+	websites  *websiteSlots
 	single    bool
 	estimated bool
 	listK     int
@@ -39,7 +38,7 @@ type breakdownSums struct {
 }
 
 func newBreakdownSums(m nodeView, by string, sel siteSelection) *breakdownSums {
-	v := m.view()
+	v := m.websites.now()
 	listK := cm.TopK
 	if !sel.whole {
 		listK = cm.SiteTopK
@@ -47,8 +46,8 @@ func newBreakdownSums(m nodeView, by string, sel siteSelection) *breakdownSums {
 	return &breakdownSums{
 		by:        by,
 		sel:       sel,
-		view:      v,
-		single:    v == nil || v.Protected <= 1,
+		websites:  v,
+		single:    v == nil || v.seen <= 1,
 		estimated: cm.EstimatedDimensions[by] || (!sel.whole && by == "country"),
 		listK:     listK,
 		merged:    map[string]*mergedEntry{},
@@ -184,8 +183,8 @@ func (a *breakdownSums) listFor(b *cm.MetricBucket) []cm.TopEntry {
 			return list
 		case a.single:
 			key := defaultSite
-			if a.view != nil && len(a.view.Websites()) > 0 {
-				key = a.view.Websites()[0].ID
+			if a.websites != nil && len(a.websites.websites.Websites) > 0 {
+				key = a.websites.websites.Websites[0].ID
 			}
 			return []cm.TopEntry{{Key: key, Requests: b.Traffic.Requests, Stopped: b.Traffic.Stopped, WouldBlock: b.Traffic.WouldBlock}}
 		}

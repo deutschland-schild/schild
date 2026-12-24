@@ -280,7 +280,7 @@ func (m *Monitor) build(i int, start time.Time, partial bool, a *trafficAccumula
 	r := m.rings[i]
 	values, objects := v.Values()
 	b := a.bucket(start, r.Resolution, int(r.Step.Seconds()), partial, values, objects)
-	b.Sites = a.siteBuckets(m.view(), m.siteHistories.day)
+	b.Sites = a.siteBuckets(m.websites.now(), m.siteHistories.day)
 	if b.Clients.Unique != nil {
 		d := m.siteHistories.dayAll.estimate()
 		b.Clients.UniqueDay = &d
@@ -342,10 +342,10 @@ func (m *Monitor) liveTick(sec int64, a *trafficAccumulator) cm.LiveTick {
 	t := cm.LiveTick{T: timestamp(time.Unix(sec, 0)), Traffic: a.traffic(), LatencyTotalP95MS: a.quantile(hTotal, 0.95), LatencyOverheadP95MS: a.quantile(hOverhead, 0.95),
 		Schild: m.liveSchild()}
 	// v0.5 (FEAT-04): the websites of this second (Echtzeit per website).
-	if v := m.view(); v != nil {
+	if v := m.websites.now(); v != nil {
 		for i, s := range a.sites {
-			if s.used() && v.SlotName(i) != "" {
-				t.Sites = append(t.Sites, cm.LiveSite{Site: v.SlotName(i), Requests: s.counters[cRequests], Stopped: s.counters[cStopped]})
+			if s.used() && v.name(i) != "" {
+				t.Sites = append(t.Sites, cm.LiveSite{Site: v.name(i), Requests: s.counters[cRequests], Stopped: s.counters[cStopped]})
 			}
 		}
 	}

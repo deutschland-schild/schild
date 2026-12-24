@@ -8,7 +8,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // settingsOf is a module with settings for the websites it names.
@@ -23,8 +22,8 @@ func (s settingsOf) HasSettings(id string) bool { return slices.Contains(s, id) 
 // A Caddyfile that takes a website away names it when a module has settings for
 // it, and only then.
 func TestSettingsLeftByTheModules(t *testing.T) {
-	view := func(hosts ...string) *sites.View {
-		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: hosts})
+	view := func(hosts ...string) *modules.WebsitesOfConfig {
+		return modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: hosts})
 	}
 	gw := new(Gateway)
 	set := &moduleSet{running: modules.Others{settingsOf{"kept.example"}, settingsOf{"shop.example"}, hotPathStub{}}}

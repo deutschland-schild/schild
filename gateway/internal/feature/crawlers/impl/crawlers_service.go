@@ -114,7 +114,7 @@ func (s *CrawlersService) DashboardEndpoints() []dashboard.Endpoint {
 }
 
 func (s *CrawlersService) AgentEndpoints() []agentapi.Endpoint {
-	return for_agent_api.Endpoints(s, s.core.Sites)
+	return for_agent_api.Endpoints(s, s.core.Websites)
 }
 
 // HasSettings reports whether a website has a policy that a reload could leave
@@ -124,7 +124,7 @@ func (s *CrawlersService) HasSettings(website string) bool { return s.CompiledPo
 func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next func(current cc.Policy) (cc.Policy, error), change crawlers.PolicyChange) (*crawlers.StoredPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
-	known, ok := s.core.Sites.View().Website(website)
+	known, ok := s.core.Websites().Website(website)
 	if !ok {
 		return nil, crawlers.ErrUnknownWebsite
 	}

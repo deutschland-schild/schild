@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -93,7 +92,8 @@ func TestNodesOfAGroupHashAlike(t *testing.T) {
 // An invented Host header gets no table of its own.
 func TestOnlyWebsitesAreCounted(t *testing.T) {
 	core := newCore(t)
-	core.Sites = sites.NewRegistry(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	running := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
+	core.Websites = func() *modules.WebsitesOfConfig { return running }
 	known := NewBehaviourState(core.SchildCore).engine.KnownHost
 	if !known("shop.example") || known("invented.example") {
 		t.Errorf("known: the website %v, an invented host %v", known("shop.example"), known("invented.example"))

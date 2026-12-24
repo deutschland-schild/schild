@@ -24,8 +24,10 @@ type Monitor interface {
 	Restarts(from, to time.Time) []time.Time
 	Gaps(from, to, now time.Time, max int) []Gap
 	Now(site string, now time.Time) (MonitoringNow, error)
-	// Site returns the numbers of a website by its slot (sites.View).
-	Site(slot int, now time.Time) SiteNumbers
+	// Site returns the numbers of a website by its id. websites.OtherSite is the sum of
+	// those that are not Tracked: the first websites have numbers of their own.
+	Site(id string, now time.Time) SiteNumbers
+	Tracked(id string) bool
 	ServerHints(now time.Time) []cm.HealthHint
 	// GroupSitesNow is the last minute of every website over the group, by id;
 	// nil on a single gateway, where Site has it.

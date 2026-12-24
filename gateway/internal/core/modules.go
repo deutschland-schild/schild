@@ -94,7 +94,7 @@ func (gw *Gateway) RunningModules() modules.Others { return gw.modules.Load().ru
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
-	return modules.SchildCore{Gateway: gw.Identity, Audit: gw.Audit, Events: gw.Events, Sites: gw.Sites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
+	return modules.SchildCore{Gateway: gw.Identity, Audit: gw.Audit, Events: gw.Events, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
 		Caddyfile:   runningCaddyfile{gw},
 		Started:     gw.started,
 		NoListeners: gw.opts.NoListeners,

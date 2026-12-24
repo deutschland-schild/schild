@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -55,7 +55,7 @@ func contact(h *apptest.Harness, field string) int {
 // for the named field only, is listed for agents too and leaves an audit event.
 func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock"})
-	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	h.Login()
 	if got := contact(h, "message"); got != 403 {
 		t.Fatalf("before: %d", got)
@@ -110,7 +110,7 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 // checked with that rule again, the exception stands for the others.
 func TestRuleExceptionRuleTakenOutInTheDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock"})
-	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	h.Login()
 	req := agentapi.ExceptionRequest{Website: "shop.example", Path: "/kontakt", Target: "ARGS:message", Repository: "crs", Rules: []string{"932235", "942100"},
 		Reason: "SQL examples in the contact form"}
@@ -150,7 +150,7 @@ func TestRuleExceptionRuleTakenOutInTheDashboard(t *testing.T) {
 // What the dashboard refuses, with the field named.
 func TestRuleExceptionRefusedInTheDashboard(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock"})
-	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	h.Login()
 	good := agentapi.ExceptionRequest{Website: "shop.example", Path: "/kontakt", Target: "ARGS:message", Repository: "crs", Rules: []string{"942100"}, Reason: "why"}
 	for name, c := range map[string]struct {

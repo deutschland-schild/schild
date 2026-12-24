@@ -254,7 +254,7 @@ func (gw *Gateway) replaceModules(ctx context.Context, set *moduleSet) {
 func (c *SiteChange) applyCaddyfile(ctx context.Context) {
 	gw := c.gw
 	changed := !bytes.Equal(gw.ingress.Now().JSON, c.next.Ingress.JSON)
-	left := gw.settingsLeft(gw.Sites.View(), c.next.View)
+	left := gw.settingsLeft(gw.Websites(), c.next.Websites)
 	gw.putInForce(c.next)
 	if len(left) > 0 {
 		gw.log.Warn("no website has these names any more, so their browser check and their crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name", "names", left)

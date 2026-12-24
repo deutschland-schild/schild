@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -50,7 +49,7 @@ func TestALockedWebsiteKeepsItsRoutes(t *testing.T) {
 			Site:   &config.Site{Ingress: config.Ingress{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile)}},
 			Loaded: map[string]modules.SchildServiceFactory{"schild.accesslock": new(AccessLockServiceFactory)}}
 		if running != nil {
-			f.RunningJSON, f.RunningWebsites = running.Ingress.JSON, running.View
+			f.RunningJSON, f.RunningWebsites = running.Ingress.JSON, running.Websites
 		}
 		return f.CheckCaddyfile(nil, "")
 	}
@@ -92,7 +91,7 @@ func TestALockedWebsiteKeepsItsRoutes(t *testing.T) {
 			if _, err := check(dataDir, siteB, nil); err != nil {
 				t.Errorf("a start: %v", err)
 			}
-			unknown := new(AccessLockServiceFactory).CheckUnknownSites(modules.CaddyConfigFor{DataDir: dataDir, RunningWebsites: running.View})
+			unknown := new(AccessLockServiceFactory).CheckUnknownSites(modules.CaddyConfigFor{DataDir: dataDir, RunningWebsites: running.Websites})
 			if (unknown != nil) != locked {
 				t.Errorf("sites schild does not know: %v", unknown)
 			}
@@ -115,10 +114,10 @@ func TestLocksThatCannotBeRead(t *testing.T) {
 	storeLocks(t, dataDir, "no JSON")
 	m := new(AccessLockServiceFactory)
 	if _, err := m.CheckCaddyConfig([]byte("{}"), []byte("{}"), modules.CaddyConfigFor{DataDir: dataDir,
-		Site: &config.Site{Ingress: config.Ingress{Caddyfile: "/etc/caddy/Caddyfile"}}, Websites: new(sites.View), RunningWebsites: new(sites.View)}); err == nil {
+		Site: &config.Site{Ingress: config.Ingress{Caddyfile: "/etc/caddy/Caddyfile"}}, Websites: new(modules.WebsitesOfConfig), RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {
 		t.Error("the config was taken")
 	}
-	if err := m.CheckUnknownSites(modules.CaddyConfigFor{DataDir: dataDir, RunningWebsites: new(sites.View)}); err == nil {
+	if err := m.CheckUnknownSites(modules.CaddyConfigFor{DataDir: dataDir, RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {
 		t.Error("the config with unknown sites was taken")
 	}
 }

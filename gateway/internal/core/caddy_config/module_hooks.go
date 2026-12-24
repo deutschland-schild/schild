@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // changeByModules lets every module change its part of next. The order is always the same,
@@ -37,7 +36,7 @@ type checksOfModules struct {
 
 // checkByModules lets every module check next, which all of them have changed before, also
 // when one refuses it: one look shows all. websites are those of next.
-func (f ConfigFor) checkByModules(next, running []byte, websites *sites.View) (found checksOfModules) {
+func (f ConfigFor) checkByModules(next, running []byte, websites *modules.WebsitesOfConfig) (found checksOfModules) {
 	of := modules.CaddyConfigFor{Site: f.Site, DataDir: f.DataDir, Websites: websites}
 	if running != nil {
 		of.RunningWebsites = f.RunningWebsites

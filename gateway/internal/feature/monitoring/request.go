@@ -29,7 +29,9 @@ const (
 // by value: a pointer handed to an interface would put it on the heap for each
 // request. Nothing keeps R.
 type Request struct {
-	R          *http.Request
+	R *http.Request
+	// Website is that of the site block Caddy chose, "" for none.
+	Website    string
 	Class      Class
 	WouldBlock bool // forwarded, a stricter mode would have blocked it (WAF)
 	WouldRL    bool // forwarded, an enforced rate limit would have answered 429

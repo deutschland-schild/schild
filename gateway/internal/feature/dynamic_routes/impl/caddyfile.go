@@ -32,7 +32,7 @@ func (m *DynamicRoutesState) loadRoutes(all []routes.Route) error {
 		return err
 	}
 	if loaded {
-		m.core.Log.Info("routes loaded", "routes", len(all), "websites", len(m.core.Sites.View().Websites()))
+		m.core.Log.Info("routes loaded", "routes", len(all), "websites", len(m.core.Websites().Websites))
 	}
 	return nil
 }

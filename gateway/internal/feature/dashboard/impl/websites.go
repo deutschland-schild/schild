@@ -11,7 +11,6 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -40,12 +39,12 @@ func requestsOff(w http.ResponseWriter, _ *http.Request) {
 	problem(w, http.StatusConflict, "requests_off", "Schild hebt die einzelnen Anfragen auf diesem Server nicht auf (Anfrage-Speicher aus).", nil)
 }
 
-// websitesView is the website view (one website "default" without a registry).
-func (s *DashboardService) websitesView() *sites.View {
-	if s.sites != nil {
-		return s.sites.View()
+// tracked reports whether a website has numbers of its own.
+func (s *DashboardService) tracked(w websites.Website) bool {
+	if s.monitor == nil {
+		return w.Tracked
 	}
-	return sites.NewView(websites.Input{Mode: websites.ModeProxy})
+	return s.monitor.Tracked(w.ID)
 }
 
 var websiteIDPattern = regexp.MustCompile(`^(_any|(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?))*)$`)
@@ -56,7 +55,7 @@ func (s *DashboardService) siteParam(q *query) string {
 	if v == "" {
 		return ""
 	}
-	if _, ok := s.websitesView().Website(v); !ok || len(v) > 253 {
+	if _, ok := s.runningWebsites().Website(v); !ok || len(v) > 253 {
 		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/site", Detail: "keine Website dieses Servers"})
 		return ""
 	}
@@ -66,7 +65,7 @@ func (s *DashboardService) siteParam(q *query) string {
 // website reads the {website} path parameter; 404 when unknown.
 func (s *DashboardService) website(w http.ResponseWriter, r *http.Request) (websites.Website, bool) {
 	id := r.PathValue("website")
-	ws, ok := s.websitesView().Website(id)
+	ws, ok := s.runningWebsites().Website(id)
 	if !ok || !websiteIDPattern.MatchString(id) {
 		problem(w, http.StatusNotFound, "not_found", "Diese Website gibt es auf diesem Server nicht.", nil)
 		return websites.Website{}, false
@@ -83,12 +82,12 @@ func (s *DashboardService) SitesAffected(ctx context.Context, ip, own string, t 
 	if ip == "" {
 		return nil
 	}
-	v := s.websitesView()
+	v := s.runningWebsites()
 	list, n, err := s.store.SitesOfIP(ctx, ip, t.Add(-24*time.Hour), t.Add(time.Millisecond), 64)
 	if err != nil {
 		return nil
 	}
-	out := &websites.SitesAffected{Sites: []string{}, Total: max(v.Protected, 1)}
+	out := &websites.SitesAffected{Sites: []string{}, Total: max(v.SeenBySchild(), 1)}
 	if own != "" {
 		out.Sites = append(out.Sites, own)
 	}
@@ -175,8 +174,9 @@ func (s *DashboardService) ownCRSState(website string) rules.State {
 	return s.config().Websites[website].Rules.CRS.State
 }
 
-func (s *DashboardService) summary(v *sites.View, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {
-	out := websites.Summary{ID: w.ID, Label: w.Label, Hosts: w.Hosts, HostsTotal: len(w.Hosts), Source: v.Source, Protection: w.Protection, Tracked: w.Tracked,
+func (s *DashboardService) summary(source string, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {
+	tracked := s.tracked(w)
+	out := websites.Summary{ID: w.ID, Label: w.Label, Hosts: w.Hosts, HostsTotal: len(w.Hosts), Source: source, Protection: w.Protection, Tracked: tracked,
 		RunsOn: []websites.ServerHealth{health}}
 	if out.Hosts == nil {
 		out.Hosts = []string{}
@@ -184,7 +184,7 @@ func (s *DashboardService) summary(v *sites.View, w websites.Website, srv websit
 	if len(out.Hosts) > websites.MaxHostsListed {
 		out.Hosts = out.Hosts[:websites.MaxHostsListed]
 	}
-	in := websites.StatusInput{Protection: w.Protection, Tracked: w.Tracked, Monitoring: s.monitor != nil, Servers: []websites.Server{srv}}
+	in := websites.StatusInput{Protection: w.Protection, Tracked: tracked, Monitoring: s.monitor != nil, Servers: []websites.Server{srv}}
 	// A website with a state of the CRS of its own: its status says that
 	// state, and the state of the gateway does not count for it. runs_on
 	// stays what the server is.
@@ -192,8 +192,8 @@ func (s *DashboardService) summary(v *sites.View, w websites.Website, srv websit
 		in.CRSState = own.String()
 		in.Servers[0].Baseline = baselineOf(s.reasons(now), true)
 	}
-	if s.monitor != nil && w.Tracked && w.Protection != websites.Unprotected {
-		n := s.monitor.Site(v.SlotOf(w.ID), now)
+	if s.monitor != nil && tracked {
+		n := s.monitor.Site(w.ID, now)
 		switch {
 		case n.HasData:
 			out.Now = n.Now
@@ -237,20 +237,26 @@ func (s *DashboardService) groupSitesNow(now time.Time) map[string]*monitoring.T
 
 // WebsiteList is listWebsites (also the agent API).
 func (s *DashboardService) WebsiteList(now time.Time) websites.List {
-	v := s.websitesView()
+	v := s.runningWebsites()
 	srv, health := s.serverState(now)
 	out := websites.List{GeneratedAt: timeText(now), Node: srv.Node, Server: &health, Websites: []websites.Summary{}}
 	group := s.groupSitesNow(now)
-	for _, w := range v.Websites() {
+	untracked := 0
+	for _, w := range v.Websites {
+		if w.Protection != websites.Unprotected && !s.tracked(w) {
+			untracked++
+		}
+	}
+	for _, w := range v.Websites {
 		if len(out.Websites) == 500 {
 			break
 		}
-		out.Websites = append(out.Websites, s.summary(v, w, srv, health, now, group))
+		out.Websites = append(out.Websites, s.summary(v.Source, w, srv, health, now, group))
 	}
-	if n := v.Untracked(); n > 0 {
-		o := &websites.Other{Websites: n}
+	if untracked > 0 {
+		o := &websites.Other{Websites: untracked}
 		if s.monitor != nil {
-			if sn := s.monitor.Site(v.OtherSlot(), now); sn.HasData {
+			if sn := s.monitor.Site(websites.OtherSite, now); sn.HasData {
 				o.Now = sn.Now
 			}
 		}
@@ -262,14 +268,14 @@ func (s *DashboardService) WebsiteList(now time.Time) websites.List {
 // WebsiteDetail is getWebsite (also the agent API); ok false for an
 // unknown id.
 func (s *DashboardService) WebsiteDetail(ctx context.Context, id string, now time.Time) (websites.Detail, bool) {
-	v := s.websitesView()
+	v := s.runningWebsites()
 	w, ok := v.Website(id)
 	if !ok {
 		return websites.Detail{}, false
 	}
 	srv, health := s.serverState(now)
-	d := websites.Detail{GeneratedAt: timeText(now), Website: s.summary(v, w, srv, health, now, s.groupSitesNow(now))}
-	if s.monitor != nil && w.Tracked && w.Protection != websites.Unprotected {
+	d := websites.Detail{GeneratedAt: timeText(now), Website: s.summary(v.Source, w, srv, health, now, s.groupSitesNow(now))}
+	if s.monitor != nil && s.monitor.Tracked(w.ID) {
 		if tc, cov, err := s.monitor.Group().TotalsCovered(id, now.Add(-24*time.Hour), now, now); err == nil && tc != nil {
 			d.Traffic24h = tc
 			d.Traffic24hPartial = cov.Partial

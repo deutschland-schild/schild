@@ -43,8 +43,7 @@ func overloadReason(ri *reqInfo) string {
 // case (the caller answers as before FEAT-03).
 //
 // This runs exactly when the gateway is overloaded, so it does no WAF work,
-// no database write and no per-request lookup beyond the cached website of
-// the host: the page is pre-rendered (waitpage), the jitter comes from the
+// no database write and no lookup: the page is pre-rendered (waitpage), the jitter comes from the
 // per-thread runtime generator (math/rand/v2, no global lock), and a waiting
 // page creates no incident.
 func (g *Gate) overload(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
@@ -58,7 +57,7 @@ func (g *Gate) overload(w http.ResponseWriter, r *http.Request, ri *reqInfo) boo
 	}
 	d := waitingpage.Decide(waitingpage.Input{
 		Reason: reason, Enabled: true, Method: r.Method, Headers: decisionHeaders(r.Header),
-		Host: r.Host, Website: g.websiteOf(r.Host), JitterDraw: draw,
+		Host: r.Host, Website: ri.facts.Website, JitterDraw: draw,
 	})
 	if d.Answer == waitingpage.AnswerUnchanged {
 		return false
@@ -114,15 +113,13 @@ func markOwn(w http.ResponseWriter) {
 	}
 }
 
-// websiteOf is the website id (FEAT-04) of a host ("" for none).
-func (g *Gate) websiteOf(host string) string {
-	if g.siteID != nil {
-		return g.siteID(host)
+// websiteOf is the website of a request (FEAT-04): ofRoute, that of the site block Caddy
+// chose, and without one that of the Host ("" for none).
+func (g *Gate) websiteOf(r *http.Request, ofRoute string) string {
+	if ofRoute != "" || g.WebsiteOfHost == nil {
+		return ofRoute
 	}
-	if g.Sites == nil {
-		return ""
-	}
-	return g.Sites.ID(host)
+	return g.WebsiteOfHost(r.Host)
 }
 
 // decisionHeaders reads the request headers of the decision; a repeated

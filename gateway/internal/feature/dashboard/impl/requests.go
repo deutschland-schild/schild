@@ -169,7 +169,7 @@ func (s *DashboardService) requestContext(ctx context.Context, eventID string) (
 		if c.Anchor != nil {
 			site = c.Anchor.Site
 		}
-		if _, ok := s.websitesView().Website(site); !ok {
+		if _, ok := s.runningWebsites().Website(site); !ok {
 			site = ""
 		}
 		c.SiteStrip = s.monitor.Group().Strip(site, from, to)
@@ -288,7 +288,7 @@ func (s *DashboardService) hintsOf(ctx context.Context, st *reqring.AlertStats) 
 	if st == nil {
 		return out
 	}
-	v := s.websitesView()
+	v := s.runningWebsites()
 	for key, p := range st.Pages {
 		site, path := reqring.SplitPageKey(key)
 		for rule, vis := range p.AlertVisitors {
@@ -308,9 +308,9 @@ func (s *DashboardService) hintsOf(ctx context.Context, st *reqring.AlertStats) 
 				continue
 			}
 			target := s.targetOf(ctx, p.SampleEvents[rule], rule)
-			ex, err := v.Exception(site, rule, path, target, localRuleID(site, rule, path))
+			ex, err := exceptionFor(v, site, rule, path, target, localRuleID(site, rule, path))
 			if err != nil {
-				ex, err = v.Exception(site, rule, path, "", localRuleID(site, rule, path))
+				ex, err = exceptionFor(v, site, rule, path, "", localRuleID(site, rule, path))
 				target = ""
 				if err != nil {
 					continue

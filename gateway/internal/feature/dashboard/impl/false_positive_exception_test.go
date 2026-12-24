@@ -1,4 +1,4 @@
-package sites
+package impl
 
 import (
 	"regexp"
@@ -6,15 +6,16 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func TestExceptionScopedToWebsite(t *testing.T) {
-	v := NewView(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
+	v := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeIngress, Blocks: []websites.Block{
 		{Addresses: []string{"shop.example.org", "www.shop.example.org"}, Schild: true},
 		{Addresses: []string{":8080"}, Schild: true},
 	}})
 	file := regexp.MustCompile(`^rules\.d/[a-z0-9._-]{1,64}\.conf$`)
-	ex, err := v.Exception("shop.example.org", "942100", "/kontakt/{id}", "ARGS:comment", 9100001)
+	ex, err := exceptionFor(v, "shop.example.org", "942100", "/kontakt/{id}", "ARGS:comment", 9100001)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,11 +28,11 @@ func TestExceptionScopedToWebsite(t *testing.T) {
 	if ex.Snippet != want.Snippet {
 		t.Fatalf("snippet differs from the contract:\n%s\n%s", ex.Snippet, want.Snippet)
 	}
-	any, err := v.Exception("_any", "942100", "/", "", 9100002)
+	any, err := exceptionFor(v, "_any", "942100", "/", "", 9100002)
 	if err != nil || any.Scope != websites.ScopeGateway || strings.Contains(any.Snippet, "Host") || !file.MatchString(any.File) {
 		t.Fatalf("gateway exception: %v %+v", err, any)
 	}
-	if _, err := v.Exception("nope.example", "942100", "/", "", 1); err != ErrUnknownWebsite {
+	if _, err := exceptionFor(v, "nope.example", "942100", "/", "", 1); err != errUnknownWebsite {
 		t.Fatalf("unknown website: %v", err)
 	}
 }

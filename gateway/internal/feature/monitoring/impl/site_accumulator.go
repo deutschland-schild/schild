@@ -4,14 +4,13 @@ import (
 	"sort"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 // v0.5 (FEAT-04): per-website counters, latency histograms, client estimates
 // and (10 min ring) top lists. Slot i of an accumulator is the website in
-// slot i of the sites view (the first 32 tracked websites; sites.OtherSlot
+// slot i of websiteSlots (the first tracked websites; otherSlot
 // sums the rest). A slot is allocated the first time it counts and then
 // reset in place, so the request path allocates per slot once per buffer.
 
@@ -137,7 +136,7 @@ func (a *trafficAccumulator) siteSlot(i int) *siteAccumulator {
 
 // siteBuckets returns the wire traffic of every slot with requests
 // (MetricBucket.sites, FEAT-04); day are the day-long estimates per slot.
-func (a *trafficAccumulator) siteBuckets(v *sites.View, day []clientSketch) []cm.SiteTraffic {
+func (a *trafficAccumulator) siteBuckets(v *websiteSlots, day []clientSketch) []cm.SiteTraffic {
 	out := []cm.SiteTraffic{}
 	if v == nil {
 		return out
@@ -152,7 +151,7 @@ func (a *trafficAccumulator) siteBuckets(v *sites.View, day []clientSketch) []cm
 		}
 		var active []slotReq
 		for i, s := range a.sites {
-			if s.used() && s.top != nil && v.SlotName(i) != "" {
+			if s.used() && s.top != nil && v.name(i) != "" {
 				active = append(active, slotReq{slot: i, reqs: s.counters[cRequests]})
 			}
 		}
@@ -173,7 +172,7 @@ func (a *trafficAccumulator) siteBuckets(v *sites.View, day []clientSketch) []cm
 		if !s.used() {
 			continue
 		}
-		name := v.SlotName(i)
+		name := v.name(i)
 		if name == "" {
 			continue
 		}

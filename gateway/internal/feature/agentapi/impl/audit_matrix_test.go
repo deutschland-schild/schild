@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audittest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
@@ -48,7 +48,7 @@ func auditAgent(t *testing.T, fields string) *apptestAgent {
 		fields = `"requests_per_minute": 600`
 	}
 	h := apptest.New(t, apptest.Options{ModuleSettings: agentSettings(fields)})
-	h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
+	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
 	h.Login()
 	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 }

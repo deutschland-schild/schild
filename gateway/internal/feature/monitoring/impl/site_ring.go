@@ -5,7 +5,6 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -14,7 +13,7 @@ import (
 // histograms and client sketches (TrafficNow of a website, realtime), the
 // day-long client sketches (unique_day) and the website hints. A slot is
 // allocated the first time its website has traffic: at most
-// sites.Slots x about 140 KiB.
+// a slot for each tracked website and _other x about 140 KiB.
 
 const (
 	siteHourSteps   = 360 // 10 s steps: 1 h
@@ -152,17 +151,9 @@ func (m *Monitor) rollDay(now time.Time) {
 	}
 }
 
-// view is the current website view (nil without sites).
-func (m *Monitor) view() *sites.View {
-	if m.cfg.Sites == nil {
-		return nil
-	}
-	return m.cfg.Sites.View()
-}
-
 // siteHints evaluates the website-scoped hints of every slot (mu held).
 func (m *Monitor) siteHints(now time.Time) {
-	v := m.view()
+	v := m.websites.now()
 	if v == nil {
 		return
 	}
@@ -171,7 +162,7 @@ func (m *Monitor) siteHints(now time.Time) {
 		if r == nil {
 			continue
 		}
-		name := v.SlotName(i)
+		name := v.name(i)
 		if name == "" || name == websites.OtherSite {
 			continue
 		}
@@ -184,11 +175,11 @@ func (m *Monitor) siteHints(now time.Time) {
 }
 
 // siteHintList returns the hints of one website, or of every website for
-// slot NoSlot (mu held).
+// noSlot (mu held).
 func (m *Monitor) siteHintList(now time.Time, slot int) []cm.HealthHint {
 	var out []cm.HealthHint
 	for i, r := range m.siteHistories.rings {
-		if r == nil || (slot != sites.NoSlot && i != slot) {
+		if r == nil || (slot != noSlot && i != slot) {
 			continue
 		}
 		out = append(out, r.hints.list(now)...)
@@ -196,8 +187,23 @@ func (m *Monitor) siteHintList(now time.Time, slot int) []cm.HealthHint {
 	return out
 }
 
-// Site returns the numbers of a website slot at now.
-func (m *Monitor) Site(slot int, now time.Time) monitoring.SiteNumbers {
+// Tracked reports whether a website has numbers of its own.
+func (m *Monitor) Tracked(id string) bool {
+	slots := m.websites.now()
+	return slots != nil && slots.tracked(id)
+}
+
+// Site returns the numbers of a website at now.
+func (m *Monitor) Site(id string, now time.Time) monitoring.SiteNumbers {
+	slots := m.websites.now()
+	if slots == nil {
+		return monitoring.SiteNumbers{}
+	}
+	return m.siteAt(slots.slotOf(id), now)
+}
+
+// siteAt is Site for a slot.
+func (m *Monitor) siteAt(slot int, now time.Time) monitoring.SiteNumbers {
 	if slot < 0 {
 		return monitoring.SiteNumbers{}
 	}
@@ -284,7 +290,7 @@ func trafficNow(c *[nCounters]int64, h *[nHist][cm.HistogramBuckets]int64, windo
 func (m *Monitor) siteNow(sel siteSelection, now time.Time) monitoring.MonitoringNow {
 	out := monitoring.MonitoringNow{GeneratedAt: timestamp(now), StartedAt: timestamp(m.started), Site: sel.id, Traffic: monitoring.TrafficNow{WindowS: 60}}
 	if !sel.none {
-		if n := m.Site(sel.slot, now); n.Now != nil {
+		if n := m.siteAt(sel.slot, now); n.Now != nil {
 			out.Traffic = *n.Now
 		}
 	}

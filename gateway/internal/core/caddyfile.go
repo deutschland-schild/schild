@@ -23,11 +23,7 @@ import (
 // configFor is what a config with the settings cfg and the modules loaded is made and
 // checked for: it takes the place of the one that runs.
 func (gw *Gateway) configFor(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) caddy_config.ConfigFor {
-	f := caddy_config.ConfigFor{Site: cfg, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, MaxTracked: gw.maxTrackedWebsites()}
-	if gw.Sites != nil { // nil while the gateway is made
-		f.RunningWebsites = gw.Sites.View()
-	}
-	return f
+	return caddy_config.ConfigFor{Site: cfg, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, RunningWebsites: gw.Websites()}
 }
 
 // logWarningsOfModules says what the modules found in the config of a reload. The command
@@ -74,16 +70,11 @@ func (gw *Gateway) checkLoaded(cfg *config.Site, file *caddy_config.Caddyfile, l
 	return n, nil
 }
 
-// putInForce takes the websites of n over once Caddy runs it. Requests of the
-// old config still find theirs, until OldConfigEnded.
+// putInForce takes the websites of n over once Caddy runs it.
 func (gw *Gateway) putInForce(n *caddy_config.CheckedCaddyfile) {
-	gw.Sites.Swap(n.View)
+	gw.UseWebsites(n.Websites)
 	gw.ingress.Set(n)
 }
-
-// OldConfigEnded: Caddy has ended the config before the running one, no
-// request uses its websites any more.
-func (gw *Gateway) OldConfigEnded() { gw.Sites.Settle() }
 
 // FirstConfigRuns: Caddy runs the config this gateway started with.
 func (gw *Gateway) FirstConfigRuns(ctx context.Context) {

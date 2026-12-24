@@ -249,7 +249,7 @@ func TestMixedVersionFirstPolicyHoldsAfterTheLastUpgrade(t *testing.T) {
 	p.wait("ready")
 	a.start(t)
 	inService(t, a)
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	if _, err := humanCheck(t, a.h.Gateway).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}

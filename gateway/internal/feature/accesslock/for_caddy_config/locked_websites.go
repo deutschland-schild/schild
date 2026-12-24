@@ -6,14 +6,14 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // ServedConfig is a config of Caddy, with the name of the website in every handler schild,
 // and the websites that were read from its Caddyfile.
 type ServedConfig struct {
 	JSON     []byte
-	Websites *sites.View
+	Websites *modules.WebsitesOfConfig
 }
 
 // CheckLockedWebsites refuses next when it takes a website of locked out of how running
@@ -31,7 +31,7 @@ func CheckLockedWebsites(locked []string, running, next ServedConfig) error {
 
 // CheckNothingLocked refuses a config with sites schild does not know while one of the
 // running websites is locked: the config may serve it without the lock.
-func CheckNothingLocked(locked []string, running *sites.View) error {
+func CheckNothingLocked(locked []string, running *modules.WebsitesOfConfig) error {
 	var on []string
 	for _, id := range locked {
 		if _, ok := running.Website(id); ok {
@@ -62,7 +62,7 @@ func lockedAndGone(locked []string, running, next ServedConfig) ([]string, error
 			out = append(out, id)
 			continue
 		}
-		anyName := running.Websites.Set.AnyHost(id)
+		anyName := running.Websites.AnyHost(id)
 		was, err := servedAs(running, old.Hosts, anyName)
 		if err != nil {
 			return nil, err
@@ -87,5 +87,5 @@ func servedAs(config ServedConfig, hosts []string, anyName bool) ([][]string, er
 	if err != nil {
 		return nil, err
 	}
-	return [][]string{routes, blocksServing(config.Websites.Blocks, hosts, anyName), websitesServing(config.Websites.Websites(), hosts, anyName)}, nil
+	return [][]string{routes, blocksServing(config.Websites.Blocks, hosts, anyName), websitesServing(config.Websites.Websites, hosts, anyName)}, nil
 }

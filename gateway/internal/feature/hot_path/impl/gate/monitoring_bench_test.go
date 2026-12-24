@@ -54,7 +54,7 @@ func BenchmarkGateMonitoring(b *testing.B) {
 			g := New(Settings{Mode: decide.ModeAutoblock, Resolver: res})
 			g.RulesOff = func() bool { return true }
 			g.SetReady(true)
-			g.siteID = func(string) string { return "shop.example" }
+			g.WebsiteOfHost = func(string) string { return "shop.example" }
 			eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, nil)
 			if err != nil {
 				b.Fatal(err)

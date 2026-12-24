@@ -126,7 +126,7 @@ func TestReloadKeepsTheBrowserCheck(t *testing.T) {
 // schild.db with a policy, asks no visitor and leaves the policy as it is.
 func TestGatewayWithoutBrowserCheck(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	website := h.Gateway.Sites.View().Websites()[0].ID
+	website := h.Gateway.Websites().Websites[0].ID
 	if _, err := humanCheck(t, h.Gateway).SetPolicy(t.Context(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", ""); err != nil {
 		t.Fatal(err)
 	}

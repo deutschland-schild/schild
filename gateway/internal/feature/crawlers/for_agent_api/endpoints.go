@@ -14,7 +14,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
@@ -22,10 +22,10 @@ import (
 
 type crawlerEndpoints struct {
 	policies crawlers.CrawlerPolicies
-	websites *sites.Registry
+	websites func() *modules.WebsitesOfConfig
 }
 
-func Endpoints(policies crawlers.CrawlerPolicies, websites *sites.Registry) []agentapi.Endpoint {
+func Endpoints(policies crawlers.CrawlerPolicies, websites func() *modules.WebsitesOfConfig) []agentapi.Endpoint {
 	e := &crawlerEndpoints{policies: policies, websites: websites}
 	return []agentapi.Endpoint{
 		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: e.getPolicies},
@@ -51,13 +51,13 @@ func (e *crawlerEndpoints) getPolicies(w http.ResponseWriter, r *http.Request) {
 	out := cc.AgentList{Since: formatTime(e.policies.CountingSince()), Items: []cc.AgentPolicy{}}
 	var websites []string
 	if site := r.URL.Query().Get("site"); site != "" {
-		if _, ok := e.websites.View().Website(site); !ok {
+		if _, ok := e.websites().Website(site); !ok {
 			problem.Write(w, http.StatusNotFound, "not_found", "No website with this id; see listWebsites.")
 			return
 		}
 		websites = []string{site}
 	} else {
-		for _, x := range e.websites.View().Websites() {
+		for _, x := range e.websites().Websites {
 			websites = append(websites, x.ID)
 		}
 		sort.Strings(websites)

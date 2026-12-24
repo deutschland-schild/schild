@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -272,7 +272,7 @@ func TestAgentDisableRule(t *testing.T) {
 // An exception names a repository: crs and crowdsec rules, never local.
 func TestAgentExceptionRepositories(t *testing.T) {
 	a := hubAgent(t)
-	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	tok := a.token(contractapi.ScopeExceptionsWrite, "Coding-Agent")
 	cs := apptest.Module[*impl.WAFService](a.h).Rules(ruleset.Filter{Repository: rules.RepoCrowdsec})
 	if len(cs) == 0 {
@@ -345,7 +345,7 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 // for the others under its key; naming every rule left removes it.
 func TestAgentExceptionRulesTakenOut(t *testing.T) {
 	a := hubAgent(t)
-	a.h.Gateway.Sites.Store(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	tok := a.token(contractapi.ScopeExceptionsWrite, "Coding-Agent")
 	b, _ := json.Marshal(contractapi.ExceptionRequest{Website: "shop.example", Path: "/search", Target: "ARGS:q", Repository: "crs", Rules: []string{"942100", "941100", "932235"}, Reason: "search"})
 	w := a.do("POST", "/agent/v0/exceptions", tok, "application/json", string(b))

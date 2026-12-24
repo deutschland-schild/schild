@@ -105,7 +105,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 
 			// web-1 ran alone before and switched the browser check on.
 			solo := apptest.New(t, apptest.Options{Dir: held.dir})
-			sites := solo.Gateway.Sites.View().Websites()
+			sites := solo.Gateway.Websites().Websites
 			if len(sites) == 0 {
 				t.Fatal("the test gateway has no website")
 			}
@@ -188,7 +188,7 @@ func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
 		}
 		return true
 	})
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	if _, err := humanCheck(t, a.h.Gateway).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 		g.h.WaitFor(g.name+" is in service", func() bool { return g.h.Gateway.Group().InService() })
 	}
 	ctx := context.Background()
-	website := a.h.Gateway.Sites.View().Websites()[0].ID
+	website := a.h.Gateway.Websites().Websites[0].ID
 	held := func(want bool) func() bool {
 		return func() bool {
 			for _, g := range nodes {

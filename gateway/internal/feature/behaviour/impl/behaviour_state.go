@@ -6,7 +6,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -28,7 +27,7 @@ type BehaviourState struct {
 // NewBehaviourState has counted nothing, and has no block until BehaviourService.UseSettings.
 func NewBehaviourState(core modules.SchildCore) *BehaviourState {
 	s := &BehaviourState{engine: behaviour_engine.NewEngineState(), kept: newKeptBlocks(core.Log)}
-	s.engine.KnownHost = func(host string) bool { return isWebsite(core.Sites, host) }
+	s.engine.KnownHost = func(host string) bool { return isWebsite(core.Websites, host) }
 	s.engine.Sink = behaviour_engine.Sink{
 		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
 			core.Events.EmitWithID(id, typ, t, data, idx)
@@ -48,18 +47,15 @@ func (*BehaviourState) Destruct() error { return nil }
 // isWebsite reports whether host belongs to a configured website, so that
 // invented Host headers cannot push real websites out of the tables. A website
 // without hosts takes every one.
-func isWebsite(reg *sites.Registry, host string) bool {
-	if reg == nil {
+func isWebsite(running func() *modules.WebsitesOfConfig, host string) bool {
+	if running == nil {
 		return true
 	}
-	v := reg.View()
-	if v == nil {
-		return true
-	}
-	for _, w := range v.Websites() {
+	of := running()
+	for _, w := range of.Websites {
 		if len(w.Hosts) == 0 {
 			return true
 		}
 	}
-	return v.OwnHost(host)
+	return of.OwnHost(host)
 }

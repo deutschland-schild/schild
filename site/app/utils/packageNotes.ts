@@ -24,7 +24,6 @@ export const packageNotes: Record<string, string> = {
   'core/host_commands/controltest': 'Starts an admin socket for tests of the host commands.',
   'core/modules': 'Defines how the core runs the modules of a build, and what it asks any of them.',
   'core/released_clients': 'Holds the clients the operator released for a time.',
-  'core/sites': 'Resolves the website for a request and its site-specific settings.',
   'core/state_pool': 'Keeps the state of modules that has to survive a reload.',
   'feature/accesslock': 'Defines what others can ask the access locks and maintenance modes.',
   'feature/accesslock/caddymodule': 'Registers the access lock as a Caddy module.',

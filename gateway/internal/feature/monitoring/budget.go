@@ -21,8 +21,7 @@ type StorageBudget struct {
 type StorageBounds struct {
 	// Rings are those of metrics.db, none while the monitoring is off.
 	Rings []cm.Ring
-	// MaxTrackedWebsites have numbers of their own. It holds while the monitoring is off
-	// too: the list of websites says of each whether it does. 0: websites.MaxTracked.
+	// MaxTrackedWebsites have numbers of their own. 0: websites.MaxTracked.
 	MaxTrackedWebsites int
 	// WebsiteTopK is how many entries the top lists of a website have, 0 for no lists.
 	WebsiteTopK int

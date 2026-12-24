@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -19,7 +19,7 @@ import (
 // testCore is what a gateway gives the storage.
 func testCore(t *testing.T) modules.SchildCore {
 	t.Helper()
-	return modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.DiscardHandler), Sites: new(sites.Registry),
+	return modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.DiscardHandler), Websites: func() *modules.WebsitesOfConfig { return &modules.WebsitesOfConfig{Set: new(websites.Set)} },
 		Config: func() *config.Site { return new(config.Site) }}
 }
 

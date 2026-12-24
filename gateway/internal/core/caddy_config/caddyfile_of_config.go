@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
 // Caddyfile is the Caddyfile a Caddy config was made from, part of the JSON
@@ -34,7 +33,7 @@ type CheckedCaddyfile struct {
 	Ingress    *Ingress
 	Text       []byte
 	Additional string
-	View       *sites.View
+	Websites   *modules.WebsitesOfConfig
 	// WarningsOfModules are those of Ingress.Check.Warnings that come from the checks of
 	// the modules.
 	WarningsOfModules []string
@@ -55,9 +54,7 @@ type ConfigFor struct {
 	// RunningJSON is the config that runs and RunningWebsites are its websites, both nil at
 	// a start and in the process of a command.
 	RunningJSON     []byte
-	RunningWebsites *sites.View
-	// MaxTracked is as for DeriveWebsites.
-	MaxTracked int
+	RunningWebsites *modules.WebsitesOfConfig
 }
 
 // CheckCaddyfile takes text (nil: the file of ingress.caddyfile) with additional behind it
@@ -71,13 +68,13 @@ func (f ConfigFor) CheckCaddyfile(text []byte, additional string) (*CheckedCaddy
 	if n.Ingress, err = f.prepare(body); err != nil {
 		return n, err
 	}
-	n.View = websitesOf(f.Site, body, n.Ingress, nil, f.RunningWebsites, f.MaxTracked)
+	n.Websites = websitesOf(f.Site, body, n.Ingress, nil)
 	// Without websites the config is refused below. The checks come first: most often it is
 	// a site without schild, and they say how to add it.
-	websites := n.View
-	if NotDerived(n.View) {
+	websites := n.Websites
+	if NotDerived(n.Websites) {
 		websites = nil
-	} else if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.View.Set.RouteWebsite); err != nil {
+	} else if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.Websites.RouteWebsite); err != nil {
 		return n, err
 	}
 	found := f.checkByModules(n.Ingress.JSON, f.RunningJSON, websites)
@@ -85,7 +82,7 @@ func (f ConfigFor) CheckCaddyfile(text []byte, additional string) (*CheckedCaddy
 	n.Ingress.Check.Warnings = append(n.Ingress.Check.Warnings, found.warnings...)
 	n.Ingress.Check.Errors = append(n.Ingress.Check.Errors, found.refusals...)
 	if found.err == nil && websites == nil {
-		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.View.Err)
+		return n, fmt.Errorf("the websites cannot be read from the Caddyfile: %w", n.Websites.Err)
 	}
 	return n, found.err
 }

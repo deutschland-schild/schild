@@ -5,7 +5,6 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -90,7 +89,7 @@ type trafficAccumulator struct {
 }
 
 func newTrafficAccumulator(withTop bool, topCap int, slots ...int) *trafficAccumulator {
-	n := sites.Slots
+	n := defaultSlots
 	if len(slots) > 0 && slots[0] > 0 {
 		n = slots[0]
 	}

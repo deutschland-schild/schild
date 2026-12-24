@@ -4,12 +4,12 @@ import (
 	"context"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // SettingsLeft names the websites with settings that next does not have.
-func (gw *Gateway) SettingsLeft(next *sites.View) []string {
-	return gw.settingsLeft(gw.Sites.View(), next)
+func (gw *Gateway) SettingsLeft(next *modules.WebsitesOfConfig) []string {
+	return gw.settingsLeft(gw.Websites(), next)
 }
 
 // RunningModule returns the module of a gateway that has the type T.

@@ -16,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
-	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -115,8 +114,8 @@ type Gateway struct {
 	// a reload replaces them: so an instance gets nothing after its Stop, and
 	// nothing is lost in between.
 	handover sync.RWMutex
-	// Sites are the websites of this gateway (v0.5, FEAT-04).
-	Sites *sites.Registry
+	// websites are those of the config that runs (Websites, UseWebsites).
+	websites atomic.Pointer[modules.WebsitesOfConfig]
 	// resolver tells the client of a request from the proxies in front (FEAT-01).
 	resolver *clientip.Resolver
 	// proxiesTooBroad: forwarding headers are ignored (G5, FEAT-01).

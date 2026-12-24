@@ -265,7 +265,6 @@ func (a *App) giveGatewayBack() error {
 	if a.st == nil {
 		return nil
 	}
-	a.st.app.OldConfigEnded()
 	_, err := states.Delete(a.inst.dataDir)
 	return err
 }
