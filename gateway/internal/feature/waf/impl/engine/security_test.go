@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 func TestMultiContentTypeJSONStructureChecked(t *testing.T) {
@@ -32,8 +33,8 @@ func TestMultiContentTypeJSONStructureChecked(t *testing.T) {
 			r := parseRequest(tc.values, tc.body)
 			tx, _ := inst.NewTransaction()
 			defer tx.Close()
-			waf.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-			_, _, err := waf.ReadBodyInfo(tx, r, lim)
+			for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+			_, _, err := for_hot_path.ReadBodyInfo(tx, r, lim)
 			if err != tc.want {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
@@ -62,7 +63,7 @@ func TestPlusXMLActivatesXMLProcessor(t *testing.T) {
 			r := parseRequest([]string{ct}, `<root><x>1</x></root>`)
 			tx, _ := inst.NewTransaction()
 			defer tx.Close()
-			waf.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+			for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
 			if _, _, err := tx.ReadRequestBodyFrom(r.Body); err != nil {
 				t.Fatal(err)
 			}

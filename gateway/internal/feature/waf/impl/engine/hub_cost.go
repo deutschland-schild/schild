@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 // maxCostPause bounds the pause between two rounds of a cost measurement.
@@ -109,8 +110,8 @@ func timeProbe(inst *Instance, p *crowdsec.CostProbe) (time.Duration, error) {
 	tx, _ := inst.NewTransaction()
 	defer func() { _ = tx.Close() }()
 	start := time.Now()
-	waf.ProcessHeaders(tx, r, "192.0.2.10", 40000)
-	if _, _, err := waf.ReadBodyInfo(tx, r, waf.Limits{}); err != nil {
+	for_hot_path.ProcessHeaders(tx, r, "192.0.2.10", 40000)
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{}); err != nil {
 		return 0, fmt.Errorf("waf: cost probe %s: %w", p.Target, err)
 	}
 	if _, err := tx.ProcessRequestBody(); err != nil {

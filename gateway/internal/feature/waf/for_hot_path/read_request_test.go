@@ -1,4 +1,4 @@
-package waf
+package for_hot_path
 
 import (
 	"strings"

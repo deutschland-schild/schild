@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 // jsonArray returns a JSON array of n numbers whose last element is a SQL
@@ -59,7 +60,7 @@ func TestArgumentsLimitQuery(t *testing.T) {
 	r := browserReq("GET", "/search?"+q, "", "")
 	tx := inst.WAF.NewTransaction()
 	defer tx.Close()
-	waf.ProcessHeaders(tx, r, "203.0.113.7", 40000)
+	for_hot_path.ProcessHeaders(tx, r, "203.0.113.7", 40000)
 	if _, err := tx.ProcessRequestBody(); err != nil {
 		t.Fatal(err)
 	}

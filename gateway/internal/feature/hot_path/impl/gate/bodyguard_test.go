@@ -26,7 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	dto "github.com/prometheus/client_model/go"
@@ -663,8 +663,8 @@ func TestRateMeterStall(t *testing.T) {
 // not, and the text gets the budget of a text body.
 func TestMultipartTextIsHeavy(t *testing.T) {
 	l := DefaultEvalLimits()
-	text := Shape{Body: waf.BodyInfo{Bytes: 400 << 10, Args: 1, Files: true, Text: 400 << 10}}
-	file := Shape{Body: waf.BodyInfo{Bytes: 400 << 10, Args: 1, Files: true}}
+	text := Shape{Body: for_hot_path.BodyInfo{Bytes: 400 << 10, Args: 1, Files: true, Text: 400 << 10}}
+	file := Shape{Body: for_hot_path.BodyInfo{Bytes: 400 << 10, Args: 1, Files: true}}
 	if !l.Estimate(text).Heavy || l.Estimate(file).Heavy {
 		t.Fatalf("text heavy %v, file heavy %v", l.Estimate(text).Heavy, l.Estimate(file).Heavy)
 	}

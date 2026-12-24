@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -359,7 +360,7 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 		if g.TestHook != nil {
 			g.TestHook("headers")
 		}
-		waf.ProcessHeaders(tx, r, ipStr, ri.facts.ClientPort)
+		for_hot_path.ProcessHeaders(tx, r, ipStr, ri.facts.ClientPort)
 	}, closeTx)
 	ri.wafTime = time.Since(t0)
 	if res != evalDone {
@@ -419,7 +420,7 @@ func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, in
 // size limit and under the admission. It returns the BodyInfo of phase 2, or
 // the reason the body was refused (the answer is written here). tx is nil
 // without rules (withoutRules).
-func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx types.Transaction, set *Settings, ev *requestEval) (waf.BodyInfo, error) {
+func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx types.Transaction, set *Settings, ev *requestEval) (for_hot_path.BodyInfo, error) {
 	orig := r.Body
 	if waf.HasBody(r) {
 		ev.guard = g.newBodyGuard(r, ri, set)
@@ -427,13 +428,13 @@ func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx 
 	}
 	var (
 		body io.Reader
-		info waf.BodyInfo
+		info for_hot_path.BodyInfo
 		err  error
 	)
 	if tx != nil {
-		body, info, err = waf.ReadBodyInfo(tx, r, set.Limits)
+		body, info, err = for_hot_path.ReadBodyInfo(tx, r, set.Limits)
 	} else {
-		body, info, err = ev.tx.(*plainBody).read(r, set.Limits)
+		body, info.Bytes, err = ev.tx.(*plainBody).read(r, set.Limits)
 	}
 	ev.body, ev.bodyBytes = body, info.Bytes
 	if ev.guard != nil {

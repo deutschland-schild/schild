@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 // EvalLimits bound the WAF work of the gate in every mode (ingress and proxy).
@@ -145,7 +146,7 @@ type Shape struct {
 	// costs like a long query does.
 	TargetBytes int
 	Cookies     int
-	Body        waf.BodyInfo // zero before the body is read
+	Body        for_hot_path.BodyInfo // zero before the body is read
 }
 
 // textBytes are the body bytes the rules read as text: a whole body, or the

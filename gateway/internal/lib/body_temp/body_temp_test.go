@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 )
 
@@ -62,8 +63,8 @@ func TestBodiesSpoolToBodyTemp(t *testing.T) {
 	r := httptest.NewRequest("POST", "/upload", strings.NewReader(body))
 	r.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
 	tx, _ := inst.NewTransaction()
-	waf.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-	if _, _, err := waf.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20}); err != nil {
+	for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tx.ProcessRequestBody(); err != nil {

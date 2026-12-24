@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -97,10 +98,10 @@ func TestEstimateClasses(t *testing.T) {
 	cheap := map[string]Shape{
 		"GET /":                          {},
 		"GET with a few args":            q("page=2&sort=name&q=schuhe"),
-		"Laravel login":                  {Cookies: 3, Body: waf.BodyInfo{Bytes: 120, Args: 4}},
-		"Livewire update (8 KiB JSON)":   {Cookies: 4, Body: waf.BodyInfo{Bytes: 8 << 10, Args: 40}},
-		"WordPress comment":              {Cookies: 10, Body: waf.BodyInfo{Bytes: 2 << 10, Args: 8}},
-		"5 MB multipart upload, 3 parts": {Body: waf.BodyInfo{Bytes: 5 << 20, Args: 3, Files: true}},
+		"Laravel login":                  {Cookies: 3, Body: for_hot_path.BodyInfo{Bytes: 120, Args: 4}},
+		"Livewire update (8 KiB JSON)":   {Cookies: 4, Body: for_hot_path.BodyInfo{Bytes: 8 << 10, Args: 40}},
+		"WordPress comment":              {Cookies: 10, Body: for_hot_path.BodyInfo{Bytes: 2 << 10, Args: 8}},
+		"5 MB multipart upload, 3 parts": {Body: for_hot_path.BodyInfo{Bytes: 5 << 20, Args: 3, Files: true}},
 		"GET with a 1 KiB path":          {TargetBytes: 1 << 10},
 	}
 	for name, s := range cheap {
@@ -112,9 +113,9 @@ func TestEstimateClasses(t *testing.T) {
 		"GET with 990 args":         q(manyArgs(990)),
 		"GET with 100 args":         q(manyArgs(100)),
 		"GET with a 6 KiB query":    q("q=" + strings.Repeat("a", 6<<10)),
-		"126 KB form, one argument": {Body: waf.BodyInfo{Bytes: 126 << 10, Args: 1}},
-		"JSON with 990 keys":        {Body: waf.BodyInfo{Bytes: 123 << 10, Args: 1980}},
-		"multipart with 200 parts":  {Body: waf.BodyInfo{Bytes: 40 << 10, Args: 200, Files: true}},
+		"126 KB form, one argument": {Body: for_hot_path.BodyInfo{Bytes: 126 << 10, Args: 1}},
+		"JSON with 990 keys":        {Body: for_hot_path.BodyInfo{Bytes: 123 << 10, Args: 1980}},
+		"multipart with 200 parts":  {Body: for_hot_path.BodyInfo{Bytes: 40 << 10, Args: 200, Files: true}},
 		// Security audit 2026-11-05: CRS reads path and Host like the query.
 		"GET with a 6 KiB path": {TargetBytes: 6 << 10},
 		"GET with a 6 KiB Host": {TargetBytes: 6 << 10},
@@ -626,16 +627,16 @@ func TestBodyBudget(t *testing.T) {
 	}{
 		{Shape{}, base},
 		{Shape{QueryArgs: 990, QueryBytes: 60 << 10}, base},
-		{Shape{Body: waf.BodyInfo{Bytes: 388 << 10, Args: 1}}, base + 388*4*time.Millisecond},
-		{Shape{Body: waf.BodyInfo{Bytes: 5 << 20, Args: 3, Files: true}}, base},
-		{Shape{Body: waf.BodyInfo{Bytes: 13 << 20, Args: 1}}, 10 * time.Second},
+		{Shape{Body: for_hot_path.BodyInfo{Bytes: 388 << 10, Args: 1}}, base + 388*4*time.Millisecond},
+		{Shape{Body: for_hot_path.BodyInfo{Bytes: 5 << 20, Args: 3, Files: true}}, base},
+		{Shape{Body: for_hot_path.BodyInfo{Bytes: 13 << 20, Args: 1}}, 10 * time.Second},
 	}
 	for _, tc := range cases {
 		if got := bodyBudget(l, base, tc.s); got != tc.want {
 			t.Errorf("%+v: %v, want %v", tc.s, got, tc.want)
 		}
 	}
-	if got := bodyBudget(l, 20*time.Second, Shape{Body: waf.BodyInfo{Bytes: 1 << 10}}); got != 20*time.Second {
+	if got := bodyBudget(l, 20*time.Second, Shape{Body: for_hot_path.BodyInfo{Bytes: 1 << 10}}); got != 20*time.Second {
 		t.Errorf("never below eval_timeout: %v", got)
 	}
 }

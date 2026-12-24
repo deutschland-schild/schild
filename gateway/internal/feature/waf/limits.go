@@ -87,7 +87,8 @@ var (
 var DefaultLimits = Limits{Body: 13107200, Raw: bodylimit.DefaultRawLimitBytes, Args: 1000, JSONDepth: 64, QueryBytes: 32 << 10, TargetBytes: 40 << 10,
 	Headers: 100, HeaderBytes: 64 << 10, Cookies: 150}
 
-func (l Limits) norm() Limits {
+// WithDefaults takes DefaultLimits for each limit that is not set.
+func (l Limits) WithDefaults() Limits {
 	if l.Body <= 0 {
 		l.Body = DefaultLimits.Body
 	}
@@ -132,7 +133,7 @@ func IsLimit(err error) (*LimitError, bool) {
 // Precheck runs the cheap checks before any rule: declared body size,
 // compressed request bodies (cannot be inspected) and the request shape.
 func Precheck(r *http.Request, lim Limits) error {
-	lim = lim.norm()
+	lim = lim.WithDefaults()
 	if err := sizeError(BodyClass(r), r.ContentLength, lim); err != nil {
 		return err
 	}
