@@ -15,22 +15,6 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-// Matcher is the bot catalogue (bots_contract.BotMatcher).
-type Matcher interface {
-	MatchUA(userAgent string) (id uint16, category int)
-}
-
-// NoBots is the Matcher of a build without a catalogue. It names no bot.
-type NoBots struct{}
-
-func (NoBots) MatchUA(ua string) (uint16, int) {
-	var buf [MaxBytes]byte
-	if b := lowerUA(&buf, ua); bytes.HasPrefix(b, []byte("mozilla/")) && !saysBot(b) {
-		return 0, BotLikelyBrowser
-	}
-	return 0, BotLikelyAutomated
-}
-
 // Indices into the fixed value lists of the contract (cm.UAClasses, ...).
 const (
 	ClassBrowser = iota
@@ -98,6 +82,22 @@ type Info struct {
 
 // MaxBytes of a user agent are looked at.
 const MaxBytes = bots.MaxUABytes
+
+// Matcher is the bot catalogue (bots_contract.BotMatcher).
+type Matcher interface {
+	MatchUA(userAgent string) (id uint16, category int)
+}
+
+// NoBots is the Matcher of a build without a catalogue. It names no bot.
+type NoBots struct{}
+
+func (NoBots) MatchUA(ua string) (uint16, int) {
+	var buf [MaxBytes]byte
+	if b := lowerUA(&buf, ua); bytes.HasPrefix(b, []byte("mozilla/")) && !saysBot(b) {
+		return 0, BotLikelyBrowser
+	}
+	return 0, BotLikelyAutomated
+}
 
 // Name returns the class of a user agent as the contract writes it (ua_class). Without
 // the client address it cannot verify a bot, so a catalogue bot is
