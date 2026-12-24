@@ -19,11 +19,10 @@ type RunningConfig struct {
 type InForce struct {
 	JSON    []byte // the config Caddy runs; nil before the start and from the stop on
 	Storage string
-	// Text is the Caddyfile of the operator, Additional the config that was
-	// put behind it.
-	Text       []byte
-	Additional string
-	SHA        string // SHA-256 of both, hex
+	// Text is the Caddyfile of the operator, SiteBlocksOfModules what was put behind it.
+	Text                []byte
+	SiteBlocksOfModules SiteBlocksOfModules
+	SHA                 string // SHA-256 of both, hex
 }
 
 // Now is what runs now.
@@ -37,7 +36,7 @@ func (r *RunningConfig) Now() InForce {
 func (r *RunningConfig) Set(n *CheckedCaddyfile) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.cur = InForce{JSON: n.Ingress.JSON, Storage: n.Ingress.StorageRoot, Text: n.Text, Additional: n.Additional, SHA: textSHA(WithAdditionalCaddyfile(n.Text, n.Additional))}
+	r.cur = InForce{JSON: n.Ingress.JSON, Storage: n.Ingress.StorageRoot, Text: n.Text, SiteBlocksOfModules: n.SiteBlocksOfModules, SHA: textSHA(n.SiteBlocksOfModules.Behind(n.Text))}
 }
 
 // Stop refuses every later load.

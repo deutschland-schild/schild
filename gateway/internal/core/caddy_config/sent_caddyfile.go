@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
@@ -26,18 +28,18 @@ func sentCaddyfilePath(dataDir string) string {
 // ErrKeptCaddyfile: the kept Caddyfile differs from ingress.caddyfile.
 var ErrKeptCaddyfile = errors.New("an older version of schild ran a Caddyfile of its own")
 
-// AdditionalOrRefusal is Additional for whoever reads the Caddyfile of cfg.
+// SiteBlocksOrRefusal is ReadSiteBlocksOfModules for whoever reads the Caddyfile of cfg.
 // ErrKeptCaddyfile refuses the Caddyfile; any other error means that it is
-// served without the additional config.
-func AdditionalOrRefusal(cfg *config.Site, dataDir string) (string, error) {
+// served without the site blocks of the modules that error names.
+func SiteBlocksOrRefusal(cfg *config.Site, dataDir string) (SiteBlocksOfModules, error) {
 	if _, err := checkSentCaddyfile(cfg, dataDir); errors.Is(err, ErrKeptCaddyfile) {
-		return "", err
+		return nil, err
 	}
-	additional, err := AdditionalCaddyfile(dataDir)
+	added, err := ReadSiteBlocksOfModules(dataDir)
 	if err != nil {
-		return "", fmt.Errorf("%w. The Caddyfile is taken without them", err)
+		return added, fmt.Errorf("%w. The Caddyfile is taken without them", err)
 	}
-	return additional, nil
+	return added, nil
 }
 
 // checkSentCaddyfile looks for a kept Caddyfile. It is refused when it holds
@@ -57,9 +59,12 @@ func checkSentCaddyfile(cfg *config.Site, dataDir string) (found bool, err error
 	if err != nil {
 		return false, err
 	}
-	routes, _ := AdditionalCaddyfile(dataDir) // unreadable: the blocks count as the operator's
-	base, _ := splitRoutes(kept, routes)
-	if !bytes.Equal(bytes.TrimSpace(base), bytes.TrimSpace(text)) {
+	added, _ := ReadSiteBlocksOfModules(dataDir) // unreadable: the blocks count as the operator's
+	same := func(ofModule string) bool {
+		base, _ := splitRoutes(kept, ofModule)
+		return bytes.Equal(bytes.TrimSpace(base), bytes.TrimSpace(text))
+	}
+	if !same("") && !slices.ContainsFunc(slices.Collect(maps.Values(added)), same) {
 		return false, fmt.Errorf("%w: %s in place of %s. The two differ. This version reads only %s. Decide which one holds. To keep the websites that ran: copy the kept file over %s, without the part that starts at a line \"# schild-route\". To take %s as it is: move the kept file away. Then start schild again",
 			ErrKeptCaddyfile, path, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile)
 	}

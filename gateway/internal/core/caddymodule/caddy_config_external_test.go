@@ -26,7 +26,7 @@ func init() {
 	}
 	caddymodule.PrepareIngress = func(o caddymodule.IngressOptions) (*caddymodule.Ingress, error) {
 		n, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: config.Ingress{Caddyfile: o.Caddyfile, CaddyStorage: cmp.Or(o.Storage, o.DefaultStorage)}},
-			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, "")
+			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
 		if n.Ingress == nil {
 			return nil, err
 		}

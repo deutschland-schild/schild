@@ -17,11 +17,11 @@ func DeriveWebsites(cfg *config.Site, dataDir string, loaded map[string]modules.
 		return modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts})
 	}
 	// A Caddyfile that cannot be read is named by the reading below, and
-	// routes that cannot be read by the look of the routes.
+	// site blocks that cannot be read by their module.
 	var body []byte // nil: the file
 	text, _ := os.ReadFile(cfg.Ingress.Caddyfile)
-	if additional, _ := AdditionalCaddyfile(dataDir); len(text) > 0 {
-		body = WithAdditionalCaddyfile(text, additional)
+	if added, _ := ReadSiteBlocksOfModules(dataDir); len(text) > 0 {
+		body = added.Behind(text)
 	}
 	ing, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.prepare(body)
 	return websitesOf(cfg, body, ing, err)

@@ -61,11 +61,11 @@ func AdaptSchildYAML(path string, body []byte) (cfgJSON []byte, warnings []strin
 	return cfgJSON, warnings, nil
 }
 
-// configFromCaddyfile is the config of the Caddyfile and the additional config
+// configFromCaddyfile is the config of the Caddyfile and the site blocks of the modules
 // behind it, checked, with the website of each site block.
 func configFromCaddyfile(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory) (map[string]any, *Caddyfile, []string, error) {
 	var warnings []string
-	additional, err := AdditionalOrRefusal(cfg, dataDir)
+	added, err := SiteBlocksOrRefusal(cfg, dataDir)
 	if errors.Is(err, ErrKeptCaddyfile) {
 		return nil, nil, nil, fmt.Errorf("ingress: %w", err)
 	}
@@ -80,7 +80,7 @@ func configFromCaddyfile(cfg *config.Site, dataDir string, loaded map[string]mod
 		// It travels as JSON, which would replace such a byte.
 		return nil, nil, warnings, fmt.Errorf("ingress: %s is not valid UTF-8", cfg.Ingress.Caddyfile)
 	}
-	n, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.CheckCaddyfile(text, additional)
+	n, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.CheckCaddyfile(text, added)
 	if n.Ingress != nil {
 		warnings = append(warnings, n.Ingress.Check.Warnings...)
 	}

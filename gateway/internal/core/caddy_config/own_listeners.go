@@ -93,7 +93,7 @@ func (f ConfigFor) CheckSites(file *Caddyfile) error {
 		}
 		sites = site
 	case file != nil:
-		n, err := f.CheckCaddyfile([]byte(file.Text), file.Additional)
+		n, err := f.CheckCaddyfile([]byte(file.Text), file.SiteBlocksOfModules)
 		if err != nil {
 			return fmt.Errorf("ingress: %w", err)
 		}

@@ -23,14 +23,18 @@ type Ingress struct {
 	StorageRoot string
 	// Check is what the report says about the Caddyfile.
 	Check CaddyfileCheck
+	// adapted is what Caddy's adapter made of the text, before schild changed it.
+	adapted []byte
 }
 
 // CaddyfileCheck is the report of a Caddyfile: its sites as the operator wrote them, and what
 // the core and the modules found.
 type CaddyfileCheck struct {
-	Sites    []site_routes.SiteRoute `json:"sites"`
-	Errors   []string                `json:"errors,omitempty"`
-	Warnings []string                `json:"warnings,omitempty"`
+	Sites []site_routes.SiteRoute `json:"sites"`
+	// HostsOfModules says which of the sites come from a module.
+	HostsOfModules []HostsOfModule `json:"hosts_of_modules,omitempty"`
+	Errors         []string        `json:"errors,omitempty"`
+	Warnings       []string        `json:"warnings,omitempty"`
 	// RollDisabled are the log files written with roll_disabled (one
 	// log_roll_disabled warning each, ADR-0011); the CLI prints a logrotate rule
 	// for them.
@@ -81,7 +85,7 @@ func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
 	if err != nil {
 		return nil, err
 	}
-	ing := &Ingress{Check: CaddyfileCheck{Warnings: warnings, RollDisabled: LogRollDisabled(raw)}}
+	ing := &Ingress{adapted: raw, Check: CaddyfileCheck{Warnings: warnings, RollDisabled: LogRollDisabled(raw)}}
 	for _, p := range ing.Check.RollDisabled {
 		ing.Check.Warnings = append(ing.Check.Warnings, LogRollWarning(p))
 	}

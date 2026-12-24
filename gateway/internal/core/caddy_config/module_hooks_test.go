@@ -40,7 +40,7 @@ func eachWay(t *testing.T, test func(t *testing.T, make func(loaded map[string]m
 		p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 		cfg := siteOf(t, "ingress: {caddyfile: "+p+"}\n")
 		test(t, func(loaded map[string]modules.SchildServiceFactory, running []byte) ([]byte, []string, error) {
-			n, err := ConfigFor{Site: cfg, DataDir: dir, Loaded: loaded, RunningJSON: running}.CheckCaddyfile(nil, "")
+			n, err := ConfigFor{Site: cfg, DataDir: dir, Loaded: loaded, RunningJSON: running}.CheckCaddyfile(nil, nil)
 			if n.Ingress == nil {
 				return nil, nil, err
 			}
@@ -127,7 +127,7 @@ func TestTheReportHasALineForEachRefusal(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	two := checking{check: func([]byte, []byte) ([]string, error) { return nil, errors.Join(errors.New("one"), errors.New("two")) }}
-	n, err := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+p+"}\n"), DataDir: dir, Loaded: map[string]modules.SchildServiceFactory{"schild.a": two}}.CheckCaddyfile(nil, "")
+	n, err := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+p+"}\n"), DataDir: dir, Loaded: map[string]modules.SchildServiceFactory{"schild.a": two}}.CheckCaddyfile(nil, nil)
 	if err == nil || err.Error() != "module schild.a: one; two" {
 		t.Errorf("%v", err)
 	}
@@ -180,7 +180,7 @@ func TestTheCoreHasTheLastWordOnTheAdminAPI(t *testing.T) {
 		next["admin"] = map[string]any{"listen": ":2019"}
 		next["storage"] = map[string]any{"module": "file_system", "root": "/elsewhere"}
 		return nil
-	}}}}.CheckCaddyfile(nil, "")
+	}}}}.CheckCaddyfile(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

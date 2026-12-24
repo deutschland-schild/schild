@@ -69,8 +69,8 @@ type moduleSet struct {
 	// dashboard listens for the dashboard.
 	dashboard     dashboard.HasListener
 	leavesTraffic []modules.LeavesTraffic
-	// caddyfile changes the Caddyfile while the gateway runs.
-	caddyfile          modules.LoadsSiteBlocks
+	// loadsSiteBlocks are those that change their site blocks while the gateway runs, by ID.
+	loadsSiteBlocks    map[string]modules.LoadsSiteBlocks
 	takeSettings       []modules.TakesSettings
 	pausesChanges      []modules.PausesChangesDuringReload
 	hasWebsiteSettings []modules.HasWebsiteSettings
@@ -100,7 +100,6 @@ func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load(
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 	return modules.SchildCore{Gateway: gw.Identity, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
-		Caddyfile:   runningCaddyfile{gw},
 		Started:     gw.started,
 		NoListeners: gw.opts.NoListeners,
 		AtConfigEnd: set.atConfigEnd,
@@ -132,6 +131,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	set.next.Store(next)
 	core := gw.coreOf(set)
 	for _, id := range set.ids {
+		core.Caddyfile = runningCaddyfile{gw: gw, module: id}
 		m, err := from[id].Build(ctx, core)
 		if err != nil {
 			return nil, fmt.Errorf("module %s: %w", id, err)
@@ -194,9 +194,6 @@ func (set *moduleSet) connect() (err error) {
 	if set.dashboard, err = modules.FindOrAbsent(set.running, dashboard.NoListener); err != nil {
 		return err
 	}
-	if set.caddyfile, err = modules.FindOrAbsent(set.running, modules.NeverLoadsSiteBlocks); err != nil {
-		return err
-	}
 	if _, err = modules.FindOrAbsent[agentapi.HasSwitch](set.running, nil); err != nil {
 		return err
 	}
@@ -208,6 +205,12 @@ func (set *moduleSet) connect() (err error) {
 	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
 	set.leavesTraffic = modules.All[modules.LeavesTraffic](set.running)
 	set.hasCommands = modules.All[host_commands.HasCommands](set.running)
+	set.loadsSiteBlocks = map[string]modules.LoadsSiteBlocks{}
+	for i, m := range set.running {
+		if m, ok := m.(modules.LoadsSiteBlocks); ok {
+			set.loadsSiteBlocks[set.ids[i]] = m
+		}
+	}
 	for i, m := range set.running {
 		if m, ok := m.(modules.ConnectsToOthers); ok {
 			if err := m.Connect(set.running); err != nil {
@@ -216,6 +219,17 @@ func (set *moduleSet) connect() (err error) {
 		}
 	}
 	return nil
+}
+
+// loadingSiteBlocks are the IDs of the modules that load other site blocks right now.
+func (set *moduleSet) loadingSiteBlocks() []string {
+	var ids []string
+	for id, m := range set.loadsSiteBlocks {
+		if m.LoadingSiteBlocks() {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // load has the modules read what they have stored, in the order of their StartSlot.

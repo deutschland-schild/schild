@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
@@ -15,25 +16,25 @@ import (
 // of the app schild.
 type Caddyfile struct {
 	Text string `json:"text"`
-	// Additional is config that goes behind Text (AdditionalCaddyfile).
-	Additional string `json:"additional,omitempty"`
-	// Digest is the SHA-256 of the config that both and the files they import
+	// SiteBlocksOfModules go behind Text.
+	SiteBlocksOfModules SiteBlocksOfModules `json:"site_blocks_of_modules,omitempty"`
+	// Digest is the SHA-256 of the config that all of it and the files it imports
 	// gave. The module reads them again and has to get the same.
 	Digest string `json:"digest"`
 	// Replaces is the SHA-256 of the Caddyfile a load of the routes started
 	// from (InForce.SHA). The load is refused when another one runs by
-	// then. Empty for the adapter: Text and Additional have to be what the
-	// files hold.
+	// then. Empty for the adapter: Text and SiteBlocksOfModules have to be
+	// what the file and the modules say.
 	Replaces string `json:"replaces,omitempty"`
 }
 
 // CheckedCaddyfile is a Caddyfile that passed the checks of schild. Ingress holds the
 // config with the websites bound.
 type CheckedCaddyfile struct {
-	Ingress    *Ingress
-	Text       []byte
-	Additional string
-	Websites   *modules.WebsitesOfConfig
+	Ingress             *Ingress
+	Text                []byte
+	SiteBlocksOfModules SiteBlocksOfModules
+	Websites            *modules.WebsitesOfConfig
 	// WarningsOfModules are those of Ingress.Check.Warnings that come from the checks of
 	// the modules.
 	WarningsOfModules []string
@@ -41,7 +42,7 @@ type CheckedCaddyfile struct {
 
 // Caddyfile is n for the JSON of the app schild. replaces is Caddyfile.Replaces.
 func (n *CheckedCaddyfile) Caddyfile(replaces string) *Caddyfile {
-	return &Caddyfile{Text: string(n.Text), Additional: n.Additional, Digest: textSHA(n.Ingress.JSON), Replaces: replaces}
+	return &Caddyfile{Text: string(n.Text), SiteBlocksOfModules: n.SiteBlocksOfModules, Digest: textSHA(n.Ingress.JSON), Replaces: replaces}
 }
 
 // ConfigFor says for which gateway a config of Caddy is made.
@@ -57,15 +58,22 @@ type ConfigFor struct {
 	RunningWebsites *modules.WebsitesOfConfig
 }
 
-// CheckCaddyfile takes text (nil: the file of ingress.caddyfile) with additional behind it
+// CheckCaddyfile takes text (nil: the file of ingress.caddyfile) with added behind it
 // all the way to a config: Caddy's adapter makes JSON of it, the modules change it, the
 // core refuses what no module may allow, each website gets its name, and the modules check
 // the result. After an error Ingress has what the report shows, nil when there is nothing.
-func (f ConfigFor) CheckCaddyfile(text []byte, additional string) (*CheckedCaddyfile, error) {
-	n := &CheckedCaddyfile{Text: text, Additional: additional}
-	body := WithAdditionalCaddyfile(text, additional)
-	var err error
+func (f ConfigFor) CheckCaddyfile(text []byte, added SiteBlocksOfModules) (*CheckedCaddyfile, error) {
+	n := &CheckedCaddyfile{Text: text, SiteBlocksOfModules: added}
+	hosts, err := added.check(f.Site.Ingress.Caddyfile)
+	if err != nil {
+		return n, err
+	}
+	body := added.Behind(text)
 	if n.Ingress, err = f.prepare(body); err != nil {
+		return n, f.blameModules(text, added, err)
+	}
+	n.Ingress.Check.HostsOfModules = hosts
+	if err := f.checkSiteBlocks(text, added, n.Ingress.adapted); err != nil {
 		return n, err
 	}
 	n.Websites = websitesOf(f.Site, body, n.Ingress, nil)
@@ -90,7 +98,7 @@ func (f ConfigFor) CheckCaddyfile(text []byte, additional string) (*CheckedCaddy
 // CheckCaddyfileOf is CheckCaddyfile for the Caddyfile of a config that Caddy
 // provisions.
 func (f ConfigFor) CheckCaddyfileOf(file *Caddyfile) (*CheckedCaddyfile, error) {
-	n, err := f.CheckCaddyfile([]byte(file.Text), file.Additional)
+	n, err := f.CheckCaddyfile([]byte(file.Text), file.SiteBlocksOfModules)
 	if err != nil {
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
@@ -104,9 +112,10 @@ func (f ConfigFor) CheckCaddyfileOf(file *Caddyfile) (*CheckedCaddyfile, error) 
 	return n, nil
 }
 
-// CheckFiles checks that the Caddyfile at caddyfile and the additional config still are
-// what the adapter read. changing: a module changes its additional config right now.
-func (file *Caddyfile) CheckFiles(caddyfile, dataDir string, running InForce, changing bool) error {
+// CheckFiles checks that the Caddyfile at caddyfile and the site blocks of the modules still
+// are what the adapter read. loading are the IDs of the modules that load other site blocks
+// right now.
+func (file *Caddyfile) CheckFiles(caddyfile, dataDir string, running InForce, loading []string) error {
 	// The adapter read the files in the process of the command. They
 	// have to hold the same still.
 	text, err := os.ReadFile(caddyfile)
@@ -116,16 +125,18 @@ func (file *Caddyfile) CheckFiles(caddyfile, dataDir string, running InForce, ch
 	if string(text) != file.Text {
 		return errors.New("ingress: another Caddyfile is in the file than the one the command read, run it again")
 	}
-	// With routes that cannot be read a start goes on without them. A
+	// With site blocks that cannot be read a start goes on without them. A
 	// reload would take them away.
-	additional, err := AdditionalCaddyfile(dataDir)
+	added, err := ReadSiteBlocksOfModules(dataDir)
 	if err != nil {
 		return fmt.Errorf("ingress: %w. The running config stays", err)
 	}
-	// A route that was loaded a moment ago runs before it is stored.
-	ahead := changing && additional != running.Additional
-	if additional != file.Additional || ahead {
-		return errors.New("ingress: the routes changed since the command read them, run it again")
+	for _, id := range modulesIn(added, file.SiteBlocksOfModules, running.SiteBlocksOfModules) {
+		// A site block that was loaded a moment ago runs before the module has stored it.
+		ahead := slices.Contains(loading, id) && added[id] != running.SiteBlocksOfModules[id]
+		if added[id] != file.SiteBlocksOfModules[id] || ahead {
+			return fmt.Errorf("ingress: the site blocks of the module %s changed since the command read them, run it again", id)
+		}
 	}
 	return nil
 }

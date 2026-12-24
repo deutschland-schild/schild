@@ -19,7 +19,7 @@ func ingressOf(caddyfile, dataDir string, inGroup bool) (*caddy_config.Ingress, 
 	group.Enabled = inGroup
 	group.SetDefaults()
 	n, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: config.Ingress{Caddyfile: caddyfile}}, DataDir: dataDir,
-		Loaded: map[string]modules.SchildServiceFactory{"schild.cluster": group, "schild.hot_path": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, "")
+		Loaded: map[string]modules.SchildServiceFactory{"schild.cluster": group, "schild.hot_path": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
 	return n.Ingress, err
 }
 

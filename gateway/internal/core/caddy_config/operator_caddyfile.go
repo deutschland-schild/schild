@@ -3,14 +3,13 @@ package caddy_config
 import (
 	"errors"
 	"os"
-	"slices"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// CheckCaddyfile adapts and checks the Caddyfile of cfg with the routes of the
-// data directory. The default storage root is <dataDir>/caddy. loaded are the modules of
+// CheckCaddyfile adapts and checks the Caddyfile of cfg with the site blocks the modules
+// add on the data directory. The default storage root is <dataDir>/caddy. loaded are the modules of
 // the config by their ID, with their settings.
 func CheckCaddyfile(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory) (*Ingress, error) {
 	ing, _, err := CheckCaddyfileForCommand(cfg, dataDir, loaded)
@@ -21,7 +20,7 @@ func CheckCaddyfile(cfg *config.Site, dataDir string, loaded map[string]modules.
 // ingress validate, schild preflight). note says what it could not look at,
 // for example because its user has no access to the data directory.
 func CheckCaddyfileForCommand(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory) (ing *Ingress, note string, err error) {
-	additional, err := AdditionalOrRefusal(cfg, dataDir)
+	added, err := SiteBlocksOrRefusal(cfg, dataDir)
 	if errors.Is(err, ErrKeptCaddyfile) {
 		return nil, "", err
 	}
@@ -29,19 +28,11 @@ func CheckCaddyfileForCommand(cfg *config.Site, dataDir string, loaded map[strin
 		note = err.Error()
 	}
 	var text []byte // nil: the file
-	if additional != "" {
+	if len(added) > 0 {
 		if text, err = os.ReadFile(cfg.Ingress.Caddyfile); err != nil {
 			return nil, note, err
 		}
 	}
-	n, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.CheckCaddyfile(text, additional)
+	n, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.CheckCaddyfile(text, added)
 	return n.Ingress, note, err
-}
-
-// WithAdditionalCaddyfile is the Caddyfile text with the additional config behind it.
-func WithAdditionalCaddyfile(text []byte, additional string) []byte {
-	if additional == "" {
-		return text
-	}
-	return slices.Concat(text, []byte("\n\n"), []byte(additional))
 }

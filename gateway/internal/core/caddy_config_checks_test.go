@@ -74,7 +74,7 @@ func TestModuleChecksTheConfigOfAReload(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				n, err := caddy_config.ConfigFor{Site: cfg, DataDir: filepath.Join(dir, "data"), Loaded: loaded.Factories}.CheckCaddyfile(text, "")
+				n, err := caddy_config.ConfigFor{Site: cfg, DataDir: filepath.Join(dir, "data"), Loaded: loaded.Factories}.CheckCaddyfile(text, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

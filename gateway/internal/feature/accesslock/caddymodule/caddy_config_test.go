@@ -54,7 +54,7 @@ func TestALockedWebsiteKeepsItsRoutes(t *testing.T) {
 		if running != nil {
 			f.RunningJSON, f.RunningWebsites = running.Ingress.JSON, running.Websites
 		}
-		return f.CheckCaddyfile(nil, "")
+		return f.CheckCaddyfile(nil, nil)
 	}
 	changes := map[string]struct {
 		caddyfile string

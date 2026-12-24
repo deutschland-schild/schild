@@ -112,10 +112,10 @@ var (
 )
 
 // IngressInForce is what this gateway runs: the config, the Caddyfile and the
-// config behind it.
+// site blocks of the dynamic routes behind it.
 func (gw *Gateway) IngressInForce() (cfgJSON, text []byte, additional string) {
 	n := gw.ingress.Now()
-	return n.JSON, n.Text, n.Additional
+	return n.JSON, n.Text, n.SiteBlocksOfModules["schild.dynamic_routes"]
 }
 
 // ReleaseMemory is the memory of releases of a node (noteReleased,

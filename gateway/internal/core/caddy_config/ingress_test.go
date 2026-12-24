@@ -28,7 +28,7 @@ func adapt(t *testing.T, caddyfile string) []byte {
 // checkedIngress is the config of a Caddyfile for a gateway with the hot path alone, which
 // brings the directive schild and the rule that a site has it.
 func checkedIngress(ingress config.Ingress, dataDir string) (*Ingress, error) {
-	n, err := ConfigFor{Site: &config.Site{Ingress: ingress}, DataDir: dataDir, Loaded: onlyHotPath()}.CheckCaddyfile(nil, "")
+	n, err := ConfigFor{Site: &config.Site{Ingress: ingress}, DataDir: dataDir, Loaded: onlyHotPath()}.CheckCaddyfile(nil, nil)
 	return n.Ingress, err
 }
 

@@ -42,6 +42,13 @@ func PrintCaddyfileFindings(w io.Writer, cfg *config.Site, ing *Ingress, err err
 			}
 			fmt.Fprintf(w, "  site      %s: %s\n", s.Name(), state)
 		}
+		for _, added := range ing.Check.HostsOfModules {
+			hosts := make([]string, len(added.Hosts))
+			for i, host := range added.Hosts {
+				hosts[i] = hostText(host)
+			}
+			fmt.Fprintf(w, "  module    %s added the sites of: %s\n", added.Module, strings.Join(hosts, ", "))
+		}
 		for _, warn := range ing.Check.Warnings {
 			fmt.Fprintf(w, "  warning   %s\n", warn)
 		}

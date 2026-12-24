@@ -134,7 +134,7 @@ func TestReloadWithOlderRoutesRefused(t *testing.T) {
 	var older []byte
 	refused := func() {
 		t.Helper()
-		if err := caddy.Load(older, true); err == nil || !strings.Contains(err.Error(), "the routes changed") {
+		if err := caddy.Load(older, true); err == nil || !strings.Contains(err.Error(), "the site blocks of the module schild.dynamic_routes changed") {
 			t.Errorf("a reload with older routes: %v", err)
 		}
 	}
