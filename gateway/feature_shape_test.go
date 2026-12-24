@@ -303,6 +303,9 @@ func TestCoreImportsNoFeature(t *testing.T) {
 	}
 }
 
+// lookups are the methods of modules.BuiltModules.
+var lookups = []string{"FindRequired", "FindOrAbsent", "FindAll"}
+
 // TestModulesAreLookedUpOnlyAtTheStart: a service finds the other modules in Connect and
 // keeps them in fields, so that no request and no call searches for one. The core does it
 // where it makes the modules, and the app module schild where it hands the running gateway to
@@ -318,7 +321,7 @@ func TestModulesAreLookedUpOnlyAtTheStart(t *testing.T) {
 			}
 			ast.Inspect(declaration, func(node ast.Node) bool {
 				if selector, ok := node.(*ast.SelectorExpr); ok {
-					if name := selector.Sel.Name; slices.Contains([]string{"FindRequired", "FindOrAbsent", "FindAll"}, name) {
+					if name := selector.Sel.Name; slices.Contains(lookups, name) {
 						t.Errorf("%s: %s outside of Connect (CODING_GUIDELINES.md, section 8)", file.position(node), name)
 					}
 				}
@@ -427,11 +430,12 @@ func parseGateway(t *testing.T) *gatewaySource {
 	return source
 }
 
-func (s *gatewaySource) addUsedNames(file *sourceFile) {
+// importedFolders are the packages of the gateway that the file imports, by the name they have in it.
+func (f *sourceFile) importedFolders() map[string]string {
 	imported := map[string]string{}
-	for _, spec := range file.syntax.Imports {
+	for _, spec := range f.syntax.Imports {
 		folder, ours := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
-		if !ours || folder == file.folder {
+		if !ours || folder == f.folder {
 			continue
 		}
 		name := filepath.Base(folder)
@@ -440,6 +444,11 @@ func (s *gatewaySource) addUsedNames(file *sourceFile) {
 		}
 		imported[name] = folder
 	}
+	return imported
+}
+
+func (s *gatewaySource) addUsedNames(file *sourceFile) {
+	imported := file.importedFolders()
 	ast.Inspect(file.syntax, func(node ast.Node) bool {
 		if selector, ok := node.(*ast.SelectorExpr); ok {
 			if name, ok := selector.X.(*ast.Ident); ok && imported[name.Name] != "" {
@@ -471,7 +480,8 @@ func (s *gatewaySource) featureProblems(name string) []string {
 		}
 	}
 	problems = append(problems, s.packageCommentProblems(name, folder)...)
-	problems = append(problems, s.forFolderProblems(folder)...)
+	problems = append(problems, s.hostFileProblems(name, folder)...)
+	problems = append(problems, s.calledFromHotPathProblems(name, folder)...)
 	if slices.Contains(commandsOnly, name) {
 		if !s.registersCommand(folder + "/caddymodule") {
 			problems = append(problems, "caddymodule registers no command")
@@ -525,18 +535,162 @@ func (s *gatewaySource) packageCommentProblems(name, folder string) []string {
 	return problems
 }
 
-// forFolderProblems: what a feature does for a host lies in a file, impl/for_<host>.go. So
-// for_ is the name of a file only, never of a folder (RFC-0174, 3.5).
-func (s *gatewaySource) forFolderProblems(folder string) []string {
+// fileOfHost is the name of a host in impl/for_<host>.go where the folder of the host has another
+// name. Any other feature is its own host.
+var fileOfHost = map[string]string{
+	"agentapi":       "agent_api",
+	"dashboard":      "dashboard_api",
+	"integrationapi": "integration_api",
+}
+
+// aboutCaddyConfig are the interfaces of internal/core/modules about the config of Caddy, which is
+// a host of its own (impl/for_caddy_config.go). The others there are the life of a module, or one
+// question to it, and have no file.
+var aboutCaddyConfig = []string{"ChangesCaddyConfig", "ChecksCaddyConfig", "ChecksUnknownSites", "LoadsSiteBlocks", "ProvidesSiteBlocks"}
+
+// hostFileProblems: the guards of the service and of the factory are the list of what a module
+// does for others, and what it does for one host lies in one file, impl/for_<host>.go. So the file
+// is there exactly when a guard names an interface of that host. for_ is the name of a file only,
+// never of a folder (RFC-0174, 3.5).
+func (s *gatewaySource) hostFileProblems(name, folder string) []string {
 	var problems []string
-	for _, file := range s.code(folder, true) {
-		for part := range strings.SplitSeq(file.folder, "/") {
-			if strings.HasPrefix(part, "for_") {
-				problems = append(problems, fmt.Sprintf("%s: %s is a folder, what a feature does for a host lies in a file impl/for_<host>.go", file.path, part))
-			}
+	guarded := map[string]string{} // by host, an interface of it
+	for _, guard := range s.guardsOfModule(folder) {
+		if host := hostOf(name, guard); host != "" {
+			guarded[host] = guard.String()
+		}
+	}
+	files := map[string]bool{}
+	for _, file := range s.files {
+		if file.folder != folder && !strings.HasPrefix(file.folder, folder+"/") {
+			continue
+		}
+		if slices.ContainsFunc(strings.Split(file.folder, "/"), func(part string) bool { return strings.HasPrefix(part, "for_") }) {
+			problems = append(problems, fmt.Sprintf("%s: for_ is the name of a file, never of a folder: put it into impl/for_<host>.go", file.path))
+		}
+		host, ok := strings.CutPrefix(strings.TrimSuffix(filepath.Base(file.path), ".go"), "for_")
+		if !ok || file.isTest {
+			continue
+		}
+		if file.folder != folder+"/impl" {
+			problems = append(problems, fmt.Sprintf("%s: a file for_<host>.go lies in impl, and a package below it is named after what it holds", file.path))
+			continue
+		}
+		files[host] = true
+		if guarded[host] == "" {
+			problems = append(problems, fmt.Sprintf("%s: no guard of the service or the factory names an interface of this host", file.path))
+		}
+	}
+	for _, host := range slices.Sorted(maps.Keys(guarded)) {
+		if !files[host] {
+			problems = append(problems, fmt.Sprintf("a guard names %s, and there is no impl/for_%s.go", guarded[host], host))
 		}
 	}
 	return problems
+}
+
+// hostOf is the <host> of impl/for_<host>.go for a guard of the feature name, "" for an interface
+// that needs no such file: one of the feature itself, and most of the core.
+func hostOf(name string, guard moduleGuard) string {
+	if guard.folder == "internal/core/modules" && slices.Contains(aboutCaddyConfig, guard.name) {
+		return "caddy_config"
+	}
+	host := featureOf(guard.folder)
+	if host == name {
+		return ""
+	}
+	if file := fileOfHost[host]; file != "" {
+		return file
+	}
+	return host
+}
+
+// moduleGuard is one interface that the service or the factory of a feature is made for.
+type moduleGuard struct {
+	folder, name string // of the interface
+	onFactory    bool
+}
+
+func (g moduleGuard) String() string { return filepath.Base(g.folder) + "." + g.name }
+
+// guardsOfModule are the guards of <Name>Service and <Name>ServiceFactory that name an interface of
+// the gateway. Those of Caddy, and those of the types behind a service, are left out.
+func (s *gatewaySource) guardsOfModule(folder string) []moduleGuard {
+	var guards []moduleGuard
+	for _, file := range slices.Concat(s.code(folder+"/impl", false), s.code(folder+"/caddymodule", false)) {
+		imported := file.importedFolders()
+		for _, decl := range file.syntax.Decls {
+			for _, spec := range guardsOf(decl) {
+				conversion, ok := spec.Values[0].(*ast.CallExpr)
+				if !ok {
+					continue
+				}
+				guarded := typeName(conversion.Fun)
+				onFactory := strings.HasSuffix(guarded, "ServiceFactory")
+				if !onFactory && !strings.HasSuffix(guarded, "Service") {
+					continue
+				}
+				from, name, _ := strings.Cut(selectorText(spec.Type), ".")
+				if imported[from] != "" {
+					guards = append(guards, moduleGuard{folder: imported[from], name: name, onFactory: onFactory})
+				}
+			}
+		}
+	}
+	return guards
+}
+
+// foundButNotAsked are features that the hot path finds in Connect, and calls nothing of while a
+// request runs: of metrics it takes the counters once.
+var foundButNotAsked = []string{"metrics"}
+
+// calledFromHotPathProblems: called_from_hot_path.go says what runs of a feature with a request. So
+// it is there exactly when the hot path asks the feature.
+func (s *gatewaySource) calledFromHotPathProblems(name, folder string) []string {
+	asked := s.hotPathFinds(folder) && !slices.Contains(foundButNotAsked, name)
+	exists := slices.ContainsFunc(s.code(folder, false), func(file *sourceFile) bool {
+		return filepath.Base(file.path) == "called_from_hot_path.go"
+	})
+	switch {
+	case asked && !exists:
+		return []string{"the hot path asks the feature, and there is no called_from_hot_path.go"}
+	case !asked && exists:
+		return []string{"there is a called_from_hot_path.go, and the hot path does not ask the feature"}
+	}
+	return nil
+}
+
+// hotPathFinds reports whether the hot path looks for the module of another feature. It does so
+// with a type of the top package of that feature, or with its value for "not there".
+func (s *gatewaySource) hotPathFinds(folder string) (found bool) {
+	const hotPath = "internal/feature/hot_path"
+	if folder == hotPath {
+		return false
+	}
+	for _, file := range s.code(hotPath, true) {
+		imported := file.importedFolders()
+		ast.Inspect(file.syntax, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			lookup := call.Fun
+			if typed, ok := lookup.(*ast.IndexExpr); ok {
+				lookup = typed.X
+			}
+			if selector, ok := lookup.(*ast.SelectorExpr); !ok || !slices.Contains(lookups, selector.Sel.Name) {
+				return true
+			}
+			ast.Inspect(call, func(node ast.Node) bool {
+				if name, ok := node.(*ast.Ident); ok {
+					found = found || imported[name.Name] == folder
+				}
+				return true
+			})
+			return true
+		})
+	}
+	return found
 }
 
 func (s *gatewaySource) registersCommand(folder string) (found bool) {
