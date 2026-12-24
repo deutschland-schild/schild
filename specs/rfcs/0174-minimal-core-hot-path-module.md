@@ -1064,6 +1064,17 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The shape test refuses every folder `for_<host>` of a feature, without an exception. Open: it does not compare the files `impl/for_<host>.go` with the guards yet (section 3.5, point 3).
   - Left for a later step: the package tree in section 3.1 still shows `for_caddy_config/` and `for_cluster/` as folders, and the table in `gateway/AGENTS.md` still names `for_dashboard_api/`, `for_integration_api/`, `for_agent_api/`, `for_preflight/` and `for_cluster/`. `TestMonitorPerWebsite` in `monitoring/impl` fails now and then at its count of visitors (3 of 1500 runs). This step did not change that package.
   - Not run yet: the integration tests, the tests of `internal/core`, the race detector, `make contracts-test`, `pnpm check` and the build of the website. `go test .` in `gateway/` and `make gateway-unit` ran and pass.
-- [ ] German user docs (`schild off`, the name of a website, WebSockets over a reload)
+- [x] German user docs (`schild off`, the name of a website, WebSockets over a reload)
+  - The pages, all in `docs/gateway/`:
+    - `02-betrieb.md` has two new sections. "Websites im Caddyfile" covers `schild`, `schild off` and `schild { name … }` with snippets, what belongs to the name of a website and what a new name does. "Offene Verbindungen bei Reload und Stopp" covers the 5 minutes for WebSockets, the 30 seconds for requests, `1ms` in place of `0`, and HTTP/3. The upgrade part, the notes on the plugin, the way back to Caddy, the metrics and the known limits follow.
+    - `00-installieren.md` has `schild off` and the way back to Caddy, `01-funktionen.md` where the list of websites comes from, `04-integration-api.md` that the ID of a website is its name, and `README.md` the new contents.
+    - `03-cluster.md` no longer says that a long download over HTTP/1.1 or HTTP/2 breaks off after a reload. It also says that a website needs the same name on every gateway.
+  - This settles the two notes above that left work for the user docs, at the websites from the site blocks and at `grace_period`.
+  - The docs name two limits: WebSockets open only over HTTP/1.1 on a website with `schild`, and a Caddy built with the plugin gets neither the 5 minutes nor the 30 seconds by default.
+  - Open, read in the code and not tried: `accesslock` compares the names only when a config is running. After a restart with another first host, a locked website is open under its new name. The docs warn of this; a warning or a refusal at the start is to decide.
+  - Open: the docs say to set the routes of `/api/v0/routes` again after the upgrade. Whether a group brings them back from its records in `cluster.db` was not checked.
+  - Open: with a refused Caddyfile, `schild preflight` prints `result: REFUSE (Caddyfile)`, then `result: PASS` for its own checks of the keys, and then the error. The docs do not mention it.
+  - Left for the next release: `00-installieren.md` still names the image `0.1.0-alpha.17`, which does not know `schild off`.
+  - Not run yet: the integration tests and the build of the website. The snippets for `schild`, `schild_name` and `schild_off` went through `schild ingress validate --adapt-only` only. What the docs say about open connections was taken from the notes above and `FEAT-01` and not tried again.
 - [ ] ADR for the lasting rules, with the acceptance of this RFC
 - [ ] Independent review (tier 3)
