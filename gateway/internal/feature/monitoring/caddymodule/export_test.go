@@ -1,8 +1,8 @@
 package caddymodule
 
-import "github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+import "github.com/deutschland-schild/schild/gateway/internal/core/modules"
 
-// References are the configs that hold the counting of the gateway with st.
-func References(st *store.Store) int {
-	return monitoringStates.References(st)
+// References are the configs that hold the counting of a gateway.
+func References(gateway *modules.GatewayIdentity) int {
+	return monitoringStates.References(gateway)
 }

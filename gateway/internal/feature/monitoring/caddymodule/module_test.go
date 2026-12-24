@@ -39,7 +39,7 @@ const visitor = "203.0.113.77"
 // it ends after the reload, and each one counts once.
 func TestCountingOutlivesAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
-	st := h.Gateway.Store
+	gateway := h.Gateway.Identity
 	reached, release := make(chan struct{}), make(chan struct{})
 	h.Backend.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/slow" {
@@ -58,7 +58,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 	module, loops := apptest.Module[*impl.MonitoringService](h), startedLoops(h)
 	numbers, requests := module.Numbers(), module.Requests()
 	aTick(t, numbers)
-	if n := caddymodule.References(st); n != 1 {
+	if n := caddymodule.References(gateway); n != 1 {
 		t.Fatalf("after the start: %d references", n)
 	}
 	want := 0
@@ -84,7 +84,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 		if now.Numbers() != numbers || now.Requests() != requests {
 			t.Error("the reload opened the files again")
 		}
-		if n, l := caddymodule.References(st), monitoringLoops(); n != 1 || !slices.Equal(l, loops) {
+		if n, l := caddymodule.References(gateway), monitoringLoops(); n != 1 || !slices.Equal(l, loops) {
 			t.Errorf("after the reload: %d references, loops %v, want %v", n, l, loops)
 		}
 		h.WaitFor("every request in the ring", func() bool { return inRing(t, requests) == want })
@@ -92,7 +92,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if n, l := caddymodule.References(st), monitoringLoops(); n != 0 || len(l) != 0 {
+	if n, l := caddymodule.References(gateway), monitoringLoops(); n != 0 || len(l) != 0 {
 		t.Errorf("after the stop: %d references, loops %v", n, l)
 	}
 	if got := counted(t, filepath.Join(h.Dir, "data")); got != int64(want) {
@@ -158,7 +158,7 @@ func TestReloadWithOtherSettings(t *testing.T) {
 // cannot start closes nothing of the one that runs.
 func TestFailedReloadLeavesTheCounting(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
-	st := h.Gateway.Store
+	gateway := h.Gateway.Identity
 	module, loops := apptest.Module[*impl.MonitoringService](h), startedLoops(h)
 	aTick(t, module.Numbers())
 	busy, err := net.Listen("tcp", "127.0.0.1:0")
@@ -178,7 +178,7 @@ func TestFailedReloadLeavesTheCounting(t *testing.T) {
 		t.Fatal("a reload with a busy listener succeeded")
 	}
 	http.DefaultClient.CloseIdleConnections()
-	if n, l := caddymodule.References(st), monitoringLoops(); n != 1 || !slices.Equal(l, loops) {
+	if n, l := caddymodule.References(gateway), monitoringLoops(); n != 1 || !slices.Equal(l, loops) {
 		t.Errorf("after the failed reload: %d references, loops %v, want %v", n, l, loops)
 	}
 	_ = h.Visit("GET", "/", visitor, "", "").Body.Close()
@@ -186,7 +186,7 @@ func TestFailedReloadLeavesTheCounting(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if n, l := caddymodule.References(st), monitoringLoops(); n != 0 || len(l) != 0 {
+	if n, l := caddymodule.References(gateway), monitoringLoops(); n != 0 || len(l) != 0 {
 		t.Errorf("after the stop: %d references, loops %v", n, l)
 	}
 	if got := counted(t, filepath.Join(h.Dir, "data")); got != 1 {
@@ -224,7 +224,7 @@ func TestRefusedConfigs(t *testing.T) {
 	if err := read(); err == nil {
 		t.Error("metrics.db is open after the last config")
 	}
-	if n := caddymodule.References(c.Store); n != 0 {
+	if n := caddymodule.References(c.Gateway); n != 0 {
 		t.Errorf("%d references", n)
 	}
 }
@@ -294,7 +294,7 @@ func core(t *testing.T) modules.SchildCore {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	cfg, log := &config.Site{}, slog.New(slog.DiscardHandler)
-	return modules.SchildCore{Store: st, DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
+	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), Store: st, DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
 		Events: eventlog.New(st, "test", nil, log), Started: time.Now(),
 		ForMonitoring: modules.ForMonitoring{EvalSlots: func() (used, most int64) { return 0, 1 }, StoreCapUnreachable: func() bool { return false }}}
 }

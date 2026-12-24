@@ -142,7 +142,7 @@ func TestModulesStartAndStopInTheOrderOfTheirSlots(t *testing.T) {
 		fmt.Sprint(modules.StopSlotCluster, " audit store"),
 		fmt.Sprint(modules.StopSlotMonitoring, " audit store"),
 		fmt.Sprint(modules.StopSlotAuditLog, " audit store"),
-		fmt.Sprint(modules.StopSlotStorage, " store"),
+		fmt.Sprint(modules.StopSlotStorage, " "), // the storage stops in this slot too, before the module of the test
 	}
 	if !slices.Equal(steps.stopped, want) {
 		t.Errorf("stopped\n%q, want\n%q", steps.stopped, want)

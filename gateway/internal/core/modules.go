@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -65,6 +67,8 @@ type moduleSet struct {
 	dashboard dashboard.HasListener
 	// group is the module that shares with the other gateways.
 	group group.HasGroup
+	// storage is schild.storage. No config runs without it.
+	storage storage.Storage
 	// caddyfile changes the Caddyfile while the gateway runs.
 	caddyfile          modules.LoadsSiteBlocks
 	takeSettings       []modules.TakesSettings
@@ -93,7 +97,7 @@ func (gw *Gateway) HotPath() hot_path.HotPath { return gw.modules.Load().hotPath
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
-	return modules.SchildCore{Store: gw.Store, Audit: gw.Audit, Events: gw.Events, Sites: gw.Sites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
+	return modules.SchildCore{Gateway: gw.Identity, Store: gw.Store, Audit: gw.Audit, Events: gw.Events, Sites: gw.Sites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
 		InGroup: gw.groupNodeID != "", GroupHashKey: gw.groupHashKey,
 		Caddyfile:   runningCaddyfile{gw},
 		Started:     gw.started,
@@ -111,6 +115,8 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 
+const storageModule = "schild.storage"
+
 // makeModules takes the modules of a config with the settings next through Build, Connect
 // and Load. They do not work yet: useModules puts them to work. After an error none of
 // them does, and the modules that run stay as they are.
@@ -124,8 +130,12 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), factories: from, settings: loaded.Settings, atConfigEnd: loaded.AtConfigEnd}
 	set.next.Store(next)
-	core := gw.coreOf(set)
+	// The storage first: some modules still read in Build what they have stored.
+	slices.SortStableFunc(set.ids, func(a, b string) int {
+		return cmp.Compare(boolf(b == storageModule), boolf(a == storageModule))
+	})
 	for _, id := range set.ids {
+		core := gw.coreOf(set)
 		m, err := from[id].Build(ctx, core)
 		if err != nil {
 			return nil, fmt.Errorf("module %s: %w", id, err)
@@ -134,8 +144,18 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 			return nil, fmt.Errorf("module %s: %w", id, err)
 		}
 		set.running = append(set.running, m)
+		if m, ok := m.(storage.Storage); ok {
+			if err := gw.useStorage(ctx, m, next); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := set.connect(); err != nil {
+		return nil, err
+	}
+	// The core needs it too. After connect, whose error names the module that lacks it.
+	var err error
+	if set.storage, err = modules.FindRequired[storage.Storage](set.running); err != nil {
 		return nil, err
 	}
 	if err := set.load(ctx); err != nil {

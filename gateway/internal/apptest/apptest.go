@@ -324,7 +324,7 @@ func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.hot_path", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.metrics", "schild.monitoring"} {
+	for _, id := range []string{"schild.hot_path", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.metrics", "schild.monitoring", "schild.storage"} {
 		only[id] = all[id]
 	}
 	return only
@@ -561,8 +561,8 @@ func (h *Harness) Stop() error {
 			}
 		}
 	}
-	h.endModules()
-	return h.Gateway.Store.Close()
+	h.endModules() // the storage closes schild.db
+	return nil
 }
 
 // Close stops everything.

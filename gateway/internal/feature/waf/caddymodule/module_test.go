@@ -19,12 +19,12 @@ import (
 // stop of the gateway ends both.
 func TestRulesOutliveAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
-	st := h.Gateway.Store
+	gateway := h.Gateway.Identity
 	module := apptest.Module[*impl.WAFService](h)
 	var loops []string
 	h.WaitFor("the updates of the hub", func() bool { loops = hubLoops(); return len(loops) > 0 }) // the goroutine has its first turn after the start
 	inst := module.Engine.Current()
-	if n := caddymodule.References(st); n != 1 || len(loops) != 1 {
+	if n := caddymodule.References(gateway); n != 1 || len(loops) != 1 {
 		t.Fatalf("after the start: %d references, loops %v", n, loops)
 	}
 	for range 2 {
@@ -39,14 +39,14 @@ func TestRulesOutliveAReload(t *testing.T) {
 		if module.Engine.Current() != inst {
 			t.Error("the reload built the rules again")
 		}
-		if n, l := caddymodule.References(st), hubLoops(); n != 1 || !slices.Equal(l, loops) {
+		if n, l := caddymodule.References(gateway), hubLoops(); n != 1 || !slices.Equal(l, loops) {
 			t.Errorf("after the reload: %d references, loops %v, want %v", n, l, loops)
 		}
 	}
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if n, l := caddymodule.References(st), hubLoops(); n != 0 || len(l) != 0 {
+	if n, l := caddymodule.References(gateway), hubLoops(); n != 0 || len(l) != 0 {
 		t.Errorf("after the stop: %d references, loops %v", n, l)
 	}
 }

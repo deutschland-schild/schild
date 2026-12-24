@@ -6,7 +6,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 type testState struct{ closed int }
@@ -19,9 +18,9 @@ func (s *testState) Destruct() error {
 func newTestState() *testState { return new(testState) }
 
 func TestStateLivesUntilTheLastConfigEnds(t *testing.T) {
-	pool, gateway := New[*testState](), new(store.Store)
-	before, endBefore := test_config.New(t, modules.SchildCore{Store: gateway})
-	after, endAfter := test_config.New(t, modules.SchildCore{Store: gateway})
+	pool, gateway := New[*testState](), new(modules.GatewayIdentity)
+	before, endBefore := test_config.New(t, modules.SchildCore{Gateway: gateway})
+	after, endAfter := test_config.New(t, modules.SchildCore{Gateway: gateway})
 	state := pool.Take(before, newTestState)
 	if pool.Take(after, newTestState) != state {
 		t.Fatal("the config after a reload has a state of its own")
@@ -34,7 +33,7 @@ func TestStateLivesUntilTheLastConfigEnds(t *testing.T) {
 	if state.closed != 1 {
 		t.Fatalf("closed %d times after the last config, want once", state.closed)
 	}
-	next, endNext := test_config.New(t, modules.SchildCore{Store: gateway})
+	next, endNext := test_config.New(t, modules.SchildCore{Gateway: gateway})
 	defer endNext()
 	if pool.Take(next, newTestState) == state {
 		t.Fatal("a closed state came back")
@@ -43,8 +42,8 @@ func TestStateLivesUntilTheLastConfigEnds(t *testing.T) {
 
 func TestEveryGatewayHasItsOwnState(t *testing.T) {
 	pool := New[*testState]()
-	one, endOne := test_config.New(t, modules.SchildCore{Store: new(store.Store)})
-	two, endTwo := test_config.New(t, modules.SchildCore{Store: new(store.Store)})
+	one, endOne := test_config.New(t, modules.SchildCore{Gateway: new(modules.GatewayIdentity)})
+	two, endTwo := test_config.New(t, modules.SchildCore{Gateway: new(modules.GatewayIdentity)})
 	defer endTwo()
 	a, b := pool.Take(one, newTestState), pool.Take(two, newTestState)
 	if a == b {
@@ -57,14 +56,14 @@ func TestEveryGatewayHasItsOwnState(t *testing.T) {
 }
 
 func TestNothingStaysAfterAnError(t *testing.T) {
-	pool, gateway := New[*testState](), new(store.Store)
-	refused, endRefused := test_config.New(t, modules.SchildCore{Store: gateway})
+	pool, gateway := New[*testState](), new(modules.GatewayIdentity)
+	refused, endRefused := test_config.New(t, modules.SchildCore{Gateway: gateway})
 	broken := errors.New("broken")
 	if _, err := pool.TakeOrLoad(refused, func() (*testState, error) { return nil, broken }); !errors.Is(err, broken) {
 		t.Fatalf("error %v, want that of load", err)
 	}
 	endRefused()
-	next, endNext := test_config.New(t, modules.SchildCore{Store: gateway})
+	next, endNext := test_config.New(t, modules.SchildCore{Gateway: gateway})
 	defer endNext()
 	if pool.Take(next, newTestState) == nil {
 		t.Fatal("no state after an error")

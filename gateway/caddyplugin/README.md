@@ -15,10 +15,12 @@ xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/sta
 ```
 
 `caddyplugin/standard` is the core with all modules, as in the `schild` binary.
-`caddyplugin` alone is the core. It starts and passes requests on, but nothing
-inspects them. A build without one of the modules does not have what that module does,
-and schild does not warn about it: a stored access lock, for example, is not enforced
-without `schild.accesslock`.
+`caddyplugin` alone is the core. It needs the modules `schild.hot_path`, which is the way
+of a request, and `schild.storage`, which keeps `schild.db`, and refuses to start without
+them. With these two it passes requests on, but nothing inspects them. A build without one
+of the other modules does not have what
+that module does, and schild does not warn about it: a stored access lock, for example, is
+not enforced without `schild.accesslock`.
 
 The resulting `caddy` binary serves your sites, terminates TLS/ACME and
 hands every request of a site with the `schild` directive to the Schild gate.

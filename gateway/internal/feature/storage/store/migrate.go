@@ -117,22 +117,59 @@ func Check(path string) error {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
+	db, _, err := openReadOnly(path)
+	if err != nil {
+		return err
+	}
+	return db.Close()
+}
+
+// OpenForReading opens the database at path without changing anything: no file is created,
+// no schema upgraded, and every write fails. A database that is not there is
+// os.ErrNotExist, one of an older release ErrNeedsUpgrade.
+func OpenForReading(path string) (*Store, error) {
+	if _, err := os.Stat(path); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	db, version, err := openReadOnly(path)
+	if err != nil {
+		return nil, err
+	}
+	if version != latestVersion() {
+		_ = db.Close()
+		return nil, needsUpgrade(path, version)
+	}
+	return &Store{db: db, path: path}, nil
+}
+
+// openReadOnly opens a database that is there, and refuses one that this build cannot use.
+func openReadOnly(path string) (db *sql.DB, version int, err error) {
 	mode := "mode=ro"
 	if _, err := os.Stat(path + "-wal"); errors.Is(err, os.ErrNotExist) {
 		// Nobody has it open. Without this SQLite would leave a -wal and a
-		// -shm file of the user who runs the check.
+		// -shm file of the user who reads it.
 		mode += "&immutable=1"
 	}
-	db, err := sql.Open("sqlite", "file:"+path+"?"+mode+"&_pragma=busy_timeout(10000)")
+	db, err = sql.Open("sqlite", "file:"+path+"?"+mode+"&_pragma=busy_timeout(10000)")
 	if err != nil {
-		return fmt.Errorf("store: %w", err)
+		return nil, 0, fmt.Errorf("store: %w", err)
 	}
-	defer func() { _ = db.Close() }()
 	version, empty, err := schemaState(db)
 	if err != nil {
-		return fmt.Errorf("%w (%s)", err, path)
+		err = fmt.Errorf("%w (%s)", err, path)
+	} else {
+		err = refuse(path, version, empty)
 	}
-	return refuse(path, version, empty)
+	if err != nil {
+		_ = db.Close()
+		return nil, 0, err
+	}
+	return db, version, nil
+}
+
+func needsUpgrade(path string, version int) error {
+	return fmt.Errorf("%w: %s has schema version %d, this build of schild needs %d. Restart schild: `schild run` upgrades the database at start and keeps a backup copy next to it",
+		ErrNeedsUpgrade, path, version, latestVersion())
 }
 
 // initSchema brings the file to the newest schema. A new or empty file gets
@@ -156,8 +193,7 @@ func initSchema(db *sql.DB, path string, migrate bool, log *slog.Logger) error {
 	}
 	if !empty {
 		if !migrate {
-			return fmt.Errorf("%w: %s has schema version %d, this build of schild needs %d. Restart schild: `schild run` upgrades the database at start and keeps a backup copy next to it",
-				ErrNeedsUpgrade, path, version, latest)
+			return needsUpgrade(path, version)
 		}
 		// The copy is made before the write transaction. One gateway per data
 		// directory (control.Lock) keeps other writers away in between; the

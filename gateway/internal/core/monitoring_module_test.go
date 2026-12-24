@@ -12,8 +12,9 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	storage "github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -65,23 +66,15 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 	}
 }
 
-// budgetSeen notes the storage budget the monitoring gets.
-type budgetSeen struct {
-	monitoring.Numbers
-	got chan monitoring.StorageBudget
-}
-
-func (b budgetSeen) SetStorageBudget(s monitoring.StorageBudget) {
-	b.Numbers.SetStorageBudget(s)
-	b.got <- s
-}
-
-// TestMonitoringLearnsOfTheStorage: the limit of schild.db and the storage budget
-// are the gateway's to check, and the monitoring shows both as hints.
+// TestMonitoringLearnsOfTheStorage: the storage checks the limit of schild.db, and the
+// monitoring shows it as a hint.
 func TestMonitoringLearnsOfTheStorage(t *testing.T) {
-	budget := make(chan monitoring.StorageBudget, 1)
-	h := apptest.New(t, apptest.Options{Extra: "retention: {max_size_mb: 10}\n", BeforeLoops: func(gw *core.Gateway) {
+	apptest.New(t, apptest.Options{Extra: "retention: {max_size_mb: 10}\n", BeforeLoops: func(gw *core.Gateway) {
 		m := gw.MonitorImpl()
+		kept, err := modules.FindRequired[*storage.StorageService](gw.RunningModules())
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, is := range []bool{true, false} {
 			// A setting is no event, so the size cap may not delete it.
 			big := []byte{}
@@ -91,21 +84,12 @@ func TestMonitoringLearnsOfTheStorage(t *testing.T) {
 			if err := gw.Store.Put(t.Context(), "test_big_value", big); err != nil {
 				t.Fatal(err)
 			}
-			gw.Retention.RunOnce(t.Context())
+			kept.CleanUp(t.Context())
 			now := time.Now()
 			m.Sample(now)
 			if got := m.Snapshot(now).Schild.StoreCapUnreachable; got != is {
 				t.Errorf("the monitoring reads %v, want %v", got, is)
 			}
 		}
-		gw.Monitor = budgetSeen{Numbers: m, got: budget}
 	}})
-	select {
-	case got := <-budget:
-		if f := h.Gateway.StorageBudget(); got != f.Hint() || got.Path == "" {
-			t.Errorf("the monitoring got %+v, the check says %+v", got, f)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("no storage budget after the start")
-	}
 }

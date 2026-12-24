@@ -23,7 +23,6 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
-	"storage",
 	"waf_crowdsec",
 }
 
@@ -319,7 +318,6 @@ var coreStillImports = map[string][]string{
 	"internal/core/modules":                {"storage"},
 	"internal/core/released_clients":       {"storage"},
 	"internal/core/start_checks":           {"dashboard", "monitoring", "storage"},
-	"internal/core/state_pool":             {"storage"},
 	"internal/core/status_command":         {"allowlist", "dashboard", "storage"},
 }
 

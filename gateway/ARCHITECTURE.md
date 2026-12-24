@@ -15,7 +15,7 @@ needs, and features that can be left out. Every feature but `waf_crowdsec` and
 | Folder | What lies there |
 | --- | --- |
 | `core/` | The wiring root, and what every feature needs: the config of Caddy for one application and the modules of the build (`caddymodule`), how a Caddy module finds the gateway of its config (`gateway_of_config`), the way of a config to Caddy with the checks of a Caddyfile (`caddy_config`), `auditlog`, `eventlog`, `sites`, `stats`, `released_clients`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
-| `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/gate`), the limits of connections and memory and the waiting page (`impl/admission`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `storage` (`storage/store`: SQLite, `storage/retention`: what deletes old data, `storage/diskbudget`: the space on the disk), `waf`, `waf_crowdsec` |
+| `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/gate`), the limits of connections and memory and the waiting page (`impl/admission`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `storage` (`schild.db`; `storage/store`: SQLite, `storage/retention`: what deletes old data, `storage/diskbudget`: the space on the disk), `waf`, `waf_crowdsec` |
 | `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
@@ -23,7 +23,7 @@ needs, and features that can be left out. Every feature but `waf_crowdsec` and
 `internal/feature/hot_path/impl/gate` is the request path proper: it drives one HTTP request through
 attribution, limits, the timed WAF phases, the decision and the hand-over to
 the reverse proxy. `internal/core` is the **explicit wiring root**: it loads
-configuration, opens local storage, constructs every component and runs the
+configuration, constructs every component and runs the
 background loops. Caddy starts it: `caddyplugin` holds the app module `schild`,
 which checks a config in `Provision`, starts `internal/core` in `Start`, keeps it
 across reloads in a pool keyed by the data directory, and hands the module
@@ -115,7 +115,7 @@ the `schild` binary imports it.
   | `StopSlot` | `Features`, `Events`, `Listeners`, `Cluster`, `Monitoring`, `AuditLog`, `Storage` |
 
   Listeners take events or requests, such as `export`. Features are everyone else. The
-  storage, the audit log, the event log and the background loops of the gateway are no
+  audit log, the event log and the background loops of the gateway are no
   modules: the core starts and ends them itself, where their slot stands
   (`Gateway.Loops`, `Gateway.stop`). TEMPORARY (RFC-0174). When the gateway ends,
   `modules.AnswersCalls` comes before any module stops, so that a running call still
@@ -144,6 +144,11 @@ the `schild` binary imports it.
   `state_pool.StatePool` of the package `caddymodule`. The core gives it back
   when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).
   Never keep more there.
+- *What is stored* belongs to the module `schild.storage`. It opens `schild.db` in its
+  `Build` and closes it when the last config ends. The core opens no database. Factories
+  and commands that need stored data before any `Build` read it with
+  `storage.OpenForReading`, which changes no file. The gateway does not start without this
+  module, and the error names the module that needs it.
 - *What the core asks any module* lies in `core/modules`: `guard.go` holds a check
   that answers a request itself, `reload.go`
   what a reload asks. `for_now.go` holds what the core still does for single
@@ -153,7 +158,7 @@ the `schild` binary imports it.
   bot catalogue, `feature/dashboard`, `feature/agentapi` and `feature/integrationapi`
   the endpoints others add, `feature/jobs` the work a module wants done once per
   period, `feature/cluster` what a module shares with its group (each says it in its
-  folder `for_cluster`, and `cluster` names no feature).
+  folder `for_cluster`, and `cluster` names no feature but the storage).
   `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package
   comment when it has none, `impl/` holds the code, and `caddymodule/` registers

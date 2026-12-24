@@ -1,6 +1,6 @@
-// Package coreonly tests the plugin as a build without package standard has
-// it: the core and the hot path, which every build needs, and no other module. It is a package of its own because importing a
-// module, as other tests do, registers it for the whole test binary.
+// Package coreonly tests the smallest build there is: the core, the hot path and the
+// storage, which every build needs (package without_storage). It is a package of its own
+// because importing a module, as other tests do, registers it for the whole test binary.
 package coreonly
 
 import (
@@ -24,19 +24,20 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"
 )
 
-// withModule puts another module next to the hot path.
+// withModule puts another module next to the hot path and the storage.
 func withModule(cfg []byte, module string) []byte {
-	return bytes.Replace(cfg, []byte(`"modules":{"hot_path":{}}`), []byte(`"modules":{"hot_path":{},`+module+`}`), 1)
+	return bytes.Replace(cfg, []byte(`"modules":{"hot_path":{},"storage":{}}`), []byte(`"modules":{"hot_path":{},"storage":{},`+module+`}`), 1)
 }
 
-// TestCoreHasNoModules: the plugin without package standard registers no
-// module besides the hot path that this package imports. It serves the website, and nothing inspects the requests. Settings of a
-// module are refused.
-func TestCoreHasNoModules(t *testing.T) {
-	if ids := slices.Collect(maps.Keys(caddyplugin.Modules())); !slices.Equal(ids, []string{"schild.hot_path"}) {
-		t.Fatalf("modules %v, want the hot path alone", ids)
+// TestCoreWithWhatItNeedsAlone: the plugin without package standard brings no module. With
+// the hot path and the storage it serves the website, and nothing inspects the requests.
+// Settings of a module that the build lacks are refused.
+func TestCoreWithWhatItNeedsAlone(t *testing.T) {
+	if ids := slices.Sorted(maps.Keys(caddyplugin.Modules())); !slices.Equal(ids, []string{"schild.hot_path", "schild.storage"}) {
+		t.Fatalf("the build has %v, want the hot path and the storage alone", ids)
 	}
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") }))
 	t.Cleanup(backend.Close)

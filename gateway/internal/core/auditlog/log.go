@@ -157,35 +157,20 @@ type openState struct {
 	name   string
 }
 
-// Open opens audit.db at path for the running gateway and starts a new log
-// when there is none (audit.start). An unreadable file is renamed, never
-// deleted.
+// Open is NewLog and Log.Open in one, for who has the store already.
 func Open(ctx context.Context, st *store.Store, path string, opts Options) (*Log, error) {
-	l := newLog(st, path, opts)
-	if err := st.SetAuditState(ctx, nodeKey, l.Node()); err != nil {
-		return nil, fmt.Errorf("audit log: %w", err)
-	}
-	s := &openState{}
-	if err := s.checkPath(ctx, st, path); err != nil {
-		return nil, fmt.Errorf("audit log: %w", err)
-	}
-	if err := s.open(ctx, l); err != nil {
-		return nil, fmt.Errorf("audit log: %w", err)
-	}
-	if err := l.finishOpen(ctx, s); err != nil {
-		s.closeDB(l)
-		return nil, fmt.Errorf("audit log: %w", err)
-	}
-	if err := l.Move(ctx); err != nil && opts.Log != nil {
-		opts.Log.Warn("audit log: entries wait in schild.db, audit.db could not be written", "err", err)
+	l := NewLog(opts)
+	if err := l.Open(ctx, st, path); err != nil {
+		return nil, err
 	}
 	return l, nil
 }
 
-// newLog builds the log of a running gateway with its node name (schild
-// when none is given) and its wake channels.
-func newLog(st *store.Store, path string, opts Options) *Log {
-	l := &Log{st: st, path: path, opts: opts, kick: make(chan struct{}, 1)}
+// NewLog makes the log of a running gateway. Those who write entries can keep it from
+// then on; the first entry can be written and read after Open. The node is called schild
+// when opts names none.
+func NewLog(opts Options) *Log {
+	l := &Log{opts: opts, kick: make(chan struct{}, 1)}
 	l.refused.wake = make(chan struct{}, 1)
 	node := opts.Node
 	if node == "" {
@@ -193,6 +178,30 @@ func newLog(st *store.Store, path string, opts Options) *Log {
 	}
 	l.node.Store(&node)
 	return l
+}
+
+// Open opens audit.db at path and starts a new log when there is none (audit.start). An
+// unreadable file is renamed, never deleted. Called once, before anybody uses the log.
+func (l *Log) Open(ctx context.Context, st *store.Store, path string) error {
+	l.st, l.path = st, path
+	if err := st.SetAuditState(ctx, nodeKey, l.Node()); err != nil {
+		return fmt.Errorf("audit log: %w", err)
+	}
+	s := &openState{}
+	if err := s.checkPath(ctx, st, path); err != nil {
+		return fmt.Errorf("audit log: %w", err)
+	}
+	if err := s.open(ctx, l); err != nil {
+		return fmt.Errorf("audit log: %w", err)
+	}
+	if err := l.finishOpen(ctx, s); err != nil {
+		s.closeDB(l)
+		return fmt.Errorf("audit log: %w", err)
+	}
+	if err := l.Move(ctx); err != nil && l.opts.Log != nil {
+		l.opts.Log.Warn("audit log: entries wait in schild.db, audit.db could not be written", "err", err)
+	}
+	return nil
 }
 
 // checkPath decides whether Open starts a new log: the file is not there

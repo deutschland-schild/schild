@@ -104,6 +104,7 @@ var (
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
 		"internal/feature/servercheck",
+		"internal/feature/storage",
 		"internal/feature/storage/retention",
 		"internal/feature/storage/store",
 		"internal/feature/waf",
@@ -131,6 +132,7 @@ var (
 		"internal/feature/monitoring",
 		"internal/feature/servercheck",
 		"internal/feature/setup_wizard",
+		"internal/feature/storage",
 		"internal/feature/waf",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
@@ -301,6 +303,7 @@ var moduleImportsForNow = map[string]string{
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl":                     "never: it runs a real gate behind Caddy for tests, no build has it",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/gate":                "never: as internal/feature/hot_path/impl",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/admission/connlimit": "never: as internal/feature/hot_path/impl",
+	"internal/core/start_checks -> internal/feature/storage/diskbudget":                     "when the preflight asks the storage for its line about the disk",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec":                   "when the crowdsec rules are a module",
 	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":                     "when the crowdsec rules are a module",
 }

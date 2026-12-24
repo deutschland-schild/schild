@@ -69,8 +69,14 @@ type LoadsStoredState interface {
 	Load(ctx context.Context) error
 }
 
+// GatewayIdentity tells the gateways of one process apart. Tests run several, and a reload
+// keeps the one it has.
+type GatewayIdentity struct{ _ byte } // not empty: two pointers to nothing may be equal
+
 // SchildCore is what a service gets from the gateway.
 type SchildCore struct {
+	// Gateway is the same through every reload. A StatePool finds the state by it.
+	Gateway *GatewayIdentity
 	Store   *store.Store
 	Audit   *auditlog.Log
 	Events  *eventlog.Log
