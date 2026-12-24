@@ -23,7 +23,6 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
-	"hot_path",
 	"waf_crowdsec",
 }
 
@@ -33,6 +32,8 @@ var notYetInShape = []string{
 // TEMPORARY: a package leaves the list when those names are private. The test fails for
 // one that has none left and is still listed, so the list only shrinks.
 var exportsMoreThanNeeded = []string{
+	"internal/feature/hot_path/impl/admission/memlimit",
+	"internal/feature/hot_path/impl/gate",
 	"internal/feature/servercheck/host_agent",
 	"internal/feature/servercheck/host_check",
 	"internal/feature/servercheck/host_cli",
@@ -200,7 +201,7 @@ var askedOfAnyModule = map[string]string{
 // TEMPORARY: each leaves with the feature that gets its stage, whose contract lies in
 // feature/hot_path (RFC-0174). The test fails for one that is gone or that the core needs,
 // so the list only shrinks.
-var askedInARequest = []string{"Refusal"}
+var askedInARequest = []string{"GeoInfo", "Guard", "GuardAnswer", "GuardRequest", "Refusal"}
 
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any
 // module, or gives them. A type that only features use, or an interface that only one
@@ -298,7 +299,7 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
 // gone and still listed.
 var coreStillImports = map[string][]string{
-	"internal/core":                   {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "hot_path", "humancheck", "metrics", "monitoring", "waf"},
+	"internal/core":                   {"agentapi", "allowlist", "behaviour", "bots", "cluster", "dashboard", "hot_path", "metrics", "monitoring", "waf"},
 	"internal/core/caddymodule":       {"hot_path"},
 	"internal/core/diskbudget":        {"monitoring"},
 	"internal/core/caddy_config":      {"cluster", "hot_path"},
@@ -336,6 +337,38 @@ func TestCoreImportsNoFeature(t *testing.T) {
 			if !imported[folder][feature] {
 				t.Errorf("%s does not import %s any more: take it off the list coreStillImports", folder, feature)
 			}
+		}
+	}
+}
+
+// hotPathStillImports are the features whose contracts the hot path still asks.
+//
+// TEMPORARY: a feature leaves the list when it brings its stage into its folder for_hot_path
+// and the hot path calls the interface it defines itself (RFC-0174). The test fails for a
+// new import, and for one that is gone and still listed, so the list only shrinks.
+var hotPathStillImports = []string{"allowlist", "behaviour", "bots", "cluster", "crawlers", "geo", "humancheck", "metrics", "monitoring", "waf"}
+
+// TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
+func TestHotPathImportsNoFeature(t *testing.T) {
+	imported := map[string]bool{}
+	for _, file := range parseGateway(t).files {
+		if file.isTest || file.folder != "internal/feature/hot_path" && !strings.HasPrefix(file.folder, "internal/feature/hot_path/") {
+			continue
+		}
+		for _, spec := range file.syntax.Imports {
+			feature := featureOf(strings.TrimPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix))
+			if feature == "" || feature == "hot_path" {
+				continue
+			}
+			imported[feature] = true
+			if !slices.Contains(hotPathStillImports, feature) {
+				t.Errorf("%s: the hot path imports the feature %s (CODING_GUIDELINES.md, section 8)", file.position(spec), feature)
+			}
+		}
+	}
+	for _, feature := range hotPathStillImports {
+		if !imported[feature] {
+			t.Errorf("the hot path does not import %s any more: take it off the list hotPathStillImports", feature)
 		}
 	}
 }

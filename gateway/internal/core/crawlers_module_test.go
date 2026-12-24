@@ -126,13 +126,13 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel() // before Stop, which waits for the loops
 	gw.Loops(ctx)
-	if id, _ := gw.GateBots().MatchUA(uaGPTBot); id == 0 {
+	if id, _ := apptest.GateOf(gw).Modules().Bots.MatchUA(uaGPTBot); id == 0 {
 		t.Error("the bot catalogue is gone with crawler control")
 	}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("User-Agent", uaGPTBot)
-	gw.Gate.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
+	apptest.GateOf(gw).Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
 	if w.Code != 200 || w.Body.String() != "app ok" {
 		t.Errorf("GPTBot: %d %s", w.Code, w.Body)
 	}

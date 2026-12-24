@@ -1,4 +1,4 @@
-package core
+package impl
 
 import (
 	"context"
@@ -12,10 +12,10 @@ import (
 // (contracts/body-limits.md section 6: never on a request path).
 const spoolScanEvery = 10 * time.Second
 
-// spoolLoop keeps schild_body_spool_bytes current.
-func (gw *Gateway) spoolLoop(ctx context.Context) {
-	dir := body_temp.Dir(gw.dataDir)
-	scan := func() { gw.Metrics.BodySpoolBytes.Set(float64(body_temp.Bytes(dir))) }
+// measureSpool keeps schild_body_spool_bytes current.
+func (s *HotPathState) measureSpool(ctx context.Context) {
+	dir := body_temp.Dir(s.dataDir)
+	scan := func() { s.metrics.BodySpoolBytes.Set(float64(body_temp.Bytes(dir))) }
 	scan()
 	every(ctx, spoolScanEvery, scan)
 }

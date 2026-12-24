@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 )
 
 // slowListener is a module that is busy with a batch until finish is closed.
@@ -30,12 +29,15 @@ func (l *slowListener) OnEventsStored([]*store.EventRow) {
 // it has the batch it is being given, so the batch is not lost.
 func TestReloadWaitsForABatchOnItsWay(t *testing.T) {
 	old := &slowListener{busy: make(chan struct{}), finish: make(chan struct{})}
-	gw := &Gateway{Gate: new(gate.Gate), loopsCtx: t.Context()}
+	gw := &Gateway{loopsCtx: t.Context()}
 	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	given, replaced := make(chan struct{}), make(chan struct{})
 	go func() { gw.eventsWritten(nil); close(given) }()
 	<-old.busy
-	go func() { gw.replaceModules(t.Context(), &moduleSet{group: group.Alone}); close(replaced) }()
+	go func() {
+		gw.replaceModules(t.Context(), &moduleSet{group: group.Alone, hotPath: hotPathStub{}})
+		close(replaced)
+	}()
 	select {
 	case <-replaced:
 		t.Error("the reload did not wait for the batch")
@@ -67,10 +69,13 @@ func (*slowSender) OnEventsStored([]*store.EventRow) {}
 // reload. The end of the gateway waits for what is still being sent.
 func TestReloadDoesNotWaitForASlowSender(t *testing.T) {
 	old := &slowSender{finish: make(chan struct{})}
-	gw := &Gateway{Gate: new(gate.Gate), loopsCtx: t.Context()}
+	gw := &Gateway{loopsCtx: t.Context()}
 	gw.modules.Store(&moduleSet{running: []modules.SchildService{old}, takeEvents: []modules.EventLogObserver{old}})
 	replaced := make(chan struct{})
-	go func() { gw.replaceModules(t.Context(), &moduleSet{group: group.Alone}); close(replaced) }()
+	go func() {
+		gw.replaceModules(t.Context(), &moduleSet{group: group.Alone, hotPath: hotPathStub{}})
+		close(replaced)
+	}()
 	select {
 	case <-replaced:
 	case <-time.After(5 * time.Second):

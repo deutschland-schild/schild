@@ -69,6 +69,8 @@ import (
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
+	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 )
 
 // Harness is a running schild with a test backend.
@@ -284,7 +286,7 @@ func New(t testing.TB, o Options) *Harness {
 		w.WriteHeader(resp.StatusCode)
 		_, _ = io.Copy(w, resp.Body)
 	})
-	h.Proxy = httptest.NewServer(gw.Gate.Handler(forward))
+	h.Proxy = httptest.NewServer(GateOf(gw).Handler(forward))
 	h.Dash = httptest.NewServer(h.dashboard(gw))
 	jar, _ := cookiejar.New(nil)
 	h.Client = &http.Client{Jar: jar}
@@ -322,7 +324,7 @@ func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.metrics", "schild.monitoring"} {
+	for _, id := range []string{"schild.hot_path", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.metrics", "schild.monitoring"} {
 		only[id] = all[id]
 	}
 	return only
@@ -399,6 +401,14 @@ func Module[M any](h *Harness) M {
 	h.T.Fatalf("the gateway runs no %T", none)
 	return none
 }
+
+// HotPathOf is the hot path of the config that runs in gw.
+func HotPathOf(gw *core.Gateway) *hot_path.HotPathService {
+	return gw.HotPath().(*hot_path.HotPathService)
+}
+
+// GateOf is the gate that checks the requests of gw.
+func GateOf(gw *core.Gateway) *gate.Gate { return HotPathOf(gw).Gate() }
 
 // adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it. Such
 // a JSON goes through the adapter again, because settings can change the rest of the
@@ -594,7 +604,7 @@ func (h *Harness) Flush() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	h.Gateway.Events.Flush(ctx)
-	h.Gateway.Gate.FlushIncidents(ctx)
+	h.Gateway.HotPath().FlushIncidents(ctx)
 }
 
 // API calls the dashboard API and returns status and raw body.

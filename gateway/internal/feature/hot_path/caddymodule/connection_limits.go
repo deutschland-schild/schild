@@ -133,10 +133,11 @@ func (l *startListener) Accept() (net.Conn, error) {
 	case <-l.closed:
 		return nil, net.ErrClosed
 	}
-	if l.gateway.Conns == nil { // the start failed, Caddy ends this config
+	service := serviceOf(l.gateway)
+	if service == nil { // the start failed, Caddy ends this config
 		return nil, net.ErrClosed
 	}
-	return l.gateway.Conns.Listen(l.Listener, l.proxied).Accept()
+	return service.Connections().Listen(l.Listener, l.proxied).Accept()
 }
 
 // Close also ends an Accept that still waits for the start.

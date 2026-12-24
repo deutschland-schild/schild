@@ -118,7 +118,7 @@ func TestIngressReload(t *testing.T) {
 	if _, s := b.body("neu.example"); s == "app ok" {
 		t.Fatal("a host without a site block reached the backend")
 	}
-	gateBefore := b.Gateway.Gate
+	gateBefore := apptest.GateOf(b.Gateway)
 	res, err := b.reload(block("shop.example") + block("neu.example"))
 	if err != nil || res.Unchanged || res.Websites != 2 {
 		t.Fatalf("reload: %+v %v", res, err)
@@ -132,7 +132,7 @@ func TestIngressReload(t *testing.T) {
 	if code, _ := getHost(t, "http://"+b.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "neu.example"); code != 403 {
 		t.Fatalf("xss on the new website: %d", code)
 	}
-	if b.Gateway.Gate != gateBefore {
+	if apptest.GateOf(b.Gateway) != gateBefore {
 		t.Fatal("another gate")
 	}
 	if id := b.Gateway.Sites.ID("neu.example"); id != "neu.example" {
@@ -668,9 +668,9 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 	// This test counts what a reload costs. On a busy machine (the race
 	// detector in CI) a request may wait longer than the 100 ms of the queue
 	// for the WAF and is answered 503: load, not a reload.
-	lim := b.Gateway.Gate.EvalLimits()
+	lim := apptest.GateOf(b.Gateway).EvalLimits()
 	lim.QueueWait = time.Minute
-	b.Gateway.Gate.SetEvalLimits(lim)
+	apptest.GateOf(b.Gateway).SetEvalLimits(lim)
 	client := func(host string, kept, h2 bool) func() (string, error) {
 		tr := &http.Transport{DisableKeepAlives: !kept, ForceAttemptHTTP2: h2,
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true, ServerName: host}} //nolint:gosec // the test's own CA

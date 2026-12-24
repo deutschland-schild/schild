@@ -14,9 +14,9 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 func init() { caddy.RegisterModule(Handler{}) }
@@ -28,17 +28,19 @@ var startWait = 10 * time.Second
 func gateOf(ctx context.Context, g *gateway_of_config.Gateway) *gate.Gate {
 	select {
 	case <-g.Started: // always, but for the first moments of the process
-		return g.Gate
 	default:
+		ctx, cancel := context.WithTimeout(ctx, startWait)
+		defer cancel()
+		select {
+		case <-g.Started:
+		case <-ctx.Done():
+			return nil
+		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, startWait)
-	defer cancel()
-	select {
-	case <-g.Started:
-		return g.Gate
-	case <-ctx.Done():
-		return nil
+	if service := serviceOf(g); service != nil {
+		return service.Gate()
 	}
+	return nil
 }
 
 // Handler is the Caddy module http.handlers.schild.

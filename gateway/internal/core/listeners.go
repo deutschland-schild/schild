@@ -81,7 +81,7 @@ func HealthListener(ln net.Listener) net.Listener {
 
 // HealthHandler returns the HTTP handler for the optional dedicated
 // load-balancer readiness listener (listen.health). It serves only /health,
-// /readyz (reflecting a.Gate.Ready(): 200 when in service, 503 while draining
+// /readyz (reflecting HotPath.Ready: 200 when in service, 503 while draining
 // or clock-skewed) and /healthz (process liveness). It never exposes /metrics,
 // the dashboard or any control API.
 func (gw *Gateway) HealthHandler() http.Handler {
@@ -97,7 +97,7 @@ func (gw *Gateway) HealthHandler() http.Handler {
 
 func (gw *Gateway) readiness(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	if !gw.Gate.Ready() {
+	if !gw.HotPath().Ready() {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_, _ = w.Write([]byte("not ready\n"))
 		return

@@ -26,22 +26,13 @@ func (gw *Gateway) Group() group.Group {
 	return set.group.Group()
 }
 
-// letGroupDecideOnTraffic has the gate ask the group whether this gateway takes traffic.
-func (gw *Gateway) letGroupDecideOnTraffic() {
-	if gw.Group() == nil {
-		return
-	}
-	gw.Gate.InService = func() bool { return gw.Group().InService() }
-	gw.Gate.Leaving = gw.Draining
-}
-
 // forGroup is TEMPORARY, see group.Gateway.
 func (gw *Gateway) forGroup() group.Gateway {
 	return group.Gateway{
 		Shares:     coreShares{gw},
 		Retired:    retiredSettings,
 		RetryRules: gw.retrySharedRules,
-		Ready:      gw.Gate.Ready,
+		Ready:      func() bool { return gw.HotPath().Ready() },
 		Erase:      gw.eraseForGroup,
 		InstalledAt: func(ctx context.Context) string {
 			at, _ := gw.Store.Get(ctx, installedAtKey)

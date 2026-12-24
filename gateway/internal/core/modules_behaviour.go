@@ -14,20 +14,13 @@ import (
 
 const behaviourModule = "schild.behaviour"
 
-// behaviour is the module of the config as the core asks it for its settings, nil without
-// it.
-func (set *moduleSet) behaviour() behaviour.KeepsSettings {
-	m, _ := set.gate.Behaviour.(behaviour.KeepsSettings)
-	return m
-}
-
 // behaviourInForce are the settings the module applies, nil without it.
 func (gw *Gateway) behaviourInForce() *behaviour.SettingsInForce {
 	set := gw.modules.Load()
-	if set == nil || set.behaviour() == nil {
+	if set == nil || set.behaviour == nil {
 		return nil
 	}
-	s := set.behaviour().Settings()
+	s := set.behaviour.Settings()
 	return &s
 }
 

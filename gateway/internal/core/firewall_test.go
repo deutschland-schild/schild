@@ -19,7 +19,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -42,9 +41,9 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	})
 
 	gw := &Gateway{
-		Gate: gate.New(gate.Settings{Resolver: res}),
+		resolver: res,
 	}
-	set := &moduleSet{running: modules.Others{allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al, true), engineBlocks{e: eng}}}
+	set := &moduleSet{running: modules.Others{hotPathStub{}, allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al, true), engineBlocks{e: eng}}}
 	if err := set.connect(); err != nil {
 		t.Fatal(err)
 	}

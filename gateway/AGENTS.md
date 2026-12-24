@@ -25,8 +25,8 @@ The request path is one chain, top-down, and imports only point down:
 | Cluster | `internal/feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
 | Wiring root | `internal/core` | Constructing components, swaps, loops, listeners |
 
-One request: Caddy calls `http.handlers.schild` (`feature/hot_path/caddymodule`), bound to
-the one `gate.Gate`. `Gate.Serve` runs the stages, each reading compiled state
+One request: Caddy calls `http.handlers.schild` (`feature/hot_path/caddymodule`), which
+has the one `gate.Gate` from the module `schild.hot_path`. A build without it is refused. `Gate.Serve` runs the stages, each reading compiled state
 from an `atomic.Pointer`; a rule swap is compile-once, swap-once in the
 background. Management packages never wrap the hot path. The hot-path packages
 (`hotPathPackages` in `arch_test.go`) never import `store` or a management package. The request path

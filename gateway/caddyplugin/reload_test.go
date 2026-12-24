@@ -109,7 +109,7 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	refused(badListen, "a busy dashboard listener")
 
 	// A handler of the old config still reaches its gate.
-	if gateOf(t, u1) != s1.Gate {
+	if gateOf(t, u1) != gateIn(s1) {
 		t.Fatal("the old config lost its gate after the failed reload")
 	}
 	if err := cleanUp(u1); err != nil {

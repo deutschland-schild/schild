@@ -24,6 +24,7 @@ package caddymodule
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -36,6 +37,15 @@ import (
 	_ "github.com/caddyserver/caddy/v2/modules/standard"          // every module of the stock caddy binary
 	_ "github.com/corazawaf/coraza-caddy/v2"                      // stock http.handlers.waf for custom routes
 )
+
+// CheckHandler names the module that a build lacks when it has no handler schild. Every
+// config of schild names that handler, and Caddy would only say that it does not know it.
+func CheckHandler() error {
+	if _, err := caddy.GetModule("http.handlers.schild"); err != nil {
+		return errors.New("schild: this build has no module schild.hot_path, and it is required: nothing would check the requests. Build it with github.com/deutschland-schild/schild/gateway/caddyplugin/standard")
+	}
+	return nil
+}
 
 // CaddyVersion is the version of the embedded Caddy (module version from the
 // build info; "unknown" without it).

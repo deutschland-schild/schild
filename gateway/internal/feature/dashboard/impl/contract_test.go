@@ -606,7 +606,7 @@ func TestTestProfileStaysObserve(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "autoblock", Profile: "test"})
 	h.Login()
 	ov := decode[dashboard.Overview](t, expect(t, h, "GET", "/overview", nil, 200, "Overview"))
-	if h.Gateway.Gate.Settings().Mode != "observe" || ov.Profile != "test" {
+	if apptest.GateOf(h.Gateway).Settings().Mode != "observe" || ov.Profile != "test" {
 		t.Fatalf("%+v", ov)
 	}
 }

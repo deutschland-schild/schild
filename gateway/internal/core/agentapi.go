@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net"
@@ -18,14 +19,14 @@ func (gw *Gateway) forAgentAPI() modules.ForAgentAPI {
 	return modules.ForAgentAPI{
 		Mode: func() string { return gw.Config().Mode },
 		EvalLimits: func() (int, time.Duration) {
-			lim := gw.Gate.EvalLimits()
-			return lim.MaxConcurrent, lim.QueueWait
+			slots := gw.HotPath().EvaluationSlots()
+			return slots.Most, slots.QueueWait
 		},
 		ConfigVersion: func() string { return *gw.configHash.Load() },
 		OwnAddresses:  gw.ownFilter,
 		Released:      func(ip netip.Addr) bool { return gw.Released.Running(ip, time.Now()) },
 
-		FlushIncidents: gw.Gate.FlushIncidents,
+		FlushIncidents: func(ctx context.Context) { gw.HotPath().FlushIncidents(ctx) },
 		Exceptions:     modules.AgentExceptions{List: gw.listRuleExceptions, Create: gw.createRuleException, Remove: gw.removeRuleException},
 	}
 }
@@ -48,7 +49,7 @@ func (gw *Gateway) ownAddress(ip netip.Addr) bool {
 // waits) builds one filter and asks it for each.
 func (gw *Gateway) ownFilter() func(netip.Prefix) bool {
 	now := time.Now()
-	res := gw.Gate.Settings().Resolver
+	res := gw.resolver
 	var host []netip.Addr
 	if addrs, err := net.InterfaceAddrs(); err == nil {
 		for _, x := range addrs {

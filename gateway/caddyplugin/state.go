@@ -137,7 +137,12 @@ func (a *App) hold() error {
 		return fmt.Errorf("schild: %s: %w", a.inst.path, err)
 	}
 	a.st = v.(*state)
-	a.gateway.Gate, a.gateway.Conns = a.st.app.Gate, a.st.app.Conns
+	// At a reload the new modules take over later (loaded), but the handlers of this
+	// config are bound now.
+	a.gateway.HotPath = a.st.app.HotPath()
+	if a.change != nil {
+		a.gateway.HotPath = a.change.HotPath()
+	}
 	if g := a.st.app.Group(); g != nil && g.Files() != nil {
 		a.gateway.Group = g.Files()
 	}
@@ -226,7 +231,7 @@ func (s stopping) Handle(context.Context, caddy.Event) error {
 // inspects refuses a config whose gate cannot inspect requests. A node of a
 // group that is out of service can: it answers 503 to the balancer.
 func inspects(gw *core.Gateway) error {
-	if !gw.Gate.Loaded() {
+	if !gw.HotPath().Loaded() {
 		return errors.New("the gate is not ready (no WAF instance loaded); see the log of schild")
 	}
 	return nil

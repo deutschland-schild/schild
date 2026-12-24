@@ -9,6 +9,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
+	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
@@ -53,6 +54,21 @@ type ForBehaviour struct {
 	// SettingsChanged notes in the log of config changes that the module changed its
 	// settings. The core asks the module for them.
 	SettingsChanged func(ctx context.Context)
+}
+
+// ForHotPath is what the core keeps for the gate. TEMPORARY: until the counters, the
+// summaries and the released clients belong to modules, and the rules answer for
+// themselves in a build without them (RFC-0174).
+type ForHotPath struct {
+	// Resolver tells the client of a request from the proxies in front.
+	Resolver *clientip.Resolver
+	// RulesOff: the operator switched every rule repository off, in a build without the
+	// module that has them.
+	RulesOff func() bool
+	Counters *stats.Counters
+	Released *released_clients.ReleasedClients
+	// Summary counts a request in the summary of its hour, which has no addresses.
+	Summary func(outcome, country string, t time.Time)
 }
 
 // ForMonitoring is what the monitoring reads of the gate and the store. TEMPORARY:

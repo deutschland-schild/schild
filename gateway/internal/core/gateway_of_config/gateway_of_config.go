@@ -11,8 +11,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
 // Gateway is the gateway of a config for the Caddy modules of that config. The app
@@ -21,9 +20,8 @@ import (
 // the fields after Started only.
 type Gateway struct {
 	Started chan struct{}
-	Gate    *gate.Gate // nil: the start failed
-	Conns   *connlimit.Limiter
-	Group   cluster.Files // nil: this gateway is alone
+	HotPath hot_path.HotPath // of this config; nil: the start failed
+	Group   cluster.Files    // nil: this gateway is alone
 }
 
 // GatewayProvider is implemented by the app module `schild` of gateway/caddyplugin,

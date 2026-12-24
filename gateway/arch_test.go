@@ -37,6 +37,7 @@ var (
 		"internal/feature/dynamic_routes",
 		"internal/feature/export",
 		"internal/feature/geo",
+		"internal/feature/hot_path",
 		"internal/feature/humancheck",
 		"internal/feature/jobs",
 		"internal/feature/metrics",
@@ -93,6 +94,7 @@ var (
 		"internal/feature/dashboard",
 		"internal/feature/dynamic_routes",
 		"internal/feature/geo",
+		"internal/feature/hot_path",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/integrationapi/portal_api_keys",
@@ -118,6 +120,7 @@ var (
 		"internal/feature/dynamic_routes",
 		"internal/feature/export",
 		"internal/feature/geo",
+		"internal/feature/hot_path",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/jobs",
@@ -131,7 +134,6 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
-		"internal/feature/hot_path",
 		"internal/feature/waf_crowdsec",
 	}
 )
@@ -283,14 +285,19 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
-	"cmd/schild-agent -> internal/feature/servercheck/host_cli":           "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
-	"cmd/schild -> internal/feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
-	"internal/apptest -> internal/feature/bots/impl":                      "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
-	"internal/apptest -> internal/feature/geo/impl":                       "when the database for tests is a package of its own",
-	"internal/apptest/embedded_caddy -> internal/feature/allowlist/impl":  "never: it runs a real gate behind Caddy for tests, no build has it",
-	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/engine": "never: it runs a real gate behind Caddy for tests, no build has it",
-	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
-	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":   "when the crowdsec rules are a module",
+	"cmd/schild-agent -> internal/feature/servercheck/host_cli":                             "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
+	"cmd/schild -> internal/feature/setup_wizard/caddymodule":                               "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
+	"internal/apptest -> internal/feature/bots/impl":                                        "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
+	"internal/apptest -> internal/feature/geo/impl":                                         "when the database for tests is a package of its own",
+	"internal/apptest/embedded_caddy -> internal/feature/allowlist/impl":                    "never: it runs a real gate behind Caddy for tests, no build has it",
+	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/engine":                   "never: it runs a real gate behind Caddy for tests, no build has it",
+	"internal/apptest -> internal/feature/hot_path/impl":                                    "never: it sends requests through the gate without Caddy, no build has it",
+	"internal/apptest -> internal/feature/hot_path/impl/gate":                               "never: as internal/feature/hot_path/impl",
+	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl":                     "never: it runs a real gate behind Caddy for tests, no build has it",
+	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/gate":                "never: as internal/feature/hot_path/impl",
+	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/admission/connlimit": "never: as internal/feature/hot_path/impl",
+	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec":                   "when the crowdsec rules are a module",
+	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":                     "when the crowdsec rules are a module",
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it

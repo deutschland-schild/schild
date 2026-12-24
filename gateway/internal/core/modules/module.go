@@ -102,6 +102,7 @@ type SchildCore struct {
 	ForWAF        ForWAF
 	ForBehaviour  ForBehaviour
 	ForMonitoring ForMonitoring
+	ForHotPath    ForHotPath
 	ForAgentAPI   ForAgentAPI
 	// ForDashboard is a function because the core is made for many calls, and only
 	// the build of the dashboard needs all of this.

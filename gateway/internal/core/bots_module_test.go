@@ -62,7 +62,7 @@ func TestReloadOfBots(t *testing.T) {
 			status, verdict = http.StatusForbidden, reqring.VerificationMismatch
 		}
 		s := core.RunningModule[*bots.BotsService](t, h.Gateway)
-		if h.Gateway.GateBots() != s {
+		if apptest.GateOf(h.Gateway).Modules().Bots != s {
 			t.Errorf("%s: the gate asks another catalogue", when)
 		}
 		if got := h.Gateway.MonitorImpl().BotVerification(); got != ranges {
@@ -180,7 +180,7 @@ func TestGatewayWithoutBots(t *testing.T) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("User-Agent", uaGPTBot)
-	gw.Gate.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
+	apptest.GateOf(gw).Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") })).ServeHTTP(w, r)
 	if w.Code != 200 || w.Body.String() != "app ok" {
 		t.Errorf("GPTBot: %d %s", w.Code, w.Body)
 	}

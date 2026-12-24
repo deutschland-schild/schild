@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 )
 
 // settingsOf is a module with settings for the websites it names.
@@ -27,8 +26,8 @@ func TestSettingsLeftByTheModules(t *testing.T) {
 	view := func(hosts ...string) *sites.View {
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: hosts})
 	}
-	gw := &Gateway{Gate: gate.New(gate.Settings{})}
-	set := &moduleSet{running: modules.Others{settingsOf{"kept.example"}, settingsOf{"shop.example"}}}
+	gw := new(Gateway)
+	set := &moduleSet{running: modules.Others{settingsOf{"kept.example"}, settingsOf{"shop.example"}, hotPathStub{}}}
 	if err := set.connect(); err != nil {
 		t.Fatal(err)
 	}

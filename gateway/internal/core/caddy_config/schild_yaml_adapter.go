@@ -30,6 +30,9 @@ func AdaptSchildYAML(path string, body []byte) (cfgJSON []byte, warnings []strin
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := caddymodule.CheckHandler(); err != nil {
+		return nil, nil, err
+	}
 	cfg, base, err := config_file.Parse(input.Path, input.Site)
 	if err != nil {
 		return nil, nil, err

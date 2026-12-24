@@ -55,26 +55,29 @@ const (
 	nVar    = nRetry + 1
 )
 
-var (
-	langs = [2]string{waitingpage.LangDE, waitingpage.LangEN}
+var langs = [2]string{waitingpage.LangDE, waitingpage.LangEN}
+
+// renderedPages is what a waiting page needs, made once so that a request only copies it.
+type renderedPages struct {
 	// pages[lang][variant][withSite]
 	pages [2][nVar][2]*page
-	// lengths are the Content-Length strings of every possible size.
+	// lengths are the Content-Length strings of every possible size, from minSize on.
 	lengths    []string
 	minSize    int
 	retryValue [waitingpage.RetryMaxS + 1]string
-)
+}
 
-var bufs = sync.Pool{New: func() any { b := make([]byte, 0, waitingpage.MaxPageBytes); return &b }}
+var rendered = renderPages()
 
-func init() {
-	minSize, maxSize := 1<<30, 0
+func renderPages() *renderedPages {
+	r := &renderedPages{minSize: 1 << 30}
+	maxSize := 0
 	for li, lang := range langs {
 		for v := 0; v < nVar; v++ {
 			for s := 0; s < 2; s++ {
 				p := render(lang, v, s == 1)
-				pages[li][v][s] = p
-				minSize = min(minSize, p.size(""))
+				r.pages[li][v][s] = p
+				r.minSize = min(r.minSize, p.size(""))
 				maxSize = max(maxSize, p.size(strings.Repeat("x", 253)))
 			}
 		}
@@ -82,14 +85,17 @@ func init() {
 	if maxSize > waitingpage.MaxPageBytes {
 		panic("waitpage: page larger than waitingpage.MaxPageBytes")
 	}
-	lengths = make([]string, maxSize-minSize+1)
-	for i := range lengths {
-		lengths[i] = strconv.Itoa(minSize + i)
+	r.lengths = make([]string, maxSize-r.minSize+1)
+	for i := range r.lengths {
+		r.lengths[i] = strconv.Itoa(r.minSize + i)
 	}
 	for n := waitingpage.RetryMinS; n <= waitingpage.RetryMaxS; n++ {
-		retryValue[n] = strconv.Itoa(n)
+		r.retryValue[n] = strconv.Itoa(n)
 	}
+	return r
 }
+
+var bufs = sync.Pool{New: func() any { b := make([]byte, 0, waitingpage.MaxPageBytes); return &b }}
 
 // Header values set on every waiting page.
 const (
@@ -121,7 +127,7 @@ func Write(w http.ResponseWriter, d waitingpage.Result, now time.Time) {
 	if site != "" {
 		s = 1
 	}
-	p := pages[li][v][s]
+	p := rendered.pages[li][v][s]
 
 	bp := bufs.Get().(*[]byte)
 	b := append((*bp)[:0], p.head...)
@@ -135,10 +141,10 @@ func Write(w http.ResponseWriter, d waitingpage.Result, now time.Time) {
 	vals := new([10]string)
 	vals[0], vals[1], vals[2] = contentType, p.lang[0], "no-store"
 	vals[3], vals[4], vals[5] = "nosniff", "no-referrer", vary
-	vals[6], vals[7] = waitingpage.CSP, retryValue[retry]
+	vals[6], vals[7] = waitingpage.CSP, rendered.retryValue[retry]
 	vals[9] = waitingpage.MarkerValue
-	if i := len(b) - minSize; i >= 0 && i < len(lengths) {
-		vals[8] = lengths[i]
+	if i := len(b) - rendered.minSize; i >= 0 && i < len(rendered.lengths) {
+		vals[8] = rendered.lengths[i]
 	} else {
 		vals[8] = strconv.Itoa(len(b))
 	}
