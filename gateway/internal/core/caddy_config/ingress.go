@@ -94,6 +94,9 @@ func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
+	if apps, ok := m["apps"].(map[string]any); ok {
+		delete(apps, "schild") // the adapter has read its settings, AddSchild adds the app
+	}
 	root, replaced, err := f.applyStorage(m)
 	if err != nil {
 		return nil, err

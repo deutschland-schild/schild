@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 	"unicode/utf8"
@@ -24,16 +25,23 @@ func AdaptSchildYAML(path string, body []byte) (cfgJSON []byte, warnings []strin
 	if err != nil {
 		return nil, nil, err
 	}
+	cfg, base, err := ParseSettings(input.Path, input.Site)
+	if err != nil {
+		return nil, nil, err
+	}
 	settings := caddymodule.WithAllModules(input.Modules)
+	if cfg.CaddyIngress() {
+		ofFile, err := modulesOfCaddyfile(cfg.Ingress.Caddyfile)
+		if err != nil {
+			return nil, nil, fmt.Errorf("ingress: %w", err)
+		}
+		maps.Copy(settings, ofFile)
+	}
 	loaded, err := caddymodule.LoadModules(settings)
 	if err != nil {
 		return nil, nil, err
 	}
 	if err := caddymodule.CheckHandler(); err != nil {
-		return nil, nil, err
-	}
-	cfg, base, err := ParseSettings(input.Path, input.Site)
-	if err != nil {
 		return nil, nil, err
 	}
 	dataDir := DataDir(cfg, "")

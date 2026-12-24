@@ -43,19 +43,16 @@ func LoadSettings(path string) (*config.Site, map[string]any, error) {
 }
 
 // ModuleSettings fills settings from the JSON of the module name in the config of Caddy at
-// path (apps.schild.modules.<name>), for a command that runs next to the gateway. A
-// schild.yaml has no settings of modules: settings stays as it is. The caller sets the
+// path (apps.schild.modules.<name>), for a command that runs next to the gateway. For a
+// schild.yaml they are those of the Caddyfile it names. The caller sets the
 // defaults and checks the result, as the module does.
 func ModuleSettings(path, name string, settings any) error {
 	path = SettingsPath(path, os.Getenv)
-	if !isCaddyJSON(path) {
-		return nil
-	}
-	app, err := schildApp(path)
-	if err != nil || len(app.Modules[name]) == 0 {
+	all, err := modulesJSON(path)
+	if err != nil || len(all[name]) == 0 {
 		return err
 	}
-	d := json.NewDecoder(bytes.NewReader(app.Modules[name]))
+	d := json.NewDecoder(bytes.NewReader(all[name]))
 	d.DisallowUnknownFields()
 	if err := d.Decode(settings); err != nil {
 		return fmt.Errorf("%s: apps.schild.modules.%s: %w", path, name, err)
@@ -64,14 +61,35 @@ func ModuleSettings(path, name string, settings any) error {
 }
 
 // modulesJSON is the JSON of every module in the config of Caddy at path, by the name in
-// apps.schild.modules. A schild.yaml has none.
+// apps.schild.modules. For a schild.yaml they are those of the Caddyfile it names.
 func modulesJSON(path string) (map[string]json.RawMessage, error) {
 	path = SettingsPath(path, os.Getenv)
 	if !isCaddyJSON(path) {
-		return nil, nil
+		cfg, _, err := ParseSettings(path, nil)
+		if err != nil || !cfg.CaddyIngress() {
+			return nil, err
+		}
+		return modulesOfCaddyfile(cfg.Ingress.Caddyfile)
 	}
 	app, err := schildApp(path)
 	return app.Modules, err
+}
+
+// modulesOfCaddyfile are the settings in the global option schild of the Caddyfile at path,
+// by the name of the module.
+func modulesOfCaddyfile(path string) (map[string]json.RawMessage, error) {
+	adapted, _, err := ReadCaddyfile(path)
+	if err != nil {
+		return nil, err
+	}
+	var file caddyJSON
+	if err := json.Unmarshal(adapted, &file); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if file.Apps.Schild == nil {
+		return nil, nil
+	}
+	return file.Apps.Schild.Modules, nil
 }
 
 func isCaddyJSON(path string) bool { return strings.EqualFold(filepath.Ext(path), ".json") }

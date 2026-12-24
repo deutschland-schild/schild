@@ -16,6 +16,7 @@ export const packageNotes: Record<string, string> = {
   'core/caddy_config': 'Makes the config of Caddy out of the Caddyfile and checks it, for the gateway and for the commands.',
   'core/caddy_config/ingress_command': 'Checks the Caddyfile on the host, and whether schild may read and write what it needs.',
   'core/caddy_config/site_routes': 'Reads which backends each site block of a config reaches, and whether schild stands in front.',
+  'core/caddyfile_settings': 'Reads the settings of a module from its block in the Caddyfile, by the names of its JSON.',
   'core/caddymodule': 'Builds the config of the embedded Caddy server for one application, and loads the modules of the build.',
   'core/command_line': 'Registers the commands of the host and holds what they share.',
   'core/gateway_of_config': 'Gives the Caddy modules of a config the gateway that works for it.',

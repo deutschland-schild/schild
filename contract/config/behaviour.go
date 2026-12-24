@@ -22,15 +22,15 @@ type DistributedDetectors struct {
 
 // Detector is the operator setting of one detector.
 type Detector struct {
-	Mode       string             `json:"mode"`
+	Mode       string             `json:"mode" caddyfile:"dashboard"`
 	Thresholds DetectorThresholds `json:"thresholds"`
 }
 
 // DetectorThresholds (zero = built-in default).
 type DetectorThresholds struct {
-	Count   int     `json:"count,omitempty"`
-	WindowS int     `json:"window_s,omitempty"`
-	Factor  float64 `json:"factor,omitempty"`
+	Count   int     `json:"count,omitempty" caddyfile:"dashboard"`
+	WindowS int     `json:"window_s,omitempty" caddyfile:"dashboard"`
+	Factor  float64 `json:"factor,omitempty" caddyfile:"dashboard"`
 }
 
 // RouteTighten is the strict route-wide limit while a wave runs.
@@ -91,17 +91,17 @@ type BehaviourScenarios struct {
 // Scenario is the operator setting of one scenario. Zero thresholds mean
 // the built-in default of the client.
 type Scenario struct {
-	Mode       string     `json:"mode"`
+	Mode       string     `json:"mode" caddyfile:"dashboard"`
 	Thresholds Thresholds `json:"thresholds"`
 }
 
 // Thresholds of a scenario (all optional).
 type Thresholds struct {
-	Count          int     `json:"count,omitempty"`
-	WindowS        int     `json:"window_s,omitempty"`
-	SlowCount      int     `json:"slow_count,omitempty"`
-	SlowWindowS    int     `json:"slow_window_s,omitempty"`
-	BaselineFactor float64 `json:"baseline_factor,omitempty"`
+	Count          int     `json:"count,omitempty" caddyfile:"dashboard"`
+	WindowS        int     `json:"window_s,omitempty" caddyfile:"dashboard"`
+	SlowCount      int     `json:"slow_count,omitempty" caddyfile:"dashboard"`
+	SlowWindowS    int     `json:"slow_window_s,omitempty" caddyfile:"dashboard"`
+	BaselineFactor float64 `json:"baseline_factor,omitempty" caddyfile:"dashboard"`
 }
 
 // RateLimit is one token-bucket limit per route and client key.

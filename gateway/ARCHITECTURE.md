@@ -147,6 +147,10 @@ asks lies in the folder of that feature, also when the hot path asks it.
   Caddy fills them into the factory, `Provision` sets the defaults and `Validate` refuses wrong
   values. Every module of the build runs: one that is not in the JSON runs with its defaults
   (`caddymodule.WithAllModules`).
+- An operator writes these settings in the Caddyfile, in the global option `schild { … }` with a
+  block for each module. `core/caddyfile_settings` reads them by the json tags of the struct, so a
+  module has no parser of its own. The tag `caddyfile:"dashboard"` marks a setting that people can
+  change in the dashboard.
 - *Without its module* a feature does not run. Only a build can lack one, a config cannot leave
   it out. The core does not look for what is stored and would need the missing module, such as an
   access lock. Settings of a module that the build lacks are refused by Caddy, which names the

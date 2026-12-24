@@ -1,0 +1,129 @@
+package caddyfile_settings_test
+
+import (
+	"encoding/json"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddyfile_settings"
+)
+
+// state reads itself from one word, as the state of a rule repository does.
+type state struct{ word string }
+
+func (s *state) UnmarshalJSON(b []byte) error {
+	if err := json.Unmarshal(b, &s.word); err != nil {
+		return err
+	}
+	if s.word != "detect" && s.word != "block" {
+		return errors.New("a state is detect or block")
+	}
+	return nil
+}
+
+type entry struct {
+	IP    string `json:"ip"`
+	Label string `json:"label"`
+}
+
+type embedded struct {
+	Listen string `json:"listen"`
+}
+
+type settings struct {
+	embedded
+	Enabled *bool    `json:"enabled"`
+	Minutes int      `json:"minutes" caddyfile:"dashboard"`
+	Factor  *float64 `json:"factor,omitempty"`
+	Hosts   []string `json:"hosts"`
+	State   state    `json:"state,omitzero" caddyfile:"dashboard"`
+	Keep    any      `json:"keep"`
+	TLS     struct {
+		Cert string `json:"cert"`
+	} `json:"tls"`
+	Headers map[string]string `json:"headers"`
+	Limits  map[string]entry  `json:"limits"`
+	Entries []entry           `json:"entries"`
+	Hidden  string            `json:"-"`
+}
+
+func read(t *testing.T, text string) (string, error) {
+	t.Helper()
+	d := caddyfile.NewTestDispenser(text)
+	d.Next()
+	got, err := caddyfile_settings.Read(d, reflect.TypeFor[settings]())
+	if err != nil {
+		return "", err
+	}
+	if d.Next() {
+		t.Errorf("%q is left over", d.Val())
+	}
+	b, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b), nil
+}
+
+func TestRead(t *testing.T) {
+	for name, c := range map[string]struct{ text, want string }{
+		"no block":         {"mod", `{}`},
+		"empty block":      {"mod {\n}", `{}`},
+		"embedded":         {"mod {\nlisten 127.0.0.1:1\n}", `{"listen":"127.0.0.1:1"}`},
+		"numbers":          {"mod {\nminutes 5\nfactor 1.5\n}", `{"factor":1.5,"minutes":5}`},
+		"off":              {"mod {\nenabled off\n}", `{"enabled":false}`},
+		"the name is on":   {"mod {\nenabled\nminutes 5\n}", `{"enabled":true,"minutes":5}`},
+		"a list":           {"mod {\nhosts a b\nhosts c\n}", `{"hosts":["a","b","c"]}`},
+		"an empty list":    {"mod {\nhosts\n}", `{"hosts":[]}`},
+		"reads itself":     {"mod {\nstate detect\n}", `{"state":"detect"}`},
+		"dashboard":        {"mod {\nstate dashboard\nminutes dashboard\nlisten x\n}", `{"listen":"x"}`},
+		"a number or word": {"mod {\nkeep unlimited\n}", `{"keep":"unlimited"}`},
+		"a number":         {"mod {\nkeep 30\n}", `{"keep":30}`},
+		"a struct":         {"mod {\ntls {\ncert /c\n}\nminutes 1\n}", `{"minutes":1,"tls":{"cert":"/c"}}`},
+		"a map":            {"mod {\nheaders {\nX-A b\n}\n}", `{"headers":{"X-A":"b"}}`},
+		"a map of structs": {"mod {\nlimits {\nlogin {\nip 1\n}\n}\n}", `{"limits":{"login":{"ip":"1"}}}`},
+		"structs":          {"mod {\nentries {\nip 1\nlabel \"my office\"\n}\nentries {\nip 2\n}\n}", `{"entries":[{"ip":"1","label":"my office"},{"ip":"2"}]}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := read(t, c.text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != c.want {
+				t.Errorf("got  %s\nwant %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestReadRefuses(t *testing.T) {
+	for name, c := range map[string]struct{ text, want string }{
+		"an unknown name":       {"mod {\nlisten_on x\n}", `mod has no setting "listen_on", it has: enabled, `},
+		"an unknown inner name": {"mod {\ntls {\nkey x\n}\n}", `tls has no setting "key"`},
+		"a hidden field":        {"mod {\nHidden x\n}", `no setting "Hidden"`},
+		"no value":              {"mod {\nlisten\n}", "wrong argument count"},
+		"two values":            {"mod {\nlisten a b\n}", "wrong argument count"},
+		"a word for a number":   {"mod {\nminutes 5m\n}", `minutes is a whole number, not "5m"`},
+		"a word for a switch":   {"mod {\nenabled maybe\n}", `enabled is on or off, not "maybe"`},
+		"a wrong state":         {"mod {\nstate loud\n}", "a state is detect or block"},
+		"twice":                 {"mod {\nminutes 1\nminutes 2\n}", "minutes is there twice"},
+		"dashboard, elsewhere":  {"mod {\nfactor dashboard\n}", `factor is a number, not "dashboard"`},
+		"dashboard and a value": {"mod {\nminutes dashboard\nminutes 5\n}", "minutes is there twice"},
+		"a block for a value":   {"mod {\nlisten a {\nb c\n}\n}", "a block is not expected"},
+		"an argument":           {"mod x", "wrong argument count"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := read(t, c.text)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("got %v, want %q", err, c.want)
+			}
+			if !strings.Contains(err.Error(), "Testfile:") {
+				t.Errorf("the error does not say the line: %v", err)
+			}
+		})
+	}
+}

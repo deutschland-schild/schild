@@ -35,9 +35,9 @@ type WAFConfig struct {
 type CRSConfig struct {
 	// State has no default from SetDefaults: the APIs say whether the operator chose it.
 	// With fills it in.
-	State                   rules.State `json:"state,omitzero"`
-	ParanoiaLevel           int         `json:"paranoia_level"`
-	InboundAnomalyThreshold int         `json:"inbound_anomaly_threshold"`
+	State                   rules.State `json:"state,omitzero" caddyfile:"dashboard"`
+	ParanoiaLevel           int         `json:"paranoia_level" caddyfile:"dashboard"`
+	InboundAnomalyThreshold int         `json:"inbound_anomaly_threshold" caddyfile:"dashboard"`
 	// LivewireException leaves the signed Livewire snapshot uninspected (D52).
 	LivewireException *bool    `json:"livewire_exception"`
 	DisabledRules     []string `json:"disabled_rules"`
@@ -46,7 +46,7 @@ type CRSConfig struct {
 // CrowdsecConfig are the virtual patches of the public CrowdSec Hub
 // (contracts/crowdsec-hub.md).
 type CrowdsecConfig struct {
-	State      rules.State `json:"state,omitzero"` // as CRSConfig.State
+	State      rules.State `json:"state,omitzero" caddyfile:"dashboard"` // as CRSConfig.State
 	AutoUpdate *bool       `json:"auto_update"`
 	IntervalS  int         `json:"interval_s"`
 	// Pin is a commit of the hub: its rules are loaded once and no others.
@@ -58,7 +58,7 @@ type CrowdsecConfig struct {
 
 // LocalConfig are the operator's own files.
 type LocalConfig struct {
-	State         rules.State `json:"state,omitzero"` // as CRSConfig.State
+	State         rules.State `json:"state,omitzero" caddyfile:"dashboard"` // as CRSConfig.State
 	Dir           string      `json:"dir"`
 	DisabledRules []string    `json:"disabled_rules"`
 }
