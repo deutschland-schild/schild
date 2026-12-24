@@ -84,7 +84,6 @@ export const packageNotes: Record<string, string> = {
   'feature/geo': 'What the geo lookup knows of an address, and why a download failed.',
   'feature/geo/caddymodule': 'Registers the geo lookup as a Caddy module.',
   'feature/geo/config': 'Holds the settings of the geo lookup with their defaults and checks.',
-  'feature/geo/for_preflight': 'Checks which geo database is used, and the token for its download.',
   'feature/geo/for_hot_path': 'Looks up the country and the network of the client of every request.',
   'feature/geo/impl': 'Opens the geo databases, downloads them and looks addresses up in them.',
   'feature/geo/impl/database_record': 'Says what the entry of a geo database means, the same for every provider.',

@@ -1,4 +1,4 @@
-package for_preflight
+package impl
 
 import (
 	"fmt"
@@ -10,20 +10,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
-// DatabaseOnHost is what the lookup finds on this host with its settings.
-type DatabaseOnHost interface {
-	// DatabaseFile is the country database that is used without a download.
-	DatabaseFile() (file string, ok bool)
-	// MissingNote is the text for an installation without one, as in the start log.
-	MissingNote() string
-	DownloadDirectory() string
-	// TokenProblem says why the token of the provider cannot be used, "" for one that can.
-	// It never names the token.
-	TokenProblem() string
+// databaseOnHost looks at the files of the lookup without a service, for `schild preflight`.
+type databaseOnHost struct {
+	settings config.GeoConfig
+	getenv   func(string) string
 }
 
-// Checks are the database and the provider it is downloaded from.
-func Checks(databaseOnHost func(settings config.GeoConfig, getenv func(string) string) DatabaseOnHost) preflight.Checks {
+// PreflightChecks are the database that is used and the provider it is downloaded from. No
+// service exists before a start, so the factory asks for them.
+func PreflightChecks() preflight.Checks {
 	return preflight.Checks{Host: func(configPath string, getenv func(string) string) ([]string, error) {
 		var settings config.GeoConfig
 		if err := caddy_config.ModuleSettings(configPath, "geo", &settings); err != nil {
@@ -33,26 +28,27 @@ func Checks(databaseOnHost func(settings config.GeoConfig, getenv func(string) s
 		if err := settings.Check(); err != nil {
 			return nil, err
 		}
-		host := databaseOnHost(settings, getenv)
-		return append([]string{databaseLine(host)}, downloadLines(settings, host)...), nil
+		host := databaseOnHost{settings: settings, getenv: getenv}
+		return append([]string{host.databaseLine()}, host.downloadLines()...), nil
 	}}
 }
 
-func databaseLine(host DatabaseOnHost) string {
-	if file, ok := host.DatabaseFile(); ok {
+func (d databaseOnHost) databaseLine() string {
+	if file, ok := FindDatabaseFile(d.settings.DBPath); ok {
 		return "ok        geo database " + file
 	}
-	return "note      " + host.MissingNote()
+	return "note      " + missingDatabaseNote(d.settings)
 }
 
 // downloadLines are those of a provider that downloads. They name where the token comes from,
 // never the token.
-func downloadLines(settings config.GeoConfig, host DatabaseOnHost) []string {
+func (d databaseOnHost) downloadLines() []string {
+	settings := d.settings
 	if !settings.Downloads() {
 		return nil
 	}
 	out := []string{fmt.Sprintf("ok        geo provider %s: downloads %s every %d h into %s (outbound to the provider only, no visitor address)",
-		settings.Provider, strings.Join(settings.Database, ", "), settings.RefreshHours, host.DownloadDirectory())}
+		settings.Provider, strings.Join(settings.Database, ", "), settings.RefreshHours, downloadDirectory(settings))}
 	src := "$" + config.TokenEnv
 	if settings.TokenFile != "" {
 		src = "token_file " + settings.TokenFile
@@ -60,8 +56,18 @@ func downloadLines(settings config.GeoConfig, host DatabaseOnHost) []string {
 			out = append(out, fmt.Sprintf("WARN      geo token_file %s is readable by other users (mode %04o): chmod 600", settings.TokenFile, st.Mode().Perm()))
 		}
 	}
-	if problem := host.TokenProblem(); problem != "" {
+	if problem := d.tokenProblem(); problem != "" {
 		return append(out, fmt.Sprintf("WARN      geo token (%s): %s; the bundled DB-IP database stays in use", src, problem))
 	}
 	return append(out, fmt.Sprintf("ok        geo token from %s", src))
+}
+
+// tokenProblem says why the token of the provider cannot be used, "" for one that can. It
+// never names the token.
+func (d databaseOnHost) tokenProblem() string {
+	u := &databaseUpdater{provider: d.settings.Provider, tokenFile: d.settings.TokenFile, getenv: d.getenv}
+	if _, failure := u.readToken(); failure != nil {
+		return failure.detail
+	}
+	return ""
 }

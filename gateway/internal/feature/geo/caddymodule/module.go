@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
@@ -47,7 +46,7 @@ func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 
 // PreflightChecks says in `schild preflight` which database is used.
 func (*GeoServiceFactory) PreflightChecks() preflight.Checks {
-	return for_preflight.Checks(impl.NewDatabaseOnHost)
+	return impl.PreflightChecks()
 }
 
 var (
