@@ -18,9 +18,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_agent_api"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -109,18 +106,14 @@ func (s *CrawlersService) Start() {
 // Stop has nothing to end: nothing runs by itself.
 func (s *CrawlersService) Stop() {}
 
-func (s *CrawlersService) DashboardEndpoints() []dashboard.Endpoint {
-	return for_dashboard_api.Endpoints(s, s.core.Log)
-}
-
-func (s *CrawlersService) AgentEndpoints() []agentapi.Endpoint {
-	return for_agent_api.Endpoints(s, s.core.Websites)
-}
-
 // HasSettings reports whether a website has a policy that a reload could leave
 // behind. One that blocks nothing does not count: nobody would miss it.
 func (s *CrawlersService) HasSettings(website string) bool { return s.CompiledPolicyOf(website) != nil }
 
+// SetPolicy changes the policy of a website. next gets the stored policy and returns the new
+// one, which is in force before SetPolicy returns. A validation error is a *FieldError of
+// contract/crawlers; its Field "website" means that not every request of the website runs
+// through schild.
 func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next func(current cc.Policy) (cc.Policy, error), change crawlers.PolicyChange) (*crawlers.StoredPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
@@ -181,38 +174,11 @@ func (s *CrawlersService) storePolicies(ctx context.Context, policies *Persisten
 	return s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, value) })
 }
 
-// SharedValues are the policies of all websites.
-func (s *CrawlersService) SharedValues() []cluster.SharedValue {
-	return for_cluster.SharedValues(StoreKey, s)
-}
-
-// TakePolicies takes the policies of the group in place of the stored ones: old is what
-// this node holds, shared what the group has.
-func (s *CrawlersService) TakePolicies(ctx context.Context, old, shared []byte) error {
-	policies := NewPersistentCrawlersState()
-	if len(shared) > 0 {
-		if err := json.Unmarshal(shared, policies); err != nil {
-			return err
-		}
-	}
-	if policies.Entries == nil {
-		policies.Entries = map[string]*crawlers.StoredPolicy{}
-	}
-	s.changeLock.Lock()
-	defer s.changeLock.Unlock()
-	if err := s.store.Swap(ctx, StoreKey, old, shared); err != nil {
-		return err
-	}
-	s.ReplacePolicies(policies)
-	return nil
-}
-
 var (
 	_ modules.SchildService                = (*CrawlersService)(nil)
 	_ modules.ConnectsToOthers             = (*CrawlersService)(nil)
 	_ modules.LoadsStoredState             = (*CrawlersService)(nil)
 	_ modules.HasWebsiteSettings           = (*CrawlersService)(nil)
-	_ crawlers.CrawlerPolicies             = (*CrawlersService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*CrawlersService)(nil)
 	_ agentapi.ProvidesAgentEndpoints      = (*CrawlersService)(nil)
 	_ cluster.HasSharedValues              = (*CrawlersService)(nil)

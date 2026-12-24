@@ -1,4 +1,4 @@
-package for_agent_api
+package impl
 
 import (
 	"bytes"
@@ -14,31 +14,24 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 )
 
-type crawlerEndpoints struct {
-	policies crawlers.CrawlerPolicies
-	websites func() *modules.WebsitesOfConfig
-}
-
-func Endpoints(policies crawlers.CrawlerPolicies, websites func() *modules.WebsitesOfConfig) []agentapi.Endpoint {
-	e := &crawlerEndpoints{policies: policies, websites: websites}
+func (s *CrawlersService) AgentEndpoints() []agentapi.Endpoint {
 	return []agentapi.Endpoint{
-		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: e.getPolicies},
-		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: e.setPolicy, Writes: true,
+		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: s.getAgentCrawlers},
+		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: s.setAgentCrawlers, Writes: true,
 			Scope:   contractapi.ScopeCrawlersWrite,
 			NoScope: "This token may not change the crawler policy. Create one on the host: schild token add --scope crawlers:write --expires 90d --label NAME"},
 	}
 }
 
-// policyOf is one website of getAgentCrawlers.
-func (e *crawlerEndpoints) policyOf(website string) cc.AgentPolicy {
-	out := cc.AgentPolicy{Website: website, Policy: cc.Policy{}.Wire(), Crawlers: e.policies.CountsOf(website)}
-	if stored := e.policies.StoredPolicyOf(website); stored != nil {
+// agentPolicyOf is one website of getAgentCrawlers.
+func (s *CrawlersService) agentPolicyOf(website string) cc.AgentPolicy {
+	out := cc.AgentPolicy{Website: website, Policy: cc.Policy{}.Wire(), Crawlers: s.CountsOf(website)}
+	if stored := s.StoredPolicyOf(website); stored != nil {
 		out.Policy = stored.Policy.Wire()
 		updatedAt, actor := formatTime(stored.UpdatedAt), stored.Actor
 		out.UpdatedAt, out.Actor = &updatedAt, &actor
@@ -46,30 +39,29 @@ func (e *crawlerEndpoints) policyOf(website string) cc.AgentPolicy {
 	return out
 }
 
-// getPolicies is getAgentCrawlers: every website of this gateway, or one.
-func (e *crawlerEndpoints) getPolicies(w http.ResponseWriter, r *http.Request) {
-	out := cc.AgentList{Since: formatTime(e.policies.CountingSince()), Items: []cc.AgentPolicy{}}
+// getAgentCrawlers lists every website of this gateway, or one.
+func (s *CrawlersService) getAgentCrawlers(w http.ResponseWriter, r *http.Request) {
+	out := cc.AgentList{Since: formatTime(s.CountingSince()), Items: []cc.AgentPolicy{}}
 	var websites []string
 	if site := r.URL.Query().Get("site"); site != "" {
-		if _, ok := e.websites().Website(site); !ok {
+		if _, ok := s.core.Websites().Website(site); !ok {
 			problem.Write(w, http.StatusNotFound, "not_found", "No website with this id; see listWebsites.")
 			return
 		}
 		websites = []string{site}
 	} else {
-		for _, x := range e.websites().Websites {
+		for _, x := range s.core.Websites().Websites {
 			websites = append(websites, x.ID)
 		}
 		sort.Strings(websites)
 	}
 	for _, website := range websites {
-		out.Items = append(out.Items, e.policyOf(website))
+		out.Items = append(out.Items, s.agentPolicyOf(website))
 	}
 	writeAgentJSON(w, out)
 }
 
-// setPolicy is setAgentCrawlers.
-func (e *crawlerEndpoints) setPolicy(w http.ResponseWriter, r *http.Request) {
+func (s *CrawlersService) setAgentCrawlers(w http.ResponseWriter, r *http.Request) {
 	var req cc.SetRequest
 	if !readAgentBody(w, r, &req) {
 		return
@@ -81,7 +73,7 @@ func (e *crawlerEndpoints) setPolicy(w http.ResponseWriter, r *http.Request) {
 	req.Reason = contractapi.Sanitize(req.Reason, contractapi.MaxReason)
 	// The agent API put the token that calls into the origin of the change.
 	origin, _ := auditlog.OriginOf(r.Context())
-	_, err := e.policies.SetPolicy(r.Context(), req.Website, func(cur cc.Policy) (cc.Policy, error) { return req.Apply(cur, e.policies.IsKnownBot) },
+	_, err := s.SetPolicy(r.Context(), req.Website, func(cur cc.Policy) (cc.Policy, error) { return req.Apply(cur, s.IsKnownBot) },
 		crawlers.PolicyChange{Preset: req.Preset, Actor: cc.ActorAgent, TokenID: origin.Actor.ID, TokenLabel: origin.Actor.Label, Reason: req.Reason})
 	var fieldError *cc.FieldError
 	switch {
@@ -98,7 +90,7 @@ func (e *crawlerEndpoints) setPolicy(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, http.StatusInternalServerError, "internal", "The crawler policy could not be stored. Nothing changed.")
 		return
 	}
-	writeAgentJSON(w, e.policyOf(req.Website))
+	writeAgentJSON(w, s.agentPolicyOf(req.Website))
 }
 
 func writeAgentJSON(w http.ResponseWriter, v any) {

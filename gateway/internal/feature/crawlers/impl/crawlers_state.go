@@ -85,12 +85,13 @@ func (c *CrawlersState) useMetrics(m *metrics.Metrics, log *slog.Logger) {
 	})
 }
 
+// CountingSince is when the counts began.
 func (c *CrawlersState) CountingSince() time.Time { return c.since }
 
 // BotCatalogue is the one the policies are compiled for, nil without one.
 func (c *CrawlersState) BotCatalogue() bots.Bots { return c.inForce.Load().botCatalogue }
 
-// Catalogue has a version without the module schild.bots too, as the overview of the bots
+// Catalogue returns the bots a policy can name. It has a version without the module schild.bots too, as the overview of the bots
 // has it.
 func (c *CrawlersState) Catalogue() (version string, entries []cc.CatalogueEntry) {
 	entries = []cc.CatalogueEntry{}
@@ -105,6 +106,7 @@ func (c *CrawlersState) Catalogue() (version string, entries []cc.CatalogueEntry
 	return botCatalogue.CatalogueVersion(), entries
 }
 
+// IsKnownBot reports whether id is the name of a bot in the catalogue.
 func (c *CrawlersState) IsKnownBot(id string) bool {
 	botCatalogue := c.BotCatalogue()
 	if botCatalogue == nil {
@@ -117,6 +119,7 @@ func (c *CrawlersState) IsKnownBot(id string) bool {
 // CurrentPolicies returns the copy in force. Do not change it.
 func (c *CrawlersState) CurrentPolicies() *PersistentCrawlersState { return c.inForce.Load().policies }
 
+// StoredPolicyOf returns nil for a website without a policy.
 func (c *CrawlersState) StoredPolicyOf(website string) *crawlers.StoredPolicy {
 	return c.CurrentPolicies().Entries[website]
 }
@@ -244,6 +247,8 @@ func (c *CrawlersState) OutcomesOf(website string) []BotOutcomeCounts {
 	return out
 }
 
+// CountsOf returns what the policy of a website did, the most requests first: for the bots it
+// names, and those with a count.
 func (c *CrawlersState) CountsOf(website string) []cc.BotCount {
 	ofBots := []cc.BotCount{}
 	botCatalogue := c.BotCatalogue()
