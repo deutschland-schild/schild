@@ -21,11 +21,7 @@ func (gw *Gateway) forCluster() modules.ForCluster {
 		SharedTables: gw.sharedTables,
 		Retired:      retiredSettings,
 		Erase:        gw.eraseForGroup,
-		InstalledAt: func(ctx context.Context) string {
-			at, _ := gw.Store.Get(ctx, installedAtKey)
-			return string(at)
-		},
-		StorageRoot: gw.storageRoot,
+		StorageRoot:  gw.storageRoot,
 		LoadedConfig: func() ([]byte, string) {
 			loaded := gw.loaded.Load()
 			return loaded.schildYAML, loaded.localRules

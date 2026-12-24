@@ -1,7 +1,6 @@
 package caddymodule
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -119,7 +118,6 @@ func forCluster() modules.ForCluster {
 	return modules.ForCluster{
 		SharedValues: func() []modules.ValueForGroup { return nil },
 		SharedTables: func() []modules.TableForGroup { return nil },
-		InstalledAt:  func(context.Context) string { return "" },
 		LoadedConfig: func() ([]byte, string) { return nil, "" },
 	}
 }

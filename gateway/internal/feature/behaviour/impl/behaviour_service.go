@@ -58,6 +58,8 @@ type BehaviourService struct {
 	settings atomic.Pointer[config.BehaviourConfig]
 	// site is what the core said last (UseSettings). Under runtime.mu.
 	site modules.Settings
+	// installedAt is the first start of the data directory, from UseSettings on.
+	installedAt time.Time
 }
 
 const (
@@ -84,7 +86,7 @@ func (m *BehaviourService) engineConfig() behaviour_engine.Config {
 	for _, l := range m.runtime.change.RateLimits {
 		dash[l.ID] = true
 	}
-	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.site.Mode == contractconfig.ModeObserve, InstalledAt: m.site.InstalledAt}
+	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.site.Mode == contractconfig.ModeObserve, InstalledAt: m.installedAt}
 }
 
 func (m *BehaviourService) Connect(others modules.Others) (err error) {
@@ -150,8 +152,9 @@ func (m *BehaviourService) BehaviourStage() hot_path.BehaviourStage {
 // UseSettings also brings back the kept blocks, the first time: they need the
 // modules schild.geo and schild.allowlist, which have loaded what they stored by then.
 func (m *BehaviourService) UseSettings(ctx context.Context, s modules.Settings) {
+	installedAt := m.store.InstalledAt(ctx)
 	m.runtime.mu.Lock()
-	m.site = s
+	m.site, m.installedAt = s, installedAt
 	if settings, err := m.effective(m.runtime.change); err == nil {
 		m.settings.Store(&settings)
 	} else {

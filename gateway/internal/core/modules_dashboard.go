@@ -30,7 +30,6 @@ func (gw *Gateway) forDashboard() modules.ForDashboard {
 
 		SettingsDropped: gw.SettingsDropped,
 
-		Apply:       gw.Apply,
-		InstalledAt: gw.InstalledAt,
+		Apply: gw.Apply,
 	}
 }

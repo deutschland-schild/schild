@@ -14,7 +14,7 @@ func (gw *Gateway) tellSettings(ctx context.Context, set *moduleSet, c *config.S
 	if len(set.takeSettings) == 0 {
 		return
 	}
-	s := modules.Settings{Site: c, InstalledAt: gw.InstalledAt(ctx)}
+	s := modules.Settings{Site: c}
 	for _, m := range set.takeSettings {
 		m.UseSettings(ctx, s)
 	}
@@ -23,23 +23,13 @@ func (gw *Gateway) tellSettings(ctx context.Context, set *moduleSet, c *config.S
 // SetInstalledAt moves the first-start date (tests, migrations) and
 // re-applies the behaviour configuration (FEAT-06 learning period).
 func (gw *Gateway) SetInstalledAt(ctx context.Context, t time.Time) error {
-	if err := gw.Store.Put(ctx, installedAtKey, []byte(t.UTC().Format(time.RFC3339))); err != nil {
+	if err := gw.Store.SetInstalledAt(ctx, t); err != nil {
 		return err
 	}
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	gw.tellSettings(ctx, gw.modules.Load(), gw.Config())
 	return nil
-}
-
-// InstalledAt is the first start of this data directory.
-func (gw *Gateway) InstalledAt(ctx context.Context) time.Time {
-	raw, err := gw.Store.Get(ctx, installedAtKey)
-	if err != nil {
-		return time.Time{}
-	}
-	t, _ := time.Parse(time.RFC3339, string(raw))
-	return t
 }
 
 // noteChangedSettings writes the log of config changes after a module changed its settings

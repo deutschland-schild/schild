@@ -23,9 +23,7 @@ func (s *DashboardService) behaviourSettings(ctx context.Context) behaviourSetti
 		out.Scenarios = append(out.Scenarios, scenarioSetting{ID: x.ID, Mode: x.Mode, EffectiveMode: x.EffectiveMode, Recommended: config.ScenarioRecommended[x.ID],
 			Thresholds: thresholdsView(x.Thresholds), Defaults: thresholdsView(x.Defaults), Hits24h: x.Hits, WouldBlock24h: x.WouldBlock, BlocksActive: x.BlocksRunning})
 	}
-	if s.InstalledAt != nil {
-		out.InstalledAt = timeTextOrNil(s.InstalledAt(ctx))
-	}
+	out.InstalledAt = timeTextOrNil(s.store.InstalledAt(ctx))
 	return out
 }
 

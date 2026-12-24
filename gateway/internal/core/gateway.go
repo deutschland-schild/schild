@@ -119,8 +119,7 @@ type Gateway struct {
 const (
 	// overlayKey held all settings of the dashboard before the retention and the modules
 	// had keys of their own. They take over what it holds at their first start.
-	overlayKey     = "settings_overlay_v1"
-	installedAtKey = "installed_at_v1"
+	overlayKey = "settings_overlay_v1"
 )
 
 // Config returns the effective configuration.

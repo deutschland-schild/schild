@@ -44,11 +44,16 @@ type StorageState struct {
 const lastStopWait = 5 * time.Second
 
 // OpenStorageState opens schild.db, creates it when there is none, and upgrades one of an
-// older release.
+// older release. The first start of a data directory is noted in it.
 func OpenStorageState(core modules.SchildCore) (*StorageState, error) {
 	database, err := store.OpenMigrate(storage.DatabasePath(core.DataDir), core.Log)
 	if err != nil {
 		return nil, fmt.Errorf("open store in %s: %w", core.DataDir, err)
+	}
+	if ctx := context.Background(); database.InstalledAt(ctx).IsZero() {
+		if err := database.SetInstalledAt(ctx, time.Now()); err != nil {
+			core.Log.Warn("storage: the time of the first start was not noted, the next start tries again", "err", err)
+		}
 	}
 	keep := func() retention.RetentionConfig { return retention.RetentionConfig(core.Config().Retention) }
 	s := &StorageState{core: core, database: database, retention: retention.NewRetention(database, keep, core.Log),

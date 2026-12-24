@@ -56,8 +56,6 @@ type ForCluster struct {
 	Retired map[string]bool
 	// Erase deletes what the core holds of a client that another gateway erased.
 	Erase func(ctx context.Context, client netip.Addr, e *contractcluster.Erasure)
-	// InstalledAt names the data directory by its first start, "" when unknown.
-	InstalledAt func(ctx context.Context) string
 	// StorageRoot is where Caddy keeps its certificates.
 	StorageRoot func() string
 	// LoadedConfig are schild.yaml and the rules of rules.d as they were loaded last.
@@ -103,8 +101,7 @@ type ForDashboard struct {
 	SettingsDropped func() bool
 
 	// The settings the dashboard changes, each on top of schild.yaml.
-	Apply       func(ctx context.Context, p SettingsPatch) (*config.Site, error)
-	InstalledAt func(ctx context.Context) time.Time
+	Apply func(ctx context.Context, p SettingsPatch) (*config.Site, error)
 }
 
 // SettingsPatch is a partial update of the settings (updateSettings).

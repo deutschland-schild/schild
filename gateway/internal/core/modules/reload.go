@@ -2,7 +2,6 @@ package modules
 
 import (
 	"context"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
@@ -48,9 +47,5 @@ type TakesSettings interface {
 	UseSettings(ctx context.Context, s Settings)
 }
 
-// Settings are the settings in force, and what is no part of schild.yaml.
-type Settings struct {
-	*config.Site
-	// InstalledAt is the first start of the data directory, zero when unknown.
-	InstalledAt time.Time
-}
+// Settings are the settings in force.
+type Settings struct{ *config.Site }

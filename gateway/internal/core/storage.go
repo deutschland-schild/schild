@@ -23,9 +23,6 @@ func (gw *Gateway) useStorage(ctx context.Context, set *moduleSet, from storage.
 	gw.Audit = set.auditLog // the same through every reload
 	gw.retentionRuntime = retention.LoadRuntimeConfig(ctx, gw.Store, gw.log)
 	gw.useRuntimeRetention(site)
-	if _, err := gw.Store.Get(ctx, installedAtKey); err != nil {
-		_ = gw.Store.Put(ctx, installedAtKey, []byte(time.Now().UTC().Format(time.RFC3339)))
-	}
 	if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 		gw.Released.Load(xs)
 	}
