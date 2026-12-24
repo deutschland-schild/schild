@@ -231,11 +231,11 @@ func listTests(ctx context.Context, bin, dir, expr string) ([]string, error) {
 
 // parallelTests are the test functions of the package that call Parallel
 // themselves (not in a subtest).
-func parallelTests(pkg goPackage) (map[string]bool, error) {
+func (p goPackage) parallelTests() (map[string]bool, error) {
 	out := map[string]bool{}
 	fset := token.NewFileSet()
-	for _, f := range append(append([]string(nil), pkg.TestGoFiles...), pkg.XTestGoFiles...) {
-		file, err := parser.ParseFile(fset, filepath.Join(pkg.Dir, f), nil, parser.SkipObjectResolution)
+	for _, f := range append(append([]string(nil), p.TestGoFiles...), p.XTestGoFiles...) {
+		file, err := parser.ParseFile(fset, filepath.Join(p.Dir, f), nil, parser.SkipObjectResolution)
 		if err != nil {
 			return nil, err
 		}
