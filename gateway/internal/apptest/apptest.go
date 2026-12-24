@@ -419,7 +419,7 @@ func GateOf(gw *core.Gateway) *gate.Gate { return HotPathOf(gw).Gate() }
 
 // adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it. Such
 // a JSON goes through the adapter again, because settings can change the rest of the
-// config (config_file.ReadAdapterInput).
+// config (caddy_config.AdaptSchildYAML).
 func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning, error) {
 	b, said, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
 	if err != nil {

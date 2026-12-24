@@ -9,7 +9,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
@@ -64,7 +63,7 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := config_file.Load(o.Path)
+	cfg, _, err := caddy_config.LoadSettings(o.Path)
 	if err != nil {
 		t.Fatalf("schild run would not load the file: %v", err)
 	}
@@ -246,7 +245,7 @@ func TestInitCaddyRefuses(t *testing.T) {
 	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, _, err := config_file.Load(o.Path); err != nil || !cfg.CaddyIngress() {
+	if cfg, _, err := caddy_config.LoadSettings(o.Path); err != nil || !cfg.CaddyIngress() {
 		t.Fatalf("after -force: %v", err)
 	}
 }
@@ -272,7 +271,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := config_file.Load(p)
+	cfg, _, err := caddy_config.LoadSettings(p)
 	if err != nil {
 		t.Fatal(err)
 	}

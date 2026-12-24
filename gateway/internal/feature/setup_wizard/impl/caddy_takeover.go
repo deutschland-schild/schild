@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
 // `schild init --caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
@@ -165,7 +164,7 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
-	ing, checkErr := caddy_config.CheckCaddyfile(cfg, config_file.DataDir(cfg, ""), loaded)
+	ing, checkErr := caddy_config.CheckCaddyfile(cfg, caddy_config.DataDir(cfg, ""), loaded)
 	if ing == nil {
 		return fmt.Errorf("init: %w", checkErr)
 	}

@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 )
@@ -57,7 +56,7 @@ func monitoringBounds(path string) (monitoring.StorageBounds, error) {
 	if !ok {
 		return none, nil // a build without the module
 	}
-	if err := config_file.ModuleSettings(path, "monitoring", m); err != nil {
+	if err := caddy_config.ModuleSettings(path, "monitoring", m); err != nil {
 		return none, err
 	}
 	m.SetDefaults()

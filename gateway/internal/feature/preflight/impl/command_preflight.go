@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -33,7 +32,7 @@ func runPreflight(args []string) error {
 	cfgPath := fs.String("config", "", "schild.yaml, or a Caddy JSON with the app schild (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
 	_ = fs.Parse(args)
-	cfg, _, err := config_file.Load(*cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -41,7 +40,7 @@ func runPreflight(args []string) error {
 	if err != nil {
 		return err
 	}
-	dir := config_file.DataDir(cfg, *data)
+	dir := caddy_config.DataDir(cfg, *data)
 	modules := checksOfModules()
 	report, err := checkKeys(modules, *cfgPath, cfg)
 	if err != nil {

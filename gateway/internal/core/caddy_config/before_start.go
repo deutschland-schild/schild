@@ -6,7 +6,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -26,7 +25,7 @@ func CheckModules(path string, cfg *config.Site) (map[string]modules.SchildServi
 // LoadModules are the modules of the build with the settings they have in the config at
 // path, by their ID.
 func LoadModules(path string) (map[string]modules.SchildServiceFactory, error) {
-	settings, err := config_file.ModulesJSON(path)
+	settings, err := modulesJSON(path)
 	if err != nil {
 		return nil, err
 	}

@@ -8,14 +8,13 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	contract "github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 // BeforeRun checks the schild.yaml at path as `schild run` does before Caddy starts. It
 // returns the data directory.
 func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
-	cfg, _, err := config_file.Load(path)
+	cfg, _, err := caddy_config.LoadSettings(path)
 	if err != nil {
 		return "", err
 	}
@@ -31,7 +30,7 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 	if err := report.Enforce(log); err != nil {
 		return "", err
 	}
-	dir := config_file.DataDir(cfg, "")
+	dir := caddy_config.DataDir(cfg, "")
 	if err := caddy_config.CheckCaddyfileBeforeStart(io.Discard, cfg, dir, loaded); err != nil {
 		return "", err
 	}

@@ -17,7 +17,6 @@ export const packageNotes: Record<string, string> = {
   'core/caddy_config/site_routes': 'Reads which backends each site block of a config reaches, and whether schild stands in front.',
   'core/caddymodule': 'Builds the config of the embedded Caddy server for one application, and loads the modules of the build.',
   'core/command_line': 'Registers the commands of the host and holds what they share.',
-  'core/config_file': 'Reads schild.yaml and finds the data directory.',
   'core/eventlog': 'Writes gateway events locally in CloudEvents format.',
   'core/gateway_of_config': 'Gives the Caddy modules of a config the gateway that works for it.',
   'core/host_commands': 'Lets local commands communicate with a running gateway.',

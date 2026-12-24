@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/ingress"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
@@ -41,7 +40,7 @@ func TestIngressValidate(t *testing.T) {
 		t.Fatalf("missing %q in:\n%s", want, out)
 	}
 	loaded := map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory)}
-	if hc, _, _ := config_file.Load(hidden); caddy_config.CheckCaddyfileBeforeStart(io.Discard, hc, t.TempDir(), loaded) == nil {
+	if hc, _, _ := caddy_config.LoadSettings(hidden); caddy_config.CheckCaddyfileBeforeStart(io.Discard, hc, t.TempDir(), loaded) == nil {
 		t.Fatal("preflight accepted a rewrite before schild")
 	}
 	broken := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\treverse_proxy\n")
@@ -49,14 +48,14 @@ func TestIngressValidate(t *testing.T) {
 		t.Fatal("broken Caddyfile accepted")
 	}
 	// Preflight: production without keys passes, the Caddyfile is checked.
-	cfg, _, err := config_file.Load(good)
+	cfg, _, err := caddy_config.LoadSettings(good)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := caddy_config.CheckCaddyfileBeforeStart(os.Stdout, cfg, t.TempDir(), loaded); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, _ = config_file.Load(bad)
+	cfg, _, _ = caddy_config.LoadSettings(bad)
 	if err := caddy_config.CheckCaddyfileBeforeStart(io.Discard, cfg, t.TempDir(), loaded); err == nil {
 		t.Fatal("preflight accepted an unprotected site")
 	}
@@ -77,7 +76,7 @@ func TestDeployExample(t *testing.T) {
 	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := config_file.Load(p)
+	cfg, _, err := caddy_config.LoadSettings(p)
 	if err != nil {
 		t.Fatal(err)
 	}

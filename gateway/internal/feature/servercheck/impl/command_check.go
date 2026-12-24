@@ -3,8 +3,8 @@ package impl
 import (
 	"os"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_setup"
@@ -43,12 +43,12 @@ func runCheckCommand(args []string) error {
 // gatewaySettings reads the config at path, a schild.yaml or a JSON of Caddy. The check
 // writes where the gateway looks.
 func gatewaySettings(path string) (host_cli.GatewaySettings, error) {
-	site, _, err := config_file.Load(path)
+	site, _, err := caddy_config.LoadSettings(path)
 	if err != nil {
 		return host_cli.GatewaySettings{}, err
 	}
 	var settings config.ServerCheckConfig
-	if err := config_file.ModuleSettings(path, "servercheck", &settings); err != nil {
+	if err := caddy_config.ModuleSettings(path, "servercheck", &settings); err != nil {
 		return host_cli.GatewaySettings{}, err
 	}
 	settings.SetDefaults()

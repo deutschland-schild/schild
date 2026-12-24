@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
@@ -26,7 +26,7 @@ type DatabaseOnHost interface {
 func Checks(databaseOnHost func(settings config.GeoConfig, getenv func(string) string) DatabaseOnHost) preflight.Checks {
 	return preflight.Checks{Host: func(configPath string, getenv func(string) string) ([]string, error) {
 		var settings config.GeoConfig
-		if err := config_file.ModuleSettings(configPath, "geo", &settings); err != nil {
+		if err := caddy_config.ModuleSettings(configPath, "geo", &settings); err != nil {
 			return nil, err
 		}
 		settings.SetDefaults()

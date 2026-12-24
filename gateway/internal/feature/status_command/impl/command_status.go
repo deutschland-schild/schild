@@ -13,9 +13,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
@@ -37,7 +37,7 @@ func runStatus(args []string) error {
 	cfgPath := fs.String("config", "", "schild.yaml")
 	data := fs.String("data", "", "data directory")
 	_ = fs.Parse(args)
-	cfg, _, err := config_file.Load(*cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -218,11 +218,11 @@ func readyURLWithScheme(addr string, tlsOn bool) string {
 }
 
 func openStore(cfgPath, data string) (*store.Store, string, error) {
-	cfg, _, err := config_file.Load(cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(cfgPath)
 	if err != nil {
 		return nil, "", err
 	}
-	dir := config_file.DataDir(cfg, data)
+	dir := caddy_config.DataDir(cfg, data)
 	st, err := store.Open(filepath.Join(dir, "schild.db"))
 	return st, dir, err
 }

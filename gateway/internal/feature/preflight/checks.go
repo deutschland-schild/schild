@@ -19,7 +19,7 @@ type HasPreflightChecks interface {
 // nothing.
 //
 // Each gets the path of the config and reads the settings of its module there
-// (config_file.ModuleSettings). A line starts with "ok        ", "note      " or
+// (caddy_config.ModuleSettings). A line starts with "ok        ", "note      " or
 // "WARN      ", and names no secret. An error means that the gateway would not start.
 type Checks struct {
 	// Keys adds the keys and certificates of the module to report, which refuses those of

@@ -10,7 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
@@ -29,7 +29,7 @@ func TestInitWritesAValidConfig(t *testing.T) {
 	if err := writeProxyConfig(&out, path, "http://127.0.0.1:3000", "", false, host("Web-1.example.net")); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := config_file.Load(path)
+	cfg, _, err := caddy_config.LoadSettings(path)
 	if err != nil {
 		t.Fatalf("schild run would not load the file: %v", err)
 	}
@@ -146,14 +146,14 @@ func TestInitDefaults(t *testing.T) {
 			return ""
 		}
 	}
-	// The same order as `schild run` (config_file.Load).
-	if got := config_file.Path("", env("")); got != config.SitePathDefault {
+	// The same order as `schild run` (caddy_config.LoadSettings).
+	if got := caddy_config.SettingsPath("", env("")); got != config.SitePathDefault {
 		t.Errorf("default path %q", got)
 	}
-	if got := config_file.Path("", env("/srv/schild.yaml")); got != "/srv/schild.yaml" {
+	if got := caddy_config.SettingsPath("", env("/srv/schild.yaml")); got != "/srv/schild.yaml" {
 		t.Errorf("path from the environment %q", got)
 	}
-	if got := config_file.Path("/x/schild.yaml", env("/srv/schild.yaml")); got != "/x/schild.yaml" {
+	if got := caddy_config.SettingsPath("/x/schild.yaml", env("/srv/schild.yaml")); got != "/x/schild.yaml" {
 		t.Errorf("path from the flag %q", got)
 	}
 }

@@ -1,6 +1,4 @@
-// Package config_file reads schild.yaml, for the gateway and for the commands of the host
-// that work next to it.
-package config_file
+package caddy_config
 
 import (
 	"bytes"
@@ -14,9 +12,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-// Path is the schild.yaml every command uses: the flag, else $SCHILD_CONFIG, else
+// SettingsPath is the schild.yaml every command uses: the flag, else $SCHILD_CONFIG, else
 // /etc/schild/schild.yaml.
-func Path(flagValue string, getenv func(string) string) string {
+func SettingsPath(flagValue string, getenv func(string) string) string {
 	if flagValue != "" {
 		return flagValue
 	}
@@ -26,13 +24,13 @@ func Path(flagValue string, getenv func(string) string) string {
 	return config.SitePathDefault
 }
 
-// Load loads schild.yaml and returns the parsed config and its JSON map. Without a path
-// it is $SCHILD_CONFIG, else /etc/schild/schild.yaml. A .json file is a config of Caddy,
-// which has the content of schild.yaml in apps.schild.site.
-func Load(path string) (*config.Site, map[string]any, error) {
-	path = Path(path, os.Getenv)
+// LoadSettings loads schild.yaml and returns the parsed config and its JSON map. Without a
+// path it is $SCHILD_CONFIG, else /etc/schild/schild.yaml. A .json file is a config of
+// Caddy, which has the content of schild.yaml in apps.schild.site.
+func LoadSettings(path string) (*config.Site, map[string]any, error) {
+	path = SettingsPath(path, os.Getenv)
 	if !isCaddyJSON(path) {
-		return Parse(path, nil)
+		return ParseSettings(path, nil)
 	}
 	app, err := schildApp(path)
 	if err != nil {
@@ -41,7 +39,7 @@ func Load(path string) (*config.Site, map[string]any, error) {
 	if len(app.Site) == 0 {
 		return nil, nil, fmt.Errorf("%s: apps.schild.site is missing", path)
 	}
-	return Parse(path, app.Site)
+	return ParseSettings(path, app.Site)
 }
 
 // ModuleSettings fills settings from the JSON of the module name in the config of Caddy at
@@ -49,7 +47,7 @@ func Load(path string) (*config.Site, map[string]any, error) {
 // schild.yaml has no settings of modules: settings stays as it is. The caller sets the
 // defaults and checks the result, as the module does.
 func ModuleSettings(path, name string, settings any) error {
-	path = Path(path, os.Getenv)
+	path = SettingsPath(path, os.Getenv)
 	if !isCaddyJSON(path) {
 		return nil
 	}
@@ -65,10 +63,10 @@ func ModuleSettings(path, name string, settings any) error {
 	return nil
 }
 
-// ModulesJSON is the JSON of every module in the config of Caddy at path, by the name in
+// modulesJSON is the JSON of every module in the config of Caddy at path, by the name in
 // apps.schild.modules. A schild.yaml has none.
-func ModulesJSON(path string) (map[string]json.RawMessage, error) {
-	path = Path(path, os.Getenv)
+func modulesJSON(path string) (map[string]json.RawMessage, error) {
+	path = SettingsPath(path, os.Getenv)
 	if !isCaddyJSON(path) {
 		return nil, nil
 	}
@@ -106,8 +104,8 @@ func schildApp(path string) (schildAppJSON, error) {
 	return *file.Apps.Schild, nil
 }
 
-// AdapterInput is what the adapter makes a config of Caddy from.
-type AdapterInput struct {
+// adapterInput is what the adapter makes a config of Caddy from.
+type adapterInput struct {
 	Path string // of the schild.yaml
 	Site []byte // its content
 	// Modules is the JSON of the modules by their name (apps.schild.modules), nil when
@@ -115,30 +113,30 @@ type AdapterInput struct {
 	Modules map[string]json.RawMessage
 }
 
-// ReadAdapterInput reads body, the file at path: a schild.yaml, or a config of Caddy that
+// readAdapterInput reads body, the file at path: a schild.yaml, or a config of Caddy that
 // the adapter made and somebody put settings of modules into. Such settings can change the
 // rest of the config, as those of a group do with the storage of the certificates. So
 // the adapter takes schild.yaml and the modules from it and makes the rest anew.
-func ReadAdapterInput(path string, body []byte) (AdapterInput, error) {
+func readAdapterInput(path string, body []byte) (adapterInput, error) {
 	var file caddyJSON
 	if json.Unmarshal(body, &file) != nil || file.Apps.Schild == nil {
-		return AdapterInput{Path: path, Site: body}, nil // a schild.yaml has no apps
+		return adapterInput{Path: path, Site: body}, nil // a schild.yaml has no apps
 	}
 	app := file.Apps.Schild
 	if len(app.Site) == 0 {
-		return AdapterInput{}, fmt.Errorf("%s: apps.schild.site is missing", path)
+		return adapterInput{}, fmt.Errorf("%s: apps.schild.site is missing", path)
 	}
 	if app.ConfigFile != "" {
 		path = app.ConfigFile
 	}
-	return AdapterInput{Path: path, Site: app.Site, Modules: app.Modules}, nil
+	return adapterInput{Path: path, Site: app.Site, Modules: app.Modules}, nil
 }
 
-// Parse is Load with b in place of the file's text when b is
+// ParseSettings is LoadSettings with b in place of the file's text when b is
 // non-nil (nil: read the file). The oversize limit is the one
 // config.LoadSite applies.
-func Parse(path string, b []byte) (*config.Site, map[string]any, error) {
-	path = Path(path, os.Getenv)
+func ParseSettings(path string, b []byte) (*config.Site, map[string]any, error) {
+	path = SettingsPath(path, os.Getenv)
 	if b == nil {
 		var err error
 		if b, err = os.ReadFile(path); err != nil {

@@ -5,8 +5,8 @@ import (
 	"context"
 
 	"github.com/caddyserver/caddy/v2"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -42,7 +42,7 @@ func (m *AllowlistServiceFactory) Build(_ context.Context, c modules.SchildCore)
 
 func (*AllowlistServiceFactory) CountConfigEntries(configPath string) (int, error) {
 	var cfg config.AllowlistConfig
-	if err := config_file.ModuleSettings(configPath, "allowlist", &cfg); err != nil {
+	if err := caddy_config.ModuleSettings(configPath, "allowlist", &cfg); err != nil {
 		return 0, err
 	}
 	return len(cfg.Entries), cfg.Check()

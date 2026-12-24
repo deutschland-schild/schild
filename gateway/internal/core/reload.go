@@ -14,7 +14,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
@@ -171,7 +170,7 @@ func (c *SiteChange) resumeChanges() {
 // CheckSite checks whether the schild.yaml body, read from path, can take
 // the place of the running one. It changes nothing.
 func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
-	next, base, err := config_file.Parse(path, body)
+	next, base, err := caddy_config.ParseSettings(path, body)
 	if err != nil {
 		return nil, err
 	}

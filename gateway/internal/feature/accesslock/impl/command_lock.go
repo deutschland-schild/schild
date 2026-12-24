@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
@@ -121,13 +121,13 @@ func runLockCommand(args []string) error {
 		fmt.Fprint(os.Stderr, lockUsage)
 		os.Exit(2)
 	}
-	cfg, _, err := config_file.Load(*cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	return lockCall(ctx, config_file.DataDir(cfg, *data), req, os.Stdout)
+	return lockCall(ctx, caddy_config.DataDir(cfg, *data), req, os.Stdout)
 }
 
 // lockSpec builds the protection of `schild lock on`.

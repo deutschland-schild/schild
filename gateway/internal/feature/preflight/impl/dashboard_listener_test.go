@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule" // the module schild.dashboard
 )
 
@@ -43,7 +43,7 @@ func TestDashboardSettingsBeforeTheStart(t *testing.T) {
 		`{"listen": "0.0.0.0:8788", "enabled": false}`: "WARN      dashboard on 0.0.0.0:8788 is not loopback",
 	} {
 		path := inJSON(settings)
-		cfg, _, err := config_file.Load(path)
+		cfg, _, err := caddy_config.LoadSettings(path)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -17,7 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -75,11 +75,11 @@ func Actor() auditlog.Actor { return auditlog.CLI(Account()) }
 // log that writes into its outbox (contracts/audit.md section 4): the change
 // and its entry are one transaction, also while schild is stopped.
 func OpenAudited(cfgPath, data string) (*store.Store, *auditlog.Log, error) {
-	cfg, _, err := config_file.Load(cfgPath)
+	cfg, _, err := caddy_config.LoadSettings(cfgPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	st, err := store.Open(filepath.Join(config_file.DataDir(cfg, data), "schild.db"))
+	st, err := store.Open(filepath.Join(caddy_config.DataDir(cfg, data), "schild.db"))
 	if err != nil {
 		return nil, nil, err
 	}
