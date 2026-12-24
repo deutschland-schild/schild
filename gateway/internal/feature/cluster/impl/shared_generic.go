@@ -197,11 +197,6 @@ func (s *ClusterState) genericThing(id string) sharedThing {
 				followed.Follow(ctx, v)
 			}
 		}
-		for _, f := range s.connected.Load().followSharedKey {
-			if f.SharedKey() == id {
-				f.FollowShared(ctx, v)
-			}
-		}
 		return nil
 	})
 }

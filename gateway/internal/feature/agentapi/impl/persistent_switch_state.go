@@ -92,13 +92,10 @@ func (s *AgentAPIService) follower() *AgentAPIService {
 	return s
 }
 
-// SharedKey is the key a group of gateways shares.
-func (s *AgentAPIService) SharedKey() string { return switchKey }
-
-// FollowShared brings the switch into force after another gateway of a group
+// FollowSwitch brings the switch into force after another gateway of a group
 // changed it (ADR-0010). enabled false in the settings of this gateway stays final,
 // as for its own dashboard.
-func (s *AgentAPIService) FollowShared(_ context.Context, v []byte) {
+func (s *AgentAPIService) FollowSwitch(_ context.Context, v []byte) {
 	s.agentSwitch.mu.Lock()
 	defer s.agentSwitch.mu.Unlock()
 	var overlay *switchOverlay
