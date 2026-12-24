@@ -106,6 +106,10 @@ func LoadAccessLockState(ctx context.Context, core modules.SchildCore) (*AccessL
 	return state, nil
 }
 
+func (*AccessLockService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*AccessLockService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 // Start has nothing to do: no work runs in the background.
 func (a *AccessLockService) Start() {}
 

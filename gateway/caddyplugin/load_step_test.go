@@ -62,8 +62,10 @@ func (s *stepsRecorder) Load(context.Context) error {
 	return nil
 }
 
-func (s *stepsRecorder) Start() { s.record("start") }
-func (s *stepsRecorder) Stop()  { s.record("stop") }
+func (*stepsRecorder) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+func (*stepsRecorder) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
+func (s *stepsRecorder) Start()                     { s.record("start") }
+func (s *stepsRecorder) Stop()                      { s.record("stop") }
 
 // loadRecordingSteps loads the site, and returns the steps the two modules took until then.
 func loadRecordingSteps(t *testing.T, s *testSite, refuse bool) ([]string, error) {

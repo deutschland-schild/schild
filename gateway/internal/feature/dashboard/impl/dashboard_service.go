@@ -164,6 +164,10 @@ func (s *DashboardService) now() time.Time {
 // Listener is what the settings of this config say, also while the dashboard is off.
 func (s *DashboardService) Listener() dashboard.Listener { return ListenerOf(s.settings) }
 
+func (*DashboardService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*DashboardService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 func (s *DashboardService) Start() {
 	listener := s.listener
 	if listener == nil {

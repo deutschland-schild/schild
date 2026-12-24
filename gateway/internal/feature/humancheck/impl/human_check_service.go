@@ -90,6 +90,10 @@ func LoadHumanCheckState(ctx context.Context, core modules.SchildCore) (*HumanCh
 	return service.HumanCheckState, nil
 }
 
+func (*HumanCheckService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*HumanCheckService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 // Start has nothing to do: no work runs in the background.
 func (s *HumanCheckService) Start() {}
 

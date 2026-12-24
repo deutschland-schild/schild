@@ -6,6 +6,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
@@ -16,8 +17,10 @@ type lateReport struct {
 	asked int
 }
 
-func (*lateReport) Start() {}
-func (*lateReport) Stop()  {}
+func (*lateReport) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+func (*lateReport) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
+func (*lateReport) Start()                       {}
+func (*lateReport) Stop()                        {}
 
 func (r *lateReport) LocalReportRaw(context.Context) (servercheck.HostReportInfo, []byte, bool, error) {
 	r.asked++

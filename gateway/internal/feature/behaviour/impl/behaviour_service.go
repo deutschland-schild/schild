@@ -114,6 +114,10 @@ func (m *BehaviourService) UseSettings(ctx context.Context, s modules.Settings) 
 	m.restore.Do(func() { m.restoreBlocks(ctx) })
 }
 
+func (*BehaviourService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*BehaviourService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 func (m *BehaviourService) Start() {
 	if old := m.settings.Load().ObservedInsteadOfChallenge; len(old) > 0 {
 		m.core.Log.Warn("the mode challenge of behaviour scenarios is gone and read as observe: set block or observe instead", "scenarios", strings.Join(old, ", "))

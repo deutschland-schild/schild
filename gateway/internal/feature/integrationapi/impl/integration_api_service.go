@@ -100,6 +100,10 @@ func (s *IntegrationAPIService) Connect(others modules.Others) error {
 	return errors.Join(errs...)
 }
 
+func (*IntegrationAPIService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*IntegrationAPIService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 // Start opens the listener when the settings enable the API. It has its own
 // address and never shares one with the websites, the dashboard or the agent
 // API (the core refuses such a config). Off loopback it serves TLS 1.3 with

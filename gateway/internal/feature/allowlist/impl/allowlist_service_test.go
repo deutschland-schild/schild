@@ -21,8 +21,10 @@ type blocks struct {
 	running map[netip.Addr]bool
 }
 
-func (*blocks) Start() {}
-func (*blocks) Stop()  {}
+func (*blocks) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+func (*blocks) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
+func (*blocks) Start()                       {}
+func (*blocks) Stop()                        {}
 
 func (b *blocks) EndBlocksOf(own func(netip.Addr) bool) {
 	b.mu.Lock()

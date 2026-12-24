@@ -543,8 +543,13 @@ func (h *Harness) Stop() error {
 	time.Sleep(50 * time.Millisecond)
 	// Without listeners nothing calls Gateway.Stop; end what it would end, so no writer of the request ring or the
 	// metrics store is still busy when the test removes its temp directory.
-	for _, m := range h.Gateway.RunningModules() {
-		m.Stop()
+	running := h.Gateway.RunningModules()
+	for slot := range modules.StopSlots() {
+		for _, m := range running {
+			if m.StopSlot() == slot {
+				m.Stop()
+			}
+		}
 	}
 	h.endModules()
 	return h.Gateway.Store.Close()

@@ -46,6 +46,10 @@ func (s *CrawlersService) Connect(others modules.Others) (err error) {
 	return err
 }
 
+func (*CrawlersService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*CrawlersService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 // Start puts the bot catalogue of this config in force. Until then CrawlersState has the
 // catalogue of the config before, which works the same.
 func (s *CrawlersService) Start() {

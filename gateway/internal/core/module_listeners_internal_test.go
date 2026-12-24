@@ -17,8 +17,10 @@ type slowListener struct {
 	stopped      atomic.Bool
 }
 
-func (*slowListener) Start()  {}
-func (l *slowListener) Stop() { l.stopped.Store(true) }
+func (*slowListener) StartSlot() modules.StartSlot { return modules.StartSlotListeners }
+func (*slowListener) StopSlot() modules.StopSlot   { return modules.StopSlotListeners }
+func (*slowListener) Start()                       {}
+func (l *slowListener) Stop()                      { l.stopped.Store(true) }
 func (l *slowListener) OnEventsStored([]*store.EventRow) {
 	close(l.busy)
 	<-l.finish
@@ -55,6 +57,8 @@ type slowSender struct {
 	finish chan struct{}
 }
 
+func (*slowSender) StartSlot() modules.StartSlot     { return modules.StartSlotListeners }
+func (*slowSender) StopSlot() modules.StopSlot       { return modules.StopSlotListeners }
 func (*slowSender) Start()                           {}
 func (s *slowSender) Stop()                          { <-s.finish }
 func (*slowSender) OnEventsStored([]*store.EventRow) {}

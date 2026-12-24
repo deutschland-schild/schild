@@ -11,7 +11,8 @@ import (
 //
 // During a reload every request goes to one instance: to the old one until the new
 // config takes over, then to the new one, even before its Start. No request comes
-// after Stop while the gateway runs on.
+// after Stop while the gateway runs on. The slot of such a service is
+// modules.StopSlotListeners: a reload does not wait until it has sent what is left.
 type RequestObserver interface {
 	// ObservesRequests gives the same answer for the whole config. After false the
 	// service gets none, and they cost nothing.

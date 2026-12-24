@@ -41,6 +41,10 @@ func NewWAFService(settings config.WAFConfig, s *WAFState) (*WAFService, error) 
 	return &WAFService{settings: settings, WAFState: s}, nil
 }
 
+func (*WAFService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*WAFService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 func (s *WAFService) Start() {
 	s.started = true
 	s.UseConfig(s.settings) // whether a state is written out is all that can differ

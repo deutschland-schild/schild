@@ -117,6 +117,10 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	return errors.Join(errs...)
 }
 
+func (*AgentAPIService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*AgentAPIService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 // Start writes the call log and, with the switch on, opens the listener. A port
 // in use is logged and never stops the gateway.
 func (s *AgentAPIService) Start() {
