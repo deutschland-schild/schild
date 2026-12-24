@@ -750,7 +750,21 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - `cluster.Gateway`, `coreShares` in the core and `ReloadShared` of `waf.Rules` stay until the settings, the rule exceptions and the gate are modules.
   - Not run yet: the integration tests. Of `internal/core` and `caddyplugin` only selected tests ran, among them the ones for the shared settings, the numbers, the requests, the hub rules and builds without single modules. No test takes a group of two real gateways through a reload and then checks that the exchanges of the new config answer; a unit test covers one round only. The test lab and the race detector did not run either.
 - [ ] The rest of `cluster` out of the core: identity read-only, the join with the state in the `state_pool`, the node in `Load` and `Start`, `InService` and `Leaving` as a stage
-- [ ] `servercheck/for_monitoring`; the host sampler as `monitoring/impl/host_sampler`
+- [x] `servercheck/for_monitoring`; the host sampler as `monitoring/impl/host_sampler`
+  - The contract lies in `monitoring`: a module that knows the operating system is a `ProvidesOperatingSystem`, and it hands out an `OperatingSystemSource`. `servercheck` hands out its source once in `Connect`, and the monitoring asks it later, in the background. The value for "not there" is `UnknownOperatingSystem`; the monitoring then shows what the kernel says.
+  - `monitoring` imports nothing of `servercheck` any more. `TestMonitoringNamesNoServerCheck` refuses it.
+  - Deviation: the interface carries more than name, kernel and architecture, namely the end of support and the time of the report too. `getServerSnapshot` shows both today, and its answer stays the same.
+  - Deviation: `TestHostOSOfALateReport` moved to `host_sampler`, and its fake is an `OperatingSystemSource` now, no longer a report as JSON. What it checks is unchanged. How the JSON of a report is read is tested in `servercheck/for_monitoring`.
+  - The names say "operating system" because `servercheck.HostSystem` exists already and means something slightly different.
+  - `for_monitoring` only reads the newest report. The cache, the retry times, the limit of two seconds and the limits on the length of a text stay in `host_sampler`.
+  - The sampler outlives a reload. It therefore asks the state of `monitoring`, which passes the question to the module of the running config.
+  - `host_sampler` also holds the sums per bucket (`HostValues`) and the types of the `getServerSnapshot` answer, because a sample is made of them.
+  - `servercheck.NoHostReports`, which older notes above name, is gone: nobody asked for it any more. `servercheck.HostReports` stays as what `for_cluster` and `for_monitoring` ask of the feature.
+  - New packages for tests: `internal/apptest/server_files` (a made-up `/proc` and `/sys`) and `internal/apptest/api_schema` (checks an answer against the schema of the dashboard API).
+  - Left for later steps:
+    - The table in section 3.5 has no row for `for_monitoring` yet. Its host is `feature/monitoring`, and it holds what the feature knows of the operating system.
+    - The tests of `agentapi` and `dashboard` still have their own copies of the schema check. They can use `internal/apptest/api_schema`.
+  - Not run yet: the integration tests. Of `internal/core` only the tests of the server check, the reports of the server and the monitoring module ran. No test changes the directory of the reports in a reload while the sampler goes on asking. The tests of the sampler ran on macOS with a made-up `/proc`; for Linux the two features were only checked with `go vet`. Three tests of `monitoring/impl` are skipped in short mode and did not run after the move: `TestQueryLatencyGuard`, `TestBreakdownBySiteLatency` and `TestMetricsSizeBound`. The race detector, the test lab, the build of the website and `pnpm check` did not run either.
 - [ ] The test that the core imports no feature has an empty list of exceptions (AC-1)
 
 **Around it**
