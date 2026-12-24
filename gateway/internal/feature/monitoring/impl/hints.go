@@ -5,6 +5,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 )
 
 // Health hints (HealthHintCode): fixed thresholds (contracts v0.4; whether
@@ -101,7 +102,7 @@ func (m *Monitor) tenSum(since int64) (c [nCounters]int64, up [cm.HistogramBucke
 // evaluate runs every 10 s (mu held).
 func (st *healthHints) evaluate(m *Monitor, now time.Time) {
 	sec := now.Unix()
-	if s := m.lastSample.Load(); s != nil && now.Sub(s.at) < 30*time.Second {
+	if s := m.lastSample.Load(); s != nil && now.Sub(s.At) < 30*time.Second {
 		st.hostHints(s, now)
 	}
 	// Traffic over the last 5 min and the hour before. With websites (FEAT-04)
@@ -117,8 +118,8 @@ func (st *healthHints) evaluate(m *Monitor, now time.Time) {
 // hostHints sets the host hints from one recent sample: CPU, throttling,
 // memory, swap, mounts, interfaces, conntrack, open files, listen drops,
 // store size and dropped events.
-func (st *healthHints) hostHints(s *hostSample, now time.Time) {
-	sn := &s.snap
+func (st *healthHints) hostHints(s *host_sampler.HostSample, now time.Time) {
+	sn := &s.Snapshot
 	if c := sn.CPU; c != nil {
 		st.set(now, c.Usage >= 0.9, hintHold, cm.HintCPUHigh, "warning", "", c.Usage, 0.9)
 		if c.Load5 != nil {
@@ -135,8 +136,8 @@ func (st *healthHints) hostHints(s *hostSample, now time.Time) {
 			st.set(now, *mem.OOMKills24h > 0, 0, cm.HintOOMKill, "warning", "", float64(*mem.OOMKills24h), 1)
 		}
 	}
-	if s.swapIn >= 0 {
-		st.set(now, s.swapIn > 1<<20, hintHold, cm.HintSwapActive, "notice", "", s.swapIn, 1<<20)
+	if s.SwapIn >= 0 {
+		st.set(now, s.SwapIn > 1<<20, hintHold, cm.HintSwapActive, "notice", "", s.SwapIn, 1<<20)
 	}
 	st.mountHints(sn.Mounts, now)
 	st.interfaceHints(sn.Interfaces, now)
@@ -161,7 +162,7 @@ func (st *healthHints) hostHints(s *hostSample, now time.Time) {
 
 // mountHints sets the fill hints of every mount: disk_full_soon with the
 // worse of space and inode use, and disk_io_busy when the device is busy.
-func (st *healthHints) mountHints(mounts []MountSnapshot, now time.Time) {
+func (st *healthHints) mountHints(mounts []host_sampler.MountSnapshot, now time.Time) {
 	for _, mt := range mounts {
 		r := mt.UsedRatio
 		if mt.InodesTotal > 0 {
@@ -180,7 +181,7 @@ func (st *healthHints) mountHints(mounts []MountSnapshot, now time.Time) {
 
 // interfaceHints sets net_errors of every interface from its error and
 // drop share of the packets moved.
-func (st *healthHints) interfaceHints(ifaces []InterfaceSnapshot, now time.Time) {
+func (st *healthHints) interfaceHints(ifaces []host_sampler.InterfaceSnapshot, now time.Time) {
 	for _, i := range ifaces {
 		pk := i.RxPacketsPerS + i.TxPacketsPerS
 		bad := i.ErrorsPerS + i.DropsPerS
@@ -195,7 +196,7 @@ func (st *healthHints) interfaceHints(ifaces []InterfaceSnapshot, now time.Time)
 // fdRatio is the worse of the open files of the process relative to its
 // limit and the system-wide open files relative to their maximum (0 when
 // both limits are unknown).
-func fdRatio(p ProcessSnapshot, fl *OpenFilesSnapshot) float64 {
+func fdRatio(p host_sampler.ProcessSnapshot, fl *host_sampler.OpenFilesSnapshot) float64 {
 	fd := 0.0
 	if p.OpenFilesLimit > 0 {
 		fd = float64(p.OpenFiles) / float64(p.OpenFilesLimit)

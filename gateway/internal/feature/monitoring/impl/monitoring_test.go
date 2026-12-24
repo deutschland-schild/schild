@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	monitoring_config "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
@@ -193,7 +194,7 @@ func TestRecordDoesNotAllocate(t *testing.T) {
 func newTestMonitor(t *testing.T, now time.Time) *Monitor {
 	t.Helper()
 	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: monitoring_config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
+		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
 		Internals: func(bool) GatewayInternals {
 			return GatewayInternals{EventQueueUsed: 3, EventQueueCapacity: 8192, EvalSlotsUsed: 1, EvalSlotsMax: 16, StoreBytes: 1 << 20, StoreMaxBytes: 500 << 20}
 		},

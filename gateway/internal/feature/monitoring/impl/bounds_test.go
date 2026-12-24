@@ -12,6 +12,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
 
@@ -241,10 +242,10 @@ func topKeys(m map[string]int64, k int) []string {
 func TestSeriesCapped(t *testing.T) {
 	minute := time.Now().UTC().Truncate(time.Hour).Add(-2 * time.Hour)
 	m := newTestMonitor(t, minute)
-	s := &hostSample{at: minute}
+	s := &host_sampler.HostSample{At: minute}
 	for i := 0; i < 40; i++ {
-		s.objects = append(s.objects, hostObjectSample{object: fmt.Sprintf("/m%02d", i), kind: "mount"},
-			hostObjectSample{object: fmt.Sprintf("eth%02d", i), kind: "interface"})
+		s.Objects = append(s.Objects, host_sampler.HostObjectSample{Object: fmt.Sprintf("/m%02d", i), Kind: "mount"},
+			host_sampler.HostObjectSample{Object: fmt.Sprintf("eth%02d", i), Kind: "interface"})
 	}
 	m.lastSample.Store(s)
 	metrics := []string{"server.disk_used", "server.disk_used_ratio", "server.disk_inodes_used_ratio",

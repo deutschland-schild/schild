@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 )
 
 // ADR-0011: a size-cap pass that cannot reach the cap raises
@@ -22,7 +23,7 @@ func TestHintStoreCapUnreachable(t *testing.T) {
 	var unreachable atomic.Bool
 	unreachable.Store(true)
 	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
+		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
 		Internals: func(bool) GatewayInternals {
 			return GatewayInternals{EventQueueCapacity: 8192, EvalSlotsMax: 16, StoreBytes: 120 << 20, StoreMaxBytes: 100 << 20, StoreCapUnreachable: unreachable.Load()}
 		},

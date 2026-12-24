@@ -125,6 +125,7 @@ export const packageNotes: Record<string, string> = {
   'feature/monitoring/for_cluster': 'Brings the numbers and the single requests of each gateway to the others of its group.',
   'feature/monitoring/reqring': 'Defines what others can ask the list of recent requests.',
   'feature/monitoring/impl': 'Collects traffic measurements and server metrics for operators.',
+  'feature/monitoring/impl/host_sampler': 'Measures CPU, memory, disks and network of the server.',
   'feature/monitoring/impl/request_ring': 'Keeps a bounded history of recent requests for investigation.',
   'feature/monitoring/caddymodule': 'Registers the monitoring as a Caddy module.',
   'feature/preflight': 'Defines what a module checks before a start.',

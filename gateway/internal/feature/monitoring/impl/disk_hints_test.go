@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 )
 
 const gib = int64(1) << 30
@@ -55,7 +56,7 @@ func replay(t testing.TB, m *Monitor, mount string, used func(t time.Time) (int6
 }
 
 func setMount(m *Monitor, mount string, total, used int64) {
-	m.lastSample.Store(&hostSample{at: projNow, snap: ServerSnapshot{Mounts: []MountSnapshot{{Mount: mount, SizeBytes: total, UsedBytes: used}}}})
+	m.lastSample.Store(&host_sampler.HostSample{At: projNow, Snapshot: host_sampler.ServerSnapshot{Mounts: []host_sampler.MountSnapshot{{Mount: mount, SizeBytes: total, UsedBytes: used}}}})
 }
 
 // utcDay: index of the UTC day of at in the projection window (0 = the
@@ -189,7 +190,7 @@ func TestProjectionCachedHourly(t *testing.T) {
 		t.Errorf("after an hour: %+v", p)
 	}
 	// No longer a hint once the mount is gone from the sample.
-	m.lastSample.Store(&hostSample{at: projNow})
+	m.lastSample.Store(&host_sampler.HostSample{At: projNow})
 	m.refreshProjection(projNow.Add(2 * time.Hour))
 	if len(m.Projections()) != 0 {
 		t.Errorf("%+v", m.Projections())

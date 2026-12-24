@@ -278,10 +278,10 @@ func (m nodeView) seriesObjects(object string, buckets []*cm.MetricBucket, kind 
 		}
 	}
 	if s := m.lastSample.Load(); s != nil {
-		for _, o := range s.objects {
-			if o.kind == kind && !seen[o.object] {
-				seen[o.object] = true
-				out = append(out, o.object)
+		for _, o := range s.Objects {
+			if o.Kind == kind && !seen[o.Object] {
+				seen[o.Object] = true
+				out = append(out, o.Object)
 			}
 		}
 	}

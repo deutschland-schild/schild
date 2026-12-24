@@ -64,7 +64,7 @@ func (m *Monitor) refreshProjection(now time.Time) {
 	}
 	d.next = now.Add(projectionEvery)
 	s := m.lastSample.Load()
-	if s == nil || len(s.snap.Mounts) == 0 {
+	if s == nil || len(s.Snapshot.Mounts) == 0 {
 		d.proj.Store(nil)
 		return
 	}
@@ -98,7 +98,7 @@ func (m *Monitor) refreshProjection(now time.Time) {
 		}
 	}
 	out := map[string]storage.ProjectionResult{}
-	for _, mt := range s.snap.Mounts {
+	for _, mt := range s.Snapshot.Mounts {
 		days := make([]storage.Day, storage.ProjectionDays)
 		for i := range days {
 			day := first + int64(i)

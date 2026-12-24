@@ -1,4 +1,4 @@
-package impl
+package host_sampler
 
 // Wire types of getServerSnapshot (client-dashboard.openapi.yaml
 // ServerSnapshot and its parts). contract/monitoring has the bucket, series

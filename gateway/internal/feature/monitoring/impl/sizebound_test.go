@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 )
 
 func sizeSites(t *testing.T, n int) *sites.Registry {
@@ -47,7 +48,7 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 	dir := t.TempDir()
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-time.Hour)
 	m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: base, Version: "test"}, Sites: sizeSites(t, max(n, 1))}, base)
+		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: base, Version: "test"}, Sites: sizeSites(t, max(n, 1))}, base)
 	if err != nil {
 		t.Fatal(err)
 	}

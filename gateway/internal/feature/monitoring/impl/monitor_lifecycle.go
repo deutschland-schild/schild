@@ -7,6 +7,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -76,7 +77,7 @@ func (m *Monitor) flush() {
 	var jobs []bucketWrite
 	for i, ag := range []struct {
 		a *trafficAccumulator
-		v *hostValues
+		v *host_sampler.HostValues
 	}{{m.open10s, m.values10s}, {m.open1m, m.values1m}, {m.open10m, m.values10m}} {
 		start := m.rings[i].Start(last)
 		jobs = append(jobs, m.finishAt(i, start, true, ag.a, ag.v))
@@ -136,17 +137,17 @@ func (m *Monitor) samplerLoop(ctx context.Context) {
 func (m *Monitor) Sample(now time.Time) {
 	m.sampleMu.Lock()
 	defer m.sampleMu.Unlock()
-	s := m.sampler.take(now.UTC())
+	s := m.sampler.Take(now.UTC())
 	if m.cfg.Internals != nil {
 		in := m.cfg.Internals(true)
-		si := &s.snap.Schild
+		si := &s.Snapshot.Schild
 		si.EventQueueUsed, si.EventQueueCapacity = in.EventQueueUsed, max(1, in.EventQueueCapacity)
 		si.EvalSlotsUsed, si.EvalSlotsMax = in.EvalSlotsUsed, max(1, in.EvalSlotsMax)
 		si.StoreBytes, si.StoreMaxBytes = in.StoreBytes, in.StoreMaxBytes
 		si.StoreCapUnreachable = in.StoreCapUnreachable
 		m.mu.Lock()
 		if prev := m.lastEventsDropped; in.EventsDroppedTotal >= prev {
-			s.counters["schild.events_dropped"] = float64(in.EventsDroppedTotal - prev)
+			s.Counters["schild.events_dropped"] = float64(in.EventsDroppedTotal - prev)
 		}
 		m.lastEventsDropped = in.EventsDroppedTotal
 		m.eventsDroppedPoints = append(m.eventsDroppedPoints, dropPoint{now, in.EventsDroppedTotal})
@@ -156,24 +157,24 @@ func (m *Monitor) Sample(now time.Time) {
 		si.EventsDropped1h = in.EventsDroppedTotal - m.eventsDroppedPoints[0].n
 		m.mu.Unlock()
 		if si.EventQueueCapacity > 0 {
-			s.gauges["schild.event_queue_fill"] = clamp01(float64(si.EventQueueUsed) / float64(si.EventQueueCapacity))
+			s.Gauges["schild.event_queue_fill"] = clamp01(float64(si.EventQueueUsed) / float64(si.EventQueueCapacity))
 		}
-		s.gauges["schild.eval_slots_used"] = clamp01(float64(si.EvalSlotsUsed) / float64(si.EvalSlotsMax))
-		s.gauges["schild.store_bytes"] = float64(si.StoreBytes)
+		s.Gauges["schild.eval_slots_used"] = clamp01(float64(si.EvalSlotsUsed) / float64(si.EvalSlotsMax))
+		s.Gauges["schild.store_bytes"] = float64(si.StoreBytes)
 	}
-	s.snap.Schild.MetricsStoreBytes = m.store.sizeBytes()
-	s.snap.Schild.SamplerMS = float64(s.took.Microseconds()) / 1000
-	s.snap.Schild.SamplerBudgetMS = float64(samplerBudget.Milliseconds())
-	s.gauges["schild.sampler_ms"] = s.snap.Schild.SamplerMS
-	if s.took > samplerBudget {
+	s.Snapshot.Schild.MetricsStoreBytes = m.store.sizeBytes()
+	s.Snapshot.Schild.SamplerMS = float64(s.Took.Microseconds()) / 1000
+	s.Snapshot.Schild.SamplerBudgetMS = float64(host_sampler.SamplerBudget.Milliseconds())
+	s.Gauges["schild.sampler_ms"] = s.Snapshot.Schild.SamplerMS
+	if s.Took > host_sampler.SamplerBudget {
 		m.degraded.Store(now.Unix())
 	}
 	m.lastSample.Store(s)
 	m.refreshProjection(now.UTC())
 	m.mu.Lock()
-	m.values10s.add(s)
-	m.values1m.add(s)
-	m.values10m.add(s)
+	m.values10s.Add(s)
+	m.values1m.Add(s)
+	m.values10m.Add(s)
 	m.mu.Unlock()
 }
 
@@ -199,7 +200,7 @@ func (m *Monitor) Tick(now time.Time) {
 	tick := m.liveTick(sec-1, m.currentSecond)
 	if sec%10 == 0 {
 		if s := m.lastSample.Load(); s != nil {
-			n := s.now
+			n := s.Now
 			tick.Server = &n
 		}
 	}
@@ -244,13 +245,13 @@ func (m *Monitor) Tick(now time.Time) {
 }
 
 // finish builds the bucket of ring i that ends at now and resets it (mu held).
-func (m *Monitor) finish(i int, now time.Time, a *trafficAccumulator, v *hostValues) bucketWrite {
+func (m *Monitor) finish(i int, now time.Time, a *trafficAccumulator, v *host_sampler.HostValues) bucketWrite {
 	return m.finishAt(i, now.Add(-m.rings[i].Step), false, a, v)
 }
 
 // finishAt builds the bucket of ring i that starts at start and resets the
 // accumulators (mu held); cut marks a bucket that ends early (shutdown).
-func (m *Monitor) finishAt(i int, start time.Time, cut bool, a *trafficAccumulator, v *hostValues) bucketWrite {
+func (m *Monitor) finishAt(i int, start time.Time, cut bool, a *trafficAccumulator, v *host_sampler.HostValues) bucketWrite {
 	byStart := m.partial[i] || start.Before(m.started)
 	degraded := m.degraded.Load() >= start.Unix()
 	partial := cut || byStart || degraded
@@ -269,15 +270,15 @@ func (m *Monitor) finishAt(i int, start time.Time, cut bool, a *trafficAccumulat
 		m.resumedBucket = nil
 	}
 	a.reset()
-	v.reset()
+	v.Reset()
 	return bucketWrite{ring: m.rings[i], start: start, b: b, replace: i == 2}
 }
 
 // build returns the bucket of ring i starting at start from a and v
 // without resetting them (mu held).
-func (m *Monitor) build(i int, start time.Time, partial bool, a *trafficAccumulator, v *hostValues) cm.MetricBucket {
+func (m *Monitor) build(i int, start time.Time, partial bool, a *trafficAccumulator, v *host_sampler.HostValues) cm.MetricBucket {
 	r := m.rings[i]
-	values, objects := v.values()
+	values, objects := v.Values()
 	b := a.bucket(start, r.Resolution, int(r.Step.Seconds()), partial, values, objects)
 	b.Sites = a.siteBuckets(m.view(), m.siteHistories.day)
 	if b.Clients.Unique != nil {
@@ -362,3 +363,5 @@ func (m *Monitor) liveSchild() *cm.LiveSchild {
 	}
 	return &cm.LiveSchild{EventQueueFill: fill, EvalSlotsUsed: int(in.EvalSlotsUsed), EvalSlotsMax: max(1, int(in.EvalSlotsMax))}
 }
+
+func clamp01(v float64) float64 { return max(0, min(1, v)) }

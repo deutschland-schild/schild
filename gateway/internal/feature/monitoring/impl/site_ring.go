@@ -295,7 +295,7 @@ func (m *Monitor) siteNow(sel siteSelection, now time.Time) monitoring.Monitorin
 	}
 	m.mu.Unlock()
 	if s := m.lastSample.Load(); s != nil {
-		sn := s.now
+		sn := s.Now
 		out.Server = &sn
 	}
 	return out
