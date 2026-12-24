@@ -15,7 +15,7 @@ var perNodeTables = map[string]string{
 	"summaries":         "hourly sums each node makes from the events it holds, which are those of the group",
 	"kept_blocks":       "how this node keeps long blocks over a restart; the blocks themselves are shared as class incident_blocks",
 	"cluster_outbox":    "the lifts this node still owes the group (store/outbox.go); each leaves as a record of class lifts",
-	"audit_outbox":      "the audit entries this node wrote and has not moved to its audit.db yet (audit_log/for_storage); the group asks for entries, contracts/audit.md section 9",
+	"audit_outbox":      "the audit entries this node wrote and has not moved to its audit.db yet (audit_log/impl/audit_log_tables); the group asks for entries, contracts/audit.md section 9",
 	"audit_state":       "the name of this node's audit log and the numbers of its entries",
 	"audit_config":      "keyed digests of the configuration this node applied last, for config.apply",
 	"dynamic_routes":    "the view this node has of the routes, which are shared as class routes, and which of them it still has to hand over",

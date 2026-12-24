@@ -1,8 +1,8 @@
-// Package for_storage defines the tables of the audit log in schild.db (contracts/audit.md
+// Package audit_log_tables defines the tables of the audit log in schild.db (contracts/audit.md
 // section 4). The storage makes them with all others, because the file has one version
 // (storage/store/migrate.go). The queries are in outbox: an entry goes into audit_outbox in the
 // transaction of its change, and the running gateway moves it to audit.db afterwards.
-package for_storage
+package audit_log_tables
 
 // Tables is a migration of schild.db, so it never changes: a change is another migration.
 //

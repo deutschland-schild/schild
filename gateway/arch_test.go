@@ -251,10 +251,13 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 }
 
 // definesTables reports whether an import is one of table definitions. A feature defines its
-// tables in for_storage, and the store makes the tables of all features, also of those that a
-// build leaves out: schild.db has one version.
+// tables in impl/<name>_tables, and the store makes the tables of all features, also of those
+// that a build leaves out: schild.db has one version. The package holds data and imports no
+// store, which impl does: so the store can read it.
 func definesTables(importer, target string) bool {
-	return filepath.Base(target) == "for_storage" && (importer == storePackage || featureOf(importer) == featureOf(target))
+	feature := featureOf(target)
+	tables := target == "internal/feature/"+feature+"/impl/"+feature+"_tables" || filepath.Base(target) == "for_storage"
+	return tables && (importer == storePackage || featureOf(importer) == feature)
 }
 
 // legacyManagementFeatureImports freezes pre-existing files during the
