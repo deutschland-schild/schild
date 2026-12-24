@@ -283,12 +283,12 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
 // gone and still listed.
 var coreStillImports = map[string][]string{
-	"internal/core":                    {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "monitoring", "waf"},
-	"internal/core/caddymodule":        {"cluster"},
-	"internal/core/diskbudget":         {"monitoring"},
-	"internal/core/operator_caddyfile": {"cluster"},
-	"internal/core/start_checks":       {"cluster", "dashboard", "monitoring"},
-	"internal/core/status_command":     {"allowlist", "dashboard"},
+	"internal/core":                {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "humancheck", "monitoring", "waf"},
+	"internal/core/caddymodule":    {"cluster"},
+	"internal/core/diskbudget":     {"monitoring"},
+	"internal/core/caddy_config":   {"cluster"},
+	"internal/core/start_checks":   {"cluster", "dashboard", "monitoring"},
+	"internal/core/status_command": {"allowlist", "dashboard"},
 	// The path of every request: how it asks the modules is decided separately.
 	"internal/core/gate": {"allowlist", "behaviour", "bots", "crawlers", "geo", "humancheck", "monitoring", "waf"},
 }

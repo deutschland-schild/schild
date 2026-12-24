@@ -9,9 +9,8 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
@@ -42,7 +41,7 @@ func (r *runningIngress) now() ingressInForce {
 func (r *runningIngress) set(n *nextIngress) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.cur = ingressInForce{json: n.ing.JSON, storage: n.ing.StorageRoot, text: n.text, additional: n.additional, sha: textSHA(operator_caddyfile.WithAdditional(n.text, n.additional))}
+	r.cur = ingressInForce{json: n.ing.JSON, storage: n.ing.StorageRoot, text: n.text, additional: n.additional, sha: textSHA(caddy_config.WithAdditionalCaddyfile(n.text, n.additional))}
 }
 
 // stop refuses every later load.
@@ -57,7 +56,7 @@ func textSHA(text []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-func sameStorage(running ingressInForce, ing *caddymodule.Ingress) error {
+func sameStorage(running ingressInForce, ing *caddy_config.Ingress) error {
 	if ing.StorageRoot == running.storage {
 		return nil
 	}
@@ -66,11 +65,11 @@ func sameStorage(running ingressInForce, ing *caddymodule.Ingress) error {
 
 // sameListeners refuses a config that listens elsewhere than the running one.
 func sameListeners(running, next []byte) error {
-	old, err := caddymodule.ListenAddresses(running)
+	old, err := caddy_config.ListenAddresses(running)
 	if err != nil {
 		return err
 	}
-	now, err := caddymodule.ListenAddresses(next)
+	now, err := caddy_config.ListenAddresses(next)
 	if err != nil {
 		return err
 	}
@@ -99,7 +98,7 @@ func (gw *Gateway) checkLocked(running ingressInForce, next *sites.View, nextJSO
 //
 // Such a website has to be served by the same routes as before: everything
 // in the config that can decide a request for one of its names stays as it
-// is (caddymodule.RoutesServing). Comparing the Caddyfile block by block missed
+// is (caddy_config.RoutesServing). Comparing the Caddyfile block by block missed
 // a way out in every review: the order Caddy gives the blocks, a path, a
 // port, a branch without schild, the errors of a block.
 func (gw *Gateway) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJSON []byte) ([]string, error) {
@@ -114,11 +113,11 @@ func (gw *Gateway) lockedAndGone(running ingressInForce, cur, next *sites.View, 
 			continue
 		}
 		anyName := cur.ID("") == id
-		was, err := caddymodule.RoutesServing(running.json, old.Hosts, anyName)
+		was, err := caddy_config.RoutesServing(running.json, old.Hosts, anyName)
 		if err != nil {
 			return nil, err
 		}
-		now, err := caddymodule.RoutesServing(nextJSON, old.Hosts, anyName)
+		now, err := caddy_config.RoutesServing(nextJSON, old.Hosts, anyName)
 		if err != nil {
 			return nil, err
 		}
@@ -128,8 +127,8 @@ func (gw *Gateway) lockedAndGone(running ingressInForce, cur, next *sites.View, 
 		// The order of the websites decides a name that two wildcard hosts
 		// match equally well.
 		if !slices.Equal(was, now) ||
-			!slices.Equal(caddymodule.BlocksServing(cur.Blocks, old.Hosts, anyName), caddymodule.BlocksServing(next.Blocks, old.Hosts, anyName)) ||
-			!slices.Equal(caddymodule.WebsitesServing(cur.Websites(), old.Hosts, anyName), caddymodule.WebsitesServing(next.Websites(), old.Hosts, anyName)) {
+			!slices.Equal(caddy_config.BlocksServing(cur.Blocks, old.Hosts, anyName), caddy_config.BlocksServing(next.Blocks, old.Hosts, anyName)) ||
+			!slices.Equal(caddy_config.WebsitesServing(cur.Websites(), old.Hosts, anyName), caddy_config.WebsitesServing(next.Websites(), old.Hosts, anyName)) {
 			out = append(out, id)
 		}
 	}

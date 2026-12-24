@@ -10,9 +10,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -67,8 +67,8 @@ func CaddyConfig(path string, body []byte) (cfgJSON []byte, warnings []string, e
 // behind it, checked, with the website of each site block.
 func configFromCaddyfile(cfg *config.Site, dataDir string, membership *cluster.Membership) (map[string]any, *Caddyfile, []string, error) {
 	var warnings []string
-	additional, err := operator_caddyfile.AdditionalOrRefusal(cfg, dataDir)
-	if errors.Is(err, operator_caddyfile.ErrKeptCaddyfile) {
+	additional, err := caddy_config.AdditionalOrRefusal(cfg, dataDir)
+	if errors.Is(err, caddy_config.ErrKeptCaddyfile) {
 		return nil, nil, nil, fmt.Errorf("ingress: %w", err)
 	}
 	if err != nil {
@@ -90,7 +90,7 @@ func configFromCaddyfile(cfg *config.Site, dataDir string, membership *cluster.M
 	if err != nil {
 		return nil, nil, warnings, fmt.Errorf("ingress: %w", err)
 	}
-	for _, p := range caddymodule.DNSTokenProblems(n.ing.JSON) {
+	for _, p := range caddy_config.DNSTokenProblems(n.ing.JSON) {
 		warnings = append(warnings, p+"; schild serves the certificates it holds and obtains or renews none that needs this token")
 	}
 	if n.view.Err != nil {

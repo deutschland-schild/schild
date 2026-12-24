@@ -1,4 +1,4 @@
-package caddymodule
+package caddy_config
 
 import (
 	"encoding/json"
@@ -13,6 +13,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // IngressOptions describe the operator's Caddyfile (schild.yaml ingress,
@@ -53,11 +55,11 @@ type Ingress struct {
 	// StorageRoot is the effective Caddy storage root.
 	StorageRoot string
 	// Check is the result of the directive check.
-	Check Check
+	Check CaddyfileCheck
 }
 
-// Check is the result of the directive check on the adapted config.
-type Check struct {
+// CaddyfileCheck is the result of the directive check on the adapted config.
+type CaddyfileCheck struct {
 	Sites    []SiteCheck `json:"sites"`
 	Errors   []string    `json:"errors,omitempty"`
 	Warnings []string    `json:"warnings,omitempty"`
@@ -68,7 +70,7 @@ type Check struct {
 }
 
 // Err returns the errors as one error (nil without errors).
-func (c *Check) Err() error {
+func (c *CaddyfileCheck) Err() error {
 	if len(c.Errors) == 0 {
 		return nil
 	}
@@ -184,10 +186,10 @@ func PrepareIngress(o IngressOptions) (*Ingress, error) {
 
 // checkAdaptedIngress is the directive check on the adapted config, with the
 // adapter warnings first and a log_roll_disabled warning per log file.
-func checkAdaptedIngress(raw []byte, warns []string, o IngressOptions) (Check, error) {
+func checkAdaptedIngress(raw []byte, warns []string, o IngressOptions) (CaddyfileCheck, error) {
 	c, err := CheckConfig(raw, o.Unprotected)
 	if err != nil {
-		return Check{}, err
+		return CaddyfileCheck{}, err
 	}
 	c.Warnings = append(warns, c.Warnings...)
 	c.RollDisabled = LogRollDisabled(raw)
@@ -214,7 +216,7 @@ func hardenAdaptedIngress(m map[string]any, raw []byte, ing *Ingress, o IngressO
 		}
 	}
 	m["admin"] = map[string]any{"disabled": true, "config": map[string]any{"persist": false}}
-	limitAllConns(m)
+	caddymodule.LimitConnsOfServers(m)
 	refuseEarlyData(m)
 	if !o.ExposeServerHeaders {
 		hideServerHeaders(m)
@@ -412,10 +414,7 @@ func ValidateIngress(ing *Ingress, fallbackDirs ...string) error {
 	if err := json.Unmarshal(b, &cfg); err != nil {
 		return err
 	}
-	// The Caddyfile alone: no schild.yaml, no database, no gateway.
-	defer func(g *Gateway) { standIn = g }(standIn)
-	standIn = new(Gateway)
-	return caddy.Validate(&cfg)
+	return caddymodule.WithoutGateway(func() error { return caddy.Validate(&cfg) })
 }
 
 // DefaultStorage is the Caddy storage root under the schild data dir.

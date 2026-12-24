@@ -41,7 +41,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 - **AC-1:** A setting, allowlist entry, block, or exception scoped to website A never alters request handling on website B.
 - **AC-2:** Operator/agent manual blocks take precedence over website-scoped own IPs, while operator own IPs beat manual blocks and website own IPs beat website manual blocks and rate limits (`TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks`).
-- **AC-3:** Route host resolution in `gateway/internal/core/caddymodule` matches Caddy's own matcher across fuzzed inputs (`FuzzResolveFollowsCaddy`).
+- **AC-3:** Route host resolution in `gateway/internal/core/caddy_config` matches Caddy's own matcher across fuzzed inputs (`FuzzResolveFollowsCaddy`).
 
 ## 5. Known Gaps & Non-Goals
 
@@ -53,5 +53,5 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 - **Implementation:** `gateway/internal/core/sites/`, `gateway/internal/feature/allowlist/impl/`, `gateway/internal/feature/behaviour/impl/{behaviour_engine/siteblocks,website_blocks}.go`, `gateway/internal/core/gate/gate.go`, `gateway/internal/feature/dynamic_routes/` (module `schild.dynamic_routes`), `gateway/internal/feature/cluster/impl/routes.go`
 - **Contracts:** `contract/websites/`, `contract/routes/`, `contracts/vectors/website-*`
-- **Tests:** `gateway/internal/core/gate/humancheck_test.go`, `gateway/internal/core/caddymodule` (`FuzzResolveFollowsCaddy`), `gateway/internal/feature/dynamic_routes/impl/*_test.go`, `gateway/internal/core/routes*_test.go`, `gateway/internal/core/cluster_*routes*_test.go`
+- **Tests:** `gateway/internal/core/gate/humancheck_test.go`, `gateway/internal/core/caddy_config` (`FuzzResolveFollowsCaddy`), `gateway/internal/feature/dynamic_routes/impl/*_test.go`, `gateway/internal/core/routes*_test.go`, `gateway/internal/core/cluster_*routes*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

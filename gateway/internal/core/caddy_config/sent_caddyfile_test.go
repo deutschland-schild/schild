@@ -1,4 +1,4 @@
-package operator_caddyfile
+package caddy_config
 
 import (
 	"strings"

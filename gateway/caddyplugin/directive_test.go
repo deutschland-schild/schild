@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // adaptCaddyfile adapts a Caddyfile with Caddy's stock adapter (through the
@@ -20,7 +20,7 @@ func adaptCaddyfile(t *testing.T, text string) []byte {
 	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b, warns, err := caddymodule.ReadCaddyfile(p)
+	b, warns, err := caddy_config.ReadCaddyfile(p)
 	if err != nil {
 		t.Fatalf("adapt: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestDirectiveSyntaxRefuses(t *testing.T) {
 		if err := os.WriteFile(p, []byte("http://a.example.test {\n\t"+bad+"\n\treverse_proxy 127.0.0.1:9\n}\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := caddymodule.ReadCaddyfile(p); err == nil {
+		if _, _, err := caddy_config.ReadCaddyfile(p); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
 	}
@@ -134,7 +134,7 @@ func TestDirectiveSyntaxRefuses(t *testing.T) {
 // plugin's `config` option.
 func TestIngressCheckRefusesPluginConfigOption(t *testing.T) {
 	cfg := adaptCaddyfile(t, "http://a.example.test {\n\tschild {\n\t\tconfig /etc/schild/schild.yaml\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
-	c, err := caddymodule.CheckConfig(cfg, nil)
+	c, err := caddy_config.CheckConfig(cfg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestIngressCheckRefusesPluginConfigOption(t *testing.T) {
 	}
 	// The same Caddyfile without the option passes.
 	cfg = adaptCaddyfile(t, "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
-	if c, err := caddymodule.CheckConfig(cfg, nil); err != nil || c.Err() != nil {
+	if c, err := caddy_config.CheckConfig(cfg, nil); err != nil || c.Err() != nil {
 		t.Fatalf("plain schild check: %v %v", c, err)
 	}
 }

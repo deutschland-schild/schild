@@ -1,4 +1,4 @@
-package operator_caddyfile
+package caddy_config
 
 import (
 	"bytes"
@@ -33,7 +33,7 @@ func AdditionalOrRefusal(cfg *config.Site, dataDir string) (string, error) {
 	if _, err := checkSentCaddyfile(cfg, dataDir); errors.Is(err, ErrKeptCaddyfile) {
 		return "", err
 	}
-	additional, err := Additional(dataDir)
+	additional, err := AdditionalCaddyfile(dataDir)
 	if err != nil {
 		return "", fmt.Errorf("%w. The Caddyfile is taken without them", err)
 	}
@@ -57,7 +57,7 @@ func checkSentCaddyfile(cfg *config.Site, dataDir string) (found bool, err error
 	if err != nil {
 		return false, err
 	}
-	routes, _ := Additional(dataDir) // unreadable: the blocks count as the operator's
+	routes, _ := AdditionalCaddyfile(dataDir) // unreadable: the blocks count as the operator's
 	base, _ := splitRoutes(kept, routes)
 	if !bytes.Equal(bytes.TrimSpace(base), bytes.TrimSpace(text)) {
 		return false, fmt.Errorf("%w: %s in place of %s. The two differ. This version reads only %s. Decide which one holds. To keep the websites that ran: copy the kept file over %s, without the part that starts at a line \"# schild-route\". To take %s as it is: move the kept file away. Then start schild again",

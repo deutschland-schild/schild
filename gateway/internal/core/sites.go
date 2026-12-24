@@ -12,8 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -87,11 +86,11 @@ func deriveWebsites(cfg *config.Site, dataDir string, membership *cluster.Member
 	// A Caddyfile that cannot be read is named by the reading below, and
 	// routes that cannot be read by the look of the routes.
 	text, _ := os.ReadFile(cfg.Ingress.Caddyfile)
-	additional, _ := operator_caddyfile.Additional(dataDir)
+	additional, _ := caddy_config.AdditionalCaddyfile(dataDir)
 	if len(text) == 0 {
 		return deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, nil)
 	}
-	return deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, operator_caddyfile.WithAdditional(text, additional))
+	return deriveWebsitesOf(cfg, dataDir, membership, prev, maxTracked, caddy_config.WithAdditionalCaddyfile(text, additional))
 }
 
 // deriveWebsitesOf is deriveWebsites with body in place of the Caddyfile's
@@ -101,9 +100,9 @@ func deriveWebsitesOf(cfg *config.Site, dataDir string, membership *cluster.Memb
 		return sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts, MaxTracked: maxTracked})
 	}
 	in := websites.Input{Mode: websites.ModeIngress, UnprotectedSites: cfg.Ingress.UnprotectedSites, MaxTracked: maxTracked}
-	ing, err := operator_caddyfile.CheckText(cfg, dataDir, membership, body)
+	ing, err := caddy_config.CheckCaddyfileText(cfg, dataDir, membership, body)
 	if ing != nil {
-		in.Blocks, err = caddymodule.SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
+		in.Blocks, err = caddy_config.SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
 	}
 	v := sites.NewViewAfter(prev, in)
 	if err != nil && v.Err == nil {

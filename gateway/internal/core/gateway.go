@@ -12,6 +12,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
@@ -21,7 +22,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
@@ -209,7 +209,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	}
 	gw.cfg.Store(cfg)
 	if opts.Caddyfile != nil {
-		if err := operator_caddyfile.DropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
+		if err := caddy_config.DropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
 			return nil, err
 		}
 		if gw.first, err = gw.readLoaded(cfg, nil, opts.Caddyfile); err != nil {

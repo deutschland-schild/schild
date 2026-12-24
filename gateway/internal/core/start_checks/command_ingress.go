@@ -7,10 +7,10 @@ import (
 	"os"
 	"strings"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 )
 
 // IngressCommand is `schild ingress validate`.
@@ -56,11 +56,11 @@ func runIngress(args []string) error {
 		return err
 	}
 	dataDir := config_file.DataDir(cfg, *data)
-	ing, note, err := operator_caddyfile.CheckForCommand(cfg, dataDir, membership)
+	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, membership)
 	if note != "" {
 		fmt.Printf("  NOTE      %s\n", note)
 	}
-	operator_caddyfile.PrintFindings(os.Stdout, cfg, ing, err)
+	caddy_config.PrintCaddyfileFindings(os.Stdout, cfg, ing, err)
 	if err != nil {
 		return command_line.Reported(err)
 	}
@@ -92,7 +92,7 @@ func refuse(what, consequence string, problems []string) error {
 // validateStorage checks where gateway.lock and the databases go, and where the
 // certificate storage is: after a Caddy swap a copy of Caddy's. Both are checked
 // before the first line of the verdict, so one run names every chown.
-func validateStorage(ing *caddymodule.Ingress, dataDir string) error {
+func validateStorage(ing *caddy_config.Ingress, dataDir string) error {
 	var problems []string
 	what, consequence := "certificate storage", ""
 	if p := dataDirAccess(dataDir); p != "" {
@@ -138,17 +138,17 @@ func validateStorage(ing *caddymodule.Ingress, dataDir string) error {
 }
 
 // validateProvisioning lets Caddy build the config, without running it.
-func validateProvisioning(ing *caddymodule.Ingress, dataDir string) error {
+func validateProvisioning(ing *caddy_config.Ingress, dataDir string) error {
 	// The temporary directory of the provisioning: the system's, else the
 	// data directory, which was just checked (read-only container).
-	if err := caddymodule.ValidateIngress(ing, dataDir); err != nil {
+	if err := caddy_config.ValidateIngress(ing, dataDir); err != nil {
 		fmt.Printf("  REFUSE    caddy: %v\n", err)
 		return refuse("Caddy provisioning", "schild would not start", []string{"caddy: " + err.Error()})
 	}
 	fmt.Printf("caddy provisioning: valid (caddy %s)\n", caddymodule.CaddyVersion())
 	// Caddy takes a DNS provider without a token; the first order would
 	// find out.
-	if bad := caddymodule.DNSTokenProblems(ing.JSON); len(bad) > 0 {
+	if bad := caddy_config.DNSTokenProblems(ing.JSON); len(bad) > 0 {
 		for _, p := range bad {
 			fmt.Printf("  REFUSE    %s\n", p)
 		}
@@ -160,7 +160,7 @@ func validateProvisioning(ing *caddymodule.Ingress, dataDir string) error {
 // validateFileAccess checks for this user what the Caddyfile needs from the file
 // system: provisioning opens no log file and dials no backend. It is the last check and
 // prints the result.
-func validateFileAccess(ing *caddymodule.Ingress, dataDir string) error {
+func validateFileAccess(ing *caddy_config.Ingress, dataDir string) error {
 	problems, warnings := fileAccess(os.Stdout, ing.JSON, dataDir)
 	if len(problems) > 0 {
 		return refuse("file access", "schild would not start", problems)

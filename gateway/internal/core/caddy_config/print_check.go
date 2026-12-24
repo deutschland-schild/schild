@@ -1,4 +1,4 @@
-package operator_caddyfile
+package caddy_config
 
 import (
 	"fmt"
@@ -8,22 +8,21 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
-// PrintCheck prints the Caddyfile check with its result line.
-func PrintCheck(w io.Writer, cfg *config.Site, ing *caddymodule.Ingress, err error) {
-	PrintFindings(w, cfg, ing, err)
+// PrintCaddyfileCheck prints the Caddyfile check with its result line.
+func PrintCaddyfileCheck(w io.Writer, cfg *config.Site, ing *Ingress, err error) {
+	PrintCaddyfileFindings(w, cfg, ing, err)
 	if err == nil {
 		fmt.Fprintln(w, "result: PASS (Caddyfile)")
 	}
 }
 
-// PrintFindings prints the Caddyfile check: one line per site, the
+// PrintCaddyfileFindings prints the Caddyfile check: one line per site, the
 // warnings and, when sites lack the schild directive, the lines to add
 // (printImportAdvice) and the refusal. A pass gets no result line here:
 // the full check of `schild ingress validate` ends with one result line.
-func PrintFindings(w io.Writer, cfg *config.Site, ing *caddymodule.Ingress, err error) {
+func PrintCaddyfileFindings(w io.Writer, cfg *config.Site, ing *Ingress, err error) {
 	fmt.Fprintf(w, "schild ingress\n  caddyfile %s\n", cfg.Ingress.Caddyfile)
 	if ing != nil {
 		fmt.Fprintf(w, "  storage   %s\n", ing.StorageRoot)
@@ -68,7 +67,7 @@ func PrintFindings(w io.Writer, cfg *config.Site, ing *caddymodule.Ingress, err 
 // result.
 func printLogrotate(w io.Writer, paths []string) {
 	for _, p := range paths {
-		fix := caddymodule.LogrotateSuggestion(p)
+		fix := LogrotateSuggestion(p)
 		fmt.Fprintf(w, "  suggest   logrotate rule for %s (file %s):\n", p, fix.Path)
 		for _, l := range strings.Split(strings.TrimRight(fix.Content, "\n"), "\n") {
 			fmt.Fprintf(w, "            %s\n", l)
@@ -81,7 +80,7 @@ var schildSnippetRe = regexp.MustCompile(`(?m)^[ \t]*\(schild\)[ \t]*\{`)
 // printImportAdvice prints the lines a Caddyfile needs so that every site
 // that reaches a backend runs schild: the snippet `(schild)` once and
 // `import schild` per site. Nothing is printed when no site lacks it.
-func printImportAdvice(w io.Writer, caddyfile string, sites []caddymodule.SiteCheck) {
+func printImportAdvice(w io.Writer, caddyfile string, sites []SiteCheck) {
 	var need, optional []string
 	for _, s := range sites {
 		switch {

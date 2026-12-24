@@ -11,7 +11,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 )
 
@@ -35,12 +35,12 @@ var unitLogPaths = []string{"/var/log/caddy"}
 // from starting and the number of warnings.
 func fileAccess(w io.Writer, adapted []byte, dataDir string) (problems []string, warnings int) {
 	c := &fileAccessCheck{w: w, dataDir: dataDir, asRoot: os.Geteuid() == 0, unit: sync.OnceValue(readUnitSandbox)}
-	for _, f := range caddymodule.LogFiles(adapted) {
+	for _, f := range caddy_config.LogFiles(adapted) {
 		if c.logFileWritable(f) {
 			c.logFileInSandbox(f)
 		}
 	}
-	for _, s := range caddymodule.UnixSockets(adapted) {
+	for _, s := range caddy_config.UnixSockets(adapted) {
 		c.socketReachable(s)
 	}
 	return c.problems, c.warnings

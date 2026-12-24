@@ -1,4 +1,4 @@
-package caddymodule
+package caddy_config
 
 import (
 	"slices"

@@ -9,8 +9,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
@@ -276,7 +276,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ing, err := operator_caddyfile.Check(cfg, t.TempDir(), nil)
+	ing, err := caddy_config.CheckCaddyfile(cfg, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

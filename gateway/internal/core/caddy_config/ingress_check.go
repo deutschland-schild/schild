@@ -1,4 +1,4 @@
-package caddymodule
+package caddy_config
 
 import (
 	"bytes"
@@ -308,12 +308,12 @@ func HostListed(host string, list []string) bool {
 // sites too. The check reads the
 // adapted JSON, never the Caddyfile text, so imports, snippets and named
 // routes count as Caddy sees them.
-func CheckConfig(cfgJSON []byte, unprotected []string) (Check, error) {
+func CheckConfig(cfgJSON []byte, unprotected []string) (CaddyfileCheck, error) {
 	var c jsonConfig
 	if err := json.Unmarshal(cfgJSON, &c); err != nil {
-		return Check{}, fmt.Errorf("caddyfile: adapted config: %w", err)
+		return CaddyfileCheck{}, fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
-	out := Check{Sites: []SiteCheck{}}
+	out := CaddyfileCheck{Sites: []SiteCheck{}}
 	if c.Apps.HTTP == nil || len(c.Apps.HTTP.Servers) == 0 {
 		out.Errors = append(out.Errors, "the Caddyfile defines no site")
 		return out, nil
@@ -340,7 +340,7 @@ func CheckConfig(cfgJSON []byte, unprotected []string) (Check, error) {
 
 // checkServer checks one server of the adapted config: its site routes in
 // order, then its error routes.
-func checkServer(out *Check, name string, srv *jsonServer, unprotected []string, used map[string]bool) {
+func checkServer(out *CaddyfileCheck, name string, srv *jsonServer, unprotected []string, used map[string]bool) {
 	for _, r := range srv.Routes {
 		w := &walker{named: srv.NamedRoutes}
 		g := w.routes([]route{siteRoute(r)}, false)
@@ -381,7 +381,7 @@ func checkServer(out *Check, name string, srv *jsonServer, unprotected []string,
 // refusePluginConfig records the error of a schild handler that carries the
 // `config` option of the Caddy plugin: under `schild run` the configuration
 // is the schild.yaml that started the process, there is no second one.
-func refusePluginConfig(out *Check, server string, r route, w *walker) {
+func refusePluginConfig(out *CaddyfileCheck, server string, r route, w *walker) {
 	if !w.pluginConfig {
 		return
 	}
@@ -391,7 +391,7 @@ func refusePluginConfig(out *Check, server string, r route, w *walker) {
 
 // warnUnusedUnprotected warns per entry of ingress.unprotected_sites that
 // matched no site of the Caddyfile.
-func warnUnusedUnprotected(out *Check, unprotected []string, used map[string]bool) {
+func warnUnusedUnprotected(out *CaddyfileCheck, unprotected []string, used map[string]bool) {
 	for _, e := range unprotected {
 		if !used[strings.ToLower(e)] {
 			out.Warnings = append(out.Warnings, fmt.Sprintf("ingress.unprotected_sites: %s matches no site of the Caddyfile", e))
@@ -418,7 +418,7 @@ func orderFindings(cfgJSON []byte) ([]ingress.Finding, error) {
 	return ingress.Check(cfg.Apps.HTTP.Servers)
 }
 
-func (c *Check) add(sc SiteCheck, unprotected []string, used map[string]bool) {
+func (c *CaddyfileCheck) add(sc SiteCheck, unprotected []string, used map[string]bool) {
 	sc.Listed = len(sc.Hosts) > 0
 	for _, h := range sc.Hosts {
 		if !HostListed(h, unprotected) {

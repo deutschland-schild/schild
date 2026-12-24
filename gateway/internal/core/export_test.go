@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
@@ -103,7 +103,7 @@ func Parallel(t *testing.T) {
 
 // DropSentCaddyfile and SentCaddyfilePath: the Caddyfile an older version kept.
 var (
-	DropSentCaddyfile = operator_caddyfile.DropSentCaddyfile
+	DropSentCaddyfile = caddy_config.DropSentCaddyfile
 	SentCaddyfilePath = func(dataDir string) string { return filepath.Join(dataDir, "ingress", "sent.caddyfile") }
 )
 
