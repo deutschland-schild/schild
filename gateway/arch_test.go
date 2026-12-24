@@ -23,6 +23,7 @@ const (
 var (
 	contractsPackage    = "internal/core/modules"
 	requestPathPackage  = "internal/feature/hot_path/impl/request_path"
+	hotPathPackage      = "internal/feature/hot_path"
 	corePackage         = "internal/core"
 	storePackage        = "internal/feature/storage/store"
 	storedEventsPackage = "internal/feature/events/stored_events"
@@ -307,7 +308,11 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			// name them, until each table lies with its owner. A stored event or incident is
 			// what an EventLog takes and what the APIs answer with.
 			ownContract := toContract && featureOf(target) == featureOf(pkgRel)
-			nameable := target == storePackage || target == storedEventsPackage || target == auditLogPackage
+			//
+			// CalledFromHotPath of a feature takes what the hot path knows of a request, and that has
+			// the types of the factsOfRequests.
+			nameable := target == storePackage || target == storedEventsPackage || target == auditLogPackage ||
+				target == hotPathPackage || pkgRel == hotPathPackage && slices.Contains(factsOfRequests, target)
 			if slices.Contains(contractPackages, pkgRel) && !slices.Contains(notYetModules, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && !nameable || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
 			}
@@ -403,74 +408,33 @@ func TestModuleImports(t *testing.T) {
 	}
 }
 
-// hotPathAsks are the features the hot path asks although they bring no stage, and what for.
-// It imports the contract of each and nothing below it.
-var hotPathAsks = map[string]string{
-	"internal/feature/events":  "draws the number of an incident, which stands on the block page",
-	"internal/feature/metrics": "has the counters that the hot path increments",
+// factsOfRequests are the features whose type stands in hot_path.RequestFacts. So the contract
+// of the hot path names them, and they need nothing of the hot path (RFC-0174, 3.6).
+var factsOfRequests = []string{
+	"internal/feature/allowlist",
+	"internal/feature/geo",
 }
 
-// TestHotPathImportsNoStage: the hot path says itself what a stage is, and imports no feature
-// that brings one (RFC-0174, AC-2). So a build can leave each of them out, and nothing of a
-// feature runs with a request that its stage does not show.
-func TestHotPathImportsNoStage(t *testing.T) {
-	source := parseGateway(t)
-	// The stages the contract defines, and the features that hand them out. A FinishedStage only
-	// listens at the end, so events may bring one and be asked for a number too.
-	bringers := map[string][]string{}
-	for _, file := range source.code("internal/feature/hot_path", false) {
-		for _, spec := range file.types() {
-			if name := spec.Name.Name; strings.HasPrefix(name, "Provides") && strings.HasSuffix(name, "Stage") && name != "ProvidesFinishedStage" {
-				bringers[name] = nil
-			}
-		}
-	}
-	if len(bringers) == 0 {
-		t.Fatal("feature/hot_path defines no stage: the test does not see them any more")
-	}
-	for _, file := range source.files {
-		feature := featureOf(file.folder)
-		if file.isTest || feature == "" || feature == "hot_path" {
-			continue
-		}
-		ast.Inspect(file.syntax, func(node ast.Node) bool {
-			if selector, ok := node.(*ast.SelectorExpr); ok {
-				name, _ := strings.CutPrefix(selectorText(selector), "hot_path.")
-				if by, ok := bringers[name]; ok && !slices.Contains(by, feature) {
-					bringers[name] = append(by, feature)
-				}
-			}
-			return true
-		})
-	}
-	for stage, features := range bringers {
-		if len(features) != 1 {
-			t.Errorf("hot_path.%s is brought by %q, want one feature", stage, features)
-		}
-		for _, feature := range features {
-			if hotPathAsks["internal/feature/"+feature] != "" {
-				t.Errorf("%s brings hot_path.%s: take it out of hotPathAsks, the hot path asks its stage", feature, stage)
-			}
-		}
-	}
-
+// TestHotPathImportsContractsOnly: of every other feature the hot path imports only the top
+// package (RFC-0174, AC-2). So a build can leave the feature out, and what runs with a request
+// stands in its CalledFromHotPath.
+func TestHotPathImportsContractsOnly(t *testing.T) {
 	imported := map[string]bool{}
-	for _, file := range source.code("internal/feature/hot_path", true) {
+	for _, file := range parseGateway(t).code("internal/feature/hot_path", true) {
 		for _, spec := range file.syntax.Imports {
 			target := strings.TrimPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
-			if feature := featureOf(target); feature == "" || feature == "hot_path" {
+			feature := featureOf(target)
+			if feature == "" || feature == "hot_path" {
 				continue
 			}
 			imported[target] = true
-			if hotPathAsks[target] == "" {
-				t.Errorf("%s: the hot path imports %s; let the feature bring a stage (CODING_GUIDELINES.md, section 8)", file.position(spec), target)
+			if target != "internal/feature/"+feature {
+				t.Errorf("%s: the hot path imports %s, and may import only internal/feature/%s (CODING_GUIDELINES.md, section 8)", file.position(spec), target, feature)
 			}
 		}
 	}
-	for target := range hotPathAsks {
-		if !imported[target] {
-			t.Errorf("the hot path does not import %s any more: take it out of hotPathAsks", target)
-		}
+	if len(imported) == 0 {
+		t.Error("the hot path imports no feature: the test does not see them any more")
 	}
 }
 
