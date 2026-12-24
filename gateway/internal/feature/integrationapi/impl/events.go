@@ -311,7 +311,7 @@ func (s *IntegrationAPIService) event(session *contract.Claims, e *stored_events
 	if out.Kind != "request" && e.Summary != "" {
 		out.Summary = sanitize(e.Summary, 300)
 	}
-	eventBodyInto(&out, e.Body, detail)
+	out.readBody(e.Body, detail)
 	return out
 }
 
@@ -360,9 +360,9 @@ func eventRules(rules []string) []string {
 	return out
 }
 
-// eventBodyInto reads the stored body of an event (geo data, rule matches)
+// readBody reads the stored body of an event (geo data, rule matches)
 // into the answer. detail asks for the rule matches of getEvent.
-func eventBodyInto(out *Event, body []byte, detail bool) {
+func (out *Event) readBody(body []byte, detail bool) {
 	var b eventBody
 	if json.Unmarshal(body, &b) != nil {
 		return
