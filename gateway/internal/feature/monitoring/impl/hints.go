@@ -217,14 +217,14 @@ func (st *healthHints) trafficWindow(m *Monitor, sec int64, now time.Time) {
 	}
 	if m.websites.now() == nil {
 		cH, _, nH := m.tenSum(sec - 3600)
-		trafficHints(st, now, c5, &up5, n5, cH, nH)
+		st.trafficHints(now, c5, &up5, n5, cH, nH)
 	}
 	st.set(now, c5[cFCBusy] > 0, 0, cm.HintWAFSaturated, "warning", "", float64(c5[cFCBusy]), 1)
 }
 
 // trafficHints sets the website-scoped hints (cm.SiteHintCodes) from the
 // counters of the last 5 min (n5 10 s steps) and the last hour (nH steps).
-func trafficHints(st *healthHints, now time.Time, c5 [nCounters]int64, up5 *[cm.HistogramBuckets]int64, n5 int, cH [nCounters]int64, nH int) {
+func (st *healthHints) trafficHints(now time.Time, c5 [nCounters]int64, up5 *[cm.HistogramBuckets]int64, n5 int, cH [nCounters]int64, nH int) {
 	if n5 == 0 {
 		return
 	}

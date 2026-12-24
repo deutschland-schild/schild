@@ -108,7 +108,7 @@ func (m nodeView) Series(q monitoring.SeriesQuery, now time.Time) (cm.SeriesResu
 		return cm.SeriesResult{}, &monitoring.ErrInvalid{Param: "from", Msg: err.Error()}
 	}
 	pl := newSeriesReadPlan(plan, now)
-	parts := seriesParts(sel, filters)
+	parts := sel.seriesParts(filters)
 	starts := m.store.startTimes(pl.first, pl.end)
 	points, err := m.aggregateSeries(pl, sel, filters, parts, starts, now)
 	if err != nil {
@@ -172,7 +172,7 @@ func seriesResolutionAllowed(res string, rings []cm.Ring) bool {
 	return len(rings) > 1 && res == string(rings[1].Resolution)
 }
 
-func seriesParts(sel siteSelection, filters []monitoring.Filter) readParts {
+func (sel siteSelection) seriesParts(filters []monitoring.Filter) readParts {
 	parts := readSeries
 	if len(filters) == 1 {
 		parts = readParts{core: coreAll, top: true, dim: filters[0].Dim}
@@ -183,7 +183,7 @@ func seriesParts(sel siteSelection, filters []monitoring.Filter) readParts {
 			parts.top = false
 		}
 	}
-	parts.only = siteToRead(sel)
+	parts.only = sel.siteToRead()
 	return parts
 }
 

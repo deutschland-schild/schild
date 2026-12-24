@@ -46,7 +46,7 @@ func (v nodeView) Now(site string, now time.Time) (monitoring.MonitoringNow, err
 		return out, nil
 	}
 	parts := readSeries
-	parts.only = siteToRead(sel)
+	parts.only = sel.siteToRead()
 	if !sel.whole {
 		parts.core = coreSites
 	}

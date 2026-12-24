@@ -309,11 +309,11 @@ func (rd *storeRead) readSites() error {
 }
 
 // gatewayTopKinds are the part kinds of the gateway's top lists for the
-// dimension selection of parts.
-func gatewayTopKinds(parts readParts) []int {
+// selected dimension.
+func (p readParts) gatewayTopKinds() []int {
 	var kinds []int
 	for i, d := range topDims {
-		if parts.dim == "" || parts.dim == d {
+		if p.dim == "" || p.dim == d {
 			kinds = append(kinds, partTop+i)
 		}
 	}
@@ -322,7 +322,7 @@ func gatewayTopKinds(parts readParts) []int {
 
 // readGatewayTop fills the gateway's top lists of every bucket.
 func (rd *storeRead) readGatewayTop() error {
-	kinds := gatewayTopKinds(rd.parts)
+	kinds := rd.parts.gatewayTopKinds()
 	return rd.s.partRows(rd.ring, rd.ranges, rd.from, rd.to, "", kinds, func(_ string, t int64, kind int, z []byte) {
 		b := rd.buckets[t]
 		i := kind - partTop

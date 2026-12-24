@@ -219,7 +219,7 @@ func inflate(dst *bytes.Buffer, blob []byte) error {
 	return err
 }
 
-func encodeHist(w *bucketEncoder, h *cm.LatencyHistogram) {
+func (w *bucketEncoder) hist(h *cm.LatencyHistogram) {
 	w.str(h.Scheme)
 	w.bool1(h.Counts != nil)
 	keys := sortedKeys(h.Counts)
@@ -230,7 +230,7 @@ func encodeHist(w *bucketEncoder, h *cm.LatencyHistogram) {
 	}
 }
 
-func decodeHist(r *bucketDecoder) cm.LatencyHistogram {
+func (r *bucketDecoder) hist() cm.LatencyHistogram {
 	h := cm.LatencyHistogram{Scheme: r.istr()}
 	hasMap := r.byte1() == 1
 	n := r.count()
@@ -247,7 +247,7 @@ func decodeHist(r *bucketDecoder) cm.LatencyHistogram {
 	return h
 }
 
-func encodeValues(w *bucketEncoder, v *cm.MetricValues) {
+func (w *bucketEncoder) values(v *cm.MetricValues) {
 	flags := byte(0)
 	if v.Counters != nil {
 		flags |= 1
@@ -273,7 +273,7 @@ func encodeValues(w *bucketEncoder, v *cm.MetricValues) {
 	}
 }
 
-func decodeValues(r *bucketDecoder) cm.MetricValues {
+func (r *bucketDecoder) values() cm.MetricValues {
 	var v cm.MetricValues
 	flags := r.byte1()
 	n := r.count()
@@ -301,7 +301,7 @@ func decodeValues(r *bucketDecoder) cm.MetricValues {
 	return v
 }
 
-func encodeClients(w *bucketEncoder, c *cm.BucketClients) {
+func (w *bucketEncoder) clients(c *cm.BucketClients) {
 	cl := byte(0)
 	if c.Unique != nil {
 		cl |= 1
@@ -323,7 +323,7 @@ func encodeClients(w *bucketEncoder, c *cm.BucketClients) {
 	}
 }
 
-func decodeClients(r *bucketDecoder) cm.BucketClients {
+func (r *bucketDecoder) clients() cm.BucketClients {
 	var c cm.BucketClients
 	cl := r.byte1()
 	for i, p := range []**int64{&c.Unique, &c.New, &c.UniqueDay, &c.Bots} {
@@ -345,10 +345,10 @@ func encodeCore(b *cm.MetricBucket) []byte {
 	w.bool1(b.Partial)
 	w.byte1(gapKindCode(b.GapKind))
 	w.traffic(&b.Traffic)
-	encodeHist(&w, &b.Latency.Total)
-	encodeHist(&w, &b.Latency.Overhead)
-	encodeHist(&w, &b.Latency.Upstream)
-	encodeClients(&w, &b.Clients)
+	w.hist(&b.Latency.Total)
+	w.hist(&b.Latency.Overhead)
+	w.hist(&b.Latency.Upstream)
+	w.clients(&b.Clients)
 	if b.Sites == nil {
 		w.byte1(0)
 	} else {
@@ -367,22 +367,22 @@ func encodeCore(b *cm.MetricBucket) []byte {
 			}
 			w.byte1(fl)
 			if s.Latency != nil {
-				encodeHist(&w, &s.Latency.Total)
-				encodeHist(&w, &s.Latency.Overhead)
-				encodeHist(&w, &s.Latency.Upstream)
+				w.hist(&s.Latency.Total)
+				w.hist(&s.Latency.Overhead)
+				w.hist(&s.Latency.Upstream)
 			}
 			if s.Clients != nil {
-				encodeClients(&w, s.Clients)
+				w.clients(s.Clients)
 			}
 		}
 	}
-	encodeValues(&w, &b.Values)
+	w.values(&b.Values)
 	w.uv(uint64(len(b.Objects)))
 	for i := range b.Objects {
 		o := &b.Objects[i]
 		w.str(o.Object)
 		w.str(o.Kind)
-		encodeValues(&w, &o.Values)
+		w.values(&o.Values)
 	}
 	return deflate(w.bytes())
 }
@@ -442,10 +442,10 @@ func decodeCore(blob []byte, parts coreParts, scratch *bytes.Buffer, intern map[
 		}
 		return b, nil
 	}
-	b.Latency.Total = decodeHist(r)
-	b.Latency.Overhead = decodeHist(r)
-	b.Latency.Upstream = decodeHist(r)
-	b.Clients = decodeClients(r)
+	b.Latency.Total = r.hist()
+	b.Latency.Overhead = r.hist()
+	b.Latency.Upstream = r.hist()
+	b.Clients = r.clients()
 	if r.byte1() == 1 {
 		n := r.count()
 		b.Sites = make([]cm.SiteTraffic, n)
@@ -455,21 +455,21 @@ func decodeCore(blob []byte, parts coreParts, scratch *bytes.Buffer, intern map[
 			r.traffic(&s.Traffic)
 			fl := r.byte1()
 			if fl&1 != 0 {
-				s.Latency = &cm.BucketLatency{Total: decodeHist(r), Overhead: decodeHist(r), Upstream: decodeHist(r)}
+				s.Latency = &cm.BucketLatency{Total: r.hist(), Overhead: r.hist(), Upstream: r.hist()}
 			}
 			if fl&2 != 0 {
-				c := decodeClients(r)
+				c := r.clients()
 				s.Clients = &c
 			}
 		}
 	}
-	b.Values = decodeValues(r)
+	b.Values = r.values()
 	if n := r.count(); n > 0 {
 		b.Objects = make([]cm.ObjectValues, n)
 		for i := 0; i < n && !r.bad; i++ {
 			b.Objects[i].Object = r.istr()
 			b.Objects[i].Kind = r.istr()
-			b.Objects[i].Values = decodeValues(r)
+			b.Objects[i].Values = r.values()
 		}
 	}
 	if r.bad {
@@ -512,7 +512,7 @@ func topField(t *cm.BucketTop, dim string) *[]cm.TopEntry {
 	return nil
 }
 
-func encodeEntries(w *bucketEncoder, es []cm.TopEntry) {
+func (w *bucketEncoder) entries(es []cm.TopEntry) {
 	w.uv(uint64(len(es)))
 	for i := range es {
 		e := &es[i]
@@ -526,7 +526,7 @@ func encodeEntries(w *bucketEncoder, es []cm.TopEntry) {
 	}
 }
 
-func decodeEntries(r *bucketDecoder) []cm.TopEntry {
+func (r *bucketDecoder) entries() []cm.TopEntry {
 	n := r.count()
 	if n == 0 {
 		return nil
@@ -560,7 +560,7 @@ func encodeTop(t *cm.BucketTop, sites []cm.SiteTraffic) []byte {
 			return
 		}
 		w.reset()
-		encodeEntries(&w, es)
+		w.entries(es)
 		z := deflate(w.bytes())
 		if site == "" {
 			out = append(out, byte(i))
@@ -649,7 +649,7 @@ func decodeTop(b *cm.MetricBucket, blob []byte, sel topSel, scratch *bytes.Buffe
 			return err
 		}
 		er := &bucketDecoder{b: scratch.Bytes()}
-		es := decodeEntries(er)
+		es := er.entries()
 		if er.bad {
 			return errCodec
 		}

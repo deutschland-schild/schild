@@ -103,7 +103,7 @@ func breakdownParts(by string, sel siteSelection) readParts {
 	if by == "status_class" || by == "site" {
 		parts.top = false // from the counters
 	}
-	parts.only = siteToRead(sel)
+	parts.only = sel.siteToRead()
 	if by == "site" {
 		// One totals row per bucket, not every website's part (evening
 		// measurement 2026-10-29 4.2).

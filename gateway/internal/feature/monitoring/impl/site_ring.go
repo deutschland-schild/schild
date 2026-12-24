@@ -170,7 +170,7 @@ func (m *Monitor) siteHints(now time.Time) {
 		c5, n5 := r.sum(sec - 300)
 		h5, _, _ := r.recentSum(sec - 300)
 		cH, nH := r.sum(sec - 3600)
-		trafficHints(r.hints, now, c5, &h5[hUpstream], n5, cH, nH)
+		r.hints.trafficHints(now, c5, &h5[hUpstream], n5, cH, nH)
 	}
 }
 

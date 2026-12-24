@@ -55,22 +55,22 @@ func splitBucket(b *cm.MetricBucket) (core, topFlag []byte, parts []bucketPart) 
 		topFlag = []byte{topVersion}
 		for i, d := range topDims {
 			if es := *topField(b.Top, d); len(es) > 0 {
-				parts = append(parts, bucketPart{owner: "", kind: partTop + i, z: encodeSection(&w, es)})
+				parts = append(parts, bucketPart{owner: "", kind: partTop + i, z: w.section(es)})
 			}
 		}
 	}
 	for j := range b.Sites {
-		parts = append(parts, bucketPart{owner: b.Sites[j].Site, kind: partSite, z: encodeSitePart(&w, &b.Sites[j], j)})
+		parts = append(parts, bucketPart{owner: b.Sites[j].Site, kind: partSite, z: w.sitePart(&b.Sites[j], j)})
 	}
 	if b.Sites != nil && b.Resolution != cm.Res10s {
-		parts = append(parts, bucketPart{owner: "", kind: partSiteTotals, z: encodeSiteTotals(&w, b.Sites)})
+		parts = append(parts, bucketPart{owner: "", kind: partSiteTotals, z: w.siteTotals(b.Sites)})
 	}
 	return core, topFlag, parts
 }
 
-// encodeSiteTotals: version, count, then per website its id, requests,
+// siteTotals: version, count, then per website its id, requests,
 // stopped and would_block, flate compressed. An empty list is written too.
-func encodeSiteTotals(w *bucketEncoder, ss []cm.SiteTraffic) []byte {
+func (w *bucketEncoder) siteTotals(ss []cm.SiteTraffic) []byte {
 	w.reset()
 	w.byte1(codecVersion)
 	w.uv(uint64(len(ss)))
@@ -109,9 +109,9 @@ func decodeSiteTotals(z []byte, only string, scratch *bytes.Buffer, intern map[s
 	return out, nil
 }
 
-func encodeSection(w *bucketEncoder, es []cm.TopEntry) []byte {
+func (w *bucketEncoder) section(es []cm.TopEntry) []byte {
 	w.reset()
-	encodeEntries(w, es)
+	w.entries(es)
 	return deflate(w.bytes())
 }
 
@@ -123,17 +123,17 @@ func decodeSection(z []byte, scratch *bytes.Buffer) ([]cm.TopEntry, error) {
 		return nil, err
 	}
 	r := &bucketDecoder{b: scratch.Bytes()}
-	es := decodeEntries(r)
+	es := r.entries()
 	if r.bad {
 		return nil, errCodec
 	}
 	return es, nil
 }
 
-// encodeSitePart: version, position in the bucket, length and flate of the
+// sitePart: version, position in the bucket, length and flate of the
 // core (traffic, latency, clients), a top flag (1: the website has top
 // lists), then per non-empty list its dimension index, length and flate.
-func encodeSitePart(w *bucketEncoder, s *cm.SiteTraffic, ord int) []byte {
+func (w *bucketEncoder) sitePart(s *cm.SiteTraffic, ord int) []byte {
 	w.reset()
 	w.byte1(codecVersion)
 	w.traffic(&s.Traffic)
@@ -146,12 +146,12 @@ func encodeSitePart(w *bucketEncoder, s *cm.SiteTraffic, ord int) []byte {
 	}
 	w.byte1(fl)
 	if s.Latency != nil {
-		encodeHist(w, &s.Latency.Total)
-		encodeHist(w, &s.Latency.Overhead)
-		encodeHist(w, &s.Latency.Upstream)
+		w.hist(&s.Latency.Total)
+		w.hist(&s.Latency.Overhead)
+		w.hist(&s.Latency.Upstream)
 	}
 	if s.Clients != nil {
-		encodeClients(w, s.Clients)
+		w.clients(s.Clients)
 	}
 	core := deflate(w.bytes())
 	out := []byte{codecVersion}
@@ -167,7 +167,7 @@ func encodeSitePart(w *bucketEncoder, s *cm.SiteTraffic, ord int) []byte {
 		if len(es) == 0 {
 			continue
 		}
-		z := encodeSection(w, es)
+		z := w.section(es)
 		out = append(out, byte(i))
 		out = binary.AppendUvarint(out, uint64(len(z)))
 		out = append(out, z...)
@@ -202,10 +202,10 @@ func decodeSitePart(z []byte, site string, core, top bool, dim string, scratch *
 		cr.traffic(&s.Traffic)
 		fl := cr.byte1()
 		if fl&1 != 0 {
-			s.Latency = &cm.BucketLatency{Total: decodeHist(cr), Overhead: decodeHist(cr), Upstream: decodeHist(cr)}
+			s.Latency = &cm.BucketLatency{Total: cr.hist(), Overhead: cr.hist(), Upstream: cr.hist()}
 		}
 		if fl&2 != 0 {
-			c := decodeClients(cr)
+			c := cr.clients()
 			s.Clients = &c
 		}
 		if cr.bad {

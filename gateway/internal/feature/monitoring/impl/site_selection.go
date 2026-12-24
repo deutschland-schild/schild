@@ -84,7 +84,7 @@ func siteBucket(b *cm.MetricBucket, sel siteSelection) *cm.MetricBucket {
 
 // siteToRead is the website a read needs (readParts.only): none for the whole
 // gateway, else the selected one.
-func siteToRead(sel siteSelection) string {
+func (sel siteSelection) siteToRead() string {
 	if sel.whole || sel.none || sel.id == "" {
 		return "-"
 	}

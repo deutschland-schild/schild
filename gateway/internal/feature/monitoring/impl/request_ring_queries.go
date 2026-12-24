@@ -42,7 +42,7 @@ func (m nodeView) ringFor(from, to, now time.Time) *request_ring.RequestRing {
 }
 
 // ringSite is the site filter of the ring: none for the whole gateway.
-func ringSite(sel siteSelection) string {
+func (sel siteSelection) ringSite() string {
 	if sel.whole {
 		return ""
 	}
@@ -79,14 +79,14 @@ func (m nodeView) Kpis(site string, from, to time.Time, filters []string, now ti
 	ctx, cancel := context.WithTimeout(context.Background(), ringTimeout)
 	defer cancel()
 	if len(fs) > 1 || ringOnly(fs) {
-		k, err := r.Kpis(ctx, ringSite(sel), from, to, dimFilters(fs))
+		k, err := r.Kpis(ctx, sel.ringSite(), from, to, dimFilters(fs))
 		return k, ringErr(err)
 	}
 	base, err := m.kpisRings(site, from, to, filters, now)
 	if err != nil {
 		return base, err
 	}
-	rk, err := r.Kpis(ctx, ringSite(sel), from, to, dimFilters(fs))
+	rk, err := r.Kpis(ctx, sel.ringSite(), from, to, dimFilters(fs))
 	if err != nil {
 		m.log.Debug("request ring kpis", "err", err)
 		return base, nil
@@ -124,7 +124,7 @@ func (m nodeView) breakdownRing(by string, from, to time.Time, site string, sel 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), ringTimeout)
 	defer cancel()
-	b, err := r.Breakdown(ctx, by, ringSite(sel), from, to, dimFilters(fs), top)
+	b, err := r.Breakdown(ctx, by, sel.ringSite(), from, to, dimFilters(fs), top)
 	if err != nil {
 		return monitoring.TrafficBreakdown{}, ringErr(err)
 	}
@@ -166,7 +166,7 @@ func (m nodeView) seriesRing(q monitoring.SeriesQuery, sel siteSelection, fs []m
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), ringTimeout)
 	defer cancel()
-	pts, exact, err := r.Series(ctx, ringSite(sel), plan.First, plan.Step, plan.Points, dimFilters(fs))
+	pts, exact, err := r.Series(ctx, sel.ringSite(), plan.First, plan.Step, plan.Points, dimFilters(fs))
 	if err != nil {
 		return cm.SeriesResult{}, ringErr(err)
 	}
@@ -226,7 +226,7 @@ func (m nodeView) Strip(site string, from, to time.Time) []cr.StripPoint {
 		first = last.Add(-60 * ring.Step)
 	}
 	parts := readSeries
-	parts.only = siteToRead(sel)
+	parts.only = sel.siteToRead()
 	if !sel.whole {
 		parts.core = coreSites
 	}

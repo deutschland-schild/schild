@@ -156,7 +156,7 @@ func (m nodeView) kpiWindow(sel siteSelection, fs []monitoring.Filter, from, to,
 			parts.site = sel.id
 		}
 	}
-	parts.only = siteToRead(sel)
+	parts.only = sel.siteToRead()
 	if !sel.whole {
 		parts.core = coreSites // the website's numbers are in its part
 	}
@@ -207,10 +207,10 @@ func (a *kpiSums) addDay(t time.Time, sb *cm.MetricBucket) {
 	}
 }
 
-// exactOf says whether the numbers under one filter are counted, not
+// exactUnder says whether the numbers under one filter are counted, not
 // estimated: not an estimated dimension, and country only for the whole
 // gateway (a website keeps no country top list).
-func exactOf(sel siteSelection, f monitoring.Filter) bool {
+func (sel siteSelection) exactUnder(f monitoring.Filter) bool {
 	return !cm.EstimatedDimensions[f.Dim] && (sel.whole || f.Dim != "country")
 }
 
@@ -219,7 +219,7 @@ func exactOf(sel siteSelection, f monitoring.Filter) bool {
 // ring (unavailable filter_needs_requests). Under status_class, stopped is
 // an estimate and would_block is unknown (statusStoppedExact).
 func kpiFilteredSet(out websites.KpiSet, sel siteSelection, f monitoring.Filter) websites.KpiSet {
-	exact := exactOf(sel, f)
+	exact := sel.exactUnder(f)
 	out.Requests.Exact, out.Stopped.Exact, out.WouldBlock.Exact = exact, exact, exact
 	need := websites.KpiValue{Unavailable: "filter_needs_requests"}
 	if f.Dim == "status_class" {
@@ -275,7 +275,7 @@ func (m nodeView) Realtime(site string, now time.Time) (websites.Realtime, error
 	first := cur.Add(-30 * ring.Step)
 	pts := map[int64]websites.RealtimePoint{}
 	parts := readSeries
-	parts.only = siteToRead(sel)
+	parts.only = sel.siteToRead()
 	if !sel.whole {
 		parts.core = coreSites
 	}
