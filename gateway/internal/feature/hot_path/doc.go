@@ -14,6 +14,12 @@
 //
 // HotPath is what the core asks of the module. A build without the module is refused.
 //
+// A feature that has a say in a request brings a stage: GeoStage, AllowlistStage,
+// AccessLockStage, BlockedAddressesStage, CrawlerStage, HumanCheckStage, BehaviourStage,
+// InspectStage, and GroupStage for the group of gateways. It hands the stage out through
+// Provides<Name>Stage. No<Name>Stage stands for it in a build without the feature. Every
+// stage gets the RequestFacts, and a FinishedStage the FinishedRequest at the end.
+//
 // In a Caddyfile the directive schild puts a site behind the checks:
 //
 //	shop.example {
@@ -35,8 +41,9 @@
 // after it sees it. Before the rules read a body, the admission looks whether there is
 // room for it.
 //
-// TEMPORARY: the gate asks the contracts of the features. Each of them gets a stage whose
-// interface lies here (RFC-0174).
+// TEMPORARY: the gate still asks the contracts of the features and fills no
+// FinishedRequest. One feature after the other brings its stage, and the gate then calls
+// that (RFC-0174).
 //
 // # Implementation details
 //

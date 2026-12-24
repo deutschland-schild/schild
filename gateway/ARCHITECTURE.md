@@ -253,6 +253,7 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
 | Request pipeline | [internal/feature/hot_path/impl/gate/gate.go](internal/feature/hot_path/impl/gate/gate.go) |
 | The gate and its features in one config | [internal/feature/hot_path/impl/hot_path_service.go](internal/feature/hot_path/impl/hot_path_service.go) |
+| What a feature can do with a request | [internal/feature/hot_path/stages.go](internal/feature/hot_path/stages.go), [inspection.go](internal/feature/hot_path/inspection.go), [finished_request.go](internal/feature/hot_path/finished_request.go) |
 | What the gate asks its modules | [internal/feature/hot_path/impl/gate/model.go](internal/feature/hot_path/impl/gate/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |
