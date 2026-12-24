@@ -7,30 +7,40 @@ and fast feedback loop, start at [AGENTS.md](AGENTS.md).
 
 ## 1. The layout
 
-`gateway/internal/` is laid out by what a package is for. The target is
-[RFC-0153](../specs/rfcs/0153-schild-core-caddy-module.md): a core every build
-needs, and features that can be left out. Every feature but `waf_crowdsec`,
-`setup_wizard`, `preflight` and `status_command` is a Caddy module.
+`gateway/internal/` is laid out by what a package is for: a core that is mechanism only, and
+features that a build can leave out.
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | The wiring root, and what every feature needs: the config of Caddy for one application and the modules of the build (`caddymodule`), how a Caddy module finds the gateway of its config (`gateway_of_config`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
-| `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/request_path`), who sent a request and for which website (`impl/attribution`), the limits of requests, bodies, connections and memory and the waiting page (`impl/admission`), and several checks of one request (`impl/recheck`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `audit_log` (who changed what), `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `events` (writes what happened), `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `preflight` (`schild preflight` and the checks of `schild run`, commands only), `released_clients` (whom the operator let in again), `servercheck`, `setup_wizard` (`schild init`, commands only), `status_command` (`schild status` and `schild health`, commands only), `storage` (`schild.db`; `storage/store`: SQLite, `storage/retention`: what deletes old data, `storage/diskbudget`: the space on the disk), `waf`, `waf_crowdsec` |
-| `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
+| `core/` | Mechanism only: what runs a gateway, whatever its modules do. `internal/core` itself reads `schild.yaml`, takes the modules through their steps, opens `listen.metrics` and `listen.health`, and puts a reload in force. Below it lie what the core and its modules know of each other (`modules`), the config of Caddy for one application and the modules of the build (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), how a Caddy module finds the gateway of its config (`gateway_of_config`), what outlives a reload (`state_pool`), the commands to a running gateway (`host_commands`) and the command line (`command_line`) |
+| `feature/` | One folder for each capability, see below |
+| `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
 
-`internal/feature/hot_path/impl/request_path` is the request path proper: it drives one HTTP request through
-attribution, limits, the timed WAF phases, the decision and the hand-over to
-the reverse proxy. `internal/core` is the **explicit wiring root**: it loads
-configuration, constructs every component and runs the
-background loops. Caddy starts it: `caddyplugin` holds the app module `schild`,
-which checks a config in `Provision`, starts `internal/core` in `Start`, keeps it
-across reloads in a pool keyed by the data directory, and hands the module
-`schild.hot_path` to the other Caddy modules of the config. The `schild` binary is Caddy's command line with this
-module compiled in. No protection imports
-`internal/core`; features are handed to the wiring root, never the other way
-round.
+The features:
+
+| Kind | Folders |
+| --- | --- |
+| The way of a request | `hot_path`: the pipeline (`impl/request_path`), who sent a request and for which website (`impl/attribution`), the limits of requests, bodies, connections and memory and the waiting page (`impl/admission`), and several checks of one request (`impl/recheck`) |
+| What decides about a request | `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`, `waf` |
+| What others are built on | `storage` (`schild.db`; `store`: SQLite, `retention`: what deletes old data, `diskbudget`: the space on the disk), `events` (writes what happened), `audit_log` (who changed what), `metrics` (the counters for Prometheus), `jobs` (what is done once per period, in a group by one gateway for all), `cluster` (this gateway as a node of its group) |
+| APIs on listeners of their own | `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
+| Knowledge and reports | `bots`, `geo`, `monitoring`, `servercheck`, `export`, `released_clients` (whom the operator let in again), `dynamic_routes` (websites added while the gateway runs) |
+| Commands only | `preflight` (`schild preflight` and the checks of `schild run`), `setup_wizard` (`schild init`), `status_command` (`schild status` and `schild health`). Their `caddymodule` registers a command, and they have no service |
+
+`waf_crowdsec` is a part of `waf` in a folder of its own, and no module yet.
+
+Caddy starts everything. `caddyplugin` holds the app module `schild`, which checks a config in
+`Provision`, starts `internal/core` in `Start`, keeps it across reloads in a pool keyed by the
+data directory, and hands the module `schild.hot_path` to the handlers of the config. The
+`schild` binary is Caddy's command line with this module and those of `caddyplugin/standard`
+compiled in.
+
+**The core imports no feature.** It asks the modules only what any module could answer, through
+small interfaces in `core/modules`, and does not know who does. What only one feature can do,
+that feature does itself. So the core has no database, no event log and no audit log to hand
+on, and it does not know what happens to a request.
 
 ## 2. How a request travels
 
@@ -44,7 +54,7 @@ Inside `Gate.Serve` the request moves through these stages:
    (`attribution`) and the `requestState`. After guardStop the request takes its place in the
    `admission`.
 2. **guardStop** — the stages before any WAF work, in this order: the access
-   lock, the endpoints of the browser check, the crawler policy, the addresses
+   lock, the endpoint of the browser check, the crawler policy, the addresses
    blocked for the website, the blocks and rate limits of `behaviour`, the
    browser check.
 3. **allowBypass** — an allowlist level may skip the WAF entirely.
@@ -76,160 +86,281 @@ Every stage reads compiled state from atomic pointers. A rule swap builds a
 new immutable instance in the background and swaps it atomically; a request
 in flight keeps the instance it started with and is never dropped.
 
-## 3. Lifecycle interfaces (no `init()` magic)
+## 3. The life of a module
 
-Caddy registers modules with `init()`. Schild does not: in `internal/core`,
-the protections and `internal/core/modules` a bare `func init()` is forbidden,
-so a dependency is always traceable with "Go to Definition". The wiring root
-constructs components and registers them explicitly in `core.NewGateway` through
-these interfaces (`internal/core/lifecycle.go`):
+A feature that a build can leave out is a Caddy module `schild.<name>`. `caddyplugin/standard`
+lists them all, and the `schild` binary imports it.
 
-- `Component` — `Name() string`, the base of everything registered.
-- `LoopRunner` — `Run(ctx context.Context)`: a long-lived background loop.
-  `Gateway` starts it through `lib/background_loops`, which recovers a panic, logs the
-  stack and restarts the loop after a pause; shutdown is context cancellation.
-- `Starter` — `Start(ctx context.Context)`: a component that spawns its own
-  background work and returns immediately.
-- `Reloadable` — `Apply(ctx, cfg)`: reacts to runtime configuration in the
-  order **build new → validate → swap → cleanup**. Long-lived counters and
-  learning state live outside the reloadable snapshot.
-- `Cleaner` — `Cleanup() error`: releases resources at shutdown, in reverse
-  registration order; one error is logged and does not stop the others.
+**Factory and service.** A module has two objects, because a config can still be refused after
+its services were built. The factory (`<Name>ServiceFactory` in `caddymodule`) is the Caddy
+module with the settings, and is there before the gateway of a config is. Its `Build` makes the
+service (`<Name>Service` in `impl`), which does the work for one config.
 
-A module offers management endpoints by returning them: `DashboardEndpoints()`,
-`IntegrationEndpoints()` and `AgentEndpoints()` return a list of the type `Endpoint`
-of that API. The API collects them and knows no single module.
+**Four steps until a module works.** The core takes each step with every module before it begins
+the next. An error in one of the first three refuses the whole config: a start ends with it, and
+at a reload the running config and its modules stay in force.
 
-`caddyplugin` and the package `caddymodule` of a module keep the Caddy-style `init()` calls because they only register with Caddy.
+| Step | What the module does | Knows other modules | May refuse |
+| --- | --- | --- | --- |
+| `Build` | makes the service from its settings | no | yes |
+| `Connect` (`modules.ConnectsToOthers`) | looks up the modules it needs and keeps them; it only wires | yes | yes |
+| `Load` (`modules.LoadsStoredState`) | reads what it has stored into memory | yes | yes |
+| `Start` | begins background work and opens listeners | yes | no |
 
-**Modules.** A feature that a build can leave out is a Caddy module
-`schild.<name>` (RFC-0153, phase 4). `caddyplugin/standard` lists them all, and
-the `schild` binary imports it.
+At the end comes `Stop`.
 
-- *Lifetime.* The Caddy app `schild` loads the modules as its guests with every
-  config, a reload included. The new instances take the place of the old ones once
-  Caddy has started the config (`internal/core/modules.go`), and the old ones stop
-  after that. During a reload both have their port open
-  (`own_listener.Listen` and `own_listener.StopServer` in `lib`). That no two listeners
-  of a config have the same address is checked by the core
-  (`internal/core/own_listeners.go`).
-- *Four steps until a module works.* The core takes each step with every module before
-  it begins the next. An error in one of the first three refuses the whole config: a
-  start ends with it, and at a reload the running config and its modules stay in force.
+**The order of start and stop.** Every service names a `StartSlot` and a `StopSlot`, and the core
+orders the modules by them alone. A service without one is refused after `Build`. The slots stand
+in their order in [slots.go](internal/core/modules/slots.go):
 
-  | Step | What the module does | Knows other modules | May refuse |
-  | --- | --- | --- | --- |
-  | `Build` | makes the service from its settings | no | yes |
-  | `Connect` (`modules.ConnectsToOthers`) | looks up the modules it needs and keeps them; it only wires | yes | yes |
-  | `Load` (`modules.LoadsStoredState`) | reads what it has stored into memory | yes | yes |
-  | `Start` | begins background work and opens listeners | yes | no |
+| | Order |
+| --- | --- |
+| `StartSlot` | `Storage`, `AuditLog`, `Events`, `Cluster`, `Monitoring`, `Listeners`, `Features` |
+| `StopSlot` | `Features`, `Events`, `Listeners`, `Cluster`, `Monitoring`, `AuditLog`, `Storage` |
 
-- *The order of start and stop.* Every module names a `StartSlot` and a `StopSlot`, and
-  the core orders the modules by them alone. A service without one is refused after
-  `Build`. The entries stand in their order in
-  [slots.go](internal/core/modules/slots.go):
+Listeners take events or requests, such as `export`. Features are everyone else. `Load` runs in
+the order of `StartSlot` too. When the gateway ends, `modules.EndsCalls` comes before any module
+stops, so that a running call still stores what it changes. At a reload the new modules start
+before the old ones stop, and nobody waits for the old listeners, which may still send what they
+have.
 
-  | | Order |
-  | --- | --- |
-  | `StartSlot` | `Storage`, `AuditLog`, `Events`, `Cluster`, `Monitoring`, `Listeners`, `Features` |
-  | `StopSlot` | `Features`, `Events`, `Listeners`, `Cluster`, `Monitoring`, `AuditLog`, `Storage` |
+**Finding each other.** A module says what it can do by implementing an interface of
+[section 4](#4-what-a-module-can-do-beyond-build). Who needs another module finds it in
+`Connect(builtModules modules.BuiltModules)`, and nowhere else:
 
-  Listeners take events or requests, such as `export`. Features are everyone else. `Load`
-  runs in the order of `StartSlot` too. The background loops of the gateway itself are no
-  module: the core ends them after `StopSlotEvents` (`Gateway.stop`). TEMPORARY (RFC-0174). When the gateway ends,
-  `modules.AnswersCalls` comes before any module stops, so that a running call still
-  stores what it changes. At a reload the new modules start before the old ones stop, and
-  nobody waits for the old listeners, which may still send what they have.
-- *Leaving the traffic.* When the process is about to end, the core calls
-  `modules.LeavesTraffic` before Caddy stops its apps, and the stop goes on when it returns.
-  `cluster` answers the balancer with 503 from then on and serves on for
-  `cluster.drain.delay_s`. A reload calls nobody.
-- *Settings that need a restart.* A factory names them with
-  `modules.HasStartOnlySettings`, and the core refuses a reload that changes one.
-- *Who this gateway is in its group* says `cluster.Identity`, which a module gets from
-  `cluster.HasGroup` in its `Connect`. The gateway joins its group when `cluster` makes its
-  state, in the `Build` of the first config. The node opens in `Load`, where a port that is
-  taken refuses the config, and takes part from `Start` on. A reload changes nothing of it.
-- *Background loops of a module* run in a `background_loops.BackgroundLoops` that the
-  service holds itself: `Start` begins them, and `Stop` ends them and waits. So they end in
-  the slot of their module, and no one else has to know them. A loop that goes on over a
-  reload lies in the state that survives it, which counts the configs that run: the last
-  one ends the loop.
-- *The config that came into force.* The core tells the module that implements
-  `modules.RecordsAppliedConfig` which `schild.yaml` and which Caddyfile run now, after a
-  start and after each reload. `audit_log` writes `config.apply` from it. An error is
-  logged, and the config runs.
-- *Changes wait during a reload.* A service whose changes must not fall between the check
-  of a config and its swap implements `modules.PausesChangesDuringReload`, as `accesslock`
-  does: a website must not be locked after the check has found it open. The core calls
-  `PauseChanges` before the checks and `ResumeChanges` after the swap or the refusal, however
-  the reload ends. A change in between waits and is not refused, and requests are
-  answered as before.
-- *The config of Caddy.* It always goes the same way
-  ([core/caddy_config](internal/core/caddy_config/doc.go)), at a start, at every reload and
-  in a command that only checks. A factory sets its own part with
-  `modules.ChangesCaddyConfig` and refuses a config with `modules.ChecksCaddyConfig`.
-  Every module changes before the first one checks, so a check sees the config as it will
-  run, and `schild.hot_path` refuses it when a site lost the handler `schild`. The core sets
-  the admin API last. Both hooks are on the factory, because no service exists while a
-  config is checked. The rules themselves lie in `impl/for_caddy_config.go` of each
-  feature: `hot_path` keeps every backend behind `schild`, `cluster` shares the
-  certificates, `accesslock` keeps the routes of a locked website. A Caddy built with the
-  plugin can run sites that schild does not know. For such a config a factory is only asked
-  whether it may be loaded now (`modules.ChecksUnknownSites`).
-- *What survives a reload* is a small value called `...State` in a
-  `state_pool.StatePool` of the package `caddymodule`. The core gives it back
-  when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).
-  Never keep more there.
-- *What is stored* belongs to the module `schild.storage`. It opens `schild.db` in its
-  `Build` and closes it when the last config ends. The core opens no database and hands none
-  on: a module finds the storage in `Connect` and reads what it has stored in `Load`. Factories
-  and commands that need stored data before any `Build` read it with
-  `storage.OpenForReading`, which changes no file. The gateway does not start without this
-  module, and the error names the module that needs it.
-- *What the core asks any module* lies in `core/modules`: `reload.go` holds
-  what a reload asks. `SchildCore` has nothing for a single feature: who needs the
-  database, the audit log, the events or the counters finds their module in `Connect`.
+- `builtModules.FindRequired` finds the one module, and a build without it is refused. The app
+  module `schild` requires `schild.hot_path` and `schild.storage` this way before the gateway
+  starts: nothing else checks the requests, and nothing is kept without the storage.
+- `builtModules.FindOrAbsent` finds the one, or returns the value for "not there". The package of
+  the interface offers that value, and it does nothing, such as `cluster.Alone`.
+- `builtModules.FindAll` finds every module that does something, such as those with endpoints.
+
+**Every module has the same parts.** The folder is its contract, or only a package comment when
+it has none, `impl/` holds the code, and `caddymodule/` registers it. A module with settings has
+`config/` as well. What a module does for one host lies in one file, `impl/for_<host>.go`:
+`for_dashboard_api.go`, `for_cluster.go`, `for_preflight.go`. An interface that only one feature
+asks lies in the folder of that feature, also when the hot path asks it.
+
+### Settings
+
+- *Of a module* they lie in Caddy's JSON at `apps.schild.modules.<name>`, not in `schild.yaml`.
+  Caddy fills them into the factory, `Provision` sets the defaults and `Validate` refuses wrong
+  values. Every module of the build runs: one that is not in the JSON runs with its defaults
+  (`caddymodule.WithAllModules`).
+- *Without its module* a feature does not run. Only a build can lack one, a config cannot leave
+  it out. The core does not look for what is stored and would need the missing module, such as an
+  access lock. Settings of a module that the build lacks are refused by Caddy, which names the
+  module.
 - *Settings people change while the gateway runs* belong to the module they are for. One that
-  changes settings of `schild.yaml` implements `modules.ChangesSettings`, and puts a change
-  in force with `SchildCore.UpdateSettings`. Afterwards it calls `RecordSettings` of the
-  storage, which keeps the log of settings behind the charts.
-- *What a build lacks and its group has.* A gateway shares the settings and tables of a module
-  it was built without all the same. The storage names them (`cluster.SharesForAbsentModules`),
-  because they lie in `schild.db`. Without `schild.waf` it also answers whether the group
-  switched the rules on (`hot_path.HasRulesSwitch`): then no request passes.
-- *What only one feature can fulfil* lies in the folder of that feature, also when the
-  core or the gate asks it: `feature/waf` how a request is inspected, `feature/bots` the
-  bot catalogue, `feature/dashboard`, `feature/agentapi` and `feature/integrationapi`
-  the endpoints others add, `feature/jobs` the work a module wants done once per
-  period, `feature/cluster` what a module shares with its group (each says it in its
-  `impl/for_cluster.go`, and `cluster` names no feature but the storage, the events, the audit
-  log and the hot path), `feature/preflight` what a
-  module checks before a start (its `impl/for_preflight.go`), `feature/monitoring` what it
-  wants to know of the server itself (`servercheck` answers in `impl/for_monitoring.go`).
-  `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.
-- *Every module has the same parts:* the folder is its contract, or only a package
-  comment when it has none, `impl/` holds the code, and `caddymodule/` registers
-  it. A module with settings has `config/` as well. `waf_crowdsec` does not have
-  these parts yet (RFC-0153).
-- *Settings.* They lie in Caddy's JSON at `apps.schild.modules.<name>`, not in
-  `schild.yaml`. Caddy fills them into the factory, `Provision` sets the defaults and
-  `Validate` refuses wrong values. Every module of the build runs: one that is not
-  in the JSON runs with its defaults (`caddymodule.WithAllModules`).
-- *Finding each other.* A module says what it brings by implementing these
-  interfaces. A service that needs another one has a method `Connect`, which the core
-  calls once after every module was built. There `modules.All` finds every module that
-  does. `modules.FindRequired` finds the one, and a build without it is refused.
-  The app module `schild` requires `schild.hot_path` and `schild.storage` this way before the
-  gateway starts, because nothing else checks the requests, and nothing is kept without the
-  storage. `modules.FindOrAbsent` finds the one or returns the value for "not there", which the
-  package of the interface offers and which does nothing, such as `cluster.Alone`.
-- *Without its module* a feature does not run. Only a build can lack one, a config
-  cannot leave it out. The core does not look for what is stored and would need the
-  missing module, such as an access lock. Settings of a module that the build lacks are
-  refused by Caddy, which names the module.
+  changes settings of `schild.yaml` implements `modules.ChangesSettings`, and puts a change in
+  force with `SchildCore.UpdateSettings`. Afterwards it calls `RecordSettings` of the storage,
+  which keeps the log of settings behind the charts.
 
-## 4. Hot-path discipline
+### State
+
+- *What is stored* belongs to the module `schild.storage`. It opens `schild.db` in its `Build`
+  and closes it when the last config ends. A module finds the storage in `Connect` and reads what
+  it has stored in `Load`. Factories and commands that need stored data before any `Build` read
+  it with `storage.OpenForReading`, which changes no file.
+- *What survives a reload* is a small value called `...State` in a `state_pool.StatePool` of the
+  package `caddymodule`. The core gives it back when the config ends
+  ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9). Never keep more there.
+- *Background loops of a module* run in a `background_loops.BackgroundLoops` that the service
+  holds itself: `Start` begins them, and `Stop` ends them and waits. So they end in the slot of
+  their module, and no one else has to know them. The loops recover a panic, log it and go on
+  after a pause. A loop that goes on over a reload lies in the state that survives it, which
+  counts the configs that run: the last one ends the loop.
+
+### A reload
+
+- *Lifetime.* The Caddy app `schild` loads the modules as its guests with every config, a reload
+  included. The new instances take the place of the old ones once Caddy has started the config
+  (`internal/core/modules.go`), and the old ones stop after that. During a reload both have their
+  port open (`own_listener.Listen` and `own_listener.StopServer` in `lib`). That no two listeners
+  of a config have the same address is checked by the core
+  (`internal/core/caddy_config/own_listeners.go`).
+- *The config of Caddy* always goes the same way
+  ([core/caddy_config](internal/core/caddy_config/doc.go)), at a start, at every reload and in a
+  command that only checks. A factory sets its own part with `modules.ChangesCaddyConfig` and
+  refuses a config with `modules.ChecksCaddyConfig`. Every module changes before the first one
+  checks, so a check sees the config as it will run, and `schild.hot_path` refuses it when a site
+  lost the handler `schild`. The core sets the admin API last. Both hooks are on the factory,
+  because no service exists while a config is checked. The rules themselves lie in
+  `impl/for_caddy_config.go` of each feature: `hot_path` keeps every backend behind `schild`,
+  `cluster` shares the certificates, `accesslock` keeps the routes of a locked website. A Caddy
+  built with the plugin can run sites that schild does not know. For such a config a factory is
+  only asked whether it may be loaded now (`modules.ChecksUnknownSites`).
+- *Changes wait during a reload.* A service whose changes must not fall between the check of a
+  config and its swap implements `modules.PausesChangesDuringReload`, as `accesslock` does: a
+  website must not be locked after the check has found it open. The core calls `PauseChanges`
+  before the checks and `ResumeChanges` after the swap or the refusal, however the reload ends. A
+  change in between waits and is not refused, and requests are answered as before.
+- *Settings that need a restart.* A factory names them with `modules.HasStartOnlySettings`, and
+  the core refuses a reload that changes one.
+- *The config that came into force.* The core tells the module that implements
+  `modules.RecordsAppliedConfig` which `schild.yaml` and which Caddyfile run now. `audit_log`
+  writes `config.apply` from it. An error is logged, and the config runs.
+
+### A group and the end
+
+- *Who this gateway is in its group* says `Identity` of `cluster.Cluster`, which a module finds in
+  its `Connect`. The gateway joins its group when `cluster` makes its state, in the `Build` of the
+  first config. The node opens in `Load`, where a port that is taken refuses the config, and takes
+  part from `Start` on. A reload changes nothing of it.
+- *What a module shares with the group* it says itself, in its `impl/for_cluster.go`. `cluster`
+  names no feature but the storage, the events, the audit log and the hot path.
+- *What a build lacks and its group has.* A gateway shares the settings and tables of a module it
+  was built without all the same. The storage names them (`cluster.SharesForAbsentModules`),
+  because they lie in `schild.db`. Without `schild.waf` it also answers whether the group switched
+  the rules off (`hot_path.RulesSwitch`): only then do requests pass that nobody inspects.
+- *Leaving the traffic.* When the process is about to end, the core calls `modules.LeavesTraffic`
+  before Caddy stops its apps, and the stop goes on when it returns. `cluster` answers the
+  balancer with 503 from then on and serves on for `cluster.drain.delay_s`. A reload calls nobody.
+
+### No `init()` magic
+
+Caddy registers modules with `init()`. Only `caddyplugin` and the packages `caddymodule` have one,
+because they register with Caddy. Everywhere else in `internal/core` and the features a bare
+`func init()` is forbidden, so a dependency is always traceable with "Go to Definition".
+
+A feature offers endpoints by returning them: `DashboardEndpoints()`, `IntegrationEndpoints()` and
+`AgentEndpoints()` return a list of the type `Endpoint` of that API. The API collects them and
+knows no single module.
+
+The core has a few parts of its own that are no modules, such as the loop that reports suppressed
+log lines. They are registered in `registerDefaultComponents`
+([lifecycle.go](internal/core/lifecycle.go)) as a `LoopRunner`, a `Reloadable` or a `Cleaner`. The
+core ends its own loops after `StopSlotEvents`.
+
+## 4. What a module can do beyond `Build`
+
+Every factory is a `modules.SchildServiceFactory` and has `Build`, and every service is a
+`modules.SchildService` with its slots, `Start` and `Stop`. Everything else is one of the
+interfaces below. A module says that it does one with a guard at the end of the file of its
+service or its factory, and nobody registers anything. Whoever defines an interface asks it,
+but for the last table, where it is the other way round.
+
+The factory is there before the gateway of a config is, so what a command or the check of a
+config needs is on the factory. *On* says which of the two has the interface, and the last
+column one module that has it.
+`TestOverviewOfModuleInterfaces` keeps the tables complete, and the website shows them under
+`/developers`.
+
+### Asked by the core
+
+| Interface | On | What for, and when | For example |
+| --- | --- | --- | --- |
+| `modules.ProvidesSiteBlocks` | factory | Adds websites to the Caddyfile. Before `Build`, at every start and every reload, and in a command that checks | `dynamic_routes` |
+| `modules.ChangesCaddyConfig` | factory | Sets its own part of the config of Caddy. Before `Build`, at every start and every reload, and in a command that checks | `cluster` |
+| `modules.ChecksCaddyConfig` | factory | Refuses a config of Caddy, or warns. After every module has made its changes, and at a reload once more next to the config that runs | `accesslock` |
+| `modules.ChecksUnknownSites` | factory | Refuses a config with sites that schild does not know. Before `Build`, only at a reload of a Caddy that was built with the plugin | `accesslock` |
+| `modules.ProvidesOwnListener` | factory | Names the address its service listens on, so that no two are the same. Before `Build`, once the settings are checked | `agentapi` |
+| `modules.ChecksOwnListener` | factory | Refuses a listener that would not open, such as one with a bad certificate. Before `Build`, once the settings are checked | `dashboard` |
+| `modules.HasStartOnlySettings` | factory | Names the settings a reload must not change. At a reload, before `Build` | `cluster` |
+| `modules.ConnectsToOthers` | service | Finds the modules it needs. This is the step `Connect`, once for each config | `export` |
+| `modules.LoadsStoredState` | service | Reads what it has stored. This is the step `Load`, once for each config, in the order of `StartSlot` | `allowlist` |
+| `modules.ChangesSettings` | service | Puts what people changed on top of the settings of `schild.yaml`. After `Connect` of the first config, at the check of each reload, and after `SchildCore.UpdateSettings` | `storage` |
+| `modules.ChecksChangedSettings` | service | Refuses the new config when what people changed does not fit it. At a reload, after `Load`, right before the new modules take over | `behaviour` |
+| `modules.UsesSettings` | service | Prepares the settings in force. Between `Load` and `Start`, and after each change | `behaviour` |
+| `modules.TakesRequests` | service | Takes the requests of the websites. `TakeOver` between `Load` and `Start`, `Ready` whenever somebody asks `/readyz` | `hot_path` |
+| `modules.ProvidesMetricsHandler` | service | Answers on `listen.metrics`. Once, after the first `Start`, when the core opens the port | `metrics` |
+| `modules.RecordsAppliedConfig` | service | Notes which config came into force. After a start and after each reload | `audit_log` |
+| `modules.PausesChangesDuringReload` | service | Lets no change of its own happen during a reload. Before the checks, and again after the swap or the refusal | `accesslock` |
+| `modules.LoadsSiteBlocks` | service | Says whether its site blocks change right now, and a reload is refused as long as they do. At a reload, before the checks | `dynamic_routes` |
+| `modules.HasWebsiteSettings` | service | Says whether a website has settings, for a warning when they are left without one. At a reload that takes a website away | `crawlers` |
+| `modules.ReloadsOnSignal` | service | Reads files of the operator again. After `SIGHUP` | `waf` |
+| `host_commands.ProvidesHostCommands` | service | Answers commands of the `schild` binary to the gateway that runs. At each command | `accesslock` |
+| `modules.LeavesTraffic` | service | Has a balancer send the requests elsewhere. Once, when the process is about to end, before Caddy stops its apps | `cluster` |
+| `modules.EndsCalls` | service | Lets the calls on its own listener end. Once, when the gateway ends, before the first `Stop` | `dashboard` |
+
+### Asked by the hot path
+
+| Interface | On | What for, and when | For example |
+| --- | --- | --- | --- |
+| `CalledFromHotPath` | service | What a feature does with a request, in the file `called_from_hot_path.go` of its top package. Found in `Connect`, called with every request | `accesslock` |
+| `hot_path.ProvidesFinishedStage` | service | Listens to the end of every request. The stage is taken in `Connect`, and called after each answer | `monitoring` |
+| `hot_path.RulesSwitch` | service | Says without the module `waf` whether the operator wants no rules. Found in `Connect`, called with every request in such a build | `storage` |
+
+### Asked by `cluster`
+
+| Interface | On | What for, and when | For example |
+| --- | --- | --- | --- |
+| `cluster.ProvidesSharedValues` | service | Values that all gateways of the group share. From `Start` on, whenever the group syncs or compares | `crawlers` |
+| `cluster.ProvidesSharedTables` | service | The same for tables of `schild.db` | `allowlist` |
+| `cluster.SharesForAbsentModules` | service | Names what the modules share that this build lacks. Together with the two above | `storage` |
+| `cluster.ProvidesFollowedKeys` | service | Values that the group shares field by field. In `Connect` | `waf` |
+| `cluster.ProvidesGroupExchanges` | service | Calls between the instances of one module on two gateways. Taken in `Connect`, run from `Start` on | `servercheck` |
+| `cluster.ProvidesSharedRequests` | service | The single requests, which every gateway keeps for all. In `Connect` | `monitoring` |
+| `cluster.ProvidesLocalRulesText` | service | The rules of this gateway alone, to see whether the group runs different ones. From `Start` on, when this gateway tells its state | `waf` |
+| `cluster.AddsVitals` | service | How this gateway is doing. From `Start` on, when this gateway tells its state | `monitoring` |
+| `cluster.SharedBlocks` | service | The blocks of clients as records of the group. From `Start` on, with each block that comes or ends | `behaviour` |
+| `cluster.SharedCounts` | service | The requests that are counted for the whole group. From `Start` on, every second | `behaviour` |
+| `cluster.TakesGroupRoutes` | service | Takes a website that was added on another gateway. From `Start` on, for each such record | `dynamic_routes` |
+| `cluster.ForgetsErasedClients` | service | Lets go of a client in its memory and its own files. When another gateway erased that client | `released_clients` |
+
+### Asked by the APIs
+
+| Interface | On | What for, and when | For example |
+| --- | --- | --- | --- |
+| `dashboard.ProvidesDashboardEndpoints` | service | Operations of the dashboard API. When the dashboard opens its listener, in `Start` | `humancheck` |
+| `agentapi.ProvidesAgentEndpoints` | service | Operations of the agent API. When its listener opens, in `Start` or later with the switch in the dashboard | `crawlers` |
+| `integrationapi.ProvidesIntegrationEndpoints` | service | Operations of the integration API. When its listener opens, in `Start` | `blocked_addresses` |
+
+### Asked by other features
+
+| Interface | On | What for, and when | For example |
+| --- | --- | --- | --- |
+| `preflight.ProvidesPreflightChecks` | factory | What to check before a start. In `schild preflight` and `schild run`, without a gateway and without settings | `geo` |
+| `jobs.ProvidesGroupJobs` | service | Work that is done once per period, in a group by one gateway for all. Taken in `Connect`, run from `Start` on | `humancheck` |
+| `events.EventLogObserver` | service | Gets the events this gateway writes. It says so itself in `Connect`, and gets each batch once it is stored | `export` |
+| `monitoring.RequestObserver` | service | Gets the requests this gateway served. Found in `Connect`, called with every request | `export` |
+| `monitoring.ProvidesOperatingSystemSource` | service | Who knows the operating system of the server. In `Connect` | `servercheck` |
+| `monitoring.OperatingSystemSource` | service | The answer of the one above. From `Start` on, in the background and seldom | `servercheck` |
+
+### What a module offers to those who look for it
+
+These interfaces describe the module itself, so no build has two modules with the same one. Another module
+finds it in `Connect` and calls it from `Load` on. Most of them are named after the thing itself,
+without a prefix.
+
+| Interface | On | What for, and who asks | For example |
+| --- | --- | --- | --- |
+| `storage.Storage` | service | `schild.db`, open. Nearly every module asks it, and the gateway does not start without it | `storage` |
+| `hot_path.HotPath` | service | The state of the request path. The app module `schild`, `cluster`, `waf`, the dashboard and the agent API ask it | `hot_path` |
+| `metrics.ProvidesMetrics` | service | The counters to increment. Taken in `Connect` by everyone who counts | `metrics` |
+| `events.EventLog` | service | Writes events and incidents. Every module that reports something | `events` |
+| `events.ObservableEventLog` | service | Where an `EventLogObserver` says that it is one. Called in `Connect` only | `events` |
+| `audit_log.AuditLog` | service | Says who changed what. Every module with changes by people | `audit_log` |
+| `audit_log.SharedEntries` | service | The entries for the other gateways of the group. `cluster` asks | `audit_log` |
+| `cluster.Cluster` | service | Who this gateway is in its group, and the group | `cluster` |
+| `cluster.ProvidesJobsOfGroup` | service | Where the group keeps the notes about its jobs and who may work. `jobs` asks | `cluster` |
+| `monitoring.Monitoring` | service | The numbers, the single requests and their settings. The APIs, `bots` and `storage` ask | `monitoring` |
+| `monitoring.PlansStorage` | factory | How much space the numbers may take. `storage` asks in its preflight check, before any `Build` | `monitoring` |
+| `geo.ProvidesDatabaseSource` | service | Where the geo database comes from. The overview of the dashboard asks | `geo` |
+| `bots.Bots` | service | The catalogue of the bots. `crawlers`, `humancheck`, `monitoring`, `behaviour` and the APIs ask | `bots` |
+| `waf.Rules` | service | The settings of the rules in force. The APIs and `storage` ask | `waf` |
+| `waf.Inspections` | service | How long the inspections take, and how many run at once. The APIs and `monitoring` ask | `waf` |
+| `ruleset.RuleRepositories` | service | The rule repositories and their settings. The dashboard and the agent API ask | `waf` |
+| `ruleset.RuleExceptions` | service | The exceptions from rules. The three APIs ask | `waf` |
+| `behaviour.Blocks` | service | The blocks of clients. The dashboard and the agent API ask | `behaviour` |
+| `behaviour.Rules` | service | The scenarios, limits and waves. The dashboard and the agent API ask | `behaviour` |
+| `behaviour.KeepsSettings` | service | The changed settings of the module. `storage` asks for the log of settings | `behaviour` |
+| `behaviour.EndsBlocks` | service | Ends the blocks of an address that becomes an own one. `allowlist` asks when its entries change | `behaviour` |
+| `behaviour.ReleasesIncidents` | service | Ends a block for the owner of a website. Its own endpoint of the integration API asks | `behaviour` |
+| `allowlist.EditsAllowlist` | service | The own addresses, for those who change them together with something else. The dashboard asks, others only read | `allowlist` |
+| `allowlist.OperatorEntries` | service | The own addresses of the operator. Its own endpoints of the dashboard ask | `allowlist` |
+| `allowlist.WebsiteEntries` | service | The own addresses of one website. Its own endpoints of the integration API ask | `allowlist` |
+| `allowlist.CountsConfigEntries` | factory | How many own addresses the config has. `schild status` asks, before any `Build` | `allowlist` |
+| `released_clients.EditsReleasedClients` | service | Whom the operator let in again. The dashboard changes them, `waf`, `behaviour` and the agent API read | `released_clients` |
+| `accesslock.AccessLocks` | service | The access locks and maintenance modes. Its own endpoints and commands ask | `accesslock` |
+| `blocked_addresses.BlockedAddresses` | service | The blocks for one website. Its own endpoints of the integration API ask | `blocked_addresses` |
+| `servercheck.Servers` | service | The summary of the servers. The overview of the dashboard asks | `servercheck` |
+| `servercheck.CheckedHosts` | service | The servers with their reports and agents. Its own endpoints of the dashboard ask | `servercheck` |
+| `agentapi.AgentAPI` | service | The switch of the agent API. The dashboard asks | `agentapi` |
+| `dashboard.Pages` | service | Answers of the dashboard that the agent API and the integration API give too | `dashboard` |
+| `dashboard.ReadsListener` | factory | Where the dashboard listens. `schild status` asks, before any `Build` | `dashboard` |
+
+## 5. Hot-path discipline
 
 - **Zero allocation where it counts.** One `requestState` per request,
   reused structs, and compiled lookup tables (one byte per crawler bot id, the
@@ -238,7 +369,7 @@ the `schild` binary imports it.
   compile.
 - **No `time.Sleep`.** Timeouts come from `context.Context` and `EvalLimits`
   (slot wait, budget, cancellation); periodic work uses tickers in background
-  loops (`tick`, `every`), never a sleep on the request path.
+  loops, never a sleep on the request path.
 - **No `fmt.Print*`.** Structured `log/slog` loggers are passed in at
   construction time.
 - **Never make the request wait on storage.** SQLite writes, incidents,
@@ -246,45 +377,63 @@ the `schild` binary imports it.
   sends; a failed evaluation is answered 503, never passed uninspected.
 - **Fail closed on the request path, fail open never on a timeout.**
 
-## 5. What the tests enforce
+## 6. What the tests enforce
 
-`go test .` in `gateway/` runs two root test files against the source tree;
+`go test .` in `gateway/` runs the root test files against the source tree;
 `make gateway-test` runs them together with the rest of the module.
 
 [arch_test.go](arch_test.go) parses every non-test Go file under
 `internal/` and enforces:
 
-- **Import boundaries** (`TestArchitectureImportBoundaries`): a protection
-  never imports `internal/core` or another protection; a hot-path package never imports
-  `store` or a management API;
-  a management API never imports a protection (it reaches them
-  only through consumer-side interfaces and DTOs wired in `internal/core`;
-  `legacyManagementFeatureImports` is empty and stays empty).
+- **Import boundaries** (`TestArchitectureImportBoundaries`): a feature never imports
+  `internal/core` itself, and of another feature the contract only; a hot-path package never
+  imports `store` or a management API; a management API imports of a feature the contract only
+  (`legacyManagementFeatureImports` is empty and stays empty).
 - **No rule without its package** (`TestNamedPackagesExist`): the rules name
   their packages one by one, each has to exist, and every folder of `feature/`
-  is in a list. `notYetModules` keep no rule until phase 4 of RFC-0153.
+  is in a list. `notYetModules` has the one that keeps no rule yet, `waf_crowdsec`.
 - **Modules can be left out** (`TestModuleImports`): only
   `caddyplugin/standard` imports a module, a module imports of other features
   the contracts only and not `internal/core` itself, and only its package `caddymodule` imports Caddy.
   `moduleImportsForNow` lists the exceptions and what ends each.
-- **The core imports no feature** (`TestCoreImportsNoFeature`), without an exception. The rule
-  is about the code: the tests of `internal/core` run a whole gateway with its features.
 - **The hot path imports contracts only** (`TestHotPathImportsContractsOnly`): of every other
   feature the top package, and nothing below it. The contract of the hot path itself names only
   the two features whose type stands in `RequestFacts`, `geo` and `allowlist`.
 - **`CalledFromHotPath` is the only way** (`TestCalledFromHotPathIsTheOnlyWay`): the interface lies
-  in `called_from_hot_path.go` in the top package of a feature, and no folder has the name
-  `for_hot_path`. No rule about imports keeps the code behind it from the database, because it lies
+  in `called_from_hot_path.go` in the top package of a feature. No rule about imports keeps the code behind it from the database, because it lies
   in `impl`: that is for the review.
 - **No stage is missing by accident**: `caddyplugin/standard` tests that the connected hot path
   has every module it asks, and `caddyplugin/without_crawlers` that a build without one
   module passes that stage alone.
-- **No `init()`** in `internal/core`, the protections, the modules or `core/modules`
+- **The group and the monitoring name no guest** (`TestClusterNamesNoFeature`,
+  `TestMonitoringNamesNoServerCheck`): who shares or answers something says it in its own file.
+- **No `init()`** in `internal/core`, the features or `core/modules`
   (`TestNoInitInFeaturesOrApp`).
-- **No `fmt.Print*`** in `request_path`, `core/modules` or a protection
+- **No `fmt.Print*`** in `core/modules` or a feature
   (`TestNoFmtPrintInFeaturesOrGate`).
-- **No `time.Sleep`** in `core/modules` or a protection
+- **No `time.Sleep`** in `core/modules` or a feature
   (`TestNoTimeSleepOnHotPath`).
+
+[feature_shape_test.go](feature_shape_test.go) reads the rules of
+[CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8, from the source:
+
+- **Every feature has the same shape** (`TestFeatureShape`): its folders, its names, one package
+  comment, and nothing exported that nobody else uses. A file `impl/for_<host>.go` is there exactly
+  when a guard names an interface of that host, and `for_` is never the name of a folder.
+  `called_from_hot_path.go` is there exactly when the hot path asks the feature.
+- **The core imports no feature** (`TestCoreImportsNoFeature`), without an exception. The rule
+  is about the code: the tests of `internal/core` run a whole gateway with its features.
+- **The core holds only its own contracts** (`TestCoreHoldsOnlyItsOwnContracts`): an interface that
+  only one feature can fulfil does not lie in `core/modules`.
+- **Modules are looked up only in `Connect`** (`TestModulesAreLookedUpOnlyAtTheStart`), so no
+  request and no call searches for one.
+- **State that outlives a reload lies in a `StatePool`** (`TestStateLiesInAStatePool`), guards are
+  last in their file (`TestInterfaceGuardsAreLast`), and no package is named after a pattern
+  (`TestNoPackageNamedAfterAPattern`).
+- **The website has a line for every package** (`TestPackageNotesAreComplete`).
+
+[module_interfaces_test.go](module_interfaces_test.go) compares the overview of section 4 with the
+guards in the code (`TestOverviewOfModuleInterfaces`).
 
 [quality_test.go](quality_test.go) computes a scorecard (largest files,
 cyclomatic complexity, internal fan-out) and ratchets it:
@@ -296,7 +445,7 @@ cyclomatic complexity, internal fan-out) and ratchets it:
 - **`TestCodeQualityReport`** prints the scorecard for reviewers
   (`go test -v -run TestCodeQualityReport .`).
 
-## 6. Developer feedback loops
+## 7. Developer feedback loops
 
 ```sh
 make help             # every target, with a one-line description
@@ -310,7 +459,7 @@ gateways and measure time windows, so they run in `gateway-test` as
 `APP_TEST_PROCS` processes (see [component.mk](component.mk)). Use
 `gateway-unit` while editing, `gateway-test` before a commit.
 
-## 7. Where to look first
+## 8. Where to look first
 
 | Topic | File |
 | --- | --- |
@@ -322,11 +471,12 @@ gateways and measure time windows, so they run in `gateway-test` as
 | How many requests and bodies at once | [internal/feature/hot_path/impl/admission/admission.go](internal/feature/hot_path/impl/admission/admission.go) |
 | What the rules do with a request | [internal/feature/waf/impl/request_inspection/inspector.go](internal/feature/waf/impl/request_inspection/inspector.go) |
 | What the gate asks its modules | [internal/feature/hot_path/impl/request_path/model.go](internal/feature/hot_path/impl/request_path/model.go) (`Modules`) |
-| Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
-| Wiring root | [internal/core/doc.go](internal/core/doc.go) |
+| The core | [internal/core/doc.go](internal/core/doc.go) |
+| The steps of a module | [internal/core/modules/module.go](internal/core/modules/module.go), [slots.go](internal/core/modules/slots.go), [find.go](internal/core/modules/find.go) |
+| What the core asks a module | [internal/core/modules/doc.go](internal/core/modules/doc.go) |
 | Caddy handler and directive | [internal/feature/hot_path/caddymodule/handler.go](internal/feature/hot_path/caddymodule/handler.go) |
 | Config of Caddy for one application | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
 | Caddyfile of the operator | [internal/core/caddy_config/doc.go](internal/core/caddy_config/doc.go) |
 | WAF engine and rule sets | [internal/feature/waf/impl/engine/instance.go](internal/feature/waf/impl/engine/instance.go) |
-| One feature, start to finish | [internal/feature/crawlers/impl/crawlers_service.go](internal/feature/crawlers/impl/crawlers_service.go) |
-| Boundaries and ratchets | [arch_test.go](arch_test.go), [quality_test.go](quality_test.go) |
+| One feature, start to finish | [internal/feature/export/doc.go](internal/feature/export/doc.go) |
+| Boundaries and ratchets | [arch_test.go](arch_test.go), [feature_shape_test.go](feature_shape_test.go), [module_interfaces_test.go](module_interfaces_test.go), [quality_test.go](quality_test.go) |
