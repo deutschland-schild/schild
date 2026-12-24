@@ -13,12 +13,12 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // New returns a gate. Call Run to start the incident writer.

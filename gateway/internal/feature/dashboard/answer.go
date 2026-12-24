@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // How an operation of the dashboard API reads its body and answers. The types

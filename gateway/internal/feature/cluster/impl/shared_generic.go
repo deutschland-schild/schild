@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // Everything set at runtime is shared (initiator, 2026-11-22). The things

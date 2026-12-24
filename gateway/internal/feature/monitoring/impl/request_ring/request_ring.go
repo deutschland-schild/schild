@@ -17,8 +17,8 @@ import (
 	"time"
 
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // RequestRing keeps single requests in segment files, written by one goroutine (run).

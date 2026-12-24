@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 const (

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // HTTP handlers of the seven monitoring operations. The dashboard (session

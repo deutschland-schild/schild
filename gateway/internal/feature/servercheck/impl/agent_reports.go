@@ -14,8 +14,8 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // reportLane is the request budget a report is charged to: the address's

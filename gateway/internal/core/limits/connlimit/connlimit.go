@@ -28,8 +28,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // Options of a limiter. Only Limits is needed.

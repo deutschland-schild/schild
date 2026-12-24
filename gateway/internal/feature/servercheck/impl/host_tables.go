@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // schema of the gateway's host state. It lives in the same SQLite file as

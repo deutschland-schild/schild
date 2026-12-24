@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
-	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // oncePerPeriod runs a named task once per period: on a single gateway once
