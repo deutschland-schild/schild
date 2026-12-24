@@ -307,9 +307,6 @@ func (gw *Gateway) Loops(ctx context.Context) {
 			gw.startComponents(ctx)
 		}
 		set.startSlot(slot)
-		if slot == modules.StartSlotCluster {
-			gw.startJobs(ctx) // a group keeps their notes and their lock
-		}
 	}
 }
 

@@ -130,7 +130,7 @@ func (gw *Gateway) stop() {
 }
 
 // endEvents writes the last events and summaries. Then it ends the background loops, which
-// write events too, and with them the jobs, which still need the module of the group.
+// write events too.
 func (gw *Gateway) endEvents(ctx context.Context) {
 	gw.Events.Flush(ctx)
 	gw.flushSummaries(ctx)

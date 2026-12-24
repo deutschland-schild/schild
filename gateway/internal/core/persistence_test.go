@@ -61,36 +61,3 @@ func TestSummaryRetryIsBounded(t *testing.T) {
 		t.Fatalf("dropped counts %v, want 2", got)
 	}
 }
-
-// A value that cannot be decoded is kept as a copy and the notes start
-// again, so the tasks run on. A store that cannot be read keeps Put from
-// writing over notes it did not see.
-func TestLocalJobsUnreadableState(t *testing.T) {
-	gw := persistenceGateway(t)
-	j := &localJobs{gw: gw}
-	for _, bad := range []string{"{", "null", "[]"} {
-		if err := gw.Store.Put(t.Context(), localJobsKey, []byte(bad)); err != nil {
-			t.Fatal(err)
-		}
-		if err := j.Put("next", time.Now(), time.Time{}); err != nil {
-			t.Fatalf("%q: tasks stay stopped: %v", bad, err)
-		}
-		if _, ok := j.Get("next"); !ok {
-			t.Fatalf("%q: note not written", bad)
-		}
-		kept, err := gw.Store.Get(t.Context(), localJobsUnreadableKey)
-		if err != nil || string(kept) != bad {
-			t.Fatalf("%q: copy is %q, %v", bad, kept, err)
-		}
-	}
-	if err := j.Put("other", time.Now(), time.Time{}); err != nil {
-		t.Fatal(err)
-	}
-	gw.Store.Close()
-	if err := j.Put("next", time.Now(), time.Time{}); err == nil {
-		t.Fatal("a store that cannot be read was written")
-	}
-	if _, ok := j.Get("next"); ok {
-		t.Fatal("a store that cannot be read gave a note")
-	}
-}

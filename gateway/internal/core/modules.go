@@ -20,7 +20,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -73,10 +72,6 @@ type moduleSet struct {
 	pausesChanges      []modules.PausesChangesDuringReload
 	hasWebsiteSettings []modules.HasWebsiteSettings
 	hasCommands        []host_commands.HasCommands
-	// groupJobs are the jobs that only one gateway of a group does, by their name.
-	groupJobs map[string]modules.GroupJob
-	// sharesJobs keeps their notes and their lock for the group.
-	sharesJobs cluster.HasJobsOfGroup
 	// next are the settings of the config while it does not run yet.
 	next atomic.Pointer[config.Site]
 	// settings is LoadedModules.Settings.
@@ -207,15 +202,6 @@ func (set *moduleSet) connect() (err error) {
 	set.pausesChanges = modules.All[modules.PausesChangesDuringReload](set.running)
 	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
 	set.hasCommands = modules.All[host_commands.HasCommands](set.running)
-	if set.sharesJobs, err = modules.FindOrAbsent(set.running, cluster.NoJobsOfGroup); err != nil {
-		return err
-	}
-	set.groupJobs = map[string]modules.GroupJob{}
-	for _, m := range modules.All[modules.HasGroupJobs](set.running) {
-		for _, j := range m.GroupJobs() {
-			set.groupJobs[j.Name] = j
-		}
-	}
 	for i, m := range set.running {
 		if m, ok := m.(modules.ConnectsToOthers); ok {
 			if err := m.Connect(set.running); err != nil {

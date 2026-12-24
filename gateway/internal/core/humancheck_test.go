@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -160,4 +161,24 @@ func TestGatewayWithoutBrowserCheck(t *testing.T) {
 	if now, err := gw.Store.Get(t.Context(), humancheck.StoreKey); err != nil || !bytes.Equal(now, stored) {
 		t.Errorf("the stored policy changed (%v): %s", err, now)
 	}
+}
+
+// A single gateway rotates the keys of the browser check while it runs,
+// not only at its start: the task is the one the group runs.
+func TestSingleGatewayRotatesBrowserCheckKeysWhileItRuns(t *testing.T) {
+	t.Cleanup(core.SetHumanCheckKeysLook(time.Second))
+	h := apptest.New(t, apptest.Options{})
+	key := string(humanCheck(t, h.Gateway).Current().ClearanceKey)
+	// The first look finds young keys and changes nothing.
+	time.Sleep(1200 * time.Millisecond)
+	if string(humanCheck(t, h.Gateway).Current().ClearanceKey) != key {
+		t.Fatal("young keys were rotated")
+	}
+	if err := h.Gateway.AgeHumanCheckKeys(context.Background(), time.Now().UTC().Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	h.WaitFor("the keys are rotated", func() bool {
+		st := humanCheck(t, h.Gateway).Current()
+		return string(st.ClearanceKey) != key && string(st.PrevClearanceKey) == key
+	})
 }
