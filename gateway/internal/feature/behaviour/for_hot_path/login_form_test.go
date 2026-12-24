@@ -1,13 +1,20 @@
 package for_hot_path
 
 import (
+	"hash/fnv"
 	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
+
+// hashUser takes a name as behaviour.CalledFromHotPath.HashUser does: neither case nor spaces
+// around it make another user.
+func hashUser(name string) uint64 {
+	h := fnv.New64a()
+	_, _ = io.WriteString(h, strings.ToLower(strings.TrimSpace(name)))
+	return h.Sum64()
+}
 
 func TestLoginUserHashOfOddForms(t *testing.T) {
 	for _, tc := range []struct{ name, body, user string }{
@@ -20,11 +27,11 @@ func TestLoginUserHashOfOddForms(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest("POST", "/login", strings.NewReader(tc.body))
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			got, ok := loginUserHash(r, func() (io.Reader, error) { return strings.NewReader(tc.body), nil }, []string{"username", "log"}, behaviour_engine.HashUser)
+			got, ok := loginUserHash(r, func() (io.Reader, error) { return strings.NewReader(tc.body), nil }, []string{"username", "log"}, hashUser)
 			if !ok {
 				t.Fatal("no user name found")
 			}
-			if want := behaviour_engine.HashUser(tc.user); got != want {
+			if want := hashUser(tc.user); got != want {
 				t.Fatalf("got %x, want the hash of %q (%x)", got, tc.user, want)
 			}
 		})

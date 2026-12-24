@@ -330,38 +330,6 @@ func TestCoreImportsNoFeature(t *testing.T) {
 	}
 }
 
-// hotPathStillImports are the features whose contracts the hot path still asks.
-//
-// TEMPORARY: a feature leaves the list when it brings its stage into its folder for_hot_path
-// and the hot path calls the interface it defines itself (RFC-0174). The test fails for a
-// new import, and for one that is gone and still listed, so the list only shrinks.
-var hotPathStillImports = []string{"events", "metrics"}
-
-// TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
-func TestHotPathImportsNoFeature(t *testing.T) {
-	imported := map[string]bool{}
-	for _, file := range parseGateway(t).files {
-		if file.isTest || file.folder != "internal/feature/hot_path" && !strings.HasPrefix(file.folder, "internal/feature/hot_path/") {
-			continue
-		}
-		for _, spec := range file.syntax.Imports {
-			feature := featureOf(strings.TrimPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix))
-			if feature == "" || feature == "hot_path" {
-				continue
-			}
-			imported[feature] = true
-			if !slices.Contains(hotPathStillImports, feature) {
-				t.Errorf("%s: the hot path imports the feature %s (CODING_GUIDELINES.md, section 8)", file.position(spec), feature)
-			}
-		}
-	}
-	for _, feature := range hotPathStillImports {
-		if !imported[feature] {
-			t.Errorf("the hot path does not import %s any more: take it off the list hotPathStillImports", feature)
-		}
-	}
-}
-
 // TestModulesAreLookedUpOnlyAtTheStart: a service finds the other modules in Connect and
 // keeps them in fields, so that no request and no call searches for one. The core does it
 // where it makes the modules, and the app module schild where it hands the running gateway to

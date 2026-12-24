@@ -314,11 +314,10 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			}
 
 			// Rule 3: the hot path imports neither the SQLite store, nor the stored events, nor a management API.
+			// What a feature does with every request has a rule of its own (TestForHotPathImports).
 			_, toManagement := oneOf(managementPackages, target)
-			// What a feature does with every request lies in its folder for_hot_path.
 			_, onHotPath := oneOf(hotPathPackages, pkgRel)
-			onHotPath = onHotPath && !slices.Contains(notHotPath, pkgRel) || strings.HasSuffix(pkgRel, "/for_hot_path")
-			if onHotPath && (target == storePackage || target == storedEventsPackage || toManagement) {
+			if onHotPath && !slices.Contains(notHotPath, pkgRel) && (target == storePackage || target == storedEventsPackage || toManagement) {
 				t.Errorf("%s: %s is on the hot path and must not import %s", path, pkgRel, target)
 			}
 
@@ -400,6 +399,111 @@ func TestModuleImports(t *testing.T) {
 		if !used[pair] {
 			t.Errorf("%s is gone (it was allowed until %q): take it out of moduleImportsForNow", pair, until)
 		}
+	}
+}
+
+// hotPathAsks are the features the hot path asks although they bring no stage, and what for.
+// It imports the contract of each and nothing below it.
+var hotPathAsks = map[string]string{
+	"internal/feature/events":  "draws the number of an incident, which stands on the block page",
+	"internal/feature/metrics": "has the counters that the hot path increments",
+}
+
+// TestHotPathImportsNoStage: the hot path says itself what a stage is, and imports no feature
+// that brings one (RFC-0174, AC-2). So a build can leave each of them out, and nothing of a
+// feature runs with a request that its stage does not show.
+func TestHotPathImportsNoStage(t *testing.T) {
+	source := parseGateway(t)
+	// The stages the contract defines, and the features that hand them out. A FinishedStage only
+	// listens at the end, so events may bring one and be asked for a number too.
+	bringers := map[string][]string{}
+	for _, file := range source.code("internal/feature/hot_path", false) {
+		for _, spec := range file.types() {
+			if name := spec.Name.Name; strings.HasPrefix(name, "Provides") && strings.HasSuffix(name, "Stage") && name != "ProvidesFinishedStage" {
+				bringers[name] = nil
+			}
+		}
+	}
+	if len(bringers) == 0 {
+		t.Fatal("feature/hot_path defines no stage: the test does not see them any more")
+	}
+	for _, file := range source.files {
+		feature := featureOf(file.folder)
+		if file.isTest || feature == "" || feature == "hot_path" {
+			continue
+		}
+		ast.Inspect(file.syntax, func(node ast.Node) bool {
+			if selector, ok := node.(*ast.SelectorExpr); ok {
+				name, _ := strings.CutPrefix(selectorText(selector), "hot_path.")
+				if by, ok := bringers[name]; ok && !slices.Contains(by, feature) {
+					bringers[name] = append(by, feature)
+				}
+			}
+			return true
+		})
+	}
+	for stage, features := range bringers {
+		if len(features) != 1 {
+			t.Errorf("hot_path.%s is brought by %q, want one feature", stage, features)
+		}
+		for _, feature := range features {
+			if hotPathAsks["internal/feature/"+feature] != "" {
+				t.Errorf("%s brings hot_path.%s: take it out of hotPathAsks, the hot path asks its stage", feature, stage)
+			}
+		}
+	}
+
+	imported := map[string]bool{}
+	for _, file := range source.code("internal/feature/hot_path", true) {
+		for _, spec := range file.syntax.Imports {
+			target := strings.TrimPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
+			if feature := featureOf(target); feature == "" || feature == "hot_path" {
+				continue
+			}
+			imported[target] = true
+			if hotPathAsks[target] == "" {
+				t.Errorf("%s: the hot path imports %s; let the feature bring a stage (CODING_GUIDELINES.md, section 8)", file.position(spec), target)
+			}
+		}
+	}
+	for target := range hotPathAsks {
+		if !imported[target] {
+			t.Errorf("the hot path does not import %s any more: take it out of hotPathAsks", target)
+		}
+	}
+}
+
+// TestForHotPathImports: what a feature does with every request lies in its folder
+// for_hot_path. It cannot reach the database or a management API: it imports neither the
+// storage nor an API, and no impl, also not in a test. What it needs of its feature is the
+// interface CalledFromHotPath (RFC-0174, AC-2).
+func TestForHotPathImports(t *testing.T) {
+	folders := map[string]bool{}
+	for _, file := range parseGateway(t).files {
+		own := featureOf(file.folder)
+		if own == "" || filepath.Base(file.folder) != "for_hot_path" {
+			continue
+		}
+		folders[file.folder] = true
+		for _, spec := range file.syntax.Imports {
+			target, ours := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
+			if !ours {
+				continue
+			}
+			parts := strings.Split(target, "/")
+			_, toManagement := oneOf(managementPackages, target)
+			switch {
+			case slices.Contains(parts, "impl"):
+				t.Errorf("%s: %s is an impl, ask for it in feature/%s/called_from_hot_path.go", file.position(spec), target, own)
+			case featureOf(target) == "storage", target == storedEventsPackage, slices.Contains(parts, "for_storage"):
+				t.Errorf("%s: %s reaches the storage, and a request never waits for it (ADR-0002)", file.position(spec), target)
+			case toManagement:
+				t.Errorf("%s: %s is a management API, and visitors and management stay apart (ADR-0007)", file.position(spec), target)
+			}
+		}
+	}
+	if len(folders) == 0 {
+		t.Error("no feature has a folder for_hot_path: the test does not see them any more")
 	}
 }
 

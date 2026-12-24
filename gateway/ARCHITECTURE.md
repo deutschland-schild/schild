@@ -59,9 +59,9 @@ Inside `Gate.Serve` the request moves through these stages:
 6. **handover** — the body hand-over and forwarding to `next`.
 
 What a feature does in these stages lies in its folder `for_hot_path`. The gate calls it
-through an interface of its own (`feature/hot_path/stages.go`) and imports no feature for
-it. TEMPORARY: `hotPathStillImports` in `feature_shape_test.go` lists the features the hot
-path still imports (RFC-0174).
+through an interface of its own (`feature/hot_path/stages.go`) and imports no feature that
+brings a stage. Two others it asks directly, through their contracts: `events` draws the number
+of an incident, because it stands on the block page, and `metrics` has the counters.
 
 After the answer the listeners learn what became of the request (`FinishedStage`):
 `monitoring`, `events`, `waf` for the hits of its rules, and the counters of the hot path itself. They have no order among them
@@ -245,8 +245,8 @@ the `schild` binary imports it.
 `internal/` and enforces:
 
 - **Import boundaries** (`TestArchitectureImportBoundaries`): a protection
-  never imports `internal/core` or another protection; a hot-path package, and every folder
-  `for_hot_path`, never imports `store` or a management API;
+  never imports `internal/core` or another protection; a hot-path package never imports
+  `store` or a management API;
   a management API never imports a protection (it reaches them
   only through consumer-side interfaces and DTOs wired in `internal/core`;
   `legacyManagementFeatureImports` is empty and stays empty).
@@ -257,9 +257,12 @@ the `schild` binary imports it.
   `caddyplugin/standard` imports a module, a module imports of other features
   the contracts only and not `internal/core` itself, and only its package `caddymodule` imports Caddy.
   `moduleImportsForNow` lists the exceptions and what ends each.
-- **The core and the hot path import fewer and fewer features** (`TestCoreImportsNoFeature`,
-  `TestHotPathImportsNoFeature`): the lists `coreStillImports` and `hotPathStillImports`
-  only shrink.
+- **The core imports fewer and fewer features** (`TestCoreImportsNoFeature`): the list
+  `coreStillImports` only shrinks.
+- **The hot path imports no feature that brings a stage** (`TestHotPathImportsNoStage`).
+  `hotPathAsks` names the two features it asks besides, `events` and `metrics`, and it imports
+  their contracts only. A folder `for_hot_path` imports no `impl`, nothing of the storage and no
+  management API, not in a test either (`TestForHotPathImports`).
 - **No `init()`** in `internal/core`, the protections, the modules or `core/modules`
   (`TestNoInitInFeaturesOrApp`).
 - **No `fmt.Print*`** in `request_path`, `core/modules` or a protection
