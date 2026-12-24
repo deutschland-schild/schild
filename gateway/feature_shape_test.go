@@ -30,8 +30,11 @@ var notYetInShape = []string{
 // names nobody else uses. All other rules hold for them.
 //
 // TEMPORARY: a package leaves the list when those names are private. The test fails for
-// one that has none left and is still listed, so the list only shrinks.
+// one that has none left and is still listed, so the list only shrinks. The contract of
+// hot_path is here for another reason: its stages wait for the features that bring them
+// (RFC-0174).
 var exportsMoreThanNeeded = []string{
+	"internal/feature/hot_path",
 	"internal/feature/hot_path/impl/admission/memlimit",
 	"internal/feature/hot_path/impl/gate",
 	"internal/feature/servercheck/host_agent",
@@ -563,7 +566,7 @@ func (s *gatewaySource) featureProblems(name string) []string {
 		problems = append(problems, needless...)
 	}
 	for _, listed := range exportsMoreThanNeeded {
-		if strings.HasPrefix(listed, folder+"/") && tolerated[listed] == 0 {
+		if (listed == folder || strings.HasPrefix(listed, folder+"/")) && tolerated[listed] == 0 {
 			problems = append(problems, listed+" exports nothing needlessly: take it off the list exportsMoreThanNeeded")
 		}
 	}
