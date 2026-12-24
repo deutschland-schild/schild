@@ -3,7 +3,7 @@ id: FEAT-05
 title: Behaviour Scenarios & Rate Limits
 domain: protection
 status: live
-updated: 2026-12-19
+updated: 2026-12-24
 summary: Detects multi-request abuse locally across five fixed scenarios and CMS preset/custom rate limits, with escalating blocks, hosting 7-day persistence, and strict CGNAT/mobile/Tor safeguards.
 ---
 
@@ -25,7 +25,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 - **Six CMS presets (`behaviour.presets`, default all):** WordPress, Joomla, Drupal, Nextcloud, TYPO3, Laravel (plus generic). Preset rate limits act **immediately** (no learning period): `login` (10/min), `password-reset` (3/10 min), and `xmlrpc` (10/min) default to **`block`**; `search` (30/min), `contact` (5/10 min), and `api-write` (60/min, burst 120) default to `observe`.
 - **Custom rate limits:** Configured in the Caddy config (`behaviour.rate_limits`) or dashboard; wildcard-only routes require `confirm_site_wide: true`. Dashboard offers 24 h dry-run replay (`POST /api/v0/behaviour/rate-limits/dry-run`).
 - **Escalation ladder & persistence:** `15 min → 1 h → 4 h → 24 h` within 24 h repeat memory; cap `24 h` (`7 days` `hostingBlockCap` for `net_class: hosting`). Blocks ≤24 h live in memory; blocks >24 h (`persistOver`) persist in `schild.db` across restarts.
-- **Shared-network & allowlist exemptions:** `net_class` `cgnat`, `mobile`, and `tor` are **never** blocked by behaviour or rate limits (reason `net_class`); allowlisted clients, trusted proxies, and released senders are exempted. Verified/unverified search-engine UAs are not blocked by `aggressive_crawl` unless proven impersonators (`bots.VerMismatch`).
+- **Shared-network & allowlist exemptions:** `net_class` `cgnat`, `mobile`, and `tor` are **never** blocked by behaviour or rate limits (reason `net_class`); allowlisted clients, trusted proxies, and released senders are exempted. Verified/unverified search-engine UAs are not blocked by `aggressive_crawl` unless proven impersonators (`bots.Mismatch`).
 - **Bounded memory:** Sharded fixed-capacity tables (65,536 keys, 65,536 rate-limit buckets, 16,384 blocks, 256 sites) with random eviction and 1-min idle sweeps.
 
 ## 3. Interfaces & Configuration
@@ -38,7 +38,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 ## 4. Invariants & Acceptance Criteria
 
-- **AC-1:** `cgnat`, `mobile`, and `tor` addresses are never hard-blocked by scenarios or rate limits (`TestSharedNetClassNeverBlocked`).
+- **AC-1:** `cgnat`, `mobile`, and `tor` addresses are never hard-blocked by scenarios or rate limits (`TestSharedAddressesNeverBlocked`, `TestTorNeverBlockedOrLimited`).
 - **AC-2:** A flood of 1,000,000 distinct client IPs stays within bounded memory tables (~30 MiB heap growth, `TestFloodBoundedMemory`).
 - **AC-3:** Blocks exceeding 24 h (`hostingBlockCap`, 7 d) survive a gateway restart via `schild.db` persistence.
 - **AC-4:** Preset limits `login`, `password-reset`, and `xmlrpc` enforce `block` from day one; scenarios wait for `learning_days`.

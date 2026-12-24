@@ -6,12 +6,12 @@ Which settings hold for one website, which hold for the gateway, and how the two
 
 ## 1. Website
 
-A website is what [`contract/websites`](../contract/websites/) derives at every load of the configuration: an id and its hosts. A request belongs to the website its `Host` resolves to (`Resolve`).
+A website is what [`contract/websites`](../contract/websites/) derives at every load of the configuration: an id and its hosts. In ingress mode a request belongs to the website of the site block Caddy chose. In proxy mode, in a site block with neither a host nor a name, and in a named route while no website has a `name`, it belongs to the website its `Host` resolves to (`Resolve`).
 
 - Every derived website has a scope of its own, also `default` and `_any`, and also a website that the monitoring does not track. The 32 tracked websites (`MaxTracked`) are a bound of the charts and never of this contract. `_other` is a sum of the monitoring and no website.
-- A request whose host resolves to no website has gateway settings only, and matches entries of the operator only.
+- A request that belongs to no website has gateway settings only, and matches entries of the operator only.
 - The gateway resolves the website once, before the first list is asked (section 6).
-- **The id is the key of everything a website holds.** In ingress mode the id comes from the first address of the site block. When the id of a website changes, or the website is removed, what was stored under the old id is out of force (section 9).
+- **The id is the key of everything a website holds.** In ingress mode the id is the `name` in `schild { name ... }`, or without one the first address of the site block. When the id of a website changes, or the website is removed, what was stored under the old id is out of force (section 9).
 
 ## 2. Scope of a setting
 

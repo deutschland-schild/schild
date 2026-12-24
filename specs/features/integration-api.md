@@ -3,7 +3,7 @@ id: FEAT-14
 title: Portal Integration API
 domain: platform
 status: partial
-updated: 2026-12-19
+updated: 2026-12-24
 summary: Provides a dedicated backend-to-backend API (/integration/v0) for hoster and agency portals with portal keys, short single-website sessions, strict isolation, and 8 granular capabilities.
 ---
 
@@ -41,12 +41,13 @@ Enables hosters and agencies to embed per-website traffic reports, blocked event
 
 ## 5. Known Gaps & Non-Goals
 
+- `GET /blocks` lists only the addresses blocked for the website, although the API document promises the automatic blocks too.
 - Unbuilt endpoints from the wider portal roadmap: `GET /history` (25-month daily rollups), `GET/PUT/DELETE /settings/{path}`, `/crawlers`, `/human-check`, standalone `website:read` tokens, and pathless/expiring exceptions.
 - `GET /events/{event}/exception` currently returns `reason: "no_named_field"` even when `eligible: true` because stored events do not retain parameter names.
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/integrationapi/`, `gateway/internal/feature/integrationapi/portal_api_keys/`, `gateway/internal/feature/integrationapi/impl/command_portal.go`, `gateway/internal/feature/integrationapi/caddymodule/` (Caddy module `schild.integrationapi`), `gateway/internal/feature/integrationapi/impl/for_agent_api.go`
+- **Implementation:** `gateway/internal/feature/integrationapi/`, `gateway/internal/feature/integrationapi/portal_api_keys/`, `gateway/internal/feature/integrationapi/impl/command_portal.go`, `gateway/internal/feature/integrationapi/caddymodule/` (Caddy module `schild.integrationapi`), `gateway/internal/feature/integrationapi/impl/for_agent_api.go`, `gateway/internal/feature/{accesslock,allowlist,behaviour,blocked_addresses}/impl/for_integration_api.go` (the endpoints other modules bring; without the module an operation answers `404`)
 - **Contracts:** `contract/integration/`, `contracts/api/integration.openapi.yaml`
 - **Tests:** `contract/integration/*_test.go`, `gateway/internal/core/` integration API isolation tests
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

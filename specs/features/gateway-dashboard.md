@@ -3,7 +3,7 @@ id: FEAT-12
 title: Embedded Gateway Dashboard & Privacy Tools
 domain: platform
 status: live
-updated: 2026-12-23
+updated: 2026-12-24
 summary: Serves an embedded German Vue 3 SPA on its own local/TLS-1.3 listener with Argon2id auth, CSRF/Host hardening, website-first navigation, live SSE events, and GDPR Art. 15/17 IP tools.
 ---
 
@@ -21,9 +21,9 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
   - Wildcard plain-HTTP binds (`0.0.0.0` / `[::]`) are refused unless `SCHILD_DASHBOARD_ANY_INTERFACE=1` is set.
   - DNS-rebinding guard: requests with a `Host` other than `localhost`, an IP, listen host, or `dashboard.allowed_hosts` return `403`.
 - **Authentication & hardening:**
-  - Single `admin` role. First password setup requires the one-time setup code logged at startup (`schild dashboard setup-code` while unset; `schild dashboard reset-password` wipes users/sessions via local control socket and prints a fresh code).
+  - Single `admin` role. First password setup requires the one-time setup code logged at startup (`schild dashboard setup-code` while unset; `schild dashboard reset-password` wipes users/sessions via local control socket and prints a fresh code). The code outlives a reload and ends with the first password, also one that arrives from the group. Both commands work while the dashboard is switched off, and a build without the module has neither.
   - Argon2id (`m=19 MiB, t=2, p=1`), `schild_session` `HttpOnly; SameSite=Strict` cookie, `X-CSRF-Token` + `Origin` check on every mutation, 5 failed logins / 15 min per address, strict CSP (`default-src 'self'`, `frame-ancestors 'none'`).
-  - Settings mutations persist in `schild.db` (the runtime overlay; `retention.*` under `retention_runtime_config_v1`) and take effect immediately without restart.
+  - Settings mutations persist in `schild.db` and take effect immediately without restart. Each module keeps its own (`retention_runtime_config_v1`, `behaviour_runtime_config_v1`, `waf_runtime_config_v1`).
 - **Navigation IA (`dashboard/apps/client-dashboard`):** Website-first switcher (*Alle Websites*, per-website *Zugriffe / Ereignisse / Zugriffsschutz / KI-Crawler / Browser-Prüfung*, *Server*, *Cluster › Übersicht & Server-Checks*, *Regeln*, *Sperren*, *Eigene IPs*, *Einstellungen › Allgemein / Datenschutz / Protokoll*).
 - **GDPR Art. 15/17 & incident export:** Search, export, and delete all visitor records by IP across events, incidents (unless `keep_incidents`), sessions, allowlist, request ring, and cluster peers (`ClassErasure`). Note: `audit.db` is intentionally untouched by visitor IP erasure. Incident export (`POST /api/v0/incidents/{incident}/export`) writes `schild.incident.exported.v1`.
 
@@ -42,11 +42,11 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 ## 5. Known Gaps & Non-Goals
 
 - Multi-user RBAC (read-only role), OIDC/passkey login, and the Inbox / Posteingang start-page redesign (`InboxDraftView.vue` exists in dev/mock mode only) are not shipped.
-- On cluster deployments, the topbar `NodeFilter` currently renders on gateway-wide pages in addition to website pages (`dashboard/apps/client-dashboard/src/App.vue:69`).
+- On cluster deployments, the topbar `NodeFilter` currently renders on gateway-wide pages in addition to website pages (`dashboard/apps/client-dashboard/src/App.vue`).
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.dashboard`: `gateway/internal/feature/dashboard/` (what other modules add, and the check of the address), `dashboard/impl/` (`DashboardService`; `login.go`, `sessions.go` and `host_check.go` decide who gets in, `host_commands.go` answers `schild dashboard` in the running gateway, `for_cluster.go` shares accounts and sessions with the group, one more file for each subject of the API), `dashboard/webui/` (embedded UI), `dashboard/caddymodule/` (registration; a build without it has no dashboard), `dashboard/config/` (settings, defaults and checks), `dashboard/impl/dashboard_access/` (setup code and reset), `dashboard/impl/dashboard_tables/` and `dashboard/impl/stored_accounts/` (accounts and sessions in `schild.db`), `gateway/internal/feature/dashboard/pages.go` (`Pages` for the agent API and the integration API), `gateway/internal/core/modules_dashboard.go` (what the core still does for the dashboard), `dashboard/apps/client-dashboard/`, `dashboard/packages/{ui,app-kit}/`
+- **Implementation:** the module `schild.dashboard`: `gateway/internal/feature/dashboard/` (what other modules add, and the check of the address), `dashboard/impl/` (`DashboardService`; `login.go`, `sessions.go` and `host_check.go` decide who gets in, `host_commands.go` answers `schild dashboard` in the running gateway, `for_cluster.go` shares accounts and sessions with the group, one more file for each subject of the API), `dashboard/webui/` (embedded UI), `dashboard/caddymodule/` (registration; a build without it has no dashboard), `dashboard/config/` (settings, defaults and checks), `dashboard/impl/dashboard_access/` (setup code and reset), `dashboard/impl/dashboard_tables/` and `dashboard/impl/stored_accounts/` (accounts and sessions in `schild.db`), `gateway/internal/feature/dashboard/pages.go` (`Pages` for the agent API and the integration API), `gateway/internal/feature/*/impl/for_dashboard_api.go` (the endpoints other modules bring), `dashboard/apps/client-dashboard/`, `dashboard/packages/{ui,app-kit}/`
 - **Contracts:** `contracts/api/client-dashboard.openapi.yaml`, `contract/apispec/`
 - **Tests:** `gateway/internal/feature/dashboard/impl/{,dashboard_access/}*_test.go`, `gateway/internal/core/{dashboard_module,dashboard_tls}_test.go`, `dashboard/` Vitest + Playwright E2E
 - **Related ADRs:** [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0015`](../adr/0015-static-single-binary-and-embedded-ui.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

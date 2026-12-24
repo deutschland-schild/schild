@@ -3,7 +3,7 @@ id: FEAT-06
 title: Distributed Attack Wave Detection & Response
 domain: protection
 status: live
-updated: 2026-12-19
+updated: 2026-12-24
 summary: Detects IP-rotating botnet and residential-proxy attacks across five wave detectors and responds per route, account, or request shape without address bans.
 ---
 
@@ -26,7 +26,7 @@ Residential-proxy botnets rotate IP addresses and User-Agents on every request, 
   - `route_tighten` (20 min, max `max_minutes` = 2 h): unsafe methods (`POST`, etc.) without a learned app session cookie share a strict 10/min limit (`429`); GET forms and session-cookie holders pass.
   - `account_slowdown`: attempts without a session cookie targeting the attacked account delay 5 s doubling up to `max_s` (default 60 s, hard cap 5 min); valid session-cookie logins reset the slowdown.
   - `shape_block`: blocks matching WAF attack shapes (`403`, one incident per wave, counted under `BlockedWAF`).
-  - **Browser-check trigger:** An active wave sets `DistributedWave: true` for [`FEAT-08`](browser-check.md), triggering the browser PoW interstitial on navigations.
+  - **Browser-check trigger:** the contract of [`FEAT-08`](browser-check.md) has the input `DistributedWave`, which triggers the browser PoW interstitial on navigations. The gateway does not set it yet (section 5).
 - **No address bans:** Wave responses treat CGNAT/mobile/Tor identically to residential IPs because no IP address is banned; allowlisted senders always pass.
 - **Cluster coordination:** Waves and manual *Beenden* actions synchronize across cluster peers.
 
@@ -44,6 +44,7 @@ Residential-proxy botnets rotate IP addresses and User-Agents on every request, 
 
 ## 5. Known Gaps & Non-Goals
 
+- An active wave does not trigger the browser check: the hot path does not tell the check about it (RFC-0153, "Older bugs").
 - In-process TLS ClientHello JA4 extraction from embedded Caddy is not implemented yet; without an upstream proxy header, `fingerprint_cluster` relies on the low-entropy header set (Go `net/http` does not preserve header order).
 
 ## 6. Code & Verification Map

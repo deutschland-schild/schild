@@ -3,7 +3,7 @@ id: FEAT-02
 title: WAF, Rule Repositories & Content-Addressed Exceptions
 domain: core
 status: live
-updated: 2026-12-19
+updated: 2026-12-24
 summary: Runs Coraza v3.8.1 with three uniform rule repositories (OWASP CRS 4.31, CrowdSec Hub virtual patches, local rules.d) and content-addressed per-rule exceptions.
 ---
 
@@ -50,7 +50,7 @@ Inspects HTTP request phases 1 and 2 in-process via Coraza (`v3.8.1`) with atomi
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.waf` in `gateway/internal/feature/waf/` (contract: `.` and `ruleset/`; `config/`, `impl/engine/`, `impl/registry/`, `impl/rule_exceptions/` for the exceptions, `impl/request_inspection/` for the way of a request through them, `impl/waf_tables/` for the table of the decisions about rules, `caddymodule/`), `gateway/internal/feature/waf_crowdsec/`, `gateway/internal/feature/hot_path/impl/request_path/`, `gateway/internal/lib/decide/`, `gateway/internal/lib/blockpage/`
+- **Implementation:** the module `schild.waf` in `gateway/internal/feature/waf/` (contract: `.` and `ruleset/`; `config/`, `impl/engine/`, `impl/registry/`, `impl/rule_exceptions/` for the exceptions, `impl/request_inspection/` for the way of a request through them, `impl/waf_tables/` for the table of the decisions about rules, `impl/rule_hits.go` and `impl/inspection_times.go` for the counts, `caddymodule/`), `gateway/internal/feature/waf_crowdsec/`, `gateway/internal/feature/hot_path/impl/request_path/`, `gateway/internal/lib/decide/`, `gateway/internal/lib/blockpage/`
 - **Contracts:** `contract/rules/`, `contract/crowdsec/`, `contract/seclang/`, `contract/agentapi/exceptions.go`
 - **Tests:** `gateway/internal/feature/waf/**/*_test.go`, `gateway/internal/core/waf_module_test.go`, `gateway/internal/feature/hot_path/impl/request_path/withoutrules_test.go`, `gateway/caddyplugin/waf_reload_test.go`, `gateway/internal/lib/decide/*_test.go`, `make gateway-coraza`, `go-fuzz` (`FuzzValidate`)
 - **Related ADRs:** [`ADR-0004`](../adr/0004-unified-rule-repositories.md), [`ADR-0005`](../adr/0005-seclang-allowlist-subset.md), [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md)

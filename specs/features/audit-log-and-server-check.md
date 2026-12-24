@@ -3,7 +3,7 @@ id: FEAT-16
 title: Audit Log, Host Server Check & Packaging
 domain: platform
 status: partial
-updated: 2026-12-23
+updated: 2026-12-24
 summary: Records every administrative change and login in a dedicated audit.db, runs read-only host security checks (schild check) with cluster sync, and ships CI-signed Docker, tarball, and Debian/Ubuntu packages.
 ---
 
@@ -19,7 +19,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
   - Records every mutating call and sign-in across Dashboard, Agent API, Integration API, CLI, and config/Caddyfile reloads in a dedicated `audit.db` (plus `audit_outbox` in `schild.db`).
   - Sequential per-log IDs (`<16-hex-log>-<k|a|r>-<seq>`); `schild audit check` detects manual deletions/gaps. Failed logins never log typed usernames.
   - Kept for `audit.keep_days` (default `365`, configurable up to `unlimited`); excluded from operational disk-budget eviction (raises `audit_size` hint at `1 GiB`; optional `audit.stream` NDJSON mirror).
-  - The log is the Caddy module `schild.audit_log`. A build without it makes every change without an entry.
+  - The log is the Caddy module `schild.audit_log`. A build without it makes every change without an entry, and the entries of host commands stay in `audit_outbox`.
   - Closed action catalogue (`contracts/audit-actions.json`) enforced by `TestAuditActions` against all registered API routes and CLI subcommands.
 - **Read-only host server check (`contracts/host-check.md`, `gateway/internal/feature/servercheck/host_check`, `gateway/internal/feature/servercheck`):**
   - `schild check` inspects distribution EOL, kernel, pending security updates (`apt`/`dnf` read-only cache as `nobody`), open ports, IPv4/IPv6 firewall, SSH config/failures, TLS cert expiry, runtime/CMS versions (`WordPress`, `TYPO3`, `Laravel`, `Nextcloud`), and log hygiene (Docker/journald/logrotate). Never modifies host state outside its report directory (`keep_reports`, default 30).
@@ -45,6 +45,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 
 ## 5. Known Gaps & Non-Goals
 
+- `config.apply` covers `schild.yaml` and the Caddyfile. A change of the settings of a module in Caddy's JSON leaves no entry yet.
 - **`schild-agent` (remote app-VM host checks)** is built only with `--build-arg AGENT=1` and refused by release gateways: the module checks `servercheck.agents` for every config, at a start, a reload and in `schild preflight`, also while the server check is off.
 - Several non-SQLite writes (manual/agent blocks, distributed wave end, host-check ops, request-ring erasure) record audit entries immediately after the state mutation rather than inside one SQLite transaction (`contracts/audit.md` §11); rule-exception `cause` links and per-website audit timelines are not built yet.
 - Apt `Release` file does not yet include a `Valid-Until` header; `dnf`/RPM packages are not built yet.

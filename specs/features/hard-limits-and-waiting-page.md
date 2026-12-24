@@ -3,7 +3,7 @@ id: FEAT-03
 title: Hard Limits, Resource Bounds & Waiting Page
 domain: core
 status: live
-updated: 2026-12-19
+updated: 2026-12-24
 summary: Enforces unconditional request/body/connection limits, bounded WAF concurrency slots, memory-pressure protection, and a pre-rendered fail-closed 503 waiting page.
 ---
 
@@ -15,12 +15,12 @@ Protects the gateway and backend applications from resource exhaustion (body flo
 
 ## 2. Behavior & Rules
 
-- **Always-on request shape limits (reject regardless of repository states):**
+- **Always-on request shape limits (reject regardless of repository states).** They belong to the module `schild.hot_path` and hold in a build without `schild.waf` too:
   - Body > `waf.request_body_limit_bytes` (default `12.5 MiB`) or raw non-text/non-multipart body > `waf.raw_body_limit_bytes` (`128 KiB`) → `413`.
   - Compressed request body (`Content-Encoding` != identity) → `415`.
   - >1,000 arguments, JSON depth >64, broken JSON, >32 KiB query, >100 header values, >64 KiB headers, >150 cookies → `400`.
   - Path + query >40 KiB → `414`.
-- **WAF concurrency & cost slots (`EvalLimits`):**
+- **WAF concurrency & cost slots (`EvalLimits`, of the module `schild.waf`):**
   - Total slots = `waf.max_concurrent_evals` (default `max(GOMAXPROCS, 2)`), queue wait `waf.queue_wait_ms` (default `100 ms`).
   - Expensive phases (>64 args, >4 KiB target+Host, >32 KiB text body) use at most half the slots and 2 per client (4× for CGNAT/mobile), plus a memory budget (~96 KiB/arg, half of `GOMEMLIMIT`).
   - Timeout (`waf.eval_timeout_ms`, default `1000 ms`, plus 4 ms/KiB text body up to 10 s) cancels Coraza between rules and returns `503` — never passes uninspected.

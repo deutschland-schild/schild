@@ -3,7 +3,7 @@ id: FEAT-07
 title: Bot Classification, Verification & Crawler Control
 domain: protection
 status: partial
-updated: 2026-12-22
+updated: 2026-12-24
 summary: Classifies bots from an embedded catalogue across 11 categories, verifies published IP ranges (and opt-in fcrDNS), detects impersonators, and enforces per-website allow/block crawler policies.
 ---
 
@@ -19,10 +19,10 @@ Gives website operators visibility and deterministic per-website control over se
 - **Verification:**
   - **Published IP ranges:** Shipped snapshot plus automatic daily HTTPS fetches (`bots.ranges_fetch`, default `true`; no visitor data sent; failed fetches keep the last good list; snapshot turns `unknown_stale` after 30 days if never refreshed).
   - **Optional fcrDNS:** `bots.verify.fcrdns` (default `false`; opt-in because reverse DNS sends visitor IPs to the configured resolver).
-  - Verification outcomes: `VerVerified`, `VerMismatch` (proven impersonator), `VerNone` / `unknown_stale`.
+  - Verification outcomes: `verified`, `mismatch` (proven impersonator), `claimed` (the operator of the bot publishes nothing, or the check is off), `unknown_stale`.
 - **Per-website crawler policy (`contract/crawlers`, `gateway/internal/feature/crawlers`):**
   - Operators configure allow/block rules per category, per specific bot name, presets (e.g. `block_ai_training`), and impersonator blocking.
-  - Evaluated in `internal/feature/crawlers/impl/called_from_hot_path.go`, which the hot path asks right after access lock and human-check endpoints, before behaviour/WAF, so blocked crawlers incur minimal CPU cost (`monitoring.BlockedCrawler`, Prometheus `schild_crawler_requests_total`).
+  - Evaluated in `gateway/internal/feature/crawlers/impl/called_from_hot_path.go`, which the hot path asks right after access lock and human-check endpoints, before the blocks for one website, behaviour and WAF, so blocked crawlers incur minimal CPU cost (`monitoring.BlockedCrawler`, Prometheus `schild_crawler_requests_total`).
   - Verified good bots (`search_engine`, `monitoring`, `preview_social`, `feed_reader`) bypass browser verification ([`FEAT-08`](browser-check.md)) unless explicitly blocked by the website's crawler policy.
 
 ## 3. Interfaces & Configuration
@@ -34,12 +34,12 @@ Gives website operators visibility and deterministic per-website control over se
 ## 4. Invariants & Acceptance Criteria
 
 - **AC-1:** Go (`gateway/internal/feature/bots/impl`) and contract reference (`contract/bots`) agree on every UA/range match across golden vectors and fuzzing (`FuzzMatchEqualsContract`).
-- **AC-2:** Proven impersonators (`VerMismatch`) are blocked when impersonator blocking is enabled and also lose search-engine exemptions in `aggressive_crawl` and `humancheck`.
+- **AC-2:** Proven impersonators (`mismatch`) are blocked when impersonator blocking is enabled and also lose search-engine exemptions in `aggressive_crawl` and `humancheck`.
 - **AC-3:** `bots.verify.fcrdns` defaults to `false`, ensuring zero outbound DNS queries carrying visitor IPs out of the box.
 
 ## 5. Known Gaps & Non-Goals
 
-- **`robots.txt` compliance observation is disabled in standalone ingress mode** (`newRobotsObserverOf` in `gateway/internal/feature/bots/impl/bots_service.go` returns `nil` when `cfg.CaddyIngress()` is true), leaving the dashboard's `robots.txt` status permanently `"unklar"` on default ingress deployments.
+- **`robots.txt` compliance observation is disabled in standalone ingress mode** (`newRobotsObserverOf` in `gateway/internal/feature/bots/impl/bots_service.go` returns `nil` when `cfg.CaddyIngress()` is true; in proxy mode it runs only with the monitoring on), leaving the dashboard's `robots.txt` status permanently `"unklar"` on default ingress deployments.
 - Web Bot Auth (RFC 9421 cryptographic bot signatures) is not implemented yet.
 - Integration API does not yet expose crawler policy endpoints.
 
