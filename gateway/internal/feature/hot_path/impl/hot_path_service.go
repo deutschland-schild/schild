@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -57,14 +56,16 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.Geo = geo.GeoStage()
+	allowlist, err := modules.FindOrAbsent(others, hot_path.NoAllowlistStage)
+	if err != nil {
+		return err
+	}
+	s.asks.Allowlist = allowlist.AllowlistStage()
 	s.asks.Guards = modules.All[modules.Guard](others)
 	if s.asks.Crawlers, err = modules.FindOrAbsent[crawlers.CrawlerControl](others, nil); err != nil {
 		return err
 	}
 	if s.asks.HumanCheck, err = modules.FindOrAbsent[humancheck.HumanCheck](others, nil); err != nil {
-		return err
-	}
-	if s.asks.Allowlist, err = modules.FindOrAbsent[allowlist.Allowlist](others, nil); err != nil {
 		return err
 	}
 	if s.asks.Behaviour, err = modules.FindOrAbsent[behaviour.Behaviour](others, nil); err != nil {

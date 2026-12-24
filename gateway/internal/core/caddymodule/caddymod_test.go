@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the handler and the directive
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -69,7 +68,7 @@ func TestEmbeddedCaddy(t *testing.T) {
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
 	asks := gate.NoModules()
-	asks.Allowlist, asks.WAF = allowlist.NewAllowlistState(), embedded_caddy.Blocking{Rules: inst}
+	asks.WAF = embedded_caddy.Blocking{Rules: inst}
 	g.UseModules(asks)
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)
@@ -139,7 +138,7 @@ func BenchmarkCaddyPath(b *testing.B) {
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
 	asks := gate.NoModules()
-	asks.Allowlist, asks.WAF = allowlist.NewAllowlistState(), embedded_caddy.Blocking{Rules: inst}
+	asks.WAF = embedded_caddy.Blocking{Rules: inst}
 	g.UseModules(asks)
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)

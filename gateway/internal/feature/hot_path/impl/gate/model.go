@@ -21,7 +21,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
@@ -56,12 +55,11 @@ type Settings struct {
 
 // Modules are the modules the gate asks for each request.
 type Modules struct {
-	Geo hot_path.GeoStage
+	Geo       hot_path.GeoStage
+	Allowlist hot_path.AllowlistStage
 
 	// Guards answer requests themselves, asked in this order.
 	Guards []modules.Guard
-	// Allowlist knows the own addresses.
-	Allowlist allowlist.Allowlist
 	// Crawlers is the crawler policy of the websites (FEAT-07), nil without
 	// its module.
 	Crawlers crawlers.CrawlerControl
@@ -84,7 +82,7 @@ type Modules struct {
 
 // NoModules is a build without any of them.
 func NoModules() Modules {
-	return Modules{Geo: hot_path.NoGeoStage.GeoStage()}
+	return Modules{Geo: hot_path.NoGeoStage.GeoStage(), Allowlist: hot_path.NoAllowlistStage.AllowlistStage()}
 }
 
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not

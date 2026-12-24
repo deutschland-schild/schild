@@ -16,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
@@ -86,7 +85,7 @@ func NewGate(t testing.TB) *gate.Gate {
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
 	asks := gate.NoModules()
-	asks.Allowlist, asks.WAF = allowlist.NewAllowlistState(), Blocking{inst}
+	asks.WAF = Blocking{inst}
 	g.UseModules(asks)
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)

@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -213,9 +212,9 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 }
 
 // allowBypass forwards a request whose allowlist level skips the WAF
-// (allowlist.AllowBypassWAF): it is answered as passed without any inspection.
+// (decide.AllowBypassWAF): it is answered as passed without any inspection.
 func (g *Gate) allowBypass(r *http.Request, ri *reqInfo, next http.Handler) bool {
-	if ri.facts.Allowlist.Level != allowlist.AllowBypassWAF {
+	if ri.facts.Allowlist.Level != decide.AllowBypassWAF {
 		return false
 	}
 	ri.decision = decide.Output{Outcome: decide.Passed}
@@ -265,9 +264,7 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 		facts.RequestID = v
 	}
 	facts.Geo = ri.mods.Geo.Lookup(facts.Client)
-	if own := ri.mods.Allowlist; own != nil {
-		facts.Allowlist.Level, facts.Allowlist.OfWebsite = own.Allowed(facts.Client, facts.Website, facts.Start)
-	}
+	facts.Allowlist = ri.mods.Allowlist.Lookup(facts.Client, facts.Website, facts.Start)
 	return ri
 }
 

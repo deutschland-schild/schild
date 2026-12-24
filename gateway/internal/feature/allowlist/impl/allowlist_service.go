@@ -12,9 +12,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_integration_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -118,6 +120,10 @@ func (s *AllowlistService) Start() {
 }
 
 func (s *AllowlistService) Stop() { s.loops.Stop() }
+
+func (s *AllowlistService) AllowlistStage() hot_path.AllowlistStage {
+	return for_hot_path.NewAllowlistStage(s)
+}
 
 func (s *AllowlistService) DashboardEndpoints() []dashboard.Endpoint {
 	return for_dashboard_api.Endpoints(s, s.core.Log)
@@ -250,6 +256,8 @@ var (
 	_ allowlist.EditsAllowlist                    = (*AllowlistService)(nil)
 	_ allowlist.OperatorEntries                   = (*AllowlistService)(nil)
 	_ allowlist.WebsiteEntries                    = (*AllowlistService)(nil)
+	_ allowlist.CalledFromHotPath                 = (*AllowlistService)(nil)
+	_ hot_path.ProvidesAllowlistStage             = (*AllowlistService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AllowlistService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)
 )
