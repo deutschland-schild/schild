@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	behaviour_api "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_integration_api"
+	behaviour_impl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -49,7 +49,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	}
 	release := func(incident string) bool {
 		t.Helper()
-		var res behaviour_api.ReleaseResult
+		var res behaviour_impl.ReleaseResult
 		b := p.ok("releaseBlock", 200, "POST", "/blocks/"+incident+"/release", sess, map[string]any{"reason": "customer asked"})
 		if err := json.Unmarshal([]byte(b), &res); err != nil || res.Incident != incident {
 			t.Fatalf("releaseBlock %s: %s", incident, b)

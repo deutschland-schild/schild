@@ -32,14 +32,6 @@ type KeepsSettings interface {
 	CheckSettings() error
 }
 
-// ReadsStoredSettings is the module as Caddy makes it from its JSON, before it runs: for a
-// command of the host.
-type ReadsStoredSettings interface {
-	// DroppedSettings says what a start would not apply of the changes stored in st, one
-	// line for each. It changes nothing.
-	DroppedSettings(ctx context.Context, st StoredValues) []string
-}
-
 // StoredValues are the values of schild.db by their key.
 type StoredValues interface {
 	Get(ctx context.Context, key string) ([]byte, error)
