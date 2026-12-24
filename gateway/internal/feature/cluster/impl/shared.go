@@ -316,8 +316,8 @@ func (s *ClusterState) takeGroupThing(ctx context.Context, t sharedThing, blob [
 		s.sharedDue.Store(true)
 		return
 	}
-	group := groupEntries(t, recs)
-	set, del, gone := groupChanges(t, local, group)
+	group := t.groupEntries(recs)
+	set, del, gone := t.groupChanges(local, group)
 	if len(set)+len(del) > 0 {
 		next, err := t.codec.join(blob, set, del)
 		if err == nil {
@@ -358,7 +358,7 @@ func (s *ClusterState) takeGroupThing(ctx context.Context, t sharedThing, blob [
 }
 
 // groupEntries collects the entries the group holds of a thing.
-func groupEntries(t sharedThing, recs []*contract.Record) map[string][]byte {
+func (t sharedThing) groupEntries(recs []*contract.Record) map[string][]byte {
 	group := map[string][]byte{}
 	for _, rec := range recs {
 		if thing, ok := contract.ThingOf(rec.Class, rec.ID); !ok || thing != t.id || rec.Deleted {
@@ -380,7 +380,7 @@ func groupEntries(t sharedThing, recs []*contract.Record) map[string][]byte {
 // groupChanges compares the group's entries with this node's local entries:
 // set and del bring this node to the group's state, gone is what this node
 // gives up.
-func groupChanges(t sharedThing, local, group map[string][]byte) (set map[string][]byte, del []string, gone map[string][]byte) {
+func (t sharedThing) groupChanges(local, group map[string][]byte) (set map[string][]byte, del []string, gone map[string][]byte) {
 	set = map[string][]byte{}
 	del = []string{}
 	gone = map[string][]byte{}

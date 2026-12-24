@@ -81,7 +81,7 @@ func move(dir, name, address string, secret []byte, now func() time.Time) (*Move
 	if err := st.state.enter(out.To, secret); err != nil {
 		return nil, err
 	}
-	carry, err := entryCarry(old)
+	carry, err := old.entryCarry()
 	if err != nil {
 		return nil, err
 	}

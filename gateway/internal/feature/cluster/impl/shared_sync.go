@@ -114,7 +114,7 @@ func (s *ClusterState) syncThing(ctx context.Context, t sharedThing, synced bool
 
 	deferred := map[string]bool{} // entries that wait for the next round
 	s.reconcilePending(t, local, marks, pending, deferred)
-	dropPendingAlreadyMarked(t, marks, pending)
+	t.dropPendingAlreadyMarked(marks, pending)
 	if len(pending) > 0 {
 		s.addRemovalParents(t, local, pending)
 	}
@@ -281,7 +281,7 @@ func (s *ClusterState) reconcilePending(t sharedThing, local map[string][]byte, 
 			delete(pending, k) // no record holds the entry any more
 			continue
 		}
-		if ownRecordChangedHere(t, self, rec, local, marks, k) {
+		if t.ownRecordChangedHere(self, rec, local, marks, k) {
 			// This node's own record is the state, and the entry changed
 			// here since: that change leaves with this round.
 			delete(pending, k)
@@ -291,7 +291,7 @@ func (s *ClusterState) reconcilePending(t sharedThing, local map[string][]byte, 
 		if !ok {
 			continue
 		}
-		if holdsPendingState(t, p, local, marks, k) {
+		if t.holdsPendingState(p, local, marks, k) {
 			delete(pending, k) // this node holds the state of the entry already
 			continue
 		}
@@ -301,7 +301,7 @@ func (s *ClusterState) reconcilePending(t sharedThing, local map[string][]byte, 
 
 // ownRecordChangedHere reports whether rec is this node's own record and the
 // entry changed on this node since.
-func ownRecordChangedHere(t sharedThing, self string, rec *contract.Record, local map[string][]byte, marks map[string]string, k string) bool {
+func (t sharedThing) ownRecordChangedHere(self string, rec *contract.Record, local map[string][]byte, marks map[string]string, k string) bool {
 	if rec.Origin != self {
 		return false
 	}
@@ -312,7 +312,7 @@ func ownRecordChangedHere(t sharedThing, self string, rec *contract.Record, loca
 
 // holdsPendingState reports whether this node holds the state of an entry
 // already: p is the state the record holds.
-func holdsPendingState(t sharedThing, p pendingEntry, local map[string][]byte, marks map[string]string, k string) bool {
+func (t sharedThing) holdsPendingState(p pendingEntry, local map[string][]byte, marks map[string]string, k string) bool {
 	cur, here := local[k]
 	mark, marked := marks[k]
 	if p.v == nil {
@@ -324,7 +324,7 @@ func holdsPendingState(t sharedThing, p pendingEntry, local map[string][]byte, m
 // dropPendingAlreadyMarked removes from pending the entries this node holds
 // as the group's state already. A removal is always taken: an entry the group
 // removed never comes back through a node that still holds it.
-func dropPendingAlreadyMarked(t sharedThing, marks map[string]string, pending map[string]pendingEntry) {
+func (t sharedThing) dropPendingAlreadyMarked(marks map[string]string, pending map[string]pendingEntry) {
 	for k, p := range pending {
 		if m, seen := marks[k]; p.v != nil && seen && t.marked(k, m, p.v) {
 			delete(pending, k)

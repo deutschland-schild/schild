@@ -403,8 +403,8 @@ func appendText(dst []byte, s string) []byte {
 	return append(dst, s...)
 }
 
-// encodeRequestsBlock builds the compact answer.
-func encodeRequestsBlock(ans *requestsAnswer) []byte {
+// encodeBlock builds the compact answer.
+func (ans *requestsAnswer) encodeBlock() []byte {
 	out := make([]byte, 0, 256+len(ans.Rows))
 	out = append(out, blockMagic...)
 	out = appendText(out, ans.Epoch)

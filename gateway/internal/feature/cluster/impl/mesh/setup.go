@@ -167,20 +167,20 @@ func ReadStatus(dir string, now func() time.Time) (*Status, error) {
 	// build wrote the same into tables of the store; without the file they
 	// are read, so a status right after an update still shows the last view.
 	view, fromFile := readStatusView(dir)
-	peers, err := statusPeers(s, view, fromFile)
+	peers, err := s.statusPeers(view, fromFile)
 	if err != nil {
 		return nil, err
 	}
-	st.Members = statusMembers(s, ro, peers, view)
-	if st.Records, err = statusRecords(s); err != nil {
+	st.Members = s.statusMembers(ro, peers, view)
+	if st.Records, err = s.statusRecords(); err != nil {
 		return nil, err
 	}
-	if st.Counters, err = statusCounters(s, view, fromFile); err != nil {
+	if st.Counters, err = s.statusCounters(view, fromFile); err != nil {
 		return nil, err
 	}
 	_ = s.db.QueryRow(`SELECT count(*) FROM replaced`).Scan(&st.Replaced)
-	st.ClockOut = statusClockOut(s)
-	if err := statusSeen(s, st, view, fromFile); err != nil {
+	st.ClockOut = s.statusClockOut()
+	if err := s.statusSeen(st, view, fromFile); err != nil {
 		return nil, err
 	}
 	return st, nil
@@ -196,7 +196,7 @@ type statusRow struct {
 // statusPeers reads the last view of the peers: from the status file the
 // running node wrote (fromFile true), or from the tables of the store, where
 // a node of an earlier build wrote them.
-func statusPeers(s *state, view statusView, fromFile bool) (map[string]statusRow, error) {
+func (s *state) statusPeers(view statusView, fromFile bool) (map[string]statusRow, error) {
 	peers := map[string]statusRow{}
 	if fromFile {
 		for id, p := range view.Peers {
@@ -222,12 +222,12 @@ func statusPeers(s *state, view statusView, fromFile bool) (map[string]statusRow
 
 // statusMembers is one row of Status per member of the group, with the
 // contact and the clock the running node noted.
-func statusMembers(s *state, ro *contract.Roster, peers map[string]statusRow, view statusView) []MemberStatus {
+func (s *state) statusMembers(ro *contract.Roster, peers map[string]statusRow, view statusView) []MemberStatus {
 	var members []MemberStatus
 	for _, e := range ro.Members() {
 		p := peers[e.ID]
 		m := MemberStatus{Entry: e, Self: e.ID == s.id, OutOK: statusTime(p.out), InOK: statusTime(p.in), Error: p.err, Behind: uint64(p.behind)}
-		m.Clock, m.ClockAt = statusNote(s, view, e.ID)
+		m.Clock, m.ClockAt = s.statusNote(view, e.ID)
 		members = append(members, m)
 	}
 	return members
@@ -235,7 +235,7 @@ func statusMembers(s *state, ro *contract.Roster, peers map[string]statusRow, vi
 
 // statusNote is the clock of a member as the running node noted it
 // (NoteClock), or the note of an earlier build in the store.
-func statusNote(s *state, view statusView, id string) (skew time.Duration, at time.Time) {
+func (s *state) statusNote(view statusView, id string) (skew time.Duration, at time.Time) {
 	if c, ok := view.Clocks[id]; ok {
 		return time.Duration(c.SkewMS) * time.Millisecond, statusTime(c.At)
 	}
@@ -252,7 +252,7 @@ func statusNote(s *state, view statusView, id string) (skew time.Duration, at ti
 }
 
 // statusRecords is how many records of each class this node holds.
-func statusRecords(s *state) (map[string]int, error) {
+func (s *state) statusRecords() (map[string]int, error) {
 	records := map[string]int{}
 	rows, err := s.db.Query(`SELECT class, count(*) FROM records WHERE state = ? AND deleted = 0 GROUP BY class`, stateWinner)
 	if err != nil {
@@ -271,7 +271,7 @@ func statusRecords(s *state) (map[string]int, error) {
 
 // statusCounters is the counters of the running node: from the status file
 // the running node wrote (fromFile true), or from the table of the store.
-func statusCounters(s *state, view statusView, fromFile bool) (map[string]uint64, error) {
+func (s *state) statusCounters(view statusView, fromFile bool) (map[string]uint64, error) {
 	counters := map[string]uint64{}
 	if fromFile {
 		for k, n := range view.Counters {
@@ -296,7 +296,7 @@ func statusCounters(s *state, view statusView, fromFile bool) (map[string]uint64
 
 // statusClockOut is when the running node last noted that it left traffic
 // because its clock is off the group's (NoteClockOut); zero: it did not.
-func statusClockOut(s *state) time.Time {
+func (s *state) statusClockOut() time.Time {
 	v, err := s.meta("mark:" + markClockOut)
 	if err != nil {
 		return time.Time{}
@@ -311,7 +311,7 @@ func statusClockOut(s *state) time.Time {
 // statusSeen reads what only the running node says: when it last wrote its
 // view (Seen), and how many blocks of the group run on it (Blocks). The sign
 // is in the file, or in the store where a node of an earlier build wrote it.
-func statusSeen(s *state, st *Status, view statusView, fromFile bool) error {
+func (s *state) statusSeen(st *Status, view statusView, fromFile bool) error {
 	st.Blocks = -1
 	if fromFile {
 		st.Seen = statusTime(view.At)

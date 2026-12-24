@@ -244,7 +244,7 @@ func (g *groupData) answerRequests(from string, body []byte) ([]byte, error) {
 	})
 	ans := requestsAnswer{Epoch: g.state.node.ID() + "@" + g.requests().NumbersEpoch(), First: served.First, Next: served.Next, Rows: served.Rows, Heads: &own}
 	if block {
-		return encodeRequestsBlock(&ans), nil
+		return ans.encodeBlock(), nil
 	}
 	if g.asBuildBefore() {
 		ans.Heads = nil

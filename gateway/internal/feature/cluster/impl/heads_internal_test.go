@@ -113,7 +113,7 @@ func TestAnswerWithRequestsInBothForms(t *testing.T) {
 	}
 	inBlock := ans
 	inBlock.Rows = compact
-	for name, raw := range map[string][]byte{"JSON": js, "compact": encodeRequestsBlock(&inBlock)} {
+	for name, raw := range map[string][]byte{"JSON": js, "compact": inBlock.encodeBlock()} {
 		got, gotRows, err := read(raw, 100)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -128,7 +128,7 @@ func TestAnswerWithRequestsInBothForms(t *testing.T) {
 	if got, gotRows, err := read(js, 100); err != nil || got.Heads != nil || len(gotRows) != 2 {
 		t.Errorf("an answer without heads: %+v, %v", got, err)
 	}
-	blk := encodeRequestsBlock(&inBlock)
+	blk := inBlock.encodeBlock()
 	if got, _, err := read(blk, 100); err != nil || got.Heads != nil {
 		t.Errorf("a compact answer without heads: %+v, %v", got, err)
 	}

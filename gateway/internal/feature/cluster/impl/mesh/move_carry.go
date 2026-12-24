@@ -200,16 +200,16 @@ func copyMarks(tx *sql.Tx, old *state) error {
 // new group: a node that was removed from the group before starts in the
 // new one with nothing: what it holds is of before its removal, and nobody
 // vouches for it.
-func entryCarry(old *state) (bool, error) {
-	if v, err := old.meta("removed"); err == nil && len(v) > 0 {
+func (s *state) entryCarry() (bool, error) {
+	if v, err := s.meta("removed"); err == nil && len(v) > 0 {
 		return false, nil
 	}
-	recs, _, err := old.winners(contract.ClassMembers)
+	recs, _, err := s.winners(contract.ClassMembers)
 	if err != nil {
 		return false, err
 	}
 	for _, r := range recs {
-		if r.ID == old.id && r.Deleted {
+		if r.ID == s.id && r.Deleted {
 			return false, nil
 		}
 	}
