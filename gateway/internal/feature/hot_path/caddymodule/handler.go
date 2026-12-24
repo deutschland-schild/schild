@@ -51,9 +51,11 @@ type Handler struct {
 	// back to Caddy so that handle_errors works as in stock Caddy.
 	WriteErrors bool `json:"write_errors,omitempty"`
 
-	// Website is the website of the site block this handler is in (FEAT-04),
-	// set by caddymodule.BindWebsites when schild loads an ingress config, never from
-	// the Caddyfile. Empty: the gate reads the website from the Host.
+	// Website is the website of the site block this handler is in (FEAT-04): the
+	// `name` of the directive, or the one caddy_config.BindWebsites writes here when
+	// schild loads a Caddyfile. Empty in a site block without a host and a name, in a
+	// named route, which several site blocks can use, and in proxy mode: then the gate
+	// reads the website from the Host.
 	Website string `json:"website,omitempty"`
 
 	// Config is the schild.yaml of an external Caddy built with
@@ -80,8 +82,13 @@ func (Handler) CaddyModule() caddy.ModuleInfo {
 // Provision finds the gateway of the config. A config without one is
 // refused: a handler without a gate would inspect no request.
 func (h *Handler) Provision(ctx caddy.Context) (err error) {
-	h.gateway, err = gateway_of_config.ForSite(ctx, h.Config)
-	return err
+	if h.gateway, err = gateway_of_config.ForSite(ctx, h.Config); err != nil {
+		return err
+	}
+	if h.Website != "" && h.gateway.OwnSites {
+		return fmt.Errorf("schild: the website %q: `name` is for a Caddyfile that schild loads (ingress.caddyfile). In a Caddy built with gateway/caddyplugin all sites are one website", h.Website)
+	}
+	return nil
 }
 
 // ServeHTTP lets the gate check the request. A panic anywhere below

@@ -4,6 +4,8 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
 	"github.com/caddyserver/caddy/v2/caddyconfig/httpcaddyfile"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
+
+	"github.com/deutschland-schild/schild/contract/websites"
 )
 
 // Directive is the Caddyfile directive of http.handlers.schild (ADR-0014).
@@ -27,13 +29,17 @@ func init() {
 //
 //	schild
 //	schild {
+//	    name intranet
 //	    config /etc/schild/schild.yaml
 //	}
 //	schild off
 //
 // `schild off` is a handler of its own, see OffHandler.
 //
-// Without a block the settings are the schild.yaml `schild run` loaded (or,
+// `name` is the name of the website, whatever the hosts of the site block are.
+// Without it the website has the name of the first host.
+//
+// Without `config` the settings are the schild.yaml `schild run` loaded (or,
 // in an external Caddy built with gateway/caddyplugin, the default
 // $SCHILD_CONFIG, else /etc/schild/schild.yaml). The `config` option names
 // the schild.yaml of the schild instance of the site block; it is for the
@@ -48,16 +54,19 @@ func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 	}
 	for d.NextBlock(0) {
 		switch d.Val() {
-		case "config":
-			if !d.NextArg() {
+		case "name":
+			if !d.AllArgs(&h.Website) {
 				return d.ArgErr()
 			}
-			h.Config = d.Val()
-			if d.NextArg() {
+			if err := websites.CheckName(h.Website); err != nil {
+				return d.WrapErr(err)
+			}
+		case "config":
+			if !d.AllArgs(&h.Config) {
 				return d.ArgErr()
 			}
 		default:
-			return d.Errf("unrecognized schild option %q; settings live in schild.yaml (the Caddyfile option is `config <path>` for a Caddy built with gateway/caddyplugin)", d.Val())
+			return d.Errf("unrecognized schild option %q; settings live in schild.yaml (the Caddyfile has `name <website>`, and `config <path>` for a Caddy built with gateway/caddyplugin)", d.Val())
 		}
 	}
 	return nil
@@ -69,5 +78,11 @@ func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error)
 		return m, m.UnmarshalCaddyfile(h.Dispenser)
 	}
 	m := new(Handler)
-	return m, m.UnmarshalCaddyfile(h.Dispenser)
+	if err := m.UnmarshalCaddyfile(h.Dispenser); err != nil {
+		return nil, err
+	}
+	if m.Website != "" && h.IsNamedRoute() {
+		return nil, h.Err("`schild { name ... }` names the website of a site block: several of them can use this named route. Write it in the site block")
+	}
+	return m, nil
 }

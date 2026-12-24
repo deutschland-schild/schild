@@ -22,6 +22,11 @@ type Gateway struct {
 	Started chan struct{}
 	HotPath hot_path.HotPath // of this config; nil: the start failed
 	Group   cluster.Files    // nil: this gateway is alone
+
+	// OwnSites is set when the operator wrote the sites for a Caddy of his own (gateway/
+	// caddyplugin). Schild does not read them: all of them are one website. It holds before
+	// Started already.
+	OwnSites bool
 }
 
 // GatewayProvider is implemented by the app module `schild` of gateway/caddyplugin,

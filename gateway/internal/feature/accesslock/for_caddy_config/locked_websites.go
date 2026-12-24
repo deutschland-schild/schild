@@ -62,7 +62,7 @@ func lockedAndGone(locked []string, running, next ServedConfig) ([]string, error
 			out = append(out, id)
 			continue
 		}
-		anyName := running.Websites.ID("") == id
+		anyName := running.Websites.Set.AnyHost(id)
 		was, err := servedAs(running, old.Hosts, anyName)
 		if err != nil {
 			return nil, err

@@ -3,11 +3,14 @@ package caddy_config
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -432,5 +435,69 @@ func TestFrontCaddyfileAdapts(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"not":[{"file":{"root":"/var/lib/schild/access","try_files":["active.json"]}}]`) {
 		t.Fatalf("no unknown-lock matcher in the adapted config:\n%s", raw)
+	}
+}
+
+// TestNameOfAWebsite is AC-10 of RFC-0174: a website has the name of the first host of its
+// site block, or the one of `schild { name ... }`, and every handler of the block has it.
+func TestNameOfAWebsite(t *testing.T) {
+	const proxy = "\treverse_proxy 127.0.0.1:9\n"
+	const named = "\tschild {\n\t\tname intranet\n\t}\n"
+	for _, c := range []struct {
+		name, caddyfile string
+		want            []string // id: hosts
+		handlers        []string // the website of each handler, sorted, each once
+		refused         string
+	}{
+		{name: "the first host", caddyfile: "http://shop.example.org, http://www.shop.example.org {\n\tschild\n" + proxy + "}\n",
+			want: []string{"shop.example.org: shop.example.org www.shop.example.org"}, handlers: []string{"shop.example.org"}},
+		{name: "a name", caddyfile: "http://intern.example.org {\n" + named + proxy + "}\n",
+			want: []string{"intranet: intern.example.org"}, handlers: []string{"intranet"}},
+		{name: "a name, another host", caddyfile: "http://neu.example.org, https://neu.example.org:8443 {\n" + named + proxy + "}\n",
+			want: []string{"intranet: neu.example.org"}, handlers: []string{"intranet"}},
+		{name: "one name in two blocks", caddyfile: "http://a.example.org {\n" + named + proxy + "}\nhttp://b.example.org {\n" + named + proxy + "}\n",
+			want: []string{"intranet: a.example.org b.example.org"}, handlers: []string{"intranet"}},
+		{name: "one host in two websites", caddyfile: "http://a.example.org {\n\tschild\n" + proxy + "}\nhttp://a.example.org:8080 {\n" + named + proxy + "}\n",
+			want: []string{"a.example.org: a.example.org", "intranet: a.example.org"}, handlers: []string{"a.example.org", "intranet"}},
+		{name: "handle_errors", caddyfile: "http://a.example.org {\n" + named + proxy + "\thandle_errors {\n\t" + named + proxy + "\t}\n}\n",
+			want: []string{"intranet: a.example.org"}, handlers: []string{"intranet"}},
+		{name: "no host", caddyfile: ":8080 {\n" + named + proxy + "}\n",
+			want: []string{"intranet: "}, handlers: []string{"intranet"}},
+		{name: "a name and none in one block", caddyfile: "http://a.example.org {\n" + named + proxy + "\thandle_errors {\n\t\tschild\n\t\trespond 500\n\t}\n}\n",
+			refused: "site block http://a.example.org: one `schild` has a name and another has none"},
+		{name: "two names in one block", caddyfile: "http://a.example.org {\n\thandle /x/* {\n" + named + proxy + "\t}\n\thandle {\n\t\tschild {\n\t\t\tname other\n\t\t}\n" + proxy + "\t}\n}\n",
+			refused: "it has the names intranet and other"},
+		{name: "a reserved name", caddyfile: "http://a.example.org {\n\tschild {\n\t\tname default\n\t}\n}\n", refused: "reserved"},
+		{name: "no name", caddyfile: "http://a.example.org {\n\tschild {\n\t\tname Intra_Net\n\t}\n}\n", refused: "website name"},
+		{name: "a name in a named route", caddyfile: "&(app) {\n" + named + proxy + "}\nhttp://a.example.org {\n\tinvoke app\n}\n", refused: "names the website of a site block"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			site := &config.Site{Ingress: config.Ingress{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", c.caddyfile)}}
+			n, err := ConfigFor{Site: site, DataDir: dir}.CheckCaddyfile(nil, "")
+			if c.refused != "" {
+				if err == nil || !strings.Contains(err.Error(), c.refused) {
+					t.Fatalf("got %v, want an error with %q", err, c.refused)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, w := range n.View.Websites() {
+				got = append(got, w.ID+": "+strings.Join(w.Hosts, " "))
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("websites %q, want %q", got, c.want)
+			}
+			found := map[string]bool{}
+			for _, m := range regexp.MustCompile(`"handler":"schild"(?:,"website":"([^"]*)")?`).FindAllStringSubmatch(string(n.Ingress.JSON), -1) {
+				found[m[1]] = true
+			}
+			if handlers := slices.Sorted(maps.Keys(found)); !reflect.DeepEqual(handlers, c.handlers) {
+				t.Errorf("handlers of %q, want %q", handlers, c.handlers)
+			}
+		})
 	}
 }
