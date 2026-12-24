@@ -47,6 +47,7 @@ export const packageNotes: Record<string, string> = {
   'feature/allowlist': 'Defines what others can ask the own addresses, and checks a requested entry.',
   'feature/allowlist/caddymodule': 'Registers the allowlist as a Caddy module.',
   'feature/allowlist/config': 'Holds the own addresses the operator writes into the config, with their checks.',
+  'feature/allowlist/for_cluster': 'Shares the own addresses of the operator and of the websites with the group.',
   'feature/allowlist/for_dashboard_api': 'Adds the endpoints for the own addresses of the operator to the dashboard API.',
   'feature/allowlist/for_integration_api': 'Adds the endpoints for the own addresses of a website to the integration API.',
   'feature/allowlist/impl': 'Checks whether a visitor address matches an allowlist entry.',
