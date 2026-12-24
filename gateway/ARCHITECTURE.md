@@ -185,7 +185,7 @@ the `schild` binary imports it.
   folder `for_cluster`, and `cluster` names no feature but the storage and
   the hot path), `feature/preflight` what a
   module checks before a start (its folder `for_preflight`), `feature/monitoring` what it
-  wants to know of the server itself (`servercheck` answers in its folder `for_monitoring`).
+  wants to know of the server itself (`servercheck` answers in `impl/for_monitoring.go`).
   `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package
   comment when it has none, `impl/` holds the code, and `caddymodule/` registers

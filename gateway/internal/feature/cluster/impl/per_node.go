@@ -25,7 +25,7 @@ var perNodeTables = map[string]string{
 	"host_accepted":     "gateway rows (local and peer node ids) are shared as settings/host_accepted (MVP-38, D111); agent rows stay at their gateway",
 	"host_agents":       "the agents enrolled at this gateway for its server check",
 	"host_enrolments":   "pending enrolments of agents at this gateway",
-	"host_peers":        "peer gateway server-check digests replicated via tell/ask host_check (servercheck/for_cluster, MVP-38), not row by row",
+	"host_peers":        "peer gateway server-check digests replicated via tell/ask host_check (servercheck/impl/for_cluster.go, MVP-38), not row by row",
 	"host_rejects":      "reports of agents this gateway refused",
 	"host_reports":      "local, peer gateway (replicated via tell/ask host_check, MVP-38) and local agent server-check reports",
 }

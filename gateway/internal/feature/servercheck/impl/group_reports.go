@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -33,6 +32,14 @@ type groupAcceptance struct {
 	Severity   string `json:"severity"`
 	Note       string `json:"note,omitempty"`
 	AcceptedMS int64  `json:"accepted_ms"`
+}
+
+// hostReportInfo is what a gateway tells the others of its newest report.
+type hostReportInfo struct {
+	Digest    string `json:"digest"`
+	ReportID  string `json:"report_id"`
+	StartedAt string `json:"started_at"`
+	Hostname  string `json:"hostname"`
 }
 
 var peerNodeIDRe = regexp.MustCompile(`^n-[0-9a-f]{32}$`)
@@ -58,14 +65,14 @@ func (m *HostInventory) storedPeers(ctx context.Context) ([]storedPeer, error) {
 }
 
 // LocalReportRaw returns the newest local gateway report with its SHA-256 digest.
-func (m *HostInventory) LocalReportRaw(ctx context.Context) (servercheck.HostReportInfo, []byte, bool, error) {
+func (m *HostInventory) LocalReportRaw(ctx context.Context) (hostReportInfo, []byte, bool, error) {
 	if !m.Available() {
-		return servercheck.HostReportInfo{}, nil, false, nil
+		return hostReportInfo{}, nil, false, nil
 	}
 	m.importLocalReportsIfStale(ctx)
 	body, err := m.newestReport(ctx, localHostID)
 	if err != nil || len(body) == 0 {
-		return servercheck.HostReportInfo{}, nil, false, err
+		return hostReportInfo{}, nil, false, err
 	}
 	var meta struct {
 		ReportID string `json:"report_id"`
@@ -77,14 +84,14 @@ func (m *HostInventory) LocalReportRaw(ctx context.Context) (servercheck.HostRep
 		} `json:"run"`
 	}
 	if err := json.Unmarshal(body, &meta); err != nil || meta.ReportID == "" {
-		return servercheck.HostReportInfo{}, nil, false, err
+		return hostReportInfo{}, nil, false, err
 	}
 	sum := sha256.Sum256(body)
 	host := meta.Host.Hostname
 	if host == "" {
 		host = m.localHostname()
 	}
-	return servercheck.HostReportInfo{
+	return hostReportInfo{
 		Digest:    hex.EncodeToString(sum[:]),
 		ReportID:  meta.ReportID,
 		StartedAt: meta.Run.StartedAt,

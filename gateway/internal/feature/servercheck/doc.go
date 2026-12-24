@@ -13,11 +13,11 @@
 //
 // # API
 //
-//   - CheckedHosts: the servers, their findings and their agents. for_dashboard_api asks it
+//   - CheckedHosts: the servers, their findings and their agents. The endpoints of the
+//     dashboard show them
 //   - HasServers: the Server card on the overview of the dashboard
-//   - for_monitoring: the monitoring shows the system of this server that its report names
-//   - for_cluster: the group brings the report of each gateway to the others, and shares the
-//     accepted findings
+//   - the monitoring shows the system of this server that its report names
+//   - in a group the gateways get the reports of each other, and share the accepted findings
 //   - `schild check` runs the check on the host, and `schild check install` sets it up as a
 //     daily one
 //
