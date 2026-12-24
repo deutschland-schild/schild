@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
@@ -35,11 +36,10 @@ func NewHotPathService(state *HotPathState) *HotPathService {
 
 // Connect finds what the gate asks.
 func (s *HotPathService) Connect(others modules.Others) error {
-	geo, err := modules.FindOrAbsent(others, hot_path.NoGeoStage)
-	if err != nil {
+	var err error
+	if s.asks.Geo, err = modules.FindOrAbsent(others, geo.NoGeo); err != nil {
 		return err
 	}
-	s.asks.Geo = geo.GeoStage()
 	allowlist, err := modules.FindOrAbsent(others, hot_path.NoAllowlistStage)
 	if err != nil {
 		return err

@@ -1,9 +1,5 @@
 package geo
 
-import "net/netip"
-
-// CalledFromHotPath is what runs with every request. for_hot_path calls it.
-type CalledFromHotPath interface {
-	// Lookup must not wait, and asks no third party (ADR-0003).
-	Lookup(addr netip.Addr) GeoInfo
-}
+// CalledFromHotPath is Geo: the hot path asks for the client of every request what the APIs ask
+// for an address they show. NoGeo stands for it in a build without the module.
+type CalledFromHotPath = Geo

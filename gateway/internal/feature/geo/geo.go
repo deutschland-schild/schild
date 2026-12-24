@@ -4,15 +4,17 @@ import "net/netip"
 
 // Geo is the module that knows the country and the network of an address.
 type Geo interface {
+	// Lookup runs with every request: it must not wait, and asks no third party (ADR-0003).
 	Lookup(addr netip.Addr) GeoInfo
 }
 
 // GeoInfo is what is known of an address (events.Geo without the JSON tags).
 type GeoInfo struct {
-	Country  string
-	City     string
-	ASN      uint32
-	ASOrg    string
+	Country string // ISO 3166-1 alpha-2, "ZZ" when unknown
+	City    string
+	ASN     uint32
+	ASOrg   string
+	// NetClass is the kind of the network, "unknown" when unknown.
 	NetClass string
 }
 

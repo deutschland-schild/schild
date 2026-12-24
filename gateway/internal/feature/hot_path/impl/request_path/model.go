@@ -16,6 +16,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission"
@@ -44,7 +45,7 @@ type Settings struct {
 
 // Modules are the modules the gate asks for each request.
 type Modules struct {
-	Geo       hot_path.GeoStage
+	Geo       geo.CalledFromHotPath
 	Allowlist hot_path.AllowlistStage
 	// AccessLock comes before everything that could pass a request on (FEAT-09).
 	AccessLock hot_path.AccessLockStage
@@ -70,7 +71,7 @@ type Modules struct {
 // NoModules is a build without any of them.
 func NoModules() Modules {
 	return Modules{
-		Geo:              hot_path.NoGeoStage.GeoStage(),
+		Geo:              geo.NoGeo,
 		Allowlist:        hot_path.NoAllowlistStage.AllowlistStage(),
 		AccessLock:       hot_path.NoAccessLockStage.AccessLockStage(),
 		Crawlers:         hot_path.NoCrawlerStage.CrawlerStage(),

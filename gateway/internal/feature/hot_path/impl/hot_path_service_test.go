@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -38,10 +39,9 @@ type (
 	inspectModule          struct{ notesCalls }
 )
 
-func (m geoModule) GeoStage() hot_path.GeoStage { return m }
-func (m geoModule) Lookup(netip.Addr) hot_path.GeoFacts {
+func (m geoModule) Lookup(netip.Addr) geo.GeoInfo {
 	m.note("geo")
-	return hot_path.UnknownGeoFacts
+	return geo.UnknownGeo
 }
 
 func (m allowlistModule) AllowlistStage() hot_path.AllowlistStage { return m }

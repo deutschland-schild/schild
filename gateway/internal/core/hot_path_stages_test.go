@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
@@ -14,7 +15,7 @@ import (
 // a gap that nobody notices, because the hot path takes it for a build without the module.
 func TestStandardBuildHasEveryStage(t *testing.T) {
 	gw := apptest.New(t, apptest.Options{}).Gateway
-	core.RunningModule[hot_path.ProvidesGeoStage](t, gw)
+	core.RunningModule[geo.CalledFromHotPath](t, gw)
 	core.RunningModule[hot_path.ProvidesAllowlistStage](t, gw)
 	core.RunningModule[hot_path.ProvidesAccessLockStage](t, gw)
 	core.RunningModule[hot_path.ProvidesCrawlerStage](t, gw)

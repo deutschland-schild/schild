@@ -53,24 +53,6 @@ const (
 	WouldHaveBlocked
 )
 
-// GeoStage knows the country and the network of an address.
-type GeoStage interface {
-	Lookup(client netip.Addr) GeoFacts
-}
-
-type ProvidesGeoStage interface {
-	GeoStage() GeoStage
-}
-
-// NoGeoStage knows nothing of any address.
-var NoGeoStage ProvidesGeoStage = noGeoStage{}
-
-type noGeoStage struct{}
-
-func (s noGeoStage) GeoStage() GeoStage { return s }
-
-func (noGeoStage) Lookup(netip.Addr) GeoFacts { return UnknownGeoFacts }
-
 // AllowlistStage knows the own addresses.
 type AllowlistStage interface {
 	// Lookup looks for client among those of the operator and of website. Without a
@@ -262,7 +244,6 @@ func (noGroupStage) InService() bool { return true }
 func (noGroupStage) Leaving() bool { return false }
 
 var (
-	_ GeoStage              = noGeoStage{}
 	_ AllowlistStage        = noAllowlistStage{}
 	_ AccessLockStage       = noAccessLockStage{}
 	_ BlockedAddressesStage = noBlockedAddressesStage{}

@@ -15,8 +15,8 @@
 //
 // # API
 //
-//   - Geo: the APIs ask it for an address they show
-//   - CalledFromHotPath: the hot path has the client of every request looked up
+//   - Geo: the APIs ask it for an address they show, and the hot path for the client of every
+//     request (CalledFromHotPath)
 //   - HasDatabaseSource: the dashboard shows the database in use and its last download
 //
 // # Implementation idea

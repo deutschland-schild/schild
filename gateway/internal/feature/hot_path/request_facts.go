@@ -3,6 +3,8 @@ package hot_path
 import (
 	"net/netip"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
 // RequestFacts is what the hot path knows of a request before anybody checks it. Only the
@@ -34,25 +36,12 @@ type RequestFacts struct {
 	// TLS can be believed.
 	ClientIsProxy, PeerIsProxy bool
 
-	Geo       GeoFacts       // of the GeoStage
+	Geo       geo.GeoInfo
 	Allowlist AllowlistFacts // of the AllowlistStage
 }
 
 // FromOwnAddress: the client is an own address of the operator or of the website.
 func (f RequestFacts) FromOwnAddress() bool { return f.Allowlist.Level != "" }
-
-// GeoFacts is the country and the network of an address.
-type GeoFacts struct {
-	Country string // ISO 3166-1 alpha-2, "ZZ" when unknown
-	City    string
-	ASN     uint32
-	ASOrg   string
-	// NetClass is the kind of the network, "unknown" when unknown.
-	NetClass string
-}
-
-// UnknownGeoFacts is an address nothing is known of.
-var UnknownGeoFacts = GeoFacts{Country: "ZZ", NetClass: "unknown"}
 
 // AllowlistFacts says whether an address is an own one.
 type AllowlistFacts struct {

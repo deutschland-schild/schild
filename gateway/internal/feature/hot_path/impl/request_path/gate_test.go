@@ -25,7 +25,6 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	events_impl "github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
-	geo_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_hot_path"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
@@ -95,7 +94,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
 	_ = geo.WriteFixture(gp)
 	db, _ := geo.OpenGeoDatabase(gp)
-	alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(e.allow), Geo: geo_for_hot_path.NewGeoStage(db), Events: e.ev, Finished: []hot_path.FinishedStage{e.ev}})
+	alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(e.allow), Geo: db, Events: e.ev, Finished: []hot_path.FinishedStage{e.ev}})
 	g.Log = quiet
 	g.SetReady(true)
 	go e.ev.RunIncidents(ctx)
@@ -152,7 +151,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, Resolver: res, EventsPerSecond: 1000})
 		useEngine(g, inst)
 		e.allow = allowlist.NewAllowlistState()
-		alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(e.allow), Geo: geo_for_hot_path.NewGeoStage(geoReader), Events: e.ev, Finished: []hot_path.FinishedStage{e.ev}})
+		alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(e.allow), Geo: geoReader, Events: e.ev, Finished: []hot_path.FinishedStage{e.ev}})
 		g.Log = quiet
 		g.SetReady(true)
 		var bg sync.WaitGroup
