@@ -189,7 +189,9 @@ var askedOfAnyModule = map[string]string{
 	"ConnectsToOthers":          "any module may call others",
 	"EventLogObserver":          "any module may follow the event log",
 	"HasOwnListener":            "agentapi and integrationapi",
+	"HasStartOnlySettings":      "any module may have settings that need a restart, today only cluster does",
 	"HasWebsiteSettings":        "crawlers and humancheck",
+	"LeavesTraffic":             "any module may keep the gateway up for others before it stops, today only cluster does",
 	"LoadsSiteBlocks":           "belongs to AddsSiteBlocks",
 	"LoadsStoredState":          "any module may have stored something",
 	"PausesChangesDuringReload": "any module may have changes that a reload must not meet, today only accesslock does",
@@ -294,7 +296,7 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // goes with the events, the audit log and the incidents, which become modules, and with
 // the tables, which go to their owners.
 var coreStillImports = map[string][]string{
-	"internal/core":                        {"agentapi", "allowlist", "behaviour", "bots", "cluster", "dashboard", "hot_path", "metrics", "monitoring", "storage", "waf"},
+	"internal/core":                        {"agentapi", "allowlist", "behaviour", "bots", "dashboard", "hot_path", "metrics", "monitoring", "storage", "waf"},
 	"internal/core/auditlog":               {"storage"},
 	"internal/core/auditlog/audit_command": {"storage"},
 	"internal/core/command_line":           {"storage"},
@@ -372,10 +374,11 @@ func TestHotPathImportsNoFeature(t *testing.T) {
 
 // TestModulesAreLookedUpOnlyAtTheStart: a service finds the other modules in Connect and
 // keeps them in fields, so that no request and no call searches for one. The core does it
-// where it makes the modules.
+// where it makes the modules, and the app module schild where it hands the running gateway to
+// the other Caddy modules of a config, once for each config.
 func TestModulesAreLookedUpOnlyAtTheStart(t *testing.T) {
 	for _, file := range parseGateway(t).files {
-		if file.isTest || file.path == "internal/core/modules.go" {
+		if file.isTest || file.path == "internal/core/modules.go" || file.path == "caddyplugin/state.go" {
 			continue
 		}
 		for _, declaration := range file.syntax.Decls {

@@ -26,7 +26,7 @@ func (s *ClusterState) noteShared(rec *contract.Record) {
 	if !ok {
 		return
 	}
-	if rec.Class == contract.ClassSettings && s.gateway.Retired[thing] {
+	if rec.Class == contract.ClassSettings && s.core.ForCluster.Retired[thing] {
 		return // a thing of an older build: this one keeps the record and does nothing with it
 	}
 	p := pendingEntry{node: v.Node}

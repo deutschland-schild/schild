@@ -23,6 +23,8 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -68,12 +70,23 @@ func startGroupOfTwo(t *testing.T) *groupOfTwo {
 		g.other.Close()
 	})
 	g.start(g.dir)
-	g.state = g.app.Group().(*impl.ClusterState)
+	g.state = stateOf(g.app)
 	g.id = g.state.Node().ID()
 	g.waitFor("the gateway is in service, and web-2 reaches it", func() bool {
 		return g.ready() == http.StatusOK && g.state.WarmDone() && slices.Contains(g.other.Reachable(), g.id)
 	})
 	return g
+}
+
+// stateOf is the group of a gateway, nil when it runs alone.
+func stateOf(app *core.Gateway) *impl.ClusterState {
+	for _, m := range app.RunningModules() {
+		if m, ok := m.(cluster.HasGroup); ok {
+			state, _ := m.Group().(*impl.ClusterState)
+			return state
+		}
+	}
+	return nil
 }
 
 func (g *groupOfTwo) waitFor(what string, ok func() bool) {
@@ -139,7 +152,7 @@ func (g *groupOfTwo) undisturbed(f func()) {
 	if out.Load() != 0 || gone.Load() != 0 {
 		t.Errorf("in %d looks the gateway was out of traffic %d times, and out of reach of web-2 %d times", looks.Load(), out.Load(), gone.Load())
 	}
-	if now := g.app.Group(); now != g.state {
+	if now := stateOf(g.app); now != g.state {
 		t.Error("the gateway has another state of its group")
 	}
 	if now := g.state.Node().Addr(); now != addr {

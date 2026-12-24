@@ -19,7 +19,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -63,9 +62,8 @@ type moduleSet struct {
 	// allowlist is the one to edit.
 	allowlist allowlist.EditsAllowlist
 	// dashboard listens for the dashboard.
-	dashboard dashboard.HasListener
-	// group is the module that shares with the other gateways.
-	group group.HasGroup
+	dashboard     dashboard.HasListener
+	leavesTraffic []modules.LeavesTraffic
 	// caddyfile changes the Caddyfile while the gateway runs.
 	caddyfile          modules.LoadsSiteBlocks
 	takeSettings       []modules.TakesSettings
@@ -89,6 +87,9 @@ func (set *moduleSet) sameSettings(settings map[string]json.RawMessage) bool {
 // others.
 func (gw *Gateway) HotPath() hot_path.HotPath { return gw.modules.Load().hotPath }
 
+// RunningModules are the modules of the config that runs.
+func (gw *Gateway) RunningModules() modules.Others { return gw.modules.Load().running }
+
 // core is what the modules of this gateway get now.
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
@@ -107,7 +108,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
 		ForBehaviour: modules.ForBehaviour{Released: gw.Released, Incident: func(incident *store.Incident) { gw.HotPath().QueueIncident(incident) }, SettingsChanged: gw.noteChangedSettings}, ForMonitoring: gw.forMonitoring(),
 		ForHotPath:  modules.ForHotPath{Resolver: gw.resolver, RulesOff: func() bool { return !gw.rulesOn.Load() }, Counters: gw.counters, Released: gw.Released, Summary: gw.addSummary},
-		ForCluster:  modules.ForCluster{NameGateway: gw.nameGateway},
+		ForCluster:  gw.forCluster(),
 		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 
@@ -179,9 +180,6 @@ func (set *moduleSet) connect() (err error) {
 	if set.dashboard, err = modules.FindOrAbsent(set.running, dashboard.NoListener); err != nil {
 		return err
 	}
-	if set.group, err = modules.FindOrAbsent(set.running, group.Alone); err != nil {
-		return err
-	}
 	if set.caddyfile, err = modules.FindOrAbsent(set.running, modules.NeverLoadsSiteBlocks); err != nil {
 		return err
 	}
@@ -195,6 +193,7 @@ func (set *moduleSet) connect() (err error) {
 	set.takeSettings = modules.All[modules.TakesSettings](set.running)
 	set.pausesChanges = modules.All[modules.PausesChangesDuringReload](set.running)
 	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
+	set.leavesTraffic = modules.All[modules.LeavesTraffic](set.running)
 	set.hasCommands = modules.All[host_commands.HasCommands](set.running)
 	for i, m := range set.running {
 		if m, ok := m.(modules.ConnectsToOthers); ok {
@@ -225,7 +224,6 @@ func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
 	set.next.Store(nil)
 	gw.handover.Lock()
 	gw.modules.Store(set)
-	set.group.TakeOver()
 	gw.handover.Unlock()
 	set.hotPath.TakeOver()
 }

@@ -128,6 +128,16 @@ the `schild` binary imports it.
   `modules.AnswersCalls` comes before any module stops, so that a running call still
   stores what it changes. At a reload the new modules start before the old ones stop, and
   nobody waits for the old listeners, which may still send what they have.
+- *Leaving the traffic.* When the process is about to end, the core calls
+  `modules.LeavesTraffic` before Caddy stops its apps, and the stop goes on when it returns.
+  `cluster` answers the balancer with 503 from then on and serves on for
+  `cluster.drain.delay_s`. A reload calls nobody.
+- *Settings that need a restart.* A factory names them with
+  `modules.HasStartOnlySettings`, and the core refuses a reload that changes one.
+- *Who this gateway is in its group* says `cluster.Identity`, which a module gets from
+  `cluster.HasGroup` in its `Connect`. The gateway joins its group when `cluster` makes its
+  state, in the `Build` of the first config. The node opens in `Load`, where a port that is
+  taken refuses the config, and takes part from `Start` on. A reload changes nothing of it.
 - *Background loops of a module* run in a `background_loops.BackgroundLoops` that the
   service holds itself: `Start` begins them, and `Stop` ends them and waits. So they end in
   the slot of their module, and no one else has to know them. A loop that goes on over a
@@ -169,7 +179,8 @@ the `schild` binary imports it.
   bot catalogue, `feature/dashboard`, `feature/agentapi` and `feature/integrationapi`
   the endpoints others add, `feature/jobs` the work a module wants done once per
   period, `feature/cluster` what a module shares with its group (each says it in its
-  folder `for_cluster`, and `cluster` names no feature but the storage), `feature/preflight` what a
+  folder `for_cluster`, and `cluster` names no feature but the storage and
+  the hot path), `feature/preflight` what a
   module checks before a start (its folder `for_preflight`), `feature/monitoring` what it
   wants to know of the server itself (`servercheck` answers in its folder `for_monitoring`).
   `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.

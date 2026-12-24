@@ -18,7 +18,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -127,14 +126,15 @@ type Gateway struct {
 	proxiesTooBroad bool
 	// configHash is the config version of the agent API (ADR-0003).
 	configHash atomic.Pointer[string]
+	// loaded are the files configHash was made of.
+	loaded atomic.Pointer[loadedConfig]
+	// leaving: the process is about to end (DrainTraffic).
+	leaving atomic.Bool
 	// loops are the background loops of the gateway itself. Stop waits for them before it
 	// closes the stores. The modules have their own, and end them in their Stop.
 	loops background_loops.BackgroundLoops
 	// loopsCtx is the context of Loops, which ends them.
 	loopsCtx context.Context
-	// membership is set for a gateway of a group, from the first config on
-	// (checkSameGroup).
-	membership *cluster.Membership
 	// ruleRetry is when the rules are built again that did not build with what the
 	// group sent (reloadSharedRules). Only the sync of the group touches it.
 	ruleRetry time.Time
@@ -171,7 +171,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), counters: stats.NewCounters(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), counters: stats.NewCounters(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {

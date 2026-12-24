@@ -24,6 +24,15 @@ type PausesChangesDuringReload interface {
 	ResumeChanges()
 }
 
+// HasStartOnlySettings is a factory with settings that work from the start of the gateway to
+// its end. A reload that changes one is refused.
+type HasStartOnlySettings interface {
+	// StartOnlyChanges are the settings that differ from those of running, by their key
+	// (cluster.name). running is the factory under the same ID in the first config, nil
+	// without one.
+	StartOnlyChanges(running SchildServiceFactory) []string
+}
+
 // HasWebsiteSettings is a module with settings that follow the name of a website.
 type HasWebsiteSettings interface {
 	// HasSettings reports whether the website has any.

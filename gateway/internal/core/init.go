@@ -99,12 +99,6 @@ func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
 	}
 	gw.logConfigChange(ctx, gw.started, "", cfg)
 	gw.auditConfigApplied(ctx, cfg)
-	// The port of the mesh is held from here on.
-	if g := gw.Group(); g != nil {
-		if err := g.Open(gw.forGroup()); err != nil {
-			return err
-		}
-	}
 	gw.setConfigHash(localRules)
 	// Once: a reload replaces the modules these ask. Nothing is written or
 	// served before Start.

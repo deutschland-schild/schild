@@ -115,7 +115,10 @@ func (s *ClusterState) sharedThings() []sharedThing {
 // sharedValues are what the core and the modules that run now share, the modules by
 // their id.
 func (s *ClusterState) sharedValues() []group.SharedValue {
-	out := s.gateway.Shares.SharedValues()
+	var out []group.SharedValue
+	for _, v := range s.core.ForCluster.SharedValues() {
+		out = append(out, group.SharedValue{Key: v.Key, Depth: v.Depth, NameItem: v.NameItem, Whole: v.Whole, Take: v.Take})
+	}
 	for _, m := range s.connected.Load().sharedValues {
 		out = append(out, m.SharedValues()...)
 	}
@@ -124,7 +127,10 @@ func (s *ClusterState) sharedValues() []group.SharedValue {
 
 // sharedTables: that of a module takes the place of the one the core lists.
 func (s *ClusterState) sharedTables() []group.SharedTable {
-	out := s.gateway.Shares.SharedTables()
+	var out []group.SharedTable
+	for _, t := range s.core.ForCluster.SharedTables() {
+		out = append(out, group.SharedTable(t))
+	}
 	for _, m := range s.connected.Load().sharedTables {
 		for _, t := range m.SharedTables() {
 			out = append(slices.DeleteFunc(out, func(of group.SharedTable) bool { return of.Name == t.Name }), t)
@@ -433,7 +439,7 @@ func (s *ClusterState) takeErasure(ctx context.Context, rec *contract.Record) {
 	// its records; no lift is written for that, the node that erased wrote
 	// them. Before the store is touched: they end also when that fails.
 	s.connected.Load().blocks.TakeErasure(ip, rec)
-	s.gateway.Erase(ctx, ip, e)
+	s.core.ForCluster.Erase(ctx, ip, e)
 }
 
 // tick runs f every d.

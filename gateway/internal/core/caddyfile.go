@@ -23,7 +23,7 @@ import (
 // configFor is what a config with the settings cfg and the modules loaded is made and
 // checked for: it takes the place of the one that runs.
 func (gw *Gateway) configFor(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) caddy_config.ConfigFor {
-	f := caddy_config.ConfigFor{Site: cfg, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, MaxTracked: gw.maxTrackedWebsites(), InGroup: gw.membership != nil}
+	f := caddy_config.ConfigFor{Site: cfg, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, MaxTracked: gw.maxTrackedWebsites()}
 	if gw.Sites != nil { // nil while the gateway is made
 		f.RunningWebsites = gw.Sites.View()
 	}
@@ -51,7 +51,7 @@ func (gw *Gateway) checkUpstream(next *config.Site, loaded map[string]modules.Sc
 // changes are paused.
 func (gw *Gateway) checkLoaded(cfg *config.Site, file *caddy_config.Caddyfile, loaded map[string]modules.SchildServiceFactory) (*caddy_config.CheckedCaddyfile, error) {
 	running := gw.ingress.Now()
-	if running.JSON == nil || gw.Draining() {
+	if running.JSON == nil || gw.leaving.Load() {
 		return nil, errors.New("ingress: this gateway is starting or stopping")
 	}
 	if file.Replaces != "" && file.Replaces != running.SHA {

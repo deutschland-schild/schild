@@ -16,6 +16,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -143,7 +145,11 @@ func (a *App) hold() error {
 	if a.change != nil {
 		a.gateway.HotPath = a.change.HotPath()
 	}
-	if g := a.st.app.Group(); g != nil && g.Files() != nil {
+	with, err := modules.FindOrAbsent(a.st.app.RunningModules(), cluster.Alone)
+	if err != nil {
+		return err
+	}
+	if g := with.Group(); g != nil && g.Files() != nil {
 		a.gateway.Group = g.Files()
 	}
 	return nil

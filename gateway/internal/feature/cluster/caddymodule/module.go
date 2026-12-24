@@ -45,10 +45,11 @@ func (m *ClusterServiceFactory) Membership() *cluster.Membership {
 	if !m.Enabled {
 		return nil
 	}
-	return &cluster.Membership{Listen: m.Listen, DrainDelay: m.Drain.Delay(), DrainGrace: m.Drain.Grace()}
+	return &cluster.Membership{DrainGrace: m.Drain.Grace()}
 }
 
-func (m *ClusterServiceFactory) StartOnlyChanges(running cluster.Joiner) []string {
+// StartOnlyChanges are all changes: a node joins its group once.
+func (m *ClusterServiceFactory) StartOnlyChanges(running modules.SchildServiceFactory) []string {
 	before, ok := running.(*ClusterServiceFactory)
 	if !ok {
 		return []string{"cluster"} // another module in its place
@@ -103,4 +104,5 @@ var (
 	_ modules.HasOwnListener       = (*ClusterServiceFactory)(nil)
 	_ modules.ChangesCaddyConfig   = (*ClusterServiceFactory)(nil)
 	_ modules.ChecksCaddyConfig    = (*ClusterServiceFactory)(nil)
+	_ modules.HasStartOnlySettings = (*ClusterServiceFactory)(nil)
 )

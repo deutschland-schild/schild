@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -77,7 +78,7 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 	if err != nil {
 		return nil, err
 	}
-	if err := gw.checkSameGroup(loaded.Factories); err != nil {
+	if err := gw.checkStartOnlyOfModules(loaded.Factories); err != nil {
 		return nil, err
 	}
 	c.paused = gw.pauseChanges()
@@ -113,6 +114,22 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 		return nil, err
 	}
 	return c, nil
+}
+
+// checkStartOnlyOfModules refuses a reload that changes a setting a module reads at the
+// start only.
+func (gw *Gateway) checkStartOnlyOfModules(loaded map[string]modules.SchildServiceFactory) error {
+	var changed []string
+	for id, factory := range loaded {
+		if m, ok := factory.(modules.HasStartOnlySettings); ok {
+			changed = append(changed, m.StartOnlyChanges(gw.opts.Modules.Factories[id])...)
+		}
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	slices.Sort(changed)
+	return &StartOnlyError{Keys: changed}
 }
 
 // pauseChanges has the running services change nothing of their own, until resumeChanges
