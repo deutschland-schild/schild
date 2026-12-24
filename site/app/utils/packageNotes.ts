@@ -50,7 +50,6 @@ export const packageNotes: Record<string, string> = {
   'feature/behaviour/impl/stored_blocks': 'Reads and writes the kept blocks in the database.',
   'feature/blocked_addresses': 'Defines how the blocks for one website are set and lifted, and what their stage of the hot path needs.',
   'feature/blocked_addresses/caddymodule': 'Registers the blocks for one website as a Caddy module.',
-  'feature/blocked_addresses/for_hot_path': 'Refuses the addresses that are blocked for the website of a request.',
   'feature/blocked_addresses/impl': 'Stores the blocks for one website, and holds those in force.',
   'feature/bots': 'Says what the bot catalogue does. It has no contract.',
   'feature/bots/caddymodule': 'Registers the bot catalogue as a Caddy module.',

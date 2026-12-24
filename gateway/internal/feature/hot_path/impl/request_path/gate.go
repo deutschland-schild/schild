@@ -222,7 +222,7 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, state *requestS
 		return true
 	}
 	// What the owner of the website has blocked for it (FEAT-04). An own address wins.
-	if !state.Facts.FromOwnAddress() && g.answered(w, r, state, state.mods.BlockedAddresses.Answer(r, state.Facts)) {
+	if !state.Facts.FromOwnAddress() && g.answered(w, r, state, state.mods.BlockedAddresses.AnswerBlockedAddress(r, state.Facts)) {
 		return true
 	}
 	// Blocks of the client for all websites, and rate limits (FEAT-04 to FEAT-06).

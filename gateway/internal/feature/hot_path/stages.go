@@ -71,27 +71,6 @@ func (s noAccessLockStage) AccessLockStage() AccessLockStage { return s }
 
 func (noAccessLockStage) Answer(*http.Request, RequestFacts) StageResult { return StageResult{} }
 
-// BlockedAddressesStage refuses the addresses that somebody blocked by hand for a website.
-// The hot path does not ask it for an own address.
-type BlockedAddressesStage interface {
-	Answer(r *http.Request, facts RequestFacts) StageResult
-}
-
-type ProvidesBlockedAddressesStage interface {
-	BlockedAddressesStage() BlockedAddressesStage
-}
-
-// NoBlockedAddressesStage blocks no address.
-var NoBlockedAddressesStage ProvidesBlockedAddressesStage = noBlockedAddressesStage{}
-
-type noBlockedAddressesStage struct{}
-
-func (s noBlockedAddressesStage) BlockedAddressesStage() BlockedAddressesStage { return s }
-
-func (noBlockedAddressesStage) Answer(*http.Request, RequestFacts) StageResult {
-	return StageResult{}
-}
-
 // CrawlerStage refuses the crawlers that a website does not want. It counts them itself.
 type CrawlerStage interface {
 	Answer(r *http.Request, facts RequestFacts) StageResult
@@ -220,11 +199,10 @@ func (noGroupStage) InService() bool { return true }
 func (noGroupStage) Leaving() bool { return false }
 
 var (
-	_ AccessLockStage       = noAccessLockStage{}
-	_ BlockedAddressesStage = noBlockedAddressesStage{}
-	_ CrawlerStage          = noCrawlerStage{}
-	_ HumanCheckStage       = noHumanCheckStage{}
-	_ BehaviourStage        = noBehaviourStage{}
-	_ WatchedRequest        = notWatched{}
-	_ GroupStage            = noGroupStage{}
+	_ AccessLockStage = noAccessLockStage{}
+	_ CrawlerStage    = noCrawlerStage{}
+	_ HumanCheckStage = noHumanCheckStage{}
+	_ BehaviourStage  = noBehaviourStage{}
+	_ WatchedRequest  = notWatched{}
+	_ GroupStage      = noGroupStage{}
 )

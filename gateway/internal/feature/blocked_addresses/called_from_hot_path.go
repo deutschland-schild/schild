@@ -1,14 +1,23 @@
 package blocked_addresses
 
 import (
-	"net/netip"
-	"time"
+	"net/http"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
-// CalledFromHotPath is what runs with every request. for_hot_path calls it.
+// CalledFromHotPath is what runs with every request.
 type CalledFromHotPath interface {
-	// Match names the first block of website that covers client at that time, as the
-	// sources of a decision have it ("website_block:<id>"); nil for none. The slice belongs
-	// to the module: do not change it.
-	Match(website string, client netip.Addr, at time.Time) (sources []string)
+	// AnswerBlockedAddress refuses an address that somebody blocked by hand for the website.
+	// The hot path does not ask for an own address.
+	AnswerBlockedAddress(r *http.Request, facts hot_path.RequestFacts) hot_path.StageResult
+}
+
+// NoBlockedAddresses blocks no address. It stands for the module in a build without it.
+var NoBlockedAddresses CalledFromHotPath = noBlockedAddresses{}
+
+type noBlockedAddresses struct{}
+
+func (noBlockedAddresses) AnswerBlockedAddress(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
+	return hot_path.StageResult{}
 }

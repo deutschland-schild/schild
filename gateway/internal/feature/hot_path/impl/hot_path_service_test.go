@@ -62,8 +62,7 @@ func (m crawlersModule) Answer(*http.Request, hot_path.RequestFacts) hot_path.St
 	return hot_path.StageResult{}
 }
 
-func (m blockedAddressesModule) BlockedAddressesStage() hot_path.BlockedAddressesStage { return m }
-func (m blockedAddressesModule) Answer(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
+func (m blockedAddressesModule) AnswerBlockedAddress(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
 	m.note("blocked_addresses")
 	return hot_path.StageResult{}
 }

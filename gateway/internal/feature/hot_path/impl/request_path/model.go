@@ -16,6 +16,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -52,7 +53,7 @@ type Modules struct {
 	AccessLock hot_path.AccessLockStage
 	Crawlers   hot_path.CrawlerStage
 	// BlockedAddresses is not asked for an own address.
-	BlockedAddresses hot_path.BlockedAddressesStage
+	BlockedAddresses blocked_addresses.CalledFromHotPath
 	// Behaviour is not asked for a client without a known address.
 	Behaviour  hot_path.BehaviourStage
 	HumanCheck hot_path.HumanCheckStage
@@ -76,7 +77,7 @@ func NoModules() Modules {
 		Allowlist:        allowlist.NoAllowlist,
 		AccessLock:       hot_path.NoAccessLockStage.AccessLockStage(),
 		Crawlers:         hot_path.NoCrawlerStage.CrawlerStage(),
-		BlockedAddresses: hot_path.NoBlockedAddressesStage.BlockedAddressesStage(),
+		BlockedAddresses: blocked_addresses.NoBlockedAddresses,
 		Behaviour:        hot_path.NoBehaviourStage.BehaviourStage(),
 		HumanCheck:       hot_path.NoHumanCheckStage.HumanCheckStage(),
 		Group:            hot_path.NoGroupStage.GroupStage(),

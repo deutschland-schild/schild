@@ -29,7 +29,7 @@
 //	portal, group --> BlockedAddressesService --> schild.db
 //	                           |
 //	                           v
-//	            BlockedAddressesState <-- for_hot_path <-- request
+//	            BlockedAddressesState <-- AnswerBlockedAddress <-- request
 //
 // A block is stored before it is in force.
 //

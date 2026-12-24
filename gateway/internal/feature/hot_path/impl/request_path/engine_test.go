@@ -175,5 +175,5 @@ func useBehaviourWithBots(g *Gate, e *behaviour_engine.Engine, catalogue bots_co
 func blockForWebsite(g *Gate, blocks ...blocked_addresses_contract.BlockedAddress) {
 	state := blocked_addresses.NewBlockedAddressesState()
 	state.PutInForce(blocks)
-	alsoUse(g, Modules{BlockedAddresses: state.BlockedAddressesStage()})
+	alsoUse(g, Modules{BlockedAddresses: state})
 }

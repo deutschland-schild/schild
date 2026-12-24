@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
@@ -20,7 +21,7 @@ func TestStandardBuildHasEveryStage(t *testing.T) {
 	core.RunningModule[allowlist.CalledFromHotPath](t, gw)
 	core.RunningModule[hot_path.ProvidesAccessLockStage](t, gw)
 	core.RunningModule[hot_path.ProvidesCrawlerStage](t, gw)
-	core.RunningModule[hot_path.ProvidesBlockedAddressesStage](t, gw)
+	core.RunningModule[blocked_addresses.CalledFromHotPath](t, gw)
 	core.RunningModule[hot_path.ProvidesBehaviourStage](t, gw)
 	core.RunningModule[hot_path.ProvidesHumanCheckStage](t, gw)
 	core.RunningModule[hot_path.ProvidesGroupStage](t, gw)
