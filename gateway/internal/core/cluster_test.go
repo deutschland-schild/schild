@@ -32,7 +32,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
+	monitoring "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
@@ -971,7 +971,7 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 // hands over.
 func takesForeignRequest(h *apptest.Harness, e *reqring.RequestEntry) bool {
 	shared := core.RunningModule[cluster.HasSharedRequests](h.T, h.Gateway).SharedRequests()
-	return shared.(*for_cluster.RequestExchange).Takes(e, stateOf(h).ErasedAt, time.Now())
+	return shared.(*monitoring.RequestExchange).Takes(e, stateOf(h).ErasedAt, time.Now())
 }
 
 // A node that was away longer than the log in memory of the others reaches
