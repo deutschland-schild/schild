@@ -51,8 +51,8 @@ func (m *WAFServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 func (*WAFServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks() }
 
 var (
-	_ modules.SchildServiceFactory = (*WAFServiceFactory)(nil)
-	_ caddy.Provisioner            = (*WAFServiceFactory)(nil)
-	_ caddy.Validator              = (*WAFServiceFactory)(nil)
-	_ preflight.HasPreflightChecks = (*WAFServiceFactory)(nil)
+	_ modules.SchildServiceFactory      = (*WAFServiceFactory)(nil)
+	_ caddy.Provisioner                 = (*WAFServiceFactory)(nil)
+	_ caddy.Validator                   = (*WAFServiceFactory)(nil)
+	_ preflight.ProvidesPreflightChecks = (*WAFServiceFactory)(nil)
 )

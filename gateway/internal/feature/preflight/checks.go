@@ -8,10 +8,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/preflight"
 )
 
-// HasPreflightChecks is a factory with something to check before a start. A fresh value of
+// ProvidesPreflightChecks is a factory with something to check before a start. A fresh value of
 // each module of the build is asked, before Build and without a gateway, so its own settings
 // are empty.
-type HasPreflightChecks interface {
+type ProvidesPreflightChecks interface {
 	PreflightChecks() Checks
 }
 

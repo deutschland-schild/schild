@@ -5,9 +5,9 @@ import (
 	"time"
 )
 
-// HasGroupJobs is a module with work that is done once per period: by one
+// ProvidesGroupJobs is a module with work that is done once per period: by one
 // gateway for its whole group, or by a gateway that has no group for itself.
-type HasGroupJobs interface {
+type ProvidesGroupJobs interface {
 	GroupJobs() []GroupJob
 }
 

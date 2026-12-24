@@ -11,7 +11,7 @@
 // # API
 //
 //   - `schild preflight`: prints what it finds. Exit 1 when schild would refuse to start
-//   - HasPreflightChecks: a module says with it what it checks (its folder for_preflight)
+//   - ProvidesPreflightChecks: a module says with it what it checks (its folder for_preflight)
 //   - DroppedSettings: settings of the dashboard that a start would not apply, also for
 //     `schild status`
 //

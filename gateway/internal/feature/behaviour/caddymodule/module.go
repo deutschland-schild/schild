@@ -55,8 +55,8 @@ func (m *BehaviourServiceFactory) Build(_ context.Context, c modules.SchildCore)
 }
 
 var (
-	_ modules.SchildServiceFactory = (*BehaviourServiceFactory)(nil)
-	_ caddy.Provisioner            = (*BehaviourServiceFactory)(nil)
-	_ caddy.Validator              = (*BehaviourServiceFactory)(nil)
-	_ preflight.HasPreflightChecks = (*BehaviourServiceFactory)(nil)
+	_ modules.SchildServiceFactory      = (*BehaviourServiceFactory)(nil)
+	_ caddy.Provisioner                 = (*BehaviourServiceFactory)(nil)
+	_ caddy.Validator                   = (*BehaviourServiceFactory)(nil)
+	_ preflight.ProvidesPreflightChecks = (*BehaviourServiceFactory)(nil)
 )

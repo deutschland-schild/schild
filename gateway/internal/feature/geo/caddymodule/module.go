@@ -50,8 +50,8 @@ func (*GeoServiceFactory) PreflightChecks() preflight.Checks {
 }
 
 var (
-	_ preflight.HasPreflightChecks = (*GeoServiceFactory)(nil)
-	_ modules.SchildServiceFactory = (*GeoServiceFactory)(nil)
-	_ caddy.Provisioner            = (*GeoServiceFactory)(nil)
-	_ caddy.Validator              = (*GeoServiceFactory)(nil)
+	_ preflight.ProvidesPreflightChecks = (*GeoServiceFactory)(nil)
+	_ modules.SchildServiceFactory      = (*GeoServiceFactory)(nil)
+	_ caddy.Provisioner                 = (*GeoServiceFactory)(nil)
+	_ caddy.Validator                   = (*GeoServiceFactory)(nil)
 )

@@ -12,7 +12,7 @@ import (
 func checksOfModules() (checks []preflight.Checks) {
 	build := caddymodule.Modules()
 	for _, id := range slices.Sorted(maps.Keys(build)) {
-		if m, ok := build[id].(preflight.HasPreflightChecks); ok {
+		if m, ok := build[id].(preflight.ProvidesPreflightChecks); ok {
 			checks = append(checks, m.PreflightChecks())
 		}
 	}

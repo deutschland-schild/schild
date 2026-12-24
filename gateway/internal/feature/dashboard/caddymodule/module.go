@@ -91,11 +91,11 @@ func (m *DashboardServiceFactory) Build(_ context.Context, c modules.SchildCore)
 }
 
 var (
-	_ modules.SchildServiceFactory = (*DashboardServiceFactory)(nil)
-	_ dashboard.ReadsListener      = (*DashboardServiceFactory)(nil)
-	_ preflight.HasPreflightChecks = (*DashboardServiceFactory)(nil)
-	_ modules.ProvidesOwnListener  = (*DashboardServiceFactory)(nil)
-	_ modules.ChecksOwnListener    = (*DashboardServiceFactory)(nil)
-	_ caddy.Provisioner            = (*DashboardServiceFactory)(nil)
-	_ caddy.Validator              = (*DashboardServiceFactory)(nil)
+	_ modules.SchildServiceFactory      = (*DashboardServiceFactory)(nil)
+	_ dashboard.ReadsListener           = (*DashboardServiceFactory)(nil)
+	_ preflight.ProvidesPreflightChecks = (*DashboardServiceFactory)(nil)
+	_ modules.ProvidesOwnListener       = (*DashboardServiceFactory)(nil)
+	_ modules.ChecksOwnListener         = (*DashboardServiceFactory)(nil)
+	_ caddy.Provisioner                 = (*DashboardServiceFactory)(nil)
+	_ caddy.Validator                   = (*DashboardServiceFactory)(nil)
 )

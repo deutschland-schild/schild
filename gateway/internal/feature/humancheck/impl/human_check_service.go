@@ -244,5 +244,5 @@ var (
 	_ humancheck.CalledFromHotPath         = (*HumanCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)
 	_ cluster.ProvidesSharedValues         = (*HumanCheckService)(nil)
-	_ jobs.HasGroupJobs                    = (*HumanCheckService)(nil)
+	_ jobs.ProvidesGroupJobs               = (*HumanCheckService)(nil)
 )

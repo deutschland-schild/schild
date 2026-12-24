@@ -6,7 +6,7 @@
 //
 // # API
 //
-// Nobody calls this module. A module with such work implements HasGroupJobs, and never asks
+// Nobody calls this module. A module with such work implements ProvidesGroupJobs, and never asks
 // whether there is a group:
 //
 //	func (s *HumanCheckService) GroupJobs() []jobs.GroupJob

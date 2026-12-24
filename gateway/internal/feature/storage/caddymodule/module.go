@@ -41,6 +41,6 @@ func (*StorageServiceFactory) Build(_ context.Context, c modules.SchildCore) (mo
 func (*StorageServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks() }
 
 var (
-	_ modules.SchildServiceFactory = (*StorageServiceFactory)(nil)
-	_ preflight.HasPreflightChecks = (*StorageServiceFactory)(nil)
+	_ modules.SchildServiceFactory      = (*StorageServiceFactory)(nil)
+	_ preflight.ProvidesPreflightChecks = (*StorageServiceFactory)(nil)
 )

@@ -59,7 +59,7 @@ func DatabaseOf(gw *core.Gateway) *store.Store { return ModuleOf[storage.Storage
 
 // MetricsOf are the counters of gw, those nobody reads in a build without the module.
 func MetricsOf(gw *core.Gateway) *metrics.Metrics {
-	if m, ok := moduleOf[metrics.HasMetrics](gw); ok {
+	if m, ok := moduleOf[metrics.ProvidesMetrics](gw); ok {
 		return m.Metrics()
 	}
 	return metrics.NoMetrics.Metrics()

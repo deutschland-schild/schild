@@ -34,7 +34,7 @@ func (s *JobsService) Connect(builtModules modules.BuiltModules) error {
 		s.localNotes.store = found.Database()
 	}
 	s.ofConfig = map[string]jobs.GroupJob{}
-	for _, m := range builtModules.FindAll[jobs.HasGroupJobs]() {
+	for _, m := range builtModules.FindAll[jobs.ProvidesGroupJobs]() {
 		for _, job := range m.GroupJobs() {
 			s.ofConfig[job.Name] = job
 		}

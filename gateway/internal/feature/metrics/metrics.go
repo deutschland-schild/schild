@@ -8,8 +8,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 )
 
-// HasMetrics is the module that shows the counters.
-type HasMetrics interface {
+// ProvidesMetrics is the module that shows the counters.
+type ProvidesMetrics interface {
 	// Metrics are the counters to increment. They are the same in every config of a
 	// gateway, and never nil.
 	Metrics() *Metrics
@@ -17,7 +17,7 @@ type HasMetrics interface {
 
 // NoMetrics stands in when the build has no metrics. Its counters can be incremented, and
 // nobody reads them.
-var NoMetrics HasMetrics = noMetrics{}
+var NoMetrics ProvidesMetrics = noMetrics{}
 
 type noMetrics struct{}
 
