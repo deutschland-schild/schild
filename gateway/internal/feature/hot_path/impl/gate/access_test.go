@@ -8,10 +8,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )

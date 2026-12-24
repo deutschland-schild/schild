@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // A schild.db from a backup knows lower numbers than the audit.db next to

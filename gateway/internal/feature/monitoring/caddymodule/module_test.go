@@ -24,12 +24,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 const visitor = "203.0.113.77"

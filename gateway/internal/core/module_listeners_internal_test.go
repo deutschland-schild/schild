@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // slowListener is a module that is busy with a batch until finish is closed.

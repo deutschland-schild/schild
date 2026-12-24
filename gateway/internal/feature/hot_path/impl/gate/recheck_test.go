@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 

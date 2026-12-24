@@ -13,11 +13,11 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // WebsiteAllowlistKey is the row of schild.db with the own IPs of the websites.

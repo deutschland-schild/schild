@@ -21,7 +21,7 @@ var forbidden = []string{
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/webui",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck",
-	"github.com/deutschland-schild/schild/gateway/internal/core/store",
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store",
 	"modernc.org/sqlite",
 }
 

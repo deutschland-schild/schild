@@ -24,7 +24,7 @@ var (
 	contractsPackage = "internal/core/modules"
 	gatePackage      = "internal/feature/hot_path/impl/gate"
 	corePackage      = "internal/core"
-	storePackage     = "internal/core/store"
+	storePackage     = "internal/feature/storage/store"
 
 	// featurePackages import of each other the contract only.
 	featurePackages = []string{
@@ -43,6 +43,7 @@ var (
 		"internal/feature/metrics",
 		"internal/feature/servercheck",
 		"internal/feature/setup_wizard",
+		"internal/feature/storage",
 	}
 	// hotPathPackages must reach neither the store nor the management APIs.
 	hotPathPackages = []string{
@@ -103,6 +104,7 @@ var (
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
 		"internal/feature/servercheck",
+		"internal/feature/storage/store",
 		"internal/feature/waf",
 		"internal/feature/waf/ruleset",
 	}
@@ -260,8 +262,10 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			// a build with a contract has no implementation in it (RFC-0153). The
 			// contract of a feature can be more than one package, as waf and
 			// waf/ruleset: these may know each other.
+			// TEMPORARY: the rows of all tables lie in the storage, and some contracts
+			// name them, until each table lies with its owner.
 			ownContract := toContract && featureOf(target) == featureOf(pkgRel)
-			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract || target == corePackage) {
+			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && target != storePackage || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
 			}
 
@@ -348,6 +352,9 @@ func TestModuleImports(t *testing.T) {
 // TestClusterNamesNoFeature: the group knows the mesh and its members, and nothing of what
 // travels between them (RFC-0174, 3.3). What a feature shares it brings itself, in its folder
 // for_cluster. So a build can leave the feature out, and a new one needs no change in cluster.
+//
+// The storage is no such feature: every build has it, it shares nothing itself, and the group
+// reads and writes the shared rows in it.
 func TestClusterNamesNoFeature(t *testing.T) {
 	walkNonTestGoFiles(t, "internal/feature/cluster", func(path, _ string, file *ast.File) {
 		for _, imp := range file.Imports {
@@ -355,7 +362,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 			if err != nil {
 				continue
 			}
-			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); feature != "" && feature != "cluster" {
+			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); feature != "" && feature != "cluster" && feature != "storage" {
 				t.Errorf("%s: imports %s; let %s bring it in feature/%s/for_cluster", path, target, feature, feature)
 			}
 		}

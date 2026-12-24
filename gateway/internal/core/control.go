@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // Control answers requests on the local control path (FEAT-12 addendum,

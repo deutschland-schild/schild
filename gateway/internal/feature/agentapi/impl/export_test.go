@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // What the tests in package impl_test need of the inside.

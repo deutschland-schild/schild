@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // ReleasedClients let one client past the sources that blocked an incident

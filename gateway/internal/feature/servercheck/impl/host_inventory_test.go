@@ -28,11 +28,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/vectors"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 const exampleConfig = "../../../../../contracts/config/examples/schild.t0.yaml"

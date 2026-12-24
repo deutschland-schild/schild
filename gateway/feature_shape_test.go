@@ -23,6 +23,7 @@ import (
 // TEMPORARY: a feature leaves the list when it has the shape (RFC-0153, phase 4).
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
+	"storage",
 	"waf_crowdsec",
 }
 
@@ -301,15 +302,27 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 //
 // TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
 // gone and still listed.
+//
+// The storage is on it for each package that keeps something of its own in schild.db. It
+// goes with the events, the audit log and the incidents, which become modules, and with
+// the tables, which go to their owners.
 var coreStillImports = map[string][]string{
-	"internal/core":                   {"agentapi", "allowlist", "behaviour", "bots", "cluster", "dashboard", "hot_path", "metrics", "monitoring", "waf"},
-	"internal/core/caddymodule":       {"hot_path"},
-	"internal/core/diskbudget":        {"monitoring"},
-	"internal/core/caddy_config":      {"cluster", "hot_path"},
-	"internal/core/eventlog":          {"metrics"},
-	"internal/core/gateway_of_config": {"cluster", "hot_path"},
-	"internal/core/start_checks":      {"dashboard", "monitoring"},
-	"internal/core/status_command":    {"allowlist", "dashboard"},
+	"internal/core":                        {"agentapi", "allowlist", "behaviour", "bots", "cluster", "dashboard", "hot_path", "metrics", "monitoring", "storage", "waf"},
+	"internal/core/auditlog":               {"storage"},
+	"internal/core/auditlog/audit_command": {"storage"},
+	"internal/core/caddymodule":            {"hot_path"},
+	"internal/core/diskbudget":             {"monitoring"},
+	"internal/core/caddy_config":           {"cluster", "hot_path"},
+	"internal/core/command_line":           {"storage"},
+	"internal/core/dashboard_access":       {"storage"},
+	"internal/core/eventlog":               {"metrics", "storage"},
+	"internal/core/gateway_of_config":      {"cluster", "hot_path"},
+	"internal/core/modules":                {"storage"},
+	"internal/core/released_clients":       {"storage"},
+	"internal/core/start_checks":           {"dashboard", "monitoring", "storage"},
+	"internal/core/state_pool":             {"storage"},
+	"internal/core/status_command":         {"allowlist", "dashboard", "storage"},
+	"internal/core/storage/retention":      {"storage"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer
@@ -349,7 +362,9 @@ func TestCoreImportsNoFeature(t *testing.T) {
 // TEMPORARY: a feature leaves the list when it brings its stage into its folder for_hot_path
 // and the hot path calls the interface it defines itself (RFC-0174). The test fails for a
 // new import, and for one that is gone and still listed, so the list only shrinks.
-var hotPathStillImports = []string{"allowlist", "behaviour", "bots", "cluster", "crawlers", "geo", "humancheck", "metrics", "monitoring", "waf"}
+//
+// The storage is on it for the rows of the incidents and the released clients.
+var hotPathStillImports = []string{"allowlist", "behaviour", "bots", "cluster", "crawlers", "geo", "humancheck", "metrics", "monitoring", "storage", "waf"}
 
 // TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
 func TestHotPathImportsNoFeature(t *testing.T) {

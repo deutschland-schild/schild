@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // blocks are the running blocks of an owner of them.

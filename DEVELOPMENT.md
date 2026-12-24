@@ -33,7 +33,7 @@ python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 | --- | --- | --- |
 | Contracts between modules | `gateway/internal/core/modules` | What the core and the modules know of each other |
 | Request gate | `gateway/internal/feature/hot_path/impl/gate` | Checks each HTTP request in a fixed order |
-| Core | `gateway/internal/core/*` | What every feature needs: `caddymodule`, `gateway_of_config`, `store`, `auditlog`, `eventlog`, `sites`, `jobs`, `metrics`, `stats`, `ratelog`, `released_clients`, `diskbudget`, `host_commands` |
+| Core | `gateway/internal/core/*` | What every feature needs: `caddymodule`, `gateway_of_config`, `auditlog`, `eventlog`, `sites`, `jobs`, `metrics`, `stats`, `ratelog`, `released_clients`, `diskbudget`, `host_commands` |
 | Protections | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`: self-contained, no imports between them |
 | Other features | `gateway/internal/feature/*` | `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck` (with `host_check`, `host_agent`, `host_cli`, `host_setup`), `waf` (with `ruleset`), `waf_crowdsec` |
 | Management APIs | `gateway/internal/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |

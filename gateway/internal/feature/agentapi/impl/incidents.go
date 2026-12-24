@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 func (s *AgentAPIService) listIncidents(w http.ResponseWriter, r *http.Request) {

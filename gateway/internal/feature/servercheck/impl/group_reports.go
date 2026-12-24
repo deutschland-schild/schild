@@ -14,9 +14,9 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // Reports of the other gateways and accepted findings of the group (FEAT-15, FEAT-16).
