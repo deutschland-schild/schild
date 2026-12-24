@@ -3,13 +3,13 @@ package caddy_config
 import (
 	"encoding/json"
 	"fmt"
-	"net/netip"
 	"os"
 
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 )
 
 // SiteBlocks returns the site blocks of the operator's Caddyfile in file
@@ -18,7 +18,7 @@ import (
 // directive check.
 //
 // Each block is adapted on its own (with the global options and the named
-// routes of the file) and checked with CheckConfig, so a block is judged by
+// routes of the file) and read with site_routes, so a block is judged by
 // what it serves itself. Matching the routes of the whole adapted config by
 // host joined blocks that share a host on different listeners: an http
 // block that only redirects made the https block of the same host count
@@ -94,13 +94,13 @@ func blockAlone(path string, sbs []caddyfile.ServerBlock, idx int) (websites.Blo
 	if err != nil {
 		return websites.Block{}, err
 	}
-	chk, err := CheckConfig(raw, nil)
+	found, err := site_routes.Read(raw, nil)
 	if err != nil {
 		return websites.Block{}, err
 	}
-	b := blockFromSites(chk.Sites)
+	b := blockFromSites(found)
 	// Proxies is any backend (contract: the block reaches a backend), also
-	// one behind schild; CheckConfig lists only the unguarded ones.
+	// one behind schild; SiteRoute lists only the unguarded ones.
 	b.Proxies = b.Proxies || reachesBackend(raw)
 	return b, nil
 }
@@ -265,9 +265,9 @@ func reachesBackend(cfgJSON []byte) bool {
 
 // blockFromSites: the block runs schild when it serves something and every
 // route of it (handle_errors aside) does, at the top or in every branch
-// that reaches a backend (SiteCheck.Guarded); it proxies when one of its routes
+// that reaches a backend (SiteRoute.Guarded); it proxies when one of its routes
 // reaches a backend without schild.
-func blockFromSites(scs []SiteCheck) websites.Block {
+func blockFromSites(scs []site_routes.SiteRoute) websites.Block {
 	b := websites.Block{}
 	routes := 0
 	schild := true
@@ -300,14 +300,14 @@ func blockFromCheck(keys []string, chk CaddyfileCheck) websites.Block {
 		}
 		want[h.Key] = true
 	}
-	var scs []SiteCheck
+	var scs []site_routes.SiteRoute
 	for _, sc := range chk.Sites {
 		if sc.Errors {
 			continue
 		}
 		match := hostless && len(sc.Hosts) == 0
 		for _, sh := range sc.Hosts {
-			if h, err := websites.ParseAddress(matcherHost(sh)); err == nil && want[h.Key] {
+			if h, err := websites.ParseAddress(site_routes.AddressOfHost(sh)); err == nil && want[h.Key] {
 				match = true
 			}
 		}
@@ -316,14 +316,4 @@ func blockFromCheck(keys []string, chk CaddyfileCheck) websites.Block {
 		}
 	}
 	return blockFromSites(scs)
-}
-
-// matcherHost turns a host of a Caddy host matcher into an address
-// ParseAddress reads: an IPv6 literal (written without brackets there) gets
-// its brackets.
-func matcherHost(h string) string {
-	if a, err := netip.ParseAddr(h); err == nil && a.Is6() {
-		return "[" + h + "]"
-	}
-	return h
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 )
 
 // For every site address A of a locked website (as ParseAddress reads it),
@@ -65,7 +66,7 @@ func TestRouteOverlapsAgainstCaddy(t *testing.T) {
 			continue
 		}
 		p := prov{raw: h, m: m}
-		if a, err := websites.ParseAddress(matcherHost(h)); err == nil && a.ID() != websites.AnyID {
+		if a, err := websites.ParseAddress(site_routes.AddressOfHost(h)); err == nil && a.ID() != websites.AnyID {
 			p.key = a.Key
 		}
 		ms = append(ms, p)

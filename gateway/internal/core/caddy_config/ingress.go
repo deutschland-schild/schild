@@ -14,6 +14,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -64,9 +65,9 @@ type Ingress struct {
 
 // CaddyfileCheck is the result of the directive check on the adapted config.
 type CaddyfileCheck struct {
-	Sites    []SiteCheck `json:"sites"`
-	Errors   []string    `json:"errors,omitempty"`
-	Warnings []string    `json:"warnings,omitempty"`
+	Sites    []site_routes.SiteRoute `json:"sites"`
+	Errors   []string                `json:"errors,omitempty"`
+	Warnings []string                `json:"warnings,omitempty"`
 	// RollDisabled are the log files written with roll_disabled (one
 	// log_roll_disabled warning each, ADR-0011); the CLI prints a logrotate rule
 	// for them.
@@ -79,39 +80,6 @@ func (c *CaddyfileCheck) Err() error {
 		return nil
 	}
 	return fmt.Errorf("caddyfile: %s", strings.Join(c.Errors, "; "))
-}
-
-// SiteCheck is one site block (one top-level route of one server).
-type SiteCheck struct {
-	Server string   `json:"server"`
-	Hosts  []string `json:"hosts"`
-	// Schild: the site uses the schild directive in front of everything it
-	// serves.
-	Schild bool `json:"schild"`
-	// Listed: every host is in ingress.unprotected_sites.
-	Listed bool `json:"listed,omitempty"`
-	// Backends are reverse_proxy / php_fastcgi handlers reached without
-	// schild; Files is true when file_server is reached without schild.
-	Backends []string `json:"backends,omitempty"`
-	Files    bool     `json:"files,omitempty"`
-	// Errors: the entry is a handle_errors route of the server.
-	Errors bool `json:"errors,omitempty"`
-	// Guarded: schild runs in the site and no backend is reached without
-	// it, also when schild is not at the top but in every branch (each
-	// handle / handle_path that reaches a backend runs schild first). The
-	// validator accepts such a site, so the website derivation counts it
-	// as running schild.
-	Guarded bool `json:"-"`
-	// Reason explains a refusal that is not obvious from Backends.
-	Reason string `json:"reason,omitempty"`
-}
-
-// Name is the site's display name.
-func (s SiteCheck) Name() string {
-	if len(s.Hosts) == 0 {
-		return "every host on server " + s.Server
-	}
-	return strings.Join(s.Hosts, ", ")
 }
 
 // ReadCaddyfile reads and adapts a Caddyfile with Caddy's stock Caddyfile
