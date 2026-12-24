@@ -175,7 +175,7 @@ func (rc *recorder) record(q *countedRequest) {
 func (rc *recorder) countShard(a *trafficAccumulator, q *countedRequest, f *classifiedRequest) {
 	countRequest(&a.counters, q, f.statusIndex, f.wouldBlock, f.detection, f.pageView)
 	histRequest(&a.histograms, q)
-	countDims(&a.dimensions, f)
+	a.dimensions.count(f)
 	a.countClients(f)
 	a.path.add(f.pathTemplate, "", 1, f.stopped, f.wouldBlock, f.detection, 0)
 	if q.ASN != 0 {
@@ -183,16 +183,16 @@ func (rc *recorder) countShard(a *trafficAccumulator, q *countedRequest, f *clas
 	}
 	a.referrer.add(f.refKey, f.refLabel, 1, f.stopped, f.wouldBlock, 0, 0)
 	if q.Detection {
-		addRules(a.rule, q.Rules, f)
+		a.rule.addRules(q.Rules, f)
 	}
 	if f.siteSlot >= 0 {
-		countSite(a.siteSlot(f.siteSlot), q, f)
+		a.siteSlot(f.siteSlot).count(q, f)
 	}
 }
 
-// countDims counts the fixed-size gateway dimensions; the website top lists
+// count adds a request to the fixed-size gateway dimensions; the website top lists
 // use the same rules in siteTopLists.incDims.
-func countDims(d *dimensionCounts, f *classifiedRequest) {
+func (d *dimensionCounts) count(f *classifiedRequest) {
 	inc := func(x *dimensionCount) { x[0]++; x[1] += f.stopped; x[2] += f.wouldBlock }
 	inc(&d.country[f.countryIndex])
 	inc(&d.netClass[f.netClassIndex])
@@ -218,10 +218,10 @@ func (a *trafficAccumulator) countClients(f *classifiedRequest) {
 	}
 }
 
-// countSite counts the website part of a request (FEAT-04). siteAccumulator has neither
+// count adds the website part of a request (FEAT-04). siteAccumulator has neither
 // dims nor a gateway country top list; the small enums and the top lists are
 // mirrored in siteTopLists.
-func countSite(st *siteAccumulator, q *countedRequest, f *classifiedRequest) {
+func (st *siteAccumulator) count(q *countedRequest, f *classifiedRequest) {
 	countRequest(&st.counters, q, f.statusIndex, f.wouldBlock, f.detection, f.pageView)
 	histRequest(&st.histograms, q)
 	if f.visitor {
@@ -241,7 +241,7 @@ func countSite(st *siteAccumulator, q *countedRequest, f *classifiedRequest) {
 		t.country.add(countryCode(f.countryIndex), "", 1, f.stopped, f.wouldBlock, 0, 0)
 		t.referrer.add(f.refKey, f.refLabel, 1, f.stopped, f.wouldBlock, 0, 0)
 		if q.Detection {
-			addRules(t.rule, q.Rules, f)
+			t.rule.addRules(q.Rules, f)
 		}
 	}
 }
@@ -259,7 +259,7 @@ func (t *siteTopLists) incDims(f *classifiedRequest) {
 }
 
 // addRules counts the rule ids of a WAF detection.
-func addRules(rule *topTable, ids []string, f *classifiedRequest) {
+func (rule *topTable) addRules(ids []string, f *classifiedRequest) {
 	for _, id := range ids {
 		rule.add(id, "", 1, f.stopped, f.wouldBlock, 0, 0)
 	}
@@ -277,7 +277,7 @@ func (rc *recorder) addToRequestRing(q *countedRequest, ep, path, siteID, refKey
 		ASN: q.ASN, Method: uint8(mi), NetClass: uint8(nc), UAClass: uint8(ua.Class), Browser: uint8(ua.Browser), OS: uint8(ua.OS),
 		Device: uint8(ua.Device), BotCat: bot.Category, Bot: bot.ID, Verif: bot.Verification, PageView: pageView, Pin: q.Pin, Dur: uint8(cm.BucketOf(milliseconds(q.Total))),
 		Score: uint16(min(max(q.Score, 0), 10000)), BytesOut: uint32(min(max(q.BytesOut, 0), math.MaxUint32)), WBReason: reqring.WouldBlockReasonIndex(q.WBReason),
-		Outcome: ringOutcome(q), Crawler: q.Crawler}
+		Outcome: q.ringOutcome(), Crawler: q.Crawler}
 	if ci < nCountries-1 {
 		e.Country = [2]byte{byte('A' + ci/26), byte('A' + ci%26)}
 	}
@@ -285,7 +285,7 @@ func (rc *recorder) addToRequestRing(q *countedRequest, ep, path, siteID, refKey
 }
 
 // ringOutcome maps the class of a request to its RequestOutcome.
-func ringOutcome(q *countedRequest) uint8 {
+func (q *countedRequest) ringOutcome() uint8 {
 	switch q.Class {
 	case classForwarded:
 		if q.WouldBlock {
