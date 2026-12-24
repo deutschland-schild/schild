@@ -25,7 +25,7 @@ import (
 // why when the new set does not build.
 func TestRulesSyncRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	data := filepath.Dir(h.Gateway.Store.Path())
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
@@ -85,8 +85,8 @@ func TestRulesSyncNoGateway(t *testing.T) {
 // and the image's rules run at once.
 func TestCrowdsecResetRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	data := filepath.Dir(h.Gateway.Store.Path())
-	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
+	if err := apptest.DatabaseOf(h.Gateway).Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	release, err := host_commands.Lock(data)
@@ -102,7 +102,7 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 	if !strings.Contains(out.String(), "through the running schild") || !strings.Contains(out.String(), "set image") {
 		t.Fatalf("%s", out.String())
 	}
-	if _, err := h.Gateway.Store.Get(context.Background(), crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
+	if _, err := apptest.DatabaseOf(h.Gateway).Get(context.Background(), crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("stored set still there: %v", err)
 	}
 }
@@ -110,8 +110,8 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 // FEAT-02: with schild stopped, the command drops the row itself.
 func TestCrowdsecResetStopped(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	data := filepath.Dir(h.Gateway.Store.Path())
-	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
+	if err := apptest.DatabaseOf(h.Gateway).Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {
@@ -137,8 +137,8 @@ func TestCrowdsecResetStopped(t *testing.T) {
 // With a gateway that does not answer, nothing changes.
 func TestCrowdsecResetRefused(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	data := filepath.Dir(h.Gateway.Store.Path())
-	if err := h.Gateway.Store.Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
+	if err := apptest.DatabaseOf(h.Gateway).Put(context.Background(), crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	release, err := host_commands.Lock(data)
@@ -149,7 +149,7 @@ func TestCrowdsecResetRefused(t *testing.T) {
 	if err := impl.ResetCrowdsec(context.Background(), "test-node", data, "deploy", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("err %v, want refused", err)
 	}
-	if _, err := h.Gateway.Store.Get(context.Background(), crowdsec.StoreKey); err != nil {
+	if _, err := apptest.DatabaseOf(h.Gateway).Get(context.Background(), crowdsec.StoreKey); err != nil {
 		t.Fatalf("row gone although refused: %v", err)
 	}
 }
@@ -202,7 +202,7 @@ func TestAuditRulesCommands(t *testing.T) {
 		}
 	})
 
-	if err := h.Gateway.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	e = test_commands.NewAuditEntry(t, data, "rule_repository.reset", "cli:rules reset", func() {
@@ -216,7 +216,7 @@ func TestAuditRulesCommands(t *testing.T) {
 
 	// Stopped: the command drops the stored set itself, in one transaction
 	// with its entry. Without a stored set nothing changes.
-	if err := h.Gateway.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {

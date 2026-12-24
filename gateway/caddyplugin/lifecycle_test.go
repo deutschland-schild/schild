@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -240,6 +241,18 @@ func gateOf(t *testing.T, a *App) *request_path.Gate {
 func gateIn(gw *core.Gateway) *request_path.Gate {
 	return gw.HotPath().(*hot_path.HotPathService).Gate()
 }
+
+// moduleIn is the module of a running gateway that is an M. The test binary has all of them.
+func moduleIn[M any](gw *core.Gateway) (found M) {
+	for _, m := range gw.RunningModules() {
+		if m, ok := m.(M); ok {
+			return m
+		}
+	}
+	return found
+}
+
+func databaseOf(gw *core.Gateway) *store.Store { return moduleIn[storage.Storage](gw).Database() }
 
 // sessionOf is the running gateway behind a loaded config.
 func sessionOf(a *App) *core.Gateway { return a.st.app }

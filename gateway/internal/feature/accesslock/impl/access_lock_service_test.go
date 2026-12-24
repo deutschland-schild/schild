@@ -40,7 +40,7 @@ func TestChangesOfALockWaitWhilePaused(t *testing.T) {
 			return err
 		}, http.StatusOK, http.StatusServiceUnavailable},
 		{"the group has no lock", func() error {
-			stored, err := h.Gateway.Store.Get(t.Context(), impl.StoreKey)
+			stored, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), impl.StoreKey)
 			if err != nil {
 				return err
 			}

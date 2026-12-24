@@ -69,11 +69,11 @@ func seed(t *testing.T, h *apptest.Harness) {
 	h.Visit("GET", "/?q=%27%20OR%201%3D1--", "203.0.113.50", "", "")
 	h.Flush()
 	ctx := context.Background()
-	if err := h.Gateway.Store.Put(ctx, "settings_overlay_v1", []byte(`{"retention":{"events_days":14}}`)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(ctx, "settings_overlay_v1", []byte(`{"retention":{"events_days":14}}`)); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	if err := stored_blocks.NewStoredBlocks(h.Gateway.Store).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.51", KeyBits: 32, NetClass: "unknown", Source: "behaviour:login_bruteforce",
+	if err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.51", KeyBits: 32, NetClass: "unknown", Source: "behaviour:login_bruteforce",
 		Level: 1, DurationS: 600, Since: now.Format(time.RFC3339), Until: now.Add(10 * time.Minute).Format(time.RFC3339), Incident: "K7QM-4XWD"}); err != nil {
 		t.Fatal(err)
 	}
@@ -146,8 +146,8 @@ func firstRun(t *testing.T, h *apptest.Harness) bool {
 func TestResetPasswordRunningGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	seed(t, h)
-	data := filepath.Dir(h.Gateway.Store.Path())
-	before := takeSnapshot(t, h.Gateway.Store)
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
+	before := takeSnapshot(t, apptest.DatabaseOf(h.Gateway))
 	if before.events == 0 || before.blocks != 1 || before.overlay == "" {
 		t.Fatalf("seed: %+v", before)
 	}
@@ -183,14 +183,14 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 	if got := setupRemote(t, h, r.Code); got != 409 {
 		t.Fatalf("second setup with the same code: %d, want 409", got)
 	}
-	if stored_accounts.NewStoredAccounts(h.Gateway.Store).PendingSetupHash(context.Background()) != nil {
+	if stored_accounts.NewStoredAccounts(apptest.DatabaseOf(h.Gateway)).PendingSetupHash(context.Background()) != nil {
 		t.Fatal("pending setup hash kept after setup")
 	}
 	h.Flush()
-	if after := takeSnapshot(t, h.Gateway.Store); after != before {
+	if after := takeSnapshot(t, apptest.DatabaseOf(h.Gateway)); after != before {
 		t.Fatalf("reset touched events, settings or blocks:\nbefore %+v\nafter  %+v", before, after)
 	}
-	as := auditEvents(t, h.Gateway.Store)
+	as := auditEvents(t, apptest.DatabaseOf(h.Gateway))
 	if len(as) != 1 || as[0] != (events.AccessReset{Via: "control_path", UsersRemoved: 1, SessionsEnded: r.Sessions, HostUser: "deploy"}) {
 		t.Fatalf("audit %+v", as)
 	}
@@ -203,8 +203,8 @@ func TestResetPasswordStopped(t *testing.T) {
 	dir := apptest.ShortDir(t)
 	h := apptest.New(t, apptest.Options{Dir: dir})
 	seed(t, h)
-	data := filepath.Dir(h.Gateway.Store.Path())
-	before := takeSnapshot(t, h.Gateway.Store)
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
+	before := takeSnapshot(t, apptest.DatabaseOf(h.Gateway))
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestResetPasswordStopped(t *testing.T) {
 func TestResetPasswordRefused(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	seed(t, h)
-	data := filepath.Dir(h.Gateway.Store.Path())
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +275,7 @@ func TestResetPasswordRefused(t *testing.T) {
 	if code, _ := h.API("GET", "/overview", nil); code != 200 {
 		t.Fatalf("session ended although refused: %d", code)
 	}
-	if !stored_accounts.NewStoredAccounts(h.Gateway.Store).HasUsers(context.Background()) || len(auditEvents(t, h.Gateway.Store)) != 0 {
+	if !stored_accounts.NewStoredAccounts(apptest.DatabaseOf(h.Gateway)).HasUsers(context.Background()) || len(auditEvents(t, apptest.DatabaseOf(h.Gateway))) != 0 {
 		t.Fatal("store changed although refused")
 	}
 }
@@ -291,7 +291,7 @@ func TestResetPasswordNoStore(t *testing.T) {
 // code once a password is set or after a reset.
 func TestSetupCodeCommand(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	data := filepath.Dir(h.Gateway.Store.Path())
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	// Not running (no control path): a clear error, nothing created.
 	if _, err := impl.SetupCode(context.Background(), data, "deploy"); err == nil || !strings.Contains(err.Error(), "start schild") {
 		t.Fatalf("without a control path: %v", err)

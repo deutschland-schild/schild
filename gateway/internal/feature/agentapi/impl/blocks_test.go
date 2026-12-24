@@ -42,7 +42,7 @@ func incidentOf(t *testing.T, a *apptestAgent, ip string) (incident, eventID str
 	t.Helper()
 	a.h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", ip, "", "")
 	a.h.Flush()
-	rows, _, err := stored_events.ListEvents(t.Context(), a.h.Gateway.Store, stored_events.EventFilter{IP: ip}, 0, 10)
+	rows, _, err := stored_events.ListEvents(t.Context(), apptest.DatabaseOf(a.h.Gateway), stored_events.EventFilter{IP: ip}, 0, 10)
 	if err != nil || len(rows) == 0 {
 		t.Fatalf("no event of %s: %v", ip, err)
 	}
@@ -91,7 +91,7 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 	}
 	// The block event and the mark for the dashboard.
 	a.h.Flush()
-	inc, err := stored_events.GetIncident(t.Context(), a.h.Gateway.Store, res.Incident)
+	inc, err := stored_events.GetIncident(t.Context(), apptest.DatabaseOf(a.h.Gateway), res.Incident)
 	if err != nil || len(inc.Sources) != 1 || inc.Sources[0] != "agent:"+contractapi.TokenID(tok) {
 		t.Fatalf("incident %+v %v", inc, err)
 	}
@@ -116,7 +116,7 @@ func TestAgentBlockObserveRecordsWouldBlock(t *testing.T) {
 		t.Fatal("observe blocked somebody")
 	}
 	a.h.Flush()
-	if _, err := stored_events.GetEvent(t.Context(), a.h.Gateway.Store, res.EventID); err != nil {
+	if _, err := stored_events.GetEvent(t.Context(), apptest.DatabaseOf(a.h.Gateway), res.EventID); err != nil {
 		t.Fatalf("no record: %v", err)
 	}
 	if len(engine(a.h).RunningBlocks()) != 0 {
@@ -304,7 +304,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 	serverOf(a.h).Blocks.Incident = func(in *stored_events.Incident) { queued = append(queued, in) }
 	release := func(context.Context) {
 		for _, in := range queued {
-			if err := stored_events.InsertIncident(t.Context(), a.h.Gateway.Store, in); err != nil {
+			if err := stored_events.InsertIncident(t.Context(), apptest.DatabaseOf(a.h.Gateway), in); err != nil {
 				t.Error(err)
 			}
 		}
@@ -320,7 +320,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 		t.Fatal("still blocked after the lift")
 	}
 	apptest.Module[*behaviourimpl.BehaviourService](a.h).FlushBlocks()
-	in, err := stored_events.GetIncident(t.Context(), a.h.Gateway.Store, res.Incident)
+	in, err := stored_events.GetIncident(t.Context(), apptest.DatabaseOf(a.h.Gateway), res.Incident)
 	if err != nil || in.Status != "unblocked" {
 		t.Fatalf("row after the lift: %v %+v", err, in)
 	}
@@ -352,7 +352,7 @@ func TestAgentBlockKept(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	apptest.Module[*behaviourimpl.BehaviourService](a.h).FlushBlocks()
-	rows, err := stored_blocks.NewStoredBlocks(a.h.Gateway.Store).List(t.Context())
+	rows, err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(a.h.Gateway)).List(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].Source != "agent:"+contractapi.TokenID(tok) || rows[0].DurationS != 200000 {
 		t.Fatalf("%v %+v", err, rows)
 	}

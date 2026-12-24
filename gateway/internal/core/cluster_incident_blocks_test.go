@@ -19,6 +19,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
@@ -114,7 +115,7 @@ func (g *groupNode) unblock(t *testing.T, incident, ip string) {
 func (g *groupNode) unblockOf(t *testing.T, incident, ip, source string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := stored_events.InsertIncident(store.Foreign(ctx), g.h.Gateway.Store, &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []string{source}}); err != nil {
+	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.h.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []string{source}}); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := g.h.API("POST", "/incidents/"+incident+"/unblock", map[string]any{}); code != 200 {
@@ -138,7 +139,7 @@ func agentGroup(t *testing.T, names ...string) []*groupNode {
 func (g *groupNode) agentLift(t *testing.T, incident, ip string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := stored_events.InsertIncident(store.Foreign(ctx), g.h.Gateway.Store, &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
+	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.h.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
 		t.Fatal(err)
 	}
 	if w := g.agentCall(t, "POST", "/agent/v0/incidents/"+incident+"/lift", `{"reason":"false alarm"}`); w.Code != 200 {
@@ -553,7 +554,7 @@ func TestErasureEndsTheBlockANodeBringsBack(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.h.Gateway)).HasUsers(ctx) })
 	const ip, x, y = "203.0.113.40", "JJJJ-AAA2", "JJJJ-AAA3"
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
@@ -638,7 +639,7 @@ func TestBlockRecordWithALaterClockDoesNotBeatItsLift(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	const ip, x = "203.0.113.42", "LLLL-AAA2"
-	if err := stored_events.LiftIncidents(ctx, a.h.Gateway.Store, time.Now(), x); err != nil {
+	if err := stored_events.LiftIncidents(ctx, apptest.DatabaseOf(a.h.Gateway), time.Now(), x); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the lift", func() bool { return holds(t, b, contract.ClassLifts, x) })
@@ -744,7 +745,7 @@ func TestBoundOfBlocksDoesNotHoldALiftBack(t *testing.T) {
 	}
 	// A lift of an incident the node holds no block of: the bound stays
 	// reached while it leaves.
-	if err := stored_events.LiftIncidents(ctx, a.h.Gateway.Store, time.Now(), "PPPP-9999"); err != nil {
+	if err := stored_events.LiftIncidents(ctx, apptest.DatabaseOf(a.h.Gateway), time.Now(), "PPPP-9999"); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 took the lift", func() bool { return holds(t, b, contract.ClassLifts, "PPPP-9999") })
@@ -778,7 +779,7 @@ func TestHashOfBlocksIsTheSameOnEveryNode(t *testing.T) {
 	}
 	b.release(t, ip2)
 	// The lift of one incident of a client that has two blocks.
-	if err := stored_events.LiftIncidents(context.Background(), c.h.Gateway.Store, time.Now(), x); err != nil {
+	if err := stored_events.LiftIncidents(context.Background(), apptest.DatabaseOf(c.h.Gateway), time.Now(), x); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range nodes {
@@ -822,7 +823,7 @@ func TestKnownIncidentNumberIsNotDrawnAgain(t *testing.T) {
 	b.h.Login()
 	const ip, block, lift, fresh = "203.0.113.54", "RRRR-AAA2", "RRRR-AAA3", "RRRR-AAA5"
 	a.block("192.0.2.10", block, 15*time.Minute) // on the allowlist of web-2: a record, no block and no incident there
-	if err := stored_events.LiftIncidents(ctx, a.h.Gateway.Store, time.Now(), lift); err != nil {
+	if err := stored_events.LiftIncidents(ctx, apptest.DatabaseOf(a.h.Gateway), time.Now(), lift); err != nil {
 		t.Fatal(err)
 	}
 	// The node notes a number when the handler of the record ran, a moment

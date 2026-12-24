@@ -73,7 +73,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	if r := h2.Visit("GET", "/", "203.0.113.50", "", ""); r.StatusCode != 403 {
 		t.Fatalf("restored block not enforced: %d", r.StatusCode)
 	}
-	rows, _ := stored_blocks.NewStoredBlocks(h2.Gateway.Store).List(context.Background())
+	rows, _ := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h2.Gateway)).List(context.Background())
 	if len(rows) != 2 {
 		t.Fatalf("ended or wrong rows not deleted at start: %+v", rows)
 	}
@@ -107,7 +107,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 		return !ok
 	})
 	h2.Gateway.FlushBlocks()
-	if rows, _ := stored_blocks.NewStoredBlocks(h2.Gateway.Store).List(context.Background()); len(rows) != 0 {
+	if rows, _ := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h2.Gateway)).List(context.Background()); len(rows) != 0 {
 		t.Fatalf("rows left: %+v", rows)
 	}
 }

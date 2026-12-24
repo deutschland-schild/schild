@@ -17,9 +17,11 @@ import (
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	monitoringimpl "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // ConfigHash is the config version the agent API shows (tests).
@@ -39,12 +41,31 @@ func (gw *Gateway) SettingsDropped() bool {
 }
 
 // EventLog is the one of the config that runs.
-func (gw *Gateway) EventLog() events.EventLog { return gw.modules.Load().events }
+func (gw *Gateway) EventLog() events.EventLog {
+	m, _ := modules.FindRequired[events.EventLog](gw.modules.Load().running)
+	return m
+}
 
-// MonitorImpl and Ring are the monitoring behind Monitor and Requests.
-func (gw *Gateway) MonitorImpl() *monitoringimpl.Monitor { return gw.Monitor.(*monitoringimpl.Monitor) }
+// database is schild.db.
+func (gw *Gateway) database() *store.Store {
+	m, _ := modules.FindRequired[storage.Storage](gw.modules.Load().running)
+	return m.Database()
+}
 
-func (gw *Gateway) Ring() *request_ring.RequestRing { return gw.Requests.(*request_ring.RequestRing) }
+// monitoring is the module schild.monitoring of the config that runs.
+func (gw *Gateway) monitoring() monitoring.Monitoring {
+	m, _ := modules.FindRequired[monitoring.Monitoring](gw.modules.Load().running)
+	return m
+}
+
+// MonitorImpl and Ring are what the monitoring counts and the requests it keeps.
+func (gw *Gateway) MonitorImpl() *monitoringimpl.Monitor {
+	return gw.monitoring().Numbers().(*monitoringimpl.Monitor)
+}
+
+func (gw *Gateway) Ring() *request_ring.RequestRing {
+	return gw.monitoring().Requests().(*request_ring.RequestRing)
+}
 
 // behaviour is the module schild.behaviour of the config that runs.
 func (gw *Gateway) behaviour() *impl.BehaviourService {

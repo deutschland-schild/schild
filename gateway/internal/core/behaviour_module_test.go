@@ -77,7 +77,7 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 	const runtimeConfigKey = "behaviour_runtime_config_v1"
 	old := `{"behaviour":{"scenarios":{"path_probing":{"mode":"off","thresholds":{"count":33}}},"preset_limit_modes":{"preset-wordpress-login":"observe"},"distributed":{"detectors":{"route_wave":{"mode":"respond"}}}},"retention":{"raw_ip_days":3}}`
 	h := apptest.New(t, apptest.Options{})
-	if err := h.Gateway.Store.Put(t.Context(), core.OverlayKey, []byte(old)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), core.OverlayKey, []byte(old)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {
@@ -92,10 +92,10 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 		if h.Gateway.Config().Retention.RawIPDays != 3 || h.Gateway.SettingsDropped() || apptest.Module[behaviour.Rules](h).SettingsDropped() {
 			t.Error("the other settings of the overlay are not in force")
 		}
-		if raw, err := h.Gateway.Store.Get(t.Context(), core.OverlayKey); err != nil || string(raw) != old {
+		if raw, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), core.OverlayKey); err != nil || string(raw) != old {
 			t.Errorf("the old value: %s %v", raw, err)
 		}
-		if _, err := h.Gateway.Store.Get(t.Context(), runtimeConfigKey); err != nil {
+		if _, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), runtimeConfigKey); err != nil {
 			t.Errorf("the new key: %v", err)
 		}
 	}
@@ -115,7 +115,7 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 func TestAWaveOutlivesAReload(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"behaviour": `{"presets": ["wordpress"], "distributed": {"detectors": {"route_wave": {"mode": "respond"}}}}`}})
-	if err := h.Gateway.SetInstalledAt(t.Context(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := apptest.SetInstalledAt(t.Context(), h.Gateway, time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	before := h.Gateway.Engine()

@@ -72,7 +72,7 @@ func agentLog(a *apptestAgent, tok string) *audittest.Log {
 func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	t.Helper()
 	h.WaitFor("the outbox to be moved to audit.db", func() bool {
-		n, _, err := outbox.CountWaiting(context.Background(), h.Gateway.Store)
+		n, _, err := outbox.CountWaiting(context.Background(), apptest.DatabaseOf(h.Gateway))
 		return err == nil && n == 0
 	})
 	out := map[string][]byte{}
@@ -84,7 +84,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	if out[audit_log.FileName] == nil {
 		t.Fatalf("no %s in %s", audit_log.FileName, filepath.Join(h.Dir, "data"))
 	}
-	rows, err := outbox.Waiting(context.Background(), h.Gateway.Store, 100000)
+	rows, err := outbox.Waiting(context.Background(), apptest.DatabaseOf(h.Gateway), 100000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestAuditMatrixAgent(t *testing.T) {
 		pk := integration.NewKey()
 		pkID := integration.KeyID(pk)
 		signKey := base64.StdEncoding.EncodeToString(integration.NewSignKey())
-		pks := portal_api_keys.NewStore(a.h.Gateway.Store)
+		pks := portal_api_keys.NewStore(apptest.DatabaseOf(a.h.Gateway))
 		if err := pks.Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
 			return append(list, portal_api_keys.Key{
 				ID: pkID, Hash: integration.HashKey(pk), SignKey: signKey,
@@ -259,7 +259,7 @@ func TestAuditMatrixAgent(t *testing.T) {
 		// always bring it on a busy CI machine, so the test waits for it.
 		a.h.Flush()
 		a.h.WaitFor("the incident is stored as unblocked", func() bool {
-			in, err := stored_events.GetIncident(context.Background(), a.h.Gateway.Store, blocked)
+			in, err := stored_events.GetIncident(context.Background(), apptest.DatabaseOf(a.h.Gateway), blocked)
 			return err == nil && in.Status == "unblocked"
 		})
 		m.call(t, "POST", path, guardTok, `{"reason":"again"}`, 200)

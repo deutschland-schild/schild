@@ -67,7 +67,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 			t.Fatalf("attack: %d", code)
 		}
 		h.Flush()
-		return blockedFrom(t, h.Gateway.Store)
+		return blockedFrom(t, apptest.DatabaseOf(h.Gateway))
 	}
 	if got := attack(); got != "ZZ" {
 		t.Fatalf("country of 127.0.0.1 %q, want none", got)
@@ -160,7 +160,7 @@ func TestGatewayWithoutGeo(t *testing.T) {
 		t.Errorf("attack: %d", w.Code)
 	}
 	apptest.EventsOf(gw).Flush(t.Context())
-	if got := blockedFrom(t, gw.Store); got != "ZZ" {
+	if got := blockedFrom(t, apptest.DatabaseOf(gw)); got != "ZZ" {
 		t.Errorf("country %q, want ZZ", got)
 	}
 	if got := core.RunningModule[*dashboard.DashboardService](t, gw).GeoOf(mustAddr("203.0.113.5")); got.Country != "ZZ" || got.NetClass != "unknown" || apptest.HotPathOf(gw).NetClass(mustAddr("203.0.113.5")) != "unknown" {

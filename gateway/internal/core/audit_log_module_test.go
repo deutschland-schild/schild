@@ -63,7 +63,7 @@ func TestAGatewayWithoutTheAuditLogTakesChanges(t *testing.T) {
 	if err != nil || gw.Config().Retention.RawIPDays != days {
 		t.Fatalf("a change without an audit log: %v", err)
 	}
-	if n, _, err := outbox.CountWaiting(t.Context(), gw.Store); err != nil || n != 0 {
+	if n, _, err := outbox.CountWaiting(t.Context(), apptest.DatabaseOf(gw)); err != nil || n != 0 {
 		t.Errorf("%d entries wait for a log that is not there (%v)", n, err)
 	}
 }

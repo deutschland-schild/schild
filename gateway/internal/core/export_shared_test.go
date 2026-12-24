@@ -31,7 +31,7 @@ const (
 // TakeRulesOfGroup is what the group does with changed settings of the rules, in a build
 // without the module schild.waf.
 func (gw *Gateway) TakeRulesOfGroup(ctx context.Context, value string) error {
-	old, _ := gw.Store.Get(ctx, RulesKey) // nil without one
+	old, _ := gw.database().Get(ctx, RulesKey) // nil without one
 	stored, err := modules.FindRequired[cluster.SharesForAbsentModules](gw.RunningModules())
 	if err != nil {
 		return err

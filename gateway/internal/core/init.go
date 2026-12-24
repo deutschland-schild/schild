@@ -6,7 +6,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
 
@@ -35,7 +34,6 @@ func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	if cfg.Profile == "test" {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
-	gw.Metrics = metrics.NoMetrics.Metrics() // until the modules are made (useMetrics)
 	gw.UseWebsites(gw.firstWebsites(cfg))
 	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Websites()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
@@ -49,15 +47,7 @@ func (gw *Gateway) wireManagement(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	gw.useMetrics(set.metrics.Metrics())
 	gw.useModules(ctx, set)
-	gw.showMonitoring(set)
 	gw.recordSchildYAML(ctx)
 	return nil
-}
-
-// useMetrics has the parts of the gateway that are no modules count in the metrics of the
-// module. Once: it has the same ones in every config, and nothing runs yet that counts.
-func (gw *Gateway) useMetrics(m *metrics.Metrics) {
-	gw.Metrics = m
 }

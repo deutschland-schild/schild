@@ -76,7 +76,7 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	ctx := context.Background()
 	sitesOf := func(outcome string) []string {
 		t.Helper()
-		rows, _, err := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{Outcome: outcome}, 0, 20)
+		rows, _, err := stored_events.ListEvents(ctx, apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{Outcome: outcome}, 0, 20)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	}
 	// Off: the request reads as on a gateway without the rules. Its event
 	// names no rule and has no score.
-	rows, _, err := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{}, 0, 50)
+	rows, _, err := stored_events.ListEvents(ctx, apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{}, 0, 50)
 	if err != nil {
 		t.Fatal(err)
 	}

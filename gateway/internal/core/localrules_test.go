@@ -68,7 +68,7 @@ func (r *rulesDir) reload() host_commands.Response {
 }
 
 func (r *rulesDir) count(result string) float64 {
-	return testutil.ToFloat64(r.h.Gateway.Metrics.LocalRulesReloads.WithLabelValues(result))
+	return testutil.ToFloat64(apptest.MetricsOf(r.h.Gateway).LocalRulesReloads.WithLabelValues(result))
 }
 
 // The case of the measurement: an exception for one rule on one path, no restart.
@@ -160,7 +160,7 @@ func TestNoBrakeShowsInTheGauge(t *testing.T) {
 	}
 	r := newRules(t)
 	deadline := time.Now().Add(10 * time.Second)
-	for testutil.ToFloat64(r.h.Gateway.Metrics.MemoryPressure) != bodylimit.PressureUnknown {
+	for testutil.ToFloat64(apptest.MetricsOf(r.h.Gateway).MemoryPressure) != bodylimit.PressureUnknown {
 		if time.Now().After(deadline) {
 			t.Fatal("the gauge says calm")
 		}

@@ -27,7 +27,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		"rate_limits": [{"id": "search", "label": "Suche", "route": "/search", "methods": ["GET"], "limit": 2, "per": "1m", "mode": "block"}]}`}})
 	h.Login()
 	// Scenarios act only after the learning period.
-	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := apptest.SetInstalledAt(context.Background(), h.Gateway, time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	const attacker = "198.51.100.7"

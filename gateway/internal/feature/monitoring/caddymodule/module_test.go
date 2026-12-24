@@ -104,7 +104,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 func TestWhatTheGatewayHandsOver(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	for _, when := range []string{"after the start", "after a reload"} {
-		m := h.Gateway.Monitor.(*impl.Monitor)
+		m := apptest.NumbersOf(h.Gateway).(*impl.Monitor)
 		now := time.Now()
 		m.Sample(now)
 		s, limits, retention := m.Snapshot(now).Schild, apptest.InspectStageOf(h.Gateway).EvalLimits(), h.Gateway.Config().Retention

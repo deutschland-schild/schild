@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 )
 
@@ -176,7 +177,7 @@ func TestEventStreamEndsWithTokenRevocation(t *testing.T) {
 		t.Fatal("event stream ended before revocation")
 	case <-time.After(250 * time.Millisecond):
 	}
-	if err := a.h.Gateway.Store.RevokeAgentToken(context.Background(), contractapi.TokenID(a.token), time.Now()); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).RevokeAgentToken(context.Background(), contractapi.TokenID(a.token), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	select {

@@ -358,7 +358,7 @@ func TestReloadIsAudited(t *testing.T) {
 	s := startIngress(t, "a.example.test")
 	applied := func() (n int) {
 		t.Helper()
-		entries, _, err := s.app.Audit.List(t.Context(), audit_log.Filter{}, "", audit_log.MaxPage)
+		entries, _, err := moduleIn[audit_log.AuditLog](s.app).List(t.Context(), audit_log.Filter{}, "", audit_log.MaxPage)
 		if err != nil {
 			t.Fatal(err)
 		}

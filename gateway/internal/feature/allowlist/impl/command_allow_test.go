@@ -20,7 +20,7 @@ import (
 func TestAllowRmHonoursConfig(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	cfg := filepath.Join(h.Dir, "schild.yaml")
-	data := filepath.Dir(h.Gateway.Store.Path())
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	if err := impl.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestAuditAllowCommand(t *testing.T) {
 			t.Setenv("SUDO_USER", "deploy")
 			h := apptest.New(t, apptest.Options{})
 			cfg := filepath.Join(h.Dir, "schild.yaml")
-			data := filepath.Dir(h.Gateway.Store.Path())
+			data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 			if stopped {
 				if err := h.Stop(); err != nil {
 					t.Fatal(err)

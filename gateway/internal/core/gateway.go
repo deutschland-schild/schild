@@ -10,10 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
@@ -71,17 +67,8 @@ type Gateway struct {
 
 	// Identity is SchildCore.Gateway.
 	Identity *modules.GatewayIdentity
-	// Store is schild.db, from useStorage on. The storage opened it and closes it.
-	Store *store.Store
-	// Audit is the audit log of the modules, from useStorage on. TEMPORARY: for tests.
-	Audit   audit_log.AuditLog
-	Metrics *metrics.Metrics
 
 	started time.Time
-	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
-	Monitor monitoring.Numbers
-	// Requests is the request ring (FEAT-11); nil when off.
-	Requests monitoring.Requests
 	// modules are those of the config that runs (modules.go).
 	modules atomic.Pointer[moduleSet]
 	// websites are those of the config that runs (Websites, UseWebsites).

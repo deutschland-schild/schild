@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -23,7 +24,7 @@ func TestAChangeMadeWhileTheSyncWritesAValueIsKept(t *testing.T) {
 	ctx := context.Background()
 	const key = "lost_update_v1"
 	put := func(g *groupNode, v string) {
-		if err := g.h.Gateway.Store.Put(ctx, key, []byte(v)); err != nil {
+		if err := apptest.DatabaseOf(g.h.Gateway).Put(ctx, key, []byte(v)); err != nil {
 			t.Error(err)
 		}
 	}
@@ -56,12 +57,12 @@ func TestARowWrittenWhileTheSyncReplacesATableIsKept(t *testing.T) {
 	ctx := context.Background()
 	add := func(g *groupNode, id, ip string) {
 		e := &store.AllowEntry{ID: id, IP: ip, Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
-		if err := g.h.Gateway.Store.AddAllow(ctx, e); err != nil {
+		if err := apptest.DatabaseOf(g.h.Gateway).AddAllow(ctx, e); err != nil {
 			t.Error(err)
 		}
 	}
 	holds := func(g *groupNode, ids ...string) bool {
-		rows, err := g.h.Gateway.Store.ListAllow(ctx)
+		rows, err := apptest.DatabaseOf(g.h.Gateway).ListAllow(ctx)
 		if err != nil {
 			return false
 		}

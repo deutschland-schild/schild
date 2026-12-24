@@ -104,7 +104,7 @@ func newAgent(t *testing.T, fields string) *agent {
 func (a *agent) addToken(scope string, ttl time.Duration) string {
 	tok := contractapi.NewToken()
 	now := time.Now().UTC()
-	if err := a.h.Gateway.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope, Created: now, Expires: now.Add(ttl)}); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope, Created: now, Expires: now.Add(ttl)}); err != nil {
 		a.t.Fatal(err)
 	}
 	return tok
@@ -193,7 +193,7 @@ func TestAgentAPIAuthAndBoundaries(t *testing.T) {
 	}
 	// Revocation applies at once.
 	id := contractapi.TokenID(a.token)
-	if err := a.h.Gateway.Store.RevokeAgentToken(context.Background(), id, time.Now()); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).RevokeAgentToken(context.Background(), id, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, _ := a.do("GET", "/agent/v0/status", a.token, "", nil); code != 401 {
@@ -294,7 +294,7 @@ func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 		t.Errorf("bots: %d %s", code, b)
 	}
 	serverOf(a.h).Flush(context.Background())
-	calls, err := a.h.Gateway.Store.ListAgentCalls(context.Background(), contractapi.TokenID(a.token), 50)
+	calls, err := apptest.DatabaseOf(a.h.Gateway).ListAgentCalls(context.Background(), contractapi.TokenID(a.token), 50)
 	if err != nil || len(calls) < 6 {
 		t.Fatalf("call log: %v %d", err, len(calls))
 	}
@@ -357,7 +357,7 @@ func TestAgentAPIRateLimit(t *testing.T) {
 		}
 	}
 	serverOf(a.h).Flush(context.Background())
-	calls, err := a.h.Gateway.Store.ListAgentCalls(context.Background(), contractapi.TokenID(a.token), 1000)
+	calls, err := apptest.DatabaseOf(a.h.Gateway).ListAgentCalls(context.Background(), contractapi.TokenID(a.token), 1000)
 	if err != nil {
 		t.Fatal(err)
 	}

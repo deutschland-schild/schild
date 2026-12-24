@@ -41,7 +41,7 @@ func TestReloadOfSettings(t *testing.T) {
 	t.Parallel()
 	h := apptest.New(t, apptest.Options{})
 	path, text := siteFile(t, h)
-	store, gate, counters := h.Gateway.Store, apptest.GateOf(h.Gateway), h.Gateway.Engine().EngineState
+	store, gate, counters := apptest.DatabaseOf(h.Gateway), apptest.GateOf(h.Gateway), h.Gateway.Engine().EngineState
 
 	next := text + "waiting_page: {enabled: false}\nretention: {max_size_mb: 300}\n"
 	settings := h.AllModuleSettings()
@@ -64,7 +64,7 @@ func TestReloadOfSettings(t *testing.T) {
 	if len(h.BehaviourSettings().RateLimits) != 1 || c.WaitingPage.On() || c.Retention.MaxSizeMB != 300 {
 		t.Errorf("settings after the reload: %+v %+v %+v", h.BehaviourSettings().RateLimits, c.WaitingPage, c.Retention)
 	}
-	if h.Gateway.Store != store || apptest.GateOf(h.Gateway) != gate || h.Gateway.Engine().EngineState != counters {
+	if apptest.DatabaseOf(h.Gateway) != store || apptest.GateOf(h.Gateway) != gate || h.Gateway.Engine().EngineState != counters {
 		t.Error("the reload built new state")
 	}
 	back, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))

@@ -29,7 +29,7 @@ func TestCoreWithoutTheAllowlist(t *testing.T) {
 		t.Errorf("GET /allowlist: %d %s", code, b)
 	}
 	h.Flush()
-	rows, _, err := stored_events.ListEvents(context.Background(), h.Gateway.Store, stored_events.EventFilter{IP: own}, 0, 10)
+	rows, _, err := stored_events.ListEvents(context.Background(), apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{IP: own}, 0, 10)
 	if err != nil || len(rows) == 0 || rows[0].Incident == "" {
 		t.Fatalf("no incident: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestCoreWithoutTheAllowlist(t *testing.T) {
 	if !apptest.ReleasedClientsOf(h.Gateway).Running(netip.MustParseAddr(own), time.Now()) {
 		t.Error("the client is not released")
 	}
-	if entries, err := h.Gateway.Store.ListAllow(context.Background()); err != nil || len(entries) != 0 {
+	if entries, err := apptest.DatabaseOf(h.Gateway).ListAllow(context.Background()); err != nil || len(entries) != 0 {
 		t.Errorf("entries of the allowlist: %v %v", entries, err)
 	}
 }

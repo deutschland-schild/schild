@@ -53,7 +53,7 @@ func post(t *testing.T, h *apptest.Harness, ip, ua, cookie, accept string) *http
 func TestDistributedEndToEnd(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: distSettings})
 	h.Login()
-	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := apptest.SetInstalledAt(context.Background(), h.Gateway, time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	// The app set its login form cookie for a real visitor earlier.
@@ -169,7 +169,7 @@ func TestDistributedEndToEnd(t *testing.T) {
 func TestDistributedGatewayObserve(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "observe", ModuleSettings: distSettings})
 	h.Login()
-	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := apptest.SetInstalledAt(context.Background(), h.Gateway, time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 400; i++ {

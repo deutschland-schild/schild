@@ -12,6 +12,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // Without the setting the gateway runs without the module.
@@ -81,7 +82,7 @@ func TestEveryModuleOfTheBuildRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := running(s.dataDir())
-	if g == nil || g.Monitor == nil || g.Requests == nil {
+	if g == nil || moduleIn[monitoring.Monitoring](g).Numbers() == nil || moduleIn[monitoring.Monitoring](g).Requests() == nil {
 		t.Fatalf("gateway %v does not count without a mention of the module", g)
 	}
 	// A reload that names it is no other config.

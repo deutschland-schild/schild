@@ -37,7 +37,7 @@ func (gw *Gateway) PortalExceptions(_ context.Context, website string) []contrac
 
 // ExceptionGrants are the grants this gateway stores.
 func (gw *Gateway) ExceptionGrants() []contractapi.ExceptionGrant {
-	raw, _ := gw.Store.Get(context.Background(), waf.RuleExceptionsKey) // nil without one
+	raw, _ := gw.database().Get(context.Background(), waf.RuleExceptionsKey) // nil without one
 	var grants []contractapi.ExceptionGrant
 	_ = json.Unmarshal(raw, &grants)
 	return grants

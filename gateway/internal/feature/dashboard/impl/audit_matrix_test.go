@@ -80,7 +80,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	if !found {
 		t.Fatalf("no %s in %s", audit_log.FileName, filepath.Join(h.Dir, "data"))
 	}
-	rows, err := outbox.Waiting(context.Background(), h.Gateway.Store, 100000)
+	rows, err := outbox.Waiting(context.Background(), apptest.DatabaseOf(h.Gateway), 100000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func storedBodies(t testing.TB, h *apptest.Harness) map[string]string {
 func moved(h *apptest.Harness) {
 	h.T.Helper()
 	h.WaitFor("the outbox to be moved to audit.db", func() bool {
-		n, _, err := outbox.CountWaiting(context.Background(), h.Gateway.Store)
+		n, _, err := outbox.CountWaiting(context.Background(), apptest.DatabaseOf(h.Gateway))
 		return err == nil && n == 0
 	})
 }
@@ -692,7 +692,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 			t.Fatalf("the WAF did not stop the probe: %d", r.StatusCode)
 		}
 		h.Flush()
-		rows, _, err := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{IP: "198.51.100.61"}, 0, 10)
+		rows, _, err := stored_events.ListEvents(ctx, apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{IP: "198.51.100.61"}, 0, 10)
 		if err != nil || len(rows) == 0 || rows[0].Incident == "" {
 			t.Fatalf("no incident of the probe: %v", err)
 		}
@@ -984,7 +984,7 @@ func TestAuditMatrixEndWave(t *testing.T) {
 	h.Login()
 	log := dashLog(t, h)
 	log.Fresh()
-	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := apptest.SetInstalledAt(context.Background(), h.Gateway, time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	engine(h).LearnCookies("shop.example", []string{"wordpress_test_cookie"})
@@ -1262,7 +1262,7 @@ func agentToken(t testing.TB, h *apptest.Harness, scope, label string) string {
 	t.Helper()
 	tok := contractapi.NewToken()
 	now := time.Now().UTC()
-	if err := h.Gateway.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
+	if err := apptest.DatabaseOf(h.Gateway).AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
 		Label: label, Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -1443,7 +1443,7 @@ func TestAuditSurvival(t *testing.T) {
 
 	// An entry that waits in the outbox when the cap runs: the cap counts
 	// it and does not delete it.
-	id, err := outbox.NextID(ctx, h.Gateway.Store, "k")
+	id, err := outbox.NextID(ctx, apptest.DatabaseOf(h.Gateway), "k")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1457,7 +1457,7 @@ func TestAuditSurvival(t *testing.T) {
 	if waiting == "" {
 		t.Fatal("no entry to copy")
 	}
-	if err := outbox.Put(ctx, h.Gateway.Store, outbox.WaitingEntry{ID: id, TimeMS: time.Now().UnixMilli(), Class: "change", Body: []byte(waiting)}); err != nil {
+	if err := outbox.Put(ctx, apptest.DatabaseOf(h.Gateway), outbox.WaitingEntry{ID: id, TimeMS: time.Now().UnixMilli(), Class: "change", Body: []byte(waiting)}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1467,14 +1467,14 @@ func TestAuditSurvival(t *testing.T) {
 	}
 	h.Flush()
 	events := func() int {
-		rows, _, err := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{}, 0, 1000)
+		rows, _, err := stored_events.ListEvents(ctx, apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{}, 0, 1000)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return len(rows)
 	}
 	had := events()
-	res, err := h.Gateway.Store.SizeCap(ctx, 1)
+	res, err := apptest.DatabaseOf(h.Gateway).SizeCap(ctx, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

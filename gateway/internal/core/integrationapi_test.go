@@ -104,7 +104,7 @@ func addPortalKey(t *testing.T, h *apptest.Harness, label string, websites []str
 	now := time.Now()
 	k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
 		Label: label, Websites: websites, Allow: allow, Created: portal_api_keys.FormatTime(now), Expires: portal_api_keys.FormatTime(now.Add(24 * time.Hour))}
-	err := portal_api_keys.NewStore(h.Gateway.Store).Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil })
+	err := portal_api_keys.NewStore(apptest.DatabaseOf(h.Gateway)).Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if ch := p.ok(integrationapi.OpListChanges, 200, "GET", "/changes", sb, nil); strings.Contains(ch, "u-anna") || strings.Contains(ch, "a.example") {
 		t.Errorf("listChanges of B holds a change of A: %s", ch)
 	}
-	items, _, err := h.Gateway.Audit.List(context.Background(), audit_log.Filter{Way: "integration"}, "", 50)
+	items, _, err := apptest.AuditLogOf(h.Gateway).List(context.Background(), audit_log.Filter{Way: "integration"}, "", 50)
 	if err != nil || len(items) == 0 {
 		t.Fatalf("audit entries of the integration API: %v %v", err, items)
 	}
@@ -396,7 +396,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	}
 	api.Now = nil
 	// The key loses a capability the session holds: refused at once.
-	keys := portal_api_keys.NewStore(h.Gateway.Store)
+	keys := portal_api_keys.NewStore(apptest.DatabaseOf(h.Gateway))
 	change := func(f func(k *portal_api_keys.Key)) {
 		t.Helper()
 		if err := keys.Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
@@ -483,7 +483,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if allowA.ID == "" || allowA.Level != "no_block" || !allowA.Removable {
 		t.Fatalf("createAllowlistEntry: %+v", allowA)
 	}
-	if raw, err := h.Gateway.Store.Get(context.Background(), allowlist.WebsiteAllowlistKey); err != nil || !strings.Contains(string(raw), `"token_label":"hoster-a"`) {
+	if raw, err := apptest.DatabaseOf(h.Gateway).Get(context.Background(), allowlist.WebsiteAllowlistKey); err != nil || !strings.Contains(string(raw), `"token_label":"hoster-a"`) {
 		t.Errorf("the stored own IP does not name the portal key that set it: %v %s", err, raw)
 	}
 	if b := p.ok("listAllowlist", 200, "GET", "/allowlist", shA, nil); !strings.Contains(b, allowA.ID) {

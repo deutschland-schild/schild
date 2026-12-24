@@ -33,7 +33,7 @@ func firewallToken(t *testing.T, h *apptest.Harness) string {
 	t.Helper()
 	tok := contractapi.NewToken()
 	now := time.Now().UTC()
-	if err := h.Gateway.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeFirewallSync,
+	if err := apptest.DatabaseOf(h.Gateway).AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeFirewallSync,
 		Label: "firewall", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestFirewallScopeIsNarrow(t *testing.T) {
 	}
 	read := contractapi.NewToken()
 	now := time.Now().UTC()
-	if err := h.Gateway.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(read), Hash: contractapi.HashToken(read), Scope: contractapi.ScopeAgentRead,
+	if err := apptest.DatabaseOf(h.Gateway).AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(read), Hash: contractapi.HashToken(read), Scope: contractapi.ScopeAgentRead,
 		Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestUnblockTakesTheBlockOutOfTheFirewall(t *testing.T) {
 		"behaviour": `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}}`,
 	}})
 	h.Login()
-	if err := h.Gateway.SetInstalledAt(context.Background(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := apptest.SetInstalledAt(context.Background(), h.Gateway, time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	const attacker = "198.51.100.7"
@@ -246,7 +246,7 @@ func TestBlockByHand(t *testing.T) {
 	}
 	// Recorded with actor dashboard, valid against the event contract.
 	h.Flush()
-	rows, _, _ := stored_events.ListEvents(context.Background(), h.Gateway.Store, stored_events.EventFilter{Type: events.BlockSet}, 0, 10)
+	rows, _, _ := stored_events.ListEvents(context.Background(), apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{Type: events.BlockSet}, 0, 10)
 	if len(rows) != 1 || !strings.Contains(string(rows[0].Body), `"actor":"dashboard"`) || strings.Contains(string(rows[0].Body), "token_") {
 		t.Fatalf("event: %d rows", len(rows))
 	}

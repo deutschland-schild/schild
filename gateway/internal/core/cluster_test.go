@@ -349,14 +349,14 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	}
 
 	// An own address added on web-1 passes on web-2.
-	if err := a.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.77", Label: "office", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.77", Label: "office", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 allows the address web-1 allowed", func() bool { return allowed(b, "198.51.100.77") })
 
 	// The first password is set on web-1; web-2 knows the user and the session.
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.h.Gateway)).HasUsers(ctx) })
 	b.h.Client, b.h.CSRF = a.h.Client, a.h.CSRF
 	b.h.WaitFor("the session of web-1 holds on web-2", func() bool {
 		req, _ := http.NewRequest("GET", b.h.Dash.URL+"/api/v0/overview", nil)
@@ -377,7 +377,7 @@ func TestGroupErasesAnAddressOnEveryNode(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	const ip = "203.0.113.120"
-	if err := b.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.88", Label: "stays", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(b.h.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.88", Label: "stays", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 took the allowlist", func() bool { return allowed(a, "198.51.100.88") })
@@ -431,12 +431,12 @@ func TestJoiningNodeAddsWhatItHoldsToTheGroup(t *testing.T) {
 	a, b := nodes[0], nodes[1]
 	ctx := context.Background()
 	a.start(t)
-	if err := a.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.1", Label: "of the group", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.1", Label: "of the group", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	// web-2 ran alone before, with an allowlist of its own.
 	solo := apptest.New(t, apptest.Options{Dir: b.dir})
-	if err := solo.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.2", Label: "of web-2 alone", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(solo.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.2", Label: "of web-2 alone", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := solo.Stop(); err != nil {
@@ -461,7 +461,7 @@ func mustURL(s string) *url.URL {
 
 func eventsOf(t *testing.T, g *groupNode, ip string) int {
 	t.Helper()
-	rows, err := stored_events.EventsByIP(context.Background(), g.h.Gateway.Store, ip, 50)
+	rows, err := stored_events.EventsByIP(context.Background(), apptest.DatabaseOf(g.h.Gateway), ip, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -645,11 +645,11 @@ const attack = "/?q=<script>alert(document.cookie)</script>"
 
 func requestsOf(t *testing.T, g *groupNode, ip string) int {
 	t.Helper()
-	if g.h.Gateway.Requests == nil {
+	if apptest.RequestsOf(g.h.Gateway) == nil {
 		t.Fatal("no request ring")
 	}
 	g.h.Gateway.Ring().Flush()
-	recs, err := g.h.Gateway.Requests.ByIP(context.Background(), netip.MustParseAddr(ip), 50, time.Now())
+	recs, err := apptest.RequestsOf(g.h.Gateway).ByIP(context.Background(), netip.MustParseAddr(ip), 50, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -668,7 +668,7 @@ func TestGroupSharesEventsIncidentsAndRequests(t *testing.T) {
 	}
 	a.h.Visit("GET", "/impressum", ip, "", "")
 	a.h.Flush()
-	rows, err := stored_events.EventsByIP(ctx, a.h.Gateway.Store, ip, 50)
+	rows, err := stored_events.EventsByIP(ctx, apptest.DatabaseOf(a.h.Gateway), ip, 50)
 	if err != nil || len(rows) == 0 {
 		t.Fatalf("web-1 holds no event of its own request: %v", err)
 	}
@@ -683,7 +683,7 @@ func TestGroupSharesEventsIncidentsAndRequests(t *testing.T) {
 	}
 	b.h.WaitFor("web-2 holds the events of web-1", func() bool { return eventsOf(t, b, ip) == len(rows) })
 	b.h.WaitFor("web-2 holds the incident of web-1", func() bool {
-		in, err := stored_events.GetIncident(ctx, b.h.Gateway.Store, incident)
+		in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(b.h.Gateway), incident)
 		return err == nil && in != nil && in.IP == ip
 	})
 	b.h.WaitFor("web-2 holds the requests web-1 served", func() bool { return requestsOf(t, b, ip) >= 2 })
@@ -754,10 +754,10 @@ func TestGroupKeepsBothOfTwoChangesToOneList(t *testing.T) {
 	ctx := context.Background()
 	for i := 0; i < 10; i++ {
 		x, y := fmt.Sprintf("198.51.101.%d", i+1), fmt.Sprintf("198.51.102.%d", i+1)
-		if err := a.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: x, Label: "a", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := apptest.DatabaseOf(a.h.Gateway).AddAllow(ctx, &store.AllowEntry{IP: x, Label: "a", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := b.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: y, Label: "b", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := apptest.DatabaseOf(b.h.Gateway).AddAllow(ctx, &store.AllowEntry{IP: y, Label: "b", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -783,13 +783,13 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	a.h.Login()
-	b.h.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.h.Gateway)).HasUsers(ctx) })
 	// The sessions as the browsers keep them: a restart makes a new harness.
 	sessions := map[string][]*http.Cookie{}
 	keep := func(g *groupNode) { sessions[g.name] = g.h.Client.Jar.Cookies(mustURL(g.h.Dash.URL)) }
 	keep(a)
 	add := func(g *groupNode, ip string) {
-		if err := g.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: ip, Label: g.name, Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := apptest.DatabaseOf(g.h.Gateway).AddAllow(ctx, &store.AllowEntry{IP: ip, Label: g.name, Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -865,9 +865,9 @@ func TestFreshGroupKeepsAWriteMadeRightAfterStart(t *testing.T) {
 	a.h.Login()
 	start(b)
 	ctx := context.Background()
-	b.h.WaitFor("web-2 knows the user set on web-1", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
+	b.h.WaitFor("web-2 knows the user set on web-1", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.h.Gateway)).HasUsers(ctx) })
 	time.Sleep(2 * time.Second)
-	if !stored_accounts.NewStoredAccounts(a.h.Gateway.Store).HasUsers(ctx) || !stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) {
+	if !stored_accounts.NewStoredAccounts(apptest.DatabaseOf(a.h.Gateway)).HasUsers(ctx) || !stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.h.Gateway)).HasUsers(ctx) {
 		t.Fatal("the first password is gone")
 	}
 	if code, body := a.h.API("GET", "/overview", nil); code != 200 {
@@ -889,9 +889,9 @@ func TestJoiningNodeWithNothingDoesNotEmptyTheGroup(t *testing.T) {
 	a.h.Login()
 	b.start(t)
 	ctx := context.Background()
-	b.h.WaitFor("web-2 took the users of the group", func() bool { return stored_accounts.NewStoredAccounts(b.h.Gateway.Store).HasUsers(ctx) })
+	b.h.WaitFor("web-2 took the users of the group", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.h.Gateway)).HasUsers(ctx) })
 	time.Sleep(1500 * time.Millisecond) // a round of both nodes
-	if !stored_accounts.NewStoredAccounts(a.h.Gateway.Store).HasUsers(ctx) {
+	if !stored_accounts.NewStoredAccounts(apptest.DatabaseOf(a.h.Gateway)).HasUsers(ctx) {
 		t.Fatal("web-1 lost its users to the empty table of the node that joined")
 	}
 	if code, body := a.h.API("GET", "/overview", nil); code != 200 {

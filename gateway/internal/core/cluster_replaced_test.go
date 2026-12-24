@@ -50,7 +50,7 @@ func TestJoinKeepsReplacedOwnValue(t *testing.T) {
 	ctx := context.Background()
 
 	a.h.WaitFor("web-1 is in service", func() bool { return a.h.Gateway.Group().InService() })
-	if err := a.h.Gateway.Store.Put(ctx, "custom_join_test_v1", []byte(`{"choice":"from-group"}`)); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).Put(ctx, "custom_join_test_v1", []byte(`{"choice":"from-group"}`)); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 published its key", func() bool {
@@ -58,7 +58,7 @@ func TestJoinKeepsReplacedOwnValue(t *testing.T) {
 		return err == nil && rec != nil
 	})
 	b.h.WaitFor("web-2 received the key", func() bool {
-		v, err := b.h.Gateway.Store.Get(ctx, "custom_join_test_v1")
+		v, err := apptest.DatabaseOf(b.h.Gateway).Get(ctx, "custom_join_test_v1")
 		return err == nil && strings.Contains(string(v), `"from-group"`)
 	})
 
@@ -71,7 +71,7 @@ func TestJoinKeepsReplacedOwnValue(t *testing.T) {
 		peers:      []string{a.addr, b.addr},
 	}
 	pre := apptest.New(t, apptest.Options{Dir: c.dir})
-	if err := pre.Gateway.Store.Put(ctx, "custom_join_test_v1", []byte(`{"choice":"from-joiner"}`)); err != nil {
+	if err := apptest.DatabaseOf(pre.Gateway).Put(ctx, "custom_join_test_v1", []byte(`{"choice":"from-joiner"}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := pre.Stop(); err != nil {
@@ -81,7 +81,7 @@ func TestJoinKeepsReplacedOwnValue(t *testing.T) {
 	// Now start web-3 as a member of the group.
 	c.start(t)
 	c.h.WaitFor("web-3 took the group's value", func() bool {
-		v, err := c.h.Gateway.Store.Get(ctx, "custom_join_test_v1")
+		v, err := apptest.DatabaseOf(c.h.Gateway).Get(ctx, "custom_join_test_v1")
 		return err == nil && strings.Contains(string(v), `"from-group"`)
 	})
 

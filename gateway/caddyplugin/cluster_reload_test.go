@@ -109,7 +109,7 @@ func (g *groupOfTwo) ready() int {
 // share sets a value on the gateway and waits until web-2 has it.
 func (g *groupOfTwo) share(key string) {
 	g.t.Helper()
-	if err := g.app.Store.Put(g.t.Context(), key, []byte("set on web-1")); err != nil {
+	if err := databaseOf(g.app).Put(g.t.Context(), key, []byte("set on web-1")); err != nil {
 		g.t.Fatal(err)
 	}
 	g.waitFor("web-2 has "+key, func() bool {
@@ -278,7 +278,7 @@ func TestFirstConfigThatFailsFreesTheGroup(t *testing.T) {
 	t.Cleanup(func() { _ = caddy.Stop() })
 	refusedWith(t, cfg, func() {})
 	s.start(s.dir)
-	if _, err := s.app.Store.Get(t.Context(), "nothing_v1"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := databaseOf(s.app).Get(t.Context(), "nothing_v1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal(err)
 	}
 }

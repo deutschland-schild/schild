@@ -140,7 +140,7 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	call := func(method, scope string) (int, string) {
 		t.Helper()
 		tok, now := contractapi.NewToken(), time.Now().UTC()
-		if err := gw.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
+		if err := apptest.DatabaseOf(gw).AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
 			Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}

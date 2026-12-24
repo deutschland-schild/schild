@@ -8,6 +8,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -18,7 +19,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	// reads one after the other. When other tests took the CPU, a bucket
 	// moved between two reads (1 of 3 runs with every core busy).
 	a, b := pair(t)
-	if a.h.Gateway.Monitor == nil || b.h.Gateway.Monitor == nil {
+	if apptest.NumbersOf(a.h.Gateway) == nil || apptest.NumbersOf(b.h.Gateway) == nil {
 		t.Skip("monitoring is off in this harness")
 	}
 	for i := 0; i < 25; i++ {
@@ -45,7 +46,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	for {
 		stateOf(b.h).RunExchangeRound(context.Background(), "cluster-metrics")
 		if !b.h.Gateway.MonitorImpl().NodeNewest(idA, cm.Res10s).IsZero() {
-			v, err := b.h.Gateway.Monitor.Nodes(idA)
+			v, err := apptest.NumbersOf(b.h.Gateway).Nodes(idA)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -58,11 +59,11 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	own, err := b.h.Gateway.Monitor.Nodes(nodeOf(b.h).ID())
+	own, err := apptest.NumbersOf(b.h.Gateway).Nodes(nodeOf(b.h).ID())
 	if err != nil {
 		t.Fatal(err)
 	}
-	all, _ := b.h.Gateway.Monitor.Nodes("")
+	all, _ := apptest.NumbersOf(b.h.Gateway).Nodes("")
 	if got, want := requests(all), requests(theirs)+requests(own); got < 25 || got != want {
 		t.Fatalf("the group shows %v requests, the nodes %v", got, want)
 	}
@@ -82,7 +83,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	}
 	a.h.WaitFor("web-1 holds buckets of web-2, which had no visitor, and names nobody", func() bool {
 		stateOf(a.h).RunExchangeRound(context.Background(), "cluster-metrics")
-		v, err := a.h.Gateway.Monitor.Nodes("")
+		v, err := apptest.NumbersOf(a.h.Gateway).Nodes("")
 		if err != nil {
 			return false
 		}
@@ -92,7 +93,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	})
 	// A node hands over what it measured itself, never what it holds of others.
 	stateOf(a.h).RunExchangeRound(context.Background(), "cluster-metrics")
-	if v, err := a.h.Gateway.Monitor.Nodes(nodeOf(b.h).ID()); err == nil && requests(v) >= 25 {
+	if v, err := apptest.NumbersOf(a.h.Gateway).Nodes(nodeOf(b.h).ID()); err == nil && requests(v) >= 25 {
 		t.Fatal("web-2 handed the buckets of web-1 back to it as its own")
 	}
 }

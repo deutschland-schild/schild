@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -72,11 +73,11 @@ func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 
 	// A setting stored by this process.
 	start := time.Now()
-	if err := a.h.Gateway.Store.Put(ctx, "some_feature_v1", []byte(`{"on":true}`)); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).Put(ctx, "some_feature_v1", []byte(`{"on":true}`)); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the value web-1 stored", func() bool {
-		v, err := b.h.Gateway.Store.Get(ctx, "some_feature_v1")
+		v, err := apptest.DatabaseOf(b.h.Gateway).Get(ctx, "some_feature_v1")
 		return err == nil && string(v) == `{"on":true}`
 	})
 	t.Logf("a change of this process reached the other node after %s", time.Since(start))
@@ -86,7 +87,7 @@ func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 
 	// The same through another handle on the file, as a command on the host
 	// has it: this process is told nothing.
-	cli, err := store.Open(a.h.Gateway.Store.Path())
+	cli, err := store.Open(apptest.DatabaseOf(a.h.Gateway).Path())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +97,7 @@ func TestChangeAndCommandLineWriteStillLeaveQuickly(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds what the command line wrote on web-1", func() bool {
-		v, err := b.h.Gateway.Store.Get(ctx, "some_feature_v1")
+		v, err := apptest.DatabaseOf(b.h.Gateway).Get(ctx, "some_feature_v1")
 		return err == nil && string(v) == `{"on":false}`
 	})
 	t.Logf("a write of the command line reached the other node after %s", time.Since(start))

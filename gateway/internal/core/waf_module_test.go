@@ -71,7 +71,7 @@ func TestGatewayWithoutWAF(t *testing.T) {
 func TestWAFReportsWhatRuns(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
-	if got := testutil.ToFloat64(h.Gateway.Metrics.BaselineProtection); got != 1 {
+	if got := testutil.ToFloat64(apptest.MetricsOf(h.Gateway).BaselineProtection); got != 1 {
 		t.Errorf("baseline protection %v, want 1", got)
 	}
 	if got := h.Visit("GET", script, "203.0.113.5", "", "").StatusCode; got != http.StatusForbidden {
@@ -116,7 +116,7 @@ func TestReloadOfWAFSettings(t *testing.T) {
 func TestInvalidStoredRules(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
-	if err := h.Gateway.Store.Put(t.Context(), core.RulesKey, []byte(`{"crs":{"state":"perhaps"}}`)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), core.RulesKey, []byte(`{"crs":{"state":"perhaps"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {
@@ -127,7 +127,7 @@ func TestInvalidStoredRules(t *testing.T) {
 		t.Errorf("state %q, dropped %v", s, again.Gateway.SettingsDropped())
 	}
 	notes := func() []string {
-		return preflight.DroppedSettings(t.Context(), again.Gateway.Store, caddymodule.Modules(), filepath.Join(h.Dir, "schild.yaml"))
+		return preflight.DroppedSettings(t.Context(), apptest.DatabaseOf(again.Gateway), caddymodule.Modules(), filepath.Join(h.Dir, "schild.yaml"))
 	}
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)
@@ -146,7 +146,7 @@ func TestRulesOfTheOverlay(t *testing.T) {
 	core.Parallel(t)
 	const overlay = `{"rules":{"crs":{"state":"detect","paranoia_level":2}},"retention":{"events_days":9}}`
 	h := apptest.New(t, apptest.Options{})
-	if err := h.Gateway.Store.Put(t.Context(), core.OverlayKey, []byte(overlay)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), core.OverlayKey, []byte(overlay)); err != nil {
 		t.Fatal(err)
 	}
 	restart := func(want rules.State) *impl.WAFService {
@@ -159,7 +159,7 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		if s := w.State(rules.RepoCRS); s != want || h.Gateway.SettingsDropped() || h.Gateway.Config().Retention.EventsDays != 9 {
 			t.Fatalf("state %q, want %q; dropped %v, retention %+v", s, want, h.Gateway.SettingsDropped(), h.Gateway.Config().Retention)
 		}
-		if old, err := h.Gateway.Store.Get(t.Context(), core.OverlayKey); err != nil || string(old) != overlay {
+		if old, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), core.OverlayKey); err != nil || string(old) != overlay {
 			t.Fatalf("the overlay is another one: %s %v", old, err)
 		}
 		return w
@@ -168,7 +168,7 @@ func TestRulesOfTheOverlay(t *testing.T) {
 	if w.CRSSettings().ParanoiaLevel != 2 {
 		t.Errorf("%+v", w.CRSSettings())
 	}
-	if raw, err := h.Gateway.Store.Get(t.Context(), core.RulesKey); err != nil || !sameJSON(string(raw), `{"crs":{"state":"detect","paranoia_level":2}}`) {
+	if raw, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), core.RulesKey); err != nil || !sameJSON(string(raw), `{"crs":{"state":"detect","paranoia_level":2}}`) {
 		t.Errorf("stored: %s %v", raw, err)
 	}
 	// Taken back, it does not come again from the overlay.

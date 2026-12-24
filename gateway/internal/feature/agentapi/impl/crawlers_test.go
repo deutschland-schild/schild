@@ -14,6 +14,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -53,7 +54,7 @@ const uaGPTBot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible;
 func storedPolicies(t *testing.T, a *apptestAgent) *crawlers.PersistentCrawlersState {
 	t.Helper()
 	st := crawlers.NewPersistentCrawlersState()
-	raw, err := a.h.Gateway.Store.Get(t.Context(), crawlers.StoreKey)
+	raw, err := apptest.DatabaseOf(a.h.Gateway).Get(t.Context(), crawlers.StoreKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return st
 	}
@@ -123,11 +124,11 @@ func TestAgentCrawlersScope(t *testing.T) {
 	}
 	// History: the event with token and reason, and the call log.
 	a.h.Flush()
-	rows, _, err := stored_events.ListEvents(t.Context(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
+	rows, _, err := stored_events.ListEvents(t.Context(), apptest.DatabaseOf(a.h.Gateway), stored_events.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("events: %d %v", len(rows), err)
 	}
-	ev, err := stored_events.GetEvent(t.Context(), a.h.Gateway.Store, rows[0].ID)
+	ev, err := stored_events.GetEvent(t.Context(), apptest.DatabaseOf(a.h.Gateway), rows[0].ID)
 	if err != nil || !strings.Contains(string(ev.Body), `"token_label":"Site-Agent"`) || !strings.Contains(string(ev.Body), `"reason":"The operator wants no AI training crawlers."`) ||
 		!strings.Contains(string(ev.Body), `"preset":"block_ai_training"`) {
 		t.Fatalf("event: %s %v", ev.Body, err)

@@ -130,7 +130,7 @@ func TestGatewayWithoutBrowserCheck(t *testing.T) {
 	if _, err := humanCheck(t, h.Gateway).SetPolicy(t.Context(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", ""); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := h.Gateway.Store.Get(t.Context(), humancheck.StoreKey)
+	stored, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), humancheck.StoreKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestGatewayWithoutBrowserCheck(t *testing.T) {
 	if n := status(gw); n != 200 {
 		t.Errorf("without the module: %d", n)
 	}
-	if now, err := gw.Store.Get(t.Context(), humancheck.StoreKey); err != nil || !bytes.Equal(now, stored) {
+	if now, err := apptest.DatabaseOf(gw).Get(t.Context(), humancheck.StoreKey); err != nil || !bytes.Equal(now, stored) {
 		t.Errorf("the stored policy changed (%v): %s", err, now)
 	}
 }

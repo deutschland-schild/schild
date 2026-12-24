@@ -168,7 +168,7 @@ func TestIngressReloadWarnsOfDNSToken(t *testing.T) {
 	}
 }
 
-func (b *reloadBench) data() string { return filepath.Dir(b.Gateway.Store.Path()) }
+func (b *reloadBench) data() string { return filepath.Dir(apptest.DatabaseOf(b.Gateway).Path()) }
 
 // TestIngressReloadRefused: whatever schild refuses leaves the running
 // Caddyfile in place.
@@ -783,7 +783,7 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 func TestReloadThatIsNotAuditedRuns(t *testing.T) {
 	b := newReloadBench(t, block("shop.example"))
 	b.write(reloadGlobal + block("shop.example") + block("neu.example"))
-	if err := b.Gateway.Store.Close(); err != nil {
+	if err := apptest.DatabaseOf(b.Gateway).Close(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.Reload(); err != nil {

@@ -30,7 +30,7 @@ import (
 func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t), Listeners: true, Caddyfile: site})
-	data := filepath.Dir(h.Gateway.Store.Path())
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	reload := func() error { _, err := h.Reload(); return err }
 	// The entries of the Caddyfile, and none of the way cli.
 	fromFile := func() (out []test_commands.AuditEntry) {
@@ -226,7 +226,7 @@ func TestAuditList(t *testing.T) {
 	// characters when it writes; the command escapes what is left.
 	agent := audit_log.AuditEntry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent(tokID, "Laptop"), Address: "198.51.100.9",
 		Subject: "crs/942100", After: map[string]any{"disabled": true}, Reason: "false positive\x1b[2Jon \"/cart\""}
-	if err := h.Gateway.Audit.Write(ctx, agent); err != nil {
+	if err := apptest.AuditLogOf(h.Gateway).Write(ctx, agent); err != nil {
 		t.Fatal(err)
 	}
 	// One entry is in audit.db already, the others wait in the outbox or
@@ -286,7 +286,7 @@ func TestAuditList(t *testing.T) {
 	// An entry of two days ago is outside of --since 1d.
 	old := agent
 	old.Time, old.Subject, old.Reason = time.Now().UTC().Add(-48*time.Hour), "crs/942200", ""
-	if err := h.Gateway.Audit.Write(ctx, old); err != nil {
+	if err := apptest.AuditLogOf(h.Gateway).Write(ctx, old); err != nil {
 		t.Fatal(err)
 	}
 	if got := audit("--since", "1d", "--token", tokID); count(got) != 1 || strings.Contains(got, "crs/942200") {
@@ -373,7 +373,7 @@ func TestAuditCheck(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	cfg := filepath.Join(h.Dir, "schild.yaml")
-	data := filepath.Dir(h.Gateway.Store.Path())
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	ctx := context.Background()
 	check := func() (string, error) {
 		var out bytes.Buffer

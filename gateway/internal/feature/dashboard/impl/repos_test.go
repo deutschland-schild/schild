@@ -311,7 +311,7 @@ func TestCrowdsecResetToTheImage(t *testing.T) {
 	h.Login()
 	ctx := context.Background()
 	before := repo(t, h, "crowdsec")
-	if err := h.Gateway.Store.Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(ctx, crowdsec.StoreKey, []byte(`{"set":{}}`)); err != nil {
 		t.Fatal(err)
 	}
 	code, b := h.API("POST", "/rule-repositories/crowdsec/reset", nil)
@@ -324,7 +324,7 @@ func TestCrowdsecResetToTheImage(t *testing.T) {
 	if v.Crowdsec.SetSource != crowdsec.SetImage || v.State != before.State || v.Counts.Rules != before.Counts.Rules {
 		t.Fatalf("%+v", v)
 	}
-	if _, err := h.Gateway.Store.Get(ctx, crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
+	if _, err := apptest.DatabaseOf(h.Gateway).Get(ctx, crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("stored set still there: %v", err)
 	}
 }

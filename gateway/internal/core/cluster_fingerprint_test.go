@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -47,7 +48,7 @@ func TestNodesInStepHaveTheSameStateHashes(t *testing.T) {
 	ctx := context.Background()
 	a.h.Login()
 	a.block("203.0.113.210", "S-HASH", 15*time.Minute)
-	if err := a.h.Gateway.Store.Put(ctx, "future_hash_v1", []byte(`{"b":1,"a":[1,2]}`)); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).Put(ctx, "future_hash_v1", []byte(`{"b":1,"a":[1,2]}`)); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := a.h.API("POST", "/allowlist", map[string]any{"ip": "203.0.113.211", "label": "hash", "level": "no_block"}); code != 201 {
@@ -78,7 +79,7 @@ func TestANodeThatDidNotApplyAChangeIsFoundAndRepaired(t *testing.T) {
 	t.Cleanup(clusterimpl.SetStateDiffTimes(2*time.Second, 5*time.Second, 5*time.Second))
 	a, b := pair(t)
 	ctx := context.Background()
-	if err := a.h.Gateway.Store.Put(ctx, "future_repair_v1", []byte(`{"mode":"group"}`)); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).Put(ctx, "future_repair_v1", []byte(`{"mode":"group"}`)); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the value of web-1", func() bool { return sameJSON(kvOf(b, "future_repair_v1"), `{"mode":"group"}`) })
@@ -151,7 +152,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 				Incident string `json:"incident"`
 			}
 			_ = json.Unmarshal([]byte(body), &rb)
-			if err := nodes[(i+2)%3].h.Gateway.Store.Put(ctx, "future_stream_v1", []byte(fmt.Sprintf(`{"n":%d}`, i))); err != nil {
+			if err := apptest.DatabaseOf(nodes[(i+2)%3].h.Gateway).Put(ctx, "future_stream_v1", []byte(fmt.Sprintf(`{"n":%d}`, i))); err != nil {
 				fail("setting: %v", err)
 				return
 			}
@@ -236,10 +237,10 @@ func TestNodeAwayLongerThanATombstoneDoesNotBringARemovedEntryBack(t *testing.T)
 	ctx := context.Background()
 	const gone, kept = "198.51.100.41", "198.51.100.42"
 	e := &store.AllowEntry{IP: gone, Label: "removed while web-2 is away", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
-	if err := b.h.Gateway.Store.AddAllow(ctx, e); err != nil {
+	if err := apptest.DatabaseOf(b.h.Gateway).AddAllow(ctx, e); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.h.Gateway.Store.AddAllow(ctx, &store.AllowEntry{IP: kept, Label: "stays", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).AddAllow(ctx, &store.AllowEntry{IP: kept, Label: "stays", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range []*groupNode{a, b} {
@@ -248,7 +249,7 @@ func TestNodeAwayLongerThanATombstoneDoesNotBringARemovedEntryBack(t *testing.T)
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.h.Gateway.Store.DeleteAllow(ctx, e.ID); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).DeleteAllow(ctx, e.ID); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 published the removal", func() bool { return tombstones(t, a.clusterDir(), "access") > 0 })

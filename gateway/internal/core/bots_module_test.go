@@ -36,7 +36,7 @@ var noGoogle = netip.MustParseAddr("203.0.113.50")
 func lastRequest(t *testing.T, gw *core.Gateway, client netip.Addr) cr.Record {
 	t.Helper()
 	gw.Ring().Flush()
-	got, err := gw.Requests.ByIP(t.Context(), client, 1, time.Now())
+	got, err := apptest.RequestsOf(gw).ByIP(t.Context(), client, 1, time.Now())
 	if err != nil || len(got) != 1 {
 		t.Fatalf("%d requests of %s: %v", len(got), client, err)
 	}
@@ -195,7 +195,7 @@ func TestGatewayWithoutBots(t *testing.T) {
 		t.Errorf("the stored policy: %+v", e)
 	}
 	tok, now := contractapi.NewToken(), time.Now().UTC()
-	if err := gw.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
+	if err := apptest.DatabaseOf(gw).AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
 		Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}

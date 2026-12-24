@@ -22,7 +22,7 @@ func auditEntry(subject string, at time.Time) audit_log.AuditEntry {
 
 func (g *groupNode) writeAudit(t *testing.T, subject string, at time.Time) {
 	t.Helper()
-	if err := g.h.Gateway.Audit.Write(context.Background(), auditEntry(subject, at)); err != nil {
+	if err := apptest.AuditLogOf(g.h.Gateway).Write(context.Background(), auditEntry(subject, at)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -31,7 +31,7 @@ func (g *groupNode) writeAudit(t *testing.T, subject string, at time.Time) {
 // action, of that action.
 func auditOf(t *testing.T, g *groupNode, f audit_log.Filter) int {
 	t.Helper()
-	items, _, err := g.h.Gateway.Audit.List(context.Background(), f, "", 0)
+	items, _, err := apptest.AuditLogOf(g.h.Gateway).List(context.Background(), f, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

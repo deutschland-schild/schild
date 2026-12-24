@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 )
@@ -72,8 +73,13 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 	s.modules = map[string]string{"behaviour": `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}, "rate_limits": [{"id": "form", "route": "/form", "limit": 3, "per": "1h", "burst": 3, "mode": "block"}]}`}
 	s.start(s.dir)
 	// The scenarios act only after the learning period.
-	if err := s.app.SetInstalledAt(t.Context(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := databaseOf(s.app).SetInstalledAt(t.Context(), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
+	}
+	for _, m := range s.app.RunningModules() {
+		if m, ok := m.(modules.TakesSettings); ok {
+			m.UseSettings(t.Context(), modules.Settings{Site: s.app.Config()})
+		}
 	}
 	get := func(path, ip string) int {
 		t.Helper()

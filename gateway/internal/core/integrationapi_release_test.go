@@ -34,11 +34,11 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	block := func(n int, incident, ip, by, reason string, sources ...string) {
 		t.Helper()
 		event := fmt.Sprintf("11111111-2222-4333-8444-%012d", n)
-		if err := stored_events.InsertEvents(ctx, h.Gateway.Store, []*stored_events.EventRow{{ID: event, Time: now, Type: "request.blocked", IP: ip, Host: "a.example", Path: "/",
+		if err := stored_events.InsertEvents(ctx, apptest.DatabaseOf(h.Gateway), []*stored_events.EventRow{{ID: event, Time: now, Type: "request.blocked", IP: ip, Host: "a.example", Path: "/",
 			Status: 403, Outcome: "blocked", Incident: incident, Body: []byte("{}"), Site: "a.example"}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := stored_events.InsertIncident(ctx, h.Gateway.Store, &stored_events.Incident{Incident: incident, EventID: event, Time: now, IP: ip, Status: "blocked", Reason: reason,
+		if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: incident, EventID: event, Time: now, IP: ip, Status: "blocked", Reason: reason,
 			Sources: sources, Site: "a.example"}); err != nil {
 			t.Fatal(err)
 		}
@@ -58,7 +58,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	}
 	lifts := func() string {
 		t.Helper()
-		items, _, err := h.Gateway.Audit.List(ctx, audit_log.Filter{Way: "integration"}, "", 50)
+		items, _, err := apptest.AuditLogOf(h.Gateway).List(ctx, audit_log.Filter{Way: "integration"}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,7 +97,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 		t.Errorf("audit entry of the release: %s", l)
 	}
 	h.WaitFor("the incident of the released block reads unblocked", func() bool {
-		in, err := stored_events.GetIncident(ctx, h.Gateway.Store, "K7QM-2D43")
+		in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(h.Gateway), "K7QM-2D43")
 		return err == nil && in.Status == "unblocked" && in.AllowlistEntry == ""
 	})
 	// A second release finds no running block and changes nothing.

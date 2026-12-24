@@ -3,13 +3,20 @@
 package apptest
 
 import (
+	"context"
 	"fmt"
 	"reflect"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
@@ -45,6 +52,44 @@ func moduleOf[M any](gw *core.Gateway) (found M, ok bool) {
 // ReleasedClientsOf are the clients the operator released in gw.
 func ReleasedClientsOf(gw *core.Gateway) released_clients.EditsReleasedClients {
 	return ModuleOf[released_clients.EditsReleasedClients](gw)
+}
+
+// DatabaseOf is schild.db of gw. It is the same through every reload.
+func DatabaseOf(gw *core.Gateway) *store.Store { return ModuleOf[storage.Storage](gw).Database() }
+
+// MetricsOf are the counters of gw, those nobody reads in a build without the module.
+func MetricsOf(gw *core.Gateway) *metrics.Metrics {
+	if m, ok := moduleOf[metrics.HasMetrics](gw); ok {
+		return m.Metrics()
+	}
+	return metrics.NoMetrics.Metrics()
+}
+
+func monitoringOf(gw *core.Gateway) monitoring.Monitoring {
+	if m, ok := moduleOf[monitoring.Monitoring](gw); ok {
+		return m
+	}
+	return monitoring.NoMonitoring
+}
+
+// NumbersOf are what the monitoring of gw counted, nil when it is off or not in the build.
+func NumbersOf(gw *core.Gateway) monitoring.Numbers { return monitoringOf(gw).Numbers() }
+
+// RequestsOf are the last requests of gw, nil when it keeps none.
+func RequestsOf(gw *core.Gateway) monitoring.Requests { return monitoringOf(gw).Requests() }
+
+// SetInstalledAt moves the first start of gw, which the learning period of the behaviour rules
+// counts from, and has its modules take the settings again.
+func SetInstalledAt(ctx context.Context, gw *core.Gateway, at time.Time) error {
+	if err := DatabaseOf(gw).SetInstalledAt(ctx, at); err != nil {
+		return err
+	}
+	for _, m := range gw.RunningModules() {
+		if m, ok := m.(modules.TakesSettings); ok {
+			m.UseSettings(ctx, modules.Settings{Site: gw.Config()})
+		}
+	}
+	return nil
 }
 
 // HotPathOf is the hot path of the config that runs in gw.

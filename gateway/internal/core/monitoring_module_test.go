@@ -25,7 +25,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 	answers := map[string]map[string]string{}
 	for name, o := range map[string]apptest.Options{"without the module": {Without: "schild.monitoring"}, "switched off": {ModuleSettings: off}} {
 		h := apptest.New(t, o)
-		if h.Gateway.Monitor != nil || h.Gateway.Requests != nil {
+		if apptest.NumbersOf(h.Gateway) != nil || apptest.RequestsOf(h.Gateway) != nil {
 			t.Fatalf("%s: the gateway counts", name)
 		}
 		if resp := h.Visit("GET", "/", "203.0.113.9", "", ""); resp.StatusCode != http.StatusOK {
@@ -33,7 +33,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 		}
 		h.Login()
 		tok, now := contractapi.NewToken(), time.Now().UTC()
-		if err := h.Gateway.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
+		if err := apptest.DatabaseOf(h.Gateway).AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: contractapi.ScopeAgentRead,
 			Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
@@ -81,7 +81,7 @@ func TestMonitoringLearnsOfTheStorage(t *testing.T) {
 			if is {
 				big = make([]byte, 12<<20)
 			}
-			if err := gw.Store.Put(t.Context(), "test_big_value", big); err != nil {
+			if err := apptest.DatabaseOf(gw).Put(t.Context(), "test_big_value", big); err != nil {
 				t.Fatal(err)
 			}
 			kept.CleanUp(t.Context())

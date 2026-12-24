@@ -43,7 +43,7 @@ func upgradeScene(t *testing.T) (a, b *groupNode) {
 	t.Helper()
 	a, b = pair(t)
 	inService(t, a, b)
-	if err := a.h.Gateway.Store.Put(context.Background(), upgradeKey, []byte(upgradeStart)); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).Put(context.Background(), upgradeKey, []byte(upgradeStart)); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the value", func() bool { return kvOf(b, upgradeKey) != "" })
@@ -96,7 +96,7 @@ func earlierReleaseRan(t *testing.T, g *groupNode, entries map[string]string) {
 func offline(t *testing.T, g *groupNode, v string) {
 	t.Helper()
 	solo := apptest.New(t, apptest.Options{Dir: g.dir})
-	if err := solo.Gateway.Store.Put(context.Background(), upgradeKey, []byte(v)); err != nil {
+	if err := apptest.DatabaseOf(solo.Gateway).Put(context.Background(), upgradeKey, []byte(v)); err != nil {
 		t.Fatal(err)
 	}
 	if err := solo.Stop(); err != nil {
@@ -176,11 +176,11 @@ func receivedNotApplied(t *testing.T, a, b *groupNode, winner string) {
 		}
 		n++
 		v := []byte(`{"a":` + upgradeShared + `,"c":{"y":1,"x":2},"n":` + string(rune('0'+n%10)) + `}`)
-		if err := a.h.Gateway.Store.Put(context.Background(), upgradeKey, v); err != nil {
+		if err := apptest.DatabaseOf(a.h.Gateway).Put(context.Background(), upgradeKey, v); err != nil {
 			t.Error(err)
 		}
 	})
-	if err := b.h.Gateway.Store.Put(context.Background(), upgradeKey, []byte(`{"a":`+winner+`,"c":{"y":1,"x":2}}`)); err != nil {
+	if err := apptest.DatabaseOf(b.h.Gateway).Put(context.Background(), upgradeKey, []byte(`{"a":`+winner+`,"c":{"y":1,"x":2}}`)); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 holds the record of web-2", func() bool {

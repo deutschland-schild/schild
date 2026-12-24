@@ -41,7 +41,7 @@ func (a *apptestAgent) token(scope, label string) string {
 	a.t.Helper()
 	tok := contractapi.NewToken()
 	now := time.Now().UTC()
-	if err := a.h.Gateway.Store.AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope, Label: label,
+	if err := apptest.DatabaseOf(a.h.Gateway).AddAgentToken(context.Background(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope, Label: label,
 		Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		a.t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func (a *apptestAgent) do(method, path, tok, ctype, body string, hdr ...string) 
 func (a *apptestAgent) calls(tok string) []store.AgentCall {
 	a.t.Helper()
 	serverOf(a.h).Flush(context.Background())
-	c, err := a.h.Gateway.Store.ListAgentCalls(context.Background(), contractapi.TokenID(tok), 50)
+	c, err := apptest.DatabaseOf(a.h.Gateway).ListAgentCalls(context.Background(), contractapi.TokenID(tok), 50)
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 	a.h.Flush()
-	rows, _, err := stored_events.ListEvents(context.Background(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10)
+	rows, _, err := stored_events.ListEvents(context.Background(), apptest.DatabaseOf(a.h.Gateway), stored_events.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%v %d", err, len(rows))
 	}
@@ -172,7 +172,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		t.Fatalf("%d", w.Code)
 	}
 	a.h.Flush()
-	if rows, _, _ := stored_events.ListEvents(context.Background(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10); len(rows) != 1 {
+	if rows, _, _ := stored_events.ListEvents(context.Background(), apptest.DatabaseOf(a.h.Gateway), stored_events.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10); len(rows) != 1 {
 		t.Fatalf("%d history rows", len(rows))
 	}
 	if c := a.calls(tok); len(c) != 2 || c[0].Op != contractapi.OpUpdateRuleRepository {
@@ -250,7 +250,7 @@ func TestAgentDisableRule(t *testing.T) {
 		t.Fatal("the disabled rule still runs")
 	}
 	a.h.Flush()
-	rows, _, _ := stored_events.ListEvents(context.Background(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.RuleDisabled}, 0, 10)
+	rows, _, _ := stored_events.ListEvents(context.Background(), apptest.DatabaseOf(a.h.Gateway), stored_events.EventFilter{Type: events.RuleDisabled}, 0, 10)
 	if len(rows) != 1 || !strings.Contains(string(rows[0].Body), `"token_label":"Coding-Agent"`) {
 		t.Fatalf("%d events", len(rows))
 	}
@@ -378,7 +378,7 @@ func TestAgentExceptionRulesTakenOut(t *testing.T) {
 		t.Fatalf("every rule left out: %d %s", w.Code, w.Body)
 	}
 	a.h.Flush()
-	rows, _, _ := stored_events.ListEvents(context.Background(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
+	rows, _, _ := stored_events.ListEvents(context.Background(), apptest.DatabaseOf(a.h.Gateway), stored_events.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
 	var got []string
 	for _, r := range rows {
 		var e struct {

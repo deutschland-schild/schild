@@ -15,14 +15,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -54,12 +51,6 @@ type moduleSet struct {
 	behaviour behaviour.KeepsSettings
 	// metrics is schild.metrics.
 	metrics metrics.HasMetrics
-	// monitoring is schild.monitoring.
-	monitoring monitoring.Monitoring
-	// events is schild.events.
-	events events.EventLog
-	// auditLog is schild.audit_log.
-	auditLog audit_log.AuditLog
 	// recordsAppliedConfig is told which config came into force.
 	recordsAppliedConfig modules.RecordsAppliedConfig
 	// dashboard listens for the dashboard.
@@ -141,14 +132,9 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 		return nil, err
 	}
 	// The core needs it too. After connect, whose error names the module that lacks it.
-	stored, err := modules.FindRequired[storage.Storage](set.running)
-	if err != nil {
+	if _, err := modules.FindRequired[storage.Storage](set.running); err != nil {
 		return nil, err
 	}
-	if set.auditLog, err = modules.FindOrAbsent(set.running, audit_log.NoAuditLog(stored.Database())); err != nil {
-		return nil, err
-	}
-	gw.useStorage(set, stored)
 	if gw.modules.Load() == nil {
 		set.changeSettings(next) // the check of a reload has done it
 	}
@@ -174,12 +160,6 @@ func (set *moduleSet) connect() (err error) {
 		return err
 	}
 	if set.metrics, err = modules.FindOrAbsent(set.running, metrics.NoMetrics); err != nil {
-		return err
-	}
-	if set.monitoring, err = modules.FindOrAbsent(set.running, monitoring.NoMonitoring); err != nil {
-		return err
-	}
-	if set.events, err = modules.FindOrAbsent(set.running, events.NoEventLog); err != nil {
 		return err
 	}
 	if set.recordsAppliedConfig, err = modules.FindOrAbsent(set.running, modules.NeverRecordsAppliedConfig); err != nil {

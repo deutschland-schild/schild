@@ -160,7 +160,7 @@ func NoAuditEntry(t testing.TB, data, what string, run func()) {
 // lock, as schild run does. stop ends both, as the end of schild run does.
 func ServeControl(t testing.TB, h *apptest.Harness) (data string, stop func()) {
 	t.Helper()
-	data = filepath.Dir(h.Gateway.Store.Path())
+	data = filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	release, err := host_commands.Lock(data)
 	if err != nil {
 		t.Fatal(err)

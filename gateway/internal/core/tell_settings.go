@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -18,16 +17,4 @@ func (gw *Gateway) tellSettings(ctx context.Context, set *moduleSet, c *config.S
 	for _, m := range set.takeSettings {
 		m.UseSettings(ctx, s)
 	}
-}
-
-// SetInstalledAt moves the first-start date (tests, migrations) and
-// re-applies the behaviour configuration (FEAT-06 learning period).
-func (gw *Gateway) SetInstalledAt(ctx context.Context, t time.Time) error {
-	if err := gw.Store.SetInstalledAt(ctx, t); err != nil {
-		return err
-	}
-	gw.mu.Lock()
-	defer gw.mu.Unlock()
-	gw.tellSettings(ctx, gw.modules.Load(), gw.Config())
-	return nil
 }

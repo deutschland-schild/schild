@@ -108,7 +108,7 @@ func stopDuringCall(t *testing.T, api string) {
 		}
 	}
 
-	data := filepath.Dir(h.Gateway.Store.Path())
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	stopped := make(chan error, 1)
 	go func() { stopped <- h.Stop() }()
 	for range cap(waiting) {

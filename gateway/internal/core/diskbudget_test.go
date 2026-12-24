@@ -29,7 +29,7 @@ func TestStorageBudgetChecked(t *testing.T) {
 	if f.TotalBytes <= 0 || f.BudgetBytes <= 0 || f.UsedBytes <= 0 || (f.Verdict != storage.BudgetOK && f.Verdict != storage.BudgetHint) {
 		t.Errorf("%+v", f)
 	}
-	if h.Gateway.Monitor != nil && f.MetricsBoundBytes == 0 {
+	if apptest.NumbersOf(h.Gateway) != nil && f.MetricsBoundBytes == 0 {
 		t.Error("metrics.db bound missing with monitoring on")
 	}
 }

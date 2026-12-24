@@ -113,7 +113,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	const key = portal_api_keys.StoreKey
 	update := func(g *groupNode, f func(list []portal_api_keys.Key) []portal_api_keys.Key) {
 		t.Helper()
-		err := portal_api_keys.NewStore(g.h.Gateway.Store).Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return f(list), nil })
+		err := portal_api_keys.NewStore(apptest.DatabaseOf(g.h.Gateway)).Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return f(list), nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +143,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	holds := func(want ...string) func(g *groupNode) bool {
 		sort.Strings(want)
 		return func(g *groupNode) bool {
-			list, err := portal_api_keys.NewStore(g.h.Gateway.Store).List(ctx)
+			list, err := portal_api_keys.NewStore(apptest.DatabaseOf(g.h.Gateway)).List(ctx)
 			if err != nil {
 				return false
 			}
@@ -195,11 +195,11 @@ func TestGroupEndsWithOnePseudonymKey(t *testing.T) {
 	inService(t, nodes...)
 	ctx := context.Background()
 	const key = "agent_pseudonym_key_v1"
-	ka, err := a.h.Gateway.Store.PseudonymKey(ctx)
+	ka, err := apptest.DatabaseOf(a.h.Gateway).PseudonymKey(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	kb, err := b.h.Gateway.Store.PseudonymKey(ctx)
+	kb, err := apptest.DatabaseOf(b.h.Gateway).PseudonymKey(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestGroupEndsWithOnePseudonymKey(t *testing.T) {
 		t.Errorf("the key of the group is neither of the two keys that were made")
 	}
 	for _, g := range nodes {
-		if k, err := g.h.Gateway.Store.PseudonymKey(ctx); err != nil || string(k) != kvOf(a, key) {
+		if k, err := apptest.DatabaseOf(g.h.Gateway).PseudonymKey(ctx); err != nil || string(k) != kvOf(a, key) {
 			t.Errorf("%s does not answer with the key of the group: %v", g.name, err)
 		}
 	}

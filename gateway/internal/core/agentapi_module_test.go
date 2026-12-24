@@ -152,7 +152,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 	}
 	// Every call is in the log, whichever instance took it.
 	h.WaitFor("the call log", func() bool {
-		calls, err := h.Gateway.Store.ListAgentCalls(t.Context(), contractapi.TokenID(tok), 50)
+		calls, err := apptest.DatabaseOf(h.Gateway).ListAgentCalls(t.Context(), contractapi.TokenID(tok), 50)
 		n := 0
 		for _, c := range calls {
 			n += max(c.Count, 1)
@@ -250,7 +250,7 @@ func agentAPIOf(t *testing.T, gw *core.Gateway) *agentapi.AgentAPIService {
 func addAgentToken(t *testing.T, h *apptest.Harness, scope string) string {
 	t.Helper()
 	tok, now := contractapi.NewToken(), time.Now().UTC()
-	if err := h.Gateway.Store.AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
+	if err := apptest.DatabaseOf(h.Gateway).AddAgentToken(t.Context(), store.AgentToken{ID: contractapi.TokenID(tok), Hash: contractapi.HashToken(tok), Scope: scope,
 		Label: "agent", Created: now, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}

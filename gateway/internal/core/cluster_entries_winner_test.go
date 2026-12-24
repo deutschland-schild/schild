@@ -32,7 +32,7 @@ func TestNoteOfARecordThatLostIsNotApplied(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 	const key = "future_winner_v1"
-	if err := b.h.Gateway.Store.Put(ctx, key, []byte(`{"mode":"won"}`)); err != nil {
+	if err := apptest.DatabaseOf(b.h.Gateway).Put(ctx, key, []byte(`{"mode":"won"}`)); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 holds the value web-2 set", func() bool { return sameJSON(kvOf(a, key), `{"mode":"won"}`) })
@@ -89,7 +89,7 @@ func TestTwoNodesWritingOneEntryAtOnceEndWithTheWinner(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				if err := g.h.Gateway.Store.Put(ctx, key, value(g.name)); err != nil {
+				if err := apptest.DatabaseOf(g.h.Gateway).Put(ctx, key, value(g.name)); err != nil {
 					t.Error(err)
 				}
 			}()
@@ -155,12 +155,12 @@ func TestChangeWhileAValueOfTheGroupIsWrittenLeaves(t *testing.T) {
 	// reads the value back.
 	stateOf(a.h).OnSharedKey(key, func(ctx context.Context, v []byte) {
 		once.Do(func() {
-			if err := a.h.Gateway.Store.Put(ctx, key, []byte(`{"mode":"meanwhile"}`)); err != nil {
+			if err := apptest.DatabaseOf(a.h.Gateway).Put(ctx, key, []byte(`{"mode":"meanwhile"}`)); err != nil {
 				t.Error(err)
 			}
 		})
 	})
-	if err := b.h.Gateway.Store.Put(ctx, key, []byte(`{"mode":"group"}`)); err != nil {
+	if err := apptest.DatabaseOf(b.h.Gateway).Put(ctx, key, []byte(`{"mode":"group"}`)); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range []*groupNode{b, a} {

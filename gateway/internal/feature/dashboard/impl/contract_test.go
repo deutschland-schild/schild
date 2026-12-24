@@ -528,7 +528,7 @@ func TestAPIContract(t *testing.T) {
 	// Every local event written during this test matched events.schema.json
 	// (the harness validates each one; invalid events would be dropped).
 	h.Flush()
-	if n := testutil.ToFloat64(h.Gateway.Metrics.EventsDropped); n != 0 {
+	if n := testutil.ToFloat64(apptest.MetricsOf(h.Gateway).EventsDropped); n != 0 {
 		t.Fatalf("%v local events failed validation or were dropped", n)
 	}
 }

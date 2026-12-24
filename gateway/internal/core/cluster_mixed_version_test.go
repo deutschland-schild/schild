@@ -192,7 +192,7 @@ func TestMixedVersionRollbackKeepsAnUnsentEdit(t *testing.T) {
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
 	inService(t, a, b)
-	if err := a.h.Gateway.Store.Put(ctx, key, []byte(start)); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).Put(ctx, key, []byte(start)); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 holds the value", func() bool { return kvOf(b, key) != "" })
@@ -201,7 +201,7 @@ func TestMixedVersionRollbackKeepsAnUnsentEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	solo := apptest.New(t, apptest.Options{Dir: a.dir})
-	if err := solo.Gateway.Store.Put(ctx, key, []byte(edit)); err != nil {
+	if err := apptest.DatabaseOf(solo.Gateway).Put(ctx, key, []byte(edit)); err != nil {
 		t.Fatal(err)
 	}
 	if err := solo.Stop(); err != nil {

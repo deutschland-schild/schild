@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -142,7 +143,7 @@ func TestBlockRunsWhateverTheStatusOfItsIncident(t *testing.T) {
 	a.block(ip, incident, 15*time.Minute)
 	b.h.WaitFor("web-2 holds the block", func() bool { return b.blocked(ip) == incident })
 	b.h.WaitFor("web-2 holds the incident of the block, as unblocked", func() bool {
-		return stored_events.MarkUnblocked(context.Background(), b.h.Gateway.Store, incident, time.Now(), "") == nil
+		return stored_events.MarkUnblocked(context.Background(), apptest.DatabaseOf(b.h.Gateway), incident, time.Now(), "") == nil
 	})
 	if err := b.h.Stop(); err != nil {
 		t.Fatal(err)

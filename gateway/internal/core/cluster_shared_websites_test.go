@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
@@ -147,7 +148,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	// A key of the store nobody registered, cut into its fields; the fields
 	// of "office" are not in the order of the alphabet.
 	const custom = "future_nested_v1"
-	if err := a.h.Gateway.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"22:00"}}`)); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"22:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	protection := `["entries","` + website + `"]`
@@ -168,7 +169,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	if _, err := locks(t, b.h.Gateway).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.h.Gateway.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"23:00"}}`)); err != nil {
+	if err := apptest.DatabaseOf(b.h.Gateway).Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"23:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, accesslock.StoreKey, "the maintenance mode did not reach both gateways", func(g *groupNode) bool {
@@ -178,7 +179,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	if _, err := locks(t, a.h.Gateway).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.h.Gateway.Store.Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"21:00"}}`)); err != nil {
+	if err := apptest.DatabaseOf(a.h.Gateway).Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"21:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, accesslock.StoreKey, "the new text of the maintenance mode did not reach both gateways", func(g *groupNode) bool {

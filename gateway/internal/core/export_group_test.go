@@ -46,7 +46,7 @@ func (gw *Gateway) StateAlone() *clusterimpl.ClusterState {
 // AgeHumanCheckKeys sets when the keys of the browser check were rotated
 // (tests of the rotation). It goes the way of a value of the group.
 func (gw *Gateway) AgeHumanCheckKeys(ctx context.Context, at time.Time) error {
-	old, err := gw.Store.Get(ctx, humancheck.StoreKey)
+	old, err := gw.database().Get(ctx, humancheck.StoreKey)
 	if err != nil {
 		return err
 	}

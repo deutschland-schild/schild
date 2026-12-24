@@ -15,7 +15,7 @@ import (
 // audit_stuck and audit_size from it. A new log is neither stuck nor large.
 func TestAuditStatusHandedToMonitor(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	if h.Gateway.Monitor == nil {
+	if apptest.NumbersOf(h.Gateway) == nil {
 		t.Skip("monitoring is off in this harness")
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -29,7 +29,7 @@ func TestAuditStatusHandedToMonitor(t *testing.T) {
 	if s.Stuck || s.Large || s.SizeBytes <= 0 || s.SizeHintBytes != audit_log.SizeHintBytes {
 		t.Errorf("%+v", *s)
 	}
-	for _, hint := range h.Gateway.Monitor.ServerHints(time.Now()) {
+	for _, hint := range apptest.NumbersOf(h.Gateway).ServerHints(time.Now()) {
 		if hint.Code == "audit_stuck" || hint.Code == "audit_size" {
 			t.Errorf("hint of a new log: %+v", hint)
 		}

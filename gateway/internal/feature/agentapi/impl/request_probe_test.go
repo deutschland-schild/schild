@@ -11,6 +11,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
@@ -41,7 +42,7 @@ func testSample(t *testing.T, a *apptestAgent, tok string) contractapi.TestResul
 func answer(a *apptestAgent, r *http.Response) string {
 	out := fmt.Sprintf(" (Retry-After %q, Schild-Waiting %q", r.Header.Get("Retry-After"), r.Header.Get("Schild-Waiting"))
 	ch := make(chan prometheus.Metric, 64)
-	a.h.Gateway.Metrics.HardLimits.Collect(ch)
+	apptest.MetricsOf(a.h.Gateway).HardLimits.Collect(ch)
 	close(ch)
 	for m := range ch {
 		var d dto.Metric
