@@ -56,7 +56,6 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	s.Gate.Events = c.Events
 	s.Gate.Metrics = s.metrics
 	s.Gate.Log = c.Log
-	s.Gate.Counters = c.ForHotPath.Counters
 	s.Gate.Summary = c.ForHotPath.Summary
 	s.Gate.Sites = c.Sites
 	s.Gate.SetWaitingPage(cfg.WaitingPage.On()) // FEAT-03

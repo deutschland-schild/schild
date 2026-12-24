@@ -12,7 +12,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the handler and the directive
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -70,7 +69,6 @@ func TestEmbeddedCaddy(t *testing.T) {
 	asks := gate.NoModules()
 	asks.Inspect = embedded_caddy.NewInspectStage(inst)
 	g.UseModules(asks)
-	g.Counters = stats.NewCounters()
 	g.SetReady(true)
 	embedded_caddy.Bind(t, g)
 	addr := testport.Free(t)
@@ -140,7 +138,6 @@ func BenchmarkCaddyPath(b *testing.B) {
 	asks := gate.NoModules()
 	asks.Inspect = embedded_caddy.NewInspectStage(inst)
 	g.UseModules(asks)
-	g.Counters = stats.NewCounters()
 	g.SetReady(true)
 	embedded_caddy.Bind(b, g)
 	for _, without := range []bool{true, false} {

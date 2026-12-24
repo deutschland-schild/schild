@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -115,15 +114,8 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 			g.Metrics.WAFSeconds.Observe(ri.wafTime.Seconds())
 		}
 	}
-	ruleIDs := g.countRules(ri, now)
-	if ri.watched != nil && !ri.stopped {
-		// Only what the behaviour reads.
-		finished := hot_path.FinishedRequest{Facts: ri.facts, Status: ri.status, Duration: dur, Forwarded: ri.forwarded, WAFCountedRules: countedRules(ri)}
-		if ri.forwarded {
-			finished.ResponseHeader = ri.sw.Header()
-		}
-		ri.watched.Finished(finished)
-	}
+	g.tellFinished(ri, dur)
+	ruleIDs := ri.found.RuleKeys
 	if ri.decision.Outcome == decide.Blocked && !ri.stopped && !ri.waiting && !ri.quiet && !ri.joined {
 		g.writeIncident(ri, ruleIDs, r.Host)
 	}
@@ -133,26 +125,19 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	g.emit(r, ri, ruleIDs, now, dur)
 }
 
-// countOutcome adds the request, its evaluation and its outcome to the
-// counters of the dashboard.
-func (g *Gate) countOutcome(ri *reqInfo, outcome string, now time.Time) {
-	c := g.Counters
-	if c == nil {
-		return
+// tellFinished calls everybody who listens to the end of a request. TEMPORARY: it fills
+// only what they read, until the events and the monitoring listen too (RFC-0174).
+func (g *Gate) tellFinished(ri *reqInfo, dur time.Duration) {
+	finished := hot_path.FinishedRequest{Facts: ri.facts, Status: ri.status, Duration: dur, Forwarded: ri.forwarded,
+		WAFInspected: ri.evaluated, WAFDuration: ri.wafTime, WAFRuleKeys: ri.found.RuleKeys, WAFCountedRules: countedRules(ri)}
+	if ri.forwarded {
+		finished.ResponseHeader = ri.sw.Header()
 	}
-	c.Rolling.Add(stats.Requests, 1, now)
-	if ri.evaluated {
-		c.Rolling.Add(stats.Evaluated, 1, now)
-		c.Latency.Observe(ri.wafTime, now)
+	if ri.watched != nil && !ri.stopped {
+		ri.watched.Finished(finished)
 	}
-	switch outcome {
-	case decide.Blocked:
-		c.Rolling.Add(stats.Blocked, 1, now)
-		if !ri.stopped && !ri.waiting && !ri.quiet && !ri.joined {
-			c.Rolling.Add(stats.Incidents, 1, now)
-		}
-	case decide.WouldBlock:
-		c.Rolling.Add(stats.WouldBlock, 1, now)
+	for _, stage := range ri.mods.Finished {
+		stage.Finished(finished)
 	}
 }
 
@@ -169,18 +154,6 @@ func (g *Gate) eventEmitted(ri *reqInfo, outcome string, now time.Time, set *Set
 	emitted := ri.limit != hard_limits.ErrClientGone && (interesting || g.sample(now, set))
 	ri.sampled = emitted && !interesting
 	return emitted
-}
-
-// countRules records the hit of every matched rule in the shared counters
-// and returns their ids for the incident and the event.
-func (g *Gate) countRules(ri *reqInfo, now time.Time) []string {
-	if c := g.Counters; c != nil {
-		for i, id := range ri.found.RuleKeys {
-			c.Hits.Add(id, now)
-			c.Hits.Note(id, ri.found.Rules[i].Msg)
-		}
-	}
-	return ri.found.RuleKeys
 }
 
 // countedRules are the rules of this request that a client may hit only so often

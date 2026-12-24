@@ -21,8 +21,8 @@
 // Others can use:
 //
 //   - Rules: which repositories and settings are in force
-//   - Inspections: how many requests are inspected at once, for the monitoring and the agent
-//     API
+//   - Inspections: how many requests are inspected at once and how long that takes, for the
+//     monitoring, the agent API and the dashboard
 //   - ruleset.RuleRepositories: the dashboard and the agent API show the repositories and
 //     their rules, and switch them
 //   - for_cluster: a group of gateways runs the same rules of the CrowdSec Hub on each one, with
@@ -53,5 +53,7 @@
 //   - Engine: holds the engine.Instance that runs. A request keeps the one it began with.
 //   - InspectStage: an inspection that ran out of its time is cancelled, and keeps its slot
 //     and its temporary files until it has really stopped. So abandoned work never adds up.
+//   - FinishedStage: counts the hits of each rule and the time of the inspection, once for
+//     each request, when it has ended. The counts are in memory and begin with the process.
 //   - WAFState holds all of this and outlives a reload, so the rules are not compiled again.
 package waf

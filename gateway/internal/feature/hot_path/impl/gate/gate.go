@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -21,7 +22,7 @@ import (
 
 // New returns a gate. Call Run to start the incident writer.
 func New(s Settings) *Gate {
-	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}),
+	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}), Counters: new(request_counters.RequestCounters),
 		agg: newAggregator(storage.MaxOpenAggregates)}
 	g.UseModules(NoModules())
 	g.sessionKey = make([]byte, 32)

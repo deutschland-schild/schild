@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -149,12 +148,8 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 	}
 	overview := Overview{GeneratedAt: timeText(now), Profile: c.Profile, Baseline: baseline,
 		Version: buildinfo.String()}
-	day := 24 * time.Hour
-	overview.Counters24h = overviewCounters{
-		Requests: s.Requests24h.Sum(stats.Requests, day, now), Evaluated: s.Requests24h.Sum(stats.Evaluated, day, now),
-		Blocked: s.Requests24h.Sum(stats.Blocked, day, now), WouldBlock: s.Requests24h.Sum(stats.WouldBlock, day, now),
-		Incidents: s.Requests24h.Sum(stats.Incidents, day, now),
-	}
+	counts := s.hotPath.RequestCounts(now)
+	overview.Counters24h = overviewCounters{Requests: counts.Requests, Evaluated: counts.Inspected, Blocked: counts.Blocked, WouldBlock: counts.WouldBlock, Incidents: counts.Incidents}
 	var lastDrop time.Time
 	if s.events != nil {
 		lastDrop = s.events.LastDropped()
@@ -167,12 +162,9 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 		}
 	}
 	overview.Counters24h.Partial, overview.Counters24h.Since = counters24hCoverage(now, s.startedAt, lastDrop)
-	overview.Series24h = &overviewSeries24h{
-		Requests: s.Requests24h.Hourly(stats.Requests, now), Blocked: s.Requests24h.Hourly(stats.Blocked, now),
-		WouldBlock: s.Requests24h.Hourly(stats.WouldBlock, now),
-	}
-	if p := s.Latency.Quantile(0.95, now); !math.IsNaN(p) {
-		v := math.Round(p*1000) / 1000
+	overview.Series24h = &overviewSeries24h{Requests: counts.RequestsByHour, Blocked: counts.BlockedByHour, WouldBlock: counts.WouldBlockByHour}
+	if p95, known := s.inspections.InspectionTime(0.95, now); known {
+		v := math.Round(p95*1000) / 1000
 		overview.Counters24h.P95OverheadMS = &v
 	}
 	overview.Rules = overviewRules{CRSVersion: buildinfo.CRSVersion}

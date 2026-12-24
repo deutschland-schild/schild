@@ -48,6 +48,8 @@ func (w *testWAF) Released(client netip.Addr, source string, now time.Time) bool
 	return w.released.Has(client, source, now)
 }
 
+func (*testWAF) CountInspection([]string, time.Duration, time.Time) {}
+
 func (w *testWAF) Instance() waf.Instance {
 	if inst := w.Current(); inst != nil {
 		return inst

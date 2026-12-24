@@ -12,7 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 )
 
 // TestSharedGateAcrossLoads: two config loads in one process keep one gate
@@ -71,7 +71,7 @@ func TestSharedGateAcrossLoads(t *testing.T) {
 	if n := embedded_caddy.RequestsSettled(t, g, 3); n != 3 {
 		t.Fatalf("one gate across loads: requests %d, want 3", n)
 	}
-	if n := g.Counters.Rolling.Sum(stats.Blocked, time.Hour, time.Now()); n != 1 {
+	if n := g.Counters.Sum(request_counters.Blocked, time.Hour, time.Now()); n != 1 {
 		t.Fatalf("blocked %d", n)
 	}
 }

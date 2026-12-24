@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"net/netip"
 	"reflect"
 	"sync"
@@ -46,6 +47,9 @@ type WAFState struct {
 	// inspectStage keeps the slots: an inspection that ran out of its time holds one until
 	// it has stopped, also over a reload.
 	inspectStage *for_hot_path.InspectStage
+	// hits and times are counted since the start.
+	hits  *ruleHits
+	times *inspectionTimes
 	// nil until load
 	*registry.RuleRegistry
 	Composer *registry.Composer
@@ -60,7 +64,7 @@ type WAFState struct {
 
 // NewWAFState has no rules until load.
 func NewWAFState(c modules.SchildCore) *WAFState {
-	s := &WAFState{Engine: &engine.Engine{}, core: c, hubExchange: for_cluster.NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
+	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), core: c, hubExchange: for_cluster.NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
 	s.inspectStage = for_hot_path.NewInspectStage(s)
 	return s
 }
@@ -68,7 +72,7 @@ func NewWAFState(c modules.SchildCore) *WAFState {
 // load reads the repositories and compiles the first rules. It fails when the rules of
 // rules.d do not compile: a gateway without them would let requests pass that the operator
 // blocks.
-func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store) error {
+func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store, hotPath hot_path.HotPath) error {
 	c := s.core
 	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: hard_limits.DefaultLimits.Args}
 	var err error
@@ -79,7 +83,7 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database
 	s.Composer.UseMetrics(s.metrics)
 	start := time.Now()
 	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: c.Events, Log: c.Log,
-		Now: c.ForWAF.Now, Mode: c.ForWAF.Mode, Hits: c.ForWAF.Hits, CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: c.ForWAF.Websites})
+		Now: c.ForWAF.Now, Mode: c.ForWAF.Mode, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: c.ForWAF.Websites})
 	if err != nil {
 		return err
 	}
@@ -95,6 +99,14 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database
 		s.auditRulesLoaded(ctx, rules.RepoCrowdsec, "system:hub_update", check)
 	})
 	return nil
+}
+
+// hitsAndRequests gives the rule lists the hits by rule key and the requests of the last
+// 24 h. The hot path of the first config counts the same requests as every later one.
+func (s *WAFState) hitsAndRequests(hotPath hot_path.HotPath) func(now time.Time) (hits map[string]int64, requests int64) {
+	return func(now time.Time) (map[string]int64, int64) {
+		return s.hits.ofLastDay(now), hotPath.RequestCounts(now).Requests
+	}
 }
 
 // useMetrics is called by every config before load. The metrics are the same in each, and
@@ -136,6 +148,20 @@ func (s *WAFState) Instance() waf.Instance {
 func (s *WAFState) Released(client netip.Addr, source string, now time.Time) bool {
 	return s.core.ForWAF.Released.Has(client, source, now)
 }
+
+func (s *WAFState) CountInspection(ruleKeys []string, took time.Duration, now time.Time) {
+	s.times.observe(took, now)
+	for _, key := range ruleKeys {
+		s.hits.add(key, now)
+	}
+}
+
+func (s *WAFState) InspectionTime(share float64, now time.Time) (milliseconds float64, known bool) {
+	milliseconds = s.times.quantile(share, now)
+	return milliseconds, !math.IsNaN(milliseconds)
+}
+
+func (s *WAFState) FinishedStage() hot_path.FinishedStage { return for_hot_path.NewFinishedStage(s) }
 
 // InspectStage is the same through every reload.
 func (s *WAFState) InspectStage() hot_path.InspectStage { return s.inspectStage }

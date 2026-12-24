@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
@@ -356,7 +356,7 @@ func TestBodyStallIsNoIncident(t *testing.T) {
 			if n := e.incidents(t); n != 0 {
 				t.Fatalf("%d incidents", n)
 			}
-			if n := e.g.Counters.Rolling.Sum(stats.Incidents, time.Hour, time.Now()); n != 0 {
+			if n := e.g.Counters.Sum(request_counters.Incidents, time.Hour, time.Now()); n != 0 {
 				t.Fatalf("rolling incidents %d", n)
 			}
 			if rows := e.events(t, store.EventFilter{}); len(rows) != 0 {
@@ -369,7 +369,7 @@ func TestBodyStallIsNoIncident(t *testing.T) {
 			if got := counterOf(t, e.g.Metrics.Requests.WithLabelValues(decide.Blocked)); got != 0 {
 				t.Fatalf("blocked %v", got)
 			}
-			if n := e.g.Counters.Rolling.Sum(stats.Blocked, time.Hour, time.Now()); n != 0 {
+			if n := e.g.Counters.Sum(request_counters.Blocked, time.Hour, time.Now()); n != 0 {
 				t.Fatalf("rolling blocked %d", n)
 			}
 		})
