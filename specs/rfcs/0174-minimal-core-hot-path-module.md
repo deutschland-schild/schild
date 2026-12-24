@@ -625,8 +625,42 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 
 **The hot path**
 
-- [ ] `feature/hot_path` with today's gate inside (a move): `gate`, `limits/connlimit`, `limits/waitpage`, `memlimit`, the handler, the wrapper around the connections, `reload_socket`
-- [ ] The contract: `RequestFacts`, the stages and their values for "not there", `FinishedRequest`
+- [x] `feature/hot_path` with today's gate inside (a move): `gate`, `limits/connlimit`, `limits/waitpage`, `memlimit`, the handler, the wrapper around the connections, `reload_socket`
+  - The module is `schild.hot_path`. `impl/gate` is the old gate, `impl/admission` holds `connlimit`, `waitpage` and `memlimit`, and the handler, the directive and the wrapper around the connections lie in `caddymodule`. What a request gets as an answer is as before.
+  - The core finds the module with `modules.FindRequired`, the first caller of it outside the tests. The half of AC-3 about the hot path is tested through the core, the adapter and Caddy. The half about the storage comes with `feature/storage`.
+  - Deviation: without the package Caddy fails before `FindRequired` and says only that it does not know the handler `schild`. The adapter therefore looks for this handler first and names `schild.hot_path`.
+  - A build of the core alone now has one module instead of none, because no config loads without the hot path. `TestCoreHasNoModules` expects exactly this one.
+  - What outlives a reload is `impl.HotPathState`: the gate, the open connections and the memory limit. `HotPathService` holds what belongs to one config, which is the features that the gate asks. The core calls `TakeOver` when the config comes into force. The handlers of a config are bound to the service of the same config.
+  - `InService` and `Leaving` of the group are set at the first `TakeOver`, before the node of the group opens, and no longer when the loops start. Nobody asks in between.
+  - The module holds its three loops itself: the queue of the incidents, the size of the temporary bodies and the memory. They begin with the first config that starts and end with the last one, in `StopSlotEvents`. A feature that stops may still queue an incident, so the slot of the features is too early.
+  - The counters come from `schild.metrics`, found in `Connect`. The gate takes them once, from its first config. The core no longer hands them out.
+  - Deviation: the core hands the hot path a temporary `modules.ForHotPath` with the resolver of the client address, the switch of the rules in a build without `waf`, the counts, the released clients and the hourly summary. They have no module of their own yet.
+  - Deviation: `HotPath` has `QueueIncident` and `FlushIncidents` until a module holds the incidents.
+  - The gate still compares a missing feature with `nil`, as the notes on `modules.FindOrAbsent` allow. The stages replace this.
+  - The core no longer imports `crawlers`, `geo` and `humancheck`. The new list `hotPathStillImports` names the ten features whose contracts the hot path imports. It may only get shorter. In the list of the core, `hot_path` is new, for `internal/core`, `core/caddymodule`, `core/caddy_config` and `core/gateway_of_config`.
+  - Shared packages that this RFC does not name: `core/gateway_of_config` (how a Caddy module finds the gateway of its config; the core and the hot path would import each other without it), `core/released_clients`, `lib/body_temp`, and `apptest/embedded_caddy` for tests.
+  - `askedInARequest` in `feature_shape_test.go` got longer: `GeoInfo`, `Guard`, `GuardAnswer` and `GuardRequest` are asked by features only, but more than one contract names them. The stages end this.
+  - `core/caddymodule` still puts the wrapper into every server of a config and still has `BuildConfig` for `upstream.url`.
+  - Left for later steps:
+    - `gate` is still one package. The split into `request_path`, `attribution`, `admission` and `recheck` of section 3.1 is not done.
+    - The evaluation slots move to `waf` with the inspection. `HotPath.EvaluationSlots` then goes.
+  - Not run yet: the integration tests. The tests of the listening socket and of a reload with a slow server run on Linux only and were skipped; for Linux the code was only checked with `go vet`, and before this step was put on top of `core/caddy_config`, `schild.jobs` and `schild.metrics`. The whole suite of `internal/core` did not finish within 9 minutes in short mode; no test had failed until then. The selected tests on the reload, the slots, the listeners, the limits and the modules passed. The race detector did not run; it is worth a run for `TakeOver` at a reload and for the start and the end of the loops. The test lab, the benchmarks of the gate, a built binary or image and `pnpm check` did not run either.
+- [x] The contract: `RequestFacts`, the stages and their values for "not there", `FinishedRequest`
+  - The contract is in place and nothing calls it yet: no feature brings a stage, and the hot path fills no `FinishedRequest`. The signatures follow what the gate does today.
+  - All stages that can answer return the same `StageResult`: the request goes on, was answered, or would have been blocked. `Sources` in it is a list, because `crawlers` and the rules can name several.
+  - The stages: `GeoStage` and `AllowlistStage` have `Lookup`; `AccessLockStage`, `BlockedAddressesStage` and `CrawlerStage` have `Answer`; `HumanCheckStage` also has `AnswerEndpoint` for its own endpoints. `BehaviourStage.Answer` gives back a `WatchedRequest` too, which is asked again after the inspection and at the end. `GroupStage` has `InService` and `Leaving`.
+  - Deviation: `Inspect` takes an `InspectRequest` instead of the bare facts. It also carries `BodyGone`, which is called when the body needs no room any more, because the temporary files can outlive the call after a timeout.
+  - An `Inspection` is never nil, also with an error, and is always closed. Its time is recorded also when the rules came to no result. Why an inspection failed is a typed error, `BodyReadError` or `EvaluationError`.
+  - The inspection returns findings. The hot path decides on them with `decide.Decide`, as today.
+  - `NoInspectStage` returns an error instead of no findings, so that an error in the wiring lets no request pass.
+  - Deviation: findings and time of the inspection are `WAFFindings` and `WAFDuration`, not `Findings` and `Inspecting` as in section 3.8. AC-8 wants the prefix when one feature alone fills a field. `TestFieldsNameTheirFeature` checks it.
+  - `RequestFacts` groups the values of a feature in a field with its name (`Geo`, `Allowlist`). `FinishedRequest` has flat fields with the prefix.
+  - Deviation: host, path, method and User-Agent are no fields of `FinishedRequest`. It carries the `*http.Request`, because the listeners need more headers than these.
+  - `Finished` gets the record by value, so one listener cannot change what the next one sees. `NoFinishedStage` is for a module that is in the build but switched off.
+  - The hot path gets no stage for `bots`. `crawlers`, `behaviour` and `humancheck` ask it themselves.
+  - The class of a request in the monitoring is no field. A test lists the fields it is made of, and the fields from which every other value of `monitoring.Request` and `events.Request` comes.
+  - Left for later steps: `Limits`, `LimitError`, `Precheck`, `HasBody` and `CopyBody` are still in the contract of `waf`. When the hard limits move to the admission, the limits that apply while a body is read (arguments, depth of JSON) need a place in `InspectRequest`.
+  - Not run yet: the integration tests. The stages are covered by unit tests of their own only, because nothing is wired to them.
 - [ ] `geo/for_hot_path`, `allowlist/for_hot_path` (`Lookup`)
 - [ ] `accesslock/for_hot_path`, `crawlers/for_hot_path`, `humancheck/for_hot_path`, `behaviour/for_hot_path` (`Answer`)
 - [ ] `feature/blocked_addresses` out of `behaviour`, with its stage and its routes of the integration API
