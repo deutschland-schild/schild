@@ -20,7 +20,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
@@ -43,7 +42,7 @@ type WAFState struct {
 
 	// instantiated
 	Engine      *engine.Engine
-	hubExchange *for_cluster.HubExchange
+	hubExchange *HubExchange
 	// inspectStage keeps the slots: an inspection that ran out of its time holds one until
 	// it has stopped, also over a reload.
 	inspectStage *for_hot_path.InspectStage
@@ -64,7 +63,7 @@ type WAFState struct {
 
 // NewWAFState has no rules until load.
 func NewWAFState(c modules.SchildCore) *WAFState {
-	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), core: c, hubExchange: for_cluster.NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
+	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), core: c, hubExchange: NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
 	s.inspectStage = for_hot_path.NewInspectStage(s)
 	return s
 }

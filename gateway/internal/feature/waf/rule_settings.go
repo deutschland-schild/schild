@@ -75,14 +75,6 @@ func SwitchedOn(stored json.RawMessage) []rules.Repository {
 	return on
 }
 
-// ChecksStoredSettings is the factory of the module that inspects requests. `schild status`
-// and `schild preflight` ask it, which have no service.
-type ChecksStoredSettings interface {
-	// CheckStoredSettings says why changes in schild.db cannot be used, so that the
-	// module does not apply them.
-	CheckStoredSettings(ctx context.Context, rows StoredRows) error
-}
-
 // CRSInForce is the state of the OWASP CRS and its settings. Without the module (r is nil)
 // it is off, with the values it would have.
 func CRSInForce(r Rules) (state rules.State, s ruleset.CRSSettings) {

@@ -11,14 +11,14 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // fakeHub stands for the hub source of a node: what it runs, and what it
 // was handed.
 type fakeHub struct {
-	for_cluster.HubOfGroup
+	impl.HubOfGroup
 	mu     sync.Mutex
 	info   waf_crowdsec.IndexInfo
 	gz     []byte
@@ -57,7 +57,7 @@ func (f *fakeHub) runs() string {
 }
 
 func hubExchangeOf(f *fakeHub) cluster.GroupExchange {
-	exchange := for_cluster.NewHubExchange(slog.New(slog.DiscardHandler))
+	exchange := impl.NewHubExchange(slog.New(slog.DiscardHandler))
 	exchange.Use(f, nil)
 	return exchange.GroupExchange()
 }
