@@ -322,7 +322,6 @@ var coreStillImports = map[string][]string{
 	"internal/core/start_checks":           {"dashboard", "monitoring", "storage"},
 	"internal/core/state_pool":             {"storage"},
 	"internal/core/status_command":         {"allowlist", "dashboard", "storage"},
-	"internal/core/storage/retention":      {"storage"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer

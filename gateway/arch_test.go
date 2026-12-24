@@ -104,6 +104,7 @@ var (
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
 		"internal/feature/servercheck",
+		"internal/feature/storage/retention",
 		"internal/feature/storage/store",
 		"internal/feature/waf",
 		"internal/feature/waf/ruleset",
