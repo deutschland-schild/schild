@@ -35,6 +35,7 @@ export const packageNotes: Record<string, string> = {
   'core/store': 'Persists gateway data in a local SQLite database.',
   'feature/accesslock': 'Defines what others can ask the access locks and maintenance modes.',
   'feature/accesslock/caddymodule': 'Registers the access lock as a Caddy module.',
+  'feature/accesslock/for_cluster': 'Shares the access locks and maintenance modes with the group.',
   'feature/accesslock/for_dashboard_api': 'Adds the endpoints for access locks and maintenance modes to the dashboard API.',
   'feature/accesslock/for_integration_api': 'Adds the endpoints for the access lock of a website to the integration API.',
   'feature/accesslock/impl': 'Applies a website’s access lock and maintenance policy.',
