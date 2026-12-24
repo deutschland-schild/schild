@@ -17,8 +17,8 @@
 // The hot path asks about each request (CalledFromHotPath): for the policy of the website,
 // and that policy about the bot that the request names.
 //
-// CrawlerPolicies shows and changes the policies. for_dashboard_api and for_agent_api ask
-// it, so that the operator and a program with a token can set one.
+// The dashboard API and the agent API have endpoints that show and change the policies, so
+// that the operator and a program with a token can set one.
 //
 // # Implementation idea
 //
