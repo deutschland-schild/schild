@@ -275,6 +275,8 @@ func NewDynamicRoutesState(core modules.SchildCore) *DynamicRoutesState {
 func (e *routeError) Error() string   { return e.cause.Error() }
 func (e *routeError) Unwrap() []error { return []error{e.refusal, e.cause} }
 
+// List returns the routes sorted by id. An error means that they are not known, so there is
+// never an empty list instead.
 func (m *DynamicRoutesState) List() ([]routes.Route, error) {
 	m.viewLock.Lock()
 	defer m.viewLock.Unlock()
@@ -290,7 +292,9 @@ func (m *DynamicRoutesState) List() ([]routes.Route, error) {
 	return out, nil
 }
 
-func (m *DynamicRoutesState) Get(id string) (routes.Route, bool, error) {
+// Get has found false for a route this gateway does not have. An error means that it is not
+// known, as for List.
+func (m *DynamicRoutesState) Get(id string) (route routes.Route, found bool, err error) {
 	m.viewLock.Lock()
 	defer m.viewLock.Unlock()
 	if err := m.ensureRoutesLocked(); err != nil {
@@ -346,8 +350,9 @@ func (m *DynamicRoutesState) Destruct() error {
 
 // Put checks a route, loads it into Caddy without downtime and makes
 // it durable: the record of the group, or routes.json on a single gateway.
-// A call that returns an error changed nothing (point 3 at the top of this
-// file).
+// It returns when Caddy serves the route and it is stored. A call that returns an
+// error changed nothing (point 3 at the top of this file), unless the text says
+// that the routes of before are not loaded again yet.
 func (m *DynamicRoutesState) Put(ctx context.Context, route routes.Route) error {
 	if err := route.Validate(); err != nil {
 		return err
@@ -356,7 +361,8 @@ func (m *DynamicRoutesState) Put(ctx context.Context, route routes.Route) error 
 }
 
 // Delete removes a declarative route: it loads the other routes, and
-// makes the removal durable as Put does (in a group a tombstone).
+// makes the removal durable as Put does (in a group a tombstone). It returns
+// os.ErrNotExist for a route this gateway does not have.
 func (m *DynamicRoutesState) Delete(ctx context.Context, id string) error {
 	return m.changeRoute(id, nil)
 }

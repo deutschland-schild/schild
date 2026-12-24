@@ -74,7 +74,6 @@ export const packageNotes: Record<string, string> = {
   'feature/dashboard/webui': 'Serves the dashboard embedded in the gateway binary.',
   'feature/dynamic_routes': 'Defines what others can ask the websites added at run time.',
   'feature/dynamic_routes/caddymodule': 'Registers the websites added at run time as a Caddy module.',
-  'feature/dynamic_routes/for_dashboard_api': 'Adds the endpoints for the websites added at run time to the dashboard API.',
   'feature/dynamic_routes/impl': 'Serves websites that are added while the gateway runs, in addition to the Caddyfile.',
   'feature/export': 'Says what the export is. It has no contract.',
   'feature/export/config': 'Holds the settings of the export with their defaults and checks.',

@@ -13,8 +13,8 @@
 //
 //	PUT /api/v0/routes/shop
 //	  -> dashboard API     checks login, origin and CSRF token, writes the audit log
-//	  -> for_dashboard_api reads the JSON, answers with a status
-//	  -> DynamicRoutes     checks, loads and stores the route
+//	  -> putRoute          reads the JSON, answers with a status
+//	  -> Put               checks, loads and stores the route
 //
 // At a start and a reload the core asks the module for the Caddyfile config of its routes,
 // and puts it behind the Caddyfile of the operator. In a group the cluster module hands over
