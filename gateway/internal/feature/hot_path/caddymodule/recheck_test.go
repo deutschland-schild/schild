@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
 // TestRecheckCountsOnce (FEAT-11, FEAT-13 amendment 2026-10-29, contract
@@ -34,11 +35,13 @@ func TestRecheckCountsOnce(t *testing.T) {
 	g := embedded_caddy.NewGate(t)
 	var mu sync.Mutex
 	var outcomes []string
-	g.Summary = func(outcome, _ string, _ time.Time) {
+	asks := g.Modules()
+	asks.Finished = append(asks.Finished, finishedStageFunc(func(request hot_path.FinishedRequest) {
 		mu.Lock()
-		outcomes = append(outcomes, outcome)
+		outcomes = append(outcomes, request.Outcome)
 		mu.Unlock()
-	}
+	}))
+	g.UseModules(asks)
 	embedded_caddy.Bind(t, g)
 	empty := t.TempDir()
 	const attack = "q=%3Cscript%3Ealert(1)%3C%2Fscript%3E&id=1%27%20OR%201%3D1--"
@@ -135,3 +138,7 @@ http://a.example.test:%[1]s {
 		})
 	}
 }
+
+type finishedStageFunc func(request hot_path.FinishedRequest)
+
+func (f finishedStageFunc) Finished(request hot_path.FinishedRequest) { f(request) }

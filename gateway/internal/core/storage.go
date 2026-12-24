@@ -13,7 +13,7 @@ import (
 // itself keeps in it. site are the settings of that config: what people changed of the
 // retention goes on top of them. The modules read theirs afterwards (Load).
 //
-// TEMPORARY (RFC-0174): the core needs the database for the summaries, the rule exceptions, the notes of
+// TEMPORARY (RFC-0174): the core needs the database for the rule exceptions, the notes of
 // its jobs and the settings of the retention. Each leaves with the module that takes it over.
 func (gw *Gateway) useStorage(ctx context.Context, set *moduleSet, from storage.Storage, site *config.Site) error {
 	if gw.Store != nil {

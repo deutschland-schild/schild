@@ -60,7 +60,6 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	s.Gate.RulesOff = c.ForHotPath.RulesOff
 	s.Gate.Metrics = s.metrics
 	s.Gate.Log = c.Log
-	s.Gate.Summary = c.ForHotPath.Summary
 	s.Gate.Attribution.WebsiteOfHost = func(host string) string { return c.Websites().Resolve(host) }
 	s.Gate.SetWaitingPage(cfg.WaitingPage.On()) // FEAT-03
 	return s, nil

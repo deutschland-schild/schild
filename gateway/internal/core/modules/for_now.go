@@ -49,8 +49,6 @@ type ForHotPath struct {
 	// RulesOff: the operator switched every rule repository off, in a build without the
 	// module that has them.
 	RulesOff func() bool
-	// Summary counts a request in the summary of its hour, which has no addresses.
-	Summary func(outcome, country string, t time.Time)
 }
 
 // ForCluster is what the core does for the group of gateways. TEMPORARY: until the rule

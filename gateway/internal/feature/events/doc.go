@@ -34,6 +34,9 @@
 // The event of a request is made at its end, of the hot_path.FinishedRequest
 // (impl/for_hot_path.go). The hot path decides whether there is one.
 //
+// The hourly summaries count in memory by outcome and country, and go to schild.db once a
+// minute. Every request counts at its end, also one without an event. They may stay longer than the events, because no address is in them.
+//
 // The queues and the loops are in EventsState, which outlives a reload. A request that began
 // before a reload ends with the modules it began with, and its event gets into the same queue
 // as all others.

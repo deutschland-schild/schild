@@ -104,8 +104,6 @@ type Gate struct {
 	Attribution attribution.Attribution
 	Log         *slog.Logger
 	Now         func() time.Time
-	// Summary counts every request into hourly summaries without IPs.
-	Summary func(outcome, country string, t time.Time)
 	// mods are the modules of the config that runs (UseModules).
 	mods atomic.Pointer[Modules]
 

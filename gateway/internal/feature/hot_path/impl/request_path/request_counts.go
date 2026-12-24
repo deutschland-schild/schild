@@ -11,7 +11,7 @@ import (
 )
 
 // requestCounting is the listener of the hot path itself. It counts every request for the last
-// 24 hours, for Prometheus and for the hourly statistics.
+// 24 hours and for Prometheus.
 type requestCounting struct{ gate *Gate }
 
 func (c requestCounting) Finished(request hot_path.FinishedRequest) {
@@ -23,9 +23,6 @@ func (c requestCounting) Finished(request hot_path.FinishedRequest) {
 	if request.LimitCode == hard_limits.ErrClientGone.Code {
 		// Nobody blocked this request: the client left or stalled (ADR-0003).
 		outcome = bodylimit.OutcomeClientGone
-	}
-	if g.Summary != nil {
-		g.Summary(outcome, request.Facts.Geo.Country, now)
 	}
 	if g.Metrics != nil {
 		g.Metrics.Requests.WithLabelValues(outcome).Inc()

@@ -85,9 +85,9 @@ func (gw *Gateway) serve(name, addr string, h http.Handler, open func() (net.Lis
 func (gw *Gateway) addServer(srv *http.Server) { gw.run.servers = append(gw.run.servers, srv) }
 
 // Stop shuts the management listeners down, waits up to 10 s for the calls that
-// run, those of the modules included, flushes the summaries,
-// ends the loops and stops the modules, the storage last. It is idempotent, works after a Start
-// that failed partway or never ran, and returns when all of it is done.
+// run, those of the modules included, ends the loops and stops the modules, the
+// storage last. It is idempotent, works after a Start that failed partway or never
+// ran, and returns when all of it is done.
 func (gw *Gateway) Stop() {
 	gw.run.once.Do(func() {
 		defer close(gw.run.done)
@@ -108,14 +108,13 @@ func (gw *Gateway) stop() {
 	for slot := range modules.StopSlots() {
 		set.stopSlot(slot)
 		if slot == modules.StopSlotEvents {
-			gw.endLoops(ctx)
+			gw.endLoops()
 		}
 	}
 }
 
-// endLoops writes the last summaries and ends the background loops of the gateway itself.
-func (gw *Gateway) endLoops(ctx context.Context) {
-	gw.flushSummaries(ctx)
+// endLoops ends the background loops of the gateway itself.
+func (gw *Gateway) endLoops() {
 	if gw.run.cancel != nil {
 		gw.run.cancel()
 	}

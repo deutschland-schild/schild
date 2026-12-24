@@ -67,14 +67,6 @@ CREATE TABLE kv (
   k TEXT PRIMARY KEY,
   v BLOB NOT NULL
 );
-
-CREATE TABLE summaries (
-  hour INTEGER NOT NULL,
-  outcome TEXT NOT NULL,
-  country TEXT NOT NULL,
-  count INTEGER NOT NULL,
-  PRIMARY KEY (hour, outcome, country)
-);
 ` + agentSchema + websitesSchema
 
 // Open opens the database at path and creates it with the schema when the

@@ -97,11 +97,7 @@ type Gateway struct {
 	// Released are the clients the operator released for a time.
 	Released *released_clients.ReleasedClients
 
-	sumFlushMu sync.Mutex
-	sumRetry   map[store.SummaryKey]int
-	sumMu      sync.Mutex
-	summaries  map[store.SummaryKey]int
-	started    time.Time
+	started time.Time
 	// Monitor is traffic and server monitoring (FEAT-11); nil when off.
 	Monitor monitoring.Numbers
 	// Requests is the request ring (FEAT-11); nil when off.
@@ -157,7 +153,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
 	gw.dataDir = caddy_config.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
@@ -202,55 +198,6 @@ func boolf(b bool) float64 {
 		return 1
 	}
 	return 0
-}
-
-func (gw *Gateway) addSummary(outcome, country string, t time.Time) {
-	k := store.SummaryKey{Hour: t.Unix() / 3600, Outcome: outcome, Country: country}
-	gw.sumMu.Lock()
-	gw.summaries[k]++
-	gw.sumMu.Unlock()
-}
-
-func (gw *Gateway) flushSummaries(ctx context.Context) {
-	// The timer and shutdown may overlap. Only hold sumMu for the swap,
-	// never while waiting for SQLite on the request path.
-	gw.sumFlushMu.Lock()
-	defer gw.sumFlushMu.Unlock()
-	gw.sumMu.Lock()
-	fresh := gw.summaries
-	gw.summaries = map[store.SummaryKey]int{}
-	gw.sumMu.Unlock()
-	// Keep at most one failed interval. Retry it separately so a persistent
-	// outage cannot accumulate an unbounded history or lose fresh counts.
-	if len(gw.sumRetry) > 0 {
-		if _, err := gw.Store.AddSummaries(ctx, gw.sumRetry); err != nil {
-			gw.log.Error("summary retry failed, dropping previous interval", "err", err)
-			gw.summariesDropped(gw.sumRetry)
-		}
-		gw.sumRetry = nil
-	}
-	if retry, err := gw.Store.AddSummaries(ctx, fresh); err != nil {
-		if retry {
-			gw.sumRetry = fresh
-		} else {
-			// The commit was tried and its outcome is not known. Writing
-			// the interval again could count it twice, so it is given up.
-			gw.summariesDropped(fresh)
-		}
-		gw.log.Error("write summaries", "err", err, "retry_pending", retry)
-	}
-}
-
-// summariesDropped counts the requests of an interval that is given up.
-func (gw *Gateway) summariesDropped(s map[store.SummaryKey]int) {
-	if gw.Metrics == nil {
-		return
-	}
-	n := 0
-	for _, c := range s {
-		n += c
-	}
-	gw.Metrics.SummaryCountsDropped.Add(float64(n))
 }
 
 // Loops starts the background goroutines (no listeners): those of the gateway itself, and

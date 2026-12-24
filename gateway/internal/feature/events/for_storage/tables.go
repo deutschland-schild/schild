@@ -1,6 +1,6 @@
-// Package for_storage defines the tables of the events and the incidents in schild.db. The storage
-// makes them with all others, because the file has one version (storage/store/migrate.go). The
-// queries are in stored_events.
+// Package for_storage defines the tables of the events, the incidents and the hourly summaries in
+// schild.db. The storage makes them with all others, because the file has one version
+// (storage/store/migrate.go). The queries are in stored_events, those of the summaries in impl.
 package for_storage
 
 // AlertCondition holds for the events that are an alert. It is written as literals, so that
@@ -98,4 +98,12 @@ CREATE INDEX event_rules_seq ON event_rules(seq);
 CREATE TRIGGER event_rules_delete AFTER DELETE ON events WHEN old.rules != '' BEGIN
   DELETE FROM event_rules WHERE seq = old.seq;
 END;
+
+CREATE TABLE summaries (
+  hour INTEGER NOT NULL,
+  outcome TEXT NOT NULL,
+  country TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (hour, outcome, country)
+);
 `

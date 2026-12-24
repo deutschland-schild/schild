@@ -65,5 +65,5 @@ var (
 	_ events.CalledFromHotPath = (*EventsService)(nil)
 
 	_ hot_path.ProvidesFinishedStage = (*EventsService)(nil)
-	_ hot_path.FinishedStage         = (*Log)(nil)
+	_ hot_path.FinishedStage         = (*EventsState)(nil)
 )

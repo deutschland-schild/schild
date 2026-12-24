@@ -26,8 +26,14 @@ var protocols = map[string]string{"HTTP/1.0": "http/1.0", "HTTP/1.1": "http/1.1"
 
 var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 
-// FinishedStage writes the event of a request, and the incident of one that drew a number.
-func (s *EventsService) FinishedStage() hot_path.FinishedStage { return s.Log }
+// FinishedStage counts a request in the summary of its hour, and writes its event and the
+// incident of one that drew a number. It is the same through every reload.
+func (s *EventsService) FinishedStage() hot_path.FinishedStage { return s.EventsState }
+
+func (s *EventsState) Finished(request hot_path.FinishedRequest) {
+	s.summaries.countFinished(&request)
+	s.Log.Finished(request)
+}
 
 // Finished only fills the queues. The hot path has decided whether there is an event.
 func (l *Log) Finished(request hot_path.FinishedRequest) {

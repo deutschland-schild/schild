@@ -110,9 +110,8 @@ func (gw *Gateway) cleanupComponents() {
 func (gw *Gateway) registerDefaultComponents() {
 	// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
 	gw.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
-	gw.registerComponent(newLoopComponent("summaries", func(ctx context.Context) {
+	gw.registerComponent(newLoopComponent("released clients", func(ctx context.Context) {
 		every(ctx, time.Minute, func() {
-			gw.flushSummaries(ctx)
 			if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 				gw.Released.Load(xs)
 			}

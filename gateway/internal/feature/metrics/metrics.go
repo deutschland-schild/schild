@@ -34,7 +34,7 @@ type Metrics struct {
 	EventsWritten prometheus.Counter
 	EventsDropped prometheus.Counter
 	// SummaryCountsDropped counts requests that left the hourly statistics
-	// because their interval could not be written (Gateway.flushSummaries).
+	// because their interval could not be written (feature/events).
 	SummaryCountsDropped prometheus.Counter
 	// IncidentHitsDropped: hits of an aggregated incident lost under load.
 	IncidentHitsDropped prometheus.Counter

@@ -111,7 +111,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 		},
 		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
 		ForBehaviour: modules.ForBehaviour{Released: gw.Released, SettingsChanged: gw.noteChangedSettings},
-		ForHotPath:   modules.ForHotPath{RulesOff: func() bool { return !gw.rulesOn.Load() }, Summary: gw.addSummary},
+		ForHotPath:   modules.ForHotPath{RulesOff: func() bool { return !gw.rulesOn.Load() }},
 		ForCluster:   gw.forCluster(),
 		ForAgentAPI:  gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }

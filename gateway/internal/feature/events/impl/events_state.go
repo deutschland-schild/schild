@@ -16,14 +16,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
-// EventsState is the queues of the events and the incidents and the loops that store them. It outlives a reload: a
-// request that ends on a config that was replaced still lands its event, and no event waits for
-// the loops of the next config.
+// EventsState is the queues of the events and the incidents, the hourly summaries, and the
+// loops that store them. It outlives a reload: a request that ends on a config that was
+// replaced still lands its event, and no event waits for the loops of the next config.
 type EventsState struct {
 	*Log
 
 	// instantiated
-	mirror *NDJSONMirror // nil outside of the test lab
+	mirror    *NDJSONMirror // nil outside of the test lab
+	summaries *hourlySummaries
 
 	// state
 	connected sync.Once // the storage and the metrics are the same in every config
@@ -46,7 +47,7 @@ const lastStopWait = 10 * time.Second
 const maxMirrorBytes = 256 << 20
 
 func NewEventsState(c modules.SchildCore) *EventsState {
-	s := &EventsState{Log: NewLog(nil, c.Config().NodeName, nil, c.Log), loops: background_loops.BackgroundLoops{Log: c.Log}}
+	s := &EventsState{Log: NewLog(nil, c.Config().NodeName, nil, c.Log), summaries: newHourlySummaries(nil, nil, c.Log), loops: background_loops.BackgroundLoops{Log: c.Log}}
 	s.WebsiteOfHost = func(host string) string { return c.Websites().Resolve(host) }
 	s.incidents.websiteOfHost = s.WebsiteOfHost
 	s.OnWritten = s.tellObservers
@@ -75,6 +76,7 @@ func NewEventsState(c modules.SchildCore) *EventsState {
 func (s *EventsState) connect(database *store.Store, m *metrics.Metrics, identity cluster.Identity) {
 	s.connected.Do(func() {
 		s.st, s.m, s.incidents.metrics = database, m, m
+		s.summaries.database, s.summaries.metrics = database, m
 		s.node = identity.NameInEvents(s.node)
 	})
 }
@@ -102,6 +104,7 @@ func (s *EventsState) start(observers []events.EventLogObserver) {
 	ctx, s.endLoops = context.WithCancel(context.Background())
 	s.loops.Start(ctx, "events", s.Run)
 	s.loops.Start(ctx, "incidents", s.RunIncidents)
+	s.loops.Start(ctx, "summaries", s.summaries.run)
 }
 
 // stop ends the loops with the last config. Everything queued before is stored then, and the
@@ -116,6 +119,9 @@ func (s *EventsState) stop() {
 	if left := s.loops.Wait(lastStopWait); left != nil {
 		s.log.Warn("events: the last ones are not stored in time, the gateway ends without waiting for them", "loops", left)
 	}
+	ctx, done := context.WithTimeout(context.Background(), lastStopWait)
+	defer done()
+	s.summaries.write(ctx)
 	s.closeMirror()
 }
 
