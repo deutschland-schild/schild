@@ -1,4 +1,4 @@
-package request_path
+package admission
 
 import (
 	"bytes"
@@ -12,17 +12,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 )
 
-// A gateway without the module schild.waf, whose operator switched every rule
-// repository off. Its requests pass without rules; the hard limits, the
-// behaviour scenarios and the login detection work as ever.
-
-// rulesOff reports that a request may pass without the module.
-func (g *Gate) rulesOff() bool { return g.RulesOff != nil && g.RulesOff() }
-
-// holdBody takes the place of an InspectStage: it reads the body within the hard
+// HoldBody takes the place of an InspectStage: it reads the body within the hard
 // size limits, and no rule matches.
-func holdBody(r *http.Request, request hot_path.InspectRequest) (hot_path.Inspection, error) {
-	b := &plainBody{gone: request.BodyGone}
+func HoldBody(r *http.Request, request hot_path.InspectRequest) (hot_path.Inspection, error) {
+	b := &uninspectedBody{gone: request.BodyGone}
 	if !hard_limits.HasBody(r) {
 		return b, nil
 	}
@@ -33,9 +26,9 @@ func holdBody(r *http.Request, request hot_path.InspectRequest) (hot_path.Inspec
 	return b, nil
 }
 
-// plainBody is a body no rule reads: in memory up to
+// uninspectedBody is a body no rule reads: in memory up to
 // bodylimit.WaitingMemoryBodyBytes, a larger one in a temp file.
-type plainBody struct {
+type uninspectedBody struct {
 	held bool // the request has a body
 	gone func()
 	mem  bytes.Buffer
@@ -43,16 +36,16 @@ type plainBody struct {
 	n    int64
 }
 
-func (*plainBody) Findings() hot_path.InspectionFindings { return hot_path.InspectionFindings{} }
+func (*uninspectedBody) Findings() hot_path.InspectionFindings { return hot_path.InspectionFindings{} }
 
-func (*plainBody) Parameters() []string { return nil }
+func (*uninspectedBody) Parameters() []string { return nil }
 
-func (*plainBody) Duration() time.Duration { return 0 }
+func (*uninspectedBody) Duration() time.Duration { return 0 }
 
-func (b *plainBody) BodyBytes() int64 { return b.n }
+func (b *uninspectedBody) BodyBytes() int64 { return b.n }
 
 // Write moves the body to a file once it is too large for memory.
-func (b *plainBody) Write(p []byte) (int, error) {
+func (b *uninspectedBody) Write(p []byte) (int, error) {
 	if b.file == nil && !bodylimit.WaitsInMemory(b.n+int64(len(p))) {
 		// The name is one the start cleans up and the spool metric measures.
 		f, err := os.CreateTemp("", bodylimit.TempFilePrefixes[0]+"-plain*")
@@ -75,7 +68,7 @@ func (b *plainBody) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func (b *plainBody) Body() (io.Reader, error) {
+func (b *uninspectedBody) Body() (io.Reader, error) {
 	if !b.held {
 		return nil, nil
 	}
@@ -86,7 +79,7 @@ func (b *plainBody) Body() (io.Reader, error) {
 }
 
 // Close removes the file: nobody else knows of it.
-func (b *plainBody) Close() (err error) {
+func (b *uninspectedBody) Close() (err error) {
 	if b.gone == nil {
 		return nil
 	}
@@ -99,4 +92,4 @@ func (b *plainBody) Close() (err error) {
 	return err
 }
 
-var _ hot_path.Inspection = (*plainBody)(nil)
+var _ hot_path.Inspection = (*uninspectedBody)(nil)

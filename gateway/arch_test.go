@@ -62,6 +62,7 @@ var (
 		"internal/lib/clientip",
 		"internal/feature/hot_path/caddymodule",
 		"internal/feature/hot_path/hard_limits",
+		"internal/feature/hot_path/impl/admission",
 		"internal/feature/hot_path/impl/admission/connlimit",
 		"internal/lib/decide",
 		"internal/host/failopen",

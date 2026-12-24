@@ -105,9 +105,9 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 		s := g.Settings()
 		s.Body.MaxInFlight = 1
 		g.SetSettings(s)
-		adm, _ := g.bodies.admit(s.Body, netip.MustParseAddr("203.0.113.200"), "", 1, 0, nil)
-		o.release = adm.end
-		t.Cleanup(adm.end)
+		adm, _ := g.admission.AdmitBody(s.Body, netip.MustParseAddr("203.0.113.200"), "", 1, 0, nil)
+		o.release = adm.End
+		t.Cleanup(adm.End)
 	}
 	return o
 }

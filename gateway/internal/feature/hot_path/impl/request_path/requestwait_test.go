@@ -1,7 +1,6 @@
 package request_path
 
 import (
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -55,9 +53,7 @@ func get(h http.Handler, addr string, header ...string) chan *httptest.ResponseR
 }
 
 func (e *tenv) requests() int {
-	e.g.bodies.mu.Lock()
-	defer e.g.bodies.mu.Unlock()
-	return e.g.bodies.requests
+	return e.g.admission.Counts().Requests
 }
 
 // hold starts n waiting requests of addr.
@@ -119,9 +115,7 @@ func TestRequestClientShare(t *testing.T) {
 	if w := answerOf(t, get(h, "198.51.100.7")); w.Code != http.StatusOK {
 		t.Fatalf("freed place: %d", w.Code)
 	}
-	e.g.bodies.mu.Lock()
-	defer e.g.bodies.mu.Unlock()
-	if len(e.g.bodies.reqClients) != 0 || len(e.g.bodies.reqNetworks) != 0 {
+	if e.g.admission.Counts().Entries != 0 {
 		t.Fatal("the maps must not keep ended clients")
 	}
 }
@@ -325,10 +319,8 @@ func TestLargeBodiesInFlight(t *testing.T) {
 	}
 	a.close()
 	b.close()
-	e.g.bodies.mu.Lock()
-	defer e.g.bodies.mu.Unlock()
-	if e.g.bodies.largeBodies != 0 {
-		t.Fatalf("left over: %d", e.g.bodies.largeBodies)
+	if large := e.g.admission.Counts().LargeBodiesBeingRead; large != 0 {
+		t.Fatalf("left over: %d", large)
 	}
 }
 
@@ -400,22 +392,4 @@ func TestRefusedBodyClosesUnderPressure(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("the socket still takes bytes after the answer")
-}
-
-func TestRefusalOf(t *testing.T) {
-	for _, c := range []struct {
-		status int
-		code   string
-		want   *hard_limits.LimitError
-	}{
-		{429, bodylimit.CodeClientShare, hard_limits.ErrBodyShare}, {503, bodylimit.CodeClientShare, hard_limits.ErrBodyShareBusy},
-		{429, bodylimit.CodeWaitingShare, hard_limits.ErrBodyWaitShare}, {503, bodylimit.CodeWaitingShare, hard_limits.ErrBodyWaitShareBusy},
-		{429, bodylimit.CodeRequestShare, hard_limits.ErrRequestShare}, {503, bodylimit.CodeRequestShare, hard_limits.ErrRequestShareBusy},
-		{503, bodylimit.CodeRequestBusy, hard_limits.ErrRequestBusy}, {503, bodylimit.CodeBusy, hard_limits.ErrBodyBusy},
-	} {
-		got := refusalOf(c.status, c.code)
-		if got != c.want || got.Status != c.status || got.Code != c.code {
-			t.Fatalf("%s", fmt.Sprint(c.status, c.code, got))
-		}
-	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -32,12 +33,12 @@ type requestState struct {
 	// incident, and the event is sampled like that of an unremarkable request.
 	quiet bool
 	// closeNow: a refused body under memory pressure ends its connection with the answer
-	// (closeRefused, ADR-0003).
+	// (admission.CloseConnection, ADR-0003).
 	closeNow bool
 	// admission counts the body while it is read, waitAdmission the request until it ended
 	// (ADR-0003).
-	admission     *admission
-	waitAdmission *requestAdmission
+	admission     *admission.AdmittedBody
+	waitAdmission *admission.AdmittedRequest
 
 	// What the stages want to have back later. The gate does not look into watched.
 	watched  hot_path.WatchedRequest // nil: the address of the client is not known
@@ -103,7 +104,7 @@ func (s *requestState) enterEnd(now time.Time) {
 // finish ends the check. The request is recorded once every check of it is done (Recheck).
 func (s *requestState) finish() {
 	if s.closeNow {
-		closeRefused(&s.sw)
+		admission.CloseConnection(s.sw.ResponseWriter)
 	}
 	s.enterEnd(s.gate.Now())
 	s.left = true

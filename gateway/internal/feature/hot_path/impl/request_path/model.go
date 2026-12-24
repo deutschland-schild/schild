@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/attribution"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -113,11 +114,11 @@ type Gate struct {
 	// jitter overrides the Retry-After draw of the waiting page decision (tests only).
 	jitter func() uint32
 
-	settings atomic.Pointer[Settings]
-	bodies   bodyLimiter
-	streams  openStreams
-	ready    atomic.Bool
-	rate     struct {
+	settings  atomic.Pointer[Settings]
+	admission admission.Admission
+	streams   openStreams
+	ready     atomic.Bool
+	rate      struct {
 		mu     sync.Mutex
 		second int64
 		n      int

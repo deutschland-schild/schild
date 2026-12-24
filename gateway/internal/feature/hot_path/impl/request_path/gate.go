@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -31,8 +32,8 @@ func (g *Gate) SetSettings(s Settings) {
 	if s.SampleRate == 0 {
 		s.SampleRate = 0.01
 	}
-	s.Body = normBody(s.Body)
-	s.Requests = normRequests(s.Requests)
+	s.Body = admission.WithBodyDefaults(s.Body)
+	s.Requests = admission.WithRequestDefaults(s.Requests)
 	g.settings.Store(&s)
 }
 
@@ -41,6 +42,11 @@ func (g *Gate) Settings() Settings { return *g.settings.Load() }
 
 // SetReady marks the gate ready (after the first rules exist).
 func (g *Gate) SetReady(v bool) { g.ready.Store(v) }
+
+// rulesOff reports that a request may pass without the module schild.waf, because the operator
+// switched every rule repository off. The hard limits, the behaviour scenarios and the login
+// detection work as ever.
+func (g *Gate) rulesOff() bool { return g.RulesOff != nil && g.RulesOff() }
 
 // Loaded reports whether the gate can inspect requests: there are rules, or the
 // operator wants none.
@@ -149,9 +155,9 @@ func (g *Gate) allowBypass(r *http.Request, state *requestState, next http.Handl
 // requestEval is the state of one evaluation: what inspected the request, with
 // the body it read. It lives only between evaluate and handover.
 type requestEval struct {
-	inspection hot_path.Inspection // nil before evaluate got so far
-	hits       []decide.Hit        // of its findings
-	guard      *bodyGuard          // nil without a body
+	inspection hot_path.Inspection  // nil before evaluate got so far
+	hits       []decide.Hit         // of its findings
+	guard      *admission.BodyGuard // nil without a body
 	// handedOver: a copy of the body goes to the backend and stays held.
 	handedOver bool
 }
@@ -160,10 +166,10 @@ type requestEval struct {
 // a timeout that is later, on another goroutine: handover never runs then.
 func (ev *requestEval) bodyGone() {
 	if ev.handedOver {
-		ev.guard.settle(ev.inspection.BodyBytes())
+		ev.guard.Settle(ev.inspection.BodyBytes())
 		return
 	}
-	ev.guard.release()
+	ev.guard.Release()
 }
 
 // close is safe to call more than once.
@@ -272,16 +278,16 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, state *requestSt
 func (g *Gate) inspect(r *http.Request, state *requestState, set *Settings, ev *requestEval, withoutRules bool) (err error) {
 	if hard_limits.HasBody(r) {
 		body := r.Body
-		ev.guard = g.newBodyGuard(r, state, set)
+		ev.guard = g.admission.NewBodyGuard(r, state.admission, set.Body, g.Metrics)
 		r.Body = ev.guard
 		defer func() {
-			ev.guard.finish()
+			ev.guard.Finish()
 			r.Body = body
 		}()
 	}
 	request := hot_path.InspectRequest{Facts: state.Facts, Limits: set.Limits, BodyGone: ev.bodyGone}
 	if withoutRules {
-		ev.inspection, err = holdBody(r, request)
+		ev.inspection, err = admission.HoldBody(r, request)
 	} else {
 		ev.inspection, err = state.mods.Inspect.Inspect(r, request)
 	}
@@ -302,7 +308,7 @@ func (g *Gate) refuseUninspected(w http.ResponseWriter, r *http.Request, state *
 	var read *hot_path.BodyReadError
 	switch {
 	case errors.As(err, &read):
-		state.limit = ev.guard.verdict(r, read.Err)
+		state.limit = ev.guard.Verdict(r, read.Err)
 		if state.limit == hard_limits.ErrClientGone {
 			g.clientGone(w, state)
 			return
@@ -351,11 +357,11 @@ func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handle
 	// evaluation (Coraza's per-phase cache, tens of MiB for a request with
 	// many arguments) and a text body as a string. Close it before the backend
 	// answers, so a slow backend does not keep that memory alive.
-	var wb *waitingBody
+	var wb *admission.WaitingBody
 	n := ev.inspection.BodyBytes()
 	body, err := ev.inspection.Body()
 	if err == nil && body != nil {
-		wb, err = newWaitingBody(body, n)
+		wb, err = admission.NewWaitingBody(body, n)
 	}
 	if err != nil {
 		// The copy failed on our disk: the client is not at fault.
@@ -364,7 +370,7 @@ func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handle
 		return
 	}
 	if wb != nil {
-		defer g.bodies.wait(state.Facts.Client, n, g.Metrics).end()
+		defer g.admission.WaitWithBody(state.Facts.Client, n, g.Metrics).End()
 		orig := r.Body
 		r.Body = struct {
 			io.Reader
@@ -374,8 +380,8 @@ func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handle
 	ev.handedOver = true
 	ev.close()
 	defer func() {
-		wb.remove()
-		ev.guard.release()
+		wb.Remove()
+		ev.guard.Release()
 	}()
 	g.forward(r, next, state)
 }

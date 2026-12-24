@@ -3,10 +3,8 @@ package request_path
 import (
 	mrand "math/rand/v2"
 	"net/http"
-	"strings"
 
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/waitpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
@@ -17,23 +15,6 @@ func (g *Gate) SetWaitingPage(on bool) { g.waitingOff.Store(!on) }
 
 // WaitingPage reports whether the waiting page is on.
 func (g *Gate) WaitingPage() bool { return !g.waitingOff.Load() }
-
-// overloadReason is the fail-closed reason of a refused request that may
-// get the waiting page (waf_busy, waf_timeout, body_busy, also for the request
-// limits of ADR-0003), "" otherwise (not_ready,
-// every other limit, a WAF block).
-func overloadReason(state *requestState) string {
-	switch {
-	case state.limit == hard_limits.ErrBusy:
-		return waitingpage.ReasonWAFBusy
-	case state.limit == hard_limits.ErrTimeout && !state.NotReady:
-		return waitingpage.ReasonWAFTimeout
-	case state.limit == hard_limits.ErrBodyBusy, state.limit == hard_limits.ErrBodyShareBusy, state.limit == hard_limits.ErrBodyWaitShareBusy,
-		state.limit == hard_limits.ErrRequestBusy, state.limit == hard_limits.ErrRequestShareBusy:
-		return waitingpage.ReasonBodyBusy
-	}
-	return ""
-}
 
 // overload answers a request refused because schild is overloaded while the
 // waiting page is on (FEAT-03, contracts/waiting-page.md): the waiting page for
@@ -46,7 +27,7 @@ func overloadReason(state *requestState) string {
 // per-thread runtime generator (math/rand/v2, no global lock), and a waiting
 // page creates no incident.
 func (g *Gate) overload(w http.ResponseWriter, r *http.Request, state *requestState) bool {
-	reason := overloadReason(state)
+	reason := waitpage.ReasonOf(state.limit, state.NotReady)
 	if reason == "" || g.waitingOff.Load() {
 		return false
 	}
@@ -55,7 +36,7 @@ func (g *Gate) overload(w http.ResponseWriter, r *http.Request, state *requestSt
 		draw = g.jitter()
 	}
 	d := waitingpage.Decide(waitingpage.Input{
-		Reason: reason, Enabled: true, Method: r.Method, Headers: decisionHeaders(r.Header),
+		Reason: reason, Enabled: true, Method: r.Method, Headers: waitpage.HeadersOf(r.Header),
 		Host: r.Host, Website: state.Facts.Website, JitterDraw: draw,
 	})
 	if d.Answer == waitingpage.AnswerUnchanged {
@@ -105,23 +86,4 @@ func markOwn(w http.ResponseWriter) {
 		}
 		w = u.Unwrap()
 	}
-}
-
-// decisionHeaders reads the request headers of the decision; a repeated
-// header is its values joined with ", " (only then does this allocate).
-func decisionHeaders(h http.Header) waitingpage.Headers {
-	return waitingpage.Headers{
-		Accept: joined(h["Accept"]), AcceptLanguage: joined(h["Accept-Language"]), SecFetchDest: joined(h["Sec-Fetch-Dest"]),
-		SecFetchMode: joined(h["Sec-Fetch-Mode"]), XRequestedWith: joined(h["X-Requested-With"]),
-	}
-}
-
-func joined(v []string) string {
-	switch len(v) {
-	case 0:
-		return ""
-	case 1:
-		return v[0]
-	}
-	return strings.Join(v, ", ")
 }

@@ -4,24 +4,20 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -92,9 +88,7 @@ func counterOf(t *testing.T, c interface{ Write(*dto.Metric) error }) float64 {
 }
 
 func (e *tenv) inFlight() int {
-	e.g.bodies.mu.Lock()
-	defer e.g.bodies.mu.Unlock()
-	return e.g.bodies.inFlight
+	return e.g.admission.Counts().BodiesBeingRead
 }
 
 func (e *tenv) waitBodies(t *testing.T, n int) {
@@ -166,8 +160,8 @@ func TestBodyClientShare(t *testing.T) {
 		o.close()
 	}
 	e.waitBodies(t, 0)
-	if e.g.bodies.clients != nil && len(e.g.bodies.clients)+len(e.g.bodies.networks) != 0 {
-		t.Fatalf("counts left: %v %v", e.g.bodies.clients, e.g.bodies.networks)
+	if counts := e.g.admission.Counts(); counts.Entries != 0 {
+		t.Fatalf("counts left: %+v", counts)
 	}
 	if got := counterOf(t, e.g.Metrics.BodiesAborted.WithLabelValues(bodylimit.AbortShare)); got != 2 {
 		t.Fatalf("aborted share %v", got)
@@ -340,7 +334,7 @@ func TestBodyHeldBytesUntilRequestEnds(t *testing.T) {
 		t.Fatal("a finished body still counts as being read")
 	}
 	want := int64(len(body))
-	if got := e.g.bodies.held.Load(); got != want {
+	if got := e.g.admission.Counts().HeldBytes; got != want {
 		t.Fatalf("held %d while the backend reads, want %d", got, want)
 	}
 	if got := counterOf(t, e.g.Metrics.BodyBytesInFlight); int64(got) != want {
@@ -354,7 +348,7 @@ func TestBodyHeldBytesUntilRequestEnds(t *testing.T) {
 	}
 	close(release)
 	<-done
-	waitFor(t, "held bytes released", func() bool { return e.g.bodies.held.Load() == 0 })
+	waitFor(t, "held bytes released", func() bool { return e.g.admission.Counts().HeldBytes == 0 })
 	if got := counterOf(t, e.g.Metrics.BodyBytesInFlight); got != 0 {
 		t.Fatalf("gauge after the end %v", got)
 	}
@@ -375,7 +369,7 @@ func TestBodyDeclaredLengthCostsNothing(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); h.ServeHTTP(httptest.NewRecorder(), r) }()
 	e.waitBodies(t, 1)
-	if got := e.g.bodies.held.Load(); got != 0 {
+	if got := e.g.admission.Counts().HeldBytes; got != 0 {
 		t.Fatalf("held %d for bytes nobody sent", got)
 	}
 	_ = pw.Close()
@@ -401,7 +395,7 @@ func TestBodyCrossingHeldBytes(t *testing.T) {
 	if e.hits.Load() != 0 {
 		t.Fatal("the body reached the backend")
 	}
-	waitFor(t, "held bytes released", func() bool { return e.g.bodies.held.Load() == 0 })
+	waitFor(t, "held bytes released", func() bool { return e.g.admission.Counts().HeldBytes == 0 })
 	if got := counterOf(t, e.g.Metrics.BodiesAborted.WithLabelValues(bodylimit.AbortBusy)); got != 1 {
 		t.Fatalf("aborted busy %v", got)
 	}
@@ -526,31 +520,6 @@ func TestBodyBrokenChunkStaysReadError(t *testing.T) {
 	}
 }
 
-// A read deadline is the server ending a stalled body: the client is there, and
-// counts like one that left. A broken body stays an error.
-func TestReadEnd(t *testing.T) {
-	r := httptest.NewRequest("POST", "/", nil)
-	if e := readEnd(r, os.ErrDeadlineExceeded); e != bodylimit.ReadEndTimeout {
-		t.Fatal(e)
-	}
-	if e := readEnd(r, fmt.Errorf("read: %w", os.ErrDeadlineExceeded)); e != bodylimit.ReadEndTimeout {
-		t.Fatal(e)
-	}
-	if e := readEnd(r, errors.New("invalid byte in chunk length")); e != bodylimit.ReadEndError {
-		t.Fatal(e)
-	}
-	for _, err := range []error{io.ErrUnexpectedEOF, syscall.ECONNRESET, net.ErrClosed} {
-		if e := readEnd(r, err); e != bodylimit.ReadEndClientLeft {
-			t.Fatalf("%v: %s", err, e)
-		}
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if e := readEnd(r.WithContext(ctx), errors.New("stream closed")); e != bodylimit.ReadEndClientLeft {
-		t.Fatal(e)
-	}
-}
-
 // A refused request is drained for at most 2 s, however slowly it sends.
 func TestDrainIsBounded(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
@@ -580,87 +549,6 @@ func TestDrainIsBounded(t *testing.T) {
 	}
 }
 
-// The meter gives what bodylimit.Rate gives, on every rate vector.
-func TestRateMeterVectors(t *testing.T) {
-	files, err := vectors.Files("../../../../../../contracts/vectors/body-limits/valid")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("vectors: %v (%d)", err, len(files))
-	}
-	n := 0
-	for _, f := range files {
-		v, err := vectors.Load(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var in struct {
-			Op       string              `json:"op"`
-			Arrivals []bodylimit.Arrival `json:"arrivals"`
-			EndMS    int64               `json:"end_ms"`
-		}
-		if err := json.Unmarshal(v.InputDecoded, &in); err != nil {
-			t.Fatal(err)
-		}
-		if in.Op != "rate" {
-			continue
-		}
-		n++
-		var windows []int64
-		var firstBelow *int
-		i := 0
-		m := &rateMeter{sample: func(rate int64, first bool) {
-			windows = append(windows, rate)
-			if first {
-				j := i
-				firstBelow = &j
-			}
-			i++
-		}}
-		for _, a := range in.Arrivals {
-			if a.TMS <= in.EndMS {
-				m.add(a.TMS, a.Bytes)
-			}
-		}
-		m.close(in.EndMS)
-		want := bodylimit.Rate(in.Arrivals, in.EndMS)
-		if fmt.Sprint(windows) != fmt.Sprint(want.Windows) && len(windows)+len(want.Windows) != 0 {
-			t.Fatalf("%s: windows %v, want %v", f, windows, want.Windows)
-		}
-		if (firstBelow == nil) != (want.FirstBelow == nil) || (firstBelow != nil && *firstBelow != *want.FirstBelow) {
-			t.Fatalf("%s: first below %v, want %v", f, firstBelow, want.FirstBelow)
-		}
-	}
-	if n == 0 {
-		t.Fatal("no rate vector ran")
-	}
-}
-
-// A body that sends nothing shows up while it is open, and counts once. No
-// sample after its end, none for the partial window.
-func TestRateMeterStall(t *testing.T) {
-	var rates []int64
-	below := 0
-	m := &rateMeter{sample: func(rate int64, first bool) {
-		rates = append(rates, rate)
-		if first {
-			below++
-		}
-	}}
-	m.add(100, 300<<10)
-	if !m.tick(31_000) || !m.tick(61_000) || !m.tick(91_000) {
-		t.Fatal("open body reported closed")
-	}
-	if fmt.Sprint(rates) != "[10240 0 0]" || below != 1 {
-		t.Fatalf("rates %v below %d", rates, below)
-	}
-	m.close(100_000)
-	if m.tick(200_000) {
-		t.Fatal("closed body reported open")
-	}
-	if len(rates) != 3 {
-		t.Fatalf("samples after the end: %v", rates)
-	}
-}
-
 // The limits also act when the body comes over a real connection with the
 // metrics of a finished read.
 func TestBodyReadMetrics(t *testing.T) {
@@ -676,7 +564,7 @@ func TestBodyReadMetrics(t *testing.T) {
 	if m.GetHistogram().GetSampleCount() != 1 {
 		t.Fatalf("read seconds samples %d", m.GetHistogram().GetSampleCount())
 	}
-	if e.inFlight() != 0 || e.g.bodies.held.Load() != 0 {
-		t.Fatalf("left: %d bodies, %d bytes", e.inFlight(), e.g.bodies.held.Load())
+	if e.inFlight() != 0 || e.g.admission.Counts().HeldBytes != 0 {
+		t.Fatalf("left: %d bodies, %d bytes", e.inFlight(), e.g.admission.Counts().HeldBytes)
 	}
 }

@@ -3,14 +3,12 @@ package request_path
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -22,7 +20,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
@@ -111,22 +108,7 @@ func answerOf(t *testing.T, done chan *httptest.ResponseRecorder) *httptest.Resp
 }
 
 func (e *tenv) waitingBytes() int64 {
-	e.g.bodies.mu.Lock()
-	defer e.g.bodies.mu.Unlock()
-	return e.g.bodies.waiting
-}
-
-func spoolFiles(t *testing.T) []string {
-	t.Helper()
-	var out []string
-	for _, prefix := range bodylimit.TempFilePrefixes {
-		m, err := filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), prefix+"*"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, m...)
-	}
-	return out
+	return e.g.admission.Counts().WaitingBytes
 }
 
 func heapNow() int64 {
@@ -154,7 +136,7 @@ func TestWaitingBodiesLeaveTheHeap(t *testing.T) {
 	if got := heapNow() - before; got > 16<<20 {
 		t.Fatalf("%d waiting bodies of 1 MB hold %d MiB of heap", n, got>>20)
 	}
-	if got := e.g.bodies.held.Load(); got != n*int64(len(body)) {
+	if got := e.g.admission.Counts().HeldBytes; got != n*int64(len(body)) {
 		t.Fatalf("held bytes %d while the backend waits, want %d", got, n*len(body))
 	}
 	want := n * bodylimit.Waiting(int64(len(body)))
@@ -183,8 +165,8 @@ func TestWaitingBodiesLeaveTheHeap(t *testing.T) {
 			t.Fatalf("body %d reached the backend changed", i)
 		}
 	}
-	if e.g.bodies.held.Load() != 0 || e.waitingBytes() != 0 {
-		t.Fatalf("left: held %d, waiting %d", e.g.bodies.held.Load(), e.waitingBytes())
+	if e.g.admission.Counts().HeldBytes != 0 || e.waitingBytes() != 0 {
+		t.Fatalf("left: held %d, waiting %d", e.g.admission.Counts().HeldBytes, e.waitingBytes())
 	}
 	if got := counterOf(t, e.g.Metrics.BodyWaitingBytes); got != 0 {
 		t.Fatalf("waiting gauge after the end %v", got)
@@ -192,7 +174,7 @@ func TestWaitingBodiesLeaveTheHeap(t *testing.T) {
 	if f := spoolFiles(t); len(f) != 0 {
 		t.Fatalf("temp files left: %v", f)
 	}
-	if len(e.g.bodies.waitClients)+len(e.g.bodies.waitNetworks) != 0 {
+	if e.g.admission.Counts().Entries != 0 {
 		t.Fatal("waiting counts left")
 	}
 }
@@ -331,79 +313,20 @@ func TestSpoolFailureIsBusy(t *testing.T) {
 	if n := e.incidents(t); n != 0 {
 		t.Fatalf("%d incidents", n)
 	}
-	if e.g.bodies.held.Load() != 0 {
-		t.Fatalf("held bytes left: %d", e.g.bodies.held.Load())
+	if e.g.admission.Counts().HeldBytes != 0 {
+		t.Fatalf("held bytes left: %d", e.g.admission.Counts().HeldBytes)
 	}
 }
 
-func TestWaitingBodyBothWays(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
-	limit := int(bodylimit.WaitingMemoryBodyBytes)
-	for _, size := range []int{0, 1, limit, limit + 1, 3 * limit} {
-		src := strings.Repeat("z", size)
-		wb, err := newWaitingBody(strings.NewReader(src), int64(size))
+func spoolFiles(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	for _, prefix := range bodylimit.TempFilePrefixes {
+		m, err := filepath.Glob(filepath.Join(os.Getenv("TMPDIR"), prefix+"*"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if (wb.file == nil) != bodylimit.WaitsInMemory(int64(size)) {
-			t.Fatalf("size %d: file %v", size, wb.file)
-		}
-		got, err := io.ReadAll(wb)
-		if err != nil || string(got) != src {
-			t.Fatalf("size %d: %d bytes, %v", size, len(got), err)
-		}
-		wb.remove()
+		out = append(out, m...)
 	}
-	if f := spoolFiles(t); len(f) != 0 {
-		t.Fatalf("temp files left: %v", f)
-	}
-	if _, err := newWaitingBody(strings.NewReader("short"), 6); err == nil {
-		t.Fatal("a short body in memory passed")
-	}
-	if _, err := newWaitingBody(strings.NewReader("short"), int64(limit)+1); err == nil {
-		t.Fatal("a short body on disk passed")
-	}
-	if f := spoolFiles(t); len(f) != 0 {
-		t.Fatalf("temp file of a failed copy left: %v", f)
-	}
-}
-
-// The transport may read after the handler returned: a removed body ends, it
-// does not fail, and the end of a request can never panic a late reader.
-func TestRemovedBodyEnds(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
-	wb, err := newWaitingBody(strings.NewReader(strings.Repeat("z", 1<<20)), 1<<20)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wb.remove()
-	if n, err := wb.Read(make([]byte, 16)); n != 0 || !errors.Is(err, io.EOF) {
-		t.Fatalf("%d %v", n, err)
-	}
-	wb.remove() // twice is harmless
-}
-
-// Waiting bytes of an address without a client key still count for the gateway.
-func TestWaitWithoutClient(t *testing.T) {
-	var l bodyLimiter
-	w := l.wait(netip.Addr{}, 10, nil)
-	if l.waiting != bodylimit.Waiting(10) || len(l.waitClients) != 0 {
-		t.Fatalf("%d %v", l.waiting, l.waitClients)
-	}
-	w.end()
-	w.end()
-	if l.waiting != 0 {
-		t.Fatalf("after end: %d", l.waiting)
-	}
-}
-
-// The errors of a shared address keep their answer in the waiting page path.
-func TestWaitShareOnSharedAddressIsBusy(t *testing.T) {
-	if hard_limits.ErrBodyWaitShareBusy.Status != http.StatusServiceUnavailable || hard_limits.ErrBodyWaitShare.Status != http.StatusTooManyRequests {
-		t.Fatal("status")
-	}
-	state := &requestState{limit: hard_limits.ErrBodyWaitShareBusy}
-	if overloadReason(state) == "" {
-		t.Fatal("no waiting page for a shared address")
-	}
+	return out
 }

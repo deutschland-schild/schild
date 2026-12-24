@@ -100,6 +100,7 @@ export const packageNotes: Record<string, string> = {
   'feature/hot_path/for_caddy_config': 'Checks that no website reaches its backend without schild, and puts the limits of connections around every server.',
   'feature/hot_path/hard_limits': 'Refuses requests that are too large or built to be expensive, before and while the body is read.',
   'feature/hot_path/impl': 'Runs the gate and the limits of connections for a gateway, and gives the gate the features of each config.',
+  'feature/hot_path/impl/admission': 'Counts the requests and bodies the gateway has taken on, and refuses more than fit.',
   'feature/hot_path/impl/admission/connlimit': 'Bounds the number of open incoming connections.',
   'feature/hot_path/impl/admission/memlimit': 'Sets the Go runtime memory limit for the gateway.',
   'feature/hot_path/impl/admission/waitpage': 'Serves the waiting page when capacity is limited.',
