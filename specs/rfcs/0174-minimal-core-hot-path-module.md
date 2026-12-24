@@ -746,7 +746,28 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - Only one module per build may add site blocks, as before. The step of the dynamic routes changes this.
     - With `upstream.url`, a server that a module adds in `ChangeCaddyConfig` does not get the wrapper around the connections. No module adds one today.
   - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the reload, the routes, the listeners and the websites. The hooks were tried with test modules in one process only, not with `schild run` and `schild reload` as separate processes. A reload in a group of real gateways was not tried; the rules for the shared storage and the end of a gateway now run before the check of the sites, not after it. The changed path of the fuzz test in the CI workflow, the build of the website, `make contracts-test` and the test lab did not run either.
-- [ ] The rules with their owners in `for_caddy_config`: `hot_path`, `cluster`, `accesslock`
+- [x] The rules with their owners in `for_caddy_config`: `hot_path`, `cluster`, `accesslock`
+  - `hot_path` refuses a backend without `schild`, puts the wrapper around the connections into every server, turns 0-RTT off and hides `Server` and `Via`. `cluster` sets the shared storage of the certificates, the keys of the TLS session tickets and the grace period, and refuses an open PROXY protocol. `accesslock` refuses a reload that changes how a locked website is served.
+  - `core/caddy_config` and `core/caddymodule` import no feature any more. The core keeps the admin API, the refusal of `acme_server`, the root of the storage, the check of the addresses, and the name of the website in every handler `schild`.
+  - Deviation: `ChangeCaddyConfig` and `CheckCaddyConfig` get one more value than in section 3.9, `modules.CaddyConfigFor`. It has the settings of `schild.yaml`, the data directory, and the websites of the next and of the running config. The rules need them, and they are not in the JSON.
+  - Deviation: `modules.ChecksUnknownSites` is a new hook, asked at a reload only. A Caddy built with the plugin can load sites that schild does not know, and the two other hooks are not asked for them. Such a reload has to stay refused while a website is locked.
+  - `accesslock` reads the locks from `schild.db`, opened for reading. It converts old maintenance entries in memory and writes nothing. Locks that cannot be read refuse the reload. A missing database or row means that nothing is locked. `modules.LocksWebsites` is gone.
+  - Changed: the errors of these rules start with the module (`module schild.hot_path: ...`) instead of `caddyfile:` or `ingress:`. The lines in the report of a Caddyfile have no module name, as before.
+  - Changed: `hot_path` makes its changes together with the other modules, no longer after all of them. So it also refuses a config in which another module added a server without the wrapper, took the wrapper or the first route away, or allowed 0-RTT.
+  - Changed: the server for `upstream.url` says `allow_0rtt` false too. It speaks HTTP/1 only, so no answer changes.
+  - Changed: the check of the locks runs with those of the other modules, before the check for a moved storage of the certificates.
+  - The checks of the modules also run when the websites cannot be read from the Caddyfile. So the line about a site without `schild` still comes first.
+  - The report of a Caddyfile lists the sites as the operator wrote them, read before a module changes the config. The rule itself checks the result.
+  - The new package `core/caddy_config/site_routes` reads which backends a site reaches. The core and `hot_path` both use it.
+  - `hot_path` gives its warnings only where no config runs, so a reload logs no more than before.
+  - The core recognises a storage that a module put around its own folder by the root, not by the name `schild_cluster`.
+  - Tests that prepared a Caddyfile with a function that is gone now go through `CheckCaddyfile` with the module in the config.
+  - Left for later steps:
+    - `BuildConfig`, the config for `upstream.url`, stays in `core/caddymodule`.
+    - The part of AC-9 about `schild off` comes with the websites from the site blocks. Until then `hot_path` reads `ingress.unprotected_sites`.
+    - The grace period is still set in a group only.
+    - Section 3.9 does not describe `CaddyConfigFor` and `ChecksUnknownSites` yet.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the locks, the reload, the routes, the modules and the websites. `schild run`, `schild reload` and `schild ingress validate` were not tried as separate processes, nor a real group with shared certificates and a load balancer that sends PROXY headers. No test reads the locks from `schild.db` while the gateway writes to it under load. The test lab did not run either.
 - [ ] Websites from the site blocks: a website is its name, `schild off`, `schild { name … }`; `core/sites` and `config_file` go; `ingress.unprotected_sites` leaves the schema
 - [ ] Dynamic routes as a table in `schild.db`; several modules may add site blocks
 - [ ] `stream_close_delay` of 5 minutes as a default, with the counters of open streams
