@@ -321,7 +321,8 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			}
 
 			// Rule 3: the hot path imports neither the SQLite store, nor the stored events, nor a management API.
-			// What a feature does with every request has a rule of its own (TestForHotPathImports).
+			// What a feature does with every request lies in its impl: that it asks no database there,
+			// only a review sees (notHotPath).
 			_, toManagement := oneOf(managementPackages, target)
 			_, onHotPath := oneOf(hotPathPackages, pkgRel)
 			if onHotPath && !slices.Contains(notHotPath, pkgRel) && (target == storePackage || target == storedEventsPackage || toManagement) {

@@ -19,7 +19,7 @@ Most bug fixes and feature changes only need Go (or pnpm for the dashboard) — 
 
 ```sh
 make gateway-unit              # fast Go unit tests across gateway/internal/... except internal/core (< 15 s)
-cd gateway && go test .        # architecture & quality guardrails (arch_test.go + quality_test.go: 0/0/0)
+cd gateway && go test .        # architecture, shape & quality guardrails (quality budgets: 0/0/0)
 make contracts-test            # verify 2,520+ Go <-> Python contract vectors
 cd dashboard && pnpm check     # dashboard typecheck, lint, unit tests, build
 python3 scripts/check-specs.py # validate specs/ frontmatter & structure
@@ -27,22 +27,23 @@ python3 scripts/check-specs.py # validate specs/ frontmatter & structure
 
 ### Navigating `gateway/internal/`
 
-`gateway/internal/` is laid out by what a package is for (RFC-0153). The import boundaries are enforced by [gateway/arch_test.go](gateway/arch_test.go) and [gateway/quality_test.go](gateway/quality_test.go):
+`gateway/internal/` is laid out by what a package is for: a core that is mechanism only, and features that a build can leave out. The import boundaries are enforced by [gateway/arch_test.go](gateway/arch_test.go), the shape of a feature by [gateway/feature_shape_test.go](gateway/feature_shape_test.go):
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |
 | Contracts between modules | `gateway/internal/core/modules` | What the core and the modules know of each other |
 | Request gate | `gateway/internal/feature/hot_path/impl/request_path` | Checks each HTTP request in a fixed order |
-| Core | `gateway/internal/core/*` | What every feature needs: `caddymodule`, `gateway_of_config`, `sites`, `jobs`, `metrics`, `ratelog`, `released_clients`, `host_commands` |
-| Protections | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck`: self-contained, no imports between them |
-| Other features | `gateway/internal/feature/*` | `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck` (with `host_check`, `host_agent`, `host_cli`, `host_setup`), `waf` (with `ruleset`), `waf_crowdsec` |
+| Core | `gateway/internal/core/*` | Runs a gateway, whatever its modules do: the steps of a module, reloads, listeners. Below it `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
+| What decides about a request | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec`: of each other they import the contract only |
+| What others are built on | `gateway/internal/feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
+| Knowledge and reports | `gateway/internal/feature/*` | `bots`, `geo`, `monitoring` (with `reqring`), `servercheck` (with `host_check`, `host_agent`, `host_cli`, `host_setup`), `export`, `released_clients`, `dynamic_routes` |
+| Commands only | `gateway/internal/feature/*` | `preflight`, `setup_wizard`, `status_command` |
 | Management APIs | `gateway/internal/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |
-| Libraries | `gateway/internal/lib/*` | Without state: `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `useragent` |
+| Libraries | `gateway/internal/lib/*` | Know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent` |
 | Host | `gateway/internal/host/*` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` |
 | Cluster | `gateway/internal/feature/cluster` | The group of gateways: what it shares, peers and signed changes in the background |
-| Wiring root | `gateway/internal/core` | Explicit composition (`core.NewGateway`), reload swaps, lifecycle loops, listeners |
 
-Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
+Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale, and an overview of everything a module can do), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
 
 ## Quickstart (local, Docker)
 
@@ -159,10 +160,10 @@ So contributors can tell at a glance which developer docs have been verified aga
 | Document / Area | Manually curated | Last verified | Notes |
 | --- | --- | --- | --- |
 | [AGENTS.md](AGENTS.md) | yes | 2026-12-20 | Repo-wide rules & commands |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | yes | 2026-12-20 | Onboarding, monorepo layout, post-refactoring `gateway/internal/` map |
-| [gateway/AGENTS.md](gateway/AGENTS.md) | yes | 2026-12-20 | 10-second layer map, decision table, hot-path invariants |
-| [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) | yes | 2026-12-20 | Package boundaries enforced by `arch_test.go` / `quality_test.go` |
-| [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) | partial | 2026-12-20 | Matches layered layout; open for human review |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | partial | 2026-12-20 | Onboarding, monorepo layout; the `gateway/internal/` map of 2026-12-24 is open for human review |
+| [gateway/AGENTS.md](gateway/AGENTS.md) | partial | 2026-12-20 | Layer map and decision table of 2026-12-24 are open for human review |
+| [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) | partial | 2026-12-20 | Sections 2 and 6 to 8 of 2026-12-24 are open for human review; parts enforced by `arch_test.go` and `feature_shape_test.go` |
+| [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) | partial | 2026-12-20 | Rewritten on 2026-12-24, open for human review; the overview in section 4 is checked by `module_interfaces_test.go` |
 | [gateway/README.md](gateway/README.md) | partial | 2026-12-20 | Paths & spec IDs updated; long reference sections not line-reviewed |
 | [specs/features/](specs/features/README.md) & [specs/adr/](specs/adr/README.md) | partial | 2026-12-20 | `gateway/internal/` code paths verified against disk; prose open for review |
 | [docs/gateway/](docs/gateway/README.md) & [docs/concept/](docs/concept/README.md) | unreviewed | — | Public German `/doku` chapters; review tracked separately (see [docs/AGENTS.md](docs/AGENTS.md)) |

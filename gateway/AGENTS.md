@@ -14,17 +14,18 @@ The request path is one chain, top-down, and imports only point down:
 
 | Layer | Package | You touch it when… |
 | --- | --- | --- |
-| Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `ConnectsToOthers`, `AddsSiteBlocks`, …) |
+| Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `ConnectsToOthers`, `ProvidesSiteBlocks`, …). It is the list of what the core asks any module |
 | Request gate | `internal/feature/hot_path/impl/request_path` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
 | Rest of the hot path | `internal/feature/hot_path/impl/*` | `attribution` (client, proxies, website), `admission` (requests and bodies at once, waiting page), `recheck` (several checks of one request) |
-| Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool` |
-| Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck` |
-| Other features | `internal/feature/*` | Changing one capability around them: `bots`, `export`, `geo`, `monitoring` (with `reqring`), `servercheck`, `waf` (with `ruleset`), `waf_crowdsec` |
+| Core | `internal/core/*` | Changing how a gateway runs, whatever its modules do: the steps of a module, reloads, the config of Caddy. `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
+| What decides about a request | `internal/feature/*` | Adding or changing one protection: `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec` |
+| What others are built on | `internal/feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
+| Knowledge and reports | `internal/feature/*` | `bots`, `geo`, `monitoring` (with `reqring`), `servercheck`, `export`, `released_clients`, `dynamic_routes` |
+| Commands only | `internal/feature/*` | `preflight`, `setup_wizard`, `status_command`: they have no service |
 | Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
-| Libraries | `internal/lib/*` | Adding a helper without state: `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `redact`, `useragent` |
+| Libraries | `internal/lib/*` | Adding a helper that knows neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent` |
 | Host | `internal/host/*` | nftables, log check, `schild front`: what runs outside the gateway. The server check and its agent lie in `internal/feature/servercheck` |
 | Cluster | `internal/feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
-| Wiring root | `internal/core` | Constructing components, swaps, loops, listeners |
 
 One request: Caddy calls `http.handlers.schild` (`feature/hot_path/caddymodule`), which
 has the one `request_path.Gate` from the module `schild.hot_path`. A build without it is refused. `Gate.Serve` runs the stages, each reading compiled state
@@ -32,8 +33,13 @@ from an `atomic.Pointer`; a rule swap is compile-once, swap-once in the
 background. Management packages never wrap the hot path. The hot-path packages
 (`hotPathPackages` in `arch_test.go`) never import `store` or a management package. The request path
 never reads or writes SQLite: events and incidents reach `store` only through
-non-blocking sends to the background writers of the module `schild.events`, and `feature/*` import `store` for record types
-and injected callbacks, not for queries during a request.
+non-blocking sends to the background writers of the module `schild.events`. What a feature does
+with a request stands in its `CalledFromHotPath`, and none of these methods asks the database.
+
+A module comes to work in four steps, each with every module before the next one begins: `Build`,
+`Connect`, `Load`, `Start`. It finds the others in `Connect` only
+(`builtModules.FindRequired`, `FindOrAbsent`, `FindAll`), and says what it can do with an
+interface of [ARCHITECTURE.md, section 4](ARCHITECTURE.md#4-what-a-module-can-do-beyond-build).
 
 ## 2. Where new code goes
 
@@ -41,25 +47,27 @@ Decision table — pick the row before creating a file:
 
 | Task | Home | Contract |
 | --- | --- | --- |
-| New protection | `internal/feature/<name>` as a module | `CalledFromHotPath` in `called_from_hot_path.go` of the feature, its place in the order in `internal/feature/hot_path/impl/request_path`; brings its own routes |
+| New protection | `internal/feature/<name>` as a module | `CalledFromHotPath` in `called_from_hot_path.go` of the feature, its place in the order in `internal/feature/hot_path/impl/request_path`; brings its own endpoints |
 | New hot-path helper (attribution, limit, page) | `internal/feature/hot_path/impl/<name>`; without state and of use to others too `internal/lib/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
-| New management endpoint | the module it belongs to (`for_dashboard_api/`, `for_integration_api/`, `for_agent_api/`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
+| New management endpoint | the module it belongs to, `impl/for_dashboard_api.go`, `for_integration_api.go` or `for_agent_api.go`, as in `allowlist`; what belongs to an API itself, such as the login, in the `impl` of that API | OpenAPI contract first, then handler |
 | New check of the server | `internal/feature/servercheck/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
-| New check before a start | `for_preflight/` of the module it belongs to (`preflight.HasPreflightChecks`); of the Caddyfile or the addresses `internal/core/caddy_config` | Writes nothing on the host; no secret in a line |
-| Something new the group shares | `for_cluster/` of the module it belongs to (`cluster.HasSharedValues`, `HasSharedTables`, `HasGroupExchanges`); a new class of records in `internal/feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
-| New background loop / reload | `internal/core` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `core.NewGateway` |
+| New check before a start | `impl/for_preflight.go` of the module it belongs to (`preflight.ProvidesPreflightChecks`); of the Caddyfile or the addresses `internal/core/caddy_config` | Writes nothing on the host; no secret in a line |
+| Something new the group shares | `impl/for_cluster.go` of the module it belongs to (`cluster.ProvidesSharedValues`, `ProvidesSharedTables`, `ProvidesGroupExchanges`); a new class of records in `internal/feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
+| New background loop | the service of the module it belongs to, in a `background_loops.BackgroundLoops` | `Start` begins it, `Stop` ends it and waits |
+| New work once per period, in a group by one gateway | `impl/for_jobs.go` of the module it belongs to | `jobs.ProvidesGroupJobs` |
+| New table | `impl/<name>_tables` of the feature that owns the rows | `table_definitions.TablesOfFeature`, and `tablesOfFeatures` in `internal/feature/storage/store` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
-| New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `internal/core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go` |
-| Wire everything together | `internal/core` only | `core.NewGateway` |
+| New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `internal/core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go`; a new interface gets a row in `ARCHITECTURE.md`, section 4 |
+| What the core does with any module | `internal/core` | `modules.go` (the steps), `reload.go`, `run.go` (the end) |
 
-Cross-feature imports are refused: a protection never imports another one or
-`internal/core` itself; a hot-path package never imports `store` or a management API; a management
-API never imports a protection (the frozen legacy exceptions live in
-`arch_test.go`). The rules name their packages one by one, and every folder of
+Of another feature only the contract may be imported, its top package, and never its `impl` or
+`internal/core` itself. The core imports no feature. A hot-path package never imports `store` or a
+management API. The rules name their packages one by one, and every folder of
 `feature/` is in a list. The packages in `notYetModules` have no rule until they
 become a module. Features expose endpoints by returning `[]Endpoint`, never
 by importing the `impl` of `dashboard` or `agentapi`. If you need something from another
-layer, put it in `internal/core/modules` or a contract package.
+feature, put it into the contract of that feature. `internal/core/modules` holds only what the core
+asks any module.
 
 ## 3. Hot-path invariants
 
@@ -72,11 +80,11 @@ These are contracts, not style:
   `cd gateway && go test -run '^$' -bench Record ./internal/feature/monitoring/impl`; the
   `testing.AllocsPerRun(...) != 0` assertions are the hard gate.
 - **No `time.Sleep`** on the request path. Timeouts come from `context.Context`
-  and `EvalLimits`; periodic work is tickers in loops (`tick`, `every`).
-- **No `fmt.Print*`** in `core/modules`, `gate`, `feature/*`: log through an
+  and `EvalLimits`; periodic work is tickers in loops.
+- **No `fmt.Print*`** in `core/modules` or `feature/*`: log through an
   injected `log/slog` logger.
-- **No `init()`** in `app`, `feature/*`, `core/modules`. Wire explicitly in
-  `core.NewGateway`. (Only the packages `caddymodule` register with Caddy in `init()`.)
+- **No `init()`** in `internal/core`, `core/modules` or `feature/*`. Only the packages
+  `caddymodule` register with Caddy in `init()`.
 - **Never block a request on storage**: events, incidents, audit entries and
   every SQLite write go to background writers through non-blocking sends (a
   full queue drops the record and counts it, never waits). Request-path code
@@ -95,7 +103,7 @@ Run from the repository root unless noted:
 
 ```sh
 make gateway-unit          # fast loop: go test -short on ./internal/... except internal/core (< 15 s)
-cd gateway && go test .    # module root guardrails: arch_test.go + quality_test.go (import boundaries, no init/fmt/Sleep)
+cd gateway && go test .    # module root guardrails: import boundaries, shape of a feature, overview of the interfaces, quality
 cd gateway && go test -race ./internal/...   # race detector when concurrency changes (needs cgo, CGO_ENABLED=1)
 golangci-lint run ./...    # v2 config at repo root: errcheck, errorlint, exhaustive, gocritic, gosec
 cd gateway && go vet ./... # same as in make gateway-test; also run with -tags release
@@ -146,15 +154,13 @@ scorecard with `cd gateway && go test -v -run TestCodeQualityReport .`.
 ## 6. Adding a package
 
 - One responsibility per package; put it in the layer from section 2.
-- Start with a `doc.go` (`// Package <name> ...`) that says what it is and
-  which layer it belongs to. Package comments in a primary file are accepted
-  (Go picks the package clause of the lexical first file, so renaming that
-  file can silently change what `go doc` shows); prefer `doc.go` for new code.
-  Never duplicate a package comment in two files.
-- Ship focused tests next to the code. A new module or `Component`
-  needs focused unit tests; if it introduces a boundary, add it to
-  `arch_test.go`'s rules and to the frozen legacy list only when it is
-  pre-existing debt.
-- If the package needs configuration, add the field to `contract/` first and a
-  `Reloadable` implementation in `internal/core`; never read the file on the
-  request path.
+- A feature has one package comment, in the `doc.go` at its top
+  ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 5). Another package says what it is in a
+  `doc.go`, or in its main file when it is small. Never write a package comment in two files.
+- Every package below `internal/` has a line in `site/app/utils/packageNotes.ts`
+  (`TestPackageNotesAreComplete`).
+- Ship focused tests next to the code. If the package introduces a boundary, add it to the rules
+  of `arch_test.go`.
+- The settings of a module are a struct in its `config/`, and lie in Caddy's JSON at
+  `apps.schild.modules.<name>`. A new field of `schild.yaml` starts in `contract/`. Never read a
+  config file on the request path.
