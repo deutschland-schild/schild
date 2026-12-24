@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -48,7 +48,7 @@ const (
 	StreamRequest = "request"
 )
 
-func NewFromEvent(gatewayNodeID, ipMode string, event *store.EventRow) ExportRecord {
+func NewFromEvent(gatewayNodeID, ipMode string, event *stored_events.EventRow) ExportRecord {
 	rules := event.Rules
 	if len(rules) > 0 {
 		rules = append([]string(nil), rules...)

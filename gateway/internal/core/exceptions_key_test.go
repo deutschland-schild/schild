@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
@@ -87,7 +88,7 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 		t.Fatalf("the same field in capitals: %v %+v, listed %s", err, z, shown(h))
 	}
 	h.Flush()
-	rows, _, _ := h.Gateway.Store.ListEvents(ctx, store.EventFilter{Type: events.RuleExceptionSet}, 0, 10)
+	rows, _, _ := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{Type: events.RuleExceptionSet}, 0, 10)
 	var set []string
 	for _, r := range rows {
 		var e struct {
@@ -131,7 +132,7 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
 	h.Flush()
-	rows, _, _ = h.Gateway.Store.ListEvents(ctx, store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
+	rows, _, _ = stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
 	var removed []string
 	for _, r := range rows {
 		var e struct {

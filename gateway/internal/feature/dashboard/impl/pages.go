@@ -5,14 +5,14 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // What the agent API shows of the dashboard, next to the pages both have in common
 // (dashboard.Pages).
 
 // AgentIncidentBlock is blockBehindIncident in the form of the agent API.
-func (s *DashboardService) AgentIncidentBlock(ctx context.Context, in *store.Incident) *contractapi.IncidentBlock {
+func (s *DashboardService) AgentIncidentBlock(ctx context.Context, in *stored_events.Incident) *contractapi.IncidentBlock {
 	b := s.blockBehindIncident(ctx, in)
 	if b == nil {
 		return nil

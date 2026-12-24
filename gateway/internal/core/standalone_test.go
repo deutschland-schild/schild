@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // TestLocalDecisions: the gateway decides alone (FEAT-17: no labs, relays or
@@ -98,7 +98,7 @@ func TestStandaloneIngressRun(t *testing.T) {
 	}
 	h.Flush()
 	// The client address is the TCP peer: schild terminates the connection.
-	rows, _, err := h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Outcome: "blocked"}, 0, 10)
+	rows, _, err := stored_events.ListEvents(context.Background(), h.Gateway.Store, stored_events.EventFilter{Outcome: "blocked"}, 0, 10)
 	if err != nil || len(rows) != 1 || rows[0].IP != "127.0.0.1" || !strings.HasPrefix(rows[0].Host, "www.shop.example") {
 		t.Fatalf("blocked event: %v %+v", err, rows)
 	}
@@ -112,7 +112,7 @@ func TestStandaloneIngressRun(t *testing.T) {
 	if rows[0].Site != "shop.example" {
 		t.Fatalf("site of the blocked event: %q", rows[0].Site)
 	}
-	if in, err := h.Gateway.Store.GetIncident(context.Background(), rows[0].Incident); err != nil || in.Site != "shop.example" {
+	if in, err := stored_events.GetIncident(context.Background(), h.Gateway.Store, rows[0].Incident); err != nil || in.Site != "shop.example" {
 		t.Fatalf("incident site: %v %+v", err, in)
 	}
 	// ingress.storage is the storage of the running config. Asked from

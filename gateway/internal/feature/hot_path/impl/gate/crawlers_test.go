@@ -17,6 +17,7 @@ import (
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
@@ -115,7 +116,7 @@ func TestCrawlerBlockedInAutoblock(t *testing.T) {
 	}
 	// No incident for a blocked crawler.
 	e.ev.FlushIncidents(t.Context())
-	n, err := e.st.CountIncidents(t.Context(), time.Now().Add(-time.Hour), time.Now().Add(time.Hour), "")
+	n, err := stored_events.CountIncidents(t.Context(), e.st, time.Now().Add(-time.Hour), time.Now().Add(time.Hour), "")
 	if err != nil || n != 0 {
 		t.Fatalf("%d incidents (%v)", n, err)
 	}
@@ -193,7 +194,7 @@ func TestCrawlerDefaultUnchanged(t *testing.T) {
 		}
 		c := liveCounters(t, m)
 		c.BytesIn, c.BytesOut = 0, 0
-		return codes, len(e.events(t, store.EventFilter{})), stringOf(c)
+		return codes, len(e.events(t, stored_events.EventFilter{})), stringOf(c)
 	}
 	baseCodes, baseEvents, baseCnt := run(nil, false)
 	for _, p := range []*cc.Policy{nil, {}, {Categories: map[string]string{"ai_training": cc.Allow}, Bots: map[string]string{"gptbot": cc.Allow}, Impersonators: cc.Allow}} {
@@ -213,7 +214,7 @@ func TestCrawlerWouldBlockSampled(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		crawlerReq(e, t, uaGPTBot, otherIP)
 	}
-	for _, ev := range e.events(t, store.EventFilter{}) {
+	for _, ev := range e.events(t, stored_events.EventFilter{}) {
 		if ev.Outcome == decide.WouldBlock {
 			t.Fatalf("crawler would_block wrote an event: %+v", ev)
 		}

@@ -16,11 +16,12 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	events_tables "github.com/deutschland-schild/schild/gateway/internal/feature/events/for_storage"
 )
 
 // ErrNotFound is returned when a row does not exist.
@@ -43,59 +44,6 @@ type Store struct {
 }
 
 const baseSchema = `
-CREATE TABLE events (
-  seq INTEGER PRIMARY KEY AUTOINCREMENT,
-  id TEXT NOT NULL UNIQUE,
-  time_ms INTEGER NOT NULL,
-  type TEXT NOT NULL,
-  ip TEXT NOT NULL DEFAULT '',
-  ip_key TEXT NOT NULL DEFAULT '',
-  ip_truncated INTEGER NOT NULL DEFAULT 0,
-  country TEXT NOT NULL DEFAULT '',
-  asn INTEGER NOT NULL DEFAULT 0,
-  method TEXT NOT NULL DEFAULT '',
-  host TEXT NOT NULL DEFAULT '',
-  path TEXT NOT NULL DEFAULT '',
-  status INTEGER NOT NULL DEFAULT 0,
-  score INTEGER NOT NULL DEFAULT 0,
-  outcome TEXT NOT NULL DEFAULT '',
-  rules TEXT NOT NULL DEFAULT '',
-  incident TEXT NOT NULL DEFAULT '',
-  session TEXT NOT NULL DEFAULT '',
-  ua TEXT NOT NULL DEFAULT '',
-  summary TEXT NOT NULL DEFAULT '',
-  body BLOB NOT NULL,
-  site TEXT NOT NULL DEFAULT '',
-  cls INTEGER NOT NULL
-);
-CREATE INDEX events_time ON events(time_ms);
-CREATE INDEX events_ip ON events(ip_key, seq);
-CREATE INDEX events_incident ON events(incident) WHERE incident != '';
-CREATE INDEX events_type ON events(type, seq);
-CREATE INDEX events_outcome ON events(outcome, seq);
-CREATE INDEX events_session ON events(session, seq) WHERE session != '';
-CREATE INDEX events_country ON events(country, seq);
-CREATE INDEX events_trunc ON events(ip_truncated, time_ms);
-CREATE INDEX events_cap ON events(cls, time_ms, id);
-
-CREATE TABLE incidents (
-  incident TEXT PRIMARY KEY,
-  event_id TEXT NOT NULL,
-  time_ms INTEGER NOT NULL,
-  ip TEXT NOT NULL,
-  status TEXT NOT NULL,
-  reason TEXT NOT NULL DEFAULT '',
-  sources TEXT NOT NULL DEFAULT '',
-  unblocked_ms INTEGER NOT NULL DEFAULT 0,
-  allowlist_entry TEXT NOT NULL DEFAULT '',
-  site TEXT NOT NULL DEFAULT '',
-  count INTEGER NOT NULL,
-  first_ms INTEGER NOT NULL,
-  last_ms INTEGER NOT NULL
-);
-CREATE INDEX incidents_ip ON incidents(ip);
-CREATE INDEX incidents_time ON incidents(time_ms);
-
 CREATE TABLE exceptions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ip TEXT NOT NULL,
@@ -147,7 +95,7 @@ CREATE TABLE summaries (
 
 // schema is every table, index and trigger of the baseline of schild.db
 // (migrate.go), created at once in a new file.
-const schema = baseSchema + agentSchema + websitesSchema + alertsSchema + blocksSchema + decisionsSchema
+const schema = baseSchema + events_tables.Tables + agentSchema + websitesSchema + blocksSchema + decisionsSchema
 
 // Open opens the database at path and creates it with the schema when the
 // file is new or empty. It never converts an existing database: one of an
@@ -221,15 +169,6 @@ func (s *Store) Path() string { return s.path }
 // use, (page_count - freelist_count) * page_size, plus schild.db-wal.
 func (s *Store) SizeBytes() int64 {
 	return s.pageBytes(context.Background()) + s.WALBytes()
-}
-
-func ms(t time.Time) int64 { return t.UnixMilli() }
-
-func fromMS(v int64) time.Time {
-	if v == 0 {
-		return time.Time{}
-	}
-	return time.UnixMilli(v).UTC()
 }
 
 // NewID returns a short random id with a prefix (allowlist entries).
@@ -363,25 +302,4 @@ func (s *Store) Delete(ctx context.Context, k string) error {
 		return del(ctx)
 	}
 	return s.changed(ctx, k, nil, del)
-}
-
-// ---------------------------------------------------------------- helpers
-
-func joinList(xs []string) string {
-	if len(xs) == 0 {
-		return ""
-	}
-	return "," + strings.Join(xs, ",") + ","
-}
-
-func splitList(s string) []string {
-	s = strings.Trim(s, ",")
-	if s == "" {
-		return []string{}
-	}
-	return strings.Split(s, ",")
-}
-
-func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

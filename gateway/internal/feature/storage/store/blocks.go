@@ -50,7 +50,7 @@ func (s *Store) putBlock(ctx context.Context, b events.ActiveBlock, own bool) er
 		return err
 	}
 	_, err = s.q(ctx).ExecContext(ctx, `INSERT OR REPLACE INTO kept_blocks(client_key, key_bits, net_class, source, level, duration_s, since_ms, until_ms, incident, own)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, b.ClientKey, b.KeyBits, b.NetClass, b.Source, b.Level, b.DurationS, ms(since), ms(until), b.Incident, own)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, b.ClientKey, b.KeyBits, b.NetClass, b.Source, b.Level, b.DurationS, Millis(since), Millis(until), b.Incident, own)
 	return err
 }
 
@@ -118,11 +118,27 @@ func blockKeyOf(ip string) string {
 	return p.Addr().String()
 }
 
-func deleteBlockTx(ctx context.Context, tx *txn, ip string) error {
-	k := blockKeyOf(ip)
-	if k == "" {
-		return nil
-	}
-	_, err := tx.ExecContext(ctx, `DELETE FROM kept_blocks WHERE client_key = ?`, k)
-	return err
+// DeleteDecisionsAbout deletes what was decided about an address, by a person or by the gateway:
+// its kept block, its exceptions, and its entries of the allowlist, except those of the
+// configuration. It says how many entries the allowlist lost.
+func (s *Store) DeleteDecisionsAbout(ctx context.Context, ip string) (ownIPs int, err error) {
+	err = s.InTx(ctx, func(ctx context.Context) error {
+		tx := s.q(ctx)
+		if k := blockKeyOf(ip); k != "" {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM kept_blocks WHERE client_key = ?`, k); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM exceptions WHERE ip = ?", ip); err != nil {
+			return err
+		}
+		r, err := tx.ExecContext(ctx, "DELETE FROM allowlist WHERE ip = ? AND source != 'config'", ip)
+		if err != nil {
+			return err
+		}
+		n, _ := r.RowsAffected()
+		ownIPs = int(n)
+		return bumpAllowVersion(ctx, tx)
+	})
+	return ownIPs, err
 }

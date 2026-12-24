@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -30,7 +31,7 @@ func (s *DashboardService) streamEvents(w http.ResponseWriter, r *http.Request) 
 		changed, unsubscribe = s.events.Subscribe()
 		defer unsubscribe()
 	}
-	through, err := s.store.MaxSeq(ctx)
+	through, err := stored_events.MaxSeq(ctx, s.store)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -72,7 +73,7 @@ func (s *DashboardService) streamEvents(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 		case <-changed:
-			through, err = s.store.MaxSeq(ctx)
+			through, err = stored_events.MaxSeq(ctx, s.store)
 			if err != nil {
 				return
 			}
@@ -84,7 +85,7 @@ func (s *DashboardService) streamEvents(w http.ResponseWriter, r *http.Request) 
 // falling back to the current head when the event is unknown or too long.
 func (s *DashboardService) streamCursor(ctx context.Context, r *http.Request, through int64) (int64, error) {
 	if last := r.Header.Get("Last-Event-ID"); last != "" && len(last) <= 64 {
-		e, err := s.store.GetEvent(ctx, last)
+		e, err := stored_events.GetEvent(ctx, s.store, last)
 		switch {
 		case err == nil:
 			return e.Seq, nil
@@ -131,9 +132,9 @@ func pumpStreamTick(ctx context.Context, keep *time.Ticker, heartbeat func() boo
 
 // replayEvents pages through committed events up to through. It returns the
 // advanced head, the new cursor and false when the stream must end.
-func (s *DashboardService) replayEvents(ctx context.Context, w http.ResponseWriter, fl http.Flusher, f store.EventFilter,
+func (s *DashboardService) replayEvents(ctx context.Context, w http.ResponseWriter, fl http.Flusher, f stored_events.EventFilter,
 	cursor, through int64, pageSize int) (int64, int64, bool) {
-	rows, err := s.store.EventsAfter(ctx, f, cursor, through, pageSize)
+	rows, err := stored_events.EventsAfter(ctx, s.store, f, cursor, through, pageSize)
 	if err != nil {
 		return through, cursor, false
 	}
@@ -152,7 +153,7 @@ func (s *DashboardService) replayEvents(ctx context.Context, w http.ResponseWrit
 	return through, cursor, true
 }
 
-func writeEvent(w http.ResponseWriter, row *store.EventRow) bool {
+func writeEvent(w http.ResponseWriter, row *stored_events.EventRow) bool {
 	b, err := json.Marshal(eventSummaryOf(row))
 	if err != nil {
 		return true

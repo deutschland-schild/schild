@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/storage"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -16,7 +17,7 @@ import (
 // incidentLog is the queue of the incidents and its writer. Like the events, an incident never
 // makes a request wait: with a full queue it is dropped and counted.
 type incidentLog struct {
-	queue   chan *store.Incident
+	queue   chan *stored_events.Incident
 	flushes chan chan struct{} // flush requests
 	numbers *aggregator        // ADR-0011 incident aggregation
 	// websiteOfHost is Log.WebsiteOfHost.
@@ -31,7 +32,7 @@ type incidentLog struct {
 }
 
 func newIncidentLog(m *metrics.Metrics, log *slog.Logger) *incidentLog {
-	return &incidentLog{queue: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}),
+	return &incidentLog{queue: make(chan *stored_events.Incident, 4096), flushes: make(chan chan struct{}),
 		numbers: newAggregator(storage.MaxOpenAggregates), metrics: m, log: log, now: time.Now}
 }
 
@@ -44,14 +45,14 @@ func (l *Log) DrawIncident(key event_log.IncidentKey, at time.Time) (number stri
 	return l.incidents.numbers.assign(key, at.UnixMilli(), events.NewIncident)
 }
 
-func (l *Log) QueueIncident(incident *store.Incident, key event_log.IncidentKey) {
+func (l *Log) QueueIncident(incident *stored_events.Incident, key event_log.IncidentKey) {
 	l.incidents.add(incident, key)
 }
 
 // LimitOpenIncidents has at most n numbers be shared at once, for a test of that limit.
 func (l *Log) LimitOpenIncidents(n int) { l.incidents.numbers = newAggregator(n) }
 
-func (l *incidentLog) add(incident *store.Incident, key event_log.IncidentKey) {
+func (l *incidentLog) add(incident *stored_events.Incident, key event_log.IncidentKey) {
 	select {
 	case l.queue <- incident:
 	default:
@@ -70,11 +71,11 @@ func (l *incidentLog) run(ctx context.Context, st *store.Store) {
 	defer tick.Stop()
 	hits := time.NewTicker(aggFlushInterval)
 	defer hits.Stop()
-	insert := func(in *store.Incident) {
+	insert := func(in *stored_events.Incident) {
 		if in.Site == "" && in.Host != "" && l.websiteOfHost != nil {
 			in.Site = l.websiteOfHost(in.Host)
 		}
-		if err := st.InsertIncident(writing, in); err != nil {
+		if err := stored_events.InsertIncident(writing, st, in); err != nil {
 			l.storeErrors.LogAt(l.log, l.now(), slog.LevelError, "store incident", "err", err)
 		}
 	}
@@ -141,7 +142,7 @@ func (l *incidentLog) flushHits(ctx context.Context, st *store.Store) {
 	if len(hits) == 0 {
 		return
 	}
-	missing, err := st.AddIncidentHits(ctx, hits)
+	missing, err := stored_events.AddIncidentHits(ctx, st, hits)
 	if err != nil {
 		l.hitErrors.LogAt(l.log, l.now(), slog.LevelError, "store incident hits", "err", err)
 		missing = hits

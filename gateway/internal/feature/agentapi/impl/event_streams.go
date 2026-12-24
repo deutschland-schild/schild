@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -71,7 +72,7 @@ func (s *AgentAPIService) streamEvents(w http.ResponseWriter, r *http.Request) {
 	changed, unsubscribe := s.eventLog.Subscribe()
 	defer unsubscribe()
 
-	through, err := s.store.MaxSeq(ctx)
+	through, err := stored_events.MaxSeq(ctx, s.store)
 	if err != nil {
 		writeProblem(w, http.StatusInternalServerError, "internal", "")
 		return
@@ -98,7 +99,7 @@ func (s *AgentAPIService) streamEvents(w http.ResponseWriter, r *http.Request) {
 	keep := time.NewTicker(every)
 	defer keep.Stop()
 
-	storeFilter := store.EventFilter{Type: f.typ, Outcome: f.outcome, Site: f.site}
+	storeFilter := stored_events.EventFilter{Type: f.typ, Outcome: f.outcome, Site: f.site}
 	for {
 		select {
 		case <-ctx.Done():
@@ -124,7 +125,7 @@ func (s *AgentAPIService) streamEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-changed:
-			through, err = s.store.MaxSeq(ctx)
+			through, err = stored_events.MaxSeq(ctx, s.store)
 			if err != nil {
 				return
 			}
@@ -136,7 +137,7 @@ func (s *AgentAPIService) resolveStreamCursor(ctx context.Context, lastID string
 	if lastID == "" {
 		return through, nil
 	}
-	e, err := s.store.GetEvent(ctx, lastID)
+	e, err := stored_events.GetEvent(ctx, s.store, lastID)
 	if errors.Is(err, store.ErrNotFound) {
 		return through, nil
 	}
@@ -151,8 +152,8 @@ func (s *AgentAPIService) resolveStreamCursor(ctx context.Context, lastID string
 	return cursor, nil
 }
 
-func (s *AgentAPIService) flushStreamPage(ctx context.Context, w http.ResponseWriter, rc *http.ResponseController, f agentEventFilter, storeFilter store.EventFilter, cursor, through int64) (int64, bool) {
-	rows, err := s.store.EventsAfter(ctx, storeFilter, cursor, through, eventStreamPageSize)
+func (s *AgentAPIService) flushStreamPage(ctx context.Context, w http.ResponseWriter, rc *http.ResponseController, f agentEventFilter, storeFilter stored_events.EventFilter, cursor, through int64) (int64, bool) {
+	rows, err := stored_events.EventsAfter(ctx, s.store, storeFilter, cursor, through, eventStreamPageSize)
 	if err != nil {
 		return cursor, false
 	}

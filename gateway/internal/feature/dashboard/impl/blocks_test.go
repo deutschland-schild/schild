@@ -22,6 +22,7 @@ import (
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -245,7 +246,7 @@ func TestBlockByHand(t *testing.T) {
 	}
 	// Recorded with actor dashboard, valid against the event contract.
 	h.Flush()
-	rows, _, _ := h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.BlockSet}, 0, 10)
+	rows, _, _ := stored_events.ListEvents(context.Background(), h.Gateway.Store, stored_events.EventFilter{Type: events.BlockSet}, 0, 10)
 	if len(rows) != 1 || !strings.Contains(string(rows[0].Body), `"actor":"dashboard"`) || strings.Contains(string(rows[0].Body), "token_") {
 		t.Fatalf("event: %d rows", len(rows))
 	}

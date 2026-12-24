@@ -18,6 +18,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
@@ -154,7 +155,7 @@ func (s *DashboardService) queryRequests(w http.ResponseWriter, r *http.Request)
 // agent API through the dashboard server): the ring's context plus the
 // site strip of the monitoring 10 s ring and sites_affected.
 func (s *DashboardService) requestContext(ctx context.Context, eventID string) (cr.Context, int, error) {
-	e, err := s.store.GetEvent(ctx, eventID)
+	e, err := stored_events.GetEvent(ctx, s.store, eventID)
 	if err != nil || e == nil {
 		return cr.Context{}, http.StatusNotFound, errors.New("not found")
 	}
@@ -353,7 +354,7 @@ func (s *DashboardService) targetOf(ctx context.Context, evs [][16]byte, rule st
 	id, _ := strconv.Atoi(rule)
 	target := ""
 	for _, ev := range evs {
-		e, err := s.store.GetEvent(ctx, reqring.FormatUUIDBytes(ev))
+		e, err := stored_events.GetEvent(ctx, s.store, reqring.FormatUUIDBytes(ev))
 		if err != nil || e == nil {
 			continue
 		}

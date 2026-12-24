@@ -9,6 +9,7 @@ import (
 	"time"
 
 	events_impl "github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -30,14 +31,14 @@ func TestEventReplayAcrossPages(t *testing.T) {
 			}
 			defer st.Close()
 			s := &DashboardService{store: st, events: events_impl.NewLog(st, "test", nil, nil)}
-			row := func(i int) *store.EventRow {
-				return &store.EventRow{ID: fmt.Sprintf("e%d", i), Type: "schild.request.evaluated.v1", Path: "/Shop/Ä_20%", IP: "203.0.113.1", Rules: []string{"123"}, Time: time.Now(), Body: []byte("{}")}
+			row := func(i int) *stored_events.EventRow {
+				return &stored_events.EventRow{ID: fmt.Sprintf("e%d", i), Type: "schild.request.evaluated.v1", Path: "/Shop/Ä_20%", IP: "203.0.113.1", Rules: []string{"123"}, Time: time.Now(), Body: []byte("{}")}
 			}
-			var rows []*store.EventRow
+			var rows []*stored_events.EventRow
 			for i := 0; i <= max(0, backlog); i++ {
 				rows = append(rows, row(i))
 			}
-			if err := st.InsertEvents(t.Context(), rows); err != nil {
+			if err := stored_events.InsertEvents(t.Context(), st, rows); err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -62,7 +63,7 @@ func TestEventReplayAcrossPages(t *testing.T) {
 				sent = true
 				other := row(-1)
 				other.Path = "/Shop/ÄX20%"
-				burst := []*store.EventRow{other, rows[0]}
+				burst := []*stored_events.EventRow{other, rows[0]}
 				for i := firstLive; i <= end; i++ {
 					burst = append(burst, row(i))
 				}

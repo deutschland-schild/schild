@@ -10,6 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -20,7 +21,7 @@ import (
 // transaction (store/outbox.go), and when the entry cannot be written the
 // block keeps running. The reason travels in the origin of ctx.
 func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, incident string) (found, released bool, err error) {
-	inc, err := m.store.GetIncident(ctx, incident)
+	inc, err := stored_events.GetIncident(ctx, m.store, incident)
 	if errors.Is(err, store.ErrNotFound) {
 		return false, false, nil
 	}
@@ -28,7 +29,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 		return false, false, err
 	}
 	// Verify the incident belongs to this website via its event.
-	ev, err := m.store.GetEvent(ctx, inc.EventID)
+	ev, err := stored_events.GetEvent(ctx, m.store, inc.EventID)
 	if err != nil || ev.Site != website {
 		return false, false, nil
 	}
@@ -53,7 +54,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 	now := time.Now().UTC()
 	released, err = m.Lift(incident, func() error {
 		return m.audit.Change(ctx, audit_log.One("block.lift", incident, website, map[string]any{"client": client}, nil),
-			func(ctx context.Context) error { return m.store.NoteLifts(ctx, now, incident) })
+			func(ctx context.Context) error { return stored_events.LiftIncidents(ctx, m.store, now, incident) })
 	})
 	return true, released, err
 }

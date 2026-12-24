@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -83,7 +84,7 @@ func (s *DashboardService) SitesAffected(ctx context.Context, ip, own string, t 
 		return nil
 	}
 	v := s.runningWebsites()
-	list, n, err := s.store.SitesOfIP(ctx, ip, t.Add(-24*time.Hour), t.Add(time.Millisecond), 64)
+	list, n, err := stored_events.SitesOfIP(ctx, s.store, ip, t.Add(-24*time.Hour), t.Add(time.Millisecond), 64)
 	if err != nil {
 		return nil
 	}
@@ -284,7 +285,7 @@ func (s *DashboardService) WebsiteDetail(ctx context.Context, id string, now tim
 			}
 		}
 	}
-	if n, err := s.store.CountIncidents(ctx, now.Add(-24*time.Hour), now.Add(time.Second), id); err == nil {
+	if n, err := stored_events.CountIncidents(ctx, s.store, now.Add(-24*time.Hour), now.Add(time.Second), id); err == nil {
 		d.Incidents24h = n
 	}
 	return d, true

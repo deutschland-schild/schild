@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -200,7 +200,7 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	incident := bi.Incident
-	s.events.QueueIncident(&store.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
+	s.events.QueueIncident(&stored_events.Incident{Incident: incident, EventID: id, Time: now, IP: ip.String(), Status: "blocked", Reason: "dashboard: " + reason,
 		Sources: []string{behaviour.BlockByHand}}, event_log.IncidentKey{})
 	key := behaviour.BlockKey(ip)
 	until := timeText(bi.Until)

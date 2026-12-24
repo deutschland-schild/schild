@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -64,11 +64,11 @@ func (e *tenv) blockFrom(t *testing.T, ip, path string) string {
 
 // waitCount waits until the incident row has count n (the hits are folded
 // in every aggFlushInterval).
-func (e *tenv) waitCount(t *testing.T, id string, n int64) *store.Incident {
+func (e *tenv) waitCount(t *testing.T, id string, n int64) *stored_events.Incident {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		in, err := e.st.GetIncident(context.Background(), id)
+		in, err := stored_events.GetIncident(context.Background(), e.st, id)
 		if err == nil && in.Count == n {
 			return in
 		}
@@ -101,11 +101,11 @@ func TestIncidentAggregateFlood(t *testing.T) {
 		if !in.Time.Equal(t0) || !in.FirstSeen.Equal(t0) || !in.LastSeen.Equal(t0.Add((n-1)*time.Second)) {
 			t.Fatalf("aggregate times: %+v", in)
 		}
-		rows, err := e.st.IncidentsBetween(context.Background(), t0.Add(-time.Hour), t0.Add(time.Hour), "", 100)
+		rows, err := stored_events.IncidentsBetween(context.Background(), e.st, t0.Add(-time.Hour), t0.Add(time.Hour), "", 100)
 		if err != nil || len(rows) != 1 || rows[0].Count != n {
 			t.Fatalf("rows: %v %d", err, len(rows))
 		}
-		blocked := e.events(t, store.EventFilter{Type: events.RequestBlocked})
+		blocked := e.events(t, stored_events.EventFilter{Type: events.RequestBlocked})
 		if len(blocked) != n {
 			t.Fatalf("%d blocked events, want %d", len(blocked), n)
 		}
@@ -229,7 +229,7 @@ func TestFlushIncidents(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	e.ev.FlushIncidents(ctx)
-	in, err := e.st.GetIncident(context.Background(), first)
+	in, err := stored_events.GetIncident(context.Background(), e.st, first)
 	if err != nil || in.Count != 2 {
 		t.Fatalf("after FlushIncidents: %+v %v, want count 2", in, err)
 	}

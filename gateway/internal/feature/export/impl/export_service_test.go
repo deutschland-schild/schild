@@ -19,12 +19,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	metricsimpl "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // The payload as a collector reads it, written down once more, so that a changed
@@ -123,7 +123,7 @@ func TestOTLPSink(t *testing.T) {
 	m := connectToMetrics(t, d)
 	d.Start()
 
-	d.OnEventsStored([]*store.EventRow{{
+	d.OnEventsStored([]*stored_events.EventRow{{
 		ID:      "ev-1",
 		Time:    time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC),
 		Type:    "schild.request.blocked.v1",
@@ -233,7 +233,7 @@ func TestExporterNonBlockingOverflow(t *testing.T) {
 
 	start := time.Now()
 	for i := 0; i < 100; i++ {
-		d.OnEventsStored([]*store.EventRow{{
+		d.OnEventsStored([]*stored_events.EventRow{{
 			ID:      "ev",
 			Time:    time.Now(),
 			Type:    "schild.request.blocked.v1",
@@ -281,7 +281,7 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 	}
 	m := connectToMetrics(t, d)
 	d.Start()
-	d.OnEventsStored([]*store.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+	d.OnEventsStored([]*stored_events.EventRow{{ID: "1", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	sctx, scancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer scancel()
 	d.drainQueuesAndClose(sctx)
@@ -328,7 +328,7 @@ func TestCloseGivesUpOnASlowSink(t *testing.T) {
 	d := newExportServiceWithSinks(config.ExportConfig{QueueSize: 100, BatchSize: 2}, "gw-1", m, nil, slowSink)
 	d.Start()
 	for range 9 {
-		d.OnEventsStored([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+		d.OnEventsStored([]*stored_events.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -353,7 +353,7 @@ func TestNoSinkDoesNothing(t *testing.T) {
 		t.Error("requests are wanted without a target")
 	}
 	d.Start()
-	d.OnEventsStored([]*store.EventRow{{ID: "ev"}})
+	d.OnEventsStored([]*stored_events.EventRow{{ID: "ev"}})
 	d.Stop()
 }
 

@@ -338,9 +338,7 @@ func TestCoreImportsNoFeature(t *testing.T) {
 // TEMPORARY: a feature leaves the list when it brings its stage into its folder for_hot_path
 // and the hot path calls the interface it defines itself (RFC-0174). The test fails for a
 // new import, and for one that is gone and still listed, so the list only shrinks.
-//
-// The storage is on it for the rows of the incidents.
-var hotPathStillImports = []string{"events", "metrics", "monitoring", "storage"}
+var hotPathStillImports = []string{"events", "metrics", "monitoring"}
 
 // TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
 func TestHotPathImportsNoFeature(t *testing.T) {

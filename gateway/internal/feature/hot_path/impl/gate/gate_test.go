@@ -24,6 +24,7 @@ import (
 	allowlist_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	events_impl "github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	geo_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_hot_path"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
@@ -222,10 +223,10 @@ func (e *tenv) do(t *testing.T, method, path, ctype, body string, hdr map[string
 	return resp
 }
 
-func (e *tenv) events(t *testing.T, f store.EventFilter) []*store.EventRow {
+func (e *tenv) events(t *testing.T, f stored_events.EventFilter) []*stored_events.EventRow {
 	t.Helper()
 	e.ev.Flush(context.Background())
-	rows, _, err := e.st.ListEvents(context.Background(), f, 0, 500)
+	rows, _, err := stored_events.ListEvents(context.Background(), e.st, f, 0, 500)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ const sqli = "/?id=1%27%20OR%20%271%27%3D%271%27--"
 
 // wouldBlockReasons returns the stored would_block_reason of every event
 // (in store order, "" when absent).
-func wouldBlockReasons(t *testing.T, rows []*store.EventRow) []string {
+func wouldBlockReasons(t *testing.T, rows []*stored_events.EventRow) []string {
 	t.Helper()
 	var out []string
 	for _, r := range rows {
@@ -267,12 +268,12 @@ func TestModesAndBlockPage(t *testing.T) {
 	if inc == "" || !strings.Contains(r.Header.Get("X-Test-Body"), inc) || !strings.Contains(r.Header.Get("X-Test-Body"), "Vorfallnummer") {
 		t.Fatal("block page without incident")
 	}
-	blocked := e.events(t, store.EventFilter{Type: events.RequestBlocked})
+	blocked := e.events(t, stored_events.EventFilter{Type: events.RequestBlocked})
 	if len(blocked) != 1 || blocked[0].Incident != inc || blocked[0].IP != "127.0.0.1" {
 		t.Fatalf("%+v", blocked)
 	}
 	time.Sleep(50 * time.Millisecond)
-	if in, err := e.st.GetIncident(context.Background(), inc); err != nil || in.Status != "blocked" {
+	if in, err := stored_events.GetIncident(context.Background(), e.st, inc); err != nil || in.Status != "blocked" {
 		t.Fatalf("incident not stored: %v", err)
 	}
 	// Observe: same request passes, would_block.
@@ -280,7 +281,7 @@ func TestModesAndBlockPage(t *testing.T) {
 	if r := e.do(t, "GET", sqli, "", "", nil); r.StatusCode != 200 || e.hits.Load() != 2 {
 		t.Fatalf("observe must pass: %d", r.StatusCode)
 	}
-	wb := e.events(t, store.EventFilter{Outcome: decide.WouldBlock})
+	wb := e.events(t, stored_events.EventFilter{Outcome: decide.WouldBlock})
 	if len(wb) != 1 {
 		t.Fatalf("would_block events %d", len(wb))
 	}
@@ -288,7 +289,7 @@ func TestModesAndBlockPage(t *testing.T) {
 		t.Fatalf("would_block_reason %v", got)
 	}
 	// Only would_block events carry a reason.
-	wouldBlockReasons(t, e.events(t, store.EventFilter{}))
+	wouldBlockReasons(t, e.events(t, stored_events.EventFilter{}))
 	// API clients get RFC 9457.
 	e.g.SetSettings(func() Settings { s := e.g.Settings(); s.Mode = decide.ModeAutoblock; return s }())
 	r = e.do(t, "GET", sqli, "", "", map[string]string{"Accept": "application/json"})
@@ -373,7 +374,7 @@ func TestAllowlist(t *testing.T) {
 	if r := e.do(t, "GET", sqli, "", "", nil); r.StatusCode != 200 {
 		t.Fatalf("no_block: %d", r.StatusCode)
 	}
-	if wb := wouldBlockReasons(t, e.events(t, store.EventFilter{Outcome: decide.WouldBlock})); len(wb) != 1 || wb[0] != decide.ReasonAllowlist {
+	if wb := wouldBlockReasons(t, e.events(t, stored_events.EventFilter{Outcome: decide.WouldBlock})); len(wb) != 1 || wb[0] != decide.ReasonAllowlist {
 		t.Fatalf("would_block_reason %v", wb)
 	}
 	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: allowlist_contract.AllowBypassWAF, Expires: "never"}})
@@ -399,7 +400,7 @@ func TestRedaction(t *testing.T) {
 	e.do(t, "POST", "/login?pwd=hunter2hunter2&email=max%40example.org&jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJlMTIz&q=%3Cscript%3Ealert(1)%3C/script%3E",
 		"application/x-www-form-urlencoded", "password=bodysecret99&x=1",
 		map[string]string{"Authorization": "Bearer-abc123SECRET", "Cookie": "sid=sessioncookievalue42"})
-	rows := e.events(t, store.EventFilter{})
+	rows := e.events(t, stored_events.EventFilter{})
 	if len(rows) == 0 {
 		t.Fatal("no event")
 	}
@@ -537,7 +538,7 @@ func TestRequestIDFromTrustedProxy(t *testing.T) {
 	e.do(t, "GET", "/c?x=1", "", "", map[string]string{"X-Request-Id": "fedcba9876543210fedcba9876543210"})
 	e.ev.Flush(context.Background())
 	got := map[string]string{}
-	for _, r := range e.events(t, store.EventFilter{}) {
+	for _, r := range e.events(t, stored_events.EventFilter{}) {
 		var ev struct {
 			ID   string `json:"id"`
 			Data struct {

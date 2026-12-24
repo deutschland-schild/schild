@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 
@@ -76,7 +76,7 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	ctx := context.Background()
 	sitesOf := func(outcome string) []string {
 		t.Helper()
-		rows, _, err := h.Gateway.Store.ListEvents(ctx, store.EventFilter{Outcome: outcome}, 0, 20)
+		rows, _, err := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{Outcome: outcome}, 0, 20)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	}
 	// Off: the request reads as on a gateway without the rules. Its event
 	// names no rule and has no score.
-	rows, _, err := h.Gateway.Store.ListEvents(ctx, store.EventFilter{}, 0, 50)
+	rows, _, err := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{}, 0, 50)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,14 +9,14 @@
 //
 // # API
 //
-//   - EventLog: a module finds it in Connect, emits events and has incidents stored. In a build without this module
-//     it is NoEventLog, and nothing is written down.
+//   - EventLog: a module finds it in Connect, emits events and has incidents stored. In a build
+//     without this module it is NoEventLog, and nothing is written down.
 //   - EventLogObserver: a module that wants every event registers in Connect
 //     (HasObservers.ObserveEvents). For now this is feature/export.
 //   - Index has the columns to search an event by, and RowOf makes a stored event, for a
 //     command of the host that writes one without a gateway.
-//
-// Both lie in schild.db. Their tables and the queries are part of storage/store.
+//   - stored_events has the queries of the events and the incidents in schild.db, for the APIs
+//     that list them. for_storage defines the tables.
 //
 // # Implementation idea
 //

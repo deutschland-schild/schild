@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -18,8 +19,8 @@ func TestIngestNotifiesOnlyNewCommittedEvents(t *testing.T) {
 	l := NewLog(st, "test", nil, nil)
 	ch, stop := l.Subscribe()
 	defer stop()
-	row := func(id string) *store.EventRow {
-		return &store.EventRow{ID: id, Time: time.Now(), Type: "schild.request.evaluated.v1", Body: []byte("{}")}
+	row := func(id string) *stored_events.EventRow {
+		return &stored_events.EventRow{ID: id, Time: time.Now(), Type: "schild.request.evaluated.v1", Body: []byte("{}")}
 	}
 	check := func(want bool) {
 		t.Helper()
@@ -34,7 +35,7 @@ func TestIngestNotifiesOnlyNewCommittedEvents(t *testing.T) {
 			}
 		}
 	}
-	rows := []*store.EventRow{row("a"), row("b"), row("a")}
+	rows := []*stored_events.EventRow{row("a"), row("b"), row("a")}
 	if err := l.Ingest(t.Context(), rows); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestIngestNotifiesOnlyNewCommittedEvents(t *testing.T) {
 	check(false)
 	rollback := errors.New("rollback")
 	err = st.InTx(t.Context(), func(ctx context.Context) error {
-		if err := l.Ingest(ctx, []*store.EventRow{row("c")}); err != nil {
+		if err := l.Ingest(ctx, []*stored_events.EventRow{row("c")}); err != nil {
 			return err
 		}
 		check(false)
@@ -59,7 +60,7 @@ func TestIngestNotifiesOnlyNewCommittedEvents(t *testing.T) {
 	}
 	check(false)
 	if err := st.InTx(t.Context(), func(ctx context.Context) error {
-		err := l.Ingest(ctx, []*store.EventRow{row("c")})
+		err := l.Ingest(ctx, []*stored_events.EventRow{row("c")})
 		check(false)
 		return err
 	}); err != nil {

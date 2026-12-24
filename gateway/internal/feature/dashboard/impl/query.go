@@ -10,8 +10,8 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -77,7 +77,7 @@ func (q *query) cursor() int64 {
 		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
 		return 0
 	}
-	n, err := store.ParseCursor(v)
+	n, err := stored_events.ParseCursor(v)
 	if err != nil {
 		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
 	}
@@ -98,7 +98,7 @@ func nextCursor(n int64) *string {
 	if n == 0 {
 		return nil
 	}
-	c := store.FormatCursor(n)
+	c := stored_events.FormatCursor(n)
 	return &c
 }
 
@@ -111,8 +111,8 @@ var (
 
 var outcomes = []string{decide.Passed, decide.Logged, decide.Blocked, decide.WouldBlock}
 
-func (q *query) eventFilter() store.EventFilter {
-	f := store.EventFilter{
+func (q *query) eventFilter() stored_events.EventFilter {
+	f := stored_events.EventFilter{
 		Type: q.str("type", 64, eventTypePattern), IP: q.str("ip", 64, nil), Country: q.str("country", 2, countryPattern),
 		Path: q.str("path", 512, nil), Rule: q.str("rule", 32, nil), Outcome: q.enum("outcome", outcomes...),
 		Session: q.str("session", 40, nil), Q: q.str("q", 200, nil),
@@ -144,7 +144,7 @@ var methodPattern = regexp.MustCompile(`^[A-Z]{1,16}$`)
 // (FEAT-04 amendment 2026-10-29): net_class, method (OTHER = every method
 // outside the method breakdown) and ua_class (the monitoring
 // classification of the stored user agent, request events only).
-func (q *query) breakdownFilters(f *store.EventFilter, uaClass func(ua string) string) {
+func (q *query) breakdownFilters(f *stored_events.EventFilter, uaClass func(ua string) string) {
 	f.NetClass = q.enum("net_class", reqring.NetClasses...)
 	if m := q.str("method", 16, methodPattern); m == "OTHER" {
 		f.OtherMethods = reqring.Methods[:len(reqring.Methods)-1] // without OTHER itself
@@ -152,6 +152,6 @@ func (q *query) breakdownFilters(f *store.EventFilter, uaClass func(ua string) s
 		f.Method = m
 	}
 	if c := q.enum("ua_class", cm.UAClasses...); c != "" {
-		f.Match = func(e *store.EventRow) bool { return e.Method != "" && uaClass(e.UA) == c }
+		f.Match = func(e *stored_events.EventRow) bool { return e.Method != "" && uaClass(e.UA) == c }
 	}
 }

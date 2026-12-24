@@ -14,6 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -359,7 +360,7 @@ func TestBodyStallIsNoIncident(t *testing.T) {
 			if n := e.g.Counters.Sum(request_counters.Incidents, time.Hour, time.Now()); n != 0 {
 				t.Fatalf("rolling incidents %d", n)
 			}
-			if rows := e.events(t, store.EventFilter{}); len(rows) != 0 {
+			if rows := e.events(t, stored_events.EventFilter{}); len(rows) != 0 {
 				t.Fatalf("%d events", len(rows))
 			}
 			// ADR-0003: nobody blocked it, and the counters say so.

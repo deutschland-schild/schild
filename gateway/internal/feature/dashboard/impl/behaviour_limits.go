@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // rateLimitDraft is a limit for the dry run.
@@ -285,7 +286,7 @@ func (s *DashboardService) dryRunRateLimit(w http.ResponseWriter, r *http.Reques
 	if i := strings.IndexByte(prefix, '*'); i >= 0 {
 		prefix = prefix[:i]
 	}
-	rows, err := s.store.RequestsSince(r.Context(), s.now().Add(-24*time.Hour), prefix, dryRunScan)
+	rows, err := stored_events.RequestsSince(r.Context(), s.store, s.now().Add(-24*time.Hour), prefix, dryRunScan)
 	if err != nil {
 		s.internal(w, err)
 		return

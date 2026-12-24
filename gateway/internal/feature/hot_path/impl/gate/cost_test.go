@@ -13,8 +13,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -131,7 +131,7 @@ func TestRequestShapeLimits(t *testing.T) {
 	if evaluated.Load() != 0 || e.hits.Load() != 0 {
 		t.Fatalf("over-limit request evaluated (%d) or forwarded (%d)", evaluated.Load(), e.hits.Load())
 	}
-	rows := e.events(t, store.EventFilter{})
+	rows := e.events(t, stored_events.EventFilter{})
 	seen := map[string]bool{}
 	for _, r := range rows {
 		seen[r.Summary] = true

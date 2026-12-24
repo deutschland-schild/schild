@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // The failed-login map stays bounded without resetting running counts
@@ -152,7 +152,7 @@ func TestAlertOfReason(t *testing.T) {
 		{events.RateLimitExceeded, "", `{"data":{"mode":"block","action":"block"}}`, "rate_limited", ""},
 	}
 	for _, c := range cases {
-		e := &store.EventRow{ID: "e", Time: t0, Type: c.typ, Outcome: c.outcome, Rules: []string{"941100"}, Body: json.RawMessage(c.body)}
+		e := &stored_events.EventRow{ID: "e", Time: t0, Type: c.typ, Outcome: c.outcome, Rules: []string{"941100"}, Body: json.RawMessage(c.body)}
 		var b alertBody
 		if err := json.Unmarshal(e.Body, &b); err != nil {
 			t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -101,7 +102,7 @@ func (k *keptBlocks) write(op blockOp) {
 	var err error
 	switch {
 	case op.ended != "":
-		if err = k.store.MarkUnblocked(ctx, op.ended, op.endedAt, ""); errors.Is(err, store.ErrNotFound) {
+		if err = stored_events.MarkUnblocked(ctx, k.store, op.ended, op.endedAt, ""); errors.Is(err, store.ErrNotFound) {
 			err = nil // already unblocked, deleted or never stored
 		}
 	case op.put != nil && op.taken:

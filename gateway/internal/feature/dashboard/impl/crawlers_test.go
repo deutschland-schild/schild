@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // crawlerVisit sends GET / to shop.example with a user agent from ip.
@@ -221,11 +221,11 @@ func TestCrawlerPolicyDashboard(t *testing.T) {
 
 	// Every change is an event with the dashboard user.
 	h.Flush()
-	rows, _, err := h.Gateway.Store.ListEvents(t.Context(), store.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
+	rows, _, err := stored_events.ListEvents(t.Context(), h.Gateway.Store, stored_events.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
 	if err != nil || len(rows) != 3 {
 		t.Fatalf("events: %d %v", len(rows), err)
 	}
-	ev, _ := h.Gateway.Store.GetEvent(t.Context(), rows[0].ID)
+	ev, _ := stored_events.GetEvent(t.Context(), h.Gateway.Store, rows[0].ID)
 	if !strings.Contains(string(ev.Body), `"actor":"dashboard"`) || !strings.Contains(string(ev.Body), `"bots":{"gptbot":"allow"}`) {
 		t.Fatalf("event %s", ev.Body)
 	}

@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -107,7 +108,7 @@ func (m *slotListener) Connect(others modules.Others) error {
 	return m.slotModule.Connect(others)
 }
 
-func (m *slotListener) OnEventsStored([]*store.EventRow) {
+func (m *slotListener) OnEventsStored([]*stored_events.EventRow) {
 	m.steps.mu.Lock()
 	defer m.steps.mu.Unlock()
 	m.steps.stopped = append(m.steps.stopped, "event")

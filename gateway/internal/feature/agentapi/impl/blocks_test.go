@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 const (
@@ -41,7 +41,7 @@ func incidentOf(t *testing.T, a *apptestAgent, ip string) (incident, eventID str
 	t.Helper()
 	a.h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", ip, "", "")
 	a.h.Flush()
-	rows, _, err := a.h.Gateway.Store.ListEvents(t.Context(), store.EventFilter{IP: ip}, 0, 10)
+	rows, _, err := stored_events.ListEvents(t.Context(), a.h.Gateway.Store, stored_events.EventFilter{IP: ip}, 0, 10)
 	if err != nil || len(rows) == 0 {
 		t.Fatalf("no event of %s: %v", ip, err)
 	}
@@ -90,7 +90,7 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 	}
 	// The block event and the mark for the dashboard.
 	a.h.Flush()
-	inc, err := a.h.Gateway.Store.GetIncident(t.Context(), res.Incident)
+	inc, err := stored_events.GetIncident(t.Context(), a.h.Gateway.Store, res.Incident)
 	if err != nil || len(inc.Sources) != 1 || inc.Sources[0] != "agent:"+contractapi.TokenID(tok) {
 		t.Fatalf("incident %+v %v", inc, err)
 	}
@@ -115,7 +115,7 @@ func TestAgentBlockObserveRecordsWouldBlock(t *testing.T) {
 		t.Fatal("observe blocked somebody")
 	}
 	a.h.Flush()
-	if _, err := a.h.Gateway.Store.GetEvent(t.Context(), res.EventID); err != nil {
+	if _, err := stored_events.GetEvent(t.Context(), a.h.Gateway.Store, res.EventID); err != nil {
 		t.Fatalf("no record: %v", err)
 	}
 	if len(engine(a.h).RunningBlocks()) != 0 {
@@ -299,11 +299,11 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 	a := blockAgent(t, "autoblock", "")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
-	var queued []*store.Incident
-	serverOf(a.h).Blocks.Incident = func(in *store.Incident) { queued = append(queued, in) }
+	var queued []*stored_events.Incident
+	serverOf(a.h).Blocks.Incident = func(in *stored_events.Incident) { queued = append(queued, in) }
 	release := func(context.Context) {
 		for _, in := range queued {
-			if err := a.h.Gateway.Store.InsertIncident(t.Context(), in); err != nil {
+			if err := stored_events.InsertIncident(t.Context(), a.h.Gateway.Store, in); err != nil {
 				t.Error(err)
 			}
 		}
@@ -319,7 +319,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 		t.Fatal("still blocked after the lift")
 	}
 	apptest.Module[*behaviourimpl.BehaviourService](a.h).FlushBlocks()
-	in, err := a.h.Gateway.Store.GetIncident(t.Context(), res.Incident)
+	in, err := stored_events.GetIncident(t.Context(), a.h.Gateway.Store, res.Incident)
 	if err != nil || in.Status != "unblocked" {
 		t.Fatalf("row after the lift: %v %+v", err, in)
 	}
@@ -330,7 +330,7 @@ func TestAgentLiftWithoutRow(t *testing.T) {
 	a := blockAgent(t, "autoblock", "")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
-	serverOf(a.h).Blocks.Incident = func(*store.Incident) {}
+	serverOf(a.h).Blocks.Incident = func(*stored_events.Incident) {}
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600)).Body.Bytes())
 	w := a.do("POST", "/agent/v0/incidents/"+res.Incident+"/lift", tok, "application/json", `{"reason":"false alarm"}`)
 	if w.Code != 200 {

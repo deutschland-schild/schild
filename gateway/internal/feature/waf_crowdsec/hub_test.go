@@ -29,6 +29,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	events_impl "github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -280,7 +281,7 @@ func (e *env) events(t *testing.T) []events.RepositoryUpdated {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	e.ev.Flush(ctx)
-	rows, _, err := e.st.ListEvents(context.Background(), store.EventFilter{Type: events.RuleRepositoryUpdated}, 0, 50)
+	rows, _, err := stored_events.ListEvents(context.Background(), e.st, stored_events.EventFilter{Type: events.RuleRepositoryUpdated}, 0, 50)
 	if err != nil {
 		t.Fatal(err)
 	}

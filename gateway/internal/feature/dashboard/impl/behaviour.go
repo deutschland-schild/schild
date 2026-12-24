@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -353,7 +354,7 @@ func (s *DashboardService) hitClient(h *behaviourHit, client *events.Client, eve
 }
 
 // hitOf reads a hit from its event; limits name the rate limit of one.
-func (s *DashboardService) hitOf(e *store.EventRow, now time.Time, limits []behaviour.LimitInForce) (behaviourHit, bool) {
+func (s *DashboardService) hitOf(e *stored_events.EventRow, now time.Time, limits []behaviour.LimitInForce) (behaviourHit, bool) {
 	var ev struct {
 		Data json.RawMessage `json:"data"`
 	}
@@ -389,7 +390,7 @@ func (s *DashboardService) hitOf(e *store.EventRow, now time.Time, limits []beha
 
 func (s *DashboardService) listBehaviourHits(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
-	f := store.EventFilter{IP: q.str("ip", 64, nil)}
+	f := stored_events.EventFilter{IP: q.str("ip", 64, nil)}
 	f.Site = s.siteParam(q)
 	f.From, f.To = q.time("from"), q.time("to")
 	kind := q.enum("kind", "scenario", "rate_limit")
@@ -415,7 +416,7 @@ func (s *DashboardService) listBehaviourHits(w http.ResponseWriter, r *http.Requ
 			f.From = s.now().Add(-behaviourMaxBlock)
 		}
 	}
-	rows, next, err := s.store.ListEvents(r.Context(), f, cursor, limit)
+	rows, next, err := stored_events.ListEvents(r.Context(), s.store, f, cursor, limit)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -440,7 +441,7 @@ func (s *DashboardService) getBehaviourHit(w http.ResponseWriter, r *http.Reques
 		notFound()
 		return
 	}
-	e, err := s.store.GetEvent(r.Context(), id)
+	e, err := stored_events.GetEvent(r.Context(), s.store, id)
 	if errors.Is(err, store.ErrNotFound) {
 		notFound()
 		return
@@ -458,7 +459,7 @@ func (s *DashboardService) getBehaviourHit(w http.ResponseWriter, r *http.Reques
 	d := behaviourHitDetail{Hit: h, Requests: []eventSummary{}, Blocks: []behaviourBlock{}}
 	if ip, err := netip.ParseAddr(h.IP); err == nil {
 		win := time.Duration(max(h.WindowS, 60)) * time.Second
-		rows, _, err := s.store.ListEvents(r.Context(), store.EventFilter{IP: ip.String(), From: e.Time.Add(-win), To: e.Time.Add(5 * time.Minute),
+		rows, _, err := stored_events.ListEvents(r.Context(), s.store, stored_events.EventFilter{IP: ip.String(), From: e.Time.Add(-win), To: e.Time.Add(5 * time.Minute),
 			Types: []string{events.RequestEvaluated, events.RequestBlocked}}, 0, 100)
 		if err == nil {
 			for _, x := range rows {

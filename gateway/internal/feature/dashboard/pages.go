@@ -6,7 +6,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // Pages are the answers of the dashboard that the agent API and the integration
@@ -19,7 +19,7 @@ type Pages interface {
 	// none.
 	SitesAffected(ctx context.Context, ip, site string, t time.Time) *websites.SitesAffected
 	// AgentIncidentBlock is the timed block behind an incident, nil for none.
-	AgentIncidentBlock(ctx context.Context, in *store.Incident) *contractapi.IncidentBlock
+	AgentIncidentBlock(ctx context.Context, in *stored_events.Incident) *contractapi.IncidentBlock
 	// OverviewPage and FalsePositivesPage are encoded as they are.
 	OverviewPage(ctx context.Context) any
 	FalsePositivesPage(ctx context.Context, site string, from, to time.Time) (any, error)

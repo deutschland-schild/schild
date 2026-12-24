@@ -19,51 +19,34 @@ type AccessReset struct {
 }
 
 // ResetDashboardAccess removes every dashboard user and session and stores
-// setupHash as the pending setup code, in one transaction. audit, when set,
-// builds the audit event from the counts; it is written in the same
-// transaction (and gets its sequence number). Events, settings, blocks and
+// setupHash as the pending setup code, in one transaction. record writes the
+// event about it, from the counts and in the same transaction. Events, settings, blocks and
 // everything else stay as they are.
-func (s *Store) ResetDashboardAccess(ctx context.Context, setupHash []byte, now time.Time, audit func(AccessReset) (*EventRow, error)) (AccessReset, error) {
+func (s *Store) ResetDashboardAccess(ctx context.Context, setupHash []byte, now time.Time, record func(context.Context, AccessReset) error) (AccessReset, error) {
 	var res AccessReset
 	if len(setupHash) == 0 {
 		return res, errors.New("store: reset without a setup code hash")
 	}
-	tx, err := s.begin(ctx)
-	if err != nil {
-		return res, err
-	}
-	defer tx.Rollback()
-	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions WHERE expires_ms > ?", ms(now)).Scan(&res.SessionsEnded); err != nil {
-		return res, err
-	}
-	r, err := tx.ExecContext(ctx, "DELETE FROM users")
-	if err != nil {
-		return res, err
-	}
-	n, _ := r.RowsAffected()
-	res.UsersRemoved = int(n)
-	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions"); err != nil {
-		return res, err
-	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO kv(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", dashboardSetupKey, setupHash); err != nil {
-		return res, err
-	}
-	if audit != nil {
-		row, err := audit(res)
+	err := s.InTx(ctx, func(ctx context.Context) error {
+		tx := s.q(ctx)
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions WHERE expires_ms > ?", Millis(now)).Scan(&res.SessionsEnded); err != nil {
+			return err
+		}
+		r, err := tx.ExecContext(ctx, "DELETE FROM users")
 		if err != nil {
-			return res, err
+			return err
 		}
-		written, _, err := insertEventsTx(ctx, tx, []*EventRow{row})
-		if err != nil {
-			return res, err
+		n, _ := r.RowsAffected()
+		res.UsersRemoved = int(n)
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions"); err != nil {
+			return err
 		}
-		if err := tx.Commit(); err != nil {
-			return res, err
+		if _, err := tx.ExecContext(ctx, "INSERT INTO kv(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", dashboardSetupKey, setupHash); err != nil {
+			return err
 		}
-		s.written.Add(written)
-		return res, nil
-	}
-	return res, tx.Commit()
+		return record(ctx, res)
+	})
+	return res, err
 }
 
 // PendingSetupHash returns the hash stored by ResetDashboardAccess, nil when

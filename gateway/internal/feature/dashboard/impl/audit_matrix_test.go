@@ -30,6 +30,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
@@ -691,7 +692,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 			t.Fatalf("the WAF did not stop the probe: %d", r.StatusCode)
 		}
 		h.Flush()
-		rows, _, err := h.Gateway.Store.ListEvents(ctx, store.EventFilter{IP: "198.51.100.61"}, 0, 10)
+		rows, _, err := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{IP: "198.51.100.61"}, 0, 10)
 		if err != nil || len(rows) == 0 || rows[0].Incident == "" {
 			t.Fatalf("no incident of the probe: %v", err)
 		}
@@ -1466,7 +1467,7 @@ func TestAuditSurvival(t *testing.T) {
 	}
 	h.Flush()
 	events := func() int {
-		rows, _, err := h.Gateway.Store.ListEvents(ctx, store.EventFilter{}, 0, 1000)
+		rows, _, err := stored_events.ListEvents(ctx, h.Gateway.Store, stored_events.EventFilter{}, 0, 1000)
 		if err != nil {
 			t.Fatal(err)
 		}

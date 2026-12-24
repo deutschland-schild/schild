@@ -1,4 +1,4 @@
-package store
+package store_test
 
 import (
 	"context"
@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-func noted(t *testing.T, s *Store) []string {
+func noted(t *testing.T, s *store.Store) []string {
 	t.Helper()
 	lifts, err := s.WaitingLifts(context.Background(), 100)
 	if err != nil {
@@ -30,50 +32,50 @@ func noted(t *testing.T, s *Store) []string {
 func TestLiftsAreNotedForTheGroupUntilWritten(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "schild.db")
-	s, err := Open(path)
+	s, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
 	for _, id := range []string{"K7QM-AAA2", "K7QM-AAA3", "K7QM-AAA4", "K7QM-AAA5"} {
-		if err := s.InsertIncident(ctx, &Incident{Incident: id, Time: now, IP: "203.0.113.9", Status: "blocked"}); err != nil {
+		if err := stored_events.InsertIncident(ctx, s, &stored_events.Incident{Incident: id, Time: now, IP: "203.0.113.9", Status: "blocked"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// A single gateway.
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "", Lift: true}); err != nil {
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "", Lift: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.NoteLifts(ctx, now, "K7QM-AAA3"); err != nil {
+	if err := stored_events.LiftIncidents(ctx, s, now, "K7QM-AAA3"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DeleteIP(ctx, "198.51.100.1", false, func(b []byte, _ string) []byte { return b }, "K7QM-AAA3"); err != nil {
+	if _, err := stored_events.DeleteIP(ctx, s, "198.51.100.1", false, func(b []byte, _ string) []byte { return b }, "K7QM-AAA3"); err != nil {
 		t.Fatal(err)
 	}
 	if got := noted(t, s); len(got) != 0 || s.LiftsWaiting() {
 		t.Fatalf("a single gateway noted the lifts %v", got)
 	}
-	if in, _ := s.GetIncident(ctx, "K7QM-AAA2"); in.Status != "unblocked" {
+	if in, _ := stored_events.GetIncident(ctx, s, "K7QM-AAA2"); in.Status != "unblocked" {
 		t.Fatalf("the unblock is not stored: %s", in.Status)
 	}
 
 	// A node of a group.
 	s.ShareLifts()
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "", Lift: true}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("an incident that is unblocked already: %v, want ErrNotFound", err)
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "", Lift: true}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("an incident that is unblocked already: %v, want store.ErrNotFound", err)
 	}
 	if got := noted(t, s); len(got) != 0 {
 		t.Fatalf("a lift was noted for an unblock that did not happen: %v", got)
 	}
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA4", At: now, AllowEntry: "", Lift: true}); err != nil {
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA4", At: now, AllowEntry: "", Lift: true}); err != nil {
 		t.Fatal(err)
 	}
 	// An incident the node does not hold is lifted all the same, and one
 	// lift per incident is noted once.
-	if err := s.NoteLifts(ctx, now.Add(time.Second), "K7QM-AAA3", "K7QM-ZZZZ", "K7QM-AAA4"); err != nil {
+	if err := stored_events.LiftIncidents(ctx, s, now.Add(time.Second), "K7QM-AAA3", "K7QM-ZZZZ", "K7QM-AAA4"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DeleteIP(ctx, "198.51.100.1", false, func(b []byte, _ string) []byte { return b }, "K7QM-AAA5"); err != nil {
+	if _, err := stored_events.DeleteIP(ctx, s, "198.51.100.1", false, func(b []byte, _ string) []byte { return b }, "K7QM-AAA5"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"K7QM-AAA4", "K7QM-AAA3", "K7QM-ZZZZ", "K7QM-AAA5"}
@@ -81,7 +83,7 @@ func TestLiftsAreNotedForTheGroupUntilWritten(t *testing.T) {
 	if len(got) != len(want) || got[0] != want[0] {
 		t.Fatalf("noted %v, want %v (oldest first)", got, want)
 	}
-	if in, _ := s.GetIncident(ctx, "K7QM-AAA3"); in.Status != "unblocked" {
+	if in, _ := stored_events.GetIncident(ctx, s, "K7QM-AAA3"); in.Status != "unblocked" {
 		t.Fatalf("the incident of a noted lift is %s", in.Status)
 	}
 	if !s.LiftNoted("K7QM-ZZZZ") || s.LiftNoted("K7QM-AAA2") {
@@ -96,7 +98,7 @@ func TestLiftsAreNotedForTheGroupUntilWritten(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if s, err = Open(path); err != nil {
+	if s, err = store.Open(path); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
@@ -124,18 +126,18 @@ func TestLiftsAreNotedForTheGroupUntilWritten(t *testing.T) {
 func TestLiftsAreNotedFromTheStartOfANode(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "schild.db")
-	s, err := Open(path)
+	s, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.ShareLifts()
-	if err := s.NoteLifts(ctx, time.Now(), "K7QM-AAA2"); err != nil {
+	if err := stored_events.LiftIncidents(ctx, s, time.Now(), "K7QM-AAA2"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if s, err = Open(path); err != nil {
+	if s, err = store.Open(path); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
@@ -156,7 +158,7 @@ func TestLiftsAreNotedFromTheStartOfANode(t *testing.T) {
 	}
 	// From then on every release is noted, and the lift from before the
 	// restart is found with the next look.
-	if err := s.NoteLifts(ctx, time.Now(), "K7QM-AAA3"); err != nil {
+	if err := stored_events.LiftIncidents(ctx, s, time.Now(), "K7QM-AAA3"); err != nil {
 		t.Fatal(err)
 	}
 	if got := noted(t, s); len(got) != 2 || !s.LiftNoted("K7QM-AAA2") || !s.LiftNoted("K7QM-AAA3") {
@@ -172,26 +174,26 @@ func TestUnblockAfterTheAllowlistEndedTheBlockNotesItsLift(t *testing.T) {
 	s := open(t)
 	s.ShareLifts()
 	now := time.Now()
-	if err := s.InsertIncident(ctx, &Incident{Incident: "K7QM-AAA2", Time: now, IP: "203.0.113.9", Status: "blocked"}); err != nil {
+	if err := stored_events.InsertIncident(ctx, s, &stored_events.Incident{Incident: "K7QM-AAA2", Time: now, IP: "203.0.113.9", Status: "blocked"}); err != nil {
 		t.Fatal(err)
 	}
 	// Sink.Ended of the engine: unblocked, no reference, no lift.
-	if err := s.MarkUnblocked(ctx, "K7QM-AAA2", now, ""); err != nil {
+	if err := stored_events.MarkUnblocked(ctx, s, "K7QM-AAA2", now, ""); err != nil {
 		t.Fatal(err)
 	}
 	if s.LiftsWaiting() {
 		t.Fatal("the end of a block by the allowlist noted a lift")
 	}
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "entry-1", Lift: true}); err != nil {
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "entry-1", Lift: true}); err != nil {
 		t.Fatal(err)
 	}
-	in, err := s.GetIncident(ctx, "K7QM-AAA2")
+	in, err := stored_events.GetIncident(ctx, s, "K7QM-AAA2")
 	if err != nil || in.AllowlistEntry != "entry-1" || !s.LiftNoted("K7QM-AAA2") {
 		t.Fatalf("incident %+v (%v), lift noted: %v", in, err, s.LiftNoted("K7QM-AAA2"))
 	}
 	// A second unblock finds the reference set and notes nothing new.
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "entry-2", Lift: true}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("second unblock: %v, want ErrNotFound", err)
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "entry-2", Lift: true}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("second unblock: %v, want store.ErrNotFound", err)
 	}
 }
 
@@ -231,7 +233,7 @@ func TestKeptBlockCarriesWhoDecidedIt(t *testing.T) {
 // is this gateway's own.
 func TestKeptBlocksOfTheBuildBeforeStayAfterTheUpdate(t *testing.T) {
 	ctx := context.Background()
-	path := baselineDB(t, false)
+	path := store.BaselineDB(t, false)
 	db, err := sql.Open("sqlite", "file:"+path)
 	if err != nil {
 		t.Fatal(err)
@@ -243,7 +245,7 @@ func TestKeptBlocksOfTheBuildBeforeStayAfterTheUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	s, err := OpenMigrate(path, nil)
+	s, err := store.OpenMigrate(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,12 +270,12 @@ func TestUnblockOfAPerson(t *testing.T) {
 	s.ShareLifts()
 	now := time.Now()
 	for _, id := range []string{"K7QM-AAA2", "K7QM-AAA3", "K7QM-AAA4", "K7QM-AAA5", "K7QM-AAA6"} {
-		if err := s.InsertIncident(ctx, &Incident{Incident: id, Time: now, IP: "203.0.113.9", Status: "blocked"}); err != nil {
+		if err := stored_events.InsertIncident(ctx, s, &stored_events.Incident{Incident: id, Time: now, IP: "203.0.113.9", Status: "blocked"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	status := func(id string) string {
-		in, err := s.GetIncident(ctx, id)
+		in, err := stored_events.GetIncident(ctx, s, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -281,7 +283,7 @@ func TestUnblockOfAPerson(t *testing.T) {
 	}
 	// With the other blocks of the client, one of them of an incident the
 	// node does not hold.
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "entry-1", Lift: true, Others: []string{"K7QM-AAA3", "K7QM-AAA2", "K7QM-ZZZZ"}}); err != nil {
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA2", At: now, AllowEntry: "entry-1", Lift: true, Others: []string{"K7QM-AAA3", "K7QM-AAA2", "K7QM-ZZZZ"}}); err != nil {
 		t.Fatal(err)
 	}
 	if status("K7QM-AAA2") != "unblocked entry-1" || status("K7QM-AAA3") != "unblocked " {
@@ -291,23 +293,23 @@ func TestUnblockOfAPerson(t *testing.T) {
 		t.Fatalf("noted %v, want one lift for each of the three incidents", got)
 	}
 	// An incident without a block: unblocked, no lift, and no other.
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA4", At: now, Others: []string{"K7QM-AAA5"}}); err != nil {
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA4", At: now, Others: []string{"K7QM-AAA5"}}); err != nil {
 		t.Fatal(err)
 	}
 	if status("K7QM-AAA4") != "unblocked " || status("K7QM-AAA5") != "blocked " || s.LiftNoted("K7QM-AAA4") || s.LiftNoted("K7QM-AAA5") {
 		t.Fatalf("an unblock without a lift: %q, %q, lifts %v", status("K7QM-AAA4"), status("K7QM-AAA5"), noted(t, s))
 	}
 	// A block that runs although its incident reads unblocked.
-	if err := s.MarkUnblocked(ctx, "K7QM-AAA6", now, ""); err != nil {
+	if err := stored_events.MarkUnblocked(ctx, s, "K7QM-AAA6", now, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA6", At: now, Lift: true}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("an incident that is unblocked and has no running block: %v, want ErrNotFound", err)
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA6", At: now, Lift: true}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("an incident that is unblocked and has no running block: %v, want store.ErrNotFound", err)
 	}
 	if s.LiftNoted("K7QM-AAA6") {
 		t.Fatal("a lift was noted for an unblock that did not happen")
 	}
-	if err := s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA6", At: now, Live: true, Lift: true}); err != nil {
+	if err := stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA6", At: now, Live: true, Lift: true}); err != nil {
 		t.Fatal(err)
 	}
 	if !s.LiftNoted("K7QM-AAA6") {
@@ -321,27 +323,25 @@ func TestUnblockOfAPerson(t *testing.T) {
 // written to the group right after the commit is removed from both.
 func TestLiftWrittenRightAfterItsNoteLeavesNothingBehind(t *testing.T) {
 	ctx := context.Background()
-	for name, note := range map[string]func(s *Store) error{
-		"NoteLifts": func(s *Store) error { return s.NoteLifts(ctx, time.Now(), "K7QM-AAA2") },
-		"DeleteIP": func(s *Store) error {
-			_, err := s.DeleteIP(ctx, "198.51.100.1", false, func(b []byte, _ string) []byte { return b }, "K7QM-AAA2")
+	for name, note := range map[string]func(s *store.Store) error{
+		"NoteLifts": func(s *store.Store) error { return stored_events.LiftIncidents(ctx, s, time.Now(), "K7QM-AAA2") },
+		"DeleteIP": func(s *store.Store) error {
+			_, err := stored_events.DeleteIP(ctx, s, "198.51.100.1", false, func(b []byte, _ string) []byte { return b }, "K7QM-AAA2")
 			return err
 		},
-		"MarkUnblockedLift": func(s *Store) error {
-			return s.MarkUnblockedLift(ctx, Unblock{Incident: "K7QM-AAA2", At: time.Now(), Live: true, Lift: true})
+		"MarkUnblockedLift": func(s *store.Store) error {
+			return stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: "K7QM-AAA2", At: time.Now(), Live: true, Lift: true})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := open(t)
 			s.ShareLifts()
 			free := true
-			outboxCommitted = func(x *Store) {
+			store.OnOutboxCommitted(func(x *store.Store) {
 				// Between the commit and the memory: nobody removes a lift now.
-				if free = x.outbox.wmu.TryLock(); free {
-					x.outbox.wmu.Unlock()
-				}
-			}
-			defer func() { outboxCommitted = nil }()
+				free = store.OutboxFree(x)
+			})
+			defer store.OnOutboxCommitted(nil)
 			if err := note(s); err != nil {
 				t.Fatal(err)
 			}

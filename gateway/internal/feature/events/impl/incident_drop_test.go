@@ -8,7 +8,7 @@ import (
 	"time"
 
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // TestIncidentQueueFullRateLimited (FEAT-04 fix round 2, re-measurement C; ADR-0011
@@ -20,8 +20,8 @@ func TestIncidentQueueFullRateLimited(t *testing.T) {
 	t0 := time.Unix(1_800_000_000, 0)
 	now := t0
 	l := newIncidentLog(nil, slog.New(slog.NewTextHandler(&buf, nil)))
-	l.queue, l.now = make(chan *store.Incident), func() time.Time { return now }
-	in := &store.Incident{Incident: "inc"}
+	l.queue, l.now = make(chan *stored_events.Incident), func() time.Time { return now }
+	in := &stored_events.Incident{Incident: "inc"}
 	for i := 0; i < 100_000; i++ {
 		now = t0.Add(time.Duration(i) * time.Microsecond)
 		l.add(in, event_log.IncidentKey{})

@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -24,7 +25,7 @@ import (
 // blockedFrom is the country of the last blocked request of a gateway.
 func blockedFrom(t *testing.T, st *store.Store) string {
 	t.Helper()
-	rows, _, err := st.ListEvents(t.Context(), store.EventFilter{Outcome: "blocked"}, 0, 1)
+	rows, _, err := stored_events.ListEvents(t.Context(), st, stored_events.EventFilter{Outcome: "blocked"}, 0, 1)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("blocked events: %v %d", err, len(rows))
 	}

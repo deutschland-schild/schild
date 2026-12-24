@@ -1,6 +1,6 @@
 package events
 
-import "github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+import "github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 
 // EventLogObserver gets the events this gateway writes, never those of the other gateways of a
 // group. A module that is one says so in Connect: it finds HasObservers and calls
@@ -15,7 +15,7 @@ import "github.com/deutschland-schild/schild/gateway/internal/feature/storage/st
 type EventLogObserver interface {
 	// OnEventsStored gets a batch when it is stored. It must not wait, and must
 	// not change the rows.
-	OnEventsStored(rows []*store.EventRow)
+	OnEventsStored(rows []*stored_events.EventRow)
 }
 
 // HasObservers is the event log for those who follow it.

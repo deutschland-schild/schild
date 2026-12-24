@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -155,7 +156,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 	a.h.Flush()
-	rows, _, err := a.h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10)
+	rows, _, err := stored_events.ListEvents(context.Background(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%v %d", err, len(rows))
 	}
@@ -171,7 +172,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		t.Fatalf("%d", w.Code)
 	}
 	a.h.Flush()
-	if rows, _, _ := a.h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10); len(rows) != 1 {
+	if rows, _, _ := stored_events.ListEvents(context.Background(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.RuleRepositorySwitched}, 0, 10); len(rows) != 1 {
 		t.Fatalf("%d history rows", len(rows))
 	}
 	if c := a.calls(tok); len(c) != 2 || c[0].Op != contractapi.OpUpdateRuleRepository {
@@ -249,7 +250,7 @@ func TestAgentDisableRule(t *testing.T) {
 		t.Fatal("the disabled rule still runs")
 	}
 	a.h.Flush()
-	rows, _, _ := a.h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleDisabled}, 0, 10)
+	rows, _, _ := stored_events.ListEvents(context.Background(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.RuleDisabled}, 0, 10)
 	if len(rows) != 1 || !strings.Contains(string(rows[0].Body), `"token_label":"Coding-Agent"`) {
 		t.Fatalf("%d events", len(rows))
 	}
@@ -377,7 +378,7 @@ func TestAgentExceptionRulesTakenOut(t *testing.T) {
 		t.Fatalf("every rule left out: %d %s", w.Code, w.Body)
 	}
 	a.h.Flush()
-	rows, _, _ := a.h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
+	rows, _, _ := stored_events.ListEvents(context.Background(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
 	var got []string
 	for _, r := range rows {
 		var e struct {

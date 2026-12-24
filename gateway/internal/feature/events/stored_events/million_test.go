@@ -1,4 +1,4 @@
-package store
+package stored_events
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // millionStore builds a store with n events over 7 days (half of them in
@@ -15,9 +17,9 @@ import (
 // few client addresses with many events each, a frequent path prefix
 // /search next to /p/N, about 10 % alert events, and incidents of the same
 // addresses, one every 12 s over 7 days.
-func millionStore(t testing.TB, n, incidents int) (*Store, time.Time) {
+func millionStore(t testing.TB, n, incidents int) (*store.Store, time.Time) {
 	t.Helper()
-	s, err := Open(t.TempDir() + "/schild.db")
+	s, err := store.Open(t.TempDir() + "/schild.db")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,22 +53,22 @@ func millionStore(t testing.TB, n, incidents int) (*Store, time.Time) {
 		}
 		batch = append(batch, e)
 		if len(batch) >= 5000 {
-			if err := s.InsertEvents(ctx, batch); err != nil {
+			if err := InsertEvents(ctx, s, batch); err != nil {
 				t.Fatal(err)
 			}
 			batch = batch[:0]
 		}
 	}
-	if err := s.InsertEvents(ctx, batch); err != nil {
+	if err := InsertEvents(ctx, s, batch); err != nil {
 		t.Fatal(err)
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < incidents; i++ {
 		if _, err := tx.Exec(`INSERT INTO incidents(incident, event_id, time_ms, ip, status, sources, site) VALUES(?,?,?,?,?,?,?)`,
-			fmt.Sprintf("I%07d", i), fmt.Sprintf("e-%d", i*20), ms(now.Add(-time.Duration(i)*12*time.Second)), fmt.Sprintf("198.51.100.%d", i%200),
+			fmt.Sprintf("I%07d", i), fmt.Sprintf("e-%d", i*20), store.Millis(now.Add(-time.Duration(i)*12*time.Second)), fmt.Sprintf("198.51.100.%d", i%200),
 			"blocked", "crs", sites[i%5]); err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +110,7 @@ func TestWebsiteReadsMillion(t *testing.T) {
 	for _, f := range []AlertFilter{{Path: "/search"}, {Path: "/search/3"}, {Path: "/p/1"}, {Path: "/nothing"}, {}} {
 		f.Site, f.From, f.To = "shop.test", now.Add(-7*24*time.Hour), now
 		if d := p95(t, "listAlerts path "+f.Path, 20, func() {
-			if _, err := s.AlertEvents(ctx, f, 500); err != nil {
+			if _, err := AlertEvents(ctx, s, f, 500); err != nil {
 				t.Fatal(err)
 			}
 		}); d > limit {
@@ -117,12 +119,12 @@ func TestWebsiteReadsMillion(t *testing.T) {
 	}
 	for _, site := range []string{"", "blog.test"} {
 		if d := p95(t, "listIncidents 7d site="+site, 20, func() {
-			rows, err := s.IncidentsInRange(ctx, now.Add(-7*24*time.Hour), now.Add(time.Second), IncidentFilter{Site: site}, 0, "", 51)
+			rows, err := IncidentsInRange(ctx, s, now.Add(-7*24*time.Hour), now.Add(time.Second), IncidentFilter{Site: site}, 0, "", 51)
 			if err != nil || len(rows) != 51 {
 				t.Fatalf("%v %d", err, len(rows))
 			}
 			for _, in := range rows {
-				if _, _, err := s.SitesOfIP(ctx, in.IP, in.Time.Add(-24*time.Hour), in.Time.Add(time.Millisecond), 64); err != nil {
+				if _, _, err := SitesOfIP(ctx, s, in.IP, in.Time.Add(-24*time.Hour), in.Time.Add(time.Millisecond), 64); err != nil {
 					t.Fatal(err)
 				}
 			}

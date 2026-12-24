@@ -8,6 +8,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -38,7 +39,7 @@ func (gw *Gateway) forCluster() modules.ForCluster {
 // its own node: events, incidents, sessions, allowlist entries, exceptions and the
 // requests of the address.
 func (gw *Gateway) eraseForGroup(ctx context.Context, ip netip.Addr, e *contract.Erasure) {
-	if _, err := gw.Store.DeleteIP(ctx, e.IP, e.KeepIncidents, store.TruncateBody); err != nil {
+	if _, err := stored_events.DeleteIP(ctx, gw.Store, e.IP, e.KeepIncidents, store.TruncateBody); err != nil {
 		gw.log.Error("cluster: an address erased on another node was not erased here", "from", e.Node, "err", err)
 		return
 	}

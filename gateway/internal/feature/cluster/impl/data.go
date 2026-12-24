@@ -14,6 +14,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -87,9 +88,9 @@ type eventsQuestion struct {
 type eventsAnswer struct {
 	// Epoch names the store the cursor counts in: a node that was set up
 	// anew starts at 0 again.
-	Epoch string            `json:"epoch"`
-	Next  int64             `json:"next"`
-	Rows  []*store.EventRow `json:"rows"`
+	Epoch string                    `json:"epoch"`
+	Next  int64                     `json:"next"`
+	Rows  []*stored_events.EventRow `json:"rows"`
 }
 
 type incidentsQuestion struct {
@@ -97,7 +98,7 @@ type incidentsQuestion struct {
 }
 
 type incidentsAnswer struct {
-	Rows []*store.Incident `json:"rows"`
+	Rows []*stored_events.Incident `json:"rows"`
 }
 
 type requestsQuestion struct {
@@ -166,7 +167,7 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		gen := g.ownHeads().Store
-		rows, next, err := s.store.EventsOfSource(actx, events.Source(s.nameInEvents), q.After, dataScan, dataBatch)
+		rows, next, err := stored_events.EventsOfSource(actx, s.store, events.Source(s.nameInEvents), q.After, dataScan, dataBatch)
 		if err != nil {
 			return nil, err
 		}
@@ -183,7 +184,7 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		gen := g.ownHeads().Store
-		rows, err := s.store.IncidentsOfSource(actx, events.Source(s.nameInEvents), q.SinceMS, dataBatch)
+		rows, err := stored_events.IncidentsOfSource(actx, s.store, events.Source(s.nameInEvents), q.SinceMS, dataBatch)
 		if err != nil {
 			return nil, err
 		}
@@ -476,7 +477,7 @@ func (g *groupData) pullIncidents(ctx context.Context, peer string) bool {
 			continue
 		}
 		ictx, cancel := context.WithTimeout(store.Foreign(ctx), 5*time.Second)
-		err := s.store.MergeIncident(ictx, in)
+		err := stored_events.MergeIncident(ictx, s.store, in)
 		cancel()
 		if err != nil {
 			ratelog.Warn(s.core.Log, "cluster: incident of another node not stored, asked for again", "from", s.node.PeerName(peer), "err", err)

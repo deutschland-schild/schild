@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -86,7 +86,7 @@ func TestRecheckNestedCountsOnce(t *testing.T) {
 			if n := e.g.Counters.Sum(request_counters.Requests, time.Hour, time.Now()); n != 1 {
 				t.Fatalf("rolling requests %d", n)
 			}
-			rows := e.events(t, store.EventFilter{})
+			rows := e.events(t, stored_events.EventFilter{})
 			if len(rows) != 1 {
 				t.Fatalf("%d events, want 1", len(rows))
 			}
@@ -143,7 +143,7 @@ func TestRecheckSequentialCountsOnce(t *testing.T) {
 			t.Fatalf("second %v: requests %d, counters %+v", second, total, c)
 		}
 		e.ev.Flush(context.Background())
-		rows := e.events(t, store.EventFilter{})
+		rows := e.events(t, stored_events.EventFilter{})
 		if !second {
 			continue // a clean request without a second check is sampled like any other
 		}

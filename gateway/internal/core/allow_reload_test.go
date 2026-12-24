@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // TestCoreWithoutTheAllowlist: a gateway without the module knows no own
@@ -29,7 +29,7 @@ func TestCoreWithoutTheAllowlist(t *testing.T) {
 		t.Errorf("GET /allowlist: %d %s", code, b)
 	}
 	h.Flush()
-	rows, _, err := h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{IP: own}, 0, 10)
+	rows, _, err := stored_events.ListEvents(context.Background(), h.Gateway.Store, stored_events.EventFilter{IP: own}, 0, 10)
 	if err != nil || len(rows) == 0 || rows[0].Incident == "" {
 		t.Fatalf("no incident: %v", err)
 	}

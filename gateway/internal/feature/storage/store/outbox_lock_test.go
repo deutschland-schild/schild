@@ -1,4 +1,4 @@
-package store
+package store_test
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // The paths that note a lift, the round that removes written ones and the
@@ -81,11 +83,11 @@ func TestNotingAndRemovingLiftsDoNotStandInEachOthersWay(t *testing.T) {
 					id := fmt.Sprintf("K%dW%d-%04d", kind, w, i)
 					switch kind {
 					case 0:
-						fail(s.NoteLifts(ctx, time.Now(), id))
+						fail(stored_events.LiftIncidents(ctx, s, time.Now(), id))
 					case 1:
-						fail(s.MarkUnblockedLift(ctx, Unblock{Incident: id, At: time.Now(), Live: true, Lift: true}))
+						fail(stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: id, At: time.Now(), Live: true, Lift: true}))
 					default:
-						_, err := s.DeleteIP(ctx, fmt.Sprintf("198.51.%d.%d", w, i), false, func(b []byte, _ string) []byte { return b }, id)
+						_, err := stored_events.DeleteIP(ctx, s, fmt.Sprintf("198.51.%d.%d", w, i), false, func(b []byte, _ string) []byte { return b }, id)
 						fail(err)
 					}
 				}

@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -77,7 +78,7 @@ func (s *DashboardService) privacySearch(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	sum, err := s.store.SummarizeIP(r.Context(), ip.String())
+	sum, err := stored_events.SummarizeIP(r.Context(), s.store, ip.String())
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -100,7 +101,7 @@ func (s *DashboardService) privacyExport(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	rows, err := s.store.EventsByIP(r.Context(), ip.String(), 100000)
+	rows, err := stored_events.EventsByIP(r.Context(), s.store, ip.String(), 100000)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -167,7 +168,7 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	incidents := 0
-	if sum, err := s.store.SummarizeIP(r.Context(), ip.String()); err == nil {
+	if sum, err := stored_events.SummarizeIP(r.Context(), s.store, ip.String()); err == nil {
 		incidents = len(sum.Incidents)
 	}
 	// A single gateway names no lifts, and still ends the block that runs.
@@ -178,10 +179,10 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 			running = 1
 		}
 	}
-	var res *store.DeleteResult
+	var res *stored_events.DeleteResult
 	erase := func(lifts []string) error {
 		return s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) (err error) {
-			if res, err = s.store.DeleteIP(ctx, ip.String(), req.KeepIncidents, store.TruncateBody, lifts...); err != nil {
+			if res, err = stored_events.DeleteIP(ctx, s.store, ip.String(), req.KeepIncidents, store.TruncateBody, lifts...); err != nil {
 				return err
 			}
 			en := s.newAuditEntry(r, "privacy.erase", "privacyDelete")

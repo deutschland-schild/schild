@@ -10,7 +10,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // blockDependencies is what the block writes need from the gateway. nil on AgentAPIService: the
@@ -27,7 +27,7 @@ type blockDependencies struct {
 	// NetClass of an address from the geo data ("" unknown).
 	NetClass func(ip netip.Addr) string
 	emit     func(id, typ string, t time.Time, data any, idx events.Index)
-	Incident func(in *store.Incident)
+	Incident func(in *stored_events.Incident)
 	// FlushIncidents stores what Incident queued, until ctx ends.
 	FlushIncidents func(ctx context.Context)
 
@@ -53,7 +53,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 		emit: func(id, typ string, t time.Time, data any, idx events.Index) {
 			s.eventLog.EmitWithID(id, typ, t, data, idx)
 		},
-		Incident:       func(in *store.Incident) { s.eventLog.QueueIncident(in, events.IncidentKey{}) },
+		Incident:       func(in *stored_events.Incident) { s.eventLog.QueueIncident(in, events.IncidentKey{}) },
 		FlushIncidents: func(ctx context.Context) { s.eventLog.FlushIncidents(ctx) }}
 }
 

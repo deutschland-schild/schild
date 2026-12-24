@@ -8,169 +8,7 @@ import (
 	"time"
 )
 
-// ---------------------------------------------------------------- incidents
-
-// Incident is a blocked request with its incident number.
-type Incident struct {
-	Incident       string
-	EventID        string
-	Time           time.Time
-	IP             string
-	Status         string // blocked | unblocked
-	Reason         string
-	Sources        []string
-	UnblockedAt    time.Time
-	AllowlistEntry string
-	// Site is the website of the incident's request (v0.5, FEAT-04); Host is
-	// its Host header, only used to resolve Site before the insert.
-	Site string
-	Host string
-	// Count, FirstSeen and LastSeen describe an aggregated incident (v0.5,
-	// ADR-0011): WAF and request-limit blocks of one client, rule key and UTC
-	// minute share one row. Count 0 on insert means 1; zero times mean Time.
-	Count     int64
-	FirstSeen time.Time
-	LastSeen  time.Time
-}
-
-// incidentCols are the columns scanIncident reads.
-const incidentCols = `incident, event_id, time_ms, ip, status, reason, sources, unblocked_ms, allowlist_entry, site, count, first_ms, last_ms`
-
-type scanner interface{ Scan(dest ...any) error }
-
-func scanIncident(sc scanner) (*Incident, error) {
-	var in Incident
-	var t, u, first, last int64
-	var src string
-	if err := sc.Scan(&in.Incident, &in.EventID, &t, &in.IP, &in.Status, &in.Reason, &src, &u, &in.AllowlistEntry, &in.Site,
-		&in.Count, &first, &last); err != nil {
-		return nil, err
-	}
-	in.Time, in.UnblockedAt, in.Sources = fromMS(t), fromMS(u), splitList(src)
-	in.FirstSeen, in.LastSeen = fromMS(first), fromMS(last)
-	return &in, nil
-}
-
-// InsertIncident stores a new incident.
-func (s *Store) InsertIncident(ctx context.Context, in *Incident) error {
-	n, first, last := in.Count, in.FirstSeen, in.LastSeen
-	if n < 1 {
-		n = 1
-	}
-	if first.IsZero() {
-		first = in.Time
-	}
-	if last.IsZero() {
-		last = in.Time
-	}
-	_, err := s.q(ctx).ExecContext(ctx, `INSERT OR IGNORE INTO incidents(incident, event_id, time_ms, ip, status, reason, sources, site, count, first_ms, last_ms)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?)`, in.Incident, in.EventID, ms(in.Time), in.IP, in.Status, in.Reason, joinList(in.Sources), in.Site,
-		n, ms(first), ms(last))
-	if err == nil {
-		s.written.Add(incidentBytes(in))
-		s.noteOwn(ctx)
-	}
-	return err
-}
-
-// IncidentHits are further requests of an aggregated incident (ADR-0011): Count
-// requests between FirstMS and LastMS (unix ms).
-type IncidentHits struct {
-	Incident string
-	Count    int64
-	FirstMS  int64
-	LastMS   int64
-}
-
-// incidentHitBytes is what one aggregated hit counts for the size cap:
-// three integer columns rewritten.
-const incidentHitBytes = 24
-
-// AddIncidentHits adds the hits to their incidents in one transaction (the
-// gate batches them, so a flood costs one write per flush, not one per
-// request). It returns the hits whose incident row does not exist (yet):
-// the caller may retry them after the pending inserts.
-func (s *Store) AddIncidentHits(ctx context.Context, hits []IncidentHits) (missing []IncidentHits, err error) {
-	if len(hits) == 0 {
-		return nil, nil
-	}
-	tx, err := s.begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		if err != nil {
-			_ = tx.Rollback()
-		}
-	}()
-	st, err := tx.PrepareContext(ctx, `UPDATE incidents SET count = count + ?,
-		first_ms = CASE WHEN first_ms = 0 OR ? < first_ms THEN ? ELSE first_ms END,
-		last_ms = CASE WHEN ? > last_ms THEN ? ELSE last_ms END WHERE incident = ?`)
-	if err != nil {
-		return nil, err
-	}
-	defer st.Close()
-	for _, h := range hits {
-		r, err2 := st.ExecContext(ctx, h.Count, h.FirstMS, h.FirstMS, h.LastMS, h.LastMS, h.Incident)
-		if err2 != nil {
-			err = err2
-			return nil, err
-		}
-		if n, _ := r.RowsAffected(); n == 0 {
-			missing = append(missing, h)
-		}
-	}
-	if err = tx.Commit(); err != nil {
-		return nil, err
-	}
-	// An update rewrites the row in place; it still costs WAL and page
-	// churn, so it counts towards the next size-cap pass (ADR-0011).
-	s.written.Add(int64(len(hits)-len(missing)) * incidentHitBytes)
-	s.noteOwn(ctx)
-	return missing, nil
-}
-
-// GetIncident loads an incident.
-func (s *Store) GetIncident(ctx context.Context, id string) (*Incident, error) {
-	in, err := scanIncident(s.q(ctx).QueryRowContext(ctx, `SELECT `+incidentCols+` FROM incidents WHERE incident = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	return in, nil
-}
-
-// MarkUnblocked records the unblock decision.
-func (s *Store) MarkUnblocked(ctx context.Context, id string, at time.Time, allowEntry string) error {
-	r, err := s.q(ctx).ExecContext(ctx, `UPDATE incidents SET status = 'unblocked', unblocked_ms = ?, allowlist_entry = ? WHERE incident = ? AND status = 'blocked'`,
-		ms(at), allowEntry, id)
-	if err != nil {
-		return err
-	}
-	if n, _ := r.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	s.noteOwn(ctx)
-	return nil
-}
-
-// SetUnblockRefs adds the allowlist entry of an operator unblock to an
-// incident that the block's early end already marked unblocked (Sink.Ended
-// of the behaviour engine, FEAT-04 fix round 2). Only an empty reference is
-// filled; ErrNotFound when it was not empty.
-func (s *Store) SetUnblockRefs(ctx context.Context, id, allowEntry string) error {
-	r, err := s.q(ctx).ExecContext(ctx, `UPDATE incidents SET allowlist_entry = ? WHERE incident = ? AND status = 'unblocked' AND allowlist_entry = ''`,
-		allowEntry, id)
-	if err != nil {
-		return err
-	}
-	if n, _ := r.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
+// ---------------------------------------------------------------- exceptions
 
 // Exception lets one client past the sources that blocked an incident.
 type Exception struct {
@@ -182,13 +20,13 @@ type Exception struct {
 
 // AddException stores an exception.
 func (s *Store) AddException(ctx context.Context, e Exception) error {
-	_, err := s.q(ctx).ExecContext(ctx, "INSERT INTO exceptions(ip, sources, expires_ms, incident) VALUES(?,?,?,?)", e.IP, joinList(e.Sources), ms(e.Expires), e.Incident)
+	_, err := s.q(ctx).ExecContext(ctx, "INSERT INTO exceptions(ip, sources, expires_ms, incident) VALUES(?,?,?,?)", e.IP, JoinList(e.Sources), Millis(e.Expires), e.Incident)
 	return err
 }
 
 // ActiveExceptions returns all unexpired exceptions.
 func (s *Store) ActiveExceptions(ctx context.Context, now time.Time) ([]Exception, error) {
-	rows, err := s.q(ctx).QueryContext(ctx, "SELECT ip, sources, expires_ms, incident FROM exceptions WHERE expires_ms > ?", ms(now))
+	rows, err := s.q(ctx).QueryContext(ctx, "SELECT ip, sources, expires_ms, incident FROM exceptions WHERE expires_ms > ?", Millis(now))
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +39,7 @@ func (s *Store) ActiveExceptions(ctx context.Context, now time.Time) ([]Exceptio
 		if err := rows.Scan(&e.IP, &src, &exp, &e.Incident); err != nil {
 			return nil, err
 		}
-		e.Sources, e.Expires = splitList(src), fromMS(exp)
+		e.Sources, e.Expires = SplitList(src), FromMillis(exp)
 		out = append(out, e)
 	}
 	return out, rows.Err()
@@ -275,7 +113,7 @@ func (s *Store) ListAllow(ctx context.Context) ([]AllowEntry, error) {
 		if err := rows.Scan(&e.ID, &e.IP, &e.CIDR, &e.Host, &e.Label, &e.Level, &e.Expires, &c, &e.Source); err != nil {
 			return nil, err
 		}
-		e.CreatedAt = fromMS(c)
+		e.CreatedAt = FromMillis(c)
 		out = append(out, e)
 	}
 	return out, rows.Err()
@@ -293,7 +131,7 @@ func (s *Store) GetAllow(ctx context.Context, id string) (*AllowEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	e.CreatedAt = fromMS(created)
+	e.CreatedAt = FromMillis(created)
 	return &e, nil
 }
 
@@ -308,7 +146,7 @@ func (s *Store) AddAllow(ctx context.Context, e *AllowEntry) error {
 	}
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, "INSERT INTO allowlist(id, ip, cidr, host, label, level, expires, created_ms, source) VALUES(?,?,?,?,?,?,?,?,?)",
-		e.ID, e.IP, e.CIDR, e.Host, e.Label, e.Level, e.Expires, ms(e.CreatedAt), e.Source); err != nil {
+		e.ID, e.IP, e.CIDR, e.Host, e.Label, e.Level, e.Expires, Millis(e.CreatedAt), e.Source); err != nil {
 		return err
 	}
 	if err := bumpAllowVersion(ctx, tx); err != nil {
@@ -366,7 +204,7 @@ func (s *Store) HasUsers(ctx context.Context) bool {
 // CreateFirstUser inserts the first admin only if no user exists yet.
 func (s *Store) CreateFirstUser(ctx context.Context, u User) error {
 	r, err := s.q(ctx).ExecContext(ctx, "INSERT INTO users(name, hash, role, created_ms) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users)",
-		u.Name, u.Hash, u.Role, ms(time.Now()))
+		u.Name, u.Hash, u.Role, Millis(time.Now()))
 	if err != nil {
 		return err
 	}
@@ -404,7 +242,7 @@ type Session struct {
 // CreateSession stores a session.
 func (s *Store) CreateSession(ctx context.Context, se Session) error {
 	_, err := s.q(ctx).ExecContext(ctx, "INSERT INTO sessions(token_hash, user, csrf, created_ms, expires_ms) VALUES(?,?,?,?,?)",
-		se.TokenHash, se.User, se.CSRF, ms(se.Created), ms(se.Expires))
+		se.TokenHash, se.User, se.CSRF, Millis(se.Created), Millis(se.Expires))
 	return err
 }
 
@@ -413,14 +251,14 @@ func (s *Store) GetSession(ctx context.Context, tokenHash string, now time.Time)
 	var se Session
 	var c, e int64
 	err := s.q(ctx).QueryRowContext(ctx, "SELECT token_hash, user, csrf, created_ms, expires_ms FROM sessions WHERE token_hash = ? AND expires_ms > ?",
-		tokenHash, ms(now)).Scan(&se.TokenHash, &se.User, &se.CSRF, &c, &e)
+		tokenHash, Millis(now)).Scan(&se.TokenHash, &se.User, &se.CSRF, &c, &e)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	se.Created, se.Expires = fromMS(c), fromMS(e)
+	se.Created, se.Expires = FromMillis(c), FromMillis(e)
 	return &se, nil
 }
 

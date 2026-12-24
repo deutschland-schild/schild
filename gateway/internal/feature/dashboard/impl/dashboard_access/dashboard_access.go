@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -52,21 +53,23 @@ func hashSetupCode(code string) []byte {
 // schild.dashboard.access_reset.v1 in the same transaction. It returns the
 // code (to be shown once, never logged or stored in plain) and the written
 // event. Events, settings and blocks are not touched.
-func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser string, now time.Time) (string, *store.EventRow, store.AccessReset, error) {
+func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser string, now time.Time) (string, *stored_events.EventRow, store.AccessReset, error) {
 	if via != ViaHostCLI && via != ViaControlPath {
 		return "", nil, store.AccessReset{}, fmt.Errorf("dashboard: unknown reset path %q", via)
 	}
 	code := newSetupCode()
-	var row *store.EventRow
-	res, err := st.ResetDashboardAccess(ctx, hashSetupCode(code), now, func(r store.AccessReset) (*store.EventRow, error) {
+	var row *stored_events.EventRow
+	res, err := st.ResetDashboardAccess(ctx, hashSetupCode(code), now, func(ctx context.Context, r store.AccessReset) error {
 		ev := events.New(events.DashboardAccessReset, node, now, events.AccessReset{
 			Via: via, UsersRemoved: r.UsersRemoved, SessionsEnded: r.SessionsEnded, HostUser: hostUserOfEvent(hostUser)})
 		if err := ev.Validate(); err != nil {
-			return nil, fmt.Errorf("dashboard: audit event: %w", err)
+			return fmt.Errorf("dashboard: audit event: %w", err)
 		}
 		var err error
-		row, err = event_log.RowOf(ev, now, event_log.Index{Summary: "dashboard access reset (" + via + ")"})
-		return row, err
+		if row, err = event_log.RowOf(ev, now, event_log.Index{Summary: "dashboard access reset (" + via + ")"}); err != nil {
+			return err
+		}
+		return stored_events.InsertEvents(ctx, st, []*stored_events.EventRow{row})
 	})
 	if err != nil {
 		return "", nil, res, err

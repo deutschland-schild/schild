@@ -13,7 +13,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // Events and incidents for agents: bounded time windows by index range,
@@ -94,7 +94,7 @@ func (s *AgentAPIService) listEvents(w http.ResponseWriter, r *http.Request) {
 	scanned, more := 0, false
 	for {
 		chunk := min(1000, contractapi.MaxScanRows-scanned)
-		rows, err := s.store.EventsInRange(r.Context(), from, to, f.site, bms, seq, chunk)
+		rows, err := stored_events.EventsInRange(r.Context(), s.store, from, to, f.site, bms, seq, chunk)
 		if err != nil {
 			writeProblem(w, http.StatusInternalServerError, "internal", "")
 			return
@@ -143,7 +143,7 @@ func (s *AgentAPIService) getEvent(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusNotFound, "not_found", "No such event.")
 		return
 	}
-	e, err := s.store.GetEvent(r.Context(), id)
+	e, err := stored_events.GetEvent(r.Context(), s.store, id)
 	if err != nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "No such event.")
 		return
@@ -194,7 +194,7 @@ func (s *AgentAPIService) parseEventFilter(w http.ResponseWriter, r *http.Reques
 	return f, true
 }
 
-func (f agentEventFilter) matchesRow(e *store.EventRow) bool {
+func (f agentEventFilter) matchesRow(e *stored_events.EventRow) bool {
 	if f.typ != "" && e.Type != f.typ {
 		return false
 	}
@@ -219,7 +219,7 @@ func (f agentEventFilter) matchesEvent(ev contractapi.Event) bool {
 	return true
 }
 
-func (s *AgentAPIService) event(e *store.EventRow, detail bool) contractapi.Event {
+func (s *AgentAPIService) event(e *stored_events.EventRow, detail bool) contractapi.Event {
 	out := contractapi.Event{ID: e.ID, Time: formatTime(e.Time), Type: e.Type, Score: e.Score, Incident: e.Incident, Site: e.Site}
 	if outcomes[e.Outcome] {
 		out.Outcome = e.Outcome
@@ -247,7 +247,7 @@ func (s *AgentAPIService) event(e *store.EventRow, detail bool) contractapi.Even
 }
 
 // addEventClient adds the client pseudonym, network and stored address of e.
-func (s *AgentAPIService) addEventClient(out *contractapi.Event, e *store.EventRow) {
+func (s *AgentAPIService) addEventClient(out *contractapi.Event, e *stored_events.EventRow) {
 	out.ClientPseudonym, out.ClientNet = s.pseudonymAndNetwork(e.IP)
 	out.IP = address(e.IP)
 }

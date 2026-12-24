@@ -40,7 +40,7 @@ func baselineDB(t *testing.T, legacy bool) string {
 	if err := s.CreateFirstUser(ctx, User{Name: "admin", Hash: "hash", Role: "admin"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.InsertEvents(ctx, []*EventRow{ev(1, "203.0.113.42", time.Now())}); err != nil {
+	if _, err := s.DB().Exec(`INSERT INTO events(id, time_ms, type, ip, body, cls) VALUES('00000000-0000-4000-8000-000000000001', ?, 'schild.request.evaluated.v1', '203.0.113.42', '{}', 0)`, Millis(time.Now())); err != nil {
 		t.Fatal(err)
 	}
 	if legacy {

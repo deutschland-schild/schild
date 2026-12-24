@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
@@ -284,7 +285,7 @@ const markerBudget = 60
 // server and of other websites.
 func (s *IntegrationAPIService) markers(ctx context.Context, website string, from, to time.Time) []Marker {
 	out := []Marker{}
-	if rows, err := s.store.WaveEvents(ctx, website, from.UnixMilli(), to.UnixMilli(), 100); err == nil {
+	if rows, err := stored_events.WaveEvents(ctx, s.store, website, from.UnixMilli(), to.UnixMilli(), 100); err == nil {
 		for _, e := range rows {
 			if e.Site != website {
 				continue
@@ -297,7 +298,7 @@ func (s *IntegrationAPIService) markers(ctx context.Context, website string, fro
 		}
 	}
 	bin := max(to.Sub(from)/markerBudget, time.Second)
-	if bins, err := s.store.IncidentBins(ctx, website, from, to, bin); err == nil {
+	if bins, err := stored_events.IncidentBins(ctx, s.store, website, from, to, bin); err == nil {
 		for _, b := range bins {
 			m := Marker{T: formatTime(b.Last), Kind: "incident"}
 			if b.N > 1 {

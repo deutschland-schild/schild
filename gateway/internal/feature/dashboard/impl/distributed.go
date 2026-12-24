@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -179,7 +180,7 @@ func modeOf(m string) string {
 
 // waveOf builds a wave from its detected event, completed by the in-memory
 // state (running, stopped, end) while the process has it.
-func (s *DashboardService) waveOf(e *store.EventRow, now time.Time) (wave, bool) {
+func (s *DashboardService) waveOf(e *stored_events.EventRow, now time.Time) (wave, bool) {
 	if e.Type != events.DistributedDetected {
 		return wave{}, false
 	}
@@ -208,7 +209,7 @@ func (s *DashboardService) waveOf(e *store.EventRow, now time.Time) (wave, bool)
 
 func (s *DashboardService) listWaves(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
-	f := store.EventFilter{Type: events.DistributedDetected}
+	f := stored_events.EventFilter{Type: events.DistributedDetected}
 	f.From, f.To = q.time("from"), q.time("to")
 	f.Site = s.siteParam(q)
 	det := q.enum("detector", config.DetectorIDs...)
@@ -220,7 +221,7 @@ func (s *DashboardService) listWaves(w http.ResponseWriter, r *http.Request) {
 	if det != "" {
 		f.SummaryPrefix = "distributed " + det + " "
 	}
-	rows, next, err := s.store.ListEvents(r.Context(), f, cursor, limit)
+	rows, next, err := stored_events.ListEvents(r.Context(), s.store, f, cursor, limit)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -237,14 +238,14 @@ func (s *DashboardService) listWaves(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, page)
 }
 
-func (s *DashboardService) loadWave(w http.ResponseWriter, r *http.Request) (*store.EventRow, bool) {
+func (s *DashboardService) loadWave(w http.ResponseWriter, r *http.Request) (*stored_events.EventRow, bool) {
 	id := r.PathValue("wave_id")
 	notFound := func() { problem(w, 404, "not_found", "Diese Welle gibt es nicht (mehr).", nil) }
 	if !uuidPattern.MatchString(id) {
 		notFound()
 		return nil, false
 	}
-	e, err := s.store.GetEvent(r.Context(), id)
+	e, err := stored_events.GetEvent(r.Context(), s.store, id)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && e.Type != events.DistributedDetected) {
 		notFound()
 		return nil, false
@@ -266,7 +267,7 @@ func (s *DashboardService) getWave(w http.ResponseWriter, r *http.Request) {
 	d := waveDetail{Wave: v, Requests: []eventSummary{}}
 	if v.Route != "" && v.Route[0] == '/' {
 		win := time.Duration(max(v.WindowS, 60)) * time.Second
-		rows, _, err := s.store.ListEvents(r.Context(), store.EventFilter{Path: v.Route, From: e.Time.Add(-win), To: e.Time.Add(5 * time.Minute),
+		rows, _, err := stored_events.ListEvents(r.Context(), s.store, stored_events.EventFilter{Path: v.Route, From: e.Time.Add(-win), To: e.Time.Add(5 * time.Minute),
 			Types: []string{events.RequestEvaluated, events.RequestBlocked}}, 0, 100)
 		if err == nil {
 			for _, x := range rows {

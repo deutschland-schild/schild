@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"io"
 	"maps"
@@ -459,7 +460,7 @@ func mustURL(s string) *url.URL {
 
 func eventsOf(t *testing.T, g *groupNode, ip string) int {
 	t.Helper()
-	rows, err := g.h.Gateway.Store.EventsByIP(context.Background(), ip, 50)
+	rows, err := stored_events.EventsByIP(context.Background(), g.h.Gateway.Store, ip, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -666,7 +667,7 @@ func TestGroupSharesEventsIncidentsAndRequests(t *testing.T) {
 	}
 	a.h.Visit("GET", "/impressum", ip, "", "")
 	a.h.Flush()
-	rows, err := a.h.Gateway.Store.EventsByIP(ctx, ip, 50)
+	rows, err := stored_events.EventsByIP(ctx, a.h.Gateway.Store, ip, 50)
 	if err != nil || len(rows) == 0 {
 		t.Fatalf("web-1 holds no event of its own request: %v", err)
 	}
@@ -681,7 +682,7 @@ func TestGroupSharesEventsIncidentsAndRequests(t *testing.T) {
 	}
 	b.h.WaitFor("web-2 holds the events of web-1", func() bool { return eventsOf(t, b, ip) == len(rows) })
 	b.h.WaitFor("web-2 holds the incident of web-1", func() bool {
-		in, err := b.h.Gateway.Store.GetIncident(ctx, incident)
+		in, err := stored_events.GetIncident(ctx, b.h.Gateway.Store, incident)
 		return err == nil && in != nil && in.IP == ip
 	})
 	b.h.WaitFor("web-2 holds the requests web-1 served", func() bool { return requestsOf(t, b, ip) >= 2 })

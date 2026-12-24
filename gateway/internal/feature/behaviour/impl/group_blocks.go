@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -154,7 +155,7 @@ func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
 	// The incident with the record, so the lift marks it unblocked here.
 	m.noteGroupIncident(b)
 	err := m.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
-		if err := m.store.NoteLifts(ctx, m.group.state.Now(), incident); err != nil {
+		if err := stored_events.LiftIncidents(ctx, m.store, m.group.state.Now(), incident); err != nil {
 			return err
 		}
 		rec.Add(audit_log.AuditEntry{Action: "block.lift", Operation: "system:release", Actor: audit_log.System(), Subject: incident, Incident: incident,
@@ -208,10 +209,10 @@ func (m *BehaviourService) noteGroupIncident(b *group_blocks.Block) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	in := &store.Incident{Incident: b.Incident, EventID: b.EventID, Time: b.Since, IP: b.Key.Addr().String(), Status: "blocked",
+	in := &stored_events.Incident{Incident: b.Incident, EventID: b.EventID, Time: b.Since, IP: b.Key.Addr().String(), Status: "blocked",
 		Sources: []string{behaviour.BlockSource(b.Scenario)}}
 	// Another node's incident: no news of this node (store.OwnGen).
-	if err := m.store.InsertIncident(store.Foreign(ctx), in); err != nil {
+	if err := stored_events.InsertIncident(store.Foreign(ctx), m.store, in); err != nil {
 		ratelog.Warn(m.core.Log, "cluster: incident of a block of another node not stored; it follows with that node's events", "err", err)
 	}
 }

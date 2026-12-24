@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -104,7 +105,7 @@ func (e *tenv) incidents(t *testing.T) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	e.ev.FlushIncidents(ctx) // the incident writer stores what is queued
-	n, err := e.st.CountIncidents(context.Background(), time.Now().Add(-time.Hour), time.Now().Add(time.Hour), "")
+	n, err := stored_events.CountIncidents(context.Background(), e.st, time.Now().Add(-time.Hour), time.Now().Add(time.Hour), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +468,7 @@ func TestBodyClientGone(t *testing.T) {
 			if n := e.incidents(t); n != 0 {
 				t.Fatalf("%d incidents", n)
 			}
-			if rows := e.events(t, store.EventFilter{}); len(rows) != 0 {
+			if rows := e.events(t, stored_events.EventFilter{}); len(rows) != 0 {
 				t.Fatalf("%d events", len(rows))
 			}
 		})

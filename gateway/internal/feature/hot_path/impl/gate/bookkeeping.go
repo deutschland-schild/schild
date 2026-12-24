@@ -15,9 +15,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/events"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -197,7 +197,7 @@ func (g *Gate) writeIncident(ri *reqInfo, ruleIDs []string, host string) {
 	if ri.facts.Client.IsValid() {
 		ip = ri.facts.Client.String()
 	}
-	g.Events.QueueIncident(&store.Incident{Incident: ri.incident, EventID: ri.facts.EventID, Time: ri.facts.Start.UTC(), IP: ip, Status: "blocked",
+	g.Events.QueueIncident(&stored_events.Incident{Incident: ri.incident, EventID: ri.facts.EventID, Time: ri.facts.Start.UTC(), IP: ip, Status: "blocked",
 		Reason: redact.Text(reason), Sources: sources, Host: host}, ri.incidentKey)
 }
 

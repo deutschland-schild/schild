@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -122,11 +123,11 @@ func TestAgentCrawlersScope(t *testing.T) {
 	}
 	// History: the event with token and reason, and the call log.
 	a.h.Flush()
-	rows, _, err := a.h.Gateway.Store.ListEvents(t.Context(), store.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
+	rows, _, err := stored_events.ListEvents(t.Context(), a.h.Gateway.Store, stored_events.EventFilter{Type: events.CrawlerPolicySet}, 0, 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("events: %d %v", len(rows), err)
 	}
-	ev, err := a.h.Gateway.Store.GetEvent(t.Context(), rows[0].ID)
+	ev, err := stored_events.GetEvent(t.Context(), a.h.Gateway.Store, rows[0].ID)
 	if err != nil || !strings.Contains(string(ev.Body), `"token_label":"Site-Agent"`) || !strings.Contains(string(ev.Body), `"reason":"The operator wants no AI training crawlers."`) ||
 		!strings.Contains(string(ev.Body), `"preset":"block_ai_training"`) {
 		t.Fatalf("event: %s %v", ev.Body, err)

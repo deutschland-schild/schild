@@ -11,12 +11,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -162,7 +162,7 @@ func (e *ExportService) Start() {
 
 // OnEventsStored queues events. It never waits for a sink: what does not fit into a
 // queue is dropped and counted.
-func (e *ExportService) OnEventsStored(rows []*store.EventRow) {
+func (e *ExportService) OnEventsStored(rows []*stored_events.EventRow) {
 	if len(e.workers) == 0 || !e.cfg.EventsEnabled() || len(rows) == 0 {
 		return
 	}

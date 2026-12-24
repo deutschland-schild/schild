@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -54,7 +55,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 		"count": 9, "threshold": 5, "window_s": 60, "level": 4, "duration_s": 604800, "incident": "inc-203.0.113.50",
 		"client": map[string]any{"ip": "203.0.113.50", "geo": map[string]any{"net_class": "hosting"}}}}
 	body, _ := json.Marshal(hit)
-	if err := st.InsertEvents(context.Background(), []*store.EventRow{{ID: "hit-50", Time: now.Add(-time.Hour), Type: events.BehaviourTriggered, IP: "203.0.113.50",
+	if err := stored_events.InsertEvents(context.Background(), st, []*stored_events.EventRow{{ID: "hit-50", Time: now.Add(-time.Hour), Type: events.BehaviourTriggered, IP: "203.0.113.50",
 		Incident: "inc-203.0.113.50", Outcome: "block", Body: body}}); err != nil {
 		t.Fatal(err)
 	}
@@ -131,11 +132,11 @@ func TestBlockEndAfterRestartAndRelease(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{"type": events.BehaviourTriggered, "data": map[string]any{"scenario": "login_bruteforce", "scope": "client",
 			"mode": "block", "action": "block", "count": 9, "threshold": 5, "window_s": 60, "level": level, "duration_s": durationS,
 			"until": until.Format(time.RFC3339), "incident": incident, "client": map[string]any{"ip": ip, "geo": map[string]any{"net_class": netClass}}}})
-		if err := st.InsertEvents(ctx, []*store.EventRow{{ID: id, Time: now.Add(-5 * time.Minute), Type: events.BehaviourTriggered, IP: ip,
+		if err := stored_events.InsertEvents(ctx, st, []*stored_events.EventRow{{ID: id, Time: now.Add(-5 * time.Minute), Type: events.BehaviourTriggered, IP: ip,
 			Incident: incident, Outcome: "block", Body: body}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.InsertIncident(ctx, &store.Incident{Incident: incident, EventID: id, Time: now.Add(-5 * time.Minute), IP: ip, Status: "blocked",
+		if err := stored_events.InsertIncident(ctx, st, &stored_events.Incident{Incident: incident, EventID: id, Time: now.Add(-5 * time.Minute), IP: ip, Status: "blocked",
 			Sources: []string{"behaviour:login_bruteforce"}}); err != nil {
 			t.Fatal(err)
 		}

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // Incident aggregation (v0.5, ADR-0011, contracts/storage-bounds.md section 3):
@@ -28,7 +28,7 @@ const aggFlushInterval = 500 * time.Millisecond
 const aggMaxTries = 3
 
 type aggHits struct {
-	store.IncidentHits
+	stored_events.IncidentHits
 	tries int
 }
 
@@ -70,7 +70,7 @@ func (a *aggregator) assign(k event_log.IncidentKey, tMS int64, draw func() stri
 					a.dropped.Add(1)
 					return id, true
 				}
-				h = &aggHits{IncidentHits: store.IncidentHits{Incident: id, FirstMS: tMS, LastMS: tMS}}
+				h = &aggHits{IncidentHits: stored_events.IncidentHits{Incident: id, FirstMS: tMS, LastMS: tMS}}
 				a.pending[id] = h
 			}
 			h.Count++
@@ -98,13 +98,13 @@ func (a *aggregator) forget(k event_log.IncidentKey, id string) {
 
 // take returns the pending hits and how often each was tried before, and
 // clears them.
-func (a *aggregator) take() ([]store.IncidentHits, map[string]int) {
+func (a *aggregator) take() ([]stored_events.IncidentHits, map[string]int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if len(a.pending) == 0 {
 		return nil, nil
 	}
-	out := make([]store.IncidentHits, 0, len(a.pending))
+	out := make([]stored_events.IncidentHits, 0, len(a.pending))
 	tries := make(map[string]int, len(a.pending))
 	for id, h := range a.pending {
 		out = append(out, h.IncidentHits)
@@ -117,7 +117,7 @@ func (a *aggregator) take() ([]store.IncidentHits, map[string]int) {
 // retry puts back the hits whose row did not exist at the last flush
 // (usually its insert was still queued); after aggMaxTries flushes they
 // are dropped.
-func (a *aggregator) retry(missing []store.IncidentHits, tries map[string]int) {
+func (a *aggregator) retry(missing []stored_events.IncidentHits, tries map[string]int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, m := range missing {

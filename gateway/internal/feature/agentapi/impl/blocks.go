@@ -22,6 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -203,7 +204,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 		entry.After = map[string]any{"client": evidence.ip.String(), "duration_s": req.DurationS, "until": until, "effect": *verdict.Effect}
 		// The block runs: its incident is stored whether the entry can be
 		// written or not, or the block could not be found and released.
-		d.Incident(&store.Incident{Incident: result.Incident, EventID: id, Time: now, IP: evidence.ip.String(), Status: "blocked", Reason: "agent " + token.Label + ": " + reason,
+		d.Incident(&stored_events.Incident{Incident: result.Incident, EventID: id, Time: now, IP: evidence.ip.String(), Status: "blocked", Reason: "agent " + token.Label + ": " + reason,
 			Sources: []string{behaviour.BlockByAgent + token.ID}})
 		if !s.auditWritten(w, s.auditLog.Write(r.Context(), entry)) {
 			return
@@ -294,7 +295,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 					e.Before = map[string]any{"client": incident.IP}
 				}
 				rec.Add(e)
-				return s.store.NoteLifts(ctx, now, id)
+				return stored_events.LiftIncidents(ctx, s.store, now, id)
 			})
 		})
 		if err != nil {
@@ -321,8 +322,8 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 // runs, so its row is what is late. It is written first, because the end of the
 // block marks that row and a row that comes later would stay blocked for good.
 // Should it not come (a full queue), the block can still be lifted.
-func (s *AgentAPIService) incidentToLift(ctx context.Context, id string) (*store.Incident, error) {
-	in, err := s.store.GetIncident(ctx, id)
+func (s *AgentAPIService) incidentToLift(ctx context.Context, id string) (*stored_events.Incident, error) {
+	in, err := stored_events.GetIncident(ctx, s.store, id)
 	if !errors.Is(err, store.ErrNotFound) || !s.blockLives(id) {
 		return in, err
 	}
@@ -330,11 +331,11 @@ func (s *AgentAPIService) incidentToLift(ctx context.Context, id string) (*store
 		wait, cancel := context.WithTimeout(ctx, maxLiftFlushWait)
 		defer cancel()
 		f(wait)
-		if in, err = s.store.GetIncident(ctx, id); !errors.Is(err, store.ErrNotFound) {
+		if in, err = stored_events.GetIncident(ctx, s.store, id); !errors.Is(err, store.ErrNotFound) {
 			return in, err
 		}
 	}
-	return &store.Incident{Incident: id, Time: s.now(), Status: "blocked"}, nil
+	return &stored_events.Incident{Incident: id, Time: s.now(), Status: "blocked"}, nil
 }
 
 // blockLives reports whether the block of an incident runs here or in the group.
@@ -350,7 +351,7 @@ func (s *AgentAPIService) findTarget(ctx context.Context, name contractapi.Block
 	switch {
 	case name.EventID != "":
 		evidence.kind = "event"
-		row, err := s.store.GetEvent(ctx, name.EventID)
+		row, err := stored_events.GetEvent(ctx, s.store, name.EventID)
 		if errors.Is(err, store.ErrNotFound) {
 			return evidence, nil
 		}
@@ -360,23 +361,23 @@ func (s *AgentAPIService) findTarget(ctx context.Context, name contractapi.Block
 		s.readEvidence(evidence, row, row.IP, row.Time)
 	case name.Incident != "":
 		evidence.kind = "incident"
-		in, err := s.store.GetIncident(ctx, name.Incident)
+		in, err := stored_events.GetIncident(ctx, s.store, name.Incident)
 		if errors.Is(err, store.ErrNotFound) {
 			return evidence, nil
 		}
 		if err != nil {
 			return nil, err
 		}
-		row, err := s.store.GetEvent(ctx, in.EventID)
+		row, err := stored_events.GetEvent(ctx, s.store, in.EventID)
 		if errors.Is(err, store.ErrNotFound) {
-			row = &store.EventRow{ID: in.EventID}
+			row = &stored_events.EventRow{ID: in.EventID}
 		} else if err != nil {
 			return nil, err
 		}
 		s.readEvidence(evidence, row, in.IP, in.Time)
 	default:
 		evidence.kind = "pseudonym"
-		rows, err := s.store.RecentAddresses(ctx, contractapi.MaxScanRows)
+		rows, err := stored_events.RecentAddresses(ctx, s.store, contractapi.MaxScanRows)
 		if err != nil {
 			return nil, err
 		}
@@ -389,7 +390,7 @@ func (s *AgentAPIService) findTarget(ctx context.Context, name contractapi.Block
 			if p, _ := s.pseudonymAndNetwork(a.IP); p != name.ClientPseudonym {
 				continue
 			}
-			row, err := s.store.GetEvent(ctx, a.EventID)
+			row, err := stored_events.GetEvent(ctx, s.store, a.EventID)
 			if err != nil {
 				return nil, err
 			}
@@ -401,7 +402,7 @@ func (s *AgentAPIService) findTarget(ctx context.Context, name contractapi.Block
 }
 
 // readEvidence reads the address of an event row into evidence.
-func (s *AgentAPIService) readEvidence(evidence *blockEvidence, row *store.EventRow, ip string, at time.Time) {
+func (s *AgentAPIService) readEvidence(evidence *blockEvidence, row *stored_events.EventRow, ip string, at time.Time) {
 	d := s.Blocks
 	evidence.target.Exists = true
 	evidence.eventID = row.ID

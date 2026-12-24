@@ -14,8 +14,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -66,7 +66,7 @@ func (s *DashboardService) parseAlertQuery(w http.ResponseWriter, r *http.Reques
 // applyAlertFilter puts the filter dimension into the store filter; none is
 // true when nothing can match (bot categories are not part of local events
 // yet, FEAT-11: nothing matches, nothing to read).
-func applyAlertFilter(w http.ResponseWriter, f *monitoring.Filter, af *store.AlertFilter) (none bool, ok bool) {
+func applyAlertFilter(w http.ResponseWriter, f *monitoring.Filter, af *stored_events.AlertFilter) (none bool, ok bool) {
 	if f == nil {
 		return false, true
 	}
@@ -102,16 +102,16 @@ func (s *DashboardService) listAlerts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	af := store.AlertFilter{Site: ws.ID, From: aq.from, To: aq.to}
+	af := stored_events.AlertFilter{Site: ws.ID, From: aq.from, To: aq.to}
 	none, ok := applyAlertFilter(w, aq.filter, &af)
 	if !ok {
 		return
 	}
 	ctx := r.Context()
-	var rows []*store.EventRow
+	var rows []*stored_events.EventRow
 	if !none {
 		var err error
-		rows, err = s.store.AlertEvents(ctx, af, 500)
+		rows, err = stored_events.AlertEvents(ctx, s.store, af, 500)
 		if err != nil {
 			s.internal(w, err)
 			return
@@ -238,7 +238,7 @@ func validReason(r string) string {
 }
 
 // alertOf maps a detection event to an AlertItem.
-func alertOf(e *store.EventRow, b *alertBody, rc wouldBlockContext) (websites.AlertItem, bool) {
+func alertOf(e *stored_events.EventRow, b *alertBody, rc wouldBlockContext) (websites.AlertItem, bool) {
 	it := websites.AlertItem{T: timeText(e.Time), EventID: e.ID, Path: e.Path, Incident: e.Incident}
 	if countryPattern.MatchString(e.Country) {
 		it.Country = e.Country
@@ -269,7 +269,7 @@ func alertOf(e *store.EventRow, b *alertBody, rc wouldBlockContext) (websites.Al
 
 // alertWAF fills the fields of a WAF hit; false when the event carries no
 // rule (nothing to show as a WAF alert).
-func alertWAF(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc wouldBlockContext) bool {
+func alertWAF(it *websites.AlertItem, e *stored_events.EventRow, b *alertBody, rc wouldBlockContext) bool {
 	if len(e.Rules) == 0 {
 		return false
 	}
@@ -289,7 +289,7 @@ func alertWAF(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc wouldB
 
 // alertBehaviour fills the fields of a behaviour hit; false when it neither
 // blocked nor had would_action block.
-func alertBehaviour(it *websites.AlertItem, e *store.EventRow, b *alertBody, rc wouldBlockContext) bool {
+func alertBehaviour(it *websites.AlertItem, e *stored_events.EventRow, b *alertBody, rc wouldBlockContext) bool {
 	it.Kind, it.Category, it.Scenario = "behaviour", "behaviour", b.Data.Scenario
 	switch {
 	case b.Data.Action == "block":

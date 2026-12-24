@@ -11,7 +11,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -143,7 +143,7 @@ func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 		if wafOf(e.g).EvalStats().InFlight != 0 {
 			t.Fatal("slots not released")
 		}
-		rows := e.events(t, store.EventFilter{})
+		rows := e.events(t, stored_events.EventFilter{})
 		found := false
 		for _, r := range rows {
 			if r.Summary == "hard limit waf_busy" {

@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -122,7 +123,7 @@ func releaseLabel(label string) string {
 // gateway notes no lift for a group, and still opens the transaction.
 func (s *DashboardService) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, lifted []string) error {
 	return s.audit.Tx(ctx, func(txCtx context.Context, rec *audit_log.Rec) error {
-		if err := s.store.NoteLifts(txCtx, p.now, lifted...); err != nil {
+		if err := stored_events.LiftIncidents(txCtx, s.store, p.now, lifted...); err != nil {
 			return err
 		}
 		s.recordReleaseLifts(r, lifted, p.ip, rec)

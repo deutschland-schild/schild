@@ -16,8 +16,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/events"
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 type Event struct {
@@ -142,11 +142,11 @@ func (s *IntegrationAPIService) getEvent(w http.ResponseWriter, r *http.Request)
 // ownEvent returns an event of the session's website. An id of another
 // website, of an event that is no event of this API, of an event before the
 // website's data_from and an id nobody knows are the same: nil.
-func (s *IntegrationAPIService) ownEvent(ctx context.Context, session *contract.Claims, id string) *store.EventRow {
+func (s *IntegrationAPIService) ownEvent(ctx context.Context, session *contract.Claims, id string) *stored_events.EventRow {
 	if !uuidPattern.MatchString(id) {
 		return nil
 	}
-	e, err := s.store.GetEvent(ctx, id)
+	e, err := stored_events.GetEvent(ctx, s.store, id)
 	if err != nil || e.Site != session.Website {
 		return nil
 	}
@@ -233,7 +233,7 @@ func (s *IntegrationAPIService) parseEventQuery(w http.ResponseWriter, r *http.R
 }
 
 // matches reports whether an event row of the website passes the filters.
-func (q eventQuery) matches(e *store.EventRow, website string) bool {
+func (q eventQuery) matches(e *stored_events.EventRow, website string) bool {
 	k, shown := eventTypes[e.Type]
 	if !shown || e.Site != website {
 		return false
@@ -250,7 +250,7 @@ func (s *IntegrationAPIService) scanEvents(w http.ResponseWriter, r *http.Reques
 		chunk := min(1000, contractapi.MaxScanRows-scanned)
 		// The website is part of the query: no row of another website is
 		// read, so none can be counted, timed or answered.
-		rows, err := s.store.EventsInRange(r.Context(), q.from, q.to, session.Website, q.bms, q.seq, chunk)
+		rows, err := stored_events.EventsInRange(r.Context(), s.store, q.from, q.to, session.Website, q.bms, q.seq, chunk)
 		if err != nil {
 			writeProblem(w, http.StatusInternalServerError, "internal", "")
 			return
@@ -277,7 +277,7 @@ func (s *IntegrationAPIService) scanEvents(w http.ResponseWriter, r *http.Reques
 
 // collectEvents adds the rows that pass the filters to the page. It moves
 // the cursor past every row it reads and reports whether the page is full.
-func (s *IntegrationAPIService) collectEvents(session *contract.Claims, q *eventQuery, rows []*store.EventRow, page *EventPage) bool {
+func (s *IntegrationAPIService) collectEvents(session *contract.Claims, q *eventQuery, rows []*stored_events.EventRow, page *EventPage) bool {
 	for _, e := range rows {
 		q.bms, q.seq = e.Time.UnixMilli(), e.Seq
 		if !q.matches(e, session.Website) {
@@ -291,7 +291,7 @@ func (s *IntegrationAPIService) collectEvents(session *contract.Claims, q *event
 	return false
 }
 
-func (s *IntegrationAPIService) event(session *contract.Claims, e *store.EventRow, detail bool) Event {
+func (s *IntegrationAPIService) event(session *contract.Claims, e *stored_events.EventRow, detail bool) Event {
 	out := Event{ID: e.ID, Time: formatTime(e.Time), Kind: eventTypes[e.Type], Score: e.Score, Rules: []string{}}
 	if outcomes[e.Outcome] {
 		out.Outcome = e.Outcome

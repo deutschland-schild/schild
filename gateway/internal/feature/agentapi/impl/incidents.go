@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 func (s *AgentAPIService) listIncidents(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +37,7 @@ func (s *AgentAPIService) listIncidents(w http.ResponseWriter, r *http.Request) 
 	scanned, more := 0, false
 	for {
 		chunk := min(500, contractapi.MaxScanRows-scanned)
-		rows, err := s.store.IncidentsInRange(r.Context(), from, to, store.IncidentFilter{Site: site}, bms, bid, chunk)
+		rows, err := stored_events.IncidentsInRange(r.Context(), s.store, from, to, stored_events.IncidentFilter{Site: site}, bms, bid, chunk)
 		if err != nil {
 			writeProblem(w, http.StatusInternalServerError, "internal", "")
 			return
@@ -81,7 +81,7 @@ func (s *AgentAPIService) getIncident(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusNotFound, "not_found", "No such incident.")
 		return
 	}
-	in, err := s.store.GetIncident(r.Context(), id)
+	in, err := stored_events.GetIncident(r.Context(), s.store, id)
 	if err != nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "No such incident.")
 		return
@@ -89,7 +89,7 @@ func (s *AgentAPIService) getIncident(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.incident(r.Context(), in))
 }
 
-func (s *AgentAPIService) incident(ctx context.Context, in *store.Incident) contractapi.Incident {
+func (s *AgentAPIService) incident(ctx context.Context, in *stored_events.Incident) contractapi.Incident {
 	out := contractapi.Incident{Incident: in.Incident, Status: in.Status, Time: formatTime(in.Time), EventID: in.EventID, Sources: []string{}}
 	if out.Status != "unblocked" {
 		out.Status = "blocked"

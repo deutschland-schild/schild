@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bots"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	cr "github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -124,7 +125,7 @@ func (s *AgentAPIService) getRequestContext(w http.ResponseWriter, r *http.Reque
 	if s.refuseWithoutRequests(w) {
 		return
 	}
-	e, err := s.store.GetEvent(r.Context(), id)
+	e, err := stored_events.GetEvent(r.Context(), s.store, id)
 	if err != nil || e == nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "No such event.")
 		return

@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // EventLog takes the events of this gateway and stores them in the background. All methods may
@@ -32,14 +32,14 @@ type EventLog interface {
 	DrawIncident(key IncidentKey, at time.Time) (number string, joined bool)
 	// QueueIncident has an incident stored in the background and never waits, as Emit. key is
 	// that of DrawIncident, or the zero value for an incident that shares its number with none.
-	QueueIncident(incident *store.Incident, key IncidentKey)
+	QueueIncident(incident *stored_events.Incident, key IncidentKey)
 	// FlushIncidents stores the incidents in the queue, until ctx ends: for an answer that
 	// shows one.
 	FlushIncidents(ctx context.Context)
 
 	// Ingest stores events another gateway of the group wrote (ADR-0010) and shows them to
 	// the live streams. An event this gateway holds already stays as it is.
-	Ingest(ctx context.Context, rows []*store.EventRow) error
+	Ingest(ctx context.Context, rows []*stored_events.EventRow) error
 
 	// Queue is how many events wait, and how many may.
 	Queue() (used, capacity int)
@@ -92,12 +92,12 @@ func Source(nodeName string) string { return "schild://" + nodeName }
 // RowOf returns the stored form of ev with the index columns of idx (for
 // writers outside the queue, e.g. `schild dashboard reset-password`).
 // t is the time ev was built for (events.New).
-func RowOf(ev *events.Event, t time.Time, idx Index) (*store.EventRow, error) {
+func RowOf(ev *events.Event, t time.Time, idx Index) (*stored_events.EventRow, error) {
 	body, err := json.Marshal(ev)
 	if err != nil {
 		return nil, err
 	}
-	return &store.EventRow{ID: ev.ID, Time: t.UTC(), Type: ev.Type, IP: idx.IP, Country: idx.Country, ASN: idx.ASN, Method: idx.Method,
+	return &stored_events.EventRow{ID: ev.ID, Time: t.UTC(), Type: ev.Type, IP: idx.IP, Country: idx.Country, ASN: idx.ASN, Method: idx.Method,
 		Host: idx.Host, Path: idx.Path, Status: idx.Status, Score: idx.Score, Outcome: idx.Outcome, Rules: idx.Rules,
 		Incident: idx.Incident, Session: idx.Session, UA: idx.UA, Summary: idx.Summary, Body: body, Site: idx.Site}, nil
 }
@@ -123,11 +123,11 @@ func (noEventLog) DrawIncident(IncidentKey, time.Time) (number string, joined bo
 	return events.NewIncident(), false
 }
 
-func (noEventLog) QueueIncident(*store.Incident, IncidentKey) {}
+func (noEventLog) QueueIncident(*stored_events.Incident, IncidentKey) {}
 
 func (noEventLog) FlushIncidents(context.Context) {}
 
-func (noEventLog) Ingest(context.Context, []*store.EventRow) error { return nil }
+func (noEventLog) Ingest(context.Context, []*stored_events.EventRow) error { return nil }
 
 func (noEventLog) Queue() (used, capacity int) { return 0, 0 }
 

@@ -18,10 +18,10 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 type publishedMsg struct {
@@ -214,7 +214,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 			m := connectToMetrics(t, d)
 			d.Start()
 
-			d.OnEventsStored([]*store.EventRow{{
+			d.OnEventsStored([]*stored_events.EventRow{{
 				ID:      "ev-99",
 				Time:    time.Date(2026, 12, 17, 12, 30, 0, 0, time.UTC),
 				Type:    "schild.request.blocked.v1",
@@ -308,7 +308,7 @@ func TestJetStreamCountsWhatArrived(t *testing.T) {
 	}
 	m := connectToMetrics(t, e)
 	for range 5 {
-		e.OnEventsStored([]*store.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+		e.OnEventsStored([]*stored_events.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
 	}
 	e.Start()
 	e.Stop()

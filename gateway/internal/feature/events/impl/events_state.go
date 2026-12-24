@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
@@ -79,7 +80,7 @@ func (s *EventsState) connect(database *store.Store, m *metrics.Metrics, identit
 }
 
 // tellObservers hands a batch to the observers of the config that runs.
-func (s *EventsState) tellObservers(rows []*store.EventRow) {
+func (s *EventsState) tellObservers(rows []*stored_events.EventRow) {
 	s.observersLock.RLock()
 	defer s.observersLock.RUnlock()
 	for _, o := range s.observers {

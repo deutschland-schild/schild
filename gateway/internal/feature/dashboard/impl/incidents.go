@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -62,12 +63,12 @@ type incidentPage struct {
 	NextCursor *string    `json:"next_cursor"`
 }
 
-func (s *DashboardService) incidentView(ctx context.Context, in *store.Incident) incident {
+func (s *DashboardService) incidentView(ctx context.Context, in *stored_events.Incident) incident {
 	v := incident{Incident: in.Incident, Status: in.Status, Time: timeText(in.Time), Reason: in.Reason,
 		UnblockedAt: timeTextOrNil(in.UnblockedAt), AllowlistEntry: textOrNil(in.AllowlistEntry), Site: in.Site}
 	v.SitesAffected = s.SitesAffected(ctx, in.IP, in.Site, in.Time)
 	v.Count, v.FirstSeen, v.LastSeen = incidentAggregate(in)
-	if e, err := s.store.GetEvent(ctx, in.EventID); err == nil {
+	if e, err := stored_events.GetEvent(ctx, s.store, in.EventID); err == nil {
 		v.Request = eventSummaryOf(e)
 		v.Block = incidentBlock(e, in.Incident)
 		if v.Block != nil {
@@ -82,7 +83,7 @@ func (s *DashboardService) incidentView(ctx context.Context, in *store.Incident)
 
 // incidentAggregate is count, first_seen and last_seen of an incident
 // (ADR-0011); a row without them is one request at its time.
-func incidentAggregate(in *store.Incident) (int64, string, string) {
+func incidentAggregate(in *stored_events.Incident) (int64, string, string) {
 	n, first, last := in.Count, in.FirstSeen, in.LastSeen
 	if n < 1 {
 		n = 1
@@ -100,7 +101,7 @@ func incidentAggregate(in *store.Incident) (int64, string, string) {
 // event (FEAT-04 measurement D.4: the incident page had no address, host or
 // origin for a behaviour block): the client address of the incident, the
 // host and route the scenario counted, the client's origin.
-func behaviourRequest(r *eventSummary, e *store.EventRow, ip string) {
+func behaviourRequest(r *eventSummary, e *stored_events.EventRow, ip string) {
 	var body struct {
 		Data events.BehaviourTriggeredData `json:"data"`
 	}
@@ -125,7 +126,7 @@ func behaviourRequest(r *eventSummary, e *store.EventRow, ip string) {
 // latest. A block that still runs keeps its end. The earliest of these
 // wins: unblocking a block that already ended with a restart does not move
 // its end to the click.
-func (s *DashboardService) blockEnd(b *behaviourBlock, in *store.Incident) {
+func (s *DashboardService) blockEnd(b *behaviourBlock, in *stored_events.Incident) {
 	until, err := time.Parse(time.RFC3339, b.Until)
 	if err != nil {
 		return
@@ -180,7 +181,7 @@ func blockEndAt(until, now, started, incident time.Time, known, running bool, un
 // event keeps scenario, ladder step, net class, duration and end, so the
 // block is known after it ended or after a restart too). nil for every
 // other event.
-func incidentBlock(e *store.EventRow, incident string) *behaviourBlock {
+func incidentBlock(e *stored_events.EventRow, incident string) *behaviourBlock {
 	if e.Type == events.BlockSet {
 		return agentBlock(e, incident)
 	}
@@ -210,7 +211,7 @@ func incidentBlock(e *store.EventRow, incident string) *behaviourBlock {
 
 // agentBlock returns the block an agent set (FEAT-13), or the operator by hand
 // (FEAT-10, source dashboard, no token), from its event.
-func agentBlock(e *store.EventRow, incident string) *behaviourBlock {
+func agentBlock(e *stored_events.EventRow, incident string) *behaviourBlock {
 	var body struct {
 		Data events.AgentBlockSet `json:"data"`
 	}
@@ -231,8 +232,8 @@ func agentBlock(e *store.EventRow, incident string) *behaviourBlock {
 
 // blockBehindIncident is the timed block behind an incident with its end (nil:
 // none), for the agent API.
-func (s *DashboardService) blockBehindIncident(ctx context.Context, in *store.Incident) *behaviourBlock {
-	e, err := s.store.GetEvent(ctx, in.EventID)
+func (s *DashboardService) blockBehindIncident(ctx context.Context, in *stored_events.Incident) *behaviourBlock {
+	e, err := stored_events.GetEvent(ctx, s.store, in.EventID)
 	if err != nil {
 		return nil
 	}
@@ -243,13 +244,13 @@ func (s *DashboardService) blockBehindIncident(ctx context.Context, in *store.In
 	return b
 }
 
-func (s *DashboardService) loadIncident(w http.ResponseWriter, r *http.Request) *store.Incident {
+func (s *DashboardService) loadIncident(w http.ResponseWriter, r *http.Request) *stored_events.Incident {
 	id := strings.ToUpper(strings.TrimSpace(r.PathValue("incident")))
 	if !incidentPattern.MatchString(id) {
 		problem(w, 404, "not_found", "Diese Vorfallnummer gibt es nicht. Sie hat die Form K7QM-4XWD.", nil)
 		return nil
 	}
-	in, err := s.store.GetIncident(r.Context(), id)
+	in, err := stored_events.GetIncident(r.Context(), s.store, id)
 	if errors.Is(err, store.ErrNotFound) {
 		problem(w, 404, "not_found", "Zu dieser Vorfallnummer ist nichts gespeichert. Prüf die Schreibweise; alte Vorfälle werden nach der eingestellten Frist gelöscht.", nil)
 		return nil
@@ -278,7 +279,7 @@ func (s *DashboardService) exportIncident(w http.ResponseWriter, r *http.Request
 		return
 	}
 	ctx := r.Context()
-	rows, err := s.store.EventsByIncident(ctx, in.Incident, incidentExportEvents+1)
+	rows, err := stored_events.EventsByIncident(ctx, s.store, in.Incident, incidentExportEvents+1)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -344,7 +345,7 @@ func (s *DashboardService) listIncidents(w http.ResponseWriter, r *http.Request)
 	if q.failed(w) {
 		return
 	}
-	rows, err := s.store.IncidentsInRange(r.Context(), from, to, store.IncidentFilter{Site: site, Status: status}, bms, bid, limit+1)
+	rows, err := stored_events.IncidentsInRange(r.Context(), s.store, from, to, stored_events.IncidentFilter{Site: site, Status: status}, bms, bid, limit+1)
 	if err != nil {
 		s.internal(w, err)
 		return

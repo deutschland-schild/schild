@@ -1,10 +1,11 @@
-package store
+package store_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 func TestKeptBlocks(t *testing.T) {
@@ -24,7 +25,7 @@ func TestKeptBlocks(t *testing.T) {
 		t.Fatalf("list: %v %+v", err, got)
 	}
 	// Art. 17: deleting an address removes its kept block (IPv6 by /64).
-	if _, err := s.DeleteIP(ctx, "2001:db8:1:2:aaaa::1", false, func(b []byte, _ string) []byte { return b }); err != nil {
+	if _, err := stored_events.DeleteIP(ctx, s, "2001:db8:1:2:aaaa::1", false, func(b []byte, _ string) []byte { return b }); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.ListBlocks(ctx)

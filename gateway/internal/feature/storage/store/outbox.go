@@ -133,178 +133,46 @@ func (s *Store) LiftNoted(incident string) bool {
 	return ok
 }
 
-// noteLiftTx notes a lift in tx. The caller took outbox.wmu before it began
-// tx, and commits with commitNoted.
-func (s *Store) noteLiftTx(ctx context.Context, tx *txn, incident string, at time.Time) (bool, error) {
-	if !s.outbox.on.Load() || incident == "" {
-		return false, nil
-	}
-	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO cluster_outbox(incident, at_ms) VALUES(?, ?)`, incident, ms(at))
-	return err == nil, err
-}
+// SharesLifts reports whether this gateway is a node of a group, which has to hear of a lift.
+func (s *Store) SharesLifts() bool { return s.outbox.on.Load() }
 
 // outboxCommitted, in tests, runs after a transaction that notes lifts is
 // committed and before the lifts are in memory.
 var outboxCommitted func(s *Store)
 
-// commitNoted commits tx and puts the lifts it noted into memory. The
-// caller holds outbox.wmu since before tx began, so this is one step for
-// LiftWritten: a lift that is written to the group and removed right after
+// NoteLiftsForGroup notes the lift of each incident for the group, in the transaction of ctx. A
+// single gateway notes nothing. Who lifts a block calls stored_events.LiftIncidents, which
+// changes the incidents too.
+//
+// InTx holds outbox.wmu from before the transaction until the lifts are in memory, so this is
+// one step for LiftWritten: a lift that is written to the group and removed right after
 // the commit would otherwise stay in memory, and the node would look into
 // the database for it with every round until its restart.
-func (s *Store) commitNoted(tx *txn, incidents []string) error {
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	noted := func() {
-		if outboxCommitted != nil {
-			outboxCommitted(s)
-		}
-		s.outbox.mu.Lock()
-		s.remember(incidents)
-		s.outbox.mu.Unlock()
-	}
-	if tx.nested() {
-		// A savepoint of InTx, which holds outbox.wmu until its commit.
-		tx.st.after = append(tx.st.after, noted)
+func (s *Store) NoteLiftsForGroup(ctx context.Context, at time.Time, incidents ...string) error {
+	if !s.SharesLifts() {
 		return nil
 	}
-	noted()
-	return nil
-}
-
-// lockLifts takes outbox.wmu for a path that notes a lift and returns the
-// unlock. In a transaction of InTx the lock is held already.
-func (s *Store) lockLifts(ctx context.Context) func() {
-	if txOf(ctx) != nil {
-		return func() {}
-	}
-	s.outbox.wmu.Lock()
-	return s.outbox.wmu.Unlock
-}
-
-// NoteLifts notes the lift of each incident for the group and stores the
-// incidents this node holds of them as unblocked, in one transaction: the
-// release of an address, the lift of an agent. An incident the node does
-// not hold is lifted all the same; the group knows a block by its number.
-// A single gateway notes nothing and changes nothing here: the end of its
-// blocks reaches its incidents as before (Sink.Ended of the engine).
-func (s *Store) NoteLifts(ctx context.Context, at time.Time, incidents ...string) error {
-	if len(incidents) == 0 || !s.outbox.on.Load() {
+	return s.InTx(ctx, func(ctx context.Context) error {
+		var noted []string
+		for _, incident := range incidents {
+			if incident == "" {
+				continue
+			}
+			if _, err := s.q(ctx).ExecContext(ctx, `INSERT OR IGNORE INTO cluster_outbox(incident, at_ms) VALUES(?, ?)`, incident, Millis(at)); err != nil {
+				return err
+			}
+			noted = append(noted, incident)
+		}
+		AfterCommit(ctx, func() {
+			if outboxCommitted != nil {
+				outboxCommitted(s)
+			}
+			s.outbox.mu.Lock()
+			s.remember(noted)
+			s.outbox.mu.Unlock()
+		})
 		return nil
-	}
-	defer s.lockLifts(ctx)()
-	tx, err := s.begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var noted []string
-	var changed int64
-	for _, id := range incidents {
-		r, err := tx.ExecContext(ctx, `UPDATE incidents SET status = 'unblocked', unblocked_ms = ? WHERE incident = ? AND status = 'blocked'`, ms(at), id)
-		if err != nil {
-			return err
-		}
-		n, _ := r.RowsAffected()
-		changed += n
-		ok, err := s.noteLiftTx(ctx, tx, id, at)
-		if err != nil {
-			return err
-		}
-		if ok {
-			noted = append(noted, id)
-		}
-	}
-	if err := s.commitNoted(tx, noted); err != nil {
-		return err
-	}
-	if changed > 0 {
-		s.noteOwn(ctx)
-	}
-	return nil
-}
-
-// Unblock is the unblock of an incident a person made.
-type Unblock struct {
-	Incident string
-	At       time.Time
-	// AllowEntry is the allowlist entry made with the unblock ("" none).
-	AllowEntry string
-	// Live: the block of the incident runs, on this node or in the group,
-	// although the incident reads unblocked (an allowlist entry ended it
-	// for a while). Then the unblock holds whatever the row says.
-	Live bool
-	// Lift: the incident has a block, so its lift is noted for the group.
-	// The incident of a single refused request has none, and no lift.
-	Lift bool
-	// Others are the incidents of the other blocks the node holds for the
-	// same client: a person who releases means the client, so each of them
-	// is lifted with this one and stored as unblocked.
-	Others []string
-}
-
-// MarkUnblockedLift records the unblock a person made, as MarkUnblocked
-// does, and notes the lifts for the group in the same transaction. An
-// incident that the end of its block marked unblocked already (the
-// allowlist entry of the same request ended the block first, Sink.Ended of
-// the engine) takes the reference to that entry instead, as SetUnblockRefs
-// does. ErrNotFound: the incident is not blocked, takes no reference and
-// is not live. The reference to the allowlist entry is for the incident
-// that was clicked alone.
-func (s *Store) MarkUnblockedLift(ctx context.Context, u Unblock) error {
-	defer s.lockLifts(ctx)()
-	tx, err := s.begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	r, err := tx.ExecContext(ctx, `UPDATE incidents SET status = 'unblocked', unblocked_ms = ?, allowlist_entry = ? WHERE incident = ? AND status = 'blocked'`,
-		ms(u.At), u.AllowEntry, u.Incident)
-	if err != nil {
-		return err
-	}
-	marked, _ := r.RowsAffected()
-	if marked == 0 {
-		var refs int64
-		if u.AllowEntry != "" {
-			r, err = tx.ExecContext(ctx, `UPDATE incidents SET allowlist_entry = ? WHERE incident = ? AND status = 'unblocked' AND allowlist_entry = ''`, u.AllowEntry, u.Incident)
-			if err != nil {
-				return err
-			}
-			refs, _ = r.RowsAffected()
-		}
-		if refs == 0 && !u.Live {
-			return ErrNotFound
-		}
-	}
-	var noted []string
-	if u.Lift {
-		for i, incident := range append([]string{u.Incident}, u.Others...) {
-			if i > 0 && incident != u.Incident {
-				r, err := tx.ExecContext(ctx, `UPDATE incidents SET status = 'unblocked', unblocked_ms = ? WHERE incident = ? AND status = 'blocked'`, ms(u.At), incident)
-				if err != nil {
-					return err
-				}
-				n, _ := r.RowsAffected()
-				marked += n
-			}
-			ok, err := s.noteLiftTx(ctx, tx, incident, u.At)
-			if err != nil {
-				return err
-			}
-			if ok {
-				noted = append(noted, incident)
-			}
-		}
-	}
-	if err := s.commitNoted(tx, noted); err != nil {
-		return err
-	}
-	if marked > 0 {
-		s.noteOwn(ctx)
-	}
-	return nil
+	})
 }
 
 // WaitingLifts returns the lifts that wait, oldest first, at most limit.

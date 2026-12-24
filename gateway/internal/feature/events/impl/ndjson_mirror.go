@@ -6,13 +6,13 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // Mirror receives written events (never on the request path).
 type Mirror interface {
-	Write(rows []*store.EventRow)
+	Write(rows []*stored_events.EventRow)
 }
 
 // NDJSONMirror appends every written local event to <dir>/events.ndjson, one
@@ -47,7 +47,7 @@ func openNDJSONMirror(dir string, maxBytes int64, log *slog.Logger) (*NDJSONMirr
 }
 
 // Write appends the events to the file, one JSON object per line.
-func (m *NDJSONMirror) Write(rows []*store.EventRow) {
+func (m *NDJSONMirror) Write(rows []*stored_events.EventRow) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, r := range rows {

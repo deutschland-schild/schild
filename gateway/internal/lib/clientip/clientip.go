@@ -248,6 +248,15 @@ func Key(a netip.Addr) string {
 	return string(out)
 }
 
+// KeyOf is the Key of an address given as text, "" for a text that is none.
+func KeyOf(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ""
+	}
+	return Key(a)
+}
+
 // Range returns the key range [lo, hi] of a prefix.
 func Range(p netip.Prefix) (string, string) {
 	p = p.Masked()

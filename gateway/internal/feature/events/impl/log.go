@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -19,7 +20,7 @@ import (
 type Log struct {
 	st        *store.Store
 	node      string
-	ch        chan *store.EventRow
+	ch        chan *stored_events.EventRow
 	m         *metrics.Metrics
 	log       *slog.Logger
 	bus       *bus
@@ -33,7 +34,7 @@ type Log struct {
 	Mirror Mirror
 	// OnWritten, when set, receives each locally written batch after it is
 	// stored (non-blocking hook for event export; never gets peer events).
-	OnWritten func([]*store.EventRow)
+	OnWritten func([]*stored_events.EventRow)
 	// dropped counts events dropped since start (schild internals).
 	dropped  atomic.Int64
 	lastDrop atomic.Int64 // unix nanos of the last drop
@@ -45,7 +46,7 @@ type Log struct {
 // NewLog returns a log for node; call Run to start writing. st may be nil until then. m may be
 // nil.
 func NewLog(st *store.Store, node string, m *metrics.Metrics, log *slog.Logger) *Log {
-	return &Log{st: st, node: node, ch: make(chan *store.EventRow, 8192), m: m, log: log, bus: newBus(), flushed: make(chan chan struct{}), incidents: newIncidentLog(m, log)}
+	return &Log{st: st, node: node, ch: make(chan *stored_events.EventRow, 8192), m: m, log: log, bus: newBus(), flushed: make(chan chan struct{}), incidents: newIncidentLog(m, log)}
 }
 
 // Queue returns the writer queue fill (schild internals).
@@ -124,11 +125,11 @@ func (l *Log) EmitWithID(id, typ string, t time.Time, data any, idx event_log.In
 // Ingest stores events another node of the group wrote (ADR-0010) and shows
 // them to the live subscribers. An event this node holds already is left as
 // it is. The Mirror does not get them: it is this node's own record.
-func (l *Log) Ingest(ctx context.Context, rows []*store.EventRow) error {
+func (l *Log) Ingest(ctx context.Context, rows []*stored_events.EventRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	inserted, err := l.st.InsertNewEvents(ctx, rows)
+	inserted, err := stored_events.InsertNewEvents(ctx, l.st, rows)
 	if err != nil {
 		return err
 	}
@@ -142,13 +143,13 @@ func (l *Log) Ingest(ctx context.Context, rows []*store.EventRow) error {
 func (l *Log) Run(ctx context.Context) {
 	tick := time.NewTicker(200 * time.Millisecond)
 	defer tick.Stop()
-	batch := make([]*store.EventRow, 0, 512)
+	batch := make([]*stored_events.EventRow, 0, 512)
 	flush := func() {
 		if len(batch) == 0 {
 			return
 		}
 		wctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		inserted, err := l.st.InsertNewEvents(wctx, batch)
+		inserted, err := stored_events.InsertNewEvents(wctx, l.st, batch)
 		cancel()
 		if err != nil {
 			ratelog.Error(l.log, "write events", "err", err, "n", len(batch))
@@ -168,7 +169,7 @@ func (l *Log) Run(ctx context.Context) {
 				l.OnWritten(inserted)
 			}
 		}
-		batch = make([]*store.EventRow, 0, 512)
+		batch = make([]*stored_events.EventRow, 0, 512)
 	}
 	for {
 		select {

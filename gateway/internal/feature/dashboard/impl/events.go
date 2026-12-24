@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
@@ -65,7 +66,7 @@ type eventBody struct {
 	} `json:"data"`
 }
 
-func eventSummaryOf(e *store.EventRow) eventSummary {
+func eventSummaryOf(e *stored_events.EventRow) eventSummary {
 	s := eventSummary{ID: e.ID, Time: e.Time.UTC().Format("2006-01-02T15:04:05.000Z"), Type: e.Type, Summary: e.Summary, Site: e.Site}
 	if e.Type == events.RequestEvaluated || e.Type == events.RequestBlocked {
 		s.Outcome, s.IP, s.Method, s.Host, s.Path, s.Incident, s.SessionID = e.Outcome, e.IP, e.Method, e.Host, e.Path, e.Incident, e.Session
@@ -115,7 +116,7 @@ func (s *DashboardService) listEvents(w http.ResponseWriter, r *http.Request) {
 	if q.failed(w) {
 		return
 	}
-	rows, next, err := s.store.ListEvents(r.Context(), f, cursor, limit)
+	rows, next, err := stored_events.ListEvents(r.Context(), s.store, f, cursor, limit)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -133,7 +134,7 @@ func (s *DashboardService) getEvent(w http.ResponseWriter, r *http.Request) {
 		problem(w, 404, "not_found", "Dieses Ereignis gibt es nicht (mehr).", nil)
 		return
 	}
-	e, err := s.store.GetEvent(r.Context(), id)
+	e, err := stored_events.GetEvent(r.Context(), s.store, id)
 	if errors.Is(err, store.ErrNotFound) {
 		problem(w, 404, "not_found", "Dieses Ereignis gibt es nicht (mehr). Ereignisse werden nach der eingestellten Frist gelöscht.", nil)
 		return
@@ -143,7 +144,7 @@ func (s *DashboardService) getEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := eventDetail{Event: json.RawMessage(e.Body)}
-	if rel, err := s.store.Related(r.Context(), e, 10*time.Minute, 20); err == nil {
+	if rel, err := stored_events.Related(r.Context(), s.store, e, 10*time.Minute, 20); err == nil {
 		for _, x := range rel {
 			d.Related = append(d.Related, eventSummaryOf(x))
 		}

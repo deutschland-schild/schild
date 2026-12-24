@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -60,7 +61,7 @@ func (s *DashboardService) resetByHost(ctx context.Context, req host_commands.Re
 // Only the store is called inside the transaction; what takes the lock of the setup code
 // follows after it (store.InTx).
 func (s *DashboardService) resetAccess(ctx context.Context, account string) (code string, removed store.AccessReset, err error) {
-	var row *store.EventRow
+	var row *stored_events.EventRow
 	err = s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		var err error
 		code, row, removed, err = dashboard_access.ResetAccess(ctx, s.store, s.config().NodeName, dashboard_access.ViaControlPath, account, time.Now().UTC())

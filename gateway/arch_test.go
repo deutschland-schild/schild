@@ -21,11 +21,12 @@ const (
 // TestNamedPackagesExist notices when one moves: a rule about a folder that is
 // gone passes and checks nothing.
 var (
-	contractsPackage = "internal/core/modules"
-	gatePackage      = "internal/feature/hot_path/impl/gate"
-	corePackage      = "internal/core"
-	storePackage     = "internal/feature/storage/store"
-	auditLogPackage  = "internal/feature/audit_log"
+	contractsPackage    = "internal/core/modules"
+	gatePackage         = "internal/feature/hot_path/impl/gate"
+	corePackage         = "internal/core"
+	storePackage        = "internal/feature/storage/store"
+	storedEventsPackage = "internal/feature/events/stored_events"
+	auditLogPackage     = "internal/feature/audit_log"
 
 	// featurePackages import of each other the contract only.
 	featurePackages = []string{
@@ -105,6 +106,7 @@ var (
 		"internal/feature/dashboard",
 		"internal/feature/dynamic_routes",
 		"internal/feature/events",
+		"internal/feature/events/stored_events",
 		"internal/feature/geo",
 		"internal/feature/hot_path",
 		"internal/feature/hot_path/hard_limits",
@@ -245,6 +247,13 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 	}
 }
 
+// definesTables reports whether an import is one of table definitions. A feature defines its
+// tables in for_storage, and the store makes the tables of all features, also of those that a
+// build leaves out: schild.db has one version.
+func definesTables(importer, target string) bool {
+	return filepath.Base(target) == "for_storage" && (importer == storePackage || featureOf(importer) == featureOf(target))
+}
+
 // legacyManagementFeatureImports freezes pre-existing files during the
 // incremental migration to feature-owned Routes() mounts. The migration is
 // complete: a management API reaches features only through
@@ -263,6 +272,9 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 				continue
 			}
 			target := strings.TrimPrefix(importPath, modulePrefix)
+			if definesTables(pkgRel, target) {
+				continue
+			}
 
 			toContract := slices.Contains(contractPackages, target)
 
@@ -287,19 +299,20 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			// The audit log is none of the others: an entry is part of the change it is about,
 			// so a contract can name it.
 			// TEMPORARY: the rows of all tables lie in the storage, and some contracts
-			// name them, until each table lies with its owner.
+			// name them, until each table lies with its owner. A stored event or incident is
+			// what an EventLog takes and what the APIs answer with.
 			ownContract := toContract && featureOf(target) == featureOf(pkgRel)
-			nameable := target == storePackage || target == auditLogPackage
+			nameable := target == storePackage || target == storedEventsPackage || target == auditLogPackage
 			if slices.Contains(contractPackages, pkgRel) && !slices.Contains(notYetModules, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && !nameable || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
 			}
 
-			// Rule 3: the hot path imports neither the SQLite store nor a management API.
+			// Rule 3: the hot path imports neither the SQLite store, nor the stored events, nor a management API.
 			_, toManagement := oneOf(managementPackages, target)
 			// What a feature does with every request lies in its folder for_hot_path.
 			_, onHotPath := oneOf(hotPathPackages, pkgRel)
 			onHotPath = onHotPath && !slices.Contains(notHotPath, pkgRel) || strings.HasSuffix(pkgRel, "/for_hot_path")
-			if onHotPath && (target == storePackage || toManagement) {
+			if onHotPath && (target == storePackage || target == storedEventsPackage || toManagement) {
 				t.Errorf("%s: %s is on the hot path and must not import %s", path, pkgRel, target)
 			}
 
@@ -360,7 +373,7 @@ func TestModuleImports(t *testing.T) {
 					t.Errorf("%s: only %s/caddymodule imports Caddy", path, own)
 				}
 				target, ours := strings.CutPrefix(target, modulePrefix)
-				if !ours {
+				if !ours || definesTables(pkgRel, target) {
 					continue
 				}
 				pair := pkgRel + " -> " + target

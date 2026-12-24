@@ -1,4 +1,4 @@
-package store
+package stored_events
 
 import (
 	"context"
@@ -21,7 +21,7 @@ func TestIncidentsOfSourceFiltersBeforeLimit(t *testing.T) {
 	base := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 
 	// Insert foreign events and incidents inside one transaction for speed.
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.DB().BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestIncidentsOfSourceFiltersBeforeLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := s.IncidentsOfSource(ctx, ownSource, base.UnixMilli(), batchLimit)
+	got, err := IncidentsOfSource(ctx, s, ownSource, base.UnixMilli(), batchLimit)
 	if err != nil {
 		t.Fatalf("IncidentsOfSource: %v", err)
 	}

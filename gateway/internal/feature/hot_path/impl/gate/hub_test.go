@@ -20,6 +20,7 @@ import (
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
@@ -101,7 +102,7 @@ func TestHubDetectNeverBlocks(t *testing.T) {
 				t.Fatalf("backend saw %d", e.hits.Load())
 			}
 			// ADR-0004: a source on detect shows its matches as "Erkannt".
-			rows := e.events(t, store.EventFilter{Outcome: decide.WouldBlock})
+			rows := e.events(t, stored_events.EventFilter{Outcome: decide.WouldBlock})
 			if len(rows) != 30 || !strings.Contains(string(rows[0].Body), `"would_block_reason":"source_detect"`) {
 				t.Fatalf("%d would_block events", len(rows))
 			}
@@ -153,7 +154,7 @@ func TestHubEffectTable(t *testing.T) {
 			if got := e.sendFrom(ip, "GET", hubAttack, "", "", nil); got != c.status {
 				t.Fatalf("status %d, want %d", got, c.status)
 			}
-			rows := e.events(t, store.EventFilter{Outcome: c.outcome})
+			rows := e.events(t, stored_events.EventFilter{Outcome: c.outcome})
 			if c.outcome == decide.Passed {
 				for _, r := range rows {
 					if strings.Contains(string(r.Body), `"repository":"crowdsec"`) {
@@ -184,11 +185,11 @@ func TestHubBlockMakesAnIncidentWithItsSource(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	e.ev.FlushIncidents(ctx)
-	rows := e.events(t, store.EventFilter{Outcome: decide.Blocked})
+	rows := e.events(t, stored_events.EventFilter{Outcome: decide.Blocked})
 	if len(rows) != 1 || rows[0].Incident == "" {
 		t.Fatalf("%+v", rows)
 	}
-	in, err := e.st.GetIncident(context.Background(), rows[0].Incident)
+	in, err := stored_events.GetIncident(context.Background(), e.st, rows[0].Incident)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,11 +208,11 @@ func TestHubDetectIsNoCauseOfAnotherBlock(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	e.ev.FlushIncidents(ctx)
-	rows := e.events(t, store.EventFilter{Outcome: decide.Blocked})
+	rows := e.events(t, stored_events.EventFilter{Outcome: decide.Blocked})
 	if len(rows) != 1 {
 		t.Fatalf("%d", len(rows))
 	}
-	in, err := e.st.GetIncident(context.Background(), rows[0].Incident)
+	in, err := stored_events.GetIncident(context.Background(), e.st, rows[0].Incident)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,11 +285,11 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 			if c := e.sendFrom("203.0.113.5", "GET", xss, "", "", nil); c != 200 {
 				t.Fatalf("crs in detect answered %d", c)
 			}
-			rows := e.events(t, store.EventFilter{Outcome: decide.WouldBlock})
+			rows := e.events(t, stored_events.EventFilter{Outcome: decide.WouldBlock})
 			if len(rows) != 1 || !strings.Contains(string(rows[0].Body), `"repository":"crs"`) || !strings.Contains(string(rows[0].Body), `"would_block_reason":"source_detect"`) {
 				t.Fatalf("%d would_block events", len(rows))
 			}
-			if n := len(e.events(t, store.EventFilter{Outcome: decide.Blocked})); n != 0 {
+			if n := len(e.events(t, stored_events.EventFilter{Outcome: decide.Blocked})); n != 0 {
 				t.Fatalf("%d blocked events", n)
 			}
 		})

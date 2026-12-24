@@ -42,7 +42,7 @@ type TruncateFunc func(body []byte, short string) []byte
 // size-cap pass (ADR-0011).
 func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, trunc TruncateFunc) (*RetentionResult, error) {
 	res := &RetentionResult{}
-	ipCut := ms(now.Add(-time.Duration(r.RawIPDays) * 24 * time.Hour))
+	ipCut := Millis(now.Add(-time.Duration(r.RawIPDays) * 24 * time.Hour))
 	for {
 		n, err := s.truncateBatch(ctx, ipCut, trunc)
 		if err != nil {
@@ -82,7 +82,7 @@ func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, 
 		}
 	}
 
-	evCut := ms(now.Add(-time.Duration(r.EventsDays) * 24 * time.Hour))
+	evCut := Millis(now.Add(-time.Duration(r.EventsDays) * 24 * time.Hour))
 	if x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM events WHERE time_ms < ?", evCut); err == nil {
 		n, _ := x.RowsAffected()
 		res.Deleted = int(n)
@@ -92,10 +92,10 @@ func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, 
 	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM incidents WHERE time_ms < ?", evCut); err != nil {
 		return res, err
 	}
-	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM exceptions WHERE expires_ms < ?", ms(now)); err != nil {
+	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM exceptions WHERE expires_ms < ?", Millis(now)); err != nil {
 		return res, err
 	}
-	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM sessions WHERE expires_ms < ?", ms(now)); err != nil {
+	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM sessions WHERE expires_ms < ?", Millis(now)); err != nil {
 		return res, err
 	}
 	sumCut := now.Add(-time.Duration(r.SummariesDays)*24*time.Hour).Unix() / 3600
@@ -107,7 +107,7 @@ func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, 
 	}
 	// ADR-0011: kept behaviour blocks that ended and allowlist entries past their
 	// expiry.
-	if x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kept_blocks WHERE until_ms < ?", ms(now)); err == nil {
+	if x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kept_blocks WHERE until_ms < ?", Millis(now)); err == nil {
 		n, _ := x.RowsAffected()
 		res.KeptBlocks = int(n)
 	} else {
@@ -234,7 +234,7 @@ func (s *Store) truncateBatch(ctx context.Context, cut int64, trunc TruncateFunc
 	}
 	defer tx.Rollback()
 	for _, u := range ups {
-		if _, err := tx.ExecContext(ctx, "UPDATE events SET ip = ?, ip_key = ?, ip_truncated = 1, body = ? WHERE seq = ?", u.short, ipKey(u.short), u.body, u.seq); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE events SET ip = ?, ip_key = ?, ip_truncated = 1, body = ? WHERE seq = ?", u.short, clientip.KeyOf(u.short), u.body, u.seq); err != nil {
 			return 0, err
 		}
 	}

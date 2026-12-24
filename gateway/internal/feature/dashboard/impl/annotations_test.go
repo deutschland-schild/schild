@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -23,14 +24,14 @@ func TestSitesAffectedOwnWindow(t *testing.T) {
 	defer st.Close()
 	ctx := context.Background()
 	at := time.Now().UTC().Add(-time.Hour).Truncate(time.Millisecond)
-	var rows []*store.EventRow
+	var rows []*stored_events.EventRow
 	for i, x := range []struct {
 		site string
 		d    time.Duration
 	}{{"a.example", 0}, {"c.example", -time.Hour}, {"b.example", 30 * time.Second}, {"d.example", time.Millisecond}} {
-		rows = append(rows, &store.EventRow{ID: fmt.Sprintf("e%d", i), Time: at.Add(x.d), Type: "schild.request.blocked.v1", IP: "203.0.113.7", Site: x.site, Body: []byte(`{}`)})
+		rows = append(rows, &stored_events.EventRow{ID: fmt.Sprintf("e%d", i), Time: at.Add(x.d), Type: "schild.request.blocked.v1", IP: "203.0.113.7", Site: x.site, Body: []byte(`{}`)})
 	}
-	if err := st.InsertEvents(ctx, rows); err != nil {
+	if err := stored_events.InsertEvents(ctx, st, rows); err != nil {
 		t.Fatal(err)
 	}
 	one := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
@@ -56,20 +57,20 @@ func TestAnnotationBudget(t *testing.T) {
 	to := from.Add(24 * time.Hour)
 	// 2000 incidents in one hour, 5 more spread over the day.
 	for i := 0; i < 2000; i++ {
-		in := &store.Incident{Incident: fmt.Sprintf("S-%05d", i), EventID: fmt.Sprintf("e%d", i), Time: from.Add(10*time.Hour + time.Duration(i)*1500*time.Millisecond),
+		in := &stored_events.Incident{Incident: fmt.Sprintf("S-%05d", i), EventID: fmt.Sprintf("e%d", i), Time: from.Add(10*time.Hour + time.Duration(i)*1500*time.Millisecond),
 			IP: "203.0.113.9", Status: "blocked", Site: "shop.example"}
-		if err := st.InsertIncident(ctx, in); err != nil {
+		if err := stored_events.InsertIncident(ctx, st, in); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for i := 0; i < 5; i++ {
-		in := &store.Incident{Incident: fmt.Sprintf("T-%d", i), EventID: fmt.Sprintf("t%d", i), Time: from.Add(time.Duration(4*i+1) * time.Hour),
+		in := &stored_events.Incident{Incident: fmt.Sprintf("T-%d", i), EventID: fmt.Sprintf("t%d", i), Time: from.Add(time.Duration(4*i+1) * time.Hour),
 			IP: "203.0.113.10", Status: "blocked", Site: "shop.example"}
-		if err := st.InsertIncident(ctx, in); err != nil {
+		if err := stored_events.InsertIncident(ctx, st, in); err != nil {
 			t.Fatal(err)
 		}
 	}
-	bins, err := st.IncidentBins(ctx, "shop.example", from, to, to.Sub(from)/annotationIncidentBudget)
+	bins, err := stored_events.IncidentBins(ctx, st, "shop.example", from, to, to.Sub(from)/annotationIncidentBudget)
 	if err != nil {
 		t.Fatal(err)
 	}

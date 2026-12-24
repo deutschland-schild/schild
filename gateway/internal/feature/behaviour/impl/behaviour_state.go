@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // BehaviourState is what a reload must not lose: the blocks that run, what is
@@ -34,7 +34,7 @@ func NewBehaviourState(core modules.SchildCore) *BehaviourState {
 			s.eventLog.EmitWithID(id, typ, t, data, idx)
 		},
 		Incident: func(in behaviour_engine.Incident) {
-			s.eventLog.QueueIncident(&store.Incident{Incident: in.Incident, EventID: in.EventID, Time: in.Time, IP: in.IP, Host: in.Host,
+			s.eventLog.QueueIncident(&stored_events.Incident{Incident: in.Incident, EventID: in.EventID, Time: in.Time, IP: in.IP, Host: in.Host,
 				Status: "blocked", Reason: in.Reason, Sources: []string{in.Source}}, events.IncidentKey{})
 		},
 	}

@@ -61,7 +61,7 @@ func (t *AgentToken) Active(now time.Time) bool {
 // AddAgentToken stores a new token.
 func (s *Store) AddAgentToken(ctx context.Context, t AgentToken) error {
 	_, err := s.q(ctx).ExecContext(ctx, `INSERT INTO agent_tokens(id, hash, scope, label, created_ms, expires_ms) VALUES(?, ?, ?, ?, ?, ?)`,
-		t.ID, t.Hash, t.Scope, t.Label, ms(t.Created), ms(t.Expires))
+		t.ID, t.Hash, t.Scope, t.Label, Millis(t.Created), Millis(t.Expires))
 	return err
 }
 
@@ -71,9 +71,9 @@ func scanToken(sc interface{ Scan(...any) error }) (*AgentToken, error) {
 	if err := sc.Scan(&t.ID, &t.Hash, &t.Scope, &t.Label, &c, &e, &r); err != nil {
 		return nil, err
 	}
-	t.Created, t.Expires = fromMS(c), fromMS(e)
+	t.Created, t.Expires = FromMillis(c), FromMillis(e)
 	if r != 0 {
-		t.RevokedAt = fromMS(r)
+		t.RevokedAt = FromMillis(r)
 	}
 	return &t, nil
 }
@@ -109,7 +109,7 @@ func (s *Store) ListAgentTokens(ctx context.Context) ([]AgentToken, error) {
 
 // RevokeAgentToken revokes a token by id (ErrNotFound if unknown or already revoked).
 func (s *Store) RevokeAgentToken(ctx context.Context, id string, at time.Time) error {
-	res, err := s.q(ctx).ExecContext(ctx, `UPDATE agent_tokens SET revoked_ms = ? WHERE id = ? AND revoked_ms = 0`, ms(at), id)
+	res, err := s.q(ctx).ExecContext(ctx, `UPDATE agent_tokens SET revoked_ms = ? WHERE id = ? AND revoked_ms = 0`, Millis(at), id)
 	if err != nil {
 		return err
 	}
@@ -141,7 +141,7 @@ func (s *Store) LogAgentCalls(ctx context.Context, calls []AgentCall) error {
 	defer func() { _ = tx.Rollback() }()
 	for _, c := range calls {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO agent_calls(token_id, time_ms, op, status, rows, bytes, n) VALUES(?, ?, ?, ?, ?, ?, ?)`,
-			c.TokenID, ms(c.Time), c.Op, c.Status, c.Rows, c.Bytes, max(1, c.Count)); err != nil {
+			c.TokenID, Millis(c.Time), c.Op, c.Status, c.Rows, c.Bytes, max(1, c.Count)); err != nil {
 			return err
 		}
 	}
@@ -173,7 +173,7 @@ func (s *Store) ListAgentCalls(ctx context.Context, tokenID string, limit int) (
 		if err := rows.Scan(&c.TokenID, &t, &c.Op, &c.Status, &c.Rows, &c.Bytes, &c.Count); err != nil {
 			return nil, err
 		}
-		c.Time = fromMS(t)
+		c.Time = FromMillis(t)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -181,7 +181,7 @@ func (s *Store) ListAgentCalls(ctx context.Context, tokenID string, limit int) (
 
 // PruneAgentCalls deletes call log entries older than before.
 func (s *Store) PruneAgentCalls(ctx context.Context, before time.Time) error {
-	_, err := s.q(ctx).ExecContext(ctx, `DELETE FROM agent_calls WHERE time_ms < ?`, ms(before))
+	_, err := s.q(ctx).ExecContext(ctx, `DELETE FROM agent_calls WHERE time_ms < ?`, Millis(before))
 	return err
 }
 
@@ -201,80 +201,4 @@ func (s *Store) PseudonymKey(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	return s.Get(ctx, pseudonymKey)
-}
-
-// EventsInRange reads events with time in [from, to) newest first, starting
-// after the cursor position (beforeMS, beforeSeq; 0 = from the top), at most
-// max rows (an index range on events(time_ms), no scan).
-func (s *Store) EventsInRange(ctx context.Context, from, to time.Time, site string, beforeMS, beforeSeq int64, max int) ([]*EventRow, error) {
-	q := `SELECT ` + eventCols + ` FROM events WHERE time_ms >= ? AND time_ms < ?`
-	args := []any{ms(from), ms(to)}
-	if site != "" {
-		q += ` AND site = ?`
-		args = append(args, site)
-	}
-	if beforeMS > 0 {
-		q += ` AND (time_ms < ? OR (time_ms = ? AND seq < ?))`
-		args = append(args, beforeMS, beforeMS, beforeSeq)
-	}
-	q += ` ORDER BY time_ms DESC, seq DESC LIMIT ?`
-	args = append(args, max)
-	rows, err := s.q(ctx).QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*EventRow
-	for rows.Next() {
-		e, err := scanEvent(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
-}
-
-// IncidentsInRange reads incidents with time in [from, to) newest first
-// after the cursor (beforeMS, beforeID), at most max rows.
-func (s *Store) IncidentsInRange(ctx context.Context, from, to time.Time, f IncidentFilter, beforeMS int64, beforeID string, max int) ([]*Incident, error) {
-	q := `SELECT incident FROM incidents WHERE time_ms >= ? AND time_ms < ?`
-	args := []any{ms(from), ms(to)}
-	if f.Site != "" {
-		q += ` AND site = ?`
-		args = append(args, f.Site)
-	}
-	if f.Status != "" {
-		q += ` AND status = ?`
-		args = append(args, f.Status)
-	}
-	if beforeMS > 0 {
-		q += ` AND (time_ms < ? OR (time_ms = ? AND incident < ?))`
-		args = append(args, beforeMS, beforeMS, beforeID)
-	}
-	q += ` ORDER BY time_ms DESC, incident DESC LIMIT ?`
-	args = append(args, max)
-	rows, err := s.q(ctx).QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	out := make([]*Incident, 0, len(ids))
-	for _, id := range ids {
-		in, err := s.GetIncident(ctx, id)
-		if err != nil {
-			continue
-		}
-		out = append(out, in)
-	}
-	return out, nil
 }

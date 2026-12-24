@@ -11,9 +11,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -112,7 +112,7 @@ func TestWithoutWAFBodies(t *testing.T) {
 	if err != nil || len(left) != 0 {
 		t.Errorf("temp files left: %v, %v", left, err)
 	}
-	if rows := e.events(t, store.EventFilter{Outcome: decide.Blocked}); len(rows) != 2 {
+	if rows := e.events(t, stored_events.EventFilter{Outcome: decide.Blocked}); len(rows) != 2 {
 		t.Errorf("%d blocked events, want the two of the limit", len(rows))
 	}
 }

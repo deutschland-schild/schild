@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/audittest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
@@ -258,7 +259,7 @@ func TestAuditMatrixAgent(t *testing.T) {
 		// always bring it on a busy CI machine, so the test waits for it.
 		a.h.Flush()
 		a.h.WaitFor("the incident is stored as unblocked", func() bool {
-			in, err := a.h.Gateway.Store.GetIncident(context.Background(), blocked)
+			in, err := stored_events.GetIncident(context.Background(), a.h.Gateway.Store, blocked)
 			return err == nil && in.Status == "unblocked"
 		})
 		m.call(t, "POST", path, guardTok, `{"reason":"again"}`, 200)

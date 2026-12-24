@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // The exceptions of the agent API are readable in the dashboard (FEAT-02).
@@ -92,7 +92,7 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 
 	h.Flush()
 	for _, typ := range []string{events.RuleExceptionSet, events.RuleExceptionRemoved} {
-		rows, _, _ := h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: typ}, 0, 10)
+		rows, _, _ := stored_events.ListEvents(context.Background(), h.Gateway.Store, stored_events.EventFilter{Type: typ}, 0, 10)
 		if len(rows) != 1 || !strings.Contains(string(rows[0].Body), `"actor":"dashboard"`) || strings.Contains(string(rows[0].Body), "token_") {
 			t.Fatalf("%s: %d events", typ, len(rows))
 		}
@@ -132,7 +132,7 @@ func TestRuleExceptionRuleTakenOutInTheDashboard(t *testing.T) {
 		t.Fatalf("the last rule out removes the exception: %+v", l)
 	}
 	h.Flush()
-	rows, _, _ := h.Gateway.Store.ListEvents(context.Background(), store.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
+	rows, _, _ := stored_events.ListEvents(context.Background(), h.Gateway.Store, stored_events.EventFilter{Type: events.RuleExceptionRemoved}, 0, 10)
 	if len(rows) != 2 {
 		t.Fatalf("%d removed events", len(rows))
 	}

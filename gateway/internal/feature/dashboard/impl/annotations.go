@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 func (s *DashboardService) listAnnotations(w http.ResponseWriter, r *http.Request) {
@@ -36,7 +36,7 @@ func (s *DashboardService) listAnnotations(w http.ResponseWriter, r *http.Reques
 	// bins so that a dense attack becomes a few markers instead of pushing
 	// every other marker out.
 	bin := max(to.Sub(from)/annotationIncidentBudget, time.Second)
-	if bins, err := s.store.IncidentBins(ctx, ws.ID, from, to, bin); err == nil {
+	if bins, err := stored_events.IncidentBins(ctx, s.store, ws.ID, from, to, bin); err == nil {
 		items = append(items, incidentAnnotations(bins)...)
 	}
 	out := websites.AnnotationList{Site: ws.ID, From: timeText(from), To: timeText(to), Items: []websites.Annotation{}}
@@ -69,7 +69,7 @@ func (s *DashboardService) websiteAnnotations(ctx context.Context, site string, 
 // distributed.detected and .ended, partial index events_wave).
 func (s *DashboardService) waveAnnotations(ctx context.Context, site string, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
-	if rows, err := s.store.WaveEvents(ctx, site, from.UnixMilli(), to.UnixMilli(), 400); err == nil {
+	if rows, err := stored_events.WaveEvents(ctx, s.store, site, from.UnixMilli(), to.UnixMilli(), 400); err == nil {
 		for _, e := range rows {
 			a := websites.Annotation{T: timeText(e.Time), Ref: e.ID}
 			var body struct {
@@ -136,7 +136,7 @@ func (s *DashboardService) configAnnotations(ctx context.Context, from, to time.
 // (gateway-wide, ADR-0004).
 func (s *DashboardService) ruleRepositoryAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
-	rows, _, err := s.store.ListEvents(ctx, store.EventFilter{Type: events.RuleRepositorySwitched, From: from, To: to}, 0, 50)
+	rows, _, err := stored_events.ListEvents(ctx, s.store, stored_events.EventFilter{Type: events.RuleRepositorySwitched, From: from, To: to}, 0, 50)
 	if err != nil {
 		return items
 	}
@@ -158,7 +158,7 @@ func (s *DashboardService) ruleRepositoryAnnotations(ctx context.Context, from, 
 // FEAT-13).
 func (s *DashboardService) agentBlockAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
-	rows, _, err := s.store.ListEvents(ctx, store.EventFilter{Types: []string{events.BlockSet, events.BlockLifted}, From: from, To: to}, 0, 50)
+	rows, _, err := stored_events.ListEvents(ctx, s.store, stored_events.EventFilter{Types: []string{events.BlockSet, events.BlockLifted}, From: from, To: to}, 0, 50)
 	if err != nil {
 		return items
 	}
@@ -204,7 +204,7 @@ var annotationReferencePattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 // FEAT-04 fix round 1): a single incident is a marker at its time with its
 // number; several are one grouped marker with t = bin start, until = bin
 // end, count = incidents in the bin and ref = the newest of them.
-func incidentAnnotations(bins []store.IncidentBin) []websites.Annotation {
+func incidentAnnotations(bins []stored_events.IncidentBin) []websites.Annotation {
 	out := make([]websites.Annotation, 0, len(bins))
 	for _, b := range bins {
 		a := websites.Annotation{T: timeText(b.Last), Kind: websites.AnnIncident}

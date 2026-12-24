@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -60,7 +61,7 @@ func TestStageAnswers(t *testing.T) {
 		t.Errorf("%d answered requests reached the website", n)
 	}
 	e.ev.FlushIncidents(t.Context())
-	if n, err := e.st.CountIncidents(t.Context(), time.Now().Add(-time.Hour), time.Now().Add(time.Hour), ""); err != nil || n != 0 {
+	if n, err := stored_events.CountIncidents(t.Context(), e.st, time.Now().Add(-time.Hour), time.Now().Add(time.Hour), ""); err != nil || n != 0 {
 		t.Errorf("answers of modules made %d incidents (%v), want none", n, err)
 	}
 	if r := e.do(t, "GET", "/", "", "", nil); r.StatusCode != 200 || e.hits.Load() != 1 {

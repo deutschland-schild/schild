@@ -1,4 +1,4 @@
-package store
+package stored_events
 
 import (
 	"context"
@@ -8,12 +8,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/for_storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // alertMix writes n events of one website: mostly passed requests, every
 // 20th a WAF block, every 50th a would-block, every 200th a behaviour hit;
 // two other websites get the same.
-func alertMix(t testing.TB, s *Store, n int, base time.Time) {
+func alertMix(t testing.TB, s *store.Store, n int, base time.Time) {
 	t.Helper()
 	ctx := context.Background()
 	countries := []string{"DE", "FR", "NL", "US"}
@@ -36,20 +39,20 @@ func alertMix(t testing.TB, s *Store, n int, base time.Time) {
 			batch = append(batch, e)
 		}
 		if len(batch) >= 3000 {
-			if err := s.InsertEvents(ctx, batch); err != nil {
+			if err := InsertEvents(ctx, s, batch); err != nil {
 				t.Fatal(err)
 			}
 			batch = batch[:0]
 		}
 	}
-	if err := s.InsertEvents(ctx, batch); err != nil {
+	if err := InsertEvents(ctx, s, batch); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (s *Store) planOf(t testing.TB, q string, args []any) string {
+func planOf(t testing.TB, s *store.Store, q string, args []any) string {
 	t.Helper()
-	r, err := s.db.Query("EXPLAIN QUERY PLAN "+q, args...)
+	r, err := s.DB().Query("EXPLAIN QUERY PLAN "+q, args...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +97,7 @@ func TestAlertFiltersUseAlertIndexes(t *testing.T) {
 		}},
 		{"rare", AlertFilter{Rule: "999999"}, "r USING PRIMARY KEY", func(*EventRow) bool { return false }},
 	}
-	all, _, err := s.ListEvents(ctx, EventFilter{Site: "shop.example"}, 0, 100000)
+	all, _, err := ListEvents(ctx, s, EventFilter{Site: "shop.example"}, 0, 100000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,11 +106,11 @@ func TestAlertFiltersUseAlertIndexes(t *testing.T) {
 			tc.f.Site = "shop.example"
 			tc.f.From, tc.f.To = base, base.Add(72*time.Hour)
 			q, args := alertQuery(tc.f, 500)
-			p := s.planOf(t, q, args)
+			p := planOf(t, s, q, args)
 			if !strings.Contains(p, tc.index) || strings.Contains(p, "SCAN events") {
 				t.Errorf("plan %s, want index %s", p, tc.index)
 			}
-			got, err := s.AlertEvents(ctx, tc.f, 500)
+			got, err := AlertEvents(ctx, s, tc.f, 500)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -132,15 +135,15 @@ func TestAlertFiltersUseAlertIndexes(t *testing.T) {
 		})
 	}
 	// Deleting events removes their rules; a new store migrates nothing twice.
-	if _, err := s.db.Exec(`DELETE FROM events WHERE site = 'shop.example'`); err != nil {
+	if _, err := s.DB().Exec(`DELETE FROM events WHERE site = 'shop.example'`); err != nil {
 		t.Fatal(err)
 	}
 	var n int
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM event_rules WHERE site = 'shop.example'`).Scan(&n)
+	_ = s.DB().QueryRow(`SELECT COUNT(*) FROM event_rules WHERE site = 'shop.example'`).Scan(&n)
 	if n != 0 {
 		t.Fatalf("%d rules left after delete", n)
 	}
-	if p := s.planOf(t, `SELECT seq FROM events WHERE site = ? AND time_ms >= ? AND time_ms <= ? AND `+waveCond+` ORDER BY time_ms, seq LIMIT 1`, []any{"shop.example", 0, 1}); !strings.Contains(p, "events_wave") {
+	if p := planOf(t, s, `SELECT seq FROM events WHERE site = ? AND time_ms >= ? AND time_ms <= ? AND `+for_storage.WaveCondition+` ORDER BY time_ms, seq LIMIT 1`, []any{"shop.example", 0, 1}); !strings.Contains(p, "events_wave") {
 		t.Errorf("waves: %s", p)
 	}
 }
@@ -151,7 +154,7 @@ func BenchmarkAlertsMillion(b *testing.B) {
 	if os.Getenv("SCHILD_BENCH_MILLION") == "" {
 		b.Skip("set SCHILD_BENCH_MILLION=1")
 	}
-	s, err := Open(b.TempDir() + "/schild.db")
+	s, err := store.Open(b.TempDir() + "/schild.db")
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -163,7 +166,7 @@ func BenchmarkAlertsMillion(b *testing.B) {
 		f.Site, f.From, f.To = "shop.example", base, time.Now()
 		b.Run([]string{"none", "country", "rule", "path", "net_class", "asn"}[i], func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
-				if _, err := s.AlertEvents(context.Background(), f, 500); err != nil {
+				if _, err := AlertEvents(context.Background(), s, f, 500); err != nil {
 					b.Fatal(err)
 				}
 			}
