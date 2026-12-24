@@ -5,7 +5,7 @@ description: "Einbauen als Caddy-Distribution oder hinter nginx, beobachten und 
 
 # Schild Gateway betreiben
 
-**Status:** Alpha · Stand 23.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
+**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
 
 **Kurz:**
 
@@ -25,7 +25,7 @@ description: "Einbauen als Caddy-Distribution oder hinter nginx, beobachten und 
 | Wenn Schild ausfällt | Websites nicht erreichbar, bis Schild oder Caddy wieder läuft | mit unserer [nginx-Vorlage](../../gateway/deploy/nginx-front.conf) schickt nginx direkt an die Anwendung, sonst antwortet dein Webserver mit 502 |
 | Gut für | Server und Container-Setups mit Caddy, der Standardweg | bestehende Server mit nginx, Apache oder einem Load Balancer |
 
-**Als Caddy-Distribution** lädt Schild dein Caddyfile und hört auf denselben Ports. Oben in die Datei kommt einmal das Snippet `(schild)`, in jede Website mit Backend die Zeile `import schild`. `schild init --caddyfile` und `schild ingress validate` nennen dir die Websites, in denen sie fehlt, und Schild startet nicht, solange eine Website mit Backend ohne Schild bleibt. Dein Caddyfile schreibt Schild nie selbst um. Die Zertifikate kopierst du vor dem Wechsel aus Caddys Speicher nach `/var/lib/schild/caddy`. Caddys eigener Speicher bleibt unverändert, damit der Weg zurück jederzeit geht. Die Schritte stehen unter [Du nutzt Caddy: Schild als Caddy-Distribution](00-installieren.md#du-nutzt-caddy-schild-als-caddy-distribution).
+**Als Caddy-Distribution** lädt Schild dein Caddyfile und hört auf denselben Ports. Oben in die Datei kommt einmal das Snippet `(schild)`, in jede Website mit Backend die Zeile `import schild`. `schild init --caddyfile` und `schild ingress validate` nennen dir die Websites, in denen sie fehlt, und Schild startet erst, wenn jede Website mit Backend sie hat. Soll eine Website mit Absicht ohne Schild laufen, steht in ihrem Block `schild off` ([Websites im Caddyfile](#websites-im-caddyfile)). Dein Caddyfile schreibt Schild nie selbst um. Die Zertifikate kopierst du vor dem Wechsel aus Caddys Speicher nach `/var/lib/schild/caddy`. Caddys eigener Speicher bleibt unverändert, damit der Weg zurück jederzeit geht. Die Schritte stehen unter [Du nutzt Caddy: Schild als Caddy-Distribution](00-installieren.md#du-nutzt-caddy-schild-als-caddy-distribution).
 
 **Hinter deinem Webserver** leitet nginx, Apache oder ein Caddy, den du behalten willst, an Schild (Port 8080) weiter, Schild an deine Anwendung. Die kurzen Konfigurationen stehen unter [Traffic über Schild leiten](00-installieren.md#traffic-über-schild-leiten). Vollständige Vorlagen, die bei einem Ausfall von Schild direkt an die Anwendung weiterreichen, liegen im Repository: [nginx-front.conf](../../gateway/deploy/nginx-front.conf) und [Caddyfile.front](../../gateway/deploy/Caddyfile.front). `schild front` ist ein kleiner mitgelieferter Front-Proxy, falls du keinen hast.
 
@@ -200,6 +200,69 @@ Ab Werk nutzt Schild die mitgelieferte Datenbank DB-IP Lite. Mit einem eigenen T
 
 Schild schlägt jede Adresse auf deinem Server nach. An den Anbieter geht nur der Abruf der Datenbank.
 
+### Websites im Caddyfile
+
+Läuft Schild als Caddy-Distribution, ist jeder Block mit Backend eine Website. In seinem Block steht, ob Schild sie prüft:
+
+| Im Block | Was es bewirkt |
+| --- | --- |
+| `schild` | Schild prüft die Anfragen dieser Website |
+| `schild { name intranet }` | dasselbe, und die Website heißt immer `intranet` |
+| `schild off` | die Website läuft mit Absicht ohne Schild |
+
+Mit Snippets oben in der Datei reicht in jedem Block eine Zeile:
+
+```caddyfile
+(schild) {
+	schild
+}
+
+(schild_name) {
+	schild {
+		name {args[0]}
+	}
+}
+
+(schild_off) {
+	schild off
+}
+
+shop.example, www.shop.example {
+	import schild
+	reverse_proxy 127.0.0.1:3000
+}
+
+intern.example {
+	import schild_name intranet
+	reverse_proxy 127.0.0.1:3001
+}
+
+status.example {
+	import schild_off
+	reverse_proxy 127.0.0.1:3002
+}
+```
+
+Du kannst die Direktiven auch direkt in den Block schreiben. Mit Snippets geht der [Weg zurück zu Caddy](#in-einer-minute-wieder-raus) schneller, weil du dafür nur oben in der Datei etwas auskommentierst.
+
+Fehlt in einem Block mit Backend beides, `schild` und `schild off`, lehnt Schild das Caddyfile beim Start und beim Reload ab und nennt den Block. `schild ingress validate` zeigt es dir vorher. Ein Block, der nur Dateien ausliefert, darf ohne die Zeile bleiben. Der Befehl warnt dann, und mit `schild off` ist die Warnung weg.
+
+**Ohne Schild.** Bei `schild off` prüft, zählt und protokolliert Schild keine Anfrage dieser Website. Regeln, Limits, Sperren und Zugriffsschutz wirken dort nicht, und das Dashboard zeigt sie ohne Zahlen. `schild off` gilt immer für den ganzen Block mit seinem `handle_errors`. Steht es nur in einem Teil des Blocks, mit einem Matcher oder neben `schild`, lehnt Schild das Caddyfile ab.
+
+**Der Name einer Website.** Ohne `name` heißt eine Website wie der erste Host ihres Blocks. An diesem Namen hängen:
+
+- Zugriffsschutz und Wartungsmodus,
+- Browser-Prüfung und Crawler-Regeln,
+- die Einträge unter `websites` in `schild.yaml`,
+- die Rechte von Portal-Schlüsseln der [Integration-API](04-integration-api.md) und die Adressen, die ein Portal nur für diese Website gesperrt oder freigegeben hat,
+- die Zahlen im Dashboard.
+
+Stellst du in einem Block ohne `name` einen anderen Host nach vorne, ist er für Schild eine neue Website. Nichts aus der Liste geht mit. Gesperrte Adressen, die für das ganze Gateway gelten, bleiben gesperrt. Ist der Zugriffsschutz oder der Wartungsmodus an, lehnt Schild so einen Reload ab. Bei einem Neustart prüft es das nicht: Die Website ist danach offen, bis du den Schutz unter dem neuen Namen wieder einschaltest.
+
+Willst du die Hosts eines Blocks ändern, gib ihm dabei seinen bisherigen Namen, zum Beispiel mit `import schild_name shop.example`. Dann bleibt er dieselbe Website, egal welche Hosts er hat.
+
+Ein Name besteht aus Kleinbuchstaben, Ziffern, Bindestrichen und Punkten. `default` ist vergeben. Mehrere Blöcke mit demselben Namen sind eine Website. Blöcke ohne `name`, die sich einen Host teilen, sind es auch.
+
 ### Caddyfile ändern
 
 Als Caddy-Distribution lädt Schild ein geändertes Caddyfile im laufenden Betrieb neu:
@@ -216,6 +279,7 @@ Mit Docker Compose stellst du `docker compose exec schild` davor und lässt `sud
 Lehnt Schild das neue Caddyfile ab, läuft das alte weiter und der Befehl nennt den Grund. Neben den normalen Startprüfungen weist ein Reload folgende Änderungen ab:
 
 - **Ein anderer Zertifikatsspeicher:** Dafür ist ein Neustart von Schild nötig. Andere Ports und Listen-Adressen übernimmt der Reload.
+- **Ein Port fällt weg, den eine Website aus `/api/v0/routes` noch braucht:** Der Befehl nennt die Website. Startest du Schild mit so einem Caddyfile neu, läuft es ohne diese Website und nennt sie im Log.
 - **Änderungen an einer Website mit aktivem Zugriffsschutz oder Wartungsmodus:** Solange dieser Schutz aktiv ist, müssen alle Blöcke unverändert bleiben, die einen Namen der Website bedienen. Dazu gehören:
   - die Blöcke der Website selbst (Adressen und Inhalt),
   - jeder Block, der einen Hostnamen mit ihr teilt (etwa `*.example.de` neben `intern.example.de` oder ein einzelner Host unter ihrem Wildcard-Host),
@@ -237,15 +301,37 @@ Lehnt Schild das neue Caddyfile ab, läuft das alte weiter und der Befehl nennt 
 Wichtige Details zum Reload:
 
 - Ein Reload dauert mindestens eine halbe Sekunde, damit das alte Caddyfile bereits angenommene Verbindungen noch verarbeiten kann.
-- Offene WebSockets laufen nach einem Reload noch 5 Minuten mit dem alten Caddyfile weiter. Eine andere Zeit legst du mit `stream_close_delay` in `reverse_proxy` fest.
-- Laufende Anfragen über HTTP/3 haben nach einem Reload noch 30 Sekunden Zeit, im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) `cluster.drain.grace_s`; danach brechen offene Übertragungen wie große Downloads ab. Dieselbe Zeit haben alle laufenden Anfragen, wenn du Schild stoppst. Ein `grace_period` im Caddyfile hat Vorrang.
+- Was mit offenen WebSockets und laufenden Downloads geschieht, steht unter [Offene Verbindungen bei Reload und Stopp](#offene-verbindungen-bei-reload-und-stopp).
 - `schild reload --force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
-- Browser-Prüfung und Crawler-Regeln hängen am Namen einer Website (dem ersten Host ihres Blocks). Wenn du einen anderen Host nach vorne stellst, gelten beide Einstellungen nicht mehr für diese Website. Der Befehl warnt dann, lädt aber trotzdem (genau wie bei einem Neustart).
+- Browser-Prüfung und Crawler-Regeln hängen am [Namen einer Website](#websites-im-caddyfile). Gibt es einen Namen nach dem Reload nicht mehr, gelten seine Einstellungen für keine Website. Schild lädt das Caddyfile trotzdem und schreibt eine Warnung mit dem Namen ins Log.
 - `schild reload` liest auch die `schild.yaml` neu ([Konfiguration ändern](#konfiguration-ändern)). Lehnt es dort einen Schlüssel ab, bleibt auch das alte Caddyfile aktiv.
-- Websites, die ein Programm über `/api/v0/routes` angelegt hat, laufen beim Reload ohne Unterbrechung weiter. Schild hängt sie bei jedem Start und Reload an dein Caddyfile an und ändert deine Datei dabei nicht.
+- Websites, die ein Programm über `/api/v0/routes` angelegt hat, liegen in `schild.db` und laufen beim Reload ohne Unterbrechung weiter. Schild hängt sie bei jedem Start und Reload an dein Caddyfile an und ändert deine Datei dabei nicht. Sie laufen immer mit Schild: Einen Aufruf mit `schild: false` lehnt es mit 400 ab. Eine Website ohne Schild trägst du selbst mit `schild off` ins Caddyfile ein.
 - Führt ein Reload zu einer geänderten Konfiguration, erscheint ein Eintrag im [Protokoll](#protokoll-wer-was-geändert-hat) mit dem Zeitpunkt und `config:caddyfile` als Auslöser. Das gilt auch, wenn sich nur eine per `import` eingebundene Datei geändert hat. Wer den Befehl ausgeführt hat, steht nicht darin. Reine Kommentar-Änderungen erzeugen keinen Eintrag, und der Inhalt des Caddyfiles wird nicht protokolliert.
 - Wenn du das Caddyfile als einzelne Datei in einen Container einbindest, bekommt der Container manche Editor-Änderungen (neu schreiben und umbenennen) nicht mit. Binde deshalb den gesamten Ordner ein, wenn du ohne Neustart neu laden willst.
 - Schild führt ab Werk für 32 Websites eigene Kennzahlen (`monitoring.websites.max_tracked`, einstellbar bis `4096`). Eine entfernte Website behält ihren Platz bis zum nächsten Start; sind alle Plätze belegt, zählt eine neue Website bis dahin unter „Weitere Websites“.
+
+### Offene Verbindungen bei Reload und Stopp
+
+**WebSockets nach einem Reload.** Ein offener WebSocket läuft nach einem Reload noch bis zu 5 Minuten weiter. Als Reload zählt auch, wenn ein Programm eine Website über `/api/v0/routes` anlegt, ändert oder löscht. Eine andere Zeit legst du mit `stream_close_delay` in `reverse_proxy` fest:
+
+```caddyfile
+shop.example {
+	import schild
+	reverse_proxy 127.0.0.1:3000 {
+		stream_close_delay 1m
+	}
+}
+```
+
+Eine `0` behandelt Schild wie keine Angabe, es bleibt also bei 5 Minuten. Sollen WebSockets beim Reload sofort enden, schreibst du `1ms`.
+
+Bis er endet, gilt für einen offenen WebSocket das alte Caddyfile. Nimmst du eine Website heraus oder stellst du sie von `schild off` auf `schild` um, trennt der Reload ihre offenen WebSockets nicht sofort. Auch ein neuer Zugriffsschutz gilt erst für neue Verbindungen. Mit einem Neustart von Schild enden alle. Wie viele WebSockets noch mit dem alten Caddyfile laufen, zeigt die Metrik `schild_streams_on_replaced_config` ([Monitoring und Alarme](#monitoring-und-alarme)).
+
+**Laufende Anfragen nach einem Reload.** Über HTTP/1.1 und HTTP/2 laufen sie mit dem alten Caddyfile zu Ende, auch ein langer Download. Über HTTP/3 haben sie noch 30 Sekunden, danach brechen sie ab. Die 5 Minuten für WebSockets gelten über HTTP/3 nicht.
+
+**Schild stoppen.** Beim Stoppen und beim Neustart wartet Schild höchstens 30 Sekunden auf laufende Anfragen, dann endet es. Offene WebSockets halten es nicht auf. Docker wartet von sich aus nur 10 Sekunden. Gib ihm mit `docker stop -t 90 schild` oder in `compose.yaml` mit `stop_grace_period: 90s` mehr Zeit, unsere Vorlagen haben die Zeile schon.
+
+Als Caddy-Distribution änderst du die 30 Sekunden mit `grace_period` in den globalen Optionen deines Caddyfiles, für das Stoppen und für HTTP/3 zugleich. Auch hier zählt eine `0` wie keine Angabe, und `1ms` beendet Anfragen sofort. Im [Cluster](03-cluster.md#einen-server-geplant-anhalten) kommt der Wert aus `cluster.drain.grace_s`, ein `grace_period` im Caddyfile hat Vorrang.
 
 ### Zertifikate über Hetzner DNS
 
@@ -358,6 +444,8 @@ Seit der Version nach 0.1.0-alpha.17 startest du Schild mit der Befehlszeile von
 | `schild ingress reload` | `schild reload` |
 | `schild ingress load DATEI` | Datei aus `ingress.caddyfile` schreiben, dann `schild reload` |
 | Einstellungen der Module in `schild.yaml` | im JSON von Caddy ([Einstellungen umziehen](#einstellungen-aus-schildyaml-umziehen)) |
+| `ingress.unprotected_sites` in `schild.yaml` | `schild off` im Block der Website ([Websites ohne Schild umstellen](#caddyfile-logs-und-plugin)) |
+| Websites aus `/api/v0/routes` in `routes.json` | in `schild.db`, du legst sie [neu an](#caddyfile-logs-und-plugin) |
 | Neustart nach einer Änderung an `schild.yaml` | `schild reload`, ein Neustart nur für Schlüssel, die der Befehl ablehnt ([Konfiguration ändern](#konfiguration-ändern)) |
 | Socket `control/schild.sock` im Datenverzeichnis | Socket `caddy-admin.sock` im Datenverzeichnis |
 | Log auf `stdout` | Log von Caddy auf `stderr`, Feld `logger` mit dem Wert `schild` |
@@ -427,14 +515,18 @@ In einem Cluster aktualisierst du alle Server auf diese Version. Eine ältere Ve
 
 **Caddyfile neu laden.** `schild ingress reload` und `schild ingress load` gibt es nicht mehr. Statt `schild ingress reload` nimmst du `schild reload`. Ein Programm, das sein Caddyfile bisher mit `schild ingress load` gesendet hat, schreibt es jetzt in die Datei aus `ingress.caddyfile` und ruft danach `schild reload` auf.
 
-Ältere Versionen haben nach `schild ingress load` und nach einer Änderung über `/api/v0/routes` eine eigene Kopie des Caddyfiles benutzt, `ingress/sent.caddyfile` im Datenverzeichnis. Stehen darin nur dein Caddyfile und die Websites aus `/api/v0/routes`, löscht Schild die Kopie beim ersten Start. Diese Websites übernimmt die neue Version nicht, die Datei `routes.json` liest sie nicht mehr. Leg sie nach dem Update über `/api/v0/routes` neu an. Sonst startet Schild nicht und nennt beide Dateien. Vergleiche sie dann vor dem nächsten Start:
+**Websites ohne Schild.** Den Schlüssel `ingress.unprotected_sites` gibt es nicht mehr. Steht er noch in `schild.yaml`, startet Schild nicht und nennt ihn. Lösch ihn und schreib in den Block jeder Website, die dort stand, `schild off` ([Websites im Caddyfile](#websites-im-caddyfile)). Vergisst du eine, startet Schild nicht und nennt sie. Ältere Versionen kennen `schild off` nicht. Ändere das Caddyfile deshalb erst, wenn die neue Version installiert ist, prüf es mit `schild ingress validate` und starte dann neu.
+
+**Websites aus `/api/v0/routes`.** Schild speichert sie jetzt in `schild.db`. Die Dateien `routes.json` und `routes-handover.json` im Datenverzeichnis liest es nicht mehr und übernimmt auch nichts daraus. Leg diese Websites gleich nach dem Update mit `PUT /api/v0/routes/{id}` neu an, bis dahin sind sie nicht erreichbar. Danach kannst du beide Dateien löschen. Eine Website mit `schild: false` nimmt die API nicht mehr an. Sie bekommt einen eigenen Block mit `schild off` im Caddyfile.
+
+**Kopie des Caddyfiles.** Ältere Versionen haben nach `schild ingress load` und nach einer Änderung über `/api/v0/routes` eine eigene Kopie des Caddyfiles benutzt, `ingress/sent.caddyfile` im Datenverzeichnis. Stehen darin nur dein Caddyfile und die Websites aus `/api/v0/routes`, löscht Schild die Kopie beim ersten Start. Steht noch etwas anderes darin, startet Schild nicht und nennt beide Dateien. Vergleiche sie dann vor dem nächsten Start:
 
 - Soll die Kopie gelten, übernimm ihre Websites in dein Caddyfile. Blöcke, über denen `# schild-route:` steht, lässt du weg und legst diese Websites nach dem Start über `/api/v0/routes` neu an. Danach löschst du die Kopie.
 - Soll dein Caddyfile gelten, löschst du nur die Kopie.
 
 Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anleitung stehen die Schalter jetzt mit zwei Strichen, die Form mit einem funktioniert bei ihnen weiter.
 
-**Auswertung der Logs.** Wertest du die Logs mit einem Programm aus, pass es an: Die Zeit steht in `ts` statt in `time`, `level` ist klein geschrieben, und statt `component` gibt es `logger`. Als Caddy-Distribution wirken `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` und `SCHILD_LOG_FORMAT` nicht mehr. Dort zählen die `log`-Optionen in deinem Caddyfile.
+**Auswertung der Logs.** Wertest du die Logs mit einem Programm aus, pass es an: Die Zeit steht in `ts` statt in `time`, `level` ist klein geschrieben, und statt `component` gibt es `logger`. Als Caddy-Distribution wirken `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` und `SCHILD_LOG_FORMAT` nicht mehr. Dort zählen die `log`-Optionen in deinem Caddyfile. Die Startzeile `schild running`, als Caddy-Distribution `schild running as ingress`, nennt jetzt jeden Port, den ein Modul öffnet. Das Feld heißt wie das Modul, zum Beispiel `dashboard` oder `agentapi`. Ist das Dashboard aus, fehlt sein Feld. Lehnt ein Modul eine Konfiguration ab, steht es in der Meldung, zum Beispiel `module schild.hot_path: …`.
 
 **Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Der Start bleibt gleich. Das ändert sich:
 
@@ -442,6 +534,8 @@ Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anl
 - Ein Caddy läuft mit genau einer `schild.yaml`. Nennen zwei Websites verschiedene Dateien, lehnt Caddy die Konfiguration ab.
 - Eine geänderte `schild.yaml` übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Schlüssel, die nur ein Start liest, lehnt der Reload ab und nennt sie.
 - Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.
+- Alle Websites deines Caddyfiles zählen für Schild als eine. `schild { name … }` lehnt es dort ab.
+- Die 5 Minuten für offene WebSockets und die 30 Sekunden beim Stoppen setzt Schild hier nicht. Trag `stream_close_delay` und `grace_period` selbst ein, wenn du sie brauchst.
 - Dein Caddy bringt die Befehle der eingebauten Module mit, zum Beispiel `caddy lock` oder `caddy allow`. `caddy help` listet sie auf.
 - Befehle wie `caddy lock` erreichen das laufende Plugin nur, wenn Caddys Admin-API auf einem Unix-Socket liegt. Trag dafür in die globalen Optionen `admin unix//pfad/zu/admin.sock|0600` ein. Auf einem Netzwerk-Port, auch auf Caddys Standard `localhost:2019`, lehnt Schild sie ab.
 
@@ -641,7 +735,7 @@ websites:
         state: "off"
 ```
 
-- Der Name einer Website entspricht dem ersten Host ihres Blocks im Caddyfile; die Einstellung gilt für alle Hosts dieser Website.
+- Eine Website heißt wie der erste Host ihres Blocks im Caddyfile, oder so, wie es dort in `schild { name … }` steht ([Websites im Caddyfile](#websites-im-caddyfile)). Die Einstellung gilt für alle Hosts dieser Website.
 - Websites ohne eigenen Eintrag übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
 - Steht ein Repository für das gesamte Gateway auf `off`, bleibt es auf jeder Website aus, weil Schild dessen Regeln dann gar nicht lädt.
 - Ein eigener Wert in `schild.yaml` hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
@@ -768,7 +862,7 @@ Danach startest du Schild neu (`sudo systemctl restart schild`). In der Konfigur
 
 **Schild als Caddy-Distribution:**
 
-1. Setz im Caddyfile im Snippet `(schild)` ein `#` vor die Zeile `schild`. Caddy kennt sie nicht und startet sonst nicht. Die Zeilen `import schild` können bleiben.
+1. Setz im Caddyfile im Snippet `(schild)` ein `#` vor die Zeile `schild`. Caddy kennt sie nicht und startet sonst nicht. Die Zeilen `import schild` können bleiben. Hast du auch `(schild_name)` und `(schild_off)`, kommt dort ein `#` vor jede Zeile zwischen den äußeren Klammern. Dasselbe gilt für `schild`-Zeilen, die direkt im Block einer Website stehen.
 2. Hast du für Schild einen Log-Ordner umgestellt, gib ihn wieder Caddy: `sudo chown -R caddy /var/log/caddy`.
 3. Zurück zu deinem bisherigen Caddy wechseln: `sudo systemctl disable --now schild && sudo systemctl enable --now caddy`, `docker rm -f schild && docker start caddy` oder `docker compose down && docker start caddy`.
 4. Nachsehen, ob Caddy läuft: `systemctl is-active caddy` oder `docker ps --filter name=caddy`. `docker start` meldet keinen Fehler, wenn Caddy sich wegen des fehlenden `#` gleich wieder beendet.
@@ -905,7 +999,7 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 | `schild_summary_counts_dropped_total` | Anfragen, die in der Stundenstatistik fehlen, weil die Datenbank ihr Intervall nicht angenommen hat; alarmieren bei Anstieg |
 | `schild_hard_limit_rejects_total` | Abweisungen durch harte Grenzen (nach `code`) |
 | `schild_requests_total` | Anfragen nach Ergebnis (`outcome`) |
-| `schild_streams_open` | Offene WebSockets (nach `website`) |
+| `schild_streams_open` | Offene WebSockets (nach `website`); Event-Streams und Downloads zählen nicht dazu |
 | `schild_streams_on_replaced_config` | Offene WebSockets, die nach einem Reload noch mit dem alten Caddyfile laufen (nach `website`) |
 | `schild_streams_ended_by_reload_total` | WebSockets, die nach einem Reload beendet wurden, weil `stream_close_delay` abgelaufen war (nach `website`) |
 | `schild_waf_seconds` | WAF-Latenz pro Anfrage (Histogramm) |
@@ -1001,6 +1095,7 @@ Die Prüfung von Access-Logs (`schild logcheck`) und alle Flags stehen in [gatew
 - Steht ein Szenario beim Modul `behaviour` noch auf dem alten Modus `challenge`, behandelt Schild es wie `observe` und warnt beim Start. Die [Browser-Prüfung](01-funktionen.md#kurze-prüfung-im-browser-und-under-attack) schaltest du pro Website im Dashboard unter „Zugriffsschutz“ ein.
 - Sperren bis 24 Stunden liegen im Arbeitsspeicher, auch die von Hand gesetzten. Ein Neustart beendet sie früher, nie später. Sperren über 24 Stunden (7 Tage) überstehen einen Neustart.
 - Antworten deiner Anwendung prüft Schild nicht.
+- WebSockets gehen bei Websites mit `schild` nur über HTTP/1.1. Über HTTP/2 bietet Schild sie nicht an, Browser nehmen dafür von selbst HTTP/1.1.
 - Hinter einem Webserver sieht Schild den TLS-Handshake nicht und kann daraus keinen Fingerabdruck bilden.
 - Eine Upstream-Adresse mit Pfad (`http://app:8081/unterordner`) geht nicht.
 - Im Dashboard gibt es eine Rolle: Admin.

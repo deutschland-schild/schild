@@ -5,7 +5,7 @@ description: "Schild Gateway installieren: als Caddy-Distribution oder hinter ng
 
 # Schild Gateway installieren
 
-**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
+**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
 
 **Kurz:**
 
@@ -76,6 +76,8 @@ example.org {
 ```
 
 Schild schreibt dein Caddyfile nie selbst um. `schild init` und `schild ingress validate` nennen dir jede Website, in der die Zeile noch fehlt, und Schild startet nicht, solange eine Website mit Backend ohne sie bleibt. Websites, die nur Dateien ausliefern oder umleiten, brauchen die Zeile nicht.
+
+Soll eine Website mit Backend bewusst ohne Schild laufen, schreibst du statt `import schild` die Zeile `schild off` in ihren Block. Schild prüft ihre Anfragen dann nicht. Wie das geht und wie du einer Website einen festen Namen gibst, steht unter [Websites im Caddyfile](02-betrieb.md#websites-im-caddyfile).
 
 Dein laufender Caddy übernimmt die Änderung erst bei einem Reload oder Neustart. Lade ihn bis zum Wechsel nicht neu, denn Caddy kennt die Direktive `schild` nicht und würde die Datei ablehnen. Trag die Zeilen deshalb erst ein, wenn du direkt danach wechselst.
 
@@ -290,7 +292,7 @@ Zertifikate, die bald ablaufen, erneuert jetzt Schild, in seinem eigenen Speiche
 
 ### Zurück zu Caddy
 
-1. Setz im Caddyfile im Snippet `(schild)` ein `#` vor die Zeile `schild`. Caddy kennt sie nicht und startet sonst nicht. Die Zeilen `import schild` können bleiben, das Snippet ist dann leer.
+1. Setz im Caddyfile im Snippet `(schild)` ein `#` vor die Zeile `schild`. Caddy kennt sie nicht und startet sonst nicht. Die Zeilen `import schild` können bleiben, das Snippet ist dann leer. Stehen noch andere `schild`-Zeilen in der Datei, etwa `schild off`, kommt auch vor sie ein `#`.
 2. Hast du für Schild einen Log-Ordner umgestellt, gib ihn wieder Caddy: `sudo chown -R caddy /var/log/caddy`.
 3. Wechsle zurück zu deinem bisherigen Caddy: `sudo systemctl disable --now schild && sudo systemctl enable --now caddy`, `docker rm -f schild && docker start caddy` oder `docker compose down && docker start caddy`.
 4. Sieh nach, ob Caddy läuft: `systemctl is-active caddy` oder `docker ps --filter name=caddy`. `docker start` meldet auch dann keinen Fehler, wenn Caddy sich gleich wieder beendet, weil das `#` fehlt. `docker logs caddy` zeigt in dem Fall den Grund.

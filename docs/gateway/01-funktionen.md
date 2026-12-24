@@ -5,7 +5,7 @@ description: "Was das Schild Gateway heute kann und wie es selbst abgesichert is
 
 # Schild Gateway: alle Funktionen
 
-**Status:** Alpha · Stand 23.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
+**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
 
 **Kurz:**
 
@@ -237,7 +237,7 @@ Die Anmeldung mit Passwort braucht HTTPS, weil der Browser das Cookie der Anmeld
 
 ![Schild Dashboard, Dialog Zugriffsschutz für verein.example: Nur bestimmte Bereiche, Pfade /wp-admin/* und /wp-login.php, Zugang mit Passwort und Eigene IPs angehakt, Knopf Schutz aktivieren. Testdaten.](../../site/public/img/dashboards/funktionen-admin-dialog-1600.webp)
 
-Bei einer ganz geschlossenen Website sehen alle anderen eine Wartungsseite. Der Schutz bleibt an, bis du ihn aufhebst, im Dashboard unter „Zugriffsschutz“ oder mit `schild lock`.
+Bei einer ganz geschlossenen Website sehen alle anderen eine Wartungsseite. Der Schutz bleibt an, bis du ihn aufhebst, im Dashboard unter „Zugriffsschutz“ oder mit `schild lock`. Er gehört zum Namen der Website. Bekommt ihr Block im Caddyfile einen anderen ersten Host, lies vorher [Websites im Caddyfile](02-betrieb.md#websites-im-caddyfile).
 
 ### Wartungsmodus
 
@@ -272,7 +272,7 @@ Das Dashboard ist im Programm eingebaut und nie öffentlich erreichbar: Es lausc
 
 ![Schild Dashboard, Alle Websites: Grundschutz aktiv, Karten für vier Websites mit Anfragen pro Sekunde, gestopptem Anteil und Antwortzeit, darunter Alarme auf mehreren Websites. Testdaten.](../../site/public/img/dashboards/gateway-website-1600.webp)
 
-Links im Menü wählst du oben den Server, eine Website oder „Alle Websites“. Darunter stehen nur die Seiten, die dazu gehören.
+Links im Menü wählst du oben den Server, eine Website oder „Alle Websites“. Darunter stehen nur die Seiten, die dazu gehören. Läuft Schild als Caddy-Distribution, kommt diese Liste aus deinem Caddyfile: Jeder Block mit Backend ist eine Website und heißt wie sein erster Host oder so, wie du ihn nennst. Eine Website mit `schild off` steht ohne Zahlen in der Liste, weil Schild ihre Anfragen nicht prüft ([Websites im Caddyfile](02-betrieb.md#websites-im-caddyfile)).
 
 | Bereich | Was du dort siehst und tust |
 | --- | --- |

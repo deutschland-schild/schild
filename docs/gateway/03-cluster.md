@@ -5,7 +5,7 @@ description: "Mehrere Schild Gateways als Cluster betreiben: was sie teilen, Ein
 
 # Mehrere Gateways als Cluster betreiben
 
-**Status:** Alpha · Stand 23.12.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
+**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
 
 **Gemessen** am 21. und 22.11.2026 im Testlabor mit zwei bis sechzehn Gateways: unter Netzstörungen, Abstürzen, Last, falschen Uhren, Zertifikaten hinter einem Balancer und beim schrittweisen Update Server für Server. Die zugehörigen Mess-Skripte liegen unter `tests/testlab/measure/`; die technische Spezifikation steht in `specs/features/cluster.md`.
 
@@ -29,7 +29,7 @@ Ohne Cluster arbeitet jedes Gateway für sich. Eine Sperre gilt dann nur auf ein
 | --- | --- |
 | Gesperrte Adressen | Eine Sperre aus einem Szenario, aus dem Dashboard oder von einem Agenten gilt nach etwa einer Sekunde auf jedem Server. Jede Sperre hat ihre Vorfallnummer. Sperren zwei Server dieselbe Adresse im selben Moment, sind das zwei Sperren mit zwei Nummern. „Freigeben“ im Dashboard hebt alle Sperren dieser Adresse auf, auf jedem Server. Das gilt auch auf einem Server, den die Sperre beim Klick noch nicht erreicht hat. Ein Agent hebt über die Agent-API genau die Sperre auf, deren Vorfallnummer er nennt. |
 | Einstellungen | Alles, was du im Dashboard oder über die Agent-API einstellst, gilt auf jedem Server: Schalter der Regelquellen, Schwellen, Limits, Crawler-Regeln, Zugriffssperre, Browser-Prüfung, Ausnahmen. Das gilt auch für Einstellungen künftiger Funktionen. Diese Funktionen müssen dafür nichts tun. |
-| Deklarative Routen | Über `/api/v0/routes` angelegte Website-Routen werden ebenfalls als signierte Cluster-Records (`routes`) auf alle Server verteilt und ohne Neustart geladen. |
+| Deklarative Routen | Über `/api/v0/routes` angelegte Website-Routen werden ebenfalls als signierte Cluster-Records (`routes`) auf alle Server verteilt und ohne Neustart geladen. Jeder Server hält sie in seiner `schild.db`. Öffnet das Caddyfile eines Servers den Port einer Route nicht, startet er ohne sie und nennt sie im Log. Eine Route mit `schild: false` lädt kein Server. |
 | Eigene Adressen und Freigaben | Die Liste eigener Adressen und freigegebene Absender gelten überall. Die eigene Liste eines Servers aus seiner [Konfiguration](02-betrieb.md#eigene-adressen-eintragen) gewinnt immer gegen eine Sperre aus dem Cluster. |
 | Logins | Ein Passwort und eine Anmeldung gelten für das Dashboard jedes Servers. Agent-Tokens gelten auf allen Servern. |
 | Besucher:innen | Wer die Browser-Prüfung bestanden oder sich an der Zugriffssperre angemeldet hat, bleibt das auf dem nächsten Server. |
@@ -349,7 +349,9 @@ Erzeugt ein Programm das Caddyfile, schreibt es die Datei auf jedem Server und r
 
 Der Server bleibt dabei im Traffic und meldet sich weiter als bereit. Du musst ihn vorher nicht mit `schild cluster drain` herausnehmen. Schlägt der Befehl fehl, läuft auf diesem Server das alte Caddyfile weiter. Lade die Datei dann auf den übrigen Servern nicht. Bis der letzte Server geladen hat, kennt ein Teil des Clusters eine neue Website noch nicht. Schalte ihren DNS-Eintrag deshalb erst danach um.
 
-Anfragen, die beim Reload laufen, enden mit dem alten Caddyfile. Sie haben dafür `grace_s` Zeit, in der Vorgabe 30 Sekunden (siehe [Einen Server geplant anhalten](#einen-server-geplant-anhalten)). Ein Download, ein Upload oder ein Stream, der danach noch läuft, bricht ab. Offene WebSockets laufen noch 5 Minuten weiter, oder so lange, wie `stream_close_delay` in `reverse_proxy` es festlegt. Plane Reloads deshalb gebündelt, wenn deine Websites lange Verbindungen halten.
+Zugriffsschutz, Browser-Prüfung und Crawler-Regeln gelten im Cluster für den Namen einer Website. Der Block einer Website braucht deshalb auf jedem Server denselben ersten Host oder denselben `name` ([Websites im Caddyfile](02-betrieb.md#websites-im-caddyfile)).
+
+Anfragen, die beim Reload laufen, enden mit dem alten Caddyfile. Über HTTP/1.1 und HTTP/2 läuft dabei auch ein langer Download zu Ende. Über HTTP/3 haben Anfragen `grace_s` Zeit, in der Vorgabe 30 Sekunden (siehe [Einen Server geplant anhalten](#einen-server-geplant-anhalten)), danach brechen sie ab. Offene WebSockets laufen noch 5 Minuten weiter, oder so lange, wie `stream_close_delay` in `reverse_proxy` es festlegt. Plane Reloads deshalb gebündelt, wenn deine Websites viele WebSockets halten. Mehr dazu steht unter [Offene Verbindungen bei Reload und Stopp](02-betrieb.md#offene-verbindungen-bei-reload-und-stopp).
 
 In der Messung unter Linux lud ein Gateway sein Caddyfile unter Last 200-mal neu. Von rund 144.000 Anfragen über HTTP/1.1 und HTTP/2 schlug keine fehl (gemessen lokal auf einem einzelnen Rechner ohne Loadbalancer).
 

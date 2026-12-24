@@ -5,7 +5,7 @@ description: "Die Integration-API des Schild Gateways für Portale von Hostern u
 
 # Integration-API für Portale
 
-**Status:** Alpha · Stand 23.12.2026 · technische Quelle: [contracts/api/integration.openapi.yaml](../../contracts/api/integration.openapi.yaml)
+**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [contracts/api/integration.openapi.yaml](../../contracts/api/integration.openapi.yaml)
 
 **Gebaut, noch nicht unabhängig gemessen.** Die Tests des Gateways prüfen die Trennung zwischen zwei Websites mit jeder Operation. Die technische Spezifikation steht in `specs/features/integration-api.md` (FEAT-14).
 
@@ -79,7 +79,7 @@ schild portal add --website shop.example --website blog.example \
 
 Schild zeigt den Schlüssel einmal. Es speichert nur seinen SHA-256. Lege den Schlüssel in den Secret-Speicher deines Backends.
 
-Die ID einer Website zeigt dir das Dashboard, oder später `listWebsites`. Verwaltet dein Portal alle Websites des Gateways, auch künftige, nimmst du `--all-websites` statt `--website`.
+Die ID einer Website ist ihr Name aus dem Caddyfile. Das Dashboard zeigt sie dir, oder später `listWebsites`. Ändert sich der Name, gelten die Rechte des Schlüssels für die Website nicht mehr. Mit [`schild { name … }`](02-betrieb.md#websites-im-caddyfile) bleibt er gleich, auch wenn sich die Hosts ändern. Verwaltet dein Portal alle Websites des Gateways, auch künftige, nimmst du `--all-websites` statt `--website`.
 
 | Recht | Erlaubt |
 | --- | --- |
