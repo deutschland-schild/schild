@@ -145,7 +145,8 @@ the `schild` binary imports it.
   when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).
   Never keep more there.
 - *What is stored* belongs to the module `schild.storage`. It opens `schild.db` in its
-  `Build` and closes it when the last config ends. The core opens no database. Factories
+  `Build` and closes it when the last config ends. The core opens no database and hands none
+  on: a module finds the storage in `Connect` and reads what it has stored in `Load`. Factories
   and commands that need stored data before any `Build` read it with
   `storage.OpenForReading`, which changes no file. The gateway does not start without this
   module, and the error names the module that needs it.

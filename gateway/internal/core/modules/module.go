@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // SchildServiceFactory builds the service of one feature. It is the Caddy module
@@ -30,8 +29,8 @@ type SchildServiceFactory interface {
 	// starts nothing: the config may still be refused, and at a reload the instance of
 	// the config before is the one that works. An error refuses the config.
 	//
-	// What the feature has stored is for Load. TEMPORARY: some modules still read it
-	// here, until the steps of RFC-0174 have moved them.
+	// What the feature has stored is for Load. Who needs a stored value here already reads
+	// it with storage.OpenForReading.
 	//
 	// What has to outlive a reload, such as a count of wrong passwords, the
 	// module takes from a state_pool.StatePool. Keep that small, everything else is
@@ -77,7 +76,6 @@ type GatewayIdentity struct{ _ byte } // not empty: two pointers to nothing may 
 type SchildCore struct {
 	// Gateway is the same through every reload. A StatePool finds the state by it.
 	Gateway *GatewayIdentity
-	Store   *store.Store
 	Audit   *auditlog.Log
 	Events  *eventlog.Log
 	Sites   *sites.Registry

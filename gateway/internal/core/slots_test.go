@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -31,6 +32,7 @@ type slotModule struct {
 	stop  modules.StopSlot
 	steps *slotSteps
 	core  modules.SchildCore
+	store *store.Store // of Connect
 }
 
 type slotSteps struct {
@@ -43,6 +45,15 @@ type slotSteps struct {
 func (m *slotModule) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	m.core = c
 	return m, nil
+}
+
+func (m *slotModule) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	m.store = found.Database()
+	return nil
 }
 
 func (m *slotModule) StartSlot() modules.StartSlot { return m.start }
@@ -62,7 +73,7 @@ func (m *slotModule) Stop() {
 	if _, _, err := m.core.Audit.List(context.Background(), auditlog.Filter{}, "", 1); err == nil {
 		open = append(open, "audit")
 	}
-	if _, err := m.core.Store.Get(context.Background(), "nothing"); errors.Is(err, store.ErrNotFound) {
+	if _, err := m.store.Get(context.Background(), "nothing"); errors.Is(err, store.ErrNotFound) {
 		open = append(open, "store")
 	}
 	m.steps.mu.Lock()

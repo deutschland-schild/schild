@@ -123,7 +123,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Types instead of `any`:** Modules find each other through Go interfaces, not through names of commands.
 - **Look up other modules once, in `Connect`:** A service that needs another module implements `modules.ConnectsToOthers`. The core calls `Connect(others modules.Others) error` once, after every module was built and before any loads what it has stored. It looks with `modules.FindRequired`, `modules.FindOrAbsent` or `modules.All` and keeps the result in a field; an error refuses the config. No lookup in a request, a call or a loop. `SchildCore.Services` is going away.
 - **`Connect` only wires:** It asks another module for nothing but a part that its `Build` has made, such as `Group()` of `cluster`. The other one may not be connected yet and has not loaded what it has stored. So the order of the modules never counts.
-- **Read what is stored in `Load`:** A service with stored state implements `modules.LoadsStoredState`. The core calls `Load(ctx) error` once, after `Connect` of every module and before `Start` of any. An error refuses the config. Another module found in `Connect` may be called there, but it may not have loaded yet.
+- **Read what is stored in `Load`:** A service with stored state finds the storage in `Connect`, `modules.FindRequired[storage.Storage](others)`, keeps its `Database()` in a field and implements `modules.LoadsStoredState`. The core calls `Load(ctx) error` once, after `Connect` of every module and before `Start` of any. An error refuses the config. Another module found in `Connect` may be called there, but it may not have loaded yet.
 - **Say whether you can work without the other module:** `modules.FindRequired` refuses a build that lacks it, and the error names what is missing. `modules.FindOrAbsent(others, cluster.Alone)` goes on without it. Two modules for the same task are an error in both.
 - **Who defines an interface defines the value for "not there":** `geo.NoGeo` lies next to `geo.Geo`. It is a real value that does nothing, so the caller calls it without a check for `nil`. The name is `No<Thing>`, or a word that says it better, such as `cluster.Alone`.
 - **Name a slot for the start and one for the stop:** `StartSlot()` and `StopSlot()` of a service say when it starts and stops among the others. The entries stand in their order in [slots.go](internal/core/modules/slots.go), and the core orders the modules by nothing else. Most services take `StartSlotFeatures` and `StopSlotFeatures`. A service that takes events or requests takes `StartSlotListeners` and `StopSlotListeners`, so that it sees the last one. The modules of one slot have no order among them. When an order between two of them matters, add an entry to the enum. It may carry the name of a module, such as `StopSlotMonitoring`.
@@ -178,7 +178,7 @@ func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
 The life of a service:
 
 1. Caddy makes an `ExportServiceFactory` for every config, a reload included, and fills in its settings from `apps.schild.modules.export`. `Provision` sets the defaults, `Validate` refuses wrong values.
-2. `Build` makes the service from its settings and reads the files with secrets. It knows no other module, opens no connection and starts nothing: the config can still be refused.
+2. `Build` makes the service from its settings and reads the files with secrets. It knows no other module, opens no connection and starts nothing: the config can still be refused. A stored value that it needs already it reads with `storage.OpenForReading`.
 3. `Connect` looks up the other modules the service needs and keeps them in fields. `export` needs none, so it has no `Connect`.
 4. `Load` reads what the service has stored into memory. `export` stores nothing, so it has no `Load`.
 5. `Start` connects to the servers it sends to and starts the background work, in the order of `StartSlot` among all modules.
@@ -227,8 +227,8 @@ func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 ```
 
 - `Take(c, create)` returns the state of this gateway. `create` runs for its first config only.
-- `TakeOrLoad(c, load)` is for a state that can fail to be made. After an error nothing stays behind.
-- What is stored gets into the state in `Load` of the service. At a reload the state from the pool has it already, and `Load` reads nothing again.
+- `TakeOrLoad(c, load)` is for a state that can fail to be made, such as the open database of `storage`. After an error nothing stays behind. It is not for reading what is stored.
+- What is stored gets into the state in `Load` of the service. At a reload the state from the pool has it already, and `Load` reads nothing again: a field `loaded` of the state says so.
 - The state has a method `Destruct() error` that closes what it holds. Without it the code does not compile. If there is nothing to close, it is empty.
 
 **What happens behind it:** The pool tells the core what to give back (`SchildCore.AtConfigEnd`). The core does it when the config has ended or was refused, also when another module refused it. If the gateway ends too, it stops first. `Destruct` runs when the last config has given the state back.
@@ -239,4 +239,4 @@ func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 - Settings. The new config has its own, and both configs use the state at the same time.
 - A `Cleanup` method or a `caddy.UsagePool` of the module itself.
 
-`TestStateLiesInAStatePool` in [feature_shape_test.go](feature_shape_test.go) checks that no module has a pool or a `Cleanup` of its own, and that a `StatePool` is a package variable in `caddymodule`. To test a module without Caddy, take [`test_config.New`](internal/apptest/test_config/test_config.go): two calls are the configs before and after a reload.
+`TestStateLiesInAStatePool` in [feature_shape_test.go](feature_shape_test.go) checks that no module has a pool or a `Cleanup` of its own, and that a `StatePool` is a package variable in `caddymodule`. To test a module without Caddy, take [`test_config.New`](internal/apptest/test_config/test_config.go): two calls are the configs before and after a reload. `test_config.Load` takes a service through `Connect` and `Load`, and `test_config.Storage` is the storage for it.
