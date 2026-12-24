@@ -572,7 +572,19 @@ State of the branch `rfc/schild-core-caddy-module`. A box is ticked when the ste
     - `monitoring` needs care: the core, `agentapi`, `dashboard` and `integrationapi` take `Numbers()` or `Requests()` before `Load`. Either `Build` makes these parts and `Load` fills them, or the callers keep the module and ask later.
     - `StatePool.TakeOrLoad` still serves the features that read the database in `Build`. It may become unnecessary when they have a `Load`.
   - `geo` opens its database files in `Build`. They are files named in the settings, not stored state, so this is not counted above.
-- [ ] `StartSlot` and `StopSlot`; `stopOthers`, `stopListeners`, `stopMonitoring` and `listens` go, and the core no longer imports `monitoring` for the order
+- [x] `StartSlot` and `StopSlot`; `stopOthers`, `stopListeners`, `stopMonitoring` and `listens` go, and the core no longer imports `monitoring` for the order
+  - The enums are the ones of section 3.11, with no entry more. `cluster` and `monitoring` take the slots of their names, `export` takes the listeners, every other feature takes `Features`. The modules of one slot may not rely on an order among them.
+  - The core refuses every value that is no slot, not only the zero value. Such a module would never start or never stop, and nothing would say so.
+  - The order of the start changes, as the enum wants it. Until now all modules started in the order of their IDs; now `cluster`, `monitoring` and `export` start before the features.
+  - The node of the group starts, stops and closes with its module. `Start`, `Stop` and `Close` are gone from `cluster.Group`. Two things differ at the end of the gateway:
+    - `cluster.db` closes before the monitoring stops, not after it. By then the features and the loops of the core and the jobs have ended.
+    - The module waits for its own loops after the core has waited for all loops. A loop of the group that hangs can make the end up to 5 seconds longer.
+  - The context with which the node asks other nodes ends together with its loops, so the end of the gateway does not wait for the answer of another node.
+  - The storage, the audit log and the events are no modules yet. The core starts and stops them itself where their slot stands, and temporary notes in `slots.go` and `gateway/ARCHITECTURE.md` say so.
+  - All background loops of the core end at the slot of the events. The jobs start right after the slot of the cluster and end with these loops. The later module `jobs` has to stop before `StopSlotCluster` too.
+  - A reload stays as it was (3.13, question 1): the new modules start, then the old ones stop in the order of the slots, but the listeners last and in the background. `EndCalls` does not run. Read in the code, not tried: calls that the old servers still answer may go on for up to 10 seconds, and a gateway that ends within that time does not wait for them, so the audit entry of such a call could be lost. This is still open.
+  - Left for the step that takes the rest of `cluster` out of the core: the join, `Open`, `Leave`, and `InService` and `Leaving`. The core still calls them.
+  - `internal/core` still imports `monitoring` for its numbers, its requests and its storage bounds. The list of exceptions of AC-1 did not get shorter.
 - [ ] `PausesChangesDuringReload` in place of `LocksWebsites.HoldLocks`
 
 **Out of the core**
