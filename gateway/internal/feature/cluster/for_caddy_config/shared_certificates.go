@@ -40,8 +40,8 @@ func shareTicketKeys(m map[string]any) {
 	}
 }
 
-// SetGracePeriod bounds how long a stop waits for running requests. A value of the
-// Caddyfile stays.
+// SetGracePeriod bounds how long a stop waits for running requests, by the setting of the
+// group. A value of the Caddyfile stays. Outside a group the hot path sets one.
 func SetGracePeriod(config map[string]any, grace time.Duration) {
 	apps, _ := config["apps"].(map[string]any)
 	h, _ := apps["http"].(map[string]any)

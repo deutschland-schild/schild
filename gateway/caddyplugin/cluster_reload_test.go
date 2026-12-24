@@ -293,6 +293,9 @@ func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(string(alone), `"grace_period":"30s"`) {
+		t.Errorf("a gateway outside a group has no grace period of 30s: %s", alone)
+	}
 	secret, err := mesh.NewSecret()
 	if err != nil {
 		t.Fatal(err)

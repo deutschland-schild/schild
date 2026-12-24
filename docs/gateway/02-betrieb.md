@@ -238,7 +238,7 @@ Wichtige Details zum Reload:
 
 - Ein Reload dauert mindestens eine halbe Sekunde, damit das alte Caddyfile bereits angenommene Verbindungen noch verarbeiten kann.
 - Offene WebSockets laufen nach einem Reload noch 5 Minuten mit dem alten Caddyfile weiter. Eine andere Zeit legst du mit `stream_close_delay` in `reverse_proxy` fest.
-- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) haben laufende Anfragen nach einem Reload noch `cluster.drain.grace_s` Zeit (Standard: 30 Sekunden); danach brechen offene Übertragungen wie große Downloads ab. Ein `grace_period` im Caddyfile hat Vorrang, auch ohne Cluster.
+- Laufende Anfragen über HTTP/3 haben nach einem Reload noch 30 Sekunden Zeit, im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) `cluster.drain.grace_s`; danach brechen offene Übertragungen wie große Downloads ab. Dieselbe Zeit haben alle laufenden Anfragen, wenn du Schild stoppst. Ein `grace_period` im Caddyfile hat Vorrang.
 - `schild reload --force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
 - Browser-Prüfung und Crawler-Regeln hängen am Namen einer Website (dem ersten Host ihres Blocks). Wenn du einen anderen Host nach vorne stellst, gelten beide Einstellungen nicht mehr für diese Website. Der Befehl warnt dann, lädt aber trotzdem (genau wie bei einem Neustart).
 - `schild reload` liest auch die `schild.yaml` neu ([Konfiguration ändern](#konfiguration-ändern)). Lehnt es dort einen Schlüssel ab, bleibt auch das alte Caddyfile aktiv.

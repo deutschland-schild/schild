@@ -35,7 +35,7 @@
 //
 // for_caddy_config has the rules of the module for that config. It refuses one with a site
 // that reaches a backend without schild, unless its site block says `schild off`. It also keeps
-// open WebSockets over a reload.
+// open WebSockets over a reload, and bounds how long a stop waits for running requests.
 //
 // # Implementation idea
 //
