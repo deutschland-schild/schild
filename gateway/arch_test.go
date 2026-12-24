@@ -54,6 +54,7 @@ var (
 		"internal/lib/decide",
 		"internal/host/failopen",
 		"internal/feature/geo",
+		"internal/feature/metrics",
 		"internal/feature/monitoring",
 		"internal/lib/pagekit",
 		"internal/feature/waf",
@@ -93,6 +94,7 @@ var (
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/integrationapi/portal_api_keys",
+		"internal/feature/metrics",
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
 		"internal/feature/servercheck",
@@ -124,6 +126,7 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
+		"internal/feature/metrics",
 		"internal/feature/waf_crowdsec",
 	}
 )
