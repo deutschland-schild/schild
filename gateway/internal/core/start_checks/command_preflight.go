@@ -7,11 +7,11 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -62,17 +62,15 @@ func runPreflight(args []string) error {
 // stored that no longer fit the configuration (FEAT-12). It only reads, and only a
 // store that exists and has this build's schema.
 func printStoredSettings(dataDir, configPath string) {
-	db := filepath.Join(dataDir, "schild.db")
-	if _, err := os.Stat(db); err != nil {
+	st, err := storage.OpenForReading(dataDir)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
 		return
-	}
-	st, err := store.Open(db)
-	if err != nil {
-		if errors.Is(err, store.ErrNeedsUpgrade) {
-			fmt.Printf("  note      %s is from an older release: schild run upgrades it at start and keeps a backup copy next to it\n", db)
-		} else {
-			fmt.Printf("  WARN      %v\n", err)
-		}
+	case errors.Is(err, store.ErrNeedsUpgrade):
+		fmt.Printf("  note      %s is from an older release: schild run upgrades it at start and keeps a backup copy next to it\n", storage.DatabasePath(dataDir))
+		return
+	case err != nil:
+		fmt.Printf("  WARN      %v\n", err)
 		return
 	}
 	defer st.Close()

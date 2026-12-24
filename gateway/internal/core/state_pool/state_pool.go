@@ -34,7 +34,7 @@ func (p *StatePool[State]) Take(c modules.SchildCore, create func() State) State
 	return state
 }
 
-// TakeOrLoad is Take for a state that can fail to load, from the database for example.
+// TakeOrLoad is Take for a state that can fail to be made, such as an open database.
 // After an error nothing stays in the pool.
 func (p *StatePool[State]) TakeOrLoad(c modules.SchildCore, load func() (State, error)) (State, error) {
 	if c.Gateway == nil {
