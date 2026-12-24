@@ -232,7 +232,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 // have some to send, and get nothing new. The end of the gateway waits for them, as for
 // every loop.
 //
-// The calls the old modules still answer go on for a while (modules.StopServer). EndCalls
+// The calls the old modules still answer go on for a while (own_listener.StopServer). EndCalls
 // is for the end of the gateway only.
 func (gw *Gateway) replaceModules(ctx context.Context, set *moduleSet) {
 	old := gw.modules.Load()

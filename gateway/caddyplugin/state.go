@@ -171,7 +171,6 @@ func newState(inst *instance, file *caddy_config.Caddyfile, loaded core.LoadedMo
 		Caddyfile:   file,
 		Load:        func(cfg []byte) error { return caddy.Load(cfg, true) },
 		Modules:     loaded,
-		Listen:      listen,
 		Log:         s.log.logger(),
 		BodyTemp:    true,
 	}

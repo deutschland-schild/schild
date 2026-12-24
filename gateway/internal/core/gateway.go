@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -60,8 +59,6 @@ type Options struct {
 	Caddyfile *caddy_config.Caddyfile
 	// Modules are those of the first config.
 	Modules LoadedModules
-	// Listen opens the listeners of the modules, nil for none (tests).
-	Listen func(addr string) (net.Listener, error)
 	// Load gives Caddy a config, nil in tests without Caddy.
 	Load func(cfgJSON []byte) error
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 )
 
 // DashboardService is the dashboard of one config:
@@ -115,9 +116,9 @@ func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.Sch
 		audit: c.Audit, sites: c.Sites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
-	if listener.Enabled && c.Listen != nil {
+	if listener.Enabled && !c.NoListeners {
 		var err error
-		if s.listener, err = listenDashboard(c.Listen, listener, c.Log); err != nil {
+		if s.listener, err = listenDashboard(listener, c.Log); err != nil {
 			return nil, err
 		}
 	}
@@ -201,7 +202,7 @@ func (s *DashboardService) EndCalls(ctx context.Context) {
 func (s *DashboardService) Stop() {
 	s.endStreams()
 	if listener := s.listener; listener != nil && listener.server != nil {
-		modules.StopServer(listener.bound, listener.server)
+		own_listener.StopServer(listener.bound, listener.server)
 	}
 }
 

@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/for_agent_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
 )
 
@@ -111,7 +112,7 @@ func (*IntegrationAPIService) StopSlot() modules.StopSlot { return modules.StopS
 // logged and never stops the gateway.
 func (s *IntegrationAPIService) Start() {
 	c := s.settings
-	if !c.Enabled || s.core.Listen == nil {
+	if !c.Enabled || s.core.NoListeners {
 		return
 	}
 	s.listener.mu.Lock()
@@ -120,7 +121,7 @@ func (s *IntegrationAPIService) Start() {
 	fail := func(err error) {
 		s.log.Error("integration API listener not started (request handling is not affected)", "addr", addr, "err", err)
 	}
-	ln, err := s.core.Listen(addr)
+	ln, err := own_listener.Listen(addr)
 	if err != nil {
 		fail(err)
 		return
@@ -142,7 +143,7 @@ func (s *IntegrationAPIService) Start() {
 	s.listener.srv = srv
 	s.listener.stop = func() {
 		close(stopped)
-		modules.StopServer(ln, srv)
+		own_listener.StopServer(ln, srv)
 	}
 	go func() {
 		err := srv.Serve(ln)

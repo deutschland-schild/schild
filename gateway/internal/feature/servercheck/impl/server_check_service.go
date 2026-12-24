@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -133,7 +134,7 @@ func (s *ServerCheckService) Start() {
 // logged, never fatal: agents must not affect request handling.
 func (s *ServerCheckService) startListener() {
 	log := s.core.Log
-	if !s.agentsEnabled() || s.core.Listen == nil {
+	if !s.agentsEnabled() || s.core.NoListeners {
 		return
 	}
 	srv, err := s.NewAgentServer()
@@ -145,7 +146,7 @@ func (s *ServerCheckService) startListener() {
 	failed := func(err error) {
 		log.Error("agent listener stopped (request handling is not affected)", "listen", srv.Addr, "err", err)
 	}
-	ln, err := s.core.Listen(srv.Addr)
+	ln, err := own_listener.Listen(srv.Addr)
 	if err != nil {
 		failed(err)
 		return
@@ -154,7 +155,7 @@ func (s *ServerCheckService) startListener() {
 	stopped := make(chan struct{})
 	s.endStarted = append(s.endStarted, func() {
 		close(stopped)
-		modules.StopServer(ln, srv)
+		own_listener.StopServer(ln, srv)
 	})
 	go func() {
 		defer func() {

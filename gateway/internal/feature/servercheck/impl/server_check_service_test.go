@@ -54,8 +54,7 @@ func testCore(t *testing.T) (modules.SchildCore, config.ServerCheckConfig) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return modules.SchildCore{Store: st, DataDir: dir, Log: testLog(), Config: func() *contractconfig.Site { return cfg },
-		Listen: func(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }}, settings
+	return modules.SchildCore{Store: st, DataDir: dir, Log: testLog(), Config: func() *contractconfig.Site { return cfg }}, settings
 }
 
 // TestStopLetsAReportEnd: Stop frees the port at once, ends the loop, and a
