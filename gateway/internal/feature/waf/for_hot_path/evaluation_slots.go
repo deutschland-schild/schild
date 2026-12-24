@@ -1,4 +1,4 @@
-package gate
+package for_hot_path
 
 import (
 	"context"
@@ -11,10 +11,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
-// EvalLimits bound the WAF work of the gate in every mode (ingress and proxy).
+// EvalLimits bound the work of the rules, whatever they do with a match.
 //
 // ADR-0014 measurement, finding 1: an evaluation that ran out of its budget kept
 // running in the background, and nothing bounded how many evaluations ran at
@@ -34,7 +33,7 @@ import (
 //     always keep MaxConcurrent-MaxHeavy slots of their own;
 //   - one client may hold at most PerClient expensive evaluations at once
 //     (clients on cgnat or mobile addresses, many people behind one address,
-//     SharedFactor times as many, never more than MaxHeavy). A client is an
+//     sharedFactor times as many, never more than MaxHeavy). A client is an
 //     IPv4 address or an IPv6 /64; one IPv6 /48 together holds at most
 //     config.NetEvalShare(MaxHeavy), half the expensive slots, so whoever
 //     owns a /48 cannot collect a share per /64 and fill them (cgnat and
@@ -61,26 +60,26 @@ type EvalLimits struct {
 	// once, in bytes.
 	MemBudget int64
 	// BodyAllowance is added to the phase 2 budget per KiB of body the
-	// rules read as text, up to MaxBudget (see Gate.bodyBudget).
+	// rules read as text, up to MaxBudget (see bodyBudget).
 	BodyAllowance time.Duration
 	MaxBudget     time.Duration
 }
 
 // Defaults of EvalLimits.
 const (
-	DefaultQueueWait = 100 * time.Millisecond
-	// DefaultHeavyBody: CRS costs about 3 ms per KiB of text on the
+	defaultQueueWait = 100 * time.Millisecond
+	// defaultHeavyBody: CRS costs about 3 ms per KiB of text on the
 	// measurement machine, so 32 KiB is about 0.1 s of CPU.
-	DefaultHeavyBody = 32 << 10
-	// DefaultHeavyArgs: each argument is run through every CRS rule that
+	defaultHeavyBody = 32 << 10
+	// defaultHeavyArgs: each argument is run through every CRS rule that
 	// reads ARGS; 64 arguments are about 20 ms and 4 MiB.
-	DefaultHeavyArgs     = 64
-	DefaultHeavyQuery    = 4 << 10
+	defaultHeavyArgs     = 64
+	defaultHeavyQuery    = 4 << 10
 	DefaultMemBudget     = 1 << 30
-	DefaultBodyAllowance = 4 * time.Millisecond
-	DefaultMaxBudget     = 10 * time.Second // the schema maximum of waf.eval_timeout_ms
-	// SharedFactor multiplies PerClient for a cgnat or mobile address.
-	SharedFactor = 4
+	defaultBodyAllowance = 4 * time.Millisecond
+	defaultMaxBudget     = 10 * time.Second // the schema maximum of waf.eval_timeout_ms
+	// sharedFactor multiplies PerClient for a cgnat or mobile address.
+	sharedFactor = 4
 )
 
 // Cost model of one evaluation (measured with Coraza 3.8.1 and CRS 4 at
@@ -93,8 +92,8 @@ const (
 	memPerByte = 32
 )
 
-// DefaultEvalLimits derives the slots from GOMAXPROCS.
-func DefaultEvalLimits() EvalLimits { return EvalLimits{}.norm() }
+// defaultEvalLimits derives the slots from GOMAXPROCS.
+func defaultEvalLimits() EvalLimits { return EvalLimits{}.norm() }
 
 func (l EvalLimits) norm() EvalLimits {
 	if l.MaxConcurrent <= 0 {
@@ -111,16 +110,16 @@ func (l EvalLimits) norm() EvalLimits {
 		l.MaxHeavy = exp
 	}
 	if l.QueueWait <= 0 {
-		l.QueueWait = DefaultQueueWait
+		l.QueueWait = defaultQueueWait
 	}
 	if l.HeavyBody <= 0 {
-		l.HeavyBody = DefaultHeavyBody
+		l.HeavyBody = defaultHeavyBody
 	}
 	if l.HeavyArgs <= 0 {
-		l.HeavyArgs = DefaultHeavyArgs
+		l.HeavyArgs = defaultHeavyArgs
 	}
 	if l.HeavyQuery <= 0 {
-		l.HeavyQuery = DefaultHeavyQuery
+		l.HeavyQuery = defaultHeavyQuery
 	}
 	if l.PerClient <= 0 {
 		l.PerClient = max(2, l.MaxHeavy/3)
@@ -129,15 +128,15 @@ func (l EvalLimits) norm() EvalLimits {
 		l.MemBudget = DefaultMemBudget
 	}
 	if l.BodyAllowance <= 0 {
-		l.BodyAllowance = DefaultBodyAllowance
+		l.BodyAllowance = defaultBodyAllowance
 	}
 	if l.MaxBudget <= 0 {
-		l.MaxBudget = DefaultMaxBudget
+		l.MaxBudget = defaultMaxBudget
 	}
 	return l
 }
 
-// Shape is what the gate knows about a request before an evaluation phase.
+// Shape is what is known of a request before an evaluation phase.
 type Shape struct {
 	QueryArgs  int
 	QueryBytes int
@@ -146,7 +145,7 @@ type Shape struct {
 	// costs like a long query does.
 	TargetBytes int
 	Cookies     int
-	Body        for_hot_path.BodyInfo // zero before the body is read
+	Body        BodyInfo // zero before the body is read
 }
 
 // textBytes are the body bytes the rules read as text: a whole body, or the
@@ -210,7 +209,7 @@ func newEvalPool(l EvalLimits) *evalPool {
 // share is the number of expensive evaluations one client may run at once.
 func (p *evalPool) share(c Cost) int {
 	if c.Shared {
-		return min(p.lim.MaxHeavy, p.lim.PerClient*SharedFactor)
+		return min(p.lim.MaxHeavy, p.lim.PerClient*sharedFactor)
 	}
 	return min(p.lim.MaxHeavy, p.lim.PerClient)
 }
@@ -345,10 +344,10 @@ func (p *evalPool) acquire(c Cost) (release func(), ok bool) {
 
 // SetEvalLimits replaces the evaluation limits. Evaluations in flight finish
 // on the slots they hold.
-func (g *Gate) SetEvalLimits(l EvalLimits) { g.evals.Store(newEvalPool(l)) }
+func (s *InspectStage) SetEvalLimits(l EvalLimits) { s.evals.Store(newEvalPool(l)) }
 
 // EvalLimits returns the active evaluation limits.
-func (g *Gate) EvalLimits() EvalLimits { return g.evals.Load().lim }
+func (s *InspectStage) EvalLimits() EvalLimits { return s.evals.Load().lim }
 
 // EvalStats are counters of the evaluation slots (tests and status).
 type EvalStats struct {
@@ -362,8 +361,8 @@ type EvalStats struct {
 }
 
 // EvalStats returns the counters of the active pool.
-func (g *Gate) EvalStats() EvalStats {
-	p := g.evals.Load()
+func (s *InspectStage) EvalStats() EvalStats {
+	p := s.evals.Load()
 	return EvalStats{InFlight: p.inFlight.Load(), HeavyInFlight: p.heavyInFlight.Load(), MemInUse: p.memInUse.Load(), Waiting: p.waiting.Load(),
 		Busy: p.busy.Load(), ClientBusy: p.clientBusy.Load(), Cancelled: p.cancelled.Load()}
 }
@@ -377,12 +376,12 @@ const (
 	evalBusy
 )
 
-// runEval runs f (one WAF phase on the transaction tx belongs to) on a slot
-// and waits at most budget. On timeout the evaluation is cancelled and the
-// request answered at once; a background goroutine waits until f has
-// stopped, then calls closeTx and frees the slot. f never outlives its slot.
-func (g *Gate) runEval(cost Cost, budget time.Duration, c waf.Cancel, f func(), closeTx func()) evalResult {
-	p := g.evals.Load()
+// runEval runs f (one phase of a transaction) on a slot and waits at most
+// budget. On timeout the evaluation is cancelled and the request answered at
+// once; a background goroutine waits until f has stopped, then calls closeTx
+// and frees the slot. f never outlives its slot.
+func (s *InspectStage) runEval(cost Cost, budget time.Duration, c waf.Cancel, f func(), closeTx func()) evalResult {
+	p := s.evals.Load()
 	release, ok := p.acquire(cost)
 	if !ok {
 		return evalBusy

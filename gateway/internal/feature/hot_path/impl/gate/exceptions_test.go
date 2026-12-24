@@ -2,16 +2,15 @@ package gate
 
 import (
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // The local exceptions of the ADR-0014 measurement (runbook pattern 9.4) and
@@ -27,30 +26,29 @@ SecRule ARGS:probe "@contains quietattack" "id:1000202,phase:2,pass,nolog,setvar
 SecRule ARGS:probe "@contains quietblock" "id:1000203,phase:2,deny,nolog,status:403"
 `
 
-func analyseWith(t *testing.T, inst *engine.Instance, target, body string) *waf.Analysis {
+func analyseWith(t *testing.T, inst *engine.Instance, target, body string) hot_path.InspectionFindings {
 	t.Helper()
 	r := httptest.NewRequest("POST", target, strings.NewReader(body))
 	r.Host = "shop.example"
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
 	r.Header.Set("Accept", "text/html")
-	tx, c := inst.NewTransaction()
-	defer func() { c.Finish(); _ = tx.Close() }()
-	for_hot_path.ProcessHeaders(tx, r, "198.51.100.77", 40000)
-	if _, _, err := for_hot_path.ReadBody(tx, r, hard_limits.DefaultLimits); err != nil {
+	// Every repository blocks here.
+	w := newTestWAF()
+	w.SetTimeout(time.Minute)
+	w.Swap(inst)
+	facts := hot_path.RequestFacts{Client: netip.MustParseAddr("198.51.100.77"), ClientPort: 40000, Start: time.Now(), Mode: decide.ModeAutoblock}
+	inspection, err := w.Inspect(r, hot_path.InspectRequest{Facts: facts, Limits: hard_limits.DefaultLimits})
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = tx.ProcessRequestBody()
-	a := inst.Analyze(tx.MatchedRules())
-	// The gate's decision marks which matches may count (every repository
-	// blocks here).
-	(&Gate{Exceptions: released_clients.NewReleasedClients()}).applyRules(&reqInfo{analysis: a, facts: hot_path.RequestFacts{Start: time.Now()}, mods: &Modules{WAF: &testWAF{}}}, &Settings{Mode: "autoblock"})
-	return a
+	defer func() { _ = inspection.Close() }()
+	return inspection.Findings()
 }
 
-func ids(a *waf.Analysis) map[int]bool {
+func ids(found hot_path.InspectionFindings) map[int]bool {
 	out := map[int]bool{}
-	for _, m := range a.Matches {
+	for _, m := range found.Rules {
 		out[m.ID] = true
 	}
 	return out
@@ -76,14 +74,14 @@ func TestLocalExceptionsAreNoWAFHits(t *testing.T) {
 	if m := ids(a); !m[1000102] || !m[1000103] || m[942100] {
 		t.Fatalf("login matches: %v", m)
 	}
-	if got := wafRuleIDs(&reqInfo{analysis: a}); len(got) != 0 {
+	if got := a.CountedRules; len(got) != 0 {
 		t.Fatalf("exceptions counted as WAF hits: %v", got)
 	}
 
 	// Local detection and blocking rules and CRS points still count.
 	a = analyseWith(t, inst, "/login", "probe=localattack+localblock&password=x")
 	got := map[int]bool{}
-	for _, id := range wafRuleIDs(&reqInfo{analysis: a}) {
+	for _, id := range a.CountedRules {
 		got[id] = true
 	}
 	if !got[1000200] || !got[1000201] || got[1000102] || got[1000103] {
@@ -92,14 +90,14 @@ func TestLocalExceptionsAreNoWAFHits(t *testing.T) {
 	// Detections with nolog are findings too.
 	a = analyseWith(t, inst, "/login", "probe=quietattack+quietblock&password=x")
 	got = map[int]bool{}
-	for _, id := range wafRuleIDs(&reqInfo{analysis: a}) {
+	for _, id := range a.CountedRules {
 		got[id] = true
 	}
 	if !got[1000202] || !got[1000203] {
 		t.Fatalf("nolog detections not counted: %v", got)
 	}
 	a = analyseWith(t, inst, "/contact", "msg=%3Cscript%3Ealert(1)%3C%2Fscript%3E")
-	if len(wafRuleIDs(&reqInfo{analysis: a})) == 0 {
+	if len(a.CountedRules) == 0 {
 		t.Fatal("CRS findings no longer count")
 	}
 }

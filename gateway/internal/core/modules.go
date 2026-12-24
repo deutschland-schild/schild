@@ -106,10 +106,10 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			return gw.Config()
 		},
 		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
-		ForBehaviour: modules.ForBehaviour{Released: gw.Released, Incident: func(incident *store.Incident) { gw.HotPath().QueueIncident(incident) }, SettingsChanged: gw.noteChangedSettings}, ForMonitoring: gw.forMonitoring(),
-		ForHotPath:  modules.ForHotPath{Resolver: gw.resolver, RulesOff: func() bool { return !gw.rulesOn.Load() }, Counters: gw.counters, Released: gw.Released, Summary: gw.addSummary},
-		ForCluster:  gw.forCluster(),
-		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
+		ForBehaviour: modules.ForBehaviour{Released: gw.Released, Incident: func(incident *store.Incident) { gw.HotPath().QueueIncident(incident) }, SettingsChanged: gw.noteChangedSettings},
+		ForHotPath:   modules.ForHotPath{Resolver: gw.resolver, RulesOff: func() bool { return !gw.rulesOn.Load() }, Counters: gw.counters, Summary: gw.addSummary},
+		ForCluster:   gw.forCluster(),
+		ForAgentAPI:  gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 
 // makeModules takes the modules of a config with the settings next through Build, Connect

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -16,15 +17,21 @@ type InspectStage interface {
 	// Ready: there are rules. A request that comes before is refused, and nobody reads its
 	// body.
 	Ready() bool
-	// Inspect reads r.Body, which the hot path has put its guard around. It returns a
-	// *BodyReadError or an *EvaluationError when it could not inspect the request. The
-	// Inspection is never nil, also with an error, and the hot path always closes it.
+	// Inspect reads r.Body, which the hot path has put its guard around, within the limits
+	// of the request. It reads on the goroutine of the caller, and closes r.Body as soon as
+	// it needs no more of it: the next body gets its place then, not after the rules.
+	//
+	// It returns a *BodyReadError or an *EvaluationError when it could not inspect the
+	// request. The Inspection is never nil, also with an error, and the hot path always
+	// closes it.
 	Inspect(r *http.Request, request InspectRequest) (Inspection, error)
 }
 
 // InspectRequest is what the hot path tells the inspection.
 type InspectRequest struct {
 	Facts RequestFacts
+	// Limits are what the body may not be over, in size and in shape.
+	Limits hard_limits.Limits
 	// BodyGone is called once, when the memory and the temporary files of the body are
 	// free again. After EvaluationTookTooLong that can be later than Close, and from
 	// another goroutine.
@@ -41,8 +48,8 @@ type Inspection interface {
 	// Close.
 	Body() (io.Reader, error)
 	BodyBytes() int64
-	// Duration is how long the rules ran, without the wait for a free slot and the time in
-	// which the body came in.
+	// Duration is how long the rules took, with the wait for a free slot and without the time
+	// in which the body came in.
 	Duration() time.Duration
 	Close() error
 }

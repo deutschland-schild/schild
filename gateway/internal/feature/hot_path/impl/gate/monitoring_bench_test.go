@@ -52,7 +52,7 @@ func BenchmarkGateMonitoring(b *testing.B) {
 	} {
 		b.Run(bm.name, func(b *testing.B) {
 			res, _ := clientip.New(nil, nil)
-			g := New(Settings{Mode: decide.ModeAutoblock, EvalTimeout: time.Second, Resolver: res})
+			g := New(Settings{Mode: decide.ModeAutoblock, Resolver: res})
 			g.RulesOff = func() bool { return true }
 			g.SetReady(true)
 			g.siteID = func(string) string { return "shop.example" }

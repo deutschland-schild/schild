@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -34,7 +35,7 @@ func (l *bodyLimiter) admitRequest(lim bodylimit.RequestLimits, ip netip.Addr, n
 	known := ip.IsValid()
 	client, network := "", ""
 	if known {
-		client, network = clientKey(ip), bodyNetKey(ip)
+		client, network = clientip.ClientKey(ip), bodyNetKey(ip)
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()

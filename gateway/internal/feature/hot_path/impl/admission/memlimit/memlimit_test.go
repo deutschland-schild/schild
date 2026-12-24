@@ -199,15 +199,3 @@ func TestFollowerWithoutALimit(t *testing.T) {
 		t.Fatal("the brake runs")
 	}
 }
-
-func TestEvalBudget(t *testing.T) {
-	if b := EvalBudget(Result{Limit: 3 << 30}, 1); b != 3<<29 {
-		t.Fatalf("half of the limit: %d", b)
-	}
-	if b := EvalBudget(Result{Limit: 64 << 20}, 1); b != 64<<20 {
-		t.Fatalf("floor: %d", b)
-	}
-	if b := EvalBudget(Result{}, 7); b != 7 {
-		t.Fatalf("no limit: %d", b)
-	}
-}

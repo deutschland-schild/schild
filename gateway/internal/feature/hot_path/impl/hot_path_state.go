@@ -51,16 +51,12 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	bodies, requests := bodyLimits(cfg, mem, c.Log)
 	s.Connections = s.newConnectionLimits(c, requests)
 	s.Gate = gate.New(gate.Settings{Mode: cfg.Mode, Limits: hard_limits.Limits{Body: int64(cfg.WAF.RequestBodyLimitBytes), Raw: cfg.WAF.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
-		Body: bodies, Requests: requests, EvalTimeout: time.Duration(cfg.WAF.EvalTimeoutMS) * time.Millisecond, Resolver: c.ForHotPath.Resolver})
-	if err := setEvaluationLimits(s.Gate, cfg, mem, c.Log); err != nil {
-		return nil, err
-	}
+		Body: bodies, Requests: requests, Resolver: c.ForHotPath.Resolver})
 	s.Gate.RulesOff = c.ForHotPath.RulesOff
 	s.Gate.Events = c.Events
 	s.Gate.Metrics = s.metrics
 	s.Gate.Log = c.Log
 	s.Gate.Counters = c.ForHotPath.Counters
-	s.Gate.Exceptions = c.ForHotPath.Released
 	s.Gate.Summary = c.ForHotPath.Summary
 	s.Gate.Sites = c.Sites
 	s.Gate.SetWaitingPage(cfg.WaitingPage.On()) // FEAT-03

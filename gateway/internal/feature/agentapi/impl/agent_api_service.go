@@ -75,6 +75,7 @@ type AgentAPIService struct {
 	pages              dashboard.Pages
 	geo                geo.Geo
 	wafRules           waf.Rules
+	inspections        waf.Inspections
 	behaviourRules     behaviour.Rules
 	monitoringSettings monitoring.Settings
 	// endpoints are of the modules that add operations to this API.
@@ -107,7 +108,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 8)
+	errs := make([]error, 9)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitoringSettings = counting.Settings()
@@ -122,6 +123,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	s.wafRules, errs[5] = modules.FindOrAbsent[waf.Rules](others, nil)
 	s.behaviourRules, errs[6] = modules.FindOrAbsent[behaviour.Rules](others, nil)
 	s.Blocks.blocks, errs[7] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
+	s.inspections, errs[8] = modules.FindOrAbsent(others, waf.NoInspections)
 	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
 	return errors.Join(errs...)
 }

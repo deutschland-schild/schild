@@ -47,9 +47,12 @@
 // after it sees it. Before the rules read a body, the admission looks whether there is
 // room for it.
 //
-// TEMPORARY: the gate still asks the contracts of some features and fills no
-// FinishedRequest. One feature after the other brings its stage in its folder for_hot_path,
-// and the gate then calls that (RFC-0174).
+// The InspectStage reads the body through the guard of the gate, which counts its bytes and
+// the pace it comes in with. Without the module waf the gate holds the body itself: hard
+// limits, scenarios and the login detection work without rules too.
+//
+// TEMPORARY: the gate still asks the contracts of the monitoring and the group. They bring
+// stages of their own (RFC-0174).
 //
 // # Implementation details
 //

@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // A checked body waits for the backend outside its transaction (ADR-0003,
@@ -37,7 +38,7 @@ type bodyWait struct {
 func (l *bodyLimiter) wait(ip netip.Addr, n int64, m *metrics.Metrics) *bodyWait {
 	w := &bodyWait{l: l, n: bodylimit.Waiting(n), m: m}
 	if ip.IsValid() {
-		w.client, w.network = clientKey(ip), bodyNetKey(ip)
+		w.client, w.network = clientip.ClientKey(ip), bodyNetKey(ip)
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()

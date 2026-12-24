@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // HotPathService is the way of a request in one config:
@@ -37,8 +36,8 @@ func NewHotPathService(state *HotPathState) *HotPathService {
 	return &HotPathService{state: state}
 }
 
-// Connect finds what the gate asks. TEMPORARY: the WAF and the monitoring have no
-// stage yet and are nil when the build lacks them (RFC-0174).
+// Connect finds what the gate asks. TEMPORARY: the monitoring has no stage yet
+// and is nil when the build lacks it (RFC-0174).
 func (s *HotPathService) Connect(others modules.Others) error {
 	found, err := modules.FindRequired[storage.Storage](others)
 	if err != nil {
@@ -85,9 +84,11 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.Group = group.GroupStage()
-	if s.asks.WAF, err = modules.FindOrAbsent[waf.Rules](others, nil); err != nil {
+	inspect, err := modules.FindOrAbsent(others, hot_path.NoInspectStage)
+	if err != nil {
 		return err
 	}
+	s.asks.Inspect = inspect.InspectStage()
 	numbers, err := modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	if err != nil {
 		return err
@@ -148,10 +149,7 @@ func (s *HotPathService) Loaded() bool { return s.state.Gate.Loaded() }
 
 func (s *HotPathService) Ready() bool { return s.state.Gate.Ready() }
 
-func (s *HotPathService) EvaluationSlots() hot_path.EvaluationSlots {
-	limits := s.state.Gate.EvalLimits()
-	return hot_path.EvaluationSlots{Running: s.state.Gate.EvalStats().InFlight, Most: limits.MaxConcurrent, QueueWait: limits.QueueWait}
-}
+func (s *HotPathService) MemoryLimit() int64 { return s.state.memory.Limit }
 
 func (s *HotPathService) ProxyMissing(now time.Time) bool { return s.state.Gate.Proxies.Missing(now) }
 

@@ -668,9 +668,9 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 	// This test counts what a reload costs. On a busy machine (the race
 	// detector in CI) a request may wait longer than the 100 ms of the queue
 	// for the WAF and is answered 503: load, not a reload.
-	lim := apptest.GateOf(b.Gateway).EvalLimits()
+	lim := apptest.InspectStageOf(b.Gateway).EvalLimits()
 	lim.QueueWait = time.Minute
-	apptest.GateOf(b.Gateway).SetEvalLimits(lim)
+	apptest.InspectStageOf(b.Gateway).SetEvalLimits(lim)
 	client := func(host string, kept, h2 bool) func() (string, error) {
 		tr := &http.Transport{DisableKeepAlives: !kept, ForceAttemptHTTP2: h2,
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true, ServerName: host}} //nolint:gosec // the test's own CA

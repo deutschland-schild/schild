@@ -7,7 +7,6 @@ package gate
 import (
 	"math"
 	mrand "math/rand/v2"
-	"mime"
 	"net/http"
 	"regexp"
 	"strings"
@@ -15,14 +14,11 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -122,7 +118,7 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	ruleIDs := g.countRules(ri, now)
 	if ri.watched != nil && !ri.stopped {
 		// Only what the behaviour reads.
-		finished := hot_path.FinishedRequest{Facts: ri.facts, Status: ri.status, Duration: dur, Forwarded: ri.forwarded, WAFCountedRules: wafRuleIDs(ri)}
+		finished := hot_path.FinishedRequest{Facts: ri.facts, Status: ri.status, Duration: dur, Forwarded: ri.forwarded, WAFCountedRules: countedRules(ri)}
 		if ri.forwarded {
 			finished.ResponseHeader = ri.sw.Header()
 		}
@@ -166,10 +162,9 @@ func (g *Gate) eventEmitted(ri *reqInfo, outcome string, now time.Time, set *Set
 	if g.Events == nil {
 		return false
 	}
-	a := ri.analysis
 	// A would_block of the crawler policy alone is sampled too (FEAT-07):
 	// a crawler must not fill the event store.
-	interesting := !ri.stopped && !ri.waiting && !ri.quiet && (outcome != decide.Passed && !ri.crawlerOnly || ri.facts.FromOwnAddress() || (a != nil && len(a.Matches) > 0))
+	interesting := !ri.stopped && !ri.waiting && !ri.quiet && (outcome != decide.Passed && !ri.crawlerOnly || ri.facts.FromOwnAddress() || len(ri.found.RuleKeys) > 0)
 	// A client that left leaves no event at all (ADR-0003).
 	emitted := ri.limit != hard_limits.ErrClientGone && (interesting || g.sample(now, set))
 	ri.sampled = emitted && !interesting
@@ -179,22 +174,22 @@ func (g *Gate) eventEmitted(ri *reqInfo, outcome string, now time.Time, set *Set
 // countRules records the hit of every matched rule in the shared counters
 // and returns their ids for the incident and the event.
 func (g *Gate) countRules(ri *reqInfo, now time.Time) []string {
-	a := ri.analysis
-	if a == nil {
-		return nil
-	}
-	c := g.Counters
-	var ruleIDs []string
-	for i := range a.Matches {
-		m := &a.Matches[i]
-		id := m.Key()
-		ruleIDs = append(ruleIDs, id)
-		if c != nil {
+	if c := g.Counters; c != nil {
+		for i, id := range ri.found.RuleKeys {
 			c.Hits.Add(id, now)
-			c.Hits.Note(id, redact.Text(m.Msg))
+			c.Hits.Note(id, ri.found.Rules[i].Msg)
 		}
 	}
-	return ruleIDs
+	return ri.found.RuleKeys
+}
+
+// countedRules are the rules of this request that a client may hit only so often
+// (waf_repeat): none for a request that a limit refused.
+func countedRules(ri *reqInfo) []int {
+	if ri.limit != nil {
+		return nil
+	}
+	return ri.found.CountedRules
 }
 
 func (g *Gate) sample(now time.Time, set *Settings) bool {
@@ -227,10 +222,9 @@ func (g *Gate) writeIncident(ri *reqInfo, ruleIDs []string, host string) {
 	sources := ri.decision.Sources
 	if ri.limit != nil {
 		reason = "limit " + ri.limit.Code
-	} else if ri.analysis != nil {
-		reason = ri.analysis.TopMsg
-		ids := blockRuleIDs(ri.analysis)
-		if len(ids) > 0 {
+	} else {
+		reason = ri.found.TopMessage
+		if ids := ri.found.BlockingRules; len(ids) > 0 {
 			reason = strings.Join(ids, ", ") + " " + reason
 		}
 	}
@@ -266,27 +260,8 @@ func (g *Gate) dropIncident(incident string) {
 	}
 }
 
-var contentTypes = map[string]string{
-	"application/x-www-form-urlencoded": "application/x-www-form-urlencoded", "multipart/form-data": "multipart/form-data",
-	"application/json": "application/json", "application/xml": "application/xml", "text/xml": "application/xml", "text/plain": "text/plain",
-}
-
-func shapeContentType(ct string) string {
-	if ct == "" {
-		return "none"
-	}
-	mt, _, err := mime.ParseMediaType(ct)
-	if err != nil {
-		return "other"
-	}
-	if v, ok := contentTypes[mt]; ok {
-		return v
-	}
-	if strings.HasSuffix(mt, "+json") {
-		return "application/json"
-	}
-	return "other"
-}
+// maxEventRules is what the schema of the events allows.
+const maxEventRules = 128
 
 func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Time, dur time.Duration) {
 	ip := ""
@@ -309,7 +284,7 @@ func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Tim
 		Client: events.Client{IP: ip, Port: ri.facts.ClientPort, Attribution: ri.facts.ClientAttribution, Allowlisted: ri.facts.FromOwnAddress(),
 			Geo: events.Geo{Country: ri.facts.Geo.Country, City: trim(ri.facts.Geo.City, 128), ASN: ri.facts.Geo.ASN, ASOrg: trim(ri.facts.Geo.ASOrg, 256), NetClass: ri.facts.Geo.NetClass}},
 		Method: method, Host: host, Path: path, Query: redact.Query(r.URL.RawQuery), Protocol: protocols[r.Proto],
-		Status: ri.status, UserAgent: ua, SessionID: session, Rules: []events.MatchedRule{}, Outcome: ri.decision.Outcome, Mode: ri.facts.Mode,
+		Status: ri.status, UserAgent: ua, SessionID: session, Rules: []events.MatchedRule{}, Score: ri.found.Score, Outcome: ri.decision.Outcome, Mode: ri.facts.Mode,
 		DurationMS: round3(float64(dur) / float64(time.Millisecond)), WAFMS: round3(float64(ri.wafTime) / float64(time.Millisecond)),
 		Sampled: ri.sampled,
 	}
@@ -322,28 +297,9 @@ func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Tim
 	if ri.decision.Outcome == decide.WouldBlock {
 		data.WouldBlockReason = ri.decision.WouldBlockReason
 	}
-	score := 0
-	if a := ri.analysis; a != nil {
-		score = a.Score
-		ct := shapeContentType(r.Header.Get("Content-Type"))
-		for _, m := range a.Matches {
-			if len(data.Rules) >= 128 {
-				break
-			}
-			mr := events.MatchedRule{ID: m.ID, Repository: m.Source, Msg: trim(redact.Text(m.Msg), 512), Severity: m.Severity}
-			if m.Source == waf.SourceInternal {
-				mr.Repository = rules.RepoCRS.String() // the engine's own rules (200000..200099)
-			}
-			if m.Hub != nil {
-				mr.Crowdsec = &events.CrowdsecRuleRef{Name: m.Hub.Name, Version: m.Hub.Version, Label: m.Hub.Label, CVEs: m.Hub.CVEs}
-			}
-			if m.Location != "" {
-				mr.MatchShape = &msg.MatchShape{Location: m.Location, ContentType: ct, LenBucket: msg.LenBucket(m.ValueLen)}
-			}
-			data.Rules = append(data.Rules, mr)
-		}
+	if n := min(len(ri.found.Rules), maxEventRules); n > 0 {
+		data.Rules = ri.found.Rules[:n]
 	}
-	data.Score = score
 	typ := events.RequestEvaluated
 	if ri.decision.Outcome == decide.Blocked && ri.incident != "" {
 		typ = events.RequestBlocked
@@ -357,7 +313,7 @@ func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Tim
 		body = eventlog.RequestData{Request: data, CheckedPaths: ri.checkedPaths}
 	}
 	g.Events.EmitWithID(ri.facts.EventID, typ, ri.facts.Start, body, eventlog.Index{
-		IP: ip, Country: ri.facts.Geo.Country, ASN: ri.facts.Geo.ASN, Method: method, Host: host, Path: path, Status: data.Status, Score: score,
+		IP: ip, Country: ri.facts.Geo.Country, ASN: ri.facts.Geo.ASN, Method: method, Host: host, Path: path, Status: data.Status, Score: data.Score,
 		Outcome: ri.decision.Outcome, Rules: ruleIDs, Incident: ri.incident, Session: session, UA: ua, Summary: summary,
 	})
 }

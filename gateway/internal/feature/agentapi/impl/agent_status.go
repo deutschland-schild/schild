@@ -76,13 +76,13 @@ func (s *AgentAPIService) getStatus(w http.ResponseWriter, r *http.Request) {
 func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 	c := s.cfg()
 	crsState, crs := waf.CRSInForce(s.wafRules)
-	maxEvals, queueWait := s.core.ForAgentAPI.EvalLimits()
+	slots := s.inspections.EvaluationSlots()
 	allowed, _ := s.store.ListAllow(ctx)
 	return agentSettings{
 		Profile: profileOf(c), ConfigSHA256: s.core.ForAgentAPI.ConfigVersion(),
 		Retention: retentionSettings{RawIPDays: c.Retention.RawIPDays, EventsDays: c.Retention.EventsDays, MaxSizeMB: c.Retention.MaxSizeMB, SummariesDays: c.Retention.SummariesDays},
 		WAF: wafSettings{CRSEnabled: crsState != rules.StateOff, ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
-			EvalTimeoutMS: c.WAF.EvalTimeoutMS, MaxConcurrentEvals: max(1, maxEvals), QueueWaitMS: max(1, int(queueWait/time.Millisecond))},
+			EvalTimeoutMS: c.WAF.EvalTimeoutMS, MaxConcurrentEvals: max(1, slots.Most), QueueWaitMS: max(1, int(slots.QueueWait/time.Millisecond))},
 		Behaviour:        s.behaviourSettings(),
 		Monitoring:       monitoringSettings{Enabled: s.monitoringSettings.Enabled, Host: s.monitoringSettings.Host, Keep: s.monitoringSettings.Keep},
 		AllowlistEntries: len(allowed),

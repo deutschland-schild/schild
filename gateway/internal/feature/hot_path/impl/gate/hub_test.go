@@ -17,13 +17,12 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -79,7 +78,7 @@ func hubEnv(t *testing.T, mode string, h rules.Input) (*tenv, *fakeRules) {
 	e := newEnv(t, mode)
 	useEngine(e.g, inst)
 	f := &fakeRules{in: map[rules.Repository]rules.Input{rules.RepoCrowdsec: h}}
-	e.g.mods.Load().WAF.(*testWAF).repos = f
+	wafOf(e.g).repos = f
 	return e, f
 }
 
@@ -121,18 +120,6 @@ func TestHubDetectNeverBlocks(t *testing.T) {
 	}
 }
 
-// Nothing of a match in detect may feed a counter that later blocks.
-func TestHubDetectFeedsNoBehaviourCounter(t *testing.T) {
-	ri := &reqInfo{analysis: &waf.Analysis{Matches: []waf.Match{{ID: 60000000, Source: waf.SourceCrowdsec, Hub: &waf.HubRule{BaseID: 60000000}}}}}
-	if got := wafRuleIDs(ri); len(got) != 0 {
-		t.Fatalf("waf_repeat input: %v", got)
-	}
-	ri.analysis.Matches[0].Counts = true
-	if got := wafRuleIDs(ri); len(got) != 1 {
-		t.Fatalf("a real block must count: %v", got)
-	}
-}
-
 func TestHubEffectTable(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -161,7 +148,7 @@ func TestHubEffectTable(t *testing.T) {
 				e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: "never"}})
 			}
 			if c.except {
-				e.g.Exceptions.Add(netip.MustParseAddr(ip), []string{CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))
+				wafOf(e.g).released.Add(netip.MustParseAddr(ip), []string{for_hot_path.CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))
 			}
 			if got := e.sendFrom(ip, "GET", hubAttack, "", "", nil); got != c.status {
 				t.Fatalf("status %d, want %d", got, c.status)
@@ -246,7 +233,7 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 		if sk != nil {
 			t.Fatal(sk)
 		}
-		cur := e.g.mods.Load().WAF.(*testWAF).Current()
+		cur := wafOf(e.g).Current()
 		cfg := cur.Config
 		cfg.Hub = append(append([]waf.HubRule{}, cfg.Hub...), waf.HubRule{Name: r2.Name, Version: r2.Version, BaseID: r2.BaseID, Groups: r2.SecLang})
 		inst, err := engine.Build(cfg)
@@ -305,12 +292,5 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 				t.Fatalf("%d blocked events", n)
 			}
 		})
-	}
-	ri := &reqInfo{analysis: &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}, facts: hot_path.RequestFacts{Start: time.Now()},
-		mods: &Modules{WAF: &testWAF{repos: &fakeRules{in: map[rules.Repository]rules.Input{rules.RepoCRS: {State: rules.StateDetect, Origin: rules.OriginRelease}}}}}}
-	g := &Gate{Exceptions: released_clients.NewReleasedClients()}
-	g.applyRules(ri, &Settings{Mode: decide.ModeAutoblock})
-	if got := wafRuleIDs(ri); len(got) != 0 || len(ri.hits) != 1 || ri.hits[0].Action != rules.ActionWouldBlock || ri.hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {
-		t.Fatalf("crs in detect: ids %v, hits %+v", got, ri.hits)
 	}
 }

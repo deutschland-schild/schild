@@ -232,12 +232,3 @@ func (f *Follower) Follow() (s Stat, ok bool) {
 	}
 	return s, true
 }
-
-// EvalBudget is the memory budget for expensive WAF evaluations: half of the
-// limit, at least 64 MiB; def without a limit.
-func EvalBudget(r Result, def int64) int64 {
-	if r.Limit <= 0 {
-		return def
-	}
-	return max(r.Limit/2, 64<<20)
-}

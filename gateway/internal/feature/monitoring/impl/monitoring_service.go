@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // MonitoringService is the monitoring of one config: it tells the counting, which
@@ -42,11 +43,12 @@ func NewMonitoringService(c modules.SchildCore, cfg config.MonitoringConfig, s *
 func (m *MonitoringService) Connect(others modules.Others) error {
 	catalogue, botsErr := modules.FindOrAbsent[bots.Bots](others, nil)
 	system, systemErr := modules.FindOrAbsent(others, monitoring.UnknownOperatingSystem)
-	m.connected = connectedModules{bots: catalogue, operatingSystem: system.OperatingSystemSource(), observers: modules.All[monitoring.RequestObserver](others)}
+	inspections, inspectionsErr := modules.FindOrAbsent(others, waf.NoInspections)
+	m.connected = connectedModules{bots: catalogue, inspections: inspections, operatingSystem: system.OperatingSystemSource(), observers: modules.All[monitoring.RequestObserver](others)}
 	with, metricsErr := modules.FindOrAbsent(others, metrics.NoMetrics)
 	var storageErr error
 	m.storage, storageErr = modules.FindRequired[storage.Storage](others)
-	if err := errors.Join(botsErr, systemErr, metricsErr, storageErr); err != nil {
+	if err := errors.Join(botsErr, systemErr, inspectionsErr, metricsErr, storageErr); err != nil {
 		return err
 	}
 	m.state.useMetrics(with.Metrics())

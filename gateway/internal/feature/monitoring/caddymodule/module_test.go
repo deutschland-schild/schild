@@ -108,7 +108,7 @@ func TestWhatTheGatewayHandsOver(t *testing.T) {
 		m := h.Gateway.Monitor.(*impl.Monitor)
 		now := time.Now()
 		m.Sample(now)
-		s, limits, retention := m.Snapshot(now).Schild, apptest.GateOf(h.Gateway).EvalLimits(), h.Gateway.Config().Retention
+		s, limits, retention := m.Snapshot(now).Schild, apptest.InspectStageOf(h.Gateway).EvalLimits(), h.Gateway.Config().Retention
 		if s.EvalSlotsMax != int64(limits.MaxConcurrent) || s.EventQueueCapacity < 2 || s.StoreBytes == 0 || s.StoreMaxBytes != int64(retention.MaxSizeMB)<<20 {
 			t.Errorf("%s: %+v", when, s)
 		}
@@ -326,8 +326,7 @@ func core(t *testing.T) (modules.SchildCore, modules.SchildService) {
 	t.Cleanup(func() { _ = st.Close() })
 	cfg, log := &config.Site{}, slog.New(slog.DiscardHandler)
 	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
-		Events: eventlog.New(st, "test", nil, log), Started: time.Now(),
-		ForMonitoring: modules.ForMonitoring{EvalSlots: func() (used, most int64) { return 0, 1 }}}, test_config.Storage(st)
+		Events: eventlog.New(st, "test", nil, log), Started: time.Now()}, test_config.Storage(st)
 }
 
 // aTick waits for the first second of the counting: a monitor that ends before it

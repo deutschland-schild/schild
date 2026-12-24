@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // Incident aggregation (v0.5, ADR-0011, contracts/storage-bounds.md section 3):
@@ -148,29 +148,11 @@ func (a *aggregator) retry(missing []store.IncidentHits, tries map[string]int) {
 	}
 }
 
-// blockRuleIDs are the rule ids that caused a WAF block (rules with points
-// and every non-CRS rule; a hub rule by its base id and only when it
-// blocked).
-func blockRuleIDs(a *waf.Analysis) (ids []string) {
-	if a == nil {
-		return nil
-	}
-	for _, m := range a.Matches {
-		if m.Source == waf.SourceCrowdsec && !m.Counts {
-			continue
-		}
-		if m.Points > 0 || m.Source != "crs" {
-			ids = append(ids, m.Key())
-		}
-	}
-	return ids
-}
-
 // drawIncident sets the incident number of a request blocked by the WAF or
 // a request limit (ADR-0011 aggregation). Without a client address the request
 // gets its own incident.
 func (g *Gate) drawIncident(ri *reqInfo) {
-	ck := clientKey(ri.facts.Client)
+	ck := clientip.ClientKey(ri.facts.Client)
 	if ck == "" || g.agg == nil {
 		ri.incident = events.NewIncident()
 		return
@@ -180,7 +162,7 @@ func (g *Gate) drawIncident(ri *reqInfo) {
 	if ri.limit != nil {
 		limit = ri.limit.Code
 	} else {
-		rules = blockRuleIDs(ri.analysis)
+		rules = ri.found.BlockingRules
 	}
 	ri.aggKey = aggKey{client: ck, rule: storage.RuleKey(rules, limit)}
 	ri.incident, ri.joined = g.agg.assign(ri.aggKey, ri.facts.Start.UnixMilli(), events.NewIncident)

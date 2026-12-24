@@ -22,4 +22,5 @@ func TestStandardBuildHasEveryStage(t *testing.T) {
 	core.RunningModule[hot_path.ProvidesBehaviourStage](t, gw)
 	core.RunningModule[hot_path.ProvidesHumanCheckStage](t, gw)
 	core.RunningModule[hot_path.ProvidesGroupStage](t, gw)
+	core.RunningModule[hot_path.ProvidesInspectStage](t, gw)
 }

@@ -3,42 +3,35 @@ package gate
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
-
-	"github.com/corazawaf/coraza/v3/types"
 
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
 // New returns a gate. Call Run to start the incident writer.
 func New(s Settings) *Gate {
-	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}), Exceptions: released_clients.NewReleasedClients(),
+	g := &Gate{Now: time.Now, incidents: make(chan *store.Incident, 4096), flushes: make(chan chan struct{}),
 		agg: newAggregator(storage.MaxOpenAggregates)}
 	g.UseModules(NoModules())
 	g.sessionKey = make([]byte, 32)
 	_, _ = rand.Read(g.sessionKey)
 	g.SetSettings(s)
-	g.SetEvalLimits(EvalLimits{})
 	return g
 }
 
 // SetSettings swaps the runtime settings.
 func (g *Gate) SetSettings(s Settings) {
-	if s.EvalTimeout <= 0 {
-		s.EvalTimeout = time.Second
-	}
 	if s.EventsPerSecond == 0 {
 		s.EventsPerSecond = 20
 	}
@@ -53,17 +46,17 @@ func (g *Gate) SetSettings(s Settings) {
 // Settings returns the current settings.
 func (g *Gate) Settings() Settings { return *g.settings.Load() }
 
-// SetReady marks the gate ready (after the first WAF instance exists).
+// SetReady marks the gate ready (after the first rules exist).
 func (g *Gate) SetReady(v bool) { g.ready.Store(v) }
 
-// Loaded reports whether the gate can inspect requests: it has a WAF
-// instance, or the operator wants no rules.
+// Loaded reports whether the gate can inspect requests: there are rules, or the
+// operator wants none.
 func (g *Gate) Loaded() bool {
 	if !g.ready.Load() {
 		return false
 	}
-	if m := g.mods.Load().WAF; m != nil {
-		return m.Instance() != nil
+	if m := g.mods.Load(); !m.nobodyInspects() {
+		return m.Inspect.Ready()
 	}
 	return g.rulesOff()
 }
@@ -155,7 +148,7 @@ func (g *Gate) Serve(w http.ResponseWriter, r *http.Request, next http.Handler) 
 
 // serve is the request path in stages: start (health, re-check bookkeeping and
 // attribution), guardStop (the stages before any WAF work), allowBypass (an
-// allowlist level that skips the WAF), evaluate (the two timed WAF phases),
+// allowlist level that skips the WAF), evaluate (the inspection by the rules),
 // decideRequest (the rule decision and stop policies) and handover (the body
 // hand-over and forwarding). A stage that ends the request writes the answer
 // itself.
@@ -189,17 +182,10 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		return
 	}
 	var ev requestEval
-	// Closing removes the temp files of the body, so its held bytes end here,
-	// also when a background goroutine closes after a timeout. Ownership of
-	// ev passes to the timed WAF phases (wafPhases) and to handover, which
-	// close the transaction themselves and set owned false; this defer only
-	// closes a phase that did not take ownership.
-	defer func() {
-		if ev.owned {
-			_ = ev.tx.Close()
-			ev.guard.release()
-		}
-	}()
+	// Closing removes the temp files of the body, so its held bytes end there
+	// (requestEval.bodyGone). handover closes earlier, a request that was refused
+	// here.
+	defer ev.close()
 	if !g.evaluate(w, r, ri, set, &ev) {
 		return
 	}
@@ -220,14 +206,30 @@ func (g *Gate) allowBypass(r *http.Request, ri *reqInfo, next http.Handler) bool
 	return true
 }
 
-// requestEval is the state of one evaluation: the transaction of the request
-// and the body it read. It lives only between evaluate and handover.
+// requestEval is the state of one evaluation: what inspected the request, with
+// the body it read. It lives only between evaluate and handover.
 type requestEval struct {
-	tx        bodyStore
-	owned     bool // closed by defer after a failed phase, at the latest
-	guard     *bodyGuard
-	body      io.Reader // what the rules read as body; nil without one
-	bodyBytes int64
+	inspection hot_path.Inspection // nil before evaluate got so far
+	guard      *bodyGuard          // nil without a body
+	// handedOver: a copy of the body goes to the backend and stays held.
+	handedOver bool
+}
+
+// bodyGone is called when nothing is left of the body in the inspection. After
+// a timeout that is later, on another goroutine: handover never runs then.
+func (ev *requestEval) bodyGone() {
+	if ev.handedOver {
+		ev.guard.settle(ev.inspection.BodyBytes())
+		return
+	}
+	ev.guard.release()
+}
+
+// close is safe to call more than once.
+func (ev *requestEval) close() {
+	if ev.inspection != nil {
+		_ = ev.inspection.Close()
+	}
 }
 
 // start creates the request info, wraps the writer and the body, and
@@ -300,17 +302,15 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 	return g.answered(w, r, ri, ri.mods.HumanCheck.Answer(r, ri.facts, ri.wouldRL))
 }
 
-// evaluate runs the two timed WAF phases and the rule evaluation of the
-// request, and maps every limit to its answer. It reports whether the request
-// was evaluated and may go on; every refusal has been written, and the
-// transaction is closed here at the latest.
+// evaluate has the request inspected and maps every limit to its answer. It
+// reports whether the request was inspected and may go on; every refusal has
+// been written.
 func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, ri *reqInfo, set *Settings, ev *requestEval) bool {
-	var inst waf.Instance
-	if ri.mods.WAF != nil {
-		inst = ri.mods.WAF.Instance()
-	}
-	if inst == nil && (ri.mods.WAF != nil || !g.rulesOff()) {
-		// No WAF yet (startup): fail closed, never pass uninspected.
+	// Only a build that inspects nothing may pass a request without rules. A
+	// module without rules yet never does.
+	withoutRules := ri.mods.nobodyInspects() && g.rulesOff()
+	if !withoutRules && !ri.mods.Inspect.Ready() {
+		// No rules yet (startup): fail closed, never pass uninspected.
 		ri.limit = hard_limits.ErrTimeout
 		ri.notReady = true
 		g.block(w, r, ri)
@@ -324,146 +324,77 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, ri *reqInfo, set
 		}
 		defer ri.endRead()
 	}
-	ri.evaluated = inst != nil
+	ri.evaluated = !withoutRules
 	if err := hard_limits.Precheck(r, set.Limits); err != nil {
 		ri.limit, _ = hard_limits.IsLimit(err)
 		g.block(w, r, ri)
 		return false
 	}
-	if inst == nil {
-		return g.withoutRules(w, r, ri, set, ev)
-	}
-	return g.wafPhases(w, r, ri, inst, set, ev)
-}
-
-// wafPhases opens the transaction, runs the header phase and the body phase
-// on the bounded slots (EvalLimits, fail-closed on timeout or limit) and
-// decides what the matched repositories do (applyRules). After a successful
-// body phase the transaction and the guard belong to the caller (handover).
-func (g *Gate) wafPhases(w http.ResponseWriter, r *http.Request, ri *reqInfo, inst waf.Instance, set *Settings, ev *requestEval) bool {
-	tx, cancel := inst.NewTransaction()
-	*ev = requestEval{tx: tx, owned: true}
-	// Closing removes the temp files of the body, so its held bytes end here,
-	// also when a background goroutine closes after a timeout.
-	closeTx := func() {
-		_ = tx.Close()
-		ev.guard.release()
-	}
-	ipStr := ""
-	if ri.facts.Client.IsValid() {
-		ipStr = ri.facts.Client.String()
-	}
-	pool := g.evals.Load()
-	shape := Shape{QueryArgs: hard_limits.QueryArgs(r.URL.RawQuery), QueryBytes: len(r.URL.RawQuery), TargetBytes: hard_limits.TargetBytes(r) + len(r.Host), Cookies: hard_limits.CookieCount(r)}
-	cost := g.cost(pool.lim, shape, ri)
-	t0 := time.Now()
-	res := g.runEval(cost, set.EvalTimeout, cancel, func() {
-		if g.TestHook != nil {
-			g.TestHook("headers")
-		}
-		for_hot_path.ProcessHeaders(tx, r, ipStr, ri.facts.ClientPort)
-	}, closeTx)
-	ri.wafTime = time.Since(t0)
-	if res != evalDone {
-		g.evalFailed(w, r, ri, res, &ev.owned)
-		return false
-	}
-	// The body is read outside the evaluation budget and without a slot, but
-	// under the admission and held bytes of ADR-0003, within the hard size limit:
-	// an over-limit body is rejected while it streams in (declared sizes
-	// already in Precheck), before phase 2 ever runs. How long the read lasts
-	// is bounded by the server: read_body in the Caddyfile of ingress mode,
-	// the read timeout in proxy mode. Coraza keeps up to 128 KiB in memory and
-	// spills the rest to a temporary file.
-	info, err := g.readBody(w, r, ri, tx, set, ev)
-	if err != nil {
-		return false
-	}
-	var mrs []types.MatchedRule
-	t1 := time.Now()
-	// Phase 2 gets what is left of eval_timeout after phase 1, plus the
-	// allowance for a text body; expensive requests take a heavy slot.
-	shape.Body = info
-	cost = g.cost(pool.lim, shape, ri)
-	res = g.runEval(cost, bodyBudget(pool.lim, set.EvalTimeout, shape)-ri.wafTime, cancel, func() {
-		if g.TestHook != nil {
-			g.TestHook("body")
-		}
-		_, _ = tx.ProcessRequestBody()
-		mrs = tx.MatchedRules()
-		if g.TestHook != nil {
-			g.TestHook("body-done")
-		}
-	}, closeTx)
-	ri.wafTime += time.Since(t1)
-	if res != evalDone {
-		g.evalFailed(w, r, ri, res, &ev.owned)
-		return false
-	}
-	ri.analysis = inst.Analyze(mrs)
-	g.applyRules(ri, set)
-	if ri.analysis.BodyError {
-		ri.limit = hard_limits.ErrBodyUnparseable
-		g.block(w, r, ri)
-		return false
-	}
-	if ri.analysis.ArgsLimit {
-		// Coraza >= 3.8 drops arguments beyond SecArgumentsLimit, so the
-		// tail of the request was never inspected (M1, K3).
-		ri.limit = hard_limits.ErrTooManyArgs
-		g.block(w, r, ri)
+	if err := g.inspect(r, ri, set, ev, withoutRules); err != nil {
+		g.refuseUninspected(w, r, ri, ev, err)
 		return false
 	}
 	return true
 }
 
-// readBody reads the request body through the ADR-0003 guard, within the hard
-// size limit and under the admission. It returns the BodyInfo of phase 2, or
-// the reason the body was refused (the answer is written here). tx is nil
-// without rules (withoutRules).
-func (g *Gate) readBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, tx types.Transaction, set *Settings, ev *requestEval) (for_hot_path.BodyInfo, error) {
-	orig := r.Body
+// inspect puts the ADR-0003 guard around the body and has the rules read it, or
+// holds the body itself without rules. The inspection belongs to ev also after
+// an error.
+func (g *Gate) inspect(r *http.Request, ri *reqInfo, set *Settings, ev *requestEval, withoutRules bool) (err error) {
 	if hard_limits.HasBody(r) {
+		body := r.Body
 		ev.guard = g.newBodyGuard(r, ri, set)
 		r.Body = ev.guard
+		defer func() {
+			ev.guard.finish()
+			r.Body = body
+		}()
 	}
-	var (
-		body io.Reader
-		info for_hot_path.BodyInfo
-		err  error
-	)
-	if tx != nil {
-		body, info, err = for_hot_path.ReadBodyInfo(tx, r, set.Limits)
+	request := hot_path.InspectRequest{Facts: ri.facts, Limits: set.Limits, BodyGone: ev.bodyGone}
+	if withoutRules {
+		ev.inspection, err = holdBody(r, request)
 	} else {
-		body, info.Bytes, err = ev.tx.(*plainBody).read(r, set.Limits)
+		ev.inspection, err = ri.mods.Inspect.Inspect(r, request)
 	}
-	ev.body, ev.bodyBytes = body, info.Bytes
-	if ev.guard != nil {
-		ev.guard.finish()
-		r.Body = orig
-	}
-	ri.endRead()
-	if err != nil {
-		ri.limit = ev.guard.verdict(r, err)
+	ri.wafTime, ri.found = ev.inspection.Duration(), ev.inspection.Findings()
+	ri.inspected = err == nil || isEvaluationError(err, hot_path.EvaluationOfBrokenBody, hot_path.EvaluationOfTooManyArguments)
+	return err
+}
+
+func isEvaluationError(err error, failures ...hot_path.EvaluationFailure) bool {
+	var evaluation *hot_path.EvaluationError
+	return errors.As(err, &evaluation) && slices.Contains(failures, evaluation.Failure)
+}
+
+// refuseUninspected answers a request whose inspection failed: it never passes.
+func (g *Gate) refuseUninspected(w http.ResponseWriter, r *http.Request, ri *reqInfo, ev *requestEval, err error) {
+	var read *hot_path.BodyReadError
+	switch {
+	case errors.As(err, &read):
+		ri.limit = ev.guard.verdict(r, read.Err)
 		if ri.limit == hard_limits.ErrClientGone {
 			g.clientGone(w, r, ri)
-			return info, err
+			return
 		}
 		ri.quiet = ri.limit == hard_limits.ErrBodyBusy
-		g.block(w, r, ri)
-		return info, err
+	case isEvaluationError(err, hot_path.EvaluationFoundNoSlot):
+		ri.limit = hard_limits.ErrBusy
+	case isEvaluationError(err, hot_path.EvaluationOfBrokenBody):
+		ri.limit = hard_limits.ErrBodyUnparseable
+	case isEvaluationError(err, hot_path.EvaluationOfTooManyArguments):
+		ri.limit = hard_limits.ErrTooManyArgs
+	default: // it took too long, it broke, or an error nobody expects
+		ri.limit = hard_limits.ErrTimeout
+		ri.notReady = isEvaluationError(err, hot_path.EvaluationHasNoRules)
 	}
-	return info, nil
+	g.block(w, r, ri)
 }
 
 // decideRequest computes the decision of an evaluated request and answers it
 // when the request is stopped: a block, a shape block or an account slowdown.
 // It reports whether the request may be forwarded.
 func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo, ev *requestEval) bool {
-	ri.decision = decide.Decide(decide.Input{Allow: ri.facts.Allowlist.Level, Hits: ri.hits, AnyMatch: len(ri.analysis.Matches) > 0})
-	if len(ri.analysis.Matches) > 0 && !ri.facts.FromOwnAddress() {
-		ri.params = paramNames(r, ev.tx)
-	}
+	ri.decision = decide.Decide(decide.Input{Allow: ri.facts.Allowlist.Level, Hits: ri.found.Hits, AnyMatch: len(ri.found.RuleKeys) > 0})
 	if ri.decision.Outcome == decide.Blocked {
 		g.block(w, r, ri)
 		return false
@@ -471,41 +402,46 @@ func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo
 	if ri.watched == nil {
 		return true
 	}
-	inspected := hot_path.InspectedRequest{CountedRules: wafRuleIDs(ri), Parameters: ri.params}
+	inspected := hot_path.InspectedRequest{CountedRules: countedRules(ri)}
+	if len(ri.found.RuleKeys) > 0 && !ri.facts.FromOwnAddress() {
+		inspected.Parameters = ev.inspection.Parameters()
+	}
 	if hard_limits.HasBody(r) {
-		inspected.Body = ev.tx.RequestBodyReader
+		inspected.Body = ev.inspection.Body
 	}
 	return !g.answered(w, r, ri, ri.watched.AnswerInspected(r, inspected))
 }
 
-// handover gives the body to the backend, closes the transaction before the
-// backend answers and forwards the request. The body leaves the transaction
+// handover gives the body to the backend, closes the inspection before the
+// backend answers and forwards the request. The body leaves the inspection
 // first and stays counted until the request ended (ADR-0003).
 func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handler, ri *reqInfo, ev *requestEval) {
-	// The transaction holds every transformed argument value of the
+	// The transaction of the rules holds every transformed argument value of the
 	// evaluation (Coraza's per-phase cache, tens of MiB for a request with
 	// many arguments) and a text body as a string. Close it before the backend
-	// answers, so a slow backend does not keep that memory alive. The body
-	// leaves it first and stays counted until the request ended (ADR-0003).
+	// answers, so a slow backend does not keep that memory alive.
 	var wb *waitingBody
-	if ev.body != nil {
-		var err error
-		if wb, err = newWaitingBody(ev.body, ev.bodyBytes); err != nil {
-			// The copy failed on our disk: the client is not at fault.
-			ri.limit, ri.quiet = hard_limits.ErrBodyBusy, true
-			g.block(w, r, ri)
-			return
-		}
-		defer g.bodies.wait(ri.facts.Client, ev.bodyBytes, g.Metrics).end()
+	n := ev.inspection.BodyBytes()
+	body, err := ev.inspection.Body()
+	if err == nil && body != nil {
+		wb, err = newWaitingBody(body, n)
+	}
+	if err != nil {
+		// The copy failed on our disk: the client is not at fault.
+		ri.limit, ri.quiet = hard_limits.ErrBodyBusy, true
+		g.block(w, r, ri)
+		return
+	}
+	if wb != nil {
+		defer g.bodies.wait(ri.facts.Client, n, g.Metrics).end()
 		orig := r.Body
 		r.Body = struct {
 			io.Reader
 			io.Closer
 		}{wb, orig}
 	}
-	ev.owned = false
-	_ = ev.tx.Close()
-	ev.guard.settle(ev.bodyBytes)
+	ev.handedOver = true
+	ev.close()
 	defer func() {
 		wb.remove()
 		ev.guard.release()

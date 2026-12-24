@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -46,7 +47,11 @@ func (s *WAFService) Connect(others modules.Others) error {
 		return err
 	}
 	s.useMetrics(with.Metrics())
-	return nil
+	hotPath, err := modules.FindRequired[hot_path.HotPath](others)
+	if err != nil {
+		return err
+	}
+	return s.useEvaluationLimits(hotPath.MemoryLimit())
 }
 
 // Load compiles the rules for the first config only. The next ones take them over as they
@@ -101,13 +106,15 @@ func (s *WAFService) SharedValues() []cluster.SharedValue {
 }
 
 var (
-	_ modules.SchildService     = (*WAFService)(nil)
-	_ modules.ConnectsToOthers  = (*WAFService)(nil)
-	_ modules.LoadsStoredState  = (*WAFService)(nil)
-	_ waf.Rules                 = (*WAFService)(nil)
-	_ cluster.HasGroupExchanges = (*WAFService)(nil)
-	_ cluster.HasFollowedKeys   = (*WAFService)(nil)
-	_ cluster.HasSharedTables   = (*WAFService)(nil)
-	_ cluster.HasSharedValues   = (*WAFService)(nil)
-	_ ruleset.RuleRepositories  = (*WAFService)(nil)
+	_ modules.SchildService         = (*WAFService)(nil)
+	_ modules.ConnectsToOthers      = (*WAFService)(nil)
+	_ modules.LoadsStoredState      = (*WAFService)(nil)
+	_ waf.Rules                     = (*WAFService)(nil)
+	_ waf.Inspections               = (*WAFService)(nil)
+	_ hot_path.ProvidesInspectStage = (*WAFService)(nil)
+	_ cluster.HasGroupExchanges     = (*WAFService)(nil)
+	_ cluster.HasFollowedKeys       = (*WAFService)(nil)
+	_ cluster.HasSharedTables       = (*WAFService)(nil)
+	_ cluster.HasSharedValues       = (*WAFService)(nil)
+	_ ruleset.RuleRepositories      = (*WAFService)(nil)
 )

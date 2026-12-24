@@ -9,7 +9,6 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
@@ -233,9 +232,7 @@ func combine(evals []evalRec) (*reqInfo, *http.Request) {
 	for i, e := range evals {
 		in[i] = cm.Evaluation{Path: redact.Path(e.r.URL.EscapedPath()), Outcome: ringOutcomeOf(e.ri),
 			Detection: classOf(e.ri) == monitoring.BlockedWAF || e.ri.decision.Outcome == decide.WouldBlock && !e.ri.crawlerOnly}
-		if a := e.ri.analysis; a != nil {
-			in[i].Score = a.Score
-		}
+		in[i].Score = e.ri.found.Score
 	}
 	res, err := cm.Recheck(in)
 	if err != nil {
@@ -275,52 +272,8 @@ func combine(evals []evalRec) (*reqInfo, *http.Request) {
 			}
 		}
 	}
-	c.analysis = mergeAnalyses(evals)
+	c.found = mergeFindings(evals)
 	return &c, last.r
-}
-
-// mergeAnalyses returns the WAF analysis of the request: the last
-// evaluation's with the matches of every evaluation (first occurrence
-// first, at most cm.MaxRecheckRules distinct ids), the highest score and
-// the union of the matched ids. nil when no evaluation was analysed.
-func mergeAnalyses(evals []evalRec) *waf.Analysis {
-	var base *waf.Analysis
-	n := 0
-	for _, e := range evals {
-		if e.ri.analysis != nil {
-			base = e.ri.analysis
-			n++
-		}
-	}
-	if n <= 1 {
-		return base
-	}
-	out := *base
-	out.Matches, out.MatchedIDs, out.Score = nil, nil, 0
-	seen := map[string]bool{}
-	ids := map[int]bool{}
-	for _, e := range evals {
-		a := e.ri.analysis
-		if a == nil {
-			continue
-		}
-		out.Score = max(out.Score, a.Score)
-		for _, m := range a.Matches {
-			key := m.Key()
-			if !seen[key] && len(seen) < cm.MaxRecheckRules {
-				seen[key] = true
-				out.Matches = append(out.Matches, m)
-			}
-		}
-		for _, id := range a.MatchedIDs {
-			ids[id] = true
-		}
-	}
-	for id := range ids {
-		out.MatchedIDs = append(out.MatchedIDs, id)
-	}
-	sort.Ints(out.MatchedIDs)
-	return &out
 }
 
 // inspected returns a copy of r as schild inspects it now (method, host,

@@ -24,8 +24,9 @@ type HotPath interface {
 	// Ready is Loaded, and in a group this gateway is in service.
 	Ready() bool
 
-	// EvaluationSlots are the limits of the inspections that run at once.
-	EvaluationSlots() EvaluationSlots
+	// MemoryLimit is the memory limit of the process in bytes, 0 without one. It is set
+	// before the first Connect and stays.
+	MemoryLimit() int64
 	// ProxyMissing: requests come through a proxy that ingress.trusted_proxies does not
 	// name (FEAT-01).
 	ProxyMissing(now time.Time) bool
@@ -35,12 +36,4 @@ type HotPath interface {
 	QueueIncident(incident *store.Incident)
 	// FlushIncidents stores the incidents in the queue, until ctx ends.
 	FlushIncidents(ctx context.Context)
-}
-
-// EvaluationSlots says how many requests are inspected at once.
-type EvaluationSlots struct {
-	Running int64
-	Most    int
-	// QueueWait is how long a request waits for its turn.
-	QueueWait time.Duration
 }

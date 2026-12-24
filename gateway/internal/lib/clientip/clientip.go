@@ -207,6 +207,20 @@ func parseAddr(s string) (netip.Addr, bool) {
 	return a.Unmap().WithZone(""), true
 }
 
+// ClientKey is what counts as one client: the address for IPv4 and the /64 for IPv6, ""
+// without an address.
+func ClientKey(ip netip.Addr) string {
+	if !ip.IsValid() {
+		return ""
+	}
+	ip = ip.Unmap()
+	if ip.Is4() {
+		return ip.String()
+	}
+	p, _ := ip.Prefix(64)
+	return p.String()
+}
+
 // Truncate shortens an address for retention: IPv4 to /24, IPv6 to /48.
 func Truncate(a netip.Addr) netip.Addr {
 	a = a.Unmap()

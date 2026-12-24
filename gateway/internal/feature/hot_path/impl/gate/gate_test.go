@@ -29,6 +29,7 @@ import (
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -87,7 +88,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	e.ev.Validate = true
 	go e.ev.Run(ctx)
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
-	g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
+	g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, Resolver: res, EventsPerSecond: 1000})
 	useEngine(g, crsInstance(t))
 	e.allow = allowlist.NewAllowlistState()
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
@@ -149,7 +150,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		e.cancel = cancel
 		e.ev = eventlog.New(st, "test-node", nil, quiet)
 		e.ev.Validate = true
-		g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, EvalTimeout: time.Second, Resolver: res, EventsPerSecond: 1000})
+		g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, Resolver: res, EventsPerSecond: 1000})
 		useEngine(g, inst)
 		e.allow = allowlist.NewAllowlistState()
 		alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(e.allow), Geo: geo_for_hot_path.NewGeoStage(geoReader)})
@@ -303,11 +304,9 @@ func TestTimeoutNeverPasses(t *testing.T) {
 	for _, phase := range []string{"headers", "body"} {
 		t.Run(phase, func(t *testing.T) {
 			runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
-				s := e.g.Settings()
-				s.EvalTimeout = 50 * time.Millisecond
-				e.g.SetSettings(s)
+				wafOf(e.g).SetTimeout(50 * time.Millisecond)
 				e.g.SetWaitingPage(false) // the answer before FEAT-03; waiting_test.go covers it
-				e.g.TestHook = func(p string) {
+				wafOf(e.g).TestHook = func(p string) {
 					if p == phase {
 						time.Sleep(300 * time.Millisecond)
 					}
@@ -332,7 +331,7 @@ func TestTimeoutNeverPasses(t *testing.T) {
 
 func TestPanicFailsClosed(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
-	e.g.TestHook = func(p string) { panic("boom") }
+	wafOf(e.g).TestHook = func(p string) { panic("boom") }
 	if r := e.do(t, "GET", "/", "", "", nil); r.StatusCode != 503 || e.hits.Load() != 0 {
 		t.Fatalf("panic must fail closed: %d", r.StatusCode)
 	}
@@ -341,9 +340,7 @@ func TestPanicFailsClosed(t *testing.T) {
 func TestHardLimitsInEveryMode(t *testing.T) {
 	for _, mode := range []string{decide.ModeObserve, decide.ModeAutoblock} {
 		e := newEnv(t, mode)
-		s := e.g.Settings()
-		s.EvalTimeout = 60 * time.Second // CRS on a 60 KiB form field is slow under -race
-		e.g.SetSettings(s)
+		wafOf(e.g).SetTimeout(60 * time.Second) // CRS on a 60 KiB form field is slow under -race
 		cases := []struct {
 			name, ctype, body string
 			hdr               map[string]string
@@ -393,7 +390,7 @@ func TestExceptionAfterUnblock(t *testing.T) {
 	if r := e.do(t, "GET", sqli, "", "", nil); r.StatusCode != 403 {
 		t.Fatal(r.StatusCode)
 	}
-	e.g.Exceptions.Add(netip.MustParseAddr("127.0.0.1"), []string{"crs"}, time.Now().Add(time.Hour))
+	wafOf(e.g).released.Add(netip.MustParseAddr("127.0.0.1"), []string{"crs"}, time.Now().Add(time.Hour))
 	if r := e.do(t, "GET", sqli, "", "", nil); r.StatusCode != 200 {
 		t.Fatalf("excepted: %d", r.StatusCode)
 	}
@@ -425,10 +422,8 @@ func TestAtomicSwapUnderLoad(t *testing.T) {
 	// 16 clients on a slow scheduler (-race, few CPUs) can wait longer than the
 	// queue allows or run past eval_timeout: a 503 by design that says nothing
 	// about the swaps. Without both, any failed request is the swap's.
-	e.g.SetEvalLimits(EvalLimits{QueueWait: time.Minute})
-	s := e.g.Settings()
-	s.EvalTimeout = time.Minute
-	e.g.SetSettings(s)
+	wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{QueueWait: time.Minute})
+	wafOf(e.g).SetTimeout(time.Minute)
 	var instances []*engine.Instance
 	for i := 0; i < 3; i++ {
 		var local strings.Builder
@@ -508,7 +503,7 @@ func BenchmarkGateOverhead(b *testing.B) {
 		}
 		b.Run(name, func(b *testing.B) {
 			res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
-			g := New(Settings{Mode: decide.ModeAutoblock, EvalTimeout: time.Second, Resolver: res})
+			g := New(Settings{Mode: decide.ModeAutoblock, Resolver: res})
 			useEngine(g, crsInstance(b))
 			alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(allowlist.NewAllowlistState())})
 			g.Counters = stats.NewCounters()

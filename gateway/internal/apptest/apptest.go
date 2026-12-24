@@ -71,6 +71,7 @@ import (
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 // Harness is a running schild with a test backend.
@@ -406,6 +407,11 @@ func Module[M any](h *Harness) M {
 // HotPathOf is the hot path of the config that runs in gw.
 func HotPathOf(gw *core.Gateway) *hot_path.HotPathService {
 	return gw.HotPath().(*hot_path.HotPathService)
+}
+
+// InspectStageOf is the stage of schild.waf in gw.
+func InspectStageOf(gw *core.Gateway) *for_hot_path.InspectStage {
+	return GateOf(gw).Modules().Inspect.(*for_hot_path.InspectStage)
 }
 
 // GateOf is the gate that checks the requests of gw.

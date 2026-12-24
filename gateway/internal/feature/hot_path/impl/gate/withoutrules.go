@@ -5,10 +5,11 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // A gateway without the module schild.waf, whose operator switched every rule
@@ -18,44 +19,37 @@ import (
 // rulesOff reports that a request may pass without the module.
 func (g *Gate) rulesOff() bool { return g.RulesOff != nil && g.RulesOff() }
 
-// bodyStore keeps the body of a request until it is handed to the backend: the
-// transaction of the WAF, or plainBody.
-type bodyStore interface {
-	// RequestBodyReader reads the body from its start.
-	RequestBodyReader() (io.Reader, error)
-	Close() error
-}
-
-// withoutRules takes the place of wafPhases: it reads the body within the hard
+// holdBody takes the place of an InspectStage: it reads the body within the hard
 // size limits, and no rule matches.
-func (g *Gate) withoutRules(w http.ResponseWriter, r *http.Request, ri *reqInfo, set *Settings, ev *requestEval) bool {
-	*ev = requestEval{tx: &plainBody{}, owned: true}
-	if _, err := g.readBody(w, r, ri, nil, set, ev); err != nil {
-		return false
+func holdBody(r *http.Request, request hot_path.InspectRequest) (hot_path.Inspection, error) {
+	b := &plainBody{gone: request.BodyGone}
+	if !hard_limits.HasBody(r) {
+		return b, nil
 	}
-	ri.analysis = &waf.Analysis{}
-	return true
+	b.held = true
+	if _, err := hard_limits.CopyBody(b, r, request.Limits); err != nil {
+		return b, &hot_path.BodyReadError{Err: err}
+	}
+	return b, nil
 }
 
 // plainBody is a body no rule reads: in memory up to
 // bodylimit.WaitingMemoryBodyBytes, a larger one in a temp file.
 type plainBody struct {
+	held bool // the request has a body
+	gone func()
 	mem  bytes.Buffer
 	file *os.File
 	n    int64
 }
 
-func (b *plainBody) read(r *http.Request, lim hard_limits.Limits) (io.Reader, int64, error) {
-	if !hard_limits.HasBody(r) {
-		return nil, 0, nil
-	}
-	n, err := hard_limits.CopyBody(b, r, lim)
-	if err != nil {
-		return nil, n, err
-	}
-	rd, err := b.RequestBodyReader()
-	return rd, n, err
-}
+func (*plainBody) Findings() hot_path.InspectionFindings { return hot_path.InspectionFindings{} }
+
+func (*plainBody) Parameters() []string { return nil }
+
+func (*plainBody) Duration() time.Duration { return 0 }
+
+func (b *plainBody) BodyBytes() int64 { return b.n }
 
 // Write moves the body to a file once it is too large for memory.
 func (b *plainBody) Write(p []byte) (int, error) {
@@ -81,7 +75,10 @@ func (b *plainBody) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func (b *plainBody) RequestBodyReader() (io.Reader, error) {
+func (b *plainBody) Body() (io.Reader, error) {
+	if !b.held {
+		return nil, nil
+	}
 	if b.file != nil {
 		return io.NewSectionReader(b.file, 0, b.n), nil
 	}
@@ -89,10 +86,17 @@ func (b *plainBody) RequestBodyReader() (io.Reader, error) {
 }
 
 // Close removes the file: nobody else knows of it.
-func (b *plainBody) Close() error {
-	if b.file == nil {
+func (b *plainBody) Close() (err error) {
+	if b.gone == nil {
 		return nil
 	}
-	_ = b.file.Close()
-	return os.Remove(b.file.Name())
+	if b.file != nil {
+		_ = b.file.Close()
+		err = os.Remove(b.file.Name())
+	}
+	b.gone()
+	b.gone = nil
+	return err
 }
+
+var _ hot_path.Inspection = (*plainBody)(nil)

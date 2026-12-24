@@ -47,9 +47,12 @@ Inside `Gate.Serve` the request moves through these stages:
    blocked for the website, the blocks and rate limits of `behaviour`, the
    browser check.
 3. **allowBypass** — an allowlist level may skip the WAF entirely.
-4. **evaluate** — the two timed Coraza phases through `EvalLimits`: bounded
-   slots (`MaxConcurrent`, `MaxHeavy`), a per-client share, a memory budget
-   and an evaluation timeout. No slot within the wait is a 503, never a pass.
+4. **evaluate** — the hard limits, room for the body and its guard, then the
+   `InspectStage` of the module `waf`: the two timed Coraza phases through
+   `EvalLimits`, with bounded slots (`MaxConcurrent`, `MaxHeavy`), a per-client
+   share, a memory budget and an evaluation timeout. The stage says with a typed
+   error why it could not inspect a request, and the gate answers 503 or 400:
+   never a pass.
 5. **decideRequest** — `lib/decide` turns the matched rule ids into an
    outcome (observe, challenge, block) and stop policies write the block page.
 6. **handover** — the body hand-over and forwarding to `next`.
@@ -284,6 +287,7 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Request pipeline | [internal/feature/hot_path/impl/gate/gate.go](internal/feature/hot_path/impl/gate/gate.go) |
 | The gate and its features in one config | [internal/feature/hot_path/impl/hot_path_service.go](internal/feature/hot_path/impl/hot_path_service.go) |
 | What a feature can do with a request | [internal/feature/hot_path/stages.go](internal/feature/hot_path/stages.go), [inspection.go](internal/feature/hot_path/inspection.go), [finished_request.go](internal/feature/hot_path/finished_request.go) |
+| What the rules do with a request | [internal/feature/waf/for_hot_path/inspect_stage.go](internal/feature/waf/for_hot_path/inspect_stage.go) |
 | What the gate asks its modules | [internal/feature/hot_path/impl/gate/model.go](internal/feature/hot_path/impl/gate/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |

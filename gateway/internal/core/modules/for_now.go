@@ -9,7 +9,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contractcluster "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -34,7 +33,8 @@ type ForWAF struct {
 	Mode func() string
 	// Hits are the rule hits of the last 24 h by rule id and the requests of
 	// that window.
-	Hits func(now time.Time) (map[string]int64, int64)
+	Hits     func(now time.Time) (map[string]int64, int64)
+	Released ReleasedClients
 	// Websites are the ids of the websites schild serves.
 	Websites func() []string
 	// OnLocal is called with the text of rules.d after it changed.
@@ -56,8 +56,8 @@ type ForBehaviour struct {
 	SettingsChanged func(ctx context.Context)
 }
 
-// ForHotPath is what the core keeps for the gate. TEMPORARY: until the counters, the
-// summaries and the released clients belong to modules, and the rules answer for
+// ForHotPath is what the core keeps for the gate. TEMPORARY: until the counters and
+// the summaries belong to modules, and the rules answer for
 // themselves in a build without them (RFC-0174).
 type ForHotPath struct {
 	// Resolver tells the client of a request from the proxies in front.
@@ -66,7 +66,6 @@ type ForHotPath struct {
 	// module that has them.
 	RulesOff func() bool
 	Counters *stats.Counters
-	Released *released_clients.ReleasedClients
 	// Summary counts a request in the summary of its hour, which has no addresses.
 	Summary func(outcome, country string, t time.Time)
 }
@@ -117,21 +116,11 @@ type TableForGroup struct {
 	Taken func(ctx context.Context)
 }
 
-// ForMonitoring is what the monitoring reads of the gate. TEMPORARY: until the evaluation
-// slots belong to a module.
-type ForMonitoring struct {
-	// EvalSlots are the WAF evaluations that run and how many may.
-	EvalSlots func() (used, most int64)
-}
-
 // ForAgentAPI is what the app does for the agent API in place of features that
 // are no modules yet: the rule exceptions and the settings of the gate. TEMPORARY (RFC-0153, phase 4), as ForIntegrationAPI.
 type ForAgentAPI struct {
 	// Mode is the mode the gate runs in.
 	Mode func() string
-	// EvalLimits are the WAF evaluations at once and how long one waits for its
-	// turn.
-	EvalLimits func() (maxConcurrent int, queueWait time.Duration)
 	// ConfigVersion is the hash of schild.yaml and rules.d as loaded.
 	ConfigVersion func() string
 	// OwnAddresses returns the test for clients nobody may block: true when the

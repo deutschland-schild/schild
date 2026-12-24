@@ -98,12 +98,11 @@ type SchildCore struct {
 	// as a port: a config that is refused never comes to Stop.
 	AtConfigEnd func(f func() error)
 	ForIntegrationAPI
-	ForWAF        ForWAF
-	ForBehaviour  ForBehaviour
-	ForMonitoring ForMonitoring
-	ForHotPath    ForHotPath
-	ForCluster    ForCluster
-	ForAgentAPI   ForAgentAPI
+	ForWAF       ForWAF
+	ForBehaviour ForBehaviour
+	ForHotPath   ForHotPath
+	ForCluster   ForCluster
+	ForAgentAPI  ForAgentAPI
 	// ForDashboard is a function because the core is made for many calls, and only
 	// the build of the dashboard needs all of this.
 	ForDashboard func() ForDashboard

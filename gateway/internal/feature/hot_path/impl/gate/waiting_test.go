@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -69,12 +70,10 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 	o.release = func() {}
 	switch reason {
 	case waitingpage.ReasonWAFBusy:
-		s := g.Settings()
-		s.EvalTimeout = time.Minute
-		g.SetSettings(s)
-		g.SetEvalLimits(EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
+		wafOf(g).SetTimeout(time.Minute)
+		wafOf(g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
 		h := newHolder("headers")
-		g.TestHook = h.hook
+		wafOf(g).TestHook = h.hook
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
@@ -85,10 +84,8 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 		o.release = func() { once.Do(func() { close(h.release); <-done }) }
 		t.Cleanup(o.release)
 	case waitingpage.ReasonWAFTimeout:
-		s := g.Settings()
-		s.EvalTimeout = 5 * time.Millisecond
-		g.SetSettings(s)
-		g.TestHook = func(p string) {
+		wafOf(g).SetTimeout(5 * time.Millisecond)
+		wafOf(g).TestHook = func(p string) {
 			if p == "headers" {
 				time.Sleep(30 * time.Millisecond)
 			}
@@ -101,7 +98,7 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 		})
 	case waitingpage.ReasonNotReady:
 		notReady := NoModules()
-		notReady.WAF = &testWAF{}
+		notReady.Inspect = newTestWAF()
 		g.UseModules(notReady)
 	case waitingpage.ReasonBodyBusy:
 		s := g.Settings()
@@ -327,13 +324,11 @@ func TestWaitingPageUnderLoadSkipsWAF(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	alsoUse(g, Modules{Monitoring: m})
-	s := g.Settings()
-	s.EvalTimeout = time.Minute
-	g.SetSettings(s)
-	g.SetEvalLimits(EvalLimits{MaxConcurrent: 2, QueueWait: time.Millisecond})
+	wafOf(g).SetTimeout(time.Minute)
+	wafOf(g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 2, QueueWait: time.Millisecond})
 	h := newHolder("headers")
 	var phases atomic.Int64
-	g.TestHook = func(p string) { phases.Add(1); h.hook(p) }
+	wafOf(g).TestHook = func(p string) { phases.Add(1); h.hook(p) }
 	var hits atomic.Int64
 	handler := g.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
 	var wg sync.WaitGroup
@@ -381,7 +376,7 @@ func TestWaitingPageUnderLoadSkipsWAF(t *testing.T) {
 	if phases.Load() != held {
 		t.Fatalf("the WAF ran for overloaded requests: %d phases, %d held", phases.Load(), held)
 	}
-	if st := g.EvalStats(); st.InFlight != 2 || st.Busy != burst+1 {
+	if st := wafOf(g).EvalStats(); st.InFlight != 2 || st.Busy != burst+1 {
 		t.Fatalf("eval stats %+v", st)
 	}
 	c := liveCounters(t, m)
