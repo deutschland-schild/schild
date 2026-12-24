@@ -40,11 +40,15 @@ type ClusterState struct {
 	connected atomic.Pointer[connectedModules]
 	node      *mesh.Node // nil before Open
 
-	// background is what the handlers of the node work with until Stop.
+	// lifecycleLock guards the count of the configs that are started. The node ends with
+	// the last one: a config that follows starts before the one before it stops.
+	lifecycleLock  sync.Mutex
+	startedConfigs int
+	// background is what the handlers of the node work with, until the loops end.
 	background context.Context
 	cancel     context.CancelFunc
 	stopLoops  []func()
-	// running: the node takes part since Start.
+	// running: a config was started, so the node takes part, and the last stop closes it.
 	running atomic.Bool
 	// draining: this node left traffic and stops.
 	draining atomic.Bool
@@ -164,15 +168,39 @@ func (s *ClusterState) Open(gateway group.Gateway) error {
 	return nil
 }
 
-// Start starts the node and its loops. Every handler of the node is registered before
+// start is called for each config that starts, stop for each that stops. The node takes
+// part from the first start to the last stop.
+func (s *ClusterState) start() {
+	s.lifecycleLock.Lock()
+	defer s.lifecycleLock.Unlock()
+	if s.startedConfigs++; s.startedConfigs == 1 {
+		s.startNode()
+	}
+}
+
+func (s *ClusterState) stop() {
+	s.lifecycleLock.Lock()
+	defer s.lifecycleLock.Unlock()
+	if s.startedConfigs--; s.startedConfigs == 0 {
+		s.stopNode()
+	}
+}
+
+// startNode starts the node and its loops. Every handler of the node is registered before
 // the mesh runs, so no record or message that arrives at once misses its handler.
-func (s *ClusterState) Start() {
+func (s *ClusterState) startNode() {
 	ctx, node := s.background, s.node
 	counting := s.connected.Load().monitoring
 	s.numbers, s.requests = counting.Numbers(), counting.Requests()
 	s.requestsKeepHours = counting.Settings().RequestsKeepHours
 	node.SetBlockCount(s.groupBlockCount)
 	s.running.Store(true)
+	// The gateway ends the loops of all modules at once, before it stops this one. A loop
+	// that asks another node then has to give up, or everybody waits for the answer.
+	s.loop("cluster-background", func(ctx context.Context) {
+		<-ctx.Done()
+		s.cancel()
+	})
 	if node.Removed() {
 		s.core.Log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster.enabled false; to bring it back: delete its cluster directory and start schild again")
 	}
@@ -201,28 +229,43 @@ func (s *ClusterState) Start() {
 	})
 }
 
-// Stop ends the loops and the mesh. It does not wait: the gateway waits for all
-// loops together, for a few seconds at most.
-func (s *ClusterState) Stop() {
+// stopLoopsWait is how long stopNode waits for the loops, those of the mesh included.
+const stopLoopsWait = 5 * time.Second
+
+// stopNode ends the loops and the mesh, and then closes cluster.db, which they use.
+func (s *ClusterState) stopNode() {
 	s.cancel()
+	var loops sync.WaitGroup
 	for _, stop := range s.stopLoops {
-		go stop()
+		loops.Go(stop)
 	}
+	s.stopLoops = nil
+	ended := make(chan struct{})
+	go func() {
+		loops.Wait()
+		close(ended)
+	}()
+	select {
+	case <-ended:
+	case <-time.After(stopLoopsWait):
+		s.core.Log.Warn("cluster: loops of the group still run, cluster.db is closed anyway")
+	}
+	s.closeNode()
 }
 
-// Close gives the port back and closes cluster.db.
-func (s *ClusterState) Close() {
+// closeNode gives the port back and closes cluster.db.
+func (s *ClusterState) closeNode() {
 	if s.node != nil {
 		s.node.Close()
 	}
 }
 
-// Destruct runs when the last config gives the state back. When Caddy ends, that can be
-// before the gateway stops, and the group is still needed then. So it closes a node
-// that never started, and leaves the others to the gateway.
+// Destruct closes the node when no config was ever started, and does nothing otherwise:
+// the last stop closes it. When Caddy ends, Destruct can come before the gateway stops,
+// and the group is still needed then.
 func (s *ClusterState) Destruct() error {
 	if !s.running.Load() {
-		s.Close()
+		s.closeNode()
 	}
 	return nil
 }
@@ -245,7 +288,7 @@ func (s *ClusterState) Jobs() (jobs.Store, jobs.Lead) { return s.node.Jobs() }
 
 func (s *ClusterState) Leaving() bool { return s.draining.Load() }
 
-// loop runs f in the background until Stop.
+// loop runs f in the background until the node stops.
 func (s *ClusterState) loop(name string, f func(ctx context.Context)) {
 	s.stopLoops = append(s.stopLoops, s.core.Loop(name, f))
 }

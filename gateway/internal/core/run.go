@@ -121,10 +121,6 @@ func (gw *Gateway) stop() {
 		switch slot {
 		case modules.StopSlotEvents:
 			gw.endEvents(ctx)
-		case modules.StopSlotMonitoring:
-			if g := gw.Group(); g != nil {
-				g.Close()
-			}
 		case modules.StopSlotAuditLog:
 			gw.closeAudit()
 		case modules.StopSlotStorage:
@@ -134,13 +130,10 @@ func (gw *Gateway) stop() {
 }
 
 // endEvents writes the last events and summaries. Then it ends the background loops, which
-// write events too, and with them the jobs, which need the group.
+// write events too, and with them the jobs, which still need the module of the group.
 func (gw *Gateway) endEvents(ctx context.Context) {
 	gw.Events.Flush(ctx)
 	gw.flushSummaries(ctx)
-	if g := gw.Group(); g != nil {
-		g.Stop()
-	}
 	if gw.run.cancel != nil {
 		gw.run.cancel()
 	}

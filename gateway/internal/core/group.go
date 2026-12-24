@@ -27,15 +27,13 @@ func (gw *Gateway) Group() group.Group {
 	return set.group.Group()
 }
 
-// startGroup comes before the other services: they find its records.
-func (gw *Gateway) startGroup() {
-	g := gw.Group()
-	if g == nil {
+// letGroupDecideOnTraffic has the gate ask the group whether this gateway takes traffic.
+func (gw *Gateway) letGroupDecideOnTraffic() {
+	if gw.Group() == nil {
 		return
 	}
 	gw.Gate.InService = func() bool { return gw.Group().InService() }
 	gw.Gate.Leaving = gw.Draining
-	g.Start()
 }
 
 // forGroup is TEMPORARY, see group.Gateway.

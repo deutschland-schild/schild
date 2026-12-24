@@ -17,6 +17,9 @@ type ClusterService struct {
 	state   *ClusterState
 	enabled bool // cluster.enabled
 
+	// state
+	started bool
+
 	// connected are the other modules of this config, from Connect.
 	connected connectedModules
 }
@@ -67,10 +70,22 @@ func (*ClusterService) StartSlot() modules.StartSlot { return modules.StartSlotC
 
 func (*ClusterService) StopSlot() modules.StopSlot { return modules.StopSlotCluster }
 
-// Start and Stop do nothing. The gateway starts and ends the group.
-func (s *ClusterService) Start() {}
+// Start starts the node with the first config. Every other one finds it running.
+func (s *ClusterService) Start() {
+	if s.enabled {
+		s.started = true
+		s.state.start()
+	}
+}
 
-func (s *ClusterService) Stop() {}
+// Stop ends the node with the last config. It also comes for a config that never started:
+// Destruct closes the node then.
+func (s *ClusterService) Stop() {
+	if s.started {
+		s.started = false
+		s.state.stop()
+	}
+}
 
 var (
 	_ modules.SchildService    = (*ClusterService)(nil)
