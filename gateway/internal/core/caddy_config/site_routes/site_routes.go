@@ -88,9 +88,9 @@ func Read(cfgJSON []byte) ([]SiteRoute, error) {
 // sitesOfServer are the site routes of a server in their order, then its error routes.
 func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	var found []SiteRoute
-	sites := srv.Routes
-	for _, r := range sites {
-		w := &walker{named: srv.NamedRoutes}
+	sites, inPart := srv.Routes, partsAroundBareRoutes(srv.Routes)
+	for i, r := range sites {
+		w := &walker{named: srv.NamedRoutes, inPart: inPart[i]}
 		g := w.routes([]route{siteRoute(r)}, false)
 		s := SiteRoute{Server: name, Hosts: routeHosts(r), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files, PluginConfig: w.pluginConfig,
 			Off: w.off, OffForAPart: w.offForAPart, RunsSchild: w.schild, Names: w.names}
@@ -111,13 +111,14 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	// So an error route that reaches a backend counts as protected
 	// only when schild runs inside it (ADR-0014 re-measurement,
 	// finding 1), whatever site it is attached to.
-	for _, r := range srv.Errors.Routes {
-		w := &walker{named: srv.NamedRoutes}
+	inPart = partsAroundBareRoutes(srv.Errors.Routes)
+	for i, r := range srv.Errors.Routes {
+		w := &walker{named: srv.NamedRoutes, inPart: inPart[i]}
 		w.routes([]route{siteRoute(r)}, false)
 		off := ofSiteThatIsOff(r, sites, found)
-		for i := range sites {
-			if sameBlock(sites[i], r) {
-				found[i].Names = withNames(found[i].Names, w.names)
+		for j := range sites {
+			if sameBlock(sites[j], r) {
+				found[j].Names = withNames(found[j].Names, w.names)
 			}
 		}
 		offForAPart := w.offForAPart || w.off && !off
@@ -135,18 +136,28 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	return found
 }
 
+// partsAroundBareRoutes says for each route of a server in how many parts of its site block
+// it lies: 1 for a bare one (oneBlockInAllItsRoutes) that not every request reaches, else 0.
+// The matcher and the group of such a route belong to a directive, not to the site block.
+func partsAroundBareRoutes(routes []route) []int {
+	inPart := make([]int, len(routes))
+	for i, conditional := range conditionalRoutes(routes) {
+		if conditional && !routes[i].Terminal {
+			inPart[i] = 1
+		}
+	}
+	return inPart
+}
+
 // oneBlockInAllItsRoutes spreads `schild off` over the routes of one site block. Caddy's
 // adapter puts each site block into one route that ends the request (terminal). Only a
 // site block without a host that is alone on its server lies there as the routes of its
-// directives.
+// directives, bare.
 func oneBlockInAllItsRoutes(sites []route, found []SiteRoute) {
 	off, runsSchild := false, false
 	for i, r := range sites {
 		if r.Terminal {
 			continue
-		}
-		if found[i].Off && len(r.Match) > 0 {
-			found[i].Off, found[i].OffForAPart = false, true
 		}
 		off = off || found[i].Off
 		runsSchild = runsSchild || found[i].RunsSchild
@@ -272,12 +283,9 @@ type walker struct {
 // routes walks rs in order and reports whether an unconditional schild
 // handler guards everything after it at this level.
 //
-// Conservative by design: a route runs
-// unconditionally only without matchers and as the first route of its group
-// (handle blocks are mutually exclusive: a later handle without a matcher
-// runs only when no earlier one matched). Route lists nested anywhere inside
-// a handler (handle_response of intercept and reverse_proxy, the errors of a
-// subroute) are walked too; they never guard what follows them.
+// Route lists nested anywhere inside a handler (handle_response of intercept
+// and reverse_proxy, the errors of a subroute) are walked too; they never
+// guard what follows them.
 func (w *walker) routes(rs []route, protected bool) bool {
 	if w.depth > 32 {
 		w.backends = append(w.backends, "routes nested too deep to check")
@@ -285,16 +293,9 @@ func (w *walker) routes(rs []route, protected bool) bool {
 	}
 	w.depth++
 	defer func() { w.depth-- }()
-	guards := false
-	groups := map[string]bool{}
-	for _, r := range rs {
-		conditional := len(r.Match) > 0
-		if r.Group != "" {
-			if groups[r.Group] {
-				conditional = true
-			}
-			groups[r.Group] = true
-		}
+	guards, isConditional := false, conditionalRoutes(rs)
+	for i, r := range rs {
+		conditional := isConditional[i]
 		p := protected
 		for _, raw := range r.Handle {
 			var h handler
@@ -312,6 +313,23 @@ func (w *walker) routes(rs []route, protected bool) bool {
 		}
 	}
 	return guards
+}
+
+// conditionalRoutes says for each route of a list whether not every request that reaches the
+// list reaches the route. Conservative by design: a route runs unconditionally only without
+// matchers and as the first route of its group (handle blocks are mutually exclusive: a later
+// handle without a matcher runs only when no earlier one matched).
+func conditionalRoutes(rs []route) []bool {
+	conditional := make([]bool, len(rs))
+	groups := map[string]bool{}
+	for i, r := range rs {
+		conditional[i] = len(r.Match) > 0
+		if r.Group != "" {
+			conditional[i] = conditional[i] || groups[r.Group]
+			groups[r.Group] = true
+		}
+	}
+	return conditional
 }
 
 // walkHandler checks one handler of a route and reports the resulting

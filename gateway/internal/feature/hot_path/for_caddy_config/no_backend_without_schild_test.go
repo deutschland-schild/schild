@@ -46,6 +46,7 @@ func TestCheckConfig(t *testing.T) {
 		{"schild off, files", "http://static.example.test {\n\tschild off\n\troot * /srv\n\tfile_server\n}\n", 0, 0},
 		{"schild off, catch-all site", ":8080 {\n\tschild off\n\thandle /a/* {\n\t\treverse_proxy 127.0.0.1:9\n\t}\n\treverse_proxy 127.0.0.1:9\n\thandle_errors 502 {\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n", 0, 0},
 		{"schild off with a matcher, catch-all site", ":8080 {\n\tschild /a/* off\n\treverse_proxy 127.0.0.1:9\n}\n", 2, 0},
+		{"schild off in the last handle, catch-all site", ":8080 {\n\thandle /a/* {\n\t\treverse_proxy 127.0.0.1:9\n\t}\n\thandle {\n\t\tschild off\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n", 2, 0},
 		{"file_server only", "http://static.example.test {\n\troot * /srv\n\tfile_server\n}\n", 0, 1},
 		{"redirect only", "http://example.test {\n\tredir https://www.example.test{uri}\n}\n", 0, 0},
 		{"two sites, one without", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\nhttp://b.example.test {\n\treverse_proxy 127.0.0.1:10\n}\n", 1, 0},
@@ -72,6 +73,43 @@ func TestCheckConfig(t *testing.T) {
 	}
 	if c, _ := for_caddy_config.CheckConfig([]byte(`{"apps":{}}`)); c.Err() == nil {
 		t.Fatal("config without sites accepted")
+	}
+}
+
+// `schild off` gets the same verdict in a site block with a host and in one without, which
+// Caddy's adapter puts on its server as the routes of its directives.
+func TestSchildOffWithoutAHost(t *testing.T) {
+	const proxy = "\treverse_proxy 127.0.0.1:9\n"
+	for _, tc := range []struct {
+		name, body string
+		refused    bool
+	}{
+		{"in the whole block", "\tschild off\n" + proxy, false},
+		{"in the whole block, with handles", "\tschild off\n\thandle /a/* {\n" + proxy + "\t}\n\thandle {\n" + proxy + "\t}\n", false},
+		{"in the only handle", "\thandle {\n\t\tschild off\n" + proxy + "\t}\n", false},
+		{"in the last handle", "\thandle /a/* {\n" + proxy + "\t}\n\thandle {\n\t\tschild off\n" + proxy + "\t}\n", true},
+		{"in the last handle, for files", "\thandle /a/* {\n" + proxy + "\t}\n\thandle {\n\t\tschild off\n\t\tfile_server\n\t}\n", true},
+		{"in the last handle_path", "\thandle /a/* {\n" + proxy + "\t}\n\thandle_path /* {\n\t\tschild off\n" + proxy + "\t}\n", true},
+		{"in a named route of the last handle", "\thandle /a/* {\n" + proxy + "\t}\n\thandle {\n\t\tinvoke open\n" + proxy + "\t}\n", true},
+		{"in a named route for the whole block", "\troute {\n\t\tinvoke open\n" + proxy + "\t}\n", false},
+		{"in every handle", "\thandle /a/* {\n\t\tschild off\n" + proxy + "\t}\n\thandle {\n\t\tschild off\n" + proxy + "\t}\n", true},
+		{"with a matcher", "\tschild /a/* off\n" + proxy, true},
+		{"for the whole block and in a handle", "\tschild off\n\thandle /a/* {\n\t\tschild off\n" + proxy + "\t}\n", true},
+		{"in a handle of handle_errors", "\tschild off\n" + proxy + "\thandle_errors {\n\t\thandle /a/* {\n" + proxy + "\t\t}\n\t\thandle {\n\t\t\tschild off\n" + proxy + "\t\t}\n\t}\n", true},
+		{"in handle_errors for one status", "\tschild off\n" + proxy + "\thandle_errors 502 {\n\t\tschild off\n" + proxy + "\t}\n", true},
+		{"in handle_errors too", "\tschild off\n" + proxy + "\thandle_errors {\n\t\tschild off\n" + proxy + "\t}\n", false},
+	} {
+		for _, address := range []string{"http://a.example.test", ":8080", ":8080, :8081"} {
+			t.Run(tc.name+" "+address, func(t *testing.T) {
+				c, err := for_caddy_config.CheckConfig(adapt(t, "&(open) {\n\tschild off\n}\n"+address+" {\n"+tc.body+"}\n"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if (len(c.Errors) > 0) != tc.refused {
+					t.Errorf("refused is to be %v, errors: %q", tc.refused, c.Errors)
+				}
+			})
+		}
 	}
 }
 
