@@ -35,9 +35,19 @@ func Join(settings *config.ClusterConfig, nodeName, dataDir string, log *slog.Lo
 			return who, fmt.Errorf("cluster: the node is not set up from cluster.secret_file (%w); the cluster directory %s stays as it was. Fix the cause, or set cluster.enabled false", err, dir)
 		}
 	}
-	who.NodeID, _ = mesh.Identity(dir)
-	if key, ok := mesh.HashKey(dir); ok {
-		who.HashKey = &key
+	node, err := mesh.ReadIdentity(dir)
+	switch {
+	case errors.Is(err, mesh.ErrNoGroup):
+		// ClusterState.Open refuses it, and says how to set the node up.
+	case err != nil:
+		return who, errDoesNotOpen(err, dir)
+	default:
+		who.NodeID, who.HashKey = node.ID, node.HashKey
 	}
 	return who, nil
+}
+
+// errDoesNotOpen says what to do about a cluster directory that is there and cannot be used.
+func errDoesNotOpen(err error, dir string) error {
+	return fmt.Errorf("cluster: the node does not open (%w): a node key that does not load belongs to its owner alone (chmod 0600 node.key) or, when it is broken, goes with its cluster directory (%s), which the next start makes anew from cluster.secret_file; or set cluster.enabled false", err, dir)
 }

@@ -144,7 +144,7 @@ func (s *ClusterState) Open(gateway group.Gateway) error {
 		return fmt.Errorf("cluster.enabled, but this node belongs to no group: set cluster.secret_file (the same file on every node, schild cluster secret makes one) and cluster.peers, or set cluster.enabled false: %w", err)
 	}
 	if err != nil {
-		return fmt.Errorf("cluster: the node does not open (%w): a node key that does not load belongs to its owner alone (chmod 0600 node.key) or, when it is broken, goes with its cluster directory (%s), which the next start makes anew from cluster.secret_file; or set cluster.enabled false", err, dir)
+		return errDoesNotOpen(err, dir)
 	}
 	if err := node.Bind(); err != nil {
 		node.Close()
