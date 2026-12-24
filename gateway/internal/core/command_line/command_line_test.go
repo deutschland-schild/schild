@@ -4,8 +4,6 @@ import (
 	"flag"
 	"reflect"
 	"testing"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 )
 
 func TestParseInterleaved(t *testing.T) {
@@ -23,18 +21,17 @@ func TestHostUser(t *testing.T) {
 	cur := func() string { return "root" }
 	for _, c := range []struct {
 		env map[string]string
-		// account is what the audit entry names, event what the event
-		// takes of it: names outside the contract pattern are left out there.
-		account, event string
+		// account is what the audit entry names.
+		account string
 	}{
-		{map[string]string{"SUDO_USER": "deploy", "USER": "root"}, "deploy", "deploy"},
-		{map[string]string{"USER": "martin"}, "martin", "martin"},
-		{map[string]string{"USER": "Not Valid"}, "Not Valid", ""},
-		{map[string]string{}, "root", "root"},
+		{map[string]string{"SUDO_USER": "deploy", "USER": "root"}, "deploy"},
+		{map[string]string{"USER": "martin"}, "martin"},
+		{map[string]string{"USER": "Not Valid"}, "Not Valid"},
+		{map[string]string{}, "root"},
 	} {
 		got := HostAccount(env(c.env), cur)
-		if got != c.account || dashboard_access.HostUser(got) != c.event {
-			t.Errorf("%v: account %q (event %q), want %q (%q)", c.env, got, dashboard_access.HostUser(got), c.account, c.event)
+		if got != c.account {
+			t.Errorf("%v: account %q, want %q", c.env, got, c.account)
 		}
 	}
 }

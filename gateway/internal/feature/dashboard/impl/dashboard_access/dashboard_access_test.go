@@ -86,3 +86,13 @@ func TestResetNextToTakenLoginsKeepsItsCode(t *testing.T) {
 		t.Error("the code of a reset is still there although users arrived")
 	}
 }
+
+// The event takes a host account only as its contract knows it. The audit entry has it as
+// it is.
+func TestHostUser(t *testing.T) {
+	for account, want := range map[string]string{"deploy": "deploy", "martin": "martin", "Not Valid": "", "root": "root"} {
+		if got := hostUserOfEvent(account); got != want {
+			t.Errorf("%q: %q, want %q", account, got, want)
+		}
+	}
+}

@@ -312,7 +312,6 @@ var coreStillImports = map[string][]string{
 	"internal/core/caddymodule":            {"hot_path"},
 	"internal/core/caddy_config":           {"cluster", "hot_path"},
 	"internal/core/command_line":           {"storage"},
-	"internal/core/dashboard_access":       {"storage"},
 	"internal/core/eventlog":               {"metrics", "storage"},
 	"internal/core/gateway_of_config":      {"cluster", "hot_path"},
 	"internal/core/modules":                {"storage"},

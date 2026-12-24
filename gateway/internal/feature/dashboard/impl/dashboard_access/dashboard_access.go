@@ -29,9 +29,9 @@ const (
 
 var hostUserRE = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 
-// HostUser returns name when it is a valid host account name for the audit
+// hostUserOfEvent returns name when it is a valid host account name for the audit
 // event (events.schema.json), else "".
-func HostUser(name string) string {
+func hostUserOfEvent(name string) string {
 	if hostUserRE.MatchString(name) {
 		return name
 	}
@@ -40,8 +40,8 @@ func HostUser(name string) string {
 
 func normalizeSetupCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
-// HashSetupCode is the stored form of a one-time setup code.
-func HashSetupCode(code string) []byte {
+// hashSetupCode is the stored form of a one-time setup code.
+func hashSetupCode(code string) []byte {
 	sum := sha256.Sum256([]byte(normalizeSetupCode(code)))
 	return sum[:]
 }
@@ -56,11 +56,11 @@ func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser strin
 	if via != ViaHostCLI && via != ViaControlPath {
 		return "", nil, store.AccessReset{}, fmt.Errorf("dashboard: unknown reset path %q", via)
 	}
-	code := NewSetupCode()
+	code := newSetupCode()
 	var row *store.EventRow
-	res, err := st.ResetDashboardAccess(ctx, HashSetupCode(code), now, func(r store.AccessReset) (*store.EventRow, error) {
+	res, err := st.ResetDashboardAccess(ctx, hashSetupCode(code), now, func(r store.AccessReset) (*store.EventRow, error) {
 		ev := events.New(events.DashboardAccessReset, node, now, events.AccessReset{
-			Via: via, UsersRemoved: r.UsersRemoved, SessionsEnded: r.SessionsEnded, HostUser: HostUser(hostUser)})
+			Via: via, UsersRemoved: r.UsersRemoved, SessionsEnded: r.SessionsEnded, HostUser: hostUserOfEvent(hostUser)})
 		if err := ev.Validate(); err != nil {
 			return nil, fmt.Errorf("dashboard: audit event: %w", err)
 		}
@@ -84,8 +84,8 @@ func ResetAuditEntry(account string, res store.AccessReset) auditlog.Entry {
 		Before: map[string]any{"users": res.UsersRemoved, "sessions": res.SessionsEnded}}
 }
 
-// NewSetupCode returns a one-time setup code (printed to the server log).
-func NewSetupCode() string {
+// newSetupCode returns a one-time setup code (printed to the server log).
+func newSetupCode() string {
 	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
@@ -117,7 +117,7 @@ type SetupCodeState struct {
 func (s *SetupCodeState) Load(ctx context.Context, st *store.Store) {
 	s.store = st
 	if !st.HasUsers(ctx) && !s.LoadPending(ctx) {
-		s.code = NewSetupCode()
+		s.code = newSetupCode()
 	}
 }
 
@@ -155,7 +155,7 @@ func (s *SetupCodeState) Matches(code string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.hash != nil {
-		return subtle.ConstantTimeCompare(HashSetupCode(code), s.hash) == 1
+		return subtle.ConstantTimeCompare(hashSetupCode(code), s.hash) == 1
 	}
 	return s.code != "" && subtle.ConstantTimeCompare([]byte(normalizeSetupCode(code)), []byte(s.code)) == 1
 }
