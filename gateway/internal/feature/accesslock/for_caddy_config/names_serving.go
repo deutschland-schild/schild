@@ -12,9 +12,9 @@ import (
 // one of patterns matches belongs to, in the order of the Caddyfile: the
 // blocks with an address that overlaps a pattern, with an address without a
 // host, or with an address the check cannot read. A schild handler without
-// a website of its own (in a route without a host matcher, in a named
-// route) looks the Host up in the websites, and those come from the blocks
-// and their order, which the routes do not show in full.
+// a website of its own (in a site block without a host and a name, in a
+// named route) looks the Host up in the websites, and those come from the
+// blocks and their order, which the routes do not show in full.
 func blocksServing(blocks []websites.Block, patterns []string, anyName bool) []string {
 	var out []string
 	for _, b := range blocks {

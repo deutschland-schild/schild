@@ -36,6 +36,40 @@ func TestSitesFromElsewhereRefused(t *testing.T) {
 	s.serves("a.example.test", "b.example.test")
 }
 
+// A request of a named route counts for the website of the site block that invokes the route:
+// its lock holds, also when another website has the same host (FEAT-04).
+func TestLockHoldsInANamedRoute(t *testing.T) {
+	const app = "{\n\tauto_https off\n}\n&(app) {\n\troute {\n\t\tschild\n\t\treverse_proxy %s\n\t}\n}\n"
+	_, other, _ := net.SplitHostPort(testport.Free(t))
+	for _, tc := range []struct {
+		name, sites string // the ports of the site and of another, the backend
+		locked      string
+		hosts       []string
+	}{
+		{"another website has the host", "http://a.example.test:%[2]s {\n\tschild {\n\t\tname status\n\t}\n\treverse_proxy %[3]s\n}\nhttp://a.example.test:%[1]s {\n\tinvoke app\n}\n",
+			"a.example.test", []string{"a.example.test"}},
+		{"a block with a name and without a host", "http://pub.example.test:%[2]s {\n\tschild\n\treverse_proxy %[3]s\n}\n:%[1]s {\n\thandle /x/* {\n\t\tschild {\n\t\t\tname intranet\n\t\t}\n\t\treverse_proxy %[3]s\n\t}\n\thandle {\n\t\tinvoke app\n\t}\n}\n",
+			"intranet", []string{"pub.example.test", "other.example.test"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := writeIngress(t)
+			s.write(s.caddyfile, fmt.Sprintf(app, s.backend)+fmt.Sprintf(tc.sites, s.port, other, s.backend))
+			s.start(s.dir)
+			for _, host := range tc.hosts {
+				if _, body := doHost(t, host, s.addr, "/", ""); body != "app ok" {
+					t.Fatalf("%s before the lock: %q", host, body)
+				}
+			}
+			s.lock(tc.locked)
+			for _, host := range tc.hosts {
+				if code, body := doHost(t, host, s.addr, "/", ""); code != http.StatusServiceUnavailable {
+					t.Errorf("%s of the locked website answers %d %q", host, code, body)
+				}
+			}
+		})
+	}
+}
+
 // A schild.db that somebody moved away does not mean that nothing is locked: the running
 // gateway has it open and holds its locks. A reload cannot read them and is refused.
 func TestLockWithoutDatabaseFile(t *testing.T) {

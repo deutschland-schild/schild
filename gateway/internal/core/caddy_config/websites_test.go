@@ -443,6 +443,8 @@ func TestFrontCaddyfileAdapts(t *testing.T) {
 func TestNameOfAWebsite(t *testing.T) {
 	const proxy = "\treverse_proxy 127.0.0.1:9\n"
 	const named = "\tschild {\n\t\tname intranet\n\t}\n"
+	const app = "&(app) {\n\tschild\n" + proxy + "}\n"
+	const other = "http://other.example.com {\n" + named + proxy + "}\n"
 	for _, c := range []struct {
 		name, caddyfile string
 		want            []string // id: hosts
@@ -463,6 +465,22 @@ func TestNameOfAWebsite(t *testing.T) {
 			want: []string{"intranet: a.example.org"}, handlers: []string{"intranet"}},
 		{name: "no host", caddyfile: ":8080 {\n" + named + proxy + "}\n",
 			want: []string{"intranet: "}, handlers: []string{"intranet"}},
+		{name: "a named route in two websites with one host", caddyfile: app + "http://a.example.org:8080 {\n" + named + proxy + "}\nhttp://a.example.org {\n\tinvoke app\n}\n",
+			want: []string{"intranet: a.example.org", "a.example.org: a.example.org"}, handlers: []string{"a.example.org", "intranet"}},
+		{name: "a named route under a wildcard", caddyfile: app + "http://*.example.org {\n\tinvoke app\n}\n" + other,
+			want: []string{"_.example.org: *.example.org", "intranet: other.example.com"}, handlers: []string{"_.example.org", "intranet"}},
+		{name: "a named route in a block with a name and no host", caddyfile: app + ":8080 {\n\thandle /x/* {\n" + named + proxy + "\t}\n\thandle {\n\t\tinvoke app\n\t}\n}\n",
+			want: []string{"intranet: "}, handlers: []string{"intranet"}},
+		{name: "a named route in a block whose name stands in handle_errors", caddyfile: app + "http://a.example.org {\n\tinvoke app\n\thandle_errors {\n" + named + proxy + "\t}\n}\n",
+			want: []string{"intranet: a.example.org"}, handlers: []string{"intranet"}},
+		{name: "a named route that invokes another", caddyfile: app + "&(outer) {\n\tinvoke app\n}\nhttp://a.example.org {\n\tinvoke outer\n}\nhttp://b.example.org {\n\tinvoke outer\n}\n" + other,
+			want: []string{"a.example.org: a.example.org", "b.example.org: b.example.org", "intranet: other.example.com"}, handlers: []string{"a.example.org", "b.example.org", "intranet"}},
+		{name: "a named route in a block without a host too", caddyfile: app + ":80 {\n\tinvoke app\n}\nhttp://a.example.org {\n\tinvoke app\n}\n" + other,
+			want: []string{"_any: ", "a.example.org: a.example.org", "intranet: other.example.com"}, handlers: []string{"", "a.example.org", "intranet"}},
+		{name: "a named route where no website has a name", caddyfile: app + "http://a.example.org {\n\tinvoke app\n}\nhttp://b.example.org {\n\tinvoke app\n}\n",
+			want: []string{"a.example.org: a.example.org", "b.example.org: b.example.org"}, handlers: []string{""}},
+		{name: "a named route with the name of a copy", caddyfile: app + "\"&(app (website a.example.org))\" {\n\trespond hi\n}\nhttp://a.example.org {\n\tinvoke \"app (website a.example.org)\"\n\tinvoke app\n}\n" + other,
+			refused: "rename it"},
 		{name: "a name and none in one block", caddyfile: "http://a.example.org {\n" + named + proxy + "\thandle_errors {\n\t\tschild\n\t\trespond 500\n\t}\n}\n",
 			refused: "site block http://a.example.org: one `schild` has a name and another has none"},
 		{name: "two names in one block", caddyfile: "http://a.example.org {\n\thandle /x/* {\n" + named + proxy + "\t}\n\thandle {\n\t\tschild {\n\t\t\tname other\n\t\t}\n" + proxy + "\t}\n}\n",

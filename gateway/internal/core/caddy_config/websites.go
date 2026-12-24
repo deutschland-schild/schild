@@ -125,13 +125,16 @@ func copyBlock(sb caddyfile.ServerBlock) caddyfile.ServerBlock {
 
 // BindWebsites gives every schild handler in the routes of a site block the
 // website of that block (FEAT-04), so everything schild does for a website goes
-// by the site block Caddy chose, never by a second reading of the Host. A
-// handler with a name has it already. A top-level route of a server (or of its
-// handle_errors) selects its site block by host matchers; website maps those
-// hosts to the website id ("" for none or more than one, see
-// websites.Set.RouteWebsite). A schild handler without a name reads the Host in
-// a named route, which several site blocks can use, and in a site block without
-// a host: a name of a locked website stays locked there too.
+// by the site block Caddy chose, never by a second reading of the Host. The website is
+// the name a schild handler of the block has already, or website maps the hosts of its
+// route to the id ("" for none or more than one, see websites.Set.RouteWebsite). In a site
+// block without a host and a name the handlers read the Host: a name of a locked website
+// stays locked there too.
+//
+// A named route is for several site blocks, and a schild handler in it reads the Host too,
+// as long as no website has a name: a host belongs to one website then. With a name one
+// host can be in two websites. Then each website gets a copy of the named routes it
+// invokes, with its own handlers (websiteRoutes).
 func BindWebsites(cfgJSON []byte, website func(hosts []string) string) ([]byte, error) {
 	var m map[string]any
 	if err := json.Unmarshal(cfgJSON, &m); err != nil {
@@ -140,50 +143,187 @@ func BindWebsites(cfgJSON []byte, website func(hosts []string) string) ([]byte, 
 	apps, _ := m["apps"].(map[string]any)
 	httpApp, _ := apps["http"].(map[string]any)
 	servers, _ := httpApp["servers"].(map[string]any)
+	withNames := websiteIn(servers) != ""
 	for _, v := range servers {
-		srv, _ := v.(map[string]any)
-		bindRoutes(srv["routes"], website)
-		if e, ok := srv["errors"].(map[string]any); ok {
-			bindRoutes(e["routes"], website)
+		if srv, ok := v.(map[string]any); ok {
+			if err := bindServer(srv, website, withNames); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return json.Marshal(m)
 }
 
-func bindRoutes(v any, website func(hosts []string) string) {
-	routes, _ := v.([]any)
+// bindServer is BindWebsites for one server. withNames: a website of the config has a name.
+func bindServer(srv map[string]any, website func(hosts []string) string, withNames bool) error {
+	routes, _ := srv["routes"].([]any)
+	if e, ok := srv["errors"].(map[string]any); ok {
+		ofErrors, _ := e["routes"].([]any)
+		routes = append(slices.Clone(routes), ofErrors...)
+	}
+	// The routes of a site block, those of its handle_errors too, have the same matcher. The
+	// name can stand in any of them.
+	nameOf := map[string]string{}
 	for _, x := range routes {
 		r, _ := x.(map[string]any)
-		var hosts []string
-		sets, _ := r["match"].([]any)
-		for _, set := range sets {
-			ms, _ := set.(map[string]any)
-			hs, _ := ms["host"].([]any)
-			for _, h := range hs {
-				if s, ok := h.(string); ok {
-					hosts = append(hosts, s)
-				}
+		if name := websiteIn(r["handle"]); name != "" {
+			nameOf[siteBlockKey(r)] = name
+		}
+	}
+	var named map[string]any // none to copy
+	if withNames {
+		named, _ = srv["named_routes"].(map[string]any)
+	}
+	of := websiteRoutes{named: named, copies: map[string]string{}}
+	for _, x := range routes {
+		r, _ := x.(map[string]any)
+		id := nameOf[siteBlockKey(r)]
+		if id == "" {
+			id = website(hostsOfRoute(r))
+		}
+		if id == "" {
+			continue
+		}
+		if err := of.setWebsite(r["handle"], id); err != nil {
+			return err
+		}
+	}
+	of.dropUnused(routes)
+	return nil
+}
+
+// siteBlockKey is the same for the routes of one site block of a server, and another for
+// those of another one (site_routes: a block without a host can lie there as several routes
+// that do not end the request).
+func siteBlockKey(route map[string]any) string {
+	if route["terminal"] != true {
+		return ""
+	}
+	key, _ := json.Marshal(route["match"])
+	return string(key)
+}
+
+func hostsOfRoute(route map[string]any) []string {
+	var hosts []string
+	sets, _ := route["match"].([]any)
+	for _, set := range sets {
+		ms, _ := set.(map[string]any)
+		hs, _ := ms["host"].([]any)
+		for _, h := range hs {
+			if s, ok := h.(string); ok {
+				hosts = append(hosts, s)
 			}
 		}
-		if id := website(hosts); id != "" {
-			setWebsite(r["handle"], id)
+	}
+	return hosts
+}
+
+// websiteIn is the website of a schild handler in v that has one, "" without.
+func websiteIn(v any) string {
+	id := ""
+	eachHandler(v, func(handler map[string]any) {
+		if name, ok := handler["website"].(string); ok && handler["handler"] == "schild" {
+			id = name
+		}
+	})
+	return id
+}
+
+// eachHandler calls do for every handler in v, however deep.
+func eachHandler(v any, do func(handler map[string]any)) {
+	switch t := v.(type) {
+	case map[string]any:
+		if _, ok := t["handler"].(string); ok {
+			do(t)
+		}
+		for _, c := range t {
+			eachHandler(c, do)
+		}
+	case []any:
+		for _, c := range t {
+			eachHandler(c, do)
 		}
 	}
 }
 
-// setWebsite sets the website of every schild handler in v that has none.
-func setWebsite(v any, id string) {
-	switch t := v.(type) {
-	case map[string]any:
-		if t["handler"] == "schild" && t["website"] == nil {
-			t["website"] = id
+// websiteRoutes makes the copies of the named routes of a server for its websites. Only a
+// named route that leads to a schild handler gets copies.
+type websiteRoutes struct {
+	named map[string]any
+	// copies are the names of the copies made, and of the routes they are of.
+	copies map[string]string
+}
+
+// setWebsite sets the website of every schild handler in v that has none, and lets v invoke
+// the named routes of that website.
+func (of websiteRoutes) setWebsite(v any, id string) (err error) {
+	eachHandler(v, func(handler map[string]any) {
+		name, _ := handler["name"].(string)
+		switch {
+		case handler["handler"] == "schild" && handler["website"] == nil:
+			handler["website"] = id
+		case handler["handler"] == "invoke" && err == nil && of.leadsToSchild(name, map[string]bool{}):
+			handler["name"], err = of.copyFor(name, id)
 		}
-		for _, c := range t {
-			setWebsite(c, id)
-		}
-	case []any:
-		for _, c := range t {
-			setWebsite(c, id)
+	})
+	return err
+}
+
+// copyFor is the name of the copy of the named route name for the website id. It is the same
+// whatever other websites there are: the routes of a locked website may not change with them.
+func (of websiteRoutes) copyFor(name, id string) (string, error) {
+	copied := name + " (website " + id + ")"
+	if of.copies[copied] == name {
+		return copied, nil
+	}
+	if of.named[copied] != nil {
+		return "", fmt.Errorf("caddyfile: the name of the named route &(%s) is the one schild gives the route &(%s) of the website %s: rename it", copied, name, id)
+	}
+	text, err := json.Marshal(of.named[name])
+	if err != nil {
+		return "", err
+	}
+	var route any
+	if err := json.Unmarshal(text, &route); err != nil {
+		return "", err
+	}
+	// Known before its handlers are looked at: a named route can invoke itself.
+	of.named[copied], of.copies[copied] = route, name
+	return copied, of.setWebsite(route, id)
+}
+
+// leadsToSchild reports whether the named route name has a schild handler, or invokes a
+// route that has one. seen are the routes looked at.
+func (of websiteRoutes) leadsToSchild(name string, seen map[string]bool) bool {
+	if seen[name] || of.named[name] == nil {
+		return false
+	}
+	seen[name] = true
+	found := false
+	eachHandler(of.named[name], func(handler map[string]any) {
+		invoked, _ := handler["name"].(string)
+		found = found || handler["handler"] == "schild" || handler["handler"] == "invoke" && of.leadsToSchild(invoked, seen)
+	})
+	return found
+}
+
+// dropUnused takes out the named routes that have copies and that no route of the server
+// invokes any more: Caddy would run the health checks of their backends for nothing.
+func (of websiteRoutes) dropUnused(routes []any) {
+	used := map[string]bool{}
+	var use func(v any)
+	use = func(v any) {
+		eachHandler(v, func(handler map[string]any) {
+			if name, _ := handler["name"].(string); handler["handler"] == "invoke" && !used[name] {
+				used[name] = true
+				use(of.named[name])
+			}
+		})
+	}
+	use(routes)
+	for _, original := range of.copies {
+		if !used[original] {
+			delete(of.named, original)
 		}
 	}
 }
