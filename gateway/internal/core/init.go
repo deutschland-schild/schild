@@ -55,13 +55,13 @@ func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Sit
 }
 
 // prepareServices warns about the effective configuration and opens the
-// services every later phase reports to: metrics, the cluster node, the
+// services every later phase reports to: the cluster node, the
 // audit log, the retention, the event log and the website registry.
 func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error {
 	if cfg.Profile == "test" {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
-	gw.Metrics = metrics.NewMetrics()
+	gw.Metrics = metrics.NoMetrics.Metrics() // until the modules are made (useMetrics)
 	// Before the event log and the engine: both take from the group.
 	if err := gw.joinGroup(cfg); err != nil {
 		return err
@@ -192,6 +192,7 @@ func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
 	if err != nil {
 		return err
 	}
+	gw.useMetrics(set.metrics.Metrics())
 	gw.useModules(ctx, set)
 	gw.showMonitoring(set)
 	localRules := ""
@@ -211,4 +212,11 @@ func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
 	// served before Start.
 	gw.Events.OnWritten = gw.eventsWritten
 	return nil
+}
+
+// useMetrics has the parts of the gateway that are no modules count in the metrics of the
+// module. Once: it has the same ones in every config, and nothing runs yet that counts.
+func (gw *Gateway) useMetrics(m *metrics.Metrics) {
+	gw.Metrics, gw.Gate.Metrics = m, m
+	gw.Events.UseMetrics(m)
 }

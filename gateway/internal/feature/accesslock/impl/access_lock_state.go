@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
 // AccessLockState holds the protections in force and the wrong passwords counted. It
@@ -22,7 +23,7 @@ type AccessLockState struct {
 	// Called after an attempt to log in, for events and metrics. Each may be nil.
 	onLogin       func(website string, prefix netip.Prefix, now time.Time)
 	onLockout     func(website string, prefix netip.Prefix, until time.Time)
-	OnLoginResult func(result string) // LoginResult...
+	OnLoginResult func(result string) // LoginResult..., set by useMetrics
 
 	// instantiated
 	wrongPasswords *wrongPasswordLimiter
@@ -30,8 +31,9 @@ type AccessLockState struct {
 	hashWait       time.Duration // for a free hash slot
 
 	// state
-	current    atomic.Pointer[PersistentAccessLockState]
-	changeLock sync.Mutex // around changes of current and of schild.db
+	usesMetrics sync.Once
+	current     atomic.Pointer[PersistentAccessLockState]
+	changeLock  sync.Mutex // around changes of current and of schild.db
 }
 
 // AccessDecision says whether a request to a website passes, and why not.
@@ -51,6 +53,14 @@ func NewAccessLockState() *AccessLockState {
 	state := &AccessLockState{wrongPasswords: newWrongPasswordLimiter(), hashSlots: make(chan struct{}, maxHashesAtOnce), hashWait: defaultHashWait}
 	state.current.Store(&PersistentAccessLockState{Entries: map[string]*accesslock.StoredAccessProtection{}})
 	return state
+}
+
+// useMetrics is called by every config. The metrics are the same in each, and logins
+// already use them after the first.
+func (s *AccessLockState) useMetrics(m *metrics.Metrics) {
+	s.usesMetrics.Do(func() {
+		s.OnLoginResult = func(result string) { m.AccessLogins.WithLabelValues(result).Inc() }
+	})
 }
 
 // Guard answers a request to a locked website (FEAT-09): the login form at

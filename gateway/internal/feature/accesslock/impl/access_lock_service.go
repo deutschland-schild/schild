@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )
 
@@ -88,7 +89,6 @@ func LoadAccessLockState(ctx context.Context, core modules.SchildCore) (*AccessL
 	}
 	state := NewAccessLockState()
 	state.PutInForce(stored)
-	state.OnLoginResult = func(result string) { core.Metrics.AccessLogins.WithLabelValues(result).Inc() }
 	state.onLogin = func(website string, prefix netip.Prefix, now time.Time) {
 		if prefix.IsValid() {
 			core.Events.Emit(events.AccessLogin, now, events.AccessLoginData{Website: website, AddressPrefix: prefix.String()},
@@ -104,6 +104,15 @@ func LoadAccessLockState(ctx context.Context, core modules.SchildCore) (*AccessL
 	}
 	writeActiveProtections(core, stored)
 	return state, nil
+}
+
+func (a *AccessLockService) Connect(others modules.Others) error {
+	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	if err != nil {
+		return err
+	}
+	a.useMetrics(with.Metrics())
+	return nil
 }
 
 func (*AccessLockService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
@@ -346,6 +355,7 @@ func auditedMaintenance(maintenance *accesslock.StoredMaintenance) map[string]an
 
 var (
 	_ modules.SchildService                       = (*AccessLockService)(nil)
+	_ modules.ConnectsToOthers                    = (*AccessLockService)(nil)
 	_ modules.LocksWebsites                       = (*AccessLockService)(nil)
 	_ modules.PausesChangesDuringReload           = (*AccessLockService)(nil)
 	_ accesslock.AccessLocks                      = (*AccessLockService)(nil)

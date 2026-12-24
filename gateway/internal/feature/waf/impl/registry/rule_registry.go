@@ -42,6 +42,7 @@ type RuleRegistry struct {
 	writeLock     sync.Mutex                               // one write of the APIs at a time
 	decisionsLock sync.Mutex                               // guards decisions
 	decisions     map[string]map[string]store.RuleDecision // decisionKey -> kind
+	metrics       *metrics.Metrics                         // nil until UseMetrics
 }
 
 // RuleRegistryOptions are what NewRuleRegistry gets. Now, Log and Mode have a default.
@@ -56,7 +57,6 @@ type RuleRegistryOptions struct {
 	SettingsChanged func(ctx context.Context)
 	Events          *eventlog.Log
 	Log             *slog.Logger
-	Metrics         *metrics.Metrics
 	Now             func() time.Time
 	// Mode is the gateway mode of the rule lists.
 	Mode func() string
@@ -114,6 +114,13 @@ func NewRuleRegistry(ctx context.Context, o RuleRegistryOptions) (*RuleRegistry,
 	r.crowdsec = &crowdsecRepository{registry: r, source: waf_crowdsec.New(ho)}
 	r.repositories = []Repository{r.crs, r.crowdsec, r.local}
 	return r, nil
+}
+
+// UseMetrics counts the reloads of rules.d in m, and shows there whether the CRS runs.
+// Called before the first change.
+func (r *RuleRegistry) UseMetrics(m *metrics.Metrics) {
+	r.metrics = m
+	m.BaselineProtection.Set(baselineProtection(r.State(rules.RepoCRS)))
 }
 
 // Hub is the source of the repository crowdsec.

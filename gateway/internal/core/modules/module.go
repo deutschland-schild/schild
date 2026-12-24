@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
 // SchildServiceFactory builds the service of one feature. It is the Caddy module
@@ -76,7 +75,6 @@ type SchildCore struct {
 	Audit   *auditlog.Log
 	Events  *eventlog.Log
 	Sites   *sites.Registry
-	Metrics *metrics.Metrics
 	DataDir string // storage.path
 	// InGroup: this gateway is one of a group (ADR-0010).
 	InGroup bool

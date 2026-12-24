@@ -104,7 +104,7 @@ func newRegistry(t *testing.T, base wafconfig.WAFConfig) *renv {
 		t.Fatal(err)
 	}
 	image, _ := json.Marshal(set)
-	c := NewComposer(&engine.Engine{}, engine.Config{}, quiet, nil)
+	c := NewComposer(&engine.Engine{}, engine.Config{}, quiet)
 	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Composer: c, Config: base, Site: func() *config.Site { return e.site }, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Hub: waf_crowdsec.Options{Image: image, Client: srv.Client(),
 			Cost: func(context.Context, []waf.HubRule, []waf.HubRule) (crowdsec.CostSample, error) {

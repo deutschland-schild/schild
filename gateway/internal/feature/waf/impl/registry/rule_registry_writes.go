@@ -77,8 +77,8 @@ func (r *RuleRegistry) SetState(ctx context.Context, id rules.Repository, state 
 	if err := r.settings.setState(ctx, id, state, reset, o); err != nil {
 		return ruleset.RepositoryView{}, err
 	}
-	if id == rules.RepoCRS && r.options.Metrics != nil {
-		r.options.Metrics.BaselineProtection.Set(baselineProtection(r.State(id)))
+	if id == rules.RepoCRS && r.metrics != nil {
+		r.metrics.BaselineProtection.Set(baselineProtection(r.State(id)))
 	}
 	r.emitSwitched(id, before, sw, a, reset, now)
 	r.applyState(ctx, id, sw.State, sw.Rebuild)

@@ -29,7 +29,6 @@ type ExportService struct {
 	// dependencies
 	cfg           config.ExportConfig
 	gatewayNodeID string
-	metrics       *metrics.Metrics
 	log           *slog.Logger
 
 	// instantiated
@@ -55,13 +54,13 @@ type exportSinkWorker struct {
 	queue         chan export_record.ExportRecord
 	maxBatchSize  int
 	flushInterval time.Duration
-	metrics       *metrics.Metrics
+	metrics       *metrics.Metrics // nil until Connect
 	log           *slog.Logger
 }
 
 // NewExportService fails when a secret cannot be read. Without an enabled target the
 // ExportService does nothing.
-func NewExportService(cfg config.ExportConfig, gatewayNodeID string, m *metrics.Metrics, log *slog.Logger) (*ExportService, error) {
+func NewExportService(cfg config.ExportConfig, gatewayNodeID string, log *slog.Logger) (*ExportService, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -80,7 +79,7 @@ func NewExportService(cfg config.ExportConfig, gatewayNodeID string, m *metrics.
 		}
 		sinks = append(sinks, natsSink)
 	}
-	return newExportServiceWithSinks(cfg, gatewayNodeID, m, log, sinks...), nil
+	return newExportServiceWithSinks(cfg, gatewayNodeID, nil, log, sinks...), nil
 }
 
 // newExportServiceWithSinks is NewExportService for sinks that exist already, those
@@ -100,7 +99,6 @@ func newExportServiceWithSinks(cfg config.ExportConfig, gatewayNodeID string, m 
 	e := &ExportService{
 		cfg:           cfg,
 		gatewayNodeID: gatewayNodeID,
-		metrics:       m,
 		log:           log,
 	}
 	e.sendContext, e.cancelSending = context.WithCancel(context.Background())
@@ -115,6 +113,18 @@ func newExportServiceWithSinks(cfg config.ExportConfig, gatewayNodeID string, m 
 		})
 	}
 	return e
+}
+
+func (e *ExportService) Connect(others modules.Others) error {
+	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	if err != nil {
+		return err
+	}
+	m := with.Metrics()
+	for _, w := range e.workers {
+		w.metrics = m
+	}
+	return nil
 }
 
 func (*ExportService) StartSlot() modules.StartSlot { return modules.StartSlotListeners }
@@ -286,6 +296,7 @@ func (w *exportSinkWorker) run(ctx context.Context) {
 
 var (
 	_ modules.SchildService      = (*ExportService)(nil)
+	_ modules.ConnectsToOthers   = (*ExportService)(nil)
 	_ modules.EventLogObserver   = (*ExportService)(nil)
 	_ monitoring.RequestObserver = (*ExportService)(nil)
 )

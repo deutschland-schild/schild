@@ -20,7 +20,7 @@ func (gw *Gateway) newConnLimiter(cfg *config.Site, resolver *clientip.Resolver,
 	}
 	return connlimit.New(connlimit.Options{Limits: lim, Trusted: resolver.Trusted, Log: gw.log,
 		NetClass: gw.netClass,
-		Open:     gw.Metrics.ConnectionsOpen.Add,
+		Open:     func(change float64) { gw.Metrics.ConnectionsOpen.Add(change) },
 		Refused:  func(scope string) { gw.Metrics.ConnsRefused.WithLabelValues(scope).Inc() },
 		Evicted:  func(scope string) { gw.Metrics.ConnsEvicted.WithLabelValues(scope).Inc() }})
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -17,16 +18,17 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
 // CrawlersState has the policies in force and counts what they did. It outlives a reload:
 // the config before still answers requests, and a policy set through one of the two is in
 // force for both.
 type CrawlersState struct {
-	// dependencies
-	metricsRegistry *prometheus.Registry // shows the counts, set by LoadCrawlersState
-
 	// state
+	usesMetrics     sync.Once
+	metricsRegistry *prometheus.Registry // shows the counts, nil until useMetrics
+
 	inForce    atomic.Pointer[policiesInForce]
 	changeLock sync.Mutex // held from reading the policies to storing the next ones
 
@@ -55,8 +57,7 @@ type PersistentCrawlersState struct {
 // StoreKey is the schild.db row of the policies.
 const StoreKey = "crawler_policies_v1"
 
-// LoadCrawlersState reads the policies from schild.db and shows the counts in the metrics
-// of the gateway. The policies are in force once a CrawlersService has started, with its
+// LoadCrawlersState reads the policies from schild.db. The policies are in force once a CrawlersService has started, with its
 // bot catalogue.
 func LoadCrawlersState(ctx context.Context, core modules.SchildCore) (*CrawlersState, error) {
 	policies := NewPersistentCrawlersState()
@@ -75,10 +76,6 @@ func LoadCrawlersState(ctx context.Context, core modules.SchildCore) (*CrawlersS
 	}
 	state := NewCrawlersState(nil, time.Now())
 	state.ReplacePolicies(policies)
-	state.metricsRegistry = core.Metrics.Reg
-	if err := state.metricsRegistry.Register(NewCrawlersCollector(state)); err != nil {
-		core.Log.Warn("crawler policy: prometheus collector not registered", "err", err)
-	}
 	return state, nil
 }
 
@@ -96,8 +93,21 @@ func NewPersistentCrawlersState() *PersistentCrawlersState {
 
 // Destruct takes the counts out of the metrics, when no config uses them any more.
 func (c *CrawlersState) Destruct() error {
-	c.metricsRegistry.Unregister(NewCrawlersCollector(c))
+	if c.metricsRegistry != nil {
+		c.metricsRegistry.Unregister(NewCrawlersCollector(c))
+	}
 	return nil
+}
+
+// useMetrics shows the counts in m. Every config calls it, and the metrics are the same in
+// each.
+func (c *CrawlersState) useMetrics(m *metrics.Metrics, log *slog.Logger) {
+	c.usesMetrics.Do(func() {
+		c.metricsRegistry = m.Reg
+		if err := c.metricsRegistry.Register(NewCrawlersCollector(c)); err != nil {
+			log.Warn("crawler policy: prometheus collector not registered", "err", err)
+		}
+	})
 }
 
 func (c *CrawlersState) CountingSince() time.Time { return c.since }

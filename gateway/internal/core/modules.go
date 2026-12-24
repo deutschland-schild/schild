@@ -25,6 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -52,6 +53,8 @@ type moduleSet struct {
 	gate      gate.Modules // those the gate asks
 	bots      bots.Bots    // the bot catalogue, nil without its module
 	rules     waf.Rules    // schild.waf, nil without it
+	// metrics is schild.metrics.
+	metrics metrics.HasMetrics
 	// monitoring is schild.monitoring.
 	monitoring monitoring.Monitoring
 	// takeEvents are those of running that want events (module_listeners.go).
@@ -88,7 +91,7 @@ func (set *moduleSet) sameSettings(settings map[string]json.RawMessage) bool {
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
-	return modules.SchildCore{Store: gw.Store, Audit: gw.Audit, Events: gw.Events, Sites: gw.Sites, Metrics: gw.Metrics, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
+	return modules.SchildCore{Store: gw.Store, Audit: gw.Audit, Events: gw.Events, Sites: gw.Sites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
 		InGroup: gw.groupNodeID != "", GroupHashKey: gw.groupHashKey,
 		Caddyfile:   runningCaddyfile{gw},
 		Started:     gw.started,
@@ -167,6 +170,9 @@ func (set *moduleSet) connect() (err error) {
 	}
 	if set.rules != nil { // a nil pointer is no nil interface
 		set.gate.WAF = set.rules
+	}
+	if set.metrics, err = modules.FindOrAbsent(set.running, metrics.NoMetrics); err != nil {
+		return err
 	}
 	if set.monitoring, err = modules.FindOrAbsent(set.running, monitoring.NoMonitoring); err != nil {
 		return err

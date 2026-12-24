@@ -19,15 +19,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
-
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
@@ -296,9 +293,9 @@ func core(t *testing.T) modules.SchildCore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	cfg, log, m := &config.Site{}, slog.New(slog.DiscardHandler), &metrics.Metrics{Reg: prometheus.NewRegistry()}
+	cfg, log := &config.Site{}, slog.New(slog.DiscardHandler)
 	return modules.SchildCore{Store: st, DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
-		Events: eventlog.New(st, "test", m, log), Metrics: m, Started: time.Now(),
+		Events: eventlog.New(st, "test", nil, log), Started: time.Now(),
 		ForMonitoring: modules.ForMonitoring{EvalSlots: func() (used, most int64) { return 0, 1 }, StoreCapUnreachable: func() bool { return false }}}
 }
 
