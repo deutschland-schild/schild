@@ -11,9 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_dashboard_api"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
@@ -73,26 +70,6 @@ func (s *ServerCheckService) Load(ctx context.Context) error {
 		s.failed = true
 	}
 	return nil
-}
-
-// GroupExchanges bring the newest report of each gateway to the others.
-func (s *ServerCheckService) GroupExchanges() []cluster.GroupExchange {
-	return []cluster.GroupExchange{for_cluster.NewHostReportExchange(s, s.core.Log).GroupExchange()}
-}
-
-// SharedValues are the accepted findings of all gateways.
-func (s *ServerCheckService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{for_cluster.SharedAcceptedFindings(s, func() cluster.Group { return s.group })}
-}
-
-// OperatingSystemSource is the system of this server as its newest report names it.
-func (s *ServerCheckService) OperatingSystemSource() monitoring.OperatingSystemSource {
-	return for_monitoring.NewOperatingSystemOfReport(s)
-}
-
-// DashboardEndpoints are the operations of the Server section.
-func (s *ServerCheckService) DashboardEndpoints() []dashboard.Endpoint {
-	return for_dashboard_api.Endpoints(s, s.core.Audit, s.core.Log)
 }
 
 // ServersSummary is the server card on the overview of the dashboard, nil for none.
@@ -204,10 +181,10 @@ var (
 	_ modules.SchildService                = (*ServerCheckService)(nil)
 	_ modules.LoadsStoredState             = (*ServerCheckService)(nil)
 	_ modules.ConnectsToOthers             = (*ServerCheckService)(nil)
-	_ servercheck.HostReports              = (*ServerCheckService)(nil)
 	_ cluster.HasGroupExchanges            = (*ServerCheckService)(nil)
 	_ cluster.HasSharedValues              = (*ServerCheckService)(nil)
 	_ monitoring.ProvidesOperatingSystem   = (*ServerCheckService)(nil)
+	_ monitoring.OperatingSystemSource     = (*ServerCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*ServerCheckService)(nil)
 	_ servercheck.CheckedHosts             = (*ServerCheckService)(nil)
 	_ servercheck.HasServers               = (*ServerCheckService)(nil)

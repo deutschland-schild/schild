@@ -391,8 +391,8 @@ func TestClusterNamesNoFeature(t *testing.T) {
 }
 
 // TestMonitoringNamesNoServerCheck: the monitoring says in its own contract what it wants to
-// know of the server (monitoring.ProvidesOperatingSystem), and servercheck/for_monitoring
-// answers (RFC-0174, 3.11).
+// know of the server (monitoring.ProvidesOperatingSystem), and servercheck answers in
+// impl/for_monitoring.go (RFC-0174, 3.11).
 func TestMonitoringNamesNoServerCheck(t *testing.T) {
 	walkNonTestGoFiles(t, "internal/feature/monitoring", func(path, _ string, file *ast.File) {
 		for _, imp := range file.Imports {
@@ -401,7 +401,7 @@ func TestMonitoringNamesNoServerCheck(t *testing.T) {
 				continue
 			}
 			if featureOf(strings.TrimPrefix(target, modulePrefix)) == "servercheck" {
-				t.Errorf("%s: imports %s; let servercheck bring it in feature/servercheck/for_monitoring", path, target)
+				t.Errorf("%s: imports %s; let servercheck bring it in feature/servercheck/impl/for_monitoring.go", path, target)
 			}
 		}
 	})

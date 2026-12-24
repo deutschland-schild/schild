@@ -1,4 +1,4 @@
-package for_dashboard_api
+package impl
 
 import (
 	"encoding/json"
@@ -171,8 +171,6 @@ func enrolmentOf(e *servercheck.Enrolment) Enrolment {
 	return Enrolment{Code: e.Code, ExpiresAt: formatTime(e.ExpiresAt), Label: textOrNil(e.Label), GatewayURL: e.GatewayURL,
 		GatewayName: e.GatewayName, GatewayPin: e.GatewayPin, Command: e.Command}
 }
-
-func formatTime(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 
 func formatTimeOrNil(t time.Time) *string {
 	if t.IsZero() {

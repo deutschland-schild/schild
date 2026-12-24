@@ -1,28 +1,26 @@
-package for_monitoring
+package impl
 
 import (
 	"context"
 	"encoding/json"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 )
 
-// OperatingSystemOfReport reads the operating system of this server from its newest report.
-type OperatingSystemOfReport struct {
-	reports servercheck.HostReports
-}
+// OperatingSystemSource is the service itself.
+func (s *ServerCheckService) OperatingSystemSource() monitoring.OperatingSystemSource { return s }
 
-func NewOperatingSystemOfReport(reports servercheck.HostReports) *OperatingSystemOfReport {
-	return &OperatingSystemOfReport{reports: reports}
-}
-
-// OperatingSystem is false without a report, and with one that names no system.
-func (o *OperatingSystemOfReport) OperatingSystem(ctx context.Context) (monitoring.OperatingSystem, bool) {
-	_, report, ok, err := o.reports.LocalReportRaw(ctx)
+// OperatingSystem is the system of this server as its newest report names it. It is false
+// without a report, and with one that names no system.
+func (s *ServerCheckService) OperatingSystem(ctx context.Context) (monitoring.OperatingSystem, bool) {
+	_, report, ok, err := s.LocalReportRaw(ctx)
 	if err != nil || !ok {
 		return monitoring.OperatingSystem{}, false
 	}
+	return operatingSystemOf(report)
+}
+
+func operatingSystemOf(report []byte) (monitoring.OperatingSystem, bool) {
 	var r struct {
 		Host struct {
 			OS struct {
@@ -42,5 +40,3 @@ func (o *OperatingSystemOfReport) OperatingSystem(ctx context.Context) (monitori
 	system := r.Host.OS
 	return monitoring.OperatingSystem{Name: system.Name, Kernel: system.Kernel, Arch: system.Arch, EOL: system.EOL, SeenAt: r.Run.StartedAt}, true
 }
-
-var _ monitoring.OperatingSystemSource = (*OperatingSystemOfReport)(nil)
