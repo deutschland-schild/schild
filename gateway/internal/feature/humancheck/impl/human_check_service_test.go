@@ -7,6 +7,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -22,8 +23,8 @@ func TestLoad(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	load := func(inGroup bool) *PersistentHumanCheckState {
 		t.Helper()
-		g, err := LoadHumanCheckState(t.Context(), modules.SchildCore{Store: db, InGroup: inGroup})
-		if err != nil {
+		g := NewHumanCheckService(modules.SchildCore{InGroup: inGroup}, NewHumanCheckState())
+		if err := test_config.Load(t, g, test_config.Storage(db)); err != nil {
 			t.Fatal(err)
 		}
 		return g.Current()

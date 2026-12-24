@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
@@ -36,14 +37,30 @@ func (b *blocks) EndBlocksOf(own func(netip.Addr) bool) {
 	}
 }
 
-func testCore(t *testing.T) modules.SchildCore {
+// testCore is what a gateway gives the module, and the database of its storage.
+type testCore struct {
+	modules.SchildCore
+	Store *store.Store
+}
+
+func newCore(t *testing.T) testCore {
 	t.Helper()
 	st, err := store.Open(t.TempDir() + "/test.db")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Started: time.Now()}
+	return testCore{Store: st, SchildCore: modules.SchildCore{Log: slog.New(slog.DiscardHandler), Started: time.Now()}}
+}
+
+// newService is the module of a config after Load.
+func newService(t *testing.T, cfg config.AllowlistConfig, core testCore, state *AllowlistState, others ...modules.SchildService) *AllowlistService {
+	t.Helper()
+	s := NewAllowlistService(cfg, core.SchildCore, state)
+	if err := test_config.Load(t, s, append(others, test_config.Storage(core.Store))...); err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 func listed(l allowlist.Allowlist, ip, website string) bool {
@@ -64,8 +81,8 @@ func addStored(t *testing.T, st *store.Store, ip string) {
 // reload used to read the version after the entries: it then held the
 // version of the new entry without the entry, and the loop saw no change.
 func TestAllowEntryStoredDuringAReloadIsLoaded(t *testing.T) {
-	core := testCore(t)
-	s := NewAllowlistService(config.AllowlistConfig{}, core, NewAllowlistState(), true)
+	core := newCore(t)
+	s := newService(t, config.AllowlistConfig{}, core, NewAllowlistState())
 	ctx := t.Context()
 	addStored(t, core.Store, "203.0.113.66")
 	old := entriesRead
@@ -95,11 +112,9 @@ func TestReloadOfTheConfig(t *testing.T) {
 	const home = "198.51.100.99"
 	host := config.EntryConfig{Host: "home.dyndns.example", Label: "home", Level: allowlist.AllowNoBlock}
 	cfg := config.AllowlistConfig{Entries: []config.EntryConfig{host, {IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock}}}
-	core := testCore(t)
-	l, err := LoadAllowlistState(t.Context(), cfg, core)
-	if err != nil {
-		t.Fatal(err)
-	}
+	core := newCore(t)
+	l := NewAllowlistState()
+	first := newService(t, cfg, core, l)
 	if !listed(l, "192.0.2.10", "") {
 		t.Fatal("the entries are not in force before the start")
 	}
@@ -113,7 +128,6 @@ func TestReloadOfTheConfig(t *testing.T) {
 		}
 		return []netip.Addr{netip.MustParseAddr(home)}, nil
 	}
-	first := NewAllowlistService(cfg, core, l, true)
 	first.Start()
 	if !listed(first, home, "") {
 		t.Fatal("the gateway goes on before the names are resolved")
@@ -123,7 +137,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	mu.Unlock()
 
 	next := config.AllowlistConfig{Entries: []config.EntryConfig{host, {IP: "192.0.2.77", Label: "admin", Level: allowlist.AllowNoBlock}}}
-	second := NewAllowlistService(next, core, l, false)
+	second := newService(t, next, core, l)
 	if !listed(second, "192.0.2.10", "") || listed(second, "192.0.2.77", "") {
 		t.Fatal("a config that does not run yet changed the list")
 	}
@@ -151,12 +165,9 @@ func TestReloadOfTheConfig(t *testing.T) {
 // again.
 func TestReloadThatCannotRead(t *testing.T) {
 	cfg := config.AllowlistConfig{Entries: []config.EntryConfig{{IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock}}}
-	core := testCore(t)
-	l, err := LoadAllowlistState(t.Context(), cfg, core)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := NewAllowlistService(cfg, core, l, false)
+	core := newCore(t)
+	l := newService(t, cfg, core, NewAllowlistState()).AllowlistState
+	s := newService(t, cfg, core, l)
 	if _, err := s.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
@@ -168,14 +179,14 @@ func TestReloadThatCannotRead(t *testing.T) {
 	if !listed(s, "203.0.113.5", "shop.example") {
 		t.Error("a reload whose context has ended lost the entries of a website")
 	}
-	s = NewAllowlistService(cfg, core, l, false)
+	s = newService(t, cfg, core, l)
 	core.Store.Close()
 	s.Start()
 	defer s.Stop()
 	if !listed(s, "192.0.2.10", "") || s.loadedVersion.Load() != -1 {
 		t.Errorf("listed %v, version %d after a start that cannot read", listed(s, "192.0.2.10", ""), s.loadedVersion.Load())
 	}
-	if _, err := LoadAllowlistState(t.Context(), cfg, core); err == nil {
+	if err := test_config.Load(t, NewAllowlistService(cfg, core.SchildCore, NewAllowlistState()), test_config.Storage(core.Store)); err == nil {
 		t.Error("a gateway starts without its allowlist")
 	}
 }
@@ -183,8 +194,8 @@ func TestReloadThatCannotRead(t *testing.T) {
 // A list that cannot be read is not an empty one: the entry added next would
 // replace all others.
 func TestUnreadableWebsiteEntriesAreAnError(t *testing.T) {
-	core := testCore(t)
-	s := NewAllowlistService(config.AllowlistConfig{}, core, NewAllowlistState(), true)
+	core := newCore(t)
+	s := newService(t, config.AllowlistConfig{}, core, NewAllowlistState())
 	if list, err := s.readWebsiteEntries(t.Context()); err != nil || len(list) != 0 {
 		t.Fatalf("nothing stored: %v %v", list, err)
 	}
@@ -200,12 +211,9 @@ func TestUnreadableWebsiteEntriesAreAnError(t *testing.T) {
 // those of a website.
 func TestReloadEndsBlocks(t *testing.T) {
 	own, ofWebsite, other := netip.MustParseAddr("203.0.113.1"), netip.MustParseAddr("203.0.113.2"), netip.MustParseAddr("203.0.113.3")
-	core := testCore(t)
+	core := newCore(t)
 	b := &blocks{running: map[netip.Addr]bool{own: true, ofWebsite: true, other: true}}
-	s := NewAllowlistService(config.AllowlistConfig{}, core, NewAllowlistState(), true)
-	if err := s.Connect(modules.Others{s, b}); err != nil {
-		t.Fatal(err)
-	}
+	s := newService(t, config.AllowlistConfig{}, core, NewAllowlistState(), b)
 	addStored(t, core.Store, own.String())
 	if _, err := s.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {
 		t.Fatal(err)

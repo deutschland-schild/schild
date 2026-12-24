@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
@@ -33,12 +34,13 @@ type AllowlistService struct {
 	core modules.SchildCore
 	// endsBlocks are of Connect: the allowlist wins over their blocks.
 	endsBlocks []behaviour.EndsBlocks
-	// isFirstConfig: no config ran before this one, so the state was just loaded and
-	// no name is resolved.
-	isFirstConfig bool
+	store      *store.Store // of Connect
 
 	// state
-	loops background_loops.BackgroundLoops
+	// isFirstConfig: no config ran before this one, so Load has just read the state and no
+	// name is resolved.
+	isFirstConfig bool
+	loops         background_loops.BackgroundLoops
 }
 
 const (
@@ -52,19 +54,31 @@ const configEntryPrefix = "cfg-"
 // entriesRead runs in Reload after the entries are read. Only tests set it.
 var entriesRead = func() {}
 
-func NewAllowlistService(cfg config.AllowlistConfig, core modules.SchildCore, state *AllowlistState, isFirstConfig bool) *AllowlistService {
-	return &AllowlistService{AllowlistState: state, cfg: cfg, core: core, isFirstConfig: isFirstConfig, loops: background_loops.BackgroundLoops{Log: core.Log}}
-}
-
-// LoadAllowlistState returns the state of a gateway that starts, with its entries.
-func LoadAllowlistState(ctx context.Context, cfg config.AllowlistConfig, core modules.SchildCore) (*AllowlistState, error) {
-	state := NewAllowlistState()
-	state.useConfig(cfg)
-	return state, NewAllowlistService(cfg, core, state, true).Reload(ctx)
+func NewAllowlistService(cfg config.AllowlistConfig, core modules.SchildCore, state *AllowlistState) *AllowlistService {
+	return &AllowlistService{AllowlistState: state, cfg: cfg, core: core, loops: background_loops.BackgroundLoops{Log: core.Log}}
 }
 
 func (s *AllowlistService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
 	s.endsBlocks = modules.All[behaviour.EndsBlocks](others)
+	return nil
+}
+
+// Load puts the entries of a gateway that starts in force. At a reload the entries before
+// stay until Start.
+func (s *AllowlistService) Load(ctx context.Context) error {
+	if s.loaded {
+		return nil
+	}
+	s.useConfig(s.cfg)
+	if err := s.Reload(ctx); err != nil {
+		return err
+	}
+	s.loaded, s.isFirstConfig = true, true
 	return nil
 }
 
@@ -84,7 +98,7 @@ func (s *AllowlistService) Start() {
 	}
 	s.loops.Start(context.Background(), "allowlist-reload", func(ctx context.Context) {
 		callEvery(ctx, lookForChangesEvery, func() {
-			if s.core.Store.AllowVersion(ctx) != s.loadedVersion.Load() {
+			if s.store.AllowVersion(ctx) != s.loadedVersion.Load() {
 				_ = s.Reload(ctx)
 			}
 		})
@@ -125,13 +139,13 @@ func (s *AllowlistService) IntegrationEndpoints() []integrationapi.Endpoint {
 func (s *AllowlistService) Reload(ctx context.Context) error {
 	s.reloadLock.Lock()
 	defer s.reloadLock.Unlock()
-	version := s.core.Store.AllowVersion(ctx)
+	version := s.store.AllowVersion(ctx)
 	var entries []store.AllowEntry
 	for i, e := range s.entriesOfConfig {
 		entries = append(entries, store.AllowEntry{ID: fmt.Sprintf("%s%d", configEntryPrefix, i+1), IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
 			Level: e.Level, Expires: e.Expires, CreatedAt: s.core.Started, Source: "config"})
 	}
-	stored, err := s.core.Store.ListAllow(ctx)
+	stored, err := s.store.ListAllow(ctx)
 	if err != nil {
 		return err
 	}
@@ -165,7 +179,7 @@ func (s *AllowlistService) NewEntry(ip netip.Addr, label, ttl string, now time.T
 // AddEntry writes the entry and its audit entry in one transaction.
 func (s *AllowlistService) AddEntry(ctx context.Context, e *store.AllowEntry) error {
 	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		if err := s.core.Store.AddAllow(ctx, e); err != nil {
+		if err := s.store.AddAllow(ctx, e); err != nil {
 			return err
 		}
 		if origin, ok := auditlog.OriginOf(ctx); ok {
@@ -187,11 +201,11 @@ func (s *AllowlistService) RemoveEntry(ctx context.Context, id string) error {
 		return allowlist.ErrEntryOfConfig
 	}
 	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
-		old, err := s.core.Store.GetAllow(ctx, id)
+		old, err := s.store.GetAllow(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := s.core.Store.DeleteAllow(ctx, id); err != nil {
+		if err := s.store.DeleteAllow(ctx, id); err != nil {
 			return err
 		}
 		if origin, ok := auditlog.OriginOf(ctx); ok {
@@ -231,6 +245,7 @@ func callEvery(ctx context.Context, interval time.Duration, f func()) {
 
 var (
 	_ modules.SchildService                       = (*AllowlistService)(nil)
+	_ modules.LoadsStoredState                    = (*AllowlistService)(nil)
 	_ modules.ConnectsToOthers                    = (*AllowlistService)(nil)
 	_ allowlist.EditsAllowlist                    = (*AllowlistService)(nil)
 	_ allowlist.OperatorEntries                   = (*AllowlistService)(nil)

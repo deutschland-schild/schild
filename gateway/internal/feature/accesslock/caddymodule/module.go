@@ -27,12 +27,8 @@ func (*AccessLockServiceFactory) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild.accesslock", New: func() caddy.Module { return new(AccessLockServiceFactory) }}
 }
 
-func (*AccessLockServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := accessLockStates.TakeOrLoad(c, func() (*impl.AccessLockState, error) { return impl.LoadAccessLockState(ctx, c) })
-	if err != nil {
-		return nil, err
-	}
-	return impl.NewAccessLockService(c, state), nil
+func (*AccessLockServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	return impl.NewAccessLockService(c, accessLockStates.Take(c, impl.NewAccessLockState)), nil
 }
 
 var _ modules.SchildServiceFactory = (*AccessLockServiceFactory)(nil)

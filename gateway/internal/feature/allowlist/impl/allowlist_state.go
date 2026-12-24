@@ -35,6 +35,7 @@ type AllowlistState struct {
 	entriesOfConfig []config.EntryConfig
 	loadedVersion   atomic.Int64 // store.AllowVersion of the entries in current
 	websitesLock    sync.Mutex   // one change of the entries under WebsiteAllowlistKey at a time
+	loaded          bool         // AllowlistService.Load has read schild.db
 }
 
 // CompiledAllowlistEntry is an entry of the config or schild.db, parsed once so that a

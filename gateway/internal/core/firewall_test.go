@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/firewall"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
@@ -43,7 +44,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	gw := &Gateway{
 		resolver: res,
 	}
-	set := &moduleSet{running: modules.Others{hotPathStub{}, allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al, true), engineBlocks{e: eng}}}
+	set := &moduleSet{running: modules.Others{hotPathStub{}, allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al), engineBlocks{e: eng}, test_config.Storage(nil)}}
 	if err := set.connect(); err != nil {
 		t.Fatal(err)
 	}

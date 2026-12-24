@@ -34,6 +34,7 @@ type AccessLockState struct {
 	usesMetrics sync.Once
 	current     atomic.Pointer[PersistentAccessLockState]
 	changeLock  sync.Mutex // around changes of current and of schild.db
+	loaded      bool       // AccessLockService.Load has read schild.db
 }
 
 // AccessDecision says whether a request to a website passes, and why not.
@@ -49,6 +50,8 @@ const (
 	defaultHashWait = 2 * time.Second
 )
 
+// NewAccessLockState has no protections until AccessLockService.Load. A gateway without any
+// has one as well: it costs one map lookup per request.
 func NewAccessLockState() *AccessLockState {
 	state := &AccessLockState{wrongPasswords: newWrongPasswordLimiter(), hashSlots: make(chan struct{}, maxHashesAtOnce), hashWait: defaultHashWait}
 	state.current.Store(&PersistentAccessLockState{Entries: map[string]*accesslock.StoredAccessProtection{}})

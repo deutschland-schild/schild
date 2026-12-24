@@ -3,6 +3,7 @@ package impl
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"time"
@@ -22,6 +23,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // CrawlersService is the crawler control of one config:
@@ -36,7 +39,10 @@ type CrawlersService struct {
 
 	// dependencies
 	core modules.SchildCore
-	bots bots.Bots // of Connect, nil without schild.bots
+
+	// of Connect
+	bots  bots.Bots // nil without schild.bots
+	store *store.Store
 }
 
 func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *CrawlersService {
@@ -47,11 +53,41 @@ func (s *CrawlersService) Connect(others modules.Others) (err error) {
 	if s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil); err != nil {
 		return err
 	}
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
 	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
 	if err != nil {
 		return err
 	}
 	s.useMetrics(with.Metrics(), s.core.Log)
+	return nil
+}
+
+// Load reads the policies from schild.db. At a reload the state has them already. The
+// policies are in force after Start, with the bot catalogue of this config.
+func (s *CrawlersService) Load(ctx context.Context) error {
+	if s.loaded {
+		return nil
+	}
+	policies := NewPersistentCrawlersState()
+	stored, err := s.store.Get(ctx, StoreKey)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return fmt.Errorf("crawler policies: %w", err)
+	default:
+		if err := json.Unmarshal(stored, policies); err != nil {
+			return fmt.Errorf("crawler policies: %w", err)
+		}
+		if policies.Entries == nil {
+			policies.Entries = map[string]*crawlers.StoredPolicy{}
+		}
+	}
+	s.ReplacePolicies(policies)
+	s.loaded = true
 	return nil
 }
 
@@ -112,7 +148,7 @@ func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next fu
 	changed := current.clone()
 	stored := &crawlers.StoredPolicy{Policy: policy, UpdatedAt: now, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel}
 	changed.Entries[website] = stored
-	if err := s.store(ctx, changed, website, old, policy, change); err != nil {
+	if err := s.storePolicies(ctx, changed, website, old, policy, change); err != nil {
 		return nil, fmt.Errorf("crawler policy not stored: %w", err)
 	}
 	s.ReplacePolicies(changed)
@@ -124,9 +160,9 @@ func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next fu
 	return stored, nil
 }
 
-// store writes policies, in which the one of website went from old to policy, with its
+// storePolicies writes policies, in which the one of website went from old to policy, with its
 // audit entry crawlers.set: the policy as the API shows it, and the preset it came from.
-func (s *CrawlersService) store(ctx context.Context, policies *PersistentCrawlersState, website string, old, policy cc.Policy, change crawlers.PolicyChange) error {
+func (s *CrawlersService) storePolicies(ctx context.Context, policies *PersistentCrawlersState, website string, old, policy cc.Policy, change crawlers.PolicyChange) error {
 	value, err := json.Marshal(policies)
 	if err != nil {
 		return err
@@ -142,7 +178,7 @@ func (s *CrawlersService) store(ctx context.Context, policies *PersistentCrawler
 		}
 		return auditlog.One("crawlers.set", website, website, before, after)(origin)
 	}
-	return s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.core.Store.Put(ctx, StoreKey, value) })
+	return s.core.Audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, value) })
 }
 
 // SharedValues are the policies of all websites.
@@ -164,7 +200,7 @@ func (s *CrawlersService) TakePolicies(ctx context.Context, old, shared []byte) 
 	}
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
-	if err := s.core.Store.Swap(ctx, StoreKey, old, shared); err != nil {
+	if err := s.store.Swap(ctx, StoreKey, old, shared); err != nil {
 		return err
 	}
 	s.ReplacePolicies(policies)
@@ -174,6 +210,7 @@ func (s *CrawlersService) TakePolicies(ctx context.Context, old, shared []byte) 
 var (
 	_ modules.SchildService                = (*CrawlersService)(nil)
 	_ modules.ConnectsToOthers             = (*CrawlersService)(nil)
+	_ modules.LoadsStoredState             = (*CrawlersService)(nil)
 	_ modules.HasWebsiteSettings           = (*CrawlersService)(nil)
 	_ crawlers.CrawlerPolicies             = (*CrawlersService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*CrawlersService)(nil)

@@ -36,16 +36,8 @@ func (*AllowlistServiceFactory) CaddyModule() caddy.ModuleInfo {
 
 func (m *AllowlistServiceFactory) Validate() error { return m.Check() }
 
-func (m *AllowlistServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	isFirstConfig := false
-	state, err := allowlistStates.TakeOrLoad(c, func() (*impl.AllowlistState, error) {
-		isFirstConfig = true
-		return impl.LoadAllowlistState(ctx, m.AllowlistConfig, c)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return impl.NewAllowlistService(m.AllowlistConfig, c, state, isFirstConfig), nil
+func (m *AllowlistServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	return impl.NewAllowlistService(m.AllowlistConfig, c, allowlistStates.Take(c, impl.NewAllowlistState)), nil
 }
 
 func (*AllowlistServiceFactory) CountConfigEntries(configPath string) (int, error) {
