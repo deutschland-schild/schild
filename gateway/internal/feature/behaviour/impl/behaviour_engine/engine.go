@@ -291,11 +291,12 @@ func (e *Engine) Thresholds(id string) config.Thresholds { return e.cfg.Load().t
 // credential_stuffing off).
 func (e *Engine) ResolveLogin(r *Request, form func() Form) []string {
 	c := e.cfg.Load()
-	r.login, r.resolved = matchLogin(c.presets, r.Method, r.Path, r.RawQuery, form), true
-	if r.login == nil || c.mode[config.ScenarioCredentialStuffing] == config.BehaviourOff {
+	login := matchLogin(c.presets, r.Method, r.Path, r.RawQuery, form)
+	r.Login, r.LoginResolved = login, true
+	if login == nil || c.mode[config.ScenarioCredentialStuffing] == config.BehaviourOff {
 		return nil
 	}
-	return r.login.UserFields
+	return login.UserFields
 }
 
 func (e *EngineState) now() time.Time {
@@ -373,8 +374,9 @@ func (c *compiled) effective(mode string) string {
 // loginOf is the login route of r: what ResolveLogin found, else what the
 // request line alone says (a body nobody read counts as unclear).
 func loginOf(c *compiled, r *Request) *loginRoute {
-	if r.resolved {
-		return r.login
+	if r.LoginResolved {
+		login, _ := r.Login.(*loginRoute)
+		return login
 	}
 	return matchLogin(c.presets, r.Method, r.Path, r.RawQuery, nil)
 }

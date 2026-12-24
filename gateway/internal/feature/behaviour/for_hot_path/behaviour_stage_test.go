@@ -1,0 +1,128 @@
+package for_hot_path
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+)
+
+// setAnswers is a module that answers what the test sets, and keeps what it was asked.
+type setAnswers struct {
+	block        behaviour.Block
+	blocked      bool
+	hit, wait    behaviour.RateLimitHit
+	shape        string // incident of the wave with the shape of every request
+	falseBot     bool
+	checked      behaviour.ClientRequest
+	observed     behaviour.ClientRequest
+	outcome      behaviour.RequestOutcome
+	observations int
+}
+
+func (a *setAnswers) Check(r *behaviour.ClientRequest) (behaviour.Block, bool, behaviour.RateLimitHit) {
+	a.checked = *r
+	return a.block, a.blocked, a.hit
+}
+
+func (*setAnswers) ResolveLogin(*behaviour.ClientRequest, func() behaviour.LoginForm) []string {
+	return []string{"log"}
+}
+
+func (a *setAnswers) AccountWait(*behaviour.ClientRequest, uint64) behaviour.RateLimitHit {
+	return a.wait
+}
+
+func (a *setAnswers) ShapeBlocked(string, time.Time) (string, bool) { return a.shape, a.shape != "" }
+
+func (a *setAnswers) Observe(r *behaviour.ClientRequest, outcome behaviour.RequestOutcome) {
+	a.observed, a.outcome = *r, outcome
+	a.observations++
+}
+
+func (*setAnswers) JA4Header() string                     { return "" }
+func (*setAnswers) FingerprintID(kind, raw string) string { return kind }
+func (*setAnswers) HashUser(name string) uint64           { return uint64(len(name)) }
+func (a *setAnswers) IsFalseBot(string, netip.Addr) bool  { return a.falseBot }
+
+func loginRequest() (*http.Request, hot_path.RequestFacts) {
+	r := httptest.NewRequest("POST", "https://shop.example/wp-login.php", nil)
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return r, hot_path.RequestFacts{Website: "shop.example", Client: netip.MustParseAddr("203.0.113.7"), Start: time.Now()}
+}
+
+func TestBehaviourStageBeforeTheInspection(t *testing.T) {
+	for name, tc := range map[string]struct {
+		answers  setAnswers
+		outcome  hot_path.StageOutcome
+		source   string
+		incident string
+		status   int
+	}{
+		"nothing to say": {},
+		"blocked client": {setAnswers{blocked: true, block: behaviour.Block{Scenario: "login_bruteforce", Incident: "ABCD-EFGH"}}, hot_path.Answered, "behaviour:login_bruteforce", "ABCD-EFGH", 403},
+		"rate limit":     {setAnswers{hit: behaviour.RateLimitHit{LimitID: "contact", RetryAfter: time.Minute}}, hot_path.Answered, "ratelimit:contact", "", 429},
+		"observed limit": {setAnswers{hit: behaviour.RateLimitHit{Observed: true}}, hot_path.WouldHaveBlocked, "", "", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, facts := loginRequest()
+			watched, got := NewBehaviourStage(&tc.answers).Answer(r, facts)
+			if watched == nil || got.Outcome != tc.outcome || got.Incident != tc.incident {
+				t.Fatalf("%v, %+v", watched, got)
+			}
+			if tc.status != 0 {
+				w := httptest.NewRecorder()
+				if status := got.Write(w, r); status != tc.status || w.Code != tc.status || !slices.Equal(got.Sources, []string{tc.source}) {
+					t.Errorf("status %d, written %d, sources %v", status, w.Code, got.Sources)
+				}
+			}
+		})
+	}
+}
+
+// What the module learns of a request comes from the facts of the hot path.
+func TestBehaviourStageReadsTheFacts(t *testing.T) {
+	a := &setAnswers{falseBot: true}
+	r, facts := loginRequest()
+	facts.ClientIsProxy, facts.ClientAttribution = true, "xff"
+	NewBehaviourStage(a).Answer(r, facts)
+	if q := a.checked; !q.BotImpersonator || !q.TrustedProxy || q.Allowlisted || q.WebsiteAllowlisted || q.IP != facts.Client || q.Client.Attribution != "xff" ||
+		q.Method != "POST" || q.Host != "shop.example" || q.Path != "/wp-login.php" || !q.Received.Equal(facts.Start) {
+		t.Errorf("%+v", q)
+	}
+}
+
+func TestBehaviourStageAfterTheInspection(t *testing.T) {
+	body := func() (io.Reader, error) { return strings.NewReader("log=anna&pwd=x"), nil }
+	inspected := hot_path.InspectedRequest{Body: body, CountedRules: []int{942100}}
+
+	r, facts := loginRequest()
+	watched, _ := NewBehaviourStage(&setAnswers{shape: "WAVE-0001"}).Answer(r, facts)
+	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.Answered || got.Incident != "WAVE-0001" || !slices.Equal(got.Sources, []string{behaviour.ShapeSource}) {
+		t.Errorf("a wave of this shape: %+v", got)
+	}
+	watched, _ = NewBehaviourStage(&setAnswers{wait: behaviour.RateLimitHit{LimitID: "distributed", RetryAfter: time.Second}}).Answer(r, facts)
+	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.Answered || !slices.Equal(got.Sources, []string{"ratelimit:distributed"}) {
+		t.Errorf("an account under attack: %+v", got)
+	}
+
+	a := &setAnswers{}
+	watched, _ = NewBehaviourStage(a).Answer(r, facts)
+	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.GoesOn {
+		t.Fatalf("%+v", got)
+	}
+	watched.Finished(hot_path.FinishedRequest{Facts: facts, Duration: time.Second, Forwarded: true, Status: 302, WAFCountedRules: []int{942100},
+		ResponseHeader: http.Header{"Location": {"/wp-admin/"}, "Set-Cookie": {"session=secret; Path=/"}}})
+	o := a.outcome
+	if a.observations != 1 || !a.observed.Time.Equal(facts.Start.Add(time.Second)) || !o.Forwarded || !o.HasUser || o.UserHash != 4 || !slices.Equal(o.WAFRules, []int{942100}) ||
+		o.Response.Status != 302 || o.Response.Location != "/wp-admin/" || !slices.Equal(o.Response.CookieNames, []string{"session"}) {
+		t.Errorf("%+v", o)
+	}
+}

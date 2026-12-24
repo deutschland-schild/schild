@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
@@ -71,7 +72,7 @@ func stuffing(e *Engine, c *clock, n int, fp string, netClass string) {
 		ip := fmt.Sprintf("198.18.%d.%d", i/250, i%250+1)
 		rq := req(c, ip, netClass, "POST", "/wp-login.php")
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
-		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, FPHeaders, true
+		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, behaviour.FingerprintHeaders, true
 		if v := check(e, rq); v.blocked || v.RateLimited {
 			c.add(50 * time.Millisecond)
 			continue
@@ -126,7 +127,7 @@ func TestRotatingCredentialStuffingOneStack(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		u := req(c, "192.0.2.77", "residential", "POST", "/wp-login.php")
 		u.CookieNames = []string{"wordpress_test_cookie"}
-		u.Fingerprint, u.FPKind = "3f9a0c11b2d4", FPHeaders // same header set as the cluster: never overrides the cookie
+		u.Fingerprint, u.FPKind = "3f9a0c11b2d4", behaviour.FingerprintHeaders // same header set as the cluster: never overrides the cookie
 		if v := check(e, u); v.RateLimited || v.blocked {
 			t.Fatalf("legitimate user with session cookie stopped: %+v", v)
 		}
@@ -143,7 +144,7 @@ func TestStrongFingerprintOverridesCookie(t *testing.T) {
 	for i := 0; i < 300; i++ {
 		rq := req(c, fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), "residential", "POST", "/wp-login.php")
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
-		rq.Fingerprint, rq.FPKind, rq.StrongFP = "a1b2c3d4e5f6", FPJA4, true
+		rq.Fingerprint, rq.FPKind, rq.StrongFP = "a1b2c3d4e5f6", behaviour.FingerprintJA4, true
 		rq.CookieNames = []string{"wordpress_test_cookie"} // the bot replays the form cookie
 		if v := check(e, rq); v.RateLimited {
 			c.add(50 * time.Millisecond)
@@ -366,7 +367,7 @@ func TestDistributedFloodBounded(t *testing.T) {
 			p = fmt.Sprintf("/api/x%d", i%5000)
 		}
 		rq := &Request{Time: c.t, IP: a, Method: "POST", Host: fmt.Sprintf("site%d.example", i%300), Path: p, UserAgent: rotatingUAs[i%5],
-			Fingerprint: fmt.Sprintf("%012x", i), FPKind: FPHeaders, Client: events.Client{IP: a.String(), Attribution: "tcp_peer", Geo: events.Geo{Country: "ZZ", NetClass: "residential"}}}
+			Fingerprint: fmt.Sprintf("%012x", i), FPKind: behaviour.FingerprintHeaders, Client: events.Client{IP: a.String(), Attribution: "tcp_peer", Geo: events.Geo{Country: "ZZ", NetClass: "residential"}}}
 		check(e, rq)
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 401}, HasUser: true, UserHash: uint64(i) * 0x9e3779b97f4a7c15,
 			Shape: fmt.Sprintf("sha256:%064x", i), ShapeRules: []int{942100}})
@@ -388,40 +389,9 @@ func TestDistributedFloodBounded(t *testing.T) {
 	}
 }
 
-func TestValidJA4(t *testing.T) {
-	if !ValidJA4("t13d1516h2_8daaf6152771_e5627efa2ab1") {
-		t.Fatal("JA4 of the FoxIO example rejected")
-	}
-	if ValidJA4("t13d1516h2_8daaf6152771_e5627efa2ab1_extra") || ValidJA4("") {
-		t.Fatal("JA4+ or empty accepted")
-	}
-}
-
-func TestHeaderFingerprintAndInconsistency(t *testing.T) {
-	chrome := map[string][]string{"Accept": {"text/html"}, "Accept-Language": {"de-DE,de;q=0.9"}, "Accept-Encoding": {"gzip, br"},
-		"Sec-Fetch-Mode": {"navigate"}, "Sec-Fetch-Dest": {"document"}, "Sec-Ch-Ua": {`"Chromium";v="129"`}}
-	a := HeaderFingerprint("HTTP/1.1", chrome)
-	withCookie := map[string][]string{"Cookie": {"a=b"}, "X-Forwarded-For": {"198.51.100.7"}}
-	for k, v := range chrome {
-		withCookie[k] = v
-	}
-	if HeaderFingerprint("HTTP/1.1", withCookie) != a {
-		t.Fatal("cookie or forwarding headers change the fingerprint")
-	}
-	if FingerprintID(FPHeaders, a) == FingerprintID(FPJA4, a) || len(FingerprintID(FPHeaders, a)) != 12 {
+func TestFingerprintID(t *testing.T) {
+	const a = "HTTP/1.1|accept|text/html"
+	if FingerprintID(behaviour.FingerprintHeaders, a) == FingerprintID(behaviour.FingerprintJA4, a) || len(FingerprintID(behaviour.FingerprintHeaders, a)) != 12 {
 		t.Fatal("fingerprint id")
-	}
-	ua := rotatingUAs[0]
-	if Inconsistent(ua, chrome, true) {
-		t.Fatal("consistent Chrome flagged")
-	}
-	if !Inconsistent(ua, map[string][]string{"Accept": {"*/*"}}, true) {
-		t.Fatal("Chrome without Accept-Language and Sec-Fetch not flagged")
-	}
-	if !Inconsistent(rotatingUAs[2], chrome, true) {
-		t.Fatal("Firefox with Chromium client hints not flagged")
-	}
-	if Inconsistent("curl/8.7.1", map[string][]string{}, true) {
-		t.Fatal("tools say what they are")
 	}
 }

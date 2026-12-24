@@ -44,7 +44,7 @@ func (e *Engine) Check(r *Request) (b behaviour.Block, blocked bool, hit RateLim
 		if r.WebsiteAllowlisted && !behaviour.BlockIsManual(scenario) {
 			return false
 		}
-		return !r.except("behaviour") && !r.except(behaviour.BlockSource(scenario))
+		return !excepted(r, "behaviour") && !excepted(r, behaviour.BlockSource(scenario))
 	}
 	e.blocks.with(key, false, func(s *blockState) {
 		if s != nil && s.until > now && stops(s.scenario) {

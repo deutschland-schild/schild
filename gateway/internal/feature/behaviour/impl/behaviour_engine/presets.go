@@ -7,15 +7,8 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/php_form"
 )
-
-// Response is what the scenarios may look at in an answer of the app:
-// status, the redirect target and the names (never values) of cookies set.
-type Response struct {
-	Status      int
-	Location    string
-	CookieNames []string
-}
 
 // loginRoute is a known login form of a preset. Failure is decided from the
 // response pattern of the preset only, never by reading a password.
@@ -102,16 +95,6 @@ var loginRoutes = []loginRoute{
 	{Preset: "generic", Path: "/auth/login", UserFields: []string{"username", "user", "email", "login"}, Failed: loginFailedGeneric},
 }
 
-// Form is what the gate knows of the form fields in a request body, once
-// the body is buffered.
-type Form struct {
-	// Fields are the urlencoded fields ("" for a request without body).
-	Fields string
-	// Opaque: the body may carry fields that Fields does not show (multipart,
-	// another or an unclear content type, more than the gate reads).
-	Opaque bool
-}
-
 // matchLogin returns the login route for a POST to path with rawQuery among
 // the enabled presets (first match wins). form is asked only for a route
 // whose meaning hangs on a body field; nil stands for a body nobody read.
@@ -185,7 +168,7 @@ func wpLogin(rawQuery string, form func() Form) bool {
 // limit > 0, more than limit parameters are odd as well.
 func wpActions(raw string, limit int) (other int, odd bool) {
 	isAction := func(k string) (bool, bool) {
-		k = strings.TrimLeft(unescape(k), " ")
+		k = strings.TrimLeft(php_form.Unescape(k), " ")
 		return strings.HasPrefix(k, "action"), k == "action"
 	}
 	n := 0
@@ -200,7 +183,7 @@ func wpActions(raw string, limit int) (other int, odd bool) {
 		}
 		k, v, _ := strings.Cut(part, "=")
 		if is, exact := isAction(k); is {
-			if !exact || !wpOtherActions[unescape(v)] {
+			if !exact || !wpOtherActions[php_form.Unescape(v)] {
 				return other, true
 			}
 			other++
@@ -252,68 +235,12 @@ func routeIs(route, p, canon string) bool {
 // first), so a second "task=" in front of the real one must not hide it.
 func hasQuery(rawQuery, kv string) bool {
 	k, v, hasV := strings.Cut(kv, "=")
-	for _, got := range FormValues(rawQuery, k) {
+	for _, got := range php_form.Values(rawQuery, k) {
 		if (hasV && got == v) || (!hasV && got != "") {
 			return true
 		}
 	}
 	return false
-}
-
-// FormValues returns every value of the parameter k in a query string or a
-// urlencoded form, in order. Parameters are cut at '&' only, as PHP and the
-// WAF do, and a bad escape stays as it stands: url.ParseQuery refuses the
-// whole string for one ';' or one bad escape anywhere in it, which let an
-// unrelated parameter switch the match off.
-func FormValues(raw, k string) []string {
-	var out []string
-	for raw != "" {
-		var part string
-		part, raw, _ = strings.Cut(raw, "&")
-		if part == "" {
-			continue
-		}
-		rk, rv, _ := strings.Cut(part, "=")
-		if unescape(rk) != k {
-			continue
-		}
-		out = append(out, unescape(rv))
-	}
-	return out
-}
-
-// unescape decodes as PHP does: '+' is a space, "%XX" a byte, and a '%'
-// without two hex digits stays as it stands (url.QueryUnescape refuses the
-// whole string for it, and "%61ction=x%zz" would be no action).
-func unescape(s string) string {
-	if !strings.ContainsAny(s, "%+") {
-		return s
-	}
-	b := make([]byte, 0, len(s))
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case c == '+':
-			c = ' '
-		case c == '%' && i+2 < len(s) && unhex(s[i+1]) >= 0 && unhex(s[i+2]) >= 0:
-			c = byte(unhex(s[i+1])<<4 | unhex(s[i+2]))
-			i += 2
-		}
-		b = append(b, c)
-	}
-	return string(b)
-}
-
-func unhex(c byte) int {
-	switch {
-	case c >= '0' && c <= '9':
-		return int(c - '0')
-	case c >= 'a' && c <= 'f':
-		return int(c-'a') + 10
-	case c >= 'A' && c <= 'F':
-		return int(c-'A') + 10
-	}
-	return -1
 }
 
 // presetLimit is a rate limit that ships with a preset.

@@ -52,7 +52,6 @@ var (
 	hotPathPackages = []string{
 		"internal/feature/behaviour",
 		"internal/feature/behaviour/impl/behaviour_engine",
-		"internal/feature/behaviour/impl/requests",
 		"internal/lib/blockpage",
 		"internal/core/caddy_config",
 		"internal/core/caddymodule",

@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
+	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -126,7 +127,7 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel() // before Stop, which waits for the loops
 	gw.Loops(ctx)
-	if id, _ := apptest.GateOf(gw).Modules().Bots.MatchUA(uaGPTBot); id == 0 {
+	if id, _ := core.RunningModule[*bots.BotsService](t, gw).MatchUA(uaGPTBot); id == 0 {
 		t.Error("the bot catalogue is gone with crawler control")
 	}
 	w := httptest.NewRecorder()

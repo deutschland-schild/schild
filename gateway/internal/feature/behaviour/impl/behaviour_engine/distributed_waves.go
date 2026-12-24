@@ -279,7 +279,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 	e.stats.add("wave:"+detector, now, 1)
 	if w.Incident != "" && e.Sink.Incident != nil {
 		e.Sink.Incident(Incident{Incident: w.Incident, EventID: w.ID, Time: now.UTC(), Host: w.Host,
-			Reason: "distributed shape_block " + t.sig, Source: ShapeSource})
+			Reason: "distributed shape_block " + t.sig, Source: behaviour.ShapeSource})
 	}
 	e.emitWave(w, r.Time)
 }

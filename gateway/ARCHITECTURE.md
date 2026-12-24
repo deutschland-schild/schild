@@ -16,7 +16,7 @@ needs, and features that can be left out. Every feature but `waf_crowdsec`,
 | --- | --- |
 | `core/` | The wiring root, and what every feature needs: the config of Caddy for one application and the modules of the build (`caddymodule`), how a Caddy module finds the gateway of its config (`gateway_of_config`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), `auditlog`, `eventlog`, `sites`, `stats`, `released_clients`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
 | `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/gate`), the limits of connections and memory and the waiting page (`impl/admission`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `preflight` (`schild preflight` and the checks of `schild run`, commands only), `servercheck`, `setup_wizard` (`schild init`, commands only), `status_command` (`schild status` and `schild health`, commands only), `storage` (`schild.db`; `storage/store`: SQLite, `storage/retention`: what deletes old data, `storage/diskbudget`: the space on the disk), `waf`, `waf_crowdsec` |
-| `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
+| `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
 
@@ -42,8 +42,10 @@ Inside `Gate.Serve` the request moves through these stages:
 
 1. **start** — health endpoints, re-check bookkeeping, client attribution
    (`clientip`) and the request info struct.
-2. **guardStop** — the stages before any WAF work: hard limits, connection
-   and body guards, the access lock, host checks and the crawler policy.
+2. **guardStop** — the stages before any WAF work, in this order: the access
+   lock, the endpoints of the browser check, the crawler policy, the addresses
+   blocked for the website, the blocks and rate limits of `behaviour`, the
+   browser check.
 3. **allowBypass** — an allowlist level may skip the WAF entirely.
 4. **evaluate** — the two timed Coraza phases through `EvalLimits`: bounded
    slots (`MaxConcurrent`, `MaxHeavy`), a per-client share, a memory budget

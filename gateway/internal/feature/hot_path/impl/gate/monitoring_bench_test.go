@@ -61,7 +61,6 @@ func BenchmarkGateMonitoring(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			alsoUse(g, Modules{Bots: eng})
 			if bm.monitor {
 				benchMonitor(b, g, eng, bm.ring)
 			}

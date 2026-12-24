@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
@@ -41,8 +39,8 @@ func NewHotPathService(state *HotPathState) *HotPathService {
 	return &HotPathService{state: state, group: cluster.Alone}
 }
 
-// Connect finds what the gate asks. TEMPORARY: a feature without a stage is nil when the
-// build lacks it (RFC-0174).
+// Connect finds what the gate asks. TEMPORARY: the WAF and the monitoring have no
+// stage yet and are nil when the build lacks them (RFC-0174).
 func (s *HotPathService) Connect(others modules.Others) error {
 	found, err := modules.FindRequired[storage.Storage](others)
 	if err != nil {
@@ -74,17 +72,16 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.BlockedAddresses = blockedAddresses.BlockedAddressesStage()
+	behaviour, err := modules.FindOrAbsent(others, hot_path.NoBehaviourStage)
+	if err != nil {
+		return err
+	}
+	s.asks.Behaviour = behaviour.BehaviourStage()
 	humanCheck, err := modules.FindOrAbsent(others, hot_path.NoHumanCheckStage)
 	if err != nil {
 		return err
 	}
 	s.asks.HumanCheck = humanCheck.HumanCheckStage()
-	if s.asks.Behaviour, err = modules.FindOrAbsent[behaviour.Behaviour](others, nil); err != nil {
-		return err
-	}
-	if s.asks.Bots, err = modules.FindOrAbsent[bots.Bots](others, nil); err != nil {
-		return err
-	}
 	if s.asks.WAF, err = modules.FindOrAbsent[waf.Rules](others, nil); err != nil {
 		return err
 	}

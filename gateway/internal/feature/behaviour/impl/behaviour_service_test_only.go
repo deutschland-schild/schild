@@ -2,13 +2,20 @@
 
 package impl
 
-import "net/netip"
+import (
+	"net/netip"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+)
 
 // What the tests of a gateway and of a group ask the module. A release build
 // has none of it.
 
 // FlushBlocks returns when the kept blocks that wait are in schild.db.
 func (m *BehaviourService) FlushBlocks() { m.kept.flush() }
+
+// BotCatalogue is what the module asks whether a bot is a false one.
+func (m *BehaviourService) BotCatalogue() bots.BotMatcher { return m.forHotPath.Bots }
 
 // SetGroupBlocksMax sets how many running blocks this gateway holds before it
 // hands no further block to its group.

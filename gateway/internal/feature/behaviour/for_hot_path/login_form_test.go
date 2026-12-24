@@ -1,4 +1,4 @@
-package requests
+package for_hot_path
 
 import (
 	"io"
@@ -20,7 +20,7 @@ func TestLoginUserHashOfOddForms(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest("POST", "/login", strings.NewReader(tc.body))
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			got, ok := loginUserHash(r, func() (io.Reader, error) { return strings.NewReader(tc.body), nil }, []string{"username", "log"})
+			got, ok := loginUserHash(r, func() (io.Reader, error) { return strings.NewReader(tc.body), nil }, []string{"username", "log"}, behaviour_engine.HashUser)
 			if !ok {
 				t.Fatal("no user name found")
 			}

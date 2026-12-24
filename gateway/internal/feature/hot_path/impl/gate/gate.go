@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -291,13 +291,12 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bo
 		return true
 	}
 	// Blocks of the client for all websites, and rate limits (FEAT-04 to FEAT-06).
-	if ri.mods.Behaviour != nil && ri.facts.Client.IsValid() {
-		watched, no := ri.mods.Behaviour.Check(r, g.behaviourRequest(r, ri))
-		if no != nil {
-			g.stopFor(w, r, ri, no)
+	if ri.facts.Client.IsValid() {
+		watched, result := ri.mods.Behaviour.Answer(r, ri.facts)
+		if g.answered(w, r, ri, result) {
 			return true
 		}
-		ri.watched, ri.wouldRL = watched, watched.OverObservedLimit()
+		ri.watched, ri.wouldRL = watched, result.Outcome == hot_path.WouldHaveBlocked
 	}
 	// Browser verification ("Kurze Prüfung") and Under Attack (ADR-0017 v1_cut).
 	return g.answered(w, r, ri, ri.mods.HumanCheck.Answer(r, ri.facts, ri.wouldRL))
@@ -474,15 +473,11 @@ func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo
 	if ri.watched == nil {
 		return true
 	}
-	found := behaviour.Inspection{Rules: wafRuleIDs(ri), Params: ri.params}
+	inspected := hot_path.InspectedRequest{CountedRules: wafRuleIDs(ri), Parameters: ri.params}
 	if waf.HasBody(r) {
-		found.Body = ev.tx.RequestBodyReader
+		inspected.Body = ev.tx.RequestBodyReader
 	}
-	if no := ri.watched.Inspected(r, found); no != nil {
-		g.stopFor(w, r, ri, no)
-		return false
-	}
-	return true
+	return !g.answered(w, r, ri, ri.watched.AnswerInspected(r, inspected))
 }
 
 // handover gives the body to the backend, closes the transaction before the

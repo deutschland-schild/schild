@@ -7,10 +7,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
+	bots_contract "github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
@@ -61,7 +62,7 @@ func useEngine(g *Gate, inst *engine.Instance) {
 }
 
 // alsoUse is UseModules that keeps the modules most tests need: the WAF, the
-// allowlist, the geo lookup, the bot catalogue and the monitoring of g, unless m has its own.
+// allowlist, the geo lookup and the monitoring of g, unless m has its own.
 func alsoUse(g *Gate, m Modules) {
 	now := g.mods.Load()
 	m.WAF = now.WAF
@@ -85,9 +86,6 @@ func alsoUse(g *Gate, m Modules) {
 	}
 	if m.HumanCheck == nil {
 		m.HumanCheck = NoModules().HumanCheck
-	}
-	if m.Bots == nil {
-		m.Bots = now.Bots
 	}
 	if m.Monitoring == nil {
 		m.Monitoring = now.Monitoring
@@ -119,11 +117,20 @@ func withoutMonitoring(g *Gate) {
 
 // useBehaviour puts the module schild.behaviour on e, or takes it away (nil).
 func useBehaviour(g *Gate, e *behaviour_engine.Engine) {
-	m := *g.mods.Load()
-	m.Behaviour = nil
-	if e != nil {
-		m.Behaviour = &requests.Checker{Engine: e, Released: g.Exceptions}
+	if e == nil {
+		m := *g.mods.Load()
+		m.Behaviour = NoModules().Behaviour
+		g.UseModules(m)
+		return
 	}
+	useBehaviourWithBots(g, e, nil)
+}
+
+// useBehaviourWithBots puts the module schild.behaviour on e, next to a module with the bot
+// catalogue.
+func useBehaviourWithBots(g *Gate, e *behaviour_engine.Engine, catalogue bots_contract.BotMatcher) {
+	m := *g.mods.Load()
+	m.Behaviour = (&behaviour.EngineForHotPath{Engine: e, Released: g.Exceptions, Bots: catalogue}).BehaviourStage()
 	g.UseModules(m)
 }
 
