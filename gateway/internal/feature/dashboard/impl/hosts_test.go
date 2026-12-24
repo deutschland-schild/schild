@@ -29,7 +29,7 @@ const canaryHost = "canary-7f3a9.example"
 
 // serverCheck is the server check of a gateway.
 func serverCheck(h *apptest.Harness) *servercheck.ServerCheckService {
-	return apptest.Module[*servercheck.ServerCheckService](h)
+	return h.Module[*servercheck.ServerCheckService]()
 }
 
 // serverCheckOn are module settings with the reports in dir, serverCheckWithAgents with

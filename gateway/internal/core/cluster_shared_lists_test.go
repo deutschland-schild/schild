@@ -13,7 +13,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -83,7 +82,7 @@ func TestGroupSharesBehaviourSettings(t *testing.T) {
 	const key = "behaviour_runtime_config_v1"
 	change := func(g *groupNode, modes map[string]string, thresholds map[string]config.Thresholds) {
 		t.Helper()
-		if err := apptest.Module[behaviour.Rules](g.h).ChangeScenarios(t.Context(), modes, thresholds, nil); err != nil {
+		if err := g.h.Module[behaviour.Rules]().ChangeScenarios(t.Context(), modes, thresholds, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -119,7 +118,7 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	// list it holds, with one limit added, changed or left out.
 	set := func(g *groupNode, change func(list []config.RateLimit) []config.RateLimit) {
 		t.Helper()
-		rules := apptest.Module[behaviour.Rules](g.h)
+		rules := g.h.Module[behaviour.Rules]()
 		if err := rules.SetDashboardLimits(ctx, change(rules.DashboardLimits())); err != nil {
 			t.Fatal(err)
 		}
@@ -144,7 +143,7 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	holds := func(want string) func(g *groupNode) bool {
 		return func(g *groupNode) bool {
 			var out []string
-			for _, l := range apptest.Module[behaviour.Rules](g.h).DashboardLimits() {
+			for _, l := range g.h.Module[behaviour.Rules]().DashboardLimits() {
 				out = append(out, fmt.Sprintf("%s=%d", l.ID, l.Limit))
 			}
 			sort.Strings(out)

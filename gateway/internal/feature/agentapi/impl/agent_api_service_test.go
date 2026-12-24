@@ -79,7 +79,7 @@ func validate(t *testing.T, doc, name string, body []byte) {
 
 // serverOf is the agent API of the gateway that runs now.
 func serverOf(h *apptest.Harness) *agentapi.AgentAPIService {
-	return apptest.Module[*agentapi.AgentAPIService](h)
+	return h.Module[*agentapi.AgentAPIService]()
 }
 
 type agent struct {

@@ -77,7 +77,7 @@ func TestWAFReportsWhatRuns(t *testing.T) {
 	if got := h.Visit("GET", script, "203.0.113.5", "", "").StatusCode; got != http.StatusForbidden {
 		t.Fatalf("an attack: %d", got)
 	}
-	w := apptest.Module[*impl.WAFService](h)
+	w := h.Module[*impl.WAFService]()
 	h.WaitFor("the hit in the rule list", func() bool {
 		h.Flush()
 		d, err := w.Rule(rules.RepoCRS, "941100")
@@ -105,7 +105,7 @@ func TestReloadOfWAFSettings(t *testing.T) {
 	if err := change.Apply(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	crs, err := apptest.Module[*impl.WAFService](h).Repository(rules.RepoCRS)
+	crs, err := h.Module[*impl.WAFService]().Repository(rules.RepoCRS)
 	if err != nil || crs.State != rules.StateBlock || crs.StateSource != "config" {
 		t.Errorf("%+v %v, want the state of the new config", crs, err)
 	}
@@ -123,7 +123,7 @@ func TestInvalidStoredRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := apptest.New(t, apptest.Options{Dir: h.Dir})
-	if s := apptest.Module[*impl.WAFService](again).State(rules.RepoCRS); s != rules.StateBlock || !again.Gateway.SettingsDropped() {
+	if s := again.Module[*impl.WAFService]().State(rules.RepoCRS); s != rules.StateBlock || !again.Gateway.SettingsDropped() {
 		t.Errorf("state %q, dropped %v", s, again.Gateway.SettingsDropped())
 	}
 	notes := func() []string {
@@ -132,7 +132,7 @@ func TestInvalidStoredRules(t *testing.T) {
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)
 	}
-	if _, err := apptest.Module[*impl.WAFService](again).SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := again.Module[*impl.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := notes(); again.Gateway.SettingsDropped() || len(n) != 0 {
@@ -155,7 +155,7 @@ func TestRulesOfTheOverlay(t *testing.T) {
 			t.Fatal(err)
 		}
 		h = apptest.New(t, apptest.Options{Dir: h.Dir})
-		w := apptest.Module[*impl.WAFService](h)
+		w := h.Module[*impl.WAFService]()
 		if s := w.State(rules.RepoCRS); s != want || h.Gateway.SettingsDropped() || h.Gateway.Config().Retention.EventsDays != 9 {
 			t.Fatalf("state %q, want %q; dropped %v, retention %+v", s, want, h.Gateway.SettingsDropped(), h.Gateway.Config().Retention)
 		}

@@ -49,7 +49,7 @@ func syncFirewall(t *testing.T, h *apptest.Harness, tok string, req firewall.Syn
 	r.Header.Set("Authorization", "Bearer "+tok)
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	apptest.Module[*agentapi.AgentAPIService](h).Handler(agentListen).ServeHTTP(w, r)
+	h.Module[*agentapi.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 	var ans firewall.SyncResponse
 	_ = json.Unmarshal(w.Body.Bytes(), &ans)
 	return w.Code, ans
@@ -85,7 +85,7 @@ func TestBlocksListAndFirewallSync(t *testing.T) {
 	}
 	// The firewall applied that revision: banned. The call waits for a change
 	// and comes back with the same revision after its wait.
-	apptest.Module[*agentapi.AgentAPIService](h).Firewall.Wait = 200 * time.Millisecond
+	h.Module[*agentapi.AgentAPIService]().Firewall.Wait = 200 * time.Millisecond
 	start := time.Now()
 	code, again := syncFirewall(t, h, tok, firewall.SyncRequest{Applied: ans.Revision, Held: 2, Table: firewall.Table, Version: "test"})
 	if code != 200 || again.Revision != ans.Revision || time.Since(start) < 150*time.Millisecond {
@@ -112,7 +112,7 @@ func TestFirewallScopeIsNarrow(t *testing.T) {
 		r.Host = agentListen
 		r.Header.Set("Authorization", "Bearer "+tok)
 		w := httptest.NewRecorder()
-		apptest.Module[*agentapi.AgentAPIService](h).Handler(agentListen).ServeHTTP(w, r)
+		h.Module[*agentapi.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 		if w.Code != 403 {
 			t.Errorf("%s with firewall:sync: %d", path, w.Code)
 		}
@@ -292,5 +292,5 @@ func TestBlockByHandObserves(t *testing.T) {
 
 // engine is the engine of the module schild.behaviour of h.
 func engine(h *apptest.Harness) *behaviour_engine.Engine {
-	return apptest.Module[*behaviourimpl.BehaviourService](h).Engine
+	return h.Module[*behaviourimpl.BehaviourService]().Engine
 }

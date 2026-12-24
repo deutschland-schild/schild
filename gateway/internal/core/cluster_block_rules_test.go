@@ -299,7 +299,7 @@ func (g *groupNode) agentCall(t *testing.T, method, path, body string) *httptest
 	r.Header.Set("Authorization", "Bearer "+tok)
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	apptest.Module[*agentapi.AgentAPIService](g.h).Handler(agentListen).ServeHTTP(w, r)
+	g.h.Module[*agentapi.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 	return w
 }
 

@@ -319,7 +319,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 	if r := a.h.Visit("GET", "/produkte", attacker, "", ""); r.StatusCode == 403 {
 		t.Fatal("still blocked after the lift")
 	}
-	apptest.Module[*behaviourimpl.BehaviourService](a.h).FlushBlocks()
+	a.h.Module[*behaviourimpl.BehaviourService]().FlushBlocks()
 	in, err := stored_events.GetIncident(t.Context(), apptest.DatabaseOf(a.h.Gateway), res.Incident)
 	if err != nil || in.Status != "unblocked" {
 		t.Fatalf("row after the lift: %v %+v", err, in)
@@ -351,7 +351,7 @@ func TestAgentBlockKept(t *testing.T) {
 	if !res.Persisted || res.NetClass != "hosting" {
 		t.Fatalf("%+v", res)
 	}
-	apptest.Module[*behaviourimpl.BehaviourService](a.h).FlushBlocks()
+	a.h.Module[*behaviourimpl.BehaviourService]().FlushBlocks()
 	rows, err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(a.h.Gateway)).List(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].Source != "agent:"+contractapi.TokenID(tok) || rows[0].DurationS != 200000 {
 		t.Fatalf("%v %+v", err, rows)
@@ -362,5 +362,5 @@ func mustAddr(s string) netip.Addr { return netip.MustParseAddr(s) }
 
 // engine is the engine of the module schild.behaviour of h.
 func engine(h *apptest.Harness) *behaviour_engine.Engine {
-	return apptest.Module[*behaviourimpl.BehaviourService](h).Engine
+	return h.Module[*behaviourimpl.BehaviourService]().Engine
 }

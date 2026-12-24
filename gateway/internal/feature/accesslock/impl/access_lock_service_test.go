@@ -18,7 +18,7 @@ import (
 func TestChangesOfALockWaitWhilePaused(t *testing.T) {
 	const website, visitor = "default", "203.0.113.5"
 	h := apptest.New(t, apptest.Options{})
-	locks := apptest.Module[*impl.AccessLockService](h)
+	locks := h.Module[*impl.AccessLockService]()
 	password := "korrekt-pferd"
 	// In this order: each finds what the one before has left.
 	for _, c := range []struct {

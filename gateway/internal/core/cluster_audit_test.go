@@ -81,7 +81,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	// entry of web-2.
 	days := 11
 	call := audit_log.WithOrigin(context.Background(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
-	if err := apptest.Module[storage.Storage](b.h).ChangeRetention(call, retention.RetentionRuntimeConfig{EventsDays: &days}); err != nil {
+	if err := b.h.Module[storage.Storage]().ChangeRetention(call, retention.RetentionRuntimeConfig{EventsDays: &days}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range nodes {

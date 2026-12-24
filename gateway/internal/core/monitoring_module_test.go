@@ -44,7 +44,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 			r.Host = agentListen
 			r.Header.Set("Authorization", "Bearer "+tok)
 			w := httptest.NewRecorder()
-			apptest.Module[*agentapi.AgentAPIService](h).Handler(agentListen).ServeHTTP(w, r)
+			h.Module[*agentapi.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 			if status != http.StatusConflict || !strings.Contains(string(body), code) || w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), code) {
 				t.Errorf("%s: %s: dashboard %d %s, agent API %d %s, want 409 %s", name, path, status, body, w.Code, w.Body, code)
 			}

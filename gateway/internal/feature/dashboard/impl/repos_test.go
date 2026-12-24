@@ -130,14 +130,14 @@ func TestCrowdsecDefaultAndSwitch(t *testing.T) {
 	if v.State != rules.StateOff || v.Crowdsec.SetSource != crowdsec.SetNone || v.Counts.Rules != 0 || v.Crowdsec.UpdateState != "off" {
 		t.Fatalf("off: %+v", v)
 	}
-	if n := len(apptest.Module[*impl.WAFService](h).Engine.Current().Hub); n != 0 {
+	if n := len(h.Module[*impl.WAFService]().Engine.Current().Hub); n != 0 {
 		t.Fatalf("%d hub ids in the WAF after off", n)
 	}
 	v = setState(t, h, "crowdsec", map[string]any{"reset_state": true})
 	if v.State != rules.StateDetect || v.StateSource != rules.ByDefault || v.Differs || v.Counts.Rules == 0 {
 		t.Fatalf("reset: %+v", v)
 	}
-	if n := len(apptest.Module[*impl.WAFService](h).Engine.Current().Hub); n == 0 {
+	if n := len(h.Module[*impl.WAFService]().Engine.Current().Hub); n == 0 {
 		t.Fatal("no hub ids in the WAF after the reset")
 	}
 }
@@ -261,10 +261,10 @@ func TestCrowdsecBlockIncidentAndOverlaySurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := apptest.New(t, apptest.Options{Dir: dir})
-	if got := apptest.Module[*impl.WAFService](r).State(rules.RepoCrowdsec); got != rules.StateBlock {
+	if got := r.Module[*impl.WAFService]().State(rules.RepoCrowdsec); got != rules.StateBlock {
 		t.Fatalf("overlay lost: %s", got)
 	}
-	if v, _ := apptest.Module[*impl.WAFService](r).Repository(rules.RepoCrowdsec); v.StateSource != rules.ByDashboard || !v.Differs {
+	if v, _ := r.Module[*impl.WAFService]().Repository(rules.RepoCrowdsec); v.StateSource != rules.ByDashboard || !v.Differs {
 		t.Fatalf("%+v", v)
 	}
 }
@@ -373,7 +373,7 @@ func TestLocalRepository(t *testing.T) {
 		t.Fatalf("local in detect: %d", r.StatusCode)
 	}
 	setState(t, h, "local", map[string]any{"state": "off"})
-	if strings.Contains(apptest.Module[*impl.WAFService](h).Engine.Current().Config.LocalRules, "1000001") {
+	if strings.Contains(h.Module[*impl.WAFService]().Engine.Current().Config.LocalRules, "1000001") {
 		t.Fatal("local off still builds the rules")
 	}
 }

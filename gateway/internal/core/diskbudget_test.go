@@ -18,7 +18,7 @@ func TestStorageBudgetChecked(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
 	deadline := time.Now().Add(5 * time.Second)
-	kept := apptest.Module[*impl.StorageService](h)
+	kept := h.Module[*impl.StorageService]()
 	for kept.DiskBudget() == nil && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}

@@ -98,7 +98,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if got := core.RunningModule[*dashboard.DashboardService](t, h.Gateway).GeoOf(local); got.Country != "FR" || got.ASN != 64499 || apptest.HotPathOf(h.Gateway).NetClass(local) != "mobile" || apptest.HotPathOf(h.Gateway).NetClass(hosting) != "unknown" {
 		t.Errorf("the app asks the old database: %+v", got)
 	}
-	if got := apptest.Module[*agentapi.AgentAPIService](h).Blocks.NetClass(local); got != "mobile" {
+	if got := h.Module[*agentapi.AgentAPIService]().Blocks.NetClass(local); got != "mobile" {
 		t.Errorf("net class of the agent API %q", got)
 	}
 	// Many people share a mobile address, so it may open more connections.

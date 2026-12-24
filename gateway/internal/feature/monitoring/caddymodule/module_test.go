@@ -54,7 +54,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 			t.Errorf("%s: %d", path, resp.StatusCode)
 		}
 	}
-	module, loops := apptest.Module[*impl.MonitoringService](h), startedLoops(h)
+	module, loops := h.Module[*impl.MonitoringService](), startedLoops(h)
 	numbers, requests := module.Numbers(), module.Requests()
 	aTick(t, numbers)
 	if n := caddymodule.References(gateway); n != 1 {
@@ -75,7 +75,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 		<-done
 		want += 3
 
-		now := apptest.Module[*impl.MonitoringService](h)
+		now := h.Module[*impl.MonitoringService]()
 		if now == module {
 			t.Fatal("the reload kept the module of the config before")
 		}
@@ -132,7 +132,7 @@ func TestWhatTheGatewayHandsOver(t *testing.T) {
 // is no change.
 func TestReloadWithOtherSettings(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"monitoring": `{"keep": {"minute_hours": 24}}`}})
-	numbers := apptest.Module[*impl.MonitoringService](h).Numbers()
+	numbers := h.Module[*impl.MonitoringService]().Numbers()
 	h.ModuleSettings["monitoring"] = `{"enabled": true, "keep": {"minute_hours": 24, "ten_minute_days": 14}}`
 	if _, err := h.Reload(); err != nil {
 		t.Fatalf("the same settings: %v", err)
@@ -147,7 +147,7 @@ func TestReloadWithOtherSettings(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal that names %s", settings, err, key)
 		}
 	}
-	m := apptest.Module[*impl.MonitoringService](h)
+	m := h.Module[*impl.MonitoringService]()
 	if m.Numbers() != numbers || m.Settings().Keep.MinuteHours != 24 {
 		t.Errorf("a refused reload changed the monitoring: %+v", m.Settings())
 	}
@@ -158,7 +158,7 @@ func TestReloadWithOtherSettings(t *testing.T) {
 func TestFailedReloadLeavesTheCounting(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	gateway := h.Gateway.Identity
-	module, loops := apptest.Module[*impl.MonitoringService](h), startedLoops(h)
+	module, loops := h.Module[*impl.MonitoringService](), startedLoops(h)
 	aTick(t, module.Numbers())
 	busy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

@@ -332,16 +332,16 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	if b.h.Gateway.Engine().Mode("path_probing") == mode {
 		mode = "block"
 	}
-	if err := apptest.Module[behaviour.Rules](a.h).ChangeScenarios(ctx, map[string]string{"path_probing": mode}, nil, nil); err != nil {
+	if err := a.h.Module[behaviour.Rules]().ChangeScenarios(ctx, map[string]string{"path_probing": mode}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.Gateway.Engine().Mode("path_probing") == mode })
 
 	// The CRS set to detect on web-2 detects on web-1.
-	if _, err := apptest.Module[*impl.WAFService](b.h).SetState(ctx, rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := b.h.Module[*impl.WAFService]().SetState(ctx, rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
-	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return apptest.Module[*impl.WAFService](a.h).State(rules.RepoCRS) == rules.StateDetect })
+	a.h.WaitFor("web-1 took the CRS state of web-2", func() bool { return a.h.Module[*impl.WAFService]().State(rules.RepoCRS) == rules.StateDetect })
 	// And the change of web-1 before stands on both: the later value holds
 	// the earlier one.
 	if a.h.Gateway.Engine().Mode("path_probing") != mode || b.h.Gateway.Engine().Mode("path_probing") != mode {
@@ -794,7 +794,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 		}
 	}
 	days := func(g *groupNode, events, summaries *int) {
-		if err := apptest.Module[storage.Storage](g.h).ChangeRetention(ctx, retention.RetentionRuntimeConfig{EventsDays: events, SummariesDays: summaries}); err != nil {
+		if err := g.h.Module[storage.Storage]().ChangeRetention(ctx, retention.RetentionRuntimeConfig{EventsDays: events, SummariesDays: summaries}); err != nil {
 			t.Fatal(err)
 		}
 	}

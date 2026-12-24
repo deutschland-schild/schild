@@ -341,7 +341,7 @@ func NeededModules(t testing.TB, more ...string) core.LoadedModules {
 // BehaviourSettings are the settings the module schild.behaviour applies.
 func (h *Harness) BehaviourSettings() behaviour.SettingsInForce {
 	h.T.Helper()
-	return Module[behaviour.Rules](h).Settings()
+	return h.Module[behaviour.Rules]().Settings()
 }
 
 // LoadModules gives a gateway of core.NewGateway its modules, and ends them with the test.

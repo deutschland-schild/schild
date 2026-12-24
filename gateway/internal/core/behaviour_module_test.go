@@ -88,7 +88,7 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 		if s.Scenarios.PathProbing.Mode != mode || s.Scenarios.PathProbing.Thresholds.Count != 33 || s.PresetLimitModes["preset-wordpress-login"] != "observe" || s.Detectors.RouteWave.Mode != "respond" {
 			t.Errorf("settings: %+v", s)
 		}
-		if h.Gateway.Config().Retention.RawIPDays != 3 || h.Gateway.SettingsDropped() || apptest.Module[behaviour.Rules](h).SettingsDropped() {
+		if h.Gateway.Config().Retention.RawIPDays != 3 || h.Gateway.SettingsDropped() || h.Module[behaviour.Rules]().SettingsDropped() {
 			t.Error("the other settings of the overlay are not in force")
 		}
 		if raw, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), core.OverlayKey); err != nil || string(raw) != old {
@@ -100,7 +100,7 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 	}
 	h = apptest.New(t, apptest.Options{Dir: h.Dir})
 	check(h, "off")
-	if err := apptest.Module[behaviour.Rules](h).ChangeScenarios(t.Context(), map[string]string{config.ScenarioPathProbing: "block"}, nil, nil); err != nil {
+	if err := h.Module[behaviour.Rules]().ChangeScenarios(t.Context(), map[string]string{config.ScenarioPathProbing: "block"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {

@@ -107,9 +107,9 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 			t.Fatalf("%d %s", code, b)
 		}
 	}
-	before := apptest.Module[*agentapi.AgentAPIService](h)
+	before := h.Module[*agentapi.AgentAPIService]()
 	reload("\nwaf:\n", "\nwaiting_page: {enabled: false}\nwaf:\n")
-	after := apptest.Module[*agentapi.AgentAPIService](h)
+	after := h.Module[*agentapi.AgentAPIService]()
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
 	}
@@ -198,7 +198,7 @@ func TestReloadEndsWaitingAgentCalls(t *testing.T) {
 		synced <- answer{code, b}
 	}()
 	h.WaitFor("the firewall waits", func() bool {
-		_, ok := apptest.Module[*agentapi.AgentAPIService](h).FirewallState()
+		_, ok := h.Module[*agentapi.AgentAPIService]().FirewallState()
 		return ok
 	})
 	select {
@@ -230,7 +230,7 @@ func TestReloadEndsWaitingAgentCalls(t *testing.T) {
 		t.Error("the stream is still open")
 	}
 	// What the firewall said is there for the dashboard after the reload.
-	if last, ok := apptest.Module[*agentapi.AgentAPIService](h).FirewallState(); !ok || last.Version != "test" {
+	if last, ok := h.Module[*agentapi.AgentAPIService]().FirewallState(); !ok || last.Version != "test" {
 		t.Errorf("the last report after the reload: %+v %v", last, ok)
 	}
 }

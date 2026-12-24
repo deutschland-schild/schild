@@ -21,7 +21,7 @@ import (
 )
 
 // Module returns the module of the gateway that runs now and has the type M.
-func Module[M any](h *Harness) M {
+func (h *Harness) Module[M any]() M {
 	h.T.Helper()
 	found, ok := moduleOf[M](h.Gateway)
 	if !ok {

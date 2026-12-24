@@ -63,7 +63,7 @@ func stopDuringCall(t *testing.T, api string) {
 	token := addAgentToken(t, h, contractapi.ScopeRulesWrite)
 	key, _ := addPortalKey(t, h, "portal-a", []string{"a.example"}, integration.CapTrafficRead)
 	held := &heldRepos{changed: make(chan struct{}), release: make(chan struct{})}
-	dash, agent := apptest.Module[*dashboard.DashboardService](h), apptest.Module[*agentapi.AgentAPIService](h)
+	dash, agent := h.Module[*dashboard.DashboardService](), h.Module[*agentapi.AgentAPIService]()
 	held.RuleRepositories = dash.RuleRepositories
 	dash.RuleRepositories, agent.RuleRepositories = held, held
 	waiting := openWaitingCalls(t, h, browser.http)
@@ -173,7 +173,7 @@ func openWaitingCalls(t *testing.T, h *apptest.Harness, client *http.Client) <-c
 		}()
 	}
 	h.WaitFor("the waiting calls", func() bool {
-		_, asked := apptest.Module[*agentapi.AgentAPIService](h).FirewallState()
+		_, asked := h.Module[*agentapi.AgentAPIService]().FirewallState()
 		return asked && len(opened) == cap(opened)
 	})
 	return ended

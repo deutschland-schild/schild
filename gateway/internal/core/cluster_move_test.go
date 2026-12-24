@@ -102,7 +102,7 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	if b.h.Gateway.Engine().Mode("path_probing") == first {
 		first, second = second, first
 	}
-	if err := apptest.Module[behaviour.Rules](a.h).ChangeScenarios(ctx, map[string]string{"path_probing": first}, nil, nil); err != nil {
+	if err := a.h.Module[behaviour.Rules]().ChangeScenarios(ctx, map[string]string{"path_probing": first}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	b.h.WaitFor("web-2 took the scenario mode of web-1", func() bool { return b.h.Gateway.Engine().Mode("path_probing") == first })
@@ -132,7 +132,7 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	}
 	// In between: web-2 changes the setting in the new group; web-1, still in
 	// the old one, releases a block and erases an address.
-	if err := apptest.Module[behaviour.Rules](b.h).ChangeScenarios(ctx, map[string]string{"path_probing": second}, nil, nil); err != nil {
+	if err := b.h.Module[behaviour.Rules]().ChangeScenarios(ctx, map[string]string{"path_probing": second}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	a.release(t, lifted)

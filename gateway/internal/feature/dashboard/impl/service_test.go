@@ -9,5 +9,5 @@ import (
 
 // dashboardOf is the dashboard of the config that runs.
 func dashboardOf(h *apptest.Harness) *dashboard.DashboardService {
-	return apptest.Module[*dashboard.DashboardService](h)
+	return h.Module[*dashboard.DashboardService]()
 }

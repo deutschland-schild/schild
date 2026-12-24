@@ -1253,7 +1253,7 @@ func agentCall(h *apptest.Harness, method, path, token, body string) *httptest.R
 		r.Header.Set("Content-Type", "application/json")
 	}
 	w := httptest.NewRecorder()
-	apptest.Module[*agentapi.AgentAPIService](h).Handler(agentListen).ServeHTTP(w, r)
+	h.Module[*agentapi.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 	return w
 }
 
@@ -1481,7 +1481,7 @@ func TestAuditSurvival(t *testing.T) {
 	if res.Total() == 0 || events() >= had {
 		t.Fatalf("the size cap deleted nothing (%d events before, %d after, %+v): the test does not show what it should", had, events(), res)
 	}
-	apptest.Module[*storage.StorageService](h).CleanUp(ctx)
+	h.Module[*storage.StorageService]().CleanUp(ctx)
 	check := func(what string, l *audittest.Log, hh *apptest.Harness) {
 		t.Helper()
 		after := l.All("")

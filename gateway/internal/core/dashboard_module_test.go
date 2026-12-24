@@ -150,7 +150,7 @@ func TestIntegrationAPIWithoutTheDashboard(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{Without: noDashboard, ModuleSettings: integrationAPIOn("127.0.0.1:8792")})
 	server := httptest.NewUnstartedServer(nil)
-	server.Config.Handler = apptest.Module[*integrationapi.IntegrationAPIService](h).Handler(server.Listener.Addr().String())
+	server.Config.Handler = h.Module[*integrationapi.IntegrationAPIService]().Handler(server.Listener.Addr().String())
 	server.Start()
 	defer server.Close()
 	p := &portal{t: t, base: server.URL + integration.Prefix, called: map[string]bool{}}
@@ -198,13 +198,13 @@ func TestReloadOfTheDashboard(t *testing.T) {
 			t.Fatalf("a wrong setup code: %d %s, want %d", code, b, want)
 		}
 	}
-	before := apptest.Module[*dashboard.DashboardService](h)
+	before := h.Module[*dashboard.DashboardService]()
 	attempt(http.StatusForbidden)
 	attempt(http.StatusForbidden)
 	if err := reloadWith(t, h, "node_name: test-node\n", "node_name: test-node\nwaiting_page: {enabled: false}\n"); err != nil {
 		t.Fatal(err)
 	}
-	if apptest.Module[*dashboard.DashboardService](h) == before {
+	if h.Module[*dashboard.DashboardService]() == before {
 		t.Fatal("the reload kept the dashboard of the config before")
 	}
 	// The code of the start is still the one.

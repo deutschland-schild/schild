@@ -30,7 +30,7 @@ func (c *testClock) add(d time.Duration) {
 
 // oncePerPeriod runs a job besides those of the modules of h.
 func oncePerPeriod(ctx context.Context, h *apptest.Harness, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
-	apptest.Module[*impl.JobsService](h).OncePerPeriod(ctx, cluster.NoJobsOfGroup, jobs.GroupJob{Name: name, Schedule: schedule, Run: run})
+	h.Module[*impl.JobsService]().OncePerPeriod(ctx, cluster.NoJobsOfGroup, jobs.GroupJob{Name: name, Schedule: schedule, Run: run})
 }
 
 // A single gateway runs a task once per period, also across a restart: when
@@ -43,7 +43,7 @@ func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 	run := func(context.Context, *jobs.Run) error { runs.Add(1); return nil }
 	dir := t.TempDir()
 	h := apptest.New(t, apptest.Options{Dir: dir})
-	if apptest.Module[cluster.HasGroup](h).Group() != nil {
+	if h.Module[cluster.HasGroup]().Group() != nil {
 		t.Fatal("a single gateway has a group")
 	}
 	ctx, cancel := context.WithCancel(context.Background())

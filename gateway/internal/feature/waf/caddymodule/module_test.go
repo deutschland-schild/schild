@@ -20,7 +20,7 @@ import (
 func TestRulesOutliveAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	gateway := h.Gateway.Identity
-	module := apptest.Module[*impl.WAFService](h)
+	module := h.Module[*impl.WAFService]()
 	var loops []string
 	h.WaitFor("the updates of the hub", func() bool { loops = hubLoops(); return len(loops) > 0 }) // the goroutine has its first turn after the start
 	inst := module.Engine.Current()
@@ -31,7 +31,7 @@ func TestRulesOutliveAReload(t *testing.T) {
 		if _, err := h.Reload(); err != nil {
 			t.Fatal(err)
 		}
-		now := apptest.Module[*impl.WAFService](h)
+		now := h.Module[*impl.WAFService]()
 		if now == module {
 			t.Fatal("the reload kept the module of the config before")
 		}

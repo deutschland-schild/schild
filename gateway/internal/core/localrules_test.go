@@ -133,7 +133,7 @@ func TestReloadMovesWhatDependsOnTheSet(t *testing.T) {
 	if r.h.Gateway.ConfigHash() == before {
 		t.Fatal("the config version stayed")
 	}
-	if !apptest.Module[*impl.WAFService](r.h).HasRule(rules.RepoLocal, "1000001") {
+	if !r.h.Module[*impl.WAFService]().HasRule(rules.RepoLocal, "1000001") {
 		t.Fatal("the rule list does not know the new rule")
 	}
 	// A start with these rules has the same version.
@@ -236,11 +236,11 @@ func TestReloadUnchangedBuildsNothing(t *testing.T) {
 	if resp := r.reload(); !resp.OK {
 		t.Fatalf("%+v", resp)
 	}
-	before := apptest.Module[*impl.WAFService](r.h).Engine.Current()
+	before := r.h.Module[*impl.WAFService]().Engine.Current()
 	if resp := r.reload(); !resp.OK || !resp.Unchanged || resp.RulesLoaded != 1 {
 		t.Fatalf("%+v", resp)
 	}
-	if apptest.Module[*impl.WAFService](r.h).Engine.Current() != before {
+	if r.h.Module[*impl.WAFService]().Engine.Current() != before {
 		t.Fatal("an unchanged set was built again")
 	}
 }
@@ -306,7 +306,7 @@ func TestReloadRebuildsAfterAnotherSwap(t *testing.T) {
 	go func() { done <- r.reload() }()
 	// A swap of another source while the build runs bumps the generation.
 	for i := 0; i < 2; i++ {
-		if _, err := apptest.Module[*impl.WAFService](r.h).Composer.SetExceptions(""); err != nil {
+		if _, err := r.h.Module[*impl.WAFService]().Composer.SetExceptions(""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -316,7 +316,7 @@ func TestReloadRebuildsAfterAnotherSwap(t *testing.T) {
 	if got := r.status("/stop-here"); got != http.StatusForbidden {
 		t.Fatalf("the reload was lost: %d", got)
 	}
-	if !strings.Contains(apptest.Module[*impl.WAFService](r.h).LocalText(), "1000001") {
+	if !strings.Contains(r.h.Module[*impl.WAFService]().LocalText(), "1000001") {
 		t.Fatal("no local rules")
 	}
 }
