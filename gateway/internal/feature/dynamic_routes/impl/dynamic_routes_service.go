@@ -7,8 +7,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
@@ -71,10 +69,6 @@ func (s *DynamicRoutesService) Stop() {
 	}
 }
 
-func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
-	return for_dashboard_api.Endpoints(s)
-}
-
 func (s *DynamicRoutesService) lookEverySecond(ctx context.Context) {
 	// The config that starts read routes.json, and the view may have changed
 	// since: look what runs.
@@ -115,7 +109,6 @@ var (
 	_ modules.SchildService                = (*DynamicRoutesService)(nil)
 	_ modules.ConnectsToOthers             = (*DynamicRoutesService)(nil)
 	_ modules.LoadsSiteBlocks              = (*DynamicRoutesService)(nil)
-	_ dynamic_routes.DynamicRoutes         = (*DynamicRoutesService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*DynamicRoutesService)(nil)
 	_ cluster.TakesGroupRoutes             = (*DynamicRoutesService)(nil)
 )
