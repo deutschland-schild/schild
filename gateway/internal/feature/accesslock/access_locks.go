@@ -58,3 +58,9 @@ type StoredMaintenance struct {
 	Actor     string    `json:"actor"` // dashboard | cli
 	User      string    `json:"user,omitempty"`
 }
+
+// AsProtection is the maintenance mode of website as contract/access decides it: the whole
+// website, own networks, nothing else.
+func (m *StoredMaintenance) AsProtection(website string) access.Protection {
+	return access.Protection{Website: website, Scope: access.ScopeSite, OwnNetworks: true, Message: m.Message}
+}

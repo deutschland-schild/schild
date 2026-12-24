@@ -186,7 +186,6 @@ var askedOfAnyModule = map[string]string{
 	"ChecksCaddyConfig":         "any module may refuse a config of Caddy",
 	"ConnectsToOthers":          "any module may call others",
 	"EventLogObserver":          "any module may follow the event log",
-	"Guard":                     "any module may answer a request itself, today only accesslock does",
 	"HasOwnListener":            "agentapi and integrationapi",
 	"HasWebsiteSettings":        "crawlers and humancheck",
 	"LoadsSiteBlocks":           "belongs to AddsSiteBlocks",
@@ -205,7 +204,7 @@ var askedOfAnyModule = map[string]string{
 // TEMPORARY: each leaves with the feature that gets its stage, whose contract lies in
 // feature/hot_path (RFC-0174). The test fails for one that is gone or that the core needs,
 // so the list only shrinks.
-var askedInARequest = []string{"Guard", "GuardAnswer", "GuardRequest", "Refusal"}
+var askedInARequest = []string{"GuardAnswer", "GuardRequest", "Refusal"}
 
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any
 // module, or gives them. A type that only features use, or an interface that only one

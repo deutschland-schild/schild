@@ -61,7 +61,11 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.Allowlist = allowlist.AllowlistStage()
-	s.asks.Guards = modules.All[modules.Guard](others)
+	accessLock, err := modules.FindOrAbsent(others, hot_path.NoAccessLockStage)
+	if err != nil {
+		return err
+	}
+	s.asks.AccessLock = accessLock.AccessLockStage()
 	if s.asks.Crawlers, err = modules.FindOrAbsent[crawlers.CrawlerControl](others, nil); err != nil {
 		return err
 	}

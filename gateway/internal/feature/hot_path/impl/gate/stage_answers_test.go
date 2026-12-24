@@ -7,45 +7,47 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-type guardFunc func(r *http.Request) *modules.GuardAnswer
+// stageFunc is a stage that answers what it says.
+type stageFunc func(r *http.Request) hot_path.StageResult
 
-func (f guardFunc) Guard(r *http.Request, _ modules.GuardRequest) *modules.GuardAnswer { return f(r) }
+func (f stageFunc) Answer(r *http.Request, _ hot_path.RequestFacts) hot_path.StageResult { return f(r) }
 
-// TestGuards: the first module that answers ends the request. The gate reads
+// TestStageAnswers: the first stage that answers ends the request. The gate reads
 // the body of a refused request to its end, an endpoint reads it itself, and
 // neither is an incident.
-func TestGuards(t *testing.T) {
+func TestStageAnswers(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	var body string
-	answer := func(status int, endpoint bool) *modules.GuardAnswer {
-		return &modules.GuardAnswer{Source: "test:answer", Endpoint: endpoint, Write: func(w http.ResponseWriter, r *http.Request) int {
+	answer := func(status int, endpoint bool) hot_path.StageResult {
+		return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"test:answer"}, Endpoint: endpoint, Write: func(w http.ResponseWriter, r *http.Request) int {
 			b, _ := io.ReadAll(r.Body)
 			body = string(b)
 			w.WriteHeader(status)
 			return status
 		}}
 	}
-	alsoUse(e.g, Modules{Guards: []modules.Guard{
-		guardFunc(func(*http.Request) *modules.GuardAnswer { return nil }),
-		guardFunc(func(r *http.Request) *modules.GuardAnswer {
+	alsoUse(e.g, Modules{
+		AccessLock: stageFunc(func(r *http.Request) hot_path.StageResult {
 			switch r.URL.Path {
 			case "/refused":
 				return answer(503, false)
 			case "/endpoint":
 				return answer(204, true)
 			}
-			return nil
+			return hot_path.StageResult{}
 		}),
-		guardFunc(func(r *http.Request) *modules.GuardAnswer {
+		HumanCheck: humanCheckFunc(func(r *http.Request, _ humancheck.HumanCheckRequest) *modules.GuardAnswer {
 			if r.URL.Path != "/" {
-				t.Errorf("%s: a guard was asked after the answer", r.URL.Path)
+				t.Errorf("%s: a stage was asked after the answer", r.URL.Path)
 			}
 			return nil
 		}),
-	}})
+	})
 	for _, c := range []struct {
 		path   string
 		status int
@@ -64,6 +66,6 @@ func TestGuards(t *testing.T) {
 		t.Errorf("answers of modules made %d incidents (%v), want none", n, err)
 	}
 	if r := e.do(t, "GET", "/", "", "", nil); r.StatusCode != 200 || e.hits.Load() != 1 {
-		t.Errorf("a request no guard answers: %d", r.StatusCode)
+		t.Errorf("a request no stage answers: %d", r.StatusCode)
 	}
 }

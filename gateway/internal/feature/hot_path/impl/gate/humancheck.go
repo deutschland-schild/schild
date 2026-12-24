@@ -28,7 +28,7 @@ func isGoodBotCategory(cat uint8) bool {
 // humanCheckEndpoint handles POST {prefix}verify and POST {prefix}continue
 // before behaviour/WAF so browsers submitting a PoW solution always reach it.
 func (g *Gate) humanCheckEndpoint(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
-	a := ri.mods.HumanCheck.Endpoint(r, g.guardRequest(r, ri))
+	a := ri.mods.HumanCheck.Endpoint(r, g.guardRequest(ri))
 	if a == nil {
 		return false
 	}
@@ -44,7 +44,7 @@ func (g *Gate) humanCheckEndpoint(w http.ResponseWriter, r *http.Request, ri *re
 func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
 	sharedClass := ri.facts.Geo.NetClass == "cgnat" || ri.facts.Geo.NetClass == "mobile" || ri.facts.Geo.NetClass == "tor"
 	a := ri.mods.HumanCheck.Challenge(r, humancheck.HumanCheckRequest{
-		GuardRequest:      g.guardRequest(r, ri),
+		GuardRequest:      g.guardRequest(ri),
 		GoodBot:           g.goodBot(r, ri),
 		SharedScenarioHit: sharedClass && ri.wouldRL,
 	})

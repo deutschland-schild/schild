@@ -17,7 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 

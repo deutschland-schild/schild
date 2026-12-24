@@ -23,12 +23,12 @@
 //	  -> AccessLocks       checks the lock, stores it and puts it in force
 //
 // A portal does the same for its website through the integration API (for_integration_api),
-// and the operator on the host with `schild lock`. The gate asks the module about each
-// request (modules.Guard).
+// and the operator on the host with `schild lock`. The hot path asks about each request
+// (CalledFromHotPath).
 //
 // # Implementation idea
 //
-// A request to a closed website is decided before anything else looks at it:
+// A request to a closed website is decided before anything else looks at it (for_hot_path):
 //
 //	request --> maintenance mode --> login form --> access lock --> other checks, website
 //	                  |                  |               |

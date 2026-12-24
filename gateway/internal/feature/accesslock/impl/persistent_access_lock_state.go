@@ -56,12 +56,6 @@ func (s *PersistentAccessLockState) activeProtections() access.Active {
 	return active
 }
 
-// maintenanceAsProtection is the maintenance mode as the contract decides it: scope
-// site, own networks, nothing else.
-func maintenanceAsProtection(website, message string) access.Protection {
-	return access.Protection{Website: website, Scope: access.ScopeSite, OwnNetworks: true, Message: message}
-}
-
 // isMaintenanceStoredAsProtection reports whether p is what the maintenance switch stored as a
 // protection before FEAT-09: the whole website, no password, no addresses, no
 // except path, own networks.

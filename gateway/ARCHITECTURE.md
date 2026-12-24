@@ -155,8 +155,7 @@ the `schild` binary imports it.
   and commands that need stored data before any `Build` read it with
   `storage.OpenForReading`, which changes no file. The gateway does not start without this
   module, and the error names the module that needs it.
-- *What the core asks any module* lies in `core/modules`: `guard.go` holds a check
-  that answers a request itself, `reload.go`
+- *What the core asks any module* lies in `core/modules`: `reload.go` holds
   what a reload asks. `for_now.go` holds what the core still does for single
   features. TEMPORARY (RFC-0153, phase 4).
 - *What only one feature can fulfil* lies in the folder of that feature, also when the
