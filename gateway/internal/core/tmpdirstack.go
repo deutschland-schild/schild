@@ -53,12 +53,12 @@ func pushTmpdirClaim(dir string) *tmpdirClaim {
 	return c
 }
 
-// releaseTmpdirClaim removes c from the stack. Only when c is the top claim
+// release removes c from the stack. Only when c is the top claim
 // does it restore TMPDIR: to the directory of the claim below if one is
 // still alive, else to the baseline the first claim saw. A claim below the
 // top is just dropped; the Gateway above keeps TMPDIR and restores it when
 // it reaches the top.
-func releaseTmpdirClaim(c *tmpdirClaim) {
+func (c *tmpdirClaim) release() {
 	if c == nil {
 		return
 	}

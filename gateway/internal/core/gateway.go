@@ -119,7 +119,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 		gw.run.tmpClaim = pushTmpdirClaim(body_temp.Dir(gw.dataDir))
 		defer func() {
 			if err != nil {
-				releaseTmpdirClaim(gw.run.tmpClaim)
+				gw.run.tmpClaim.release()
 			}
 		}()
 	}

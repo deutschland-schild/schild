@@ -98,7 +98,7 @@ func (gw *Gateway) Stop() {
 }
 
 func (gw *Gateway) stop() {
-	defer releaseTmpdirClaim(gw.run.tmpClaim)
+	defer gw.run.tmpClaim.release()
 	ctx, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()
 	for _, s := range gw.run.servers {
