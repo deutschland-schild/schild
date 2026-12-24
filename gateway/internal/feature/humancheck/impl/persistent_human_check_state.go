@@ -13,9 +13,20 @@ import (
 // keeps a copy in memory for the hot path. A change is written to schild.db first, then it
 // replaces the copy: a value in use is never changed, clone it.
 type PersistentHumanCheckState struct {
-	humancheck.HumanCheckKeys
+	HumanCheckKeys
 	KeysRotatedAt time.Time                                     `json:"keys_rotated_at"`
 	Entries       map[string]*humancheck.StoredHumanCheckPolicy `json:"entries"`
+}
+
+// HumanCheckKeys sign the tasks and the cookies. The keys before stay valid next to them.
+type HumanCheckKeys struct {
+	// Prefix begins the addresses of the check.
+	Prefix           string `json:"prefix"`
+	PrevPrefix       string `json:"prev_prefix,omitempty"`
+	ChallengeKey     []byte `json:"challenge_key"`
+	PrevChallengeKey []byte `json:"prev_challenge_key,omitempty"`
+	ClearanceKey     []byte `json:"clearance_key"`
+	PrevClearanceKey []byte `json:"prev_clearance_key,omitempty"`
 }
 
 // StoreKey is the row of schild.db.
@@ -30,7 +41,7 @@ func NewPersistentHumanCheckState(now time.Time) *PersistentHumanCheckState {
 	_, _ = rand.Read(challengeKey)
 	_, _ = rand.Read(clearanceKey)
 	return &PersistentHumanCheckState{
-		HumanCheckKeys: humancheck.HumanCheckKeys{Prefix: hc.NewPrefix(), ChallengeKey: challengeKey, ClearanceKey: clearanceKey},
+		HumanCheckKeys: HumanCheckKeys{Prefix: hc.NewPrefix(), ChallengeKey: challengeKey, ClearanceKey: clearanceKey},
 		KeysRotatedAt:  now.UTC(),
 		Entries:        map[string]*humancheck.StoredHumanCheckPolicy{},
 	}
@@ -39,7 +50,7 @@ func NewPersistentHumanCheckState(now time.Time) *PersistentHumanCheckState {
 // clone copies s deep enough to change Entries.
 func (s *PersistentHumanCheckState) clone() *PersistentHumanCheckState {
 	copied := &PersistentHumanCheckState{
-		HumanCheckKeys: humancheck.HumanCheckKeys{
+		HumanCheckKeys: HumanCheckKeys{
 			Prefix:           s.Prefix,
 			PrevPrefix:       s.PrevPrefix,
 			ChallengeKey:     append([]byte(nil), s.ChallengeKey...),

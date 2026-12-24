@@ -127,9 +127,9 @@ func alsoUse(g *Gate, m Modules) {
 	g.UseModules(m)
 }
 
-// humanCheckStage is the stage of schild.humancheck next to a module with the bot
+// humanCheckService is schild.humancheck next to a module with the bot
 // catalogue, nil without one.
-func humanCheckStage(t *testing.T, state *humancheck.HumanCheckState, catalogue *bots.BotDetector) hot_path.HumanCheckStage {
+func humanCheckService(t *testing.T, state *humancheck.HumanCheckState, catalogue *bots.BotDetector) *humancheck.HumanCheckService {
 	t.Helper()
 	service := humancheck.NewHumanCheckService(modules.SchildCore{}, state)
 	others := modules.Others{test_config.Storage(nil)}
@@ -139,7 +139,7 @@ func humanCheckStage(t *testing.T, state *humancheck.HumanCheckState, catalogue 
 	if err := service.Connect(others); err != nil {
 		t.Fatal(err)
 	}
-	return service.HumanCheckStage()
+	return service
 }
 
 // withoutMonitoring is g with monitoring.enabled false.

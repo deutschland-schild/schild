@@ -7,7 +7,6 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_hot_path"
 )
 
 // HumanCheckState holds the policies and the keys in force, and remembers the solutions. It
@@ -19,16 +18,26 @@ type HumanCheckState struct {
 	changeLock sync.Mutex // around changes of current and of schild.db
 	loaded     bool       // HumanCheckService.Load has read schild.db
 
-	counts [humancheck.CountInvalid + 1]atomic.Uint64 // by HumanCheckOutcome
+	counts [countInvalid + 1]atomic.Uint64 // by humanCheckOutcome
 
 	// instantiated
-	solutions *for_hot_path.SolutionLimiter
+	solutions *solutionLimiter
 }
+
+// humanCheckOutcome is a number of HumanCheckCounters.
+type humanCheckOutcome uint8
+
+const (
+	countServed humanCheckOutcome = iota
+	countPassed
+	countNoJS
+	countInvalid
+)
 
 // NewHumanCheckState has keys of its own and no policy, until PutInForce brings those of
 // schild.db.
 func NewHumanCheckState() *HumanCheckState {
-	state := &HumanCheckState{solutions: for_hot_path.NewSolutionLimiter()}
+	state := &HumanCheckState{solutions: newSolutionLimiter()}
 	state.current.Store(NewPersistentHumanCheckState(time.Now()))
 	return state
 }
@@ -59,12 +68,14 @@ func (g *HumanCheckState) PutInForce(next *PersistentHumanCheckState) {
 // Current returns the copy in force. Do not change it.
 func (g *HumanCheckState) Current() *PersistentHumanCheckState { return g.current.Load() }
 
-func (g *HumanCheckState) InForce(website string) (*humancheck.StoredHumanCheckPolicy, *humancheck.HumanCheckKeys) {
-	inForce := g.current.Load()
-	return inForce.Entries[website], &inForce.HumanCheckKeys
+// inForce returns the policy of a website, nil without one, and the keys. Both are never
+// changed.
+func (g *HumanCheckState) inForce(website string) (*humancheck.StoredHumanCheckPolicy, *HumanCheckKeys) {
+	current := g.current.Load()
+	return current.Entries[website], &current.HumanCheckKeys
 }
 
-func (g *HumanCheckState) Count(outcome humancheck.HumanCheckOutcome) { g.counts[outcome].Add(1) }
+func (g *HumanCheckState) count(outcome humanCheckOutcome) { g.counts[outcome].Add(1) }
 
 // Lookup returns the policy of website, nil without one.
 func (g *HumanCheckState) Lookup(website string) *humancheck.StoredHumanCheckPolicy {
@@ -101,10 +112,10 @@ func (g *HumanCheckState) Counts() humancheck.HumanCheckCounters {
 		return humancheck.HumanCheckCounters{}
 	}
 	return humancheck.HumanCheckCounters{
-		Served:  g.counts[humancheck.CountServed].Load(),
-		Passed:  g.counts[humancheck.CountPassed].Load(),
-		NoJS:    g.counts[humancheck.CountNoJS].Load(),
-		Invalid: g.counts[humancheck.CountInvalid].Load(),
+		Served:  g.counts[countServed].Load(),
+		Passed:  g.counts[countPassed].Load(),
+		NoJS:    g.counts[countNoJS].Load(),
+		Invalid: g.counts[countInvalid].Load(),
 	}
 }
 

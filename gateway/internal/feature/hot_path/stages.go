@@ -51,37 +51,6 @@ const (
 	WouldHaveBlocked
 )
 
-// HumanCheckStage checks that a browser asks, and not a program. The hot path asks it
-// twice.
-type HumanCheckStage interface {
-	// AnswerEndpoint answers a request for an address of the check itself. It comes right
-	// after the access lock, so that nothing else stops a visitor who sends the solution.
-	AnswerEndpoint(r *http.Request, facts RequestFacts) StageResult
-	// Answer sends the page with the check. It comes last before the inspection, and may
-	// take from r what the website must not see. overObservedLimit: the BehaviourStage has
-	// just said WouldHaveBlocked.
-	Answer(r *http.Request, facts RequestFacts, overObservedLimit bool) StageResult
-}
-
-type ProvidesHumanCheckStage interface {
-	HumanCheckStage() HumanCheckStage
-}
-
-// NoHumanCheckStage checks no browser.
-var NoHumanCheckStage ProvidesHumanCheckStage = noHumanCheckStage{}
-
-type noHumanCheckStage struct{}
-
-func (s noHumanCheckStage) HumanCheckStage() HumanCheckStage { return s }
-
-func (noHumanCheckStage) AnswerEndpoint(*http.Request, RequestFacts) StageResult {
-	return StageResult{}
-}
-
-func (noHumanCheckStage) Answer(*http.Request, RequestFacts, bool) StageResult {
-	return StageResult{}
-}
-
 // BehaviourStage looks at a client over several of its requests: its blocks, the rate
 // limits and the scenarios.
 type BehaviourStage interface {
@@ -161,8 +130,7 @@ func (noGroupStage) InService() bool { return true }
 func (noGroupStage) Leaving() bool { return false }
 
 var (
-	_ HumanCheckStage = noHumanCheckStage{}
-	_ BehaviourStage  = noBehaviourStage{}
-	_ WatchedRequest  = notWatched{}
-	_ GroupStage      = noGroupStage{}
+	_ BehaviourStage = noBehaviourStage{}
+	_ WatchedRequest = notWatched{}
+	_ GroupStage     = noGroupStage{}
 )

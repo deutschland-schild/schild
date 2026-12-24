@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 
 // TestStandardBuildHasEveryStage: a module that no longer hands out its stage would leave
@@ -25,7 +26,7 @@ func TestStandardBuildHasEveryStage(t *testing.T) {
 	core.RunningModule[crawlers.CalledFromHotPath](t, gw)
 	core.RunningModule[blocked_addresses.CalledFromHotPath](t, gw)
 	core.RunningModule[hot_path.ProvidesBehaviourStage](t, gw)
-	core.RunningModule[hot_path.ProvidesHumanCheckStage](t, gw)
+	core.RunningModule[humancheck.CalledFromHotPath](t, gw)
 	core.RunningModule[hot_path.ProvidesGroupStage](t, gw)
 	core.RunningModule[hot_path.ProvidesInspectStage](t, gw)
 	core.RunningModule[hot_path.ProvidesFinishedStage](t, gw)

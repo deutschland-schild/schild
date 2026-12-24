@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/attribution"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -58,7 +59,7 @@ type Modules struct {
 	BlockedAddresses blocked_addresses.CalledFromHotPath
 	// Behaviour is not asked for a client without a known address.
 	Behaviour  hot_path.BehaviourStage
-	HumanCheck hot_path.HumanCheckStage
+	HumanCheck humancheck.CalledFromHotPath
 	// Group decides about the readiness, not about a request.
 	Group hot_path.GroupStage
 
@@ -81,7 +82,7 @@ func NoModules() Modules {
 		Crawlers:         crawlers.NoCrawlers,
 		BlockedAddresses: blocked_addresses.NoBlockedAddresses,
 		Behaviour:        hot_path.NoBehaviourStage.BehaviourStage(),
-		HumanCheck:       hot_path.NoHumanCheckStage.HumanCheckStage(),
+		HumanCheck:       humancheck.NoHumanCheck,
 		Group:            hot_path.NoGroupStage.GroupStage(),
 		Inspect:          hot_path.NoInspectStage.InspectStage(),
 		Events:           events.NoEvents,

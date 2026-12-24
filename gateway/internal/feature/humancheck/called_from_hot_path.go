@@ -1,38 +1,30 @@
 package humancheck
 
 import (
-	"net/netip"
+	"net/http"
+
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
-// CalledFromHotPath is what runs with every request. for_hot_path calls it.
+// CalledFromHotPath is what runs with every request.
 type CalledFromHotPath interface {
-	// InForce returns the policy of a website, nil without one, and the keys. Both are
-	// never changed.
-	InForce(website string) (*StoredHumanCheckPolicy, *HumanCheckKeys)
-	// VerifiedBotCategory is the category of the bot that a client names, such as
-	// "search_engine". It is "" for a client that names none, or whose address is not that
-	// of the bot.
-	VerifiedBotCategory(userAgent string, client netip.Addr) string
-	Count(outcome HumanCheckOutcome)
+	// AnswerEndpoint takes the solution of a task. It comes before every check that could
+	// refuse the visitor: a browser sends the solution to an address that no website has.
+	AnswerEndpoint(r *http.Request, facts hot_path.RequestFacts) hot_path.StageResult
+	// Answer sends the task to a visitor who has to solve one. overObservedLimit: a rate limit
+	// that only observes was exceeded. It may take from r what the website must not see.
+	Answer(r *http.Request, facts hot_path.RequestFacts, overObservedLimit bool) hot_path.StageResult
 }
 
-// HumanCheckKeys sign the tasks and the cookies. The keys before stay valid next to them.
-type HumanCheckKeys struct {
-	// Prefix begins the addresses of the check.
-	Prefix           string `json:"prefix"`
-	PrevPrefix       string `json:"prev_prefix,omitempty"`
-	ChallengeKey     []byte `json:"challenge_key"`
-	PrevChallengeKey []byte `json:"prev_challenge_key,omitempty"`
-	ClearanceKey     []byte `json:"clearance_key"`
-	PrevClearanceKey []byte `json:"prev_clearance_key,omitempty"`
+// NoHumanCheck checks no browser. It stands for the module in a build without it.
+var NoHumanCheck CalledFromHotPath = noHumanCheck{}
+
+type noHumanCheck struct{}
+
+func (noHumanCheck) AnswerEndpoint(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
+	return hot_path.StageResult{}
 }
 
-// HumanCheckOutcome is a number of HumanCheckCounters.
-type HumanCheckOutcome uint8
-
-const (
-	CountServed HumanCheckOutcome = iota
-	CountPassed
-	CountNoJS
-	CountInvalid
-)
+func (noHumanCheck) Answer(*http.Request, hot_path.RequestFacts, bool) hot_path.StageResult {
+	return hot_path.StageResult{}
+}

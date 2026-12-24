@@ -5,26 +5,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
 	"sync/atomic"
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-// HumanCheckService is the browser check of one config: its stage of the hot path, and the
+// HumanCheckService is the browser check of one config: its answers to requests, and the
 // changes of the policies, which it stores. All that lasts longer is in HumanCheckState.
 type HumanCheckService struct {
 	*HumanCheckState
@@ -129,23 +125,6 @@ func (*HumanCheckService) StopSlot() modules.StopSlot { return modules.StopSlotF
 func (s *HumanCheckService) Start() {}
 
 func (s *HumanCheckService) Stop() {}
-
-func (s *HumanCheckService) HumanCheckStage() hot_path.HumanCheckStage {
-	return for_hot_path.NewHumanCheckStage(s, s.solutions)
-}
-
-// VerifiedBotCategory verifies nobody in a build without schild.bots.
-func (s *HumanCheckService) VerifiedBotCategory(userAgent string, client netip.Addr) string {
-	client = client.Unmap()
-	if s.bots == nil || userAgent == "" || !client.IsValid() {
-		return ""
-	}
-	id, category := s.bots.MatchUA(userAgent)
-	if id == 0 || s.bots.Verify(id, client) != bots.BotVerified || category < 0 || category >= len(monitoring.BotCategories) {
-		return ""
-	}
-	return monitoring.BotCategories[category]
-}
 
 // HasSettings reports whether a website has a policy that a reload could leave
 // behind.
@@ -263,7 +242,6 @@ var (
 	_ modules.LoadsStoredState             = (*HumanCheckService)(nil)
 	_ modules.HasWebsiteSettings           = (*HumanCheckService)(nil)
 	_ humancheck.CalledFromHotPath         = (*HumanCheckService)(nil)
-	_ hot_path.ProvidesHumanCheckStage     = (*HumanCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)
 	_ cluster.HasSharedValues              = (*HumanCheckService)(nil)
 	_ jobs.HasGroupJobs                    = (*HumanCheckService)(nil)

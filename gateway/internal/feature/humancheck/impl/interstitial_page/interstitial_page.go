@@ -1,4 +1,4 @@
-package for_hot_path
+package interstitial_page
 
 import (
 	"bytes"
@@ -11,8 +11,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pagekit"
 )
 
-// interstitialPage is what the page "Kurze Prüfung" shows and hands to its script.
-type interstitialPage struct {
+// InterstitialPage is what the page "Kurze Prüfung" shows and hands to its script.
+type InterstitialPage struct {
 	SiteName    string
 	Prefix      string
 	Token       string
@@ -21,7 +21,7 @@ type interstitialPage struct {
 	Max         int
 	Return      string
 	UnderAttack bool
-	Script      template.JS
+	Script      template.JS // set by WriteInterstitialPage
 }
 
 // inlineScript solves the SHA-256 PoW in a Web Worker (or main thread fallback)
@@ -125,7 +125,8 @@ var (
 `))
 )
 
-func writeInterstitialPage(w http.ResponseWriter, r *http.Request, page interstitialPage) {
+// WriteInterstitialPage answers with the page and hc.StatusChallenge.
+func WriteInterstitialPage(w http.ResponseWriter, r *http.Request, page InterstitialPage) {
 	page.Script = template.JS(inlineScript)
 	var buf bytes.Buffer
 	if err := interstitialTemplate.Execute(&buf, page); err != nil {

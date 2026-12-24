@@ -342,7 +342,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	hcg, st := humancheck.NewHumanCheckState(), humancheck.NewPersistentHumanCheckState(time.Now())
 	st.Entries["shop.example"] = &humancheck_contract.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
 	hcg.PutInForce(st)
-	alsoUse(e.g, Modules{HumanCheck: humanCheckStage(t, hcg, catalogue)})
+	alsoUse(e.g, Modules{HumanCheck: humanCheckService(t, hcg, catalogue)})
 	for ip, want := range map[string]int{googleIP: 200, otherIP: 403} {
 		res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": ip, "User-Agent": uaGooglebot, "Accept": "text/html"})
 		if res.StatusCode != want {
@@ -351,7 +351,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	}
 	// Without the module schild.bots nobody is verified and nobody pretends.
 	noBots := NoModules()
-	noBots.Inspect, noBots.Geo, noBots.HumanCheck = e.g.mods.Load().Inspect, e.g.mods.Load().Geo, humanCheckStage(t, hcg, nil)
+	noBots.Inspect, noBots.Geo, noBots.HumanCheck = e.g.mods.Load().Inspect, e.g.mods.Load().Geo, humanCheckService(t, hcg, nil)
 	e.g.UseModules(noBots)
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": googleIP, "User-Agent": uaGooglebot, "Accept": "text/html"}); res.StatusCode != 403 {
 		t.Errorf("browser check without a bot catalogue: %d, want 403", res.StatusCode)

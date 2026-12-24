@@ -1,4 +1,4 @@
-package for_hot_path
+package impl
 
 import (
 	"encoding/json"
@@ -11,16 +11,11 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl/interstitial_page"
 )
-
-// humanCheckStage sends the task, and takes the solution at addresses of its own.
-type humanCheckStage struct {
-	// dependencies
-	humanCheck humancheck.CalledFromHotPath
-	solutions  *SolutionLimiter
-}
 
 // humanCheckDecision is what follows from the policy for one request.
 type humanCheckDecision struct {
@@ -36,13 +31,9 @@ const (
 	minNoJSContinueAge = 2 * time.Second
 )
 
-func NewHumanCheckStage(humanCheck humancheck.CalledFromHotPath, solutions *SolutionLimiter) hot_path.HumanCheckStage {
-	return &humanCheckStage{humanCheck: humanCheck, solutions: solutions}
-}
-
 // AnswerEndpoint takes the solution of the task: POST {prefix}verify, and {prefix}continue
 // without JavaScript.
-func (s *humanCheckStage) AnswerEndpoint(r *http.Request, facts hot_path.RequestFacts) hot_path.StageResult {
+func (s *HumanCheckService) AnswerEndpoint(r *http.Request, facts hot_path.RequestFacts) hot_path.StageResult {
 	action, ok := s.endpointAction(r.URL.Path)
 	if !ok {
 		return hot_path.StageResult{}
@@ -58,7 +49,7 @@ func (s *humanCheckStage) AnswerEndpoint(r *http.Request, facts hot_path.Request
 // (ADR-0017 v1_cut) and answers with the "Kurze Prüfung" interstitial when needed. A
 // request that passes loses the clearance cookie. Any internal error fails open
 // so visitors are never locked out.
-func (s *humanCheckStage) Answer(r *http.Request, facts hot_path.RequestFacts, overObservedLimit bool) hot_path.StageResult {
+func (s *HumanCheckService) Answer(r *http.Request, facts hot_path.RequestFacts, overObservedLimit bool) hot_path.StageResult {
 	decision, active := s.decide(r, facts, overObservedLimit)
 	if !active {
 		return hot_path.StageResult{}
@@ -75,14 +66,14 @@ func (s *humanCheckStage) Answer(r *http.Request, facts hot_path.RequestFacts, o
 	}
 	status := decision.result.Status
 	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{sourcePrefix + decision.result.Reason}, Write: func(w http.ResponseWriter, r *http.Request) int {
-		writeInterstitialPage(w, r, page)
+		interstitial_page.WriteInterstitialPage(w, r, page)
 		return status
 	}}
 }
 
 // endpointAction is "verify" or "continue". ok is false for any other path.
-func (s *humanCheckStage) endpointAction(path string) (action string, ok bool) {
-	_, keys := s.humanCheck.InForce("")
+func (s *HumanCheckService) endpointAction(path string) (action string, ok bool) {
+	_, keys := s.inForce("")
 	for _, prefix := range []string{keys.Prefix, keys.PrevPrefix} {
 		if prefix == "" {
 			continue
@@ -98,7 +89,7 @@ func (s *humanCheckStage) endpointAction(path string) (action string, ok bool) {
 }
 
 // writeEndpoint returns the status it wrote.
-func (s *humanCheckStage) writeEndpoint(w http.ResponseWriter, r *http.Request, website string, clientIP netip.Addr, action string, now time.Time) int {
+func (s *HumanCheckService) writeEndpoint(w http.ResponseWriter, r *http.Request, website string, clientIP netip.Addr, action string, now time.Time) int {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if r.Method != http.MethodPost {
@@ -107,20 +98,20 @@ func (s *humanCheckStage) writeEndpoint(w http.ResponseWriter, r *http.Request, 
 	}
 	ipPrefix := hc.IPPrefix(clientIP)
 	if !s.solutions.allowAttempt(ipPrefix, now) {
-		s.humanCheck.Count(humancheck.CountInvalid)
+		s.count(countInvalid)
 		w.WriteHeader(http.StatusTooManyRequests)
 		return http.StatusTooManyRequests
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, hc.MaxEndpointBodyLen+1))
 	if err != nil || len(body) > hc.MaxEndpointBodyLen {
-		s.humanCheck.Count(humancheck.CountInvalid)
+		s.count(countInvalid)
 		w.WriteHeader(http.StatusBadRequest)
 		return http.StatusBadRequest
 	}
 
 	token, numStr, hasNum := parseVerifyBody(r.Header.Get("Content-Type"), body)
 	if token == "" {
-		s.humanCheck.Count(humancheck.CountInvalid)
+		s.count(countInvalid)
 		w.WriteHeader(http.StatusBadRequest)
 		return http.StatusBadRequest
 	}
@@ -128,30 +119,30 @@ func (s *humanCheckStage) writeEndpoint(w http.ResponseWriter, r *http.Request, 
 	number := 0
 	if checkPoW {
 		if !hasNum {
-			s.humanCheck.Count(humancheck.CountInvalid)
+			s.count(countInvalid)
 			w.WriteHeader(http.StatusBadRequest)
 			return http.StatusBadRequest
 		}
 		n, err := strconv.Atoi(strings.TrimSpace(numStr))
 		if err != nil {
-			s.humanCheck.Count(humancheck.CountInvalid)
+			s.count(countInvalid)
 			w.WriteHeader(http.StatusBadRequest)
 			return http.StatusBadRequest
 		}
 		number = n
 	}
 
-	stored, keys := s.humanCheck.InForce(website)
+	stored, keys := s.inForce(website)
 	host := requestHost(r, website)
 	userAgent := r.Header.Get("User-Agent")
 	payload, err := hc.VerifyChallenge(validKeys(keys.ChallengeKey, keys.PrevChallengeKey), token, host, ipPrefix, userAgent, number, checkPoW, now)
 	if err != nil {
-		s.humanCheck.Count(humancheck.CountInvalid)
+		s.count(countInvalid)
 		w.WriteHeader(http.StatusBadRequest)
 		return http.StatusBadRequest
 	}
 	if !s.solutions.markSaltSpent(payload.Salt, payload.Exp, now) {
-		s.humanCheck.Count(humancheck.CountInvalid)
+		s.count(countInvalid)
 		w.WriteHeader(http.StatusBadRequest)
 		return http.StatusBadRequest
 	}
@@ -160,7 +151,7 @@ func (s *humanCheckStage) writeEndpoint(w http.ResponseWriter, r *http.Request, 
 		if stored != nil && stored.Policy.UnderAttack.Active(now) {
 			if stored.Policy.UnderAttack.Scope == hc.UnderAttackAll ||
 				(stored.Policy.UnderAttack.Scope == hc.UnderAttackAdmin && hc.IsAdminPath(payload.Ret)) {
-				s.humanCheck.Count(humancheck.CountInvalid)
+				s.count(countInvalid)
 				w.WriteHeader(http.StatusForbidden)
 				return http.StatusForbidden
 			}
@@ -171,7 +162,7 @@ func (s *humanCheckStage) writeEndpoint(w http.ResponseWriter, r *http.Request, 
 		// hitting an error page.
 		issuedAt := time.Unix(payload.Exp, 0).Add(-hc.MaxChallengeTTL)
 		if now.Before(issuedAt.Add(minNoJSContinueAge)) {
-			s.humanCheck.Count(humancheck.CountInvalid)
+			s.count(countInvalid)
 			http.Redirect(w, r, payload.Ret, http.StatusSeeOther)
 			return http.StatusSeeOther
 		}
@@ -180,9 +171,9 @@ func (s *humanCheckStage) writeEndpoint(w http.ResponseWriter, r *http.Request, 
 	kind := hc.ClearanceNoJS
 	if checkPoW {
 		kind = hc.ClearancePoW
-		s.humanCheck.Count(humancheck.CountPassed)
+		s.count(countPassed)
 	} else {
-		s.humanCheck.Count(humancheck.CountNoJS)
+		s.count(countNoJS)
 	}
 	ttl := time.Duration(hc.DefaultClearanceS) * time.Second
 	if stored != nil {
@@ -203,9 +194,9 @@ func (s *humanCheckStage) writeEndpoint(w http.ResponseWriter, r *http.Request, 
 }
 
 // decide returns false when the policy of the website asks for no check.
-func (s *humanCheckStage) decide(r *http.Request, facts hot_path.RequestFacts, overObservedLimit bool) (humanCheckDecision, bool) {
+func (s *HumanCheckService) decide(r *http.Request, facts hot_path.RequestFacts, overObservedLimit bool) (humanCheckDecision, bool) {
 	website, now := facts.Website, facts.Start
-	stored, keys := s.humanCheck.InForce(website)
+	stored, keys := s.inForce(website)
 	if stored == nil || stored.Policy.Mode == hc.ModeOff && !stored.Policy.UnderAttack.Active(now) {
 		return humanCheckDecision{}, false
 	}
@@ -225,7 +216,7 @@ func (s *humanCheckStage) decide(r *http.Request, facts hot_path.RequestFacts, o
 		Accept:            r.Header.Get("Accept"),
 		SecFetchMode:      r.Header.Get("Sec-Fetch-Mode"),
 		Allowlisted:       facts.FromOwnAddress(),
-		GoodBot:           isGoodBotCategory(s.humanCheck.VerifiedBotCategory(userAgent, facts.Client)),
+		GoodBot:           isGoodBotCategory(s.verifiedBotCategory(userAgent, facts.Client)),
 		Clearance:         clearance,
 		SharedScenarioHit: overObservedLimit && isSharedNetwork(facts.Geo.NetClass),
 		Now:               now,
@@ -241,15 +232,15 @@ func (s *humanCheckStage) decide(r *http.Request, facts hot_path.RequestFacts, o
 
 // issueChallenge makes the page with a signed task. It returns false after an error: the
 // request goes on then.
-func (s *humanCheckStage) issueChallenge(r *http.Request, decision humanCheckDecision, siteLabel string, now time.Time) (interstitialPage, bool) {
-	_, keys := s.humanCheck.InForce(siteLabel)
+func (s *HumanCheckService) issueChallenge(r *http.Request, decision humanCheckDecision, siteLabel string, now time.Time) (interstitial_page.InterstitialPage, bool) {
+	_, keys := s.inForce(siteLabel)
 	returnTo := r.URL.RequestURI()
 	token, payload, err := hc.IssueChallenge(keys.ChallengeKey, decision.host, decision.ipPrefix, r.Header.Get("User-Agent"), returnTo, decision.policy.EffectiveDifficulty(), now)
 	if err != nil {
-		return interstitialPage{}, false
+		return interstitial_page.InterstitialPage{}, false
 	}
-	s.humanCheck.Count(humancheck.CountServed)
-	return interstitialPage{
+	s.count(countServed)
+	return interstitial_page.InterstitialPage{
 		SiteName:    siteLabel,
 		Prefix:      keys.Prefix,
 		Token:       token,
@@ -259,6 +250,21 @@ func (s *humanCheckStage) issueChallenge(r *http.Request, decision humanCheckDec
 		Return:      payload.Ret,
 		UnderAttack: decision.result.Reason == hc.ReasonUnderAttack,
 	}, true
+}
+
+// verifiedBotCategory is the category of the bot that a client names, such as
+// "search_engine". It is "" for a client that names none, or whose address is not that of the
+// bot, and for everyone in a build without schild.bots.
+func (s *HumanCheckService) verifiedBotCategory(userAgent string, client netip.Addr) string {
+	client = client.Unmap()
+	if s.bots == nil || userAgent == "" || !client.IsValid() {
+		return ""
+	}
+	id, category := s.bots.MatchUA(userAgent)
+	if id == 0 || s.bots.Verify(id, client) != bots.BotVerified || category < 0 || category >= len(monitoring.BotCategories) {
+		return ""
+	}
+	return monitoring.BotCategories[category]
 }
 
 // isGoodBotCategory reports whether a verified bot of the category needs no check

@@ -52,7 +52,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 		},
 	}
 	hcg.PutInForce(st)
-	alsoUse(e.g, Modules{HumanCheck: humanCheckStage(t, hcg, eng)})
+	alsoUse(e.g, Modules{HumanCheck: humanCheckService(t, hcg, eng)})
 
 	// Verified Googlebot (real Google IP + Googlebot UA) skips the interstitial.
 	res := e.do(t, "GET", "/", "", "", map[string]string{

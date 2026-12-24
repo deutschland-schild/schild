@@ -1,13 +1,13 @@
-package for_hot_path
+package impl
 
 import (
 	"sync"
 	"time"
 )
 
-// SolutionLimiter lets a solution count once, and an address prefix make 30 attempts a
+// solutionLimiter lets a solution count once, and an address prefix make 30 attempts a
 // minute.
-type SolutionLimiter struct {
+type solutionLimiter struct {
 	spentSaltsLock sync.Mutex
 	spentSalts     map[string]int64 // salt -> exp unix
 
@@ -22,14 +22,14 @@ const (
 	maxAttemptsPerWindow    = 30
 )
 
-// NewSolutionLimiter is for all configs of a gateway: with a new one, every solution counts
+// newsolutionLimiter is for all configs of a gateway: with a new one, every solution counts
 // again.
-func NewSolutionLimiter() *SolutionLimiter {
-	return &SolutionLimiter{spentSalts: map[string]int64{}, attempts: map[string][]time.Time{}}
+func newSolutionLimiter() *solutionLimiter {
+	return &solutionLimiter{spentSalts: map[string]int64{}, attempts: map[string][]time.Time{}}
 }
 
 // markSaltSpent returns false for a salt that is spent already.
-func (l *SolutionLimiter) markSaltSpent(salt string, exp int64, now time.Time) bool {
+func (l *solutionLimiter) markSaltSpent(salt string, exp int64, now time.Time) bool {
 	l.spentSaltsLock.Lock()
 	defer l.spentSaltsLock.Unlock()
 	nowUnix := now.Unix()
@@ -56,7 +56,7 @@ func (l *SolutionLimiter) markSaltSpent(salt string, exp int64, now time.Time) b
 	return true
 }
 
-func (l *SolutionLimiter) allowAttempt(key string, now time.Time) bool {
+func (l *solutionLimiter) allowAttempt(key string, now time.Time) bool {
 	l.attemptsLock.Lock()
 	defer l.attemptsLock.Unlock()
 	windowStart := now.Add(-attemptsWindow)

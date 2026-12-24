@@ -19,8 +19,7 @@
 // # API
 //
 // The hot path asks at two moments of a request: whether it brings the solution of a task
-// (AnswerEndpoint), and later whether the visitor has to solve one (Answer). What for_hot_path
-// needs for that is CalledFromHotPath.
+// (AnswerEndpoint), and later whether the visitor has to solve one (Answer): CalledFromHotPath.
 //
 // The dashboard API has endpoints that show and change what a website has set.
 //

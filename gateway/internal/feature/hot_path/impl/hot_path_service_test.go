@@ -76,7 +76,6 @@ func (m behaviourModule) AnswerInspected(*http.Request, hot_path.InspectedReques
 }
 func (m behaviourModule) Finished(hot_path.FinishedRequest) { m.note("behaviour finished") }
 
-func (m humanCheckModule) HumanCheckStage() hot_path.HumanCheckStage { return m }
 func (m humanCheckModule) AnswerEndpoint(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
 	m.note("humancheck endpoint")
 	return hot_path.StageResult{}
