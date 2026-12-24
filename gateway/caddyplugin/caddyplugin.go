@@ -109,6 +109,7 @@ func (a *App) Acquire(config string) (*gateway_of_config.Gateway, error) {
 	if path != a.inst.path {
 		return nil, fmt.Errorf("schild: one Caddy runs one schild.yaml, this config names %s and %s", a.inst.path, path)
 	}
+	a.gateway.OwnSites = len(a.Site) == 0
 	return &a.gateway, nil
 }
 

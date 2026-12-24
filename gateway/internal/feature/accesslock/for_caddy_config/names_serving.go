@@ -32,7 +32,7 @@ func blocksServing(blocks []websites.Block, patterns []string, anyName bool) []s
 			}
 		}
 		if serves {
-			out = append(out, fmt.Sprintf("%s\x00%v\x00%v", strings.ToLower(strings.Join(b.Addresses, " ")), b.Schild, b.Proxies))
+			out = append(out, fmt.Sprintf("%s\x00%v\x00%v\x00%s", strings.ToLower(strings.Join(b.Addresses, " ")), b.Schild, b.Proxies, b.Name))
 		}
 	}
 	return out

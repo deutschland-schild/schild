@@ -109,9 +109,10 @@ type Set struct {
 	wild     []wildHost
 	any      int
 	// ofUnnamed is the website of each host of a block without a name, by the
-	// key of the host, "" for a block without a host. A host is in the blocks of
-	// one such website only.
+	// key of the host. A host is in the blocks of one such website only.
 	ofUnnamed map[string]int
+	// anyHost are the websites with a block without a host, by index.
+	anyHost map[int]bool
 }
 
 type wildHost struct {
@@ -392,7 +393,7 @@ type group struct {
 // Proxy: one website; with upstream.site_hosts its id is derived from the
 // first of them, else DefaultID.
 func Derive(in Input) (*Set, error) {
-	s := &Set{Mode: in.Mode, exact: map[string]int{}, any: -1, ofUnnamed: map[string]int{}}
+	s := &Set{Mode: in.Mode, exact: map[string]int{}, any: -1, ofUnnamed: map[string]int{}, anyHost: map[int]bool{}}
 	switch in.Mode {
 	case ModeProxy:
 		w := Website{ID: DefaultID, Label: DefaultID, Hosts: []string{}, Protection: Protected, Tracked: true}
@@ -413,6 +414,7 @@ func Derive(in Input) (*Set, error) {
 			}
 		}
 		s.Websites = []Website{w}
+		s.anyHost[0] = true
 		return s, nil
 	case ModeIngress:
 	default:
@@ -505,7 +507,7 @@ func Derive(in Input) (*Set, error) {
 		}
 		for _, h := range parsed[i] {
 			g.hosts = appendHost(g.hosts, h)
-			if b.Name == "" {
+			if b.Name == "" && h.kind != kindAny {
 				g.ofUnnamed = append(g.ofUnnamed, h.Key)
 			}
 		}
@@ -535,6 +537,7 @@ func Derive(in Input) (*Set, error) {
 		idx := len(s.Websites)
 		for _, h := range g.hosts {
 			if h.kind == kindAny {
+				s.anyHost[idx] = true
 				if s.any < 0 {
 					s.any = idx
 				}
@@ -653,16 +656,23 @@ func (s *Set) Website(id string) (Website, bool) {
 	return Website{}, false
 }
 
-// RouteWebsite returns the website of a Caddy route whose host matchers list
-// hosts (as the adapted config writes them; none for a site block without a
-// host), "" when they name no website or more than one. It is for the routes of
-// site blocks without a name: a block with one has the name in its route
-// already. A request belongs to the website of the route Caddy chose (D69), not
-// to that of its Host header.
-func (s *Set) RouteWebsite(hosts []string) string {
-	if len(hosts) == 0 {
-		hosts = []string{""}
+// AnyHost reports whether a website serves names it does not list in Hosts: it
+// has a site block without a host, or it is the one of proxy mode.
+func (s *Set) AnyHost(id string) bool {
+	for i, w := range s.Websites {
+		if w.ID == id {
+			return s.anyHost[i]
+		}
 	}
+	return false
+}
+
+// RouteWebsite returns the website of a Caddy route whose host matchers list
+// hosts (as the adapted config writes them), "" when they name no website
+// or more than one. It is for the routes of site blocks without a name: a block
+// with one has the name in its route already. In ingress mode the gate decides a
+// request by the website of the route Caddy chose (D69), not by its Host header.
+func (s *Set) RouteWebsite(hosts []string) string {
 	id := ""
 	for _, h := range hosts {
 		i, ok := s.owner(h)
@@ -675,18 +685,15 @@ func (s *Set) RouteWebsite(hosts []string) string {
 }
 
 // owner returns the website of the blocks without a name that list host (an
-// exact or a wildcard site address, not a request host; "" is a block without
-// a host).
+// exact or a wildcard site address, not a request host).
 func (s *Set) owner(host string) (int, bool) {
 	key := ""
-	if host != "" {
-		if a, err := netip.ParseAddr(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")); err == nil && a.Is6() {
-			key = a.String()
-		} else if h, err := normaliseName(host, true); err == nil {
-			key = h.Key
-		} else {
-			return -1, false
-		}
+	if a, err := netip.ParseAddr(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")); err == nil && a.Is6() {
+		key = a.String()
+	} else if h, err := normaliseName(host, true); err == nil {
+		key = h.Key
+	} else {
+		return -1, false
 	}
 	i, ok := s.ofUnnamed[key]
 	return i, ok

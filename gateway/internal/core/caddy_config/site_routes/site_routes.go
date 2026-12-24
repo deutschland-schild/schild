@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/netip"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -45,6 +46,10 @@ type SiteRoute struct {
 	// PluginConfig: a schild handler of the site carries the option `config`, which is for
 	// a Caddy built with gateway/caddyplugin.
 	PluginConfig bool `json:"-"`
+	// Names are those of `schild { name ... }` in the site and its handle_errors, each
+	// once, "" for a schild handler without one. A handler in a named route belongs to no
+	// site block and is not among them. An error route has none.
+	Names []string `json:"-"`
 	// Reason explains a refusal that is not obvious from Backends.
 	Reason string `json:"reason,omitempty"`
 }
@@ -88,7 +93,7 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 		w := &walker{named: srv.NamedRoutes}
 		g := w.routes([]route{siteRoute(r)}, false)
 		s := SiteRoute{Server: name, Hosts: routeHosts(r), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files, PluginConfig: w.pluginConfig,
-			Off: w.off, OffForAPart: w.offForAPart, RunsSchild: w.schild}
+			Off: w.off, OffForAPart: w.offForAPart, RunsSchild: w.schild, Names: w.names}
 		s.Guarded = w.schild && len(w.backends) == 0
 		if w.slashStar && !g {
 			s.Reason = "`schild /*` does not count as unconditional: Caddy's path matcher /* does not match the request target * (OPTIONS *), so such a request skips schild; write `schild` without a matcher"
@@ -110,6 +115,11 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 		w := &walker{named: srv.NamedRoutes}
 		w.routes([]route{siteRoute(r)}, false)
 		off := ofSiteThatIsOff(r, sites, found)
+		for i := range sites {
+			if sameBlock(sites[i], r) {
+				found[i].Names = withNames(found[i].Names, w.names)
+			}
+		}
 		offForAPart := w.offForAPart || w.off && !off
 		if len(w.backends) == 0 && !w.pluginConfig && !offForAPart {
 			continue
@@ -148,15 +158,30 @@ func oneBlockInAllItsRoutes(sites []route, found []SiteRoute) {
 	}
 }
 
+// sameBlock reports whether an error route comes from the site block of site. Caddy's
+// adapter gives it the matchers of the site block, or puts it bare on the server like the
+// site block itself (oneBlockInAllItsRoutes).
+func sameBlock(site, errors route) bool {
+	return site.Terminal == errors.Terminal && (!errors.Terminal || reflect.DeepEqual(site.Match, errors.Match))
+}
+
+func withNames(names, more []string) []string {
+	for _, name := range more {
+		if !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // ofSiteThatIsOff reports whether an error route lies in a site block that says `schild
-// off`. Caddy's adapter gives it the matchers of the site block, or puts it bare on the
-// server like the site block itself (oneBlockInAllItsRoutes). It may get errors of another
+// off`. It may get errors of another
 // site too, when its matchers cover the host of that one. That opens nothing: everyone
 // reaches the same backend without schild through the site that is off.
 func ofSiteThatIsOff(errors route, sites []route, found []SiteRoute) bool {
 	some := false
 	for i, r := range sites {
-		if r.Terminal != errors.Terminal || errors.Terminal && !reflect.DeepEqual(r.Match, errors.Match) {
+		if !sameBlock(r, errors) {
 			continue
 		}
 		if !found[i].Off {
@@ -195,6 +220,7 @@ type handler struct {
 	Handler string  `json:"handler"`
 	Routes  []route `json:"routes"`
 	Name    string  `json:"name"`
+	Website string  `json:"website"`
 	// Config is the `config` option of the schild directive: for a Caddy
 	// built with gateway/caddyplugin only, refused by the ingress check.
 	Config    string `json:"config"`
@@ -232,6 +258,9 @@ type walker struct {
 	// slashStar: schild only under the path matcher /*, which is not
 	// unconditional (the request target * of OPTIONS * does not match).
 	slashStar bool
+	// names are SiteRoute.Names. inNamedRoute is set while the walk is in one.
+	names        []string
+	inNamedRoute bool
 	// off and offForAPart are those of SiteRoute, as far as this route says.
 	off, offForAPart bool
 	// pluginConfig: a schild handler carries the config option of the
@@ -292,6 +321,9 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 	switch h.Handler {
 	case "schild":
 		w.schild = true
+		if !w.inNamedRoute {
+			w.names = withNames(w.names, []string{h.Website})
+		}
 		if h.Config != "" {
 			w.pluginConfig = true
 		}
@@ -323,7 +355,11 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 		// so a named route whose schild guards it unconditionally
 		// guards what follows the invoke as well.
 		if nr := w.named[h.Name]; nr != nil {
-			if w.routesInPart([]route{*nr}, p, conditional) {
+			was := w.inNamedRoute
+			w.inNamedRoute = true
+			guards := w.routesInPart([]route{*nr}, p, conditional)
+			w.inNamedRoute = was
+			if guards {
 				return true, !conditional
 			}
 		} else if !p {

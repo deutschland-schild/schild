@@ -7,8 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
 
 // TestSchildOff is AC-9 of RFC-0174: a site block that reaches a backend with neither
@@ -61,6 +64,19 @@ func TestSchildOffTakesNothingElse(t *testing.T) {
 		_, err := checkedCaddyfile(embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://a.example.test {\n\t"+directive+"\n\trespond 200\n}\n"), dir)
 		if err == nil {
 			t.Errorf("%q accepted", directive)
+		}
+	}
+}
+
+// TestNameNeedsTheWebsites: in a Caddy the operator built himself all sites are one
+// website, so a name would name one that nobody knows.
+func TestNameNeedsTheWebsites(t *testing.T) {
+	for _, own := range []bool{true, false} {
+		end := gateway_of_config.UseStandIn(&gateway_of_config.Gateway{OwnSites: own})
+		err := (&Handler{Website: "intranet"}).Provision(caddy.Context{})
+		end()
+		if (err != nil) != own {
+			t.Errorf("OwnSites %v: %v", own, err)
 		}
 	}
 }

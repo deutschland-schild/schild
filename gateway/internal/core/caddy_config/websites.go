@@ -2,8 +2,11 @@ package caddy_config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
@@ -48,21 +51,25 @@ func SiteBlocksOf(path string, body []byte, chk CaddyfileCheck) ([]websites.Bloc
 		if sb.IsNamedRoute || len(keys) == 0 {
 			continue // global options, named routes
 		}
-		b, err := blockAlone(path, sbs, i)
+		b, found, err := blockAlone(path, sbs, i)
 		if err != nil {
-			b = blockFromCheck(keys, chk)
+			found = routesOfBlock(keys, chk)
+			b = blockFromSites(found)
 		}
 		b.Addresses = keys
+		if b.Name, err = nameOfBlock(found); err != nil {
+			return nil, fmt.Errorf("caddyfile %s: site block %s: %w", path, strings.Join(keys, ", "), err)
+		}
 		out = append(out, b)
 	}
 	return out, nil
 }
 
 // blockAlone adapts block idx of the Caddyfile together with the global
-// options block and every named route, and checks the result.
-func blockAlone(path string, sbs []caddyfile.ServerBlock, idx int) (websites.Block, error) {
+// options block and every named route, and checks the result. It returns the routes too.
+func blockAlone(path string, sbs []caddyfile.ServerBlock, idx int) (websites.Block, []site_routes.SiteRoute, error) {
 	if idx >= len(sbs) {
-		return websites.Block{}, fmt.Errorf("caddyfile: block %d", idx)
+		return websites.Block{}, nil, fmt.Errorf("caddyfile: block %d", idx)
 	}
 	var keep []caddyfile.ServerBlock
 	for i, sb := range sbs {
@@ -80,29 +87,29 @@ func blockAlone(path string, sbs []caddyfile.ServerBlock, idx int) (websites.Blo
 	}
 	ad := caddyconfig.GetAdapter("caddyfile")
 	if ad == nil {
-		return websites.Block{}, fmt.Errorf("caddyfile: adapter not compiled in")
+		return websites.Block{}, nil, fmt.Errorf("caddyfile: adapter not compiled in")
 	}
 	cf, ok := ad.(caddyfile.Adapter)
 	if !ok || cf.ServerType == nil {
-		return websites.Block{}, fmt.Errorf("caddyfile: unexpected adapter")
+		return websites.Block{}, nil, fmt.Errorf("caddyfile: unexpected adapter")
 	}
 	cfg, _, err := cf.ServerType.Setup(keep, map[string]any{"filename": path})
 	if err != nil {
-		return websites.Block{}, err
+		return websites.Block{}, nil, err
 	}
 	raw, err := json.Marshal(cfg)
 	if err != nil {
-		return websites.Block{}, err
+		return websites.Block{}, nil, err
 	}
 	found, err := site_routes.Read(raw)
 	if err != nil {
-		return websites.Block{}, err
+		return websites.Block{}, nil, err
 	}
 	b := blockFromSites(found)
 	// Proxies is any backend (contract: the block reaches a backend), also
 	// one behind schild; SiteRoute lists only the unguarded ones.
 	b.Proxies = b.Proxies || reachesBackend(raw)
-	return b, nil
+	return b, found, nil
 }
 
 // copyBlock copies a parsed block with its tokens.
@@ -117,12 +124,14 @@ func copyBlock(sb caddyfile.ServerBlock) caddyfile.ServerBlock {
 }
 
 // BindWebsites gives every schild handler in the routes of a site block the
-// website of that block (FEAT-04), so the access lock and crawler control decide
+// website of that block (FEAT-04), so everything schild does for a website goes
 // by the site block Caddy chose, never by a second reading of the Host. A
-// top-level route of a server (or of its handle_errors) selects its site
-// block by host matchers; website maps those hosts to the website id ("" for
-// none or more than one, see websites.Set.RouteWebsite). A schild handler in
-// a route without a host matcher or in a named route reads the Host.
+// handler with a name has it already. A top-level route of a server (or of its
+// handle_errors) selects its site block by host matchers; website maps those
+// hosts to the website id ("" for none or more than one, see
+// websites.Set.RouteWebsite). A schild handler without a name reads the Host in
+// a named route, which several site blocks can use, and in a site block without
+// a host: a name of a locked website stays locked there too.
 func BindWebsites(cfgJSON []byte, website func(hosts []string) string) ([]byte, error) {
 	var m map[string]any
 	if err := json.Unmarshal(cfgJSON, &m); err != nil {
@@ -137,7 +146,6 @@ func BindWebsites(cfgJSON []byte, website func(hosts []string) string) ([]byte, 
 		if e, ok := srv["errors"].(map[string]any); ok {
 			bindRoutes(e["routes"], website)
 		}
-		setWebsite(srv["named_routes"], "")
 	}
 	return json.Marshal(m)
 }
@@ -157,25 +165,18 @@ func bindRoutes(v any, website func(hosts []string) string) {
 				}
 			}
 		}
-		id := ""
-		if len(hosts) > 0 {
-			id = website(hosts)
+		if id := website(hosts); id != "" {
+			setWebsite(r["handle"], id)
 		}
-		setWebsite(r["handle"], id)
 	}
 }
 
-// setWebsite sets the website of every schild handler in v, or removes it
-// when id is empty.
+// setWebsite sets the website of every schild handler in v that has none.
 func setWebsite(v any, id string) {
 	switch t := v.(type) {
 	case map[string]any:
-		if t["handler"] == "schild" {
-			if id != "" {
-				t["website"] = id
-			} else {
-				delete(t, "website")
-			}
+		if t["handler"] == "schild" && t["website"] == nil {
+			t["website"] = id
 		}
 		for _, c := range t {
 			setWebsite(c, id)
@@ -284,10 +285,33 @@ func blockFromSites(scs []site_routes.SiteRoute) websites.Block {
 	return b
 }
 
-// blockFromCheck is the fallback: the routes of the whole config that serve
+// nameOfBlock is the name in `schild { name ... }`, "" without one. A site block is one
+// website: every schild handler in it has the same name, so an answer of handle_errors
+// counts for the same website as the request.
+func nameOfBlock(routes []site_routes.SiteRoute) (string, error) {
+	var names []string
+	for _, r := range routes {
+		for _, name := range r.Names {
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	switch {
+	case len(names) == 0:
+		return "", nil
+	case len(names) == 1:
+		return names[0], nil
+	case slices.Contains(names, ""):
+		return "", errors.New("one `schild` has a name and another has none: a site block is one website, write the name in each of them")
+	}
+	return "", fmt.Errorf("it has the names %s: a site block is one website", strings.Join(names, " and "))
+}
+
+// routesOfBlock is the fallback: the routes of the whole config that serve
 // one of the block's hosts (normalised, so every textual form of an IPv6
 // literal or a host in upper case matches).
-func blockFromCheck(keys []string, chk CaddyfileCheck) websites.Block {
+func routesOfBlock(keys []string, chk CaddyfileCheck) []site_routes.SiteRoute {
 	want := map[string]bool{}
 	hostless := false
 	for _, k := range keys {
@@ -316,5 +340,5 @@ func blockFromCheck(keys []string, chk CaddyfileCheck) websites.Block {
 			scs = append(scs, sc)
 		}
 	}
-	return blockFromSites(scs)
+	return scs
 }

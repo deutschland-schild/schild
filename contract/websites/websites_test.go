@@ -112,7 +112,7 @@ func TestRouteWebsite(t *testing.T) {
 		{[]string{"2001:db8::1"}, "ipv6-2001-db8--1"},
 		{[]string{"[2001:0db8::1]"}, "ipv6-2001-db8--1"},
 		{[]string{"bücher.example"}, "xn--bcher-kva.example"},
-		{nil, "_any"},                          // no host matcher: the block without a host
+		{nil, ""},                              // no host matcher: left to Resolve
 		{[]string{"a.kunden.example.org"}, ""}, // a request host, not an address
 		{[]string{"secret.example.org", "*.kunden.example.org"}, ""}, // two websites
 		{[]string{"other.example.org"}, ""},
