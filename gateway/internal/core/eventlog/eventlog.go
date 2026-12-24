@@ -102,6 +102,10 @@ func (l *Log) UseMetrics(m *metrics.Metrics) { l.m = m }
 // UseStore names the store the events go to. Called before Run.
 func (l *Log) UseStore(st *store.Store) { l.st = st }
 
+// UseNode names this gateway in the events in place of the node of New. Called before
+// the first Emit.
+func (l *Log) UseNode(node string) { l.node = node }
+
 // Bus returns the live subscriber hub.
 func (l *Log) Bus() *Bus { return l.bus }
 
@@ -170,9 +174,6 @@ func (l *Log) Ingest(ctx context.Context, rows []*store.EventRow) error {
 	}
 	return nil
 }
-
-// Node is the name of this gateway in the events this log writes.
-func (l *Log) Node() string { return l.node }
 
 // Source is the CloudEvents source of the events this log writes.
 func (l *Log) Source() string { return "schild://" + l.node }

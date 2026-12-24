@@ -41,6 +41,7 @@ type BehaviourService struct {
 	allowlist allowlist.Allowlist
 	geo       geo.Geo
 	cluster   cluster.Group // nil without a group
+	inGroup   bool
 	store     *store.Store
 
 	// instantiated
@@ -100,7 +101,11 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 	if err != nil {
 		return err
 	}
-	m.cluster = group.Group()
+	m.cluster, m.inGroup = group.Group(), group.Identity().InGroup()
+	if key := group.Identity().HashKey; key != nil {
+		// Before the first entry: the tables of the engine spread theirs by these hashes.
+		behaviour_engine.SetHashKey(*key)
+	}
 	found, err := modules.FindRequired[storage.Storage](others)
 	if err != nil {
 		return err
@@ -162,7 +167,7 @@ func (m *BehaviourService) Start() {
 	}
 	m.loops.Start(context.Background(), "behaviour-blocks", m.kept.run)
 	m.loops.Start(context.Background(), "behaviour-sweep", every(sweepEvery, m.Engine.Sweep))
-	if m.core.InGroup {
+	if m.inGroup {
 		m.loops.Start(context.Background(), "cluster-blocks", every(roundEvery, m.publishGroupBlocks))
 	}
 }

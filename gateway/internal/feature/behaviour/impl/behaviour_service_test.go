@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -51,9 +52,12 @@ func TestLoopsOfAConfig(t *testing.T) {
 		true:  {"behaviour-blocks", "behaviour-sweep", "cluster-blocks"},
 	} {
 		core := newCore(t)
-		core.InGroup = inGroup
+		who := group.Identity{}
+		if inGroup {
+			who.NodeID = "n-0123456789abcdef0123456789abcdef"
+		}
 		m := NewBehaviourService(defaultSettings(), core.SchildCore, NewBehaviourState(core.SchildCore))
-		if err := test_config.Load(t, m, test_config.Storage(core.Store)); err != nil {
+		if err := test_config.Load(t, m, test_config.Storage(core.Store), test_config.Group(who)); err != nil {
 			t.Fatal(err)
 		}
 		if running := m.loops.Running(); len(running) != 0 {
@@ -74,8 +78,11 @@ func TestLoopsOfAConfig(t *testing.T) {
 func TestNodesOfAGroupHashAlike(t *testing.T) {
 	hash := func(key byte) uint64 {
 		core := newCore(t)
-		core.GroupHashKey = &[16]byte{key}
-		NewBehaviourState(core.SchildCore)
+		m := NewBehaviourService(defaultSettings(), core.SchildCore, NewBehaviourState(core.SchildCore))
+		who := group.Identity{NodeID: "n-0123456789abcdef0123456789abcdef", HashKey: &[16]byte{key}}
+		if err := test_config.Load(t, m, test_config.Storage(core.Store), test_config.Group(who)); err != nil {
+			t.Fatal(err)
+		}
 		return behaviour_engine.HashUser("admin")
 	}
 	if a, other, again := hash(1), hash(2), hash(1); a != again || a == other {

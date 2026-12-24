@@ -3,19 +3,42 @@ package impl
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
-// Join takes a node set up by configuration into its group (cluster.secret_file).
-func Join(settings *config.ClusterConfig, nodeName, dataDir string, log *slog.Logger) (who group.Identity, err error) {
-	dir := mesh.Dir(dataDir)
+// JoinGroup makes the state of a gateway, which takes it into the group of
+// cluster.secret_file. Without cluster.enabled the gateway is alone. An error refuses the
+// start: with cluster.enabled a gateway never runs alone.
+func JoinGroup(core modules.SchildCore, settings config.ClusterConfig) (*ClusterState, error) {
+	s := newClusterState(core, settings)
+	if !settings.Enabled {
+		return s, nil
+	}
+	var err error
+	if s.identity, err = join(core, &settings); err != nil {
+		return nil, err
+	}
+	if testHashKey != nil && s.identity.HashKey != nil {
+		s.identity.HashKey = testHashKey
+	}
+	return s, nil
+}
+
+// testHashKey, in tests, takes the place of the hash key of every group, for tests that run
+// nodes of two groups in one process: the keyed hashes of behaviour are one per process
+// (behaviour_engine.SetHashKey), so a second group would break the tables of the first.
+var testHashKey *[16]byte
+
+// join writes nothing when the node is in this group already, with this name and address.
+func join(core modules.SchildCore, settings *config.ClusterConfig) (who group.Identity, err error) {
+	dir := mesh.Dir(core.DataDir)
 	host, _ := os.Hostname()
-	who.Name = settings.MemberName(nodeName, host)
+	who.Name = settings.MemberName(core.Config().NodeName, host)
 	if settings.SecretFile != "" {
 		// The same files were deployed to every node.
 		secret, err := mesh.ReadSecret(settings.SecretFile)
@@ -24,7 +47,7 @@ func Join(settings *config.ClusterConfig, nodeName, dataDir string, log *slog.Lo
 		}
 		_, moved, err := mesh.Configure(dir, who.Name, settings.Address(), secret, nil)
 		if moved != nil {
-			log.Warn("cluster: cluster.secret_file names another group than this node was in: it moved there and took along what it held. The other nodes follow when they start with the same file",
+			core.Log.Warn("cluster: cluster.secret_file names another group than this node was in: it moved there and took along what it held. The other nodes follow when they start with the same file",
 				"from", moved.From, "to", moved.To, "records", moved.Carried, "left", moved.Skipped, "old_directory", moved.Aside)
 		}
 		switch {

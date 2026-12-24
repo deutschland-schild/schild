@@ -35,21 +35,16 @@ func (gw *Gateway) prepareBodyTemp() error {
 }
 
 // prepareServices warns about the effective configuration and makes the
-// services every later phase reports to: the cluster node, the
-// audit log, the event log and the website registry. The modules get the two
-// logs in Build; both work from useStorage on.
+// services every later phase reports to: the audit log, the event log and the
+// website registry. The modules get the two logs in Build; both work from
+// useStorage on, and in a group they get the name of the node before that (nameGateway).
 func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	if cfg.Profile == "test" {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
 	gw.Metrics = metrics.NoMetrics.Metrics() // until the modules are made (useMetrics)
-	// Before the event log and the engine: both take from the group.
-	if err := gw.joinGroup(cfg); err != nil {
-		return err
-	}
-	// After it joined its group: an entry names the node as its events do.
 	gw.makeAudit(cfg)
-	gw.Events = eventlog.New(nil, gw.eventNode(cfg), gw.Metrics, gw.log)
+	gw.Events = eventlog.New(nil, cfg.NodeName, gw.Metrics, gw.log)
 	gw.Sites = sites.NewRegistry(gw.websitesView(cfg))
 	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Sites.View()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))

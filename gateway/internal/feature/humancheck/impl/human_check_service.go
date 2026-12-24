@@ -32,9 +32,10 @@ type HumanCheckService struct {
 	*HumanCheckState
 
 	// dependencies
-	core  modules.SchildCore
-	store *store.Store // of Connect
-	bots  bots.Bots    // of Connect, nil without schild.bots
+	core    modules.SchildCore
+	store   *store.Store // of Connect
+	bots    bots.Bots    // of Connect, nil without schild.bots
+	inGroup bool         // of Connect
 }
 
 const keyRotationJob = "human_check_keys"
@@ -49,14 +50,19 @@ func NewHumanCheckService(core modules.SchildCore, state *HumanCheckState) *Huma
 	return &HumanCheckService{HumanCheckState: state, core: core}
 }
 
-// Connect finds the storage, which has the policies and the keys, and the bot catalogue.
+// Connect finds the storage, which has the policies and the keys, the bot catalogue, and
+// whether this gateway is in a group.
 func (s *HumanCheckService) Connect(others modules.Others) error {
 	found, err := modules.FindRequired[storage.Storage](others)
 	if err != nil {
 		return err
 	}
 	s.store = found.Database()
-	s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil)
+	if s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil); err != nil {
+		return err
+	}
+	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	s.inGroup = group.Identity().InGroup()
 	return err
 }
 
@@ -95,7 +101,7 @@ func (s *HumanCheckService) Load(ctx context.Context) error {
 			}
 			stored.KeysRotatedAt = now
 			dirty = true
-		} else if now.Sub(stored.KeysRotatedAt) >= keyRotationInterval && !s.core.InGroup {
+		} else if now.Sub(stored.KeysRotatedAt) >= keyRotationInterval && !s.inGroup {
 			// A node of a group does not rotate at its start: the group
 			// rotates once for all (rotateKeys), or every node that restarts
 			// would put the visitors of the others through the check again.

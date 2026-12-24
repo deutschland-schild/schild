@@ -27,14 +27,6 @@ func (gw *Gateway) ConfigHash() string {
 	return ""
 }
 
-// OneGroupHashKey makes every node started from now on hash under one key,
-// whatever its group: for tests that run two groups in one process. It
-// returns the function that ends it.
-func OneGroupHashKey() func() {
-	testGroupHashKey = &[16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
-	return func() { testGroupHashKey = nil }
-}
-
 // MonitorImpl and Ring are the monitoring behind Monitor and Requests.
 func (gw *Gateway) MonitorImpl() *monitoringimpl.Monitor { return gw.Monitor.(*monitoringimpl.Monitor) }
 
@@ -84,6 +76,10 @@ func SetTestClientBlocks(f func(gw *Gateway, done bool)) (undo func()) {
 
 var parallelHashKey sync.Once
 
+// setGroupHashKey is clusterimpl.SetHashKey (export_group_test.go). A release build has no
+// such hook, and no test with a group.
+var setGroupHashKey = func([16]byte) (undo func()) { return func() {} }
+
 // Parallel is t.Parallel for the tests of this package; no test calls
 // t.Parallel itself. The package comment of apptest says which test may be
 // parallel.
@@ -103,8 +99,9 @@ func Parallel(t *testing.T) {
 	}
 	t.Parallel()
 	parallelHashKey.Do(func() {
-		testGroupHashKey = &[16]byte{16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}
-		behaviour_engine.SetHashKey(*testGroupHashKey)
+		key := [16]byte{16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}
+		setGroupHashKey(key)
+		behaviour_engine.SetHashKey(key)
 	})
 }
 

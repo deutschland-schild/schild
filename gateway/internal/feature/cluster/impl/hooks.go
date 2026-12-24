@@ -15,7 +15,9 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 )
 
@@ -441,8 +443,22 @@ func (s *ClusterState) BetweenRounds(f func()) {
 	f()
 }
 
-// ServeAlone is a group without a node.
-func (s *ClusterState) ServeAlone(gateway group.Gateway) *ClusterState {
-	s.gateway = gateway
-	return s
+// StateWithoutNode is a group without a node: what it would share of the gateway with these
+// modules (tests).
+func StateWithoutNode(core modules.SchildCore, gateway group.Gateway, others modules.Others) (*ClusterState, error) {
+	state := newClusterState(core, config.ClusterConfig{})
+	state.gateway = gateway
+	service := NewClusterService(false, state)
+	if err := service.Connect(others); err != nil {
+		return nil, err
+	}
+	service.TakeOver()
+	return state, nil
+}
+
+// SetHashKey makes every node started from now on hash under key, whatever its group: for
+// tests that run two groups in one process. It returns how to undo it.
+func SetHashKey(key [16]byte) (undo func()) {
+	testHashKey = &key
+	return func() { testHashKey = nil }
 }

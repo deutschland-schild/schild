@@ -35,7 +35,8 @@ type ClusterState struct {
 	core     modules.SchildCore
 	store    *store.Store // from the Connect of the first config
 	settings config.ClusterConfig
-	gateway  group.Gateway // empty before Open
+	identity group.Identity // of the join; empty without cluster.enabled
+	gateway  group.Gateway  // empty before Open
 	// connected are the modules of the config in force (ClusterService.TakeOver).
 	connected atomic.Pointer[connectedModules]
 	node      *mesh.Node // nil before Open
@@ -129,7 +130,7 @@ type ClusterState struct {
 	sharedCaught map[string]bool
 }
 
-func NewClusterState(core modules.SchildCore, settings config.ClusterConfig) *ClusterState {
+func newClusterState(core modules.SchildCore, settings config.ClusterConfig) *ClusterState {
 	return &ClusterState{core: core, settings: settings, loops: background_loops.BackgroundLoops{Log: core.Log}}
 }
 
@@ -407,7 +408,7 @@ const tellCounts = "counts"
 // (behaviour_engine/shared.go). Without the group's hash key the nodes would
 // compare hashes that mean nothing to each other, so it stays off.
 func (s *ClusterState) startCounts(ctx context.Context) {
-	if s.core.GroupHashKey == nil {
+	if s.identity.HashKey == nil {
 		s.core.Log.Warn("cluster: this node holds no hash key of its group: limits and scenarios count per node. Stop schild, delete its cluster directory and start it again: it sets itself up from cluster.secret_file")
 		s.warmDone.Store(true) // nothing is counted for the group, nothing to take
 		return

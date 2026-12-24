@@ -133,13 +133,8 @@ type Gateway struct {
 	// loopsCtx is the context of Loops, which ends them.
 	loopsCtx context.Context
 	// membership is set for a gateway of a group, from the first config on
-	// (checkSameGroup). groupName and groupNodeID are its name and its node id there;
-	// "": it is in none yet.
-	membership             *cluster.Membership
-	groupName, groupNodeID string
-	// groupHashKey keys the hashes the nodes compare: of their state and, in the
-	// modules, of what they count. nil: the node has none.
-	groupHashKey *[16]byte
+	// (checkSameGroup).
+	membership *cluster.Membership
 	// ruleRetry is when the rules are built again that did not build with what the
 	// group sent (reloadSharedRules). Only the sync of the group touches it.
 	ruleRetry time.Time

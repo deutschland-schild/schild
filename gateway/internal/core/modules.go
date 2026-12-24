@@ -94,7 +94,6 @@ func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load(
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 	return modules.SchildCore{Gateway: gw.Identity, Audit: gw.Audit, Events: gw.Events, Sites: gw.Sites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
-		InGroup: gw.groupNodeID != "", GroupHashKey: gw.groupHashKey,
 		Caddyfile:   runningCaddyfile{gw},
 		Started:     gw.started,
 		NoListeners: gw.opts.NoListeners,
@@ -108,6 +107,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
 		ForBehaviour: modules.ForBehaviour{Released: gw.Released, Incident: func(incident *store.Incident) { gw.HotPath().QueueIncident(incident) }, SettingsChanged: gw.noteChangedSettings}, ForMonitoring: gw.forMonitoring(),
 		ForHotPath:  modules.ForHotPath{Resolver: gw.resolver, RulesOff: func() bool { return !gw.rulesOn.Load() }, Counters: gw.counters, Released: gw.Released, Summary: gw.addSummary},
+		ForCluster:  modules.ForCluster{NameGateway: gw.nameGateway},
 		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 

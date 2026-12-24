@@ -16,7 +16,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -300,6 +302,14 @@ type closingSink struct {
 
 func (c *closingSink) Close() error { close(c.closed); return nil }
 
+// namedSink is a blockingSink that keeps the name of the gateway.
+type namedSink struct {
+	blockingSink
+	gateway string
+}
+
+func (n *namedSink) NameGateway(gatewayNodeID string) { n.gateway = gatewayNodeID }
+
 // connectToMetrics gives e the counters of a gateway, and returns them.
 func connectToMetrics(t *testing.T, e *ExportService) *metrics.Metrics {
 	t.Helper()
@@ -345,4 +355,22 @@ func TestNoSinkDoesNothing(t *testing.T) {
 	d.Start()
 	d.OnEventsStored([]*store.EventRow{{ID: "ev"}})
 	d.Stop()
+}
+
+// In a group the records, and the sinks that say who sends, name the node and not
+// node_name, which several gateways may have in common.
+func TestExportNamesTheNodeOfAGroup(t *testing.T) {
+	for want, who := range map[string]cluster.Identity{
+		"gw-1":               {},
+		"web-2.0123456789ab": {Name: "web-2", NodeID: "n-0123456789abcdef0123456789abcdef"},
+	} {
+		named := &namedSink{}
+		e := newExportServiceWithSinks(config.ExportConfig{}, "gw-1", nil, nil, named)
+		if err := test_config.Load(t, e, test_config.Group(who)); err != nil {
+			t.Fatal(err)
+		}
+		if e.gatewayNodeID != want || named.gateway != want {
+			t.Errorf("records of %q, sink of %q, want %q", e.gatewayNodeID, named.gateway, want)
+		}
+	}
 }

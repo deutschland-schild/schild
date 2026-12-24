@@ -9,6 +9,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -23,8 +24,12 @@ func TestLoad(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	load := func(inGroup bool) *PersistentHumanCheckState {
 		t.Helper()
-		g := NewHumanCheckService(modules.SchildCore{InGroup: inGroup}, NewHumanCheckState())
-		if err := test_config.Load(t, g, test_config.Storage(db)); err != nil {
+		who := cluster.Identity{}
+		if inGroup {
+			who.NodeID = "n-0123456789abcdef0123456789abcdef"
+		}
+		g := NewHumanCheckService(modules.SchildCore{}, NewHumanCheckState())
+		if err := test_config.Load(t, g, test_config.Storage(db), test_config.Group(who)); err != nil {
 			t.Fatal(err)
 		}
 		return g.Current()

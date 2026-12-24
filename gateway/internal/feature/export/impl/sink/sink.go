@@ -28,6 +28,12 @@ type ExportSink interface {
 	Close() error
 }
 
+// NamesGateway is a sink that tells its target which gateway sends.
+type NamesGateway interface {
+	// NameGateway is called before Connect and the first Send.
+	NameGateway(gatewayNodeID string)
+}
+
 // readSecretFile reads a single secret value from path and trims surrounding
 // whitespace/newlines. Fails if the file cannot be read or is empty.
 func readSecretFile(path string) (string, error) {

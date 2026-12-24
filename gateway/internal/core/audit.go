@@ -23,7 +23,7 @@ func (gw *Gateway) makeAudit(cfg *config.Site) {
 	}
 	gw.auditStream = stream
 	gw.Audit = auditlog.NewLog(auditlog.Options{
-		Node:     gw.eventNode(cfg),
+		Node:     cfg.NodeName,
 		KeepDays: func() int64 { return gw.Config().Audit.Days() },
 		Stream:   stream,
 		Log:      gw.log,

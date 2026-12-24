@@ -2,7 +2,6 @@ package cluster
 
 import (
 	"context"
-	"log/slog"
 	"net/netip"
 	"time"
 )
@@ -14,11 +13,6 @@ type Joiner interface {
 	// StartOnlyChanges are the settings that differ from those of running, by their key
 	// (cluster.name). A node joins its group once, so a reload cannot change one.
 	StartOnlyChanges(running Joiner) []string
-	// Join takes this gateway into the group of cluster.secret_file, and says who it is
-	// there. The audit log and every hash need that first. nodeName is its name when the
-	// settings of the group give it none. An error refuses the start: with
-	// cluster.enabled a gateway never runs alone.
-	Join(nodeName, dataDir string, log *slog.Logger) (Identity, error)
 }
 
 // Membership is what a group changes for a gateway before it joined: in the config of
@@ -30,17 +24,10 @@ type Membership struct {
 	DrainDelay, DrainGrace time.Duration
 }
 
-// Identity is empty but for the name for a gateway that belongs to no group yet. Open
-// refuses it.
-type Identity struct {
-	Name   string // of this gateway in its group
-	NodeID string
-	// HashKey keys the hashes the gateways compare with each other.
-	HashKey *[16]byte
-}
-
 // HasGroup is the service of the module.
 type HasGroup interface {
+	// Identity is known from Connect on.
+	Identity() Identity
 	// Group is nil without cluster.enabled.
 	Group() Group
 	// TakeOver is called when the config of this service comes into force, before the
@@ -53,6 +40,8 @@ type HasGroup interface {
 var Alone HasGroup = alone{}
 
 type alone struct{}
+
+func (alone) Identity() Identity { return Identity{} }
 
 func (alone) Group() Group { return nil }
 

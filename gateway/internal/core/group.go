@@ -3,11 +3,9 @@ package core
 import (
 	"context"
 	"net/netip"
-	"strings"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -103,12 +101,6 @@ func (gw *Gateway) DrainTraffic() {
 	time.Sleep(d)
 }
 
-// testGroupHashKey replaces the hash key of the group in tests that run
-// nodes of two groups in one process: the keyed hashes of the behaviour
-// package are one per process (behaviour_engine.SetHashKey), so a second group
-// would break the tables of the first. Nil outside those tests.
-var testGroupHashKey *[16]byte
-
 // joinerOf is the module of the group in the modules of a config, nil without it.
 func joinerOf(loaded map[string]modules.SchildServiceFactory) group.Joiner {
 	joiner, _ := loaded["schild.cluster"].(group.Joiner)
@@ -135,35 +127,8 @@ func (gw *Gateway) checkSameGroup(loaded map[string]modules.SchildServiceFactory
 	return nil
 }
 
-// joinGroup runs before the modules are made: they and the audit log need to know who
-// this gateway is in its group.
-func (gw *Gateway) joinGroup(cfg *config.Site) error {
-	if gw.membership == nil {
-		return nil
-	}
-	who, err := joinerOf(gw.opts.Modules.Factories).Join(cfg.NodeName, gw.dataDir, gw.log)
-	if err != nil {
-		return err
-	}
-	gw.groupName, gw.groupNodeID, gw.groupHashKey = who.Name, who.NodeID, who.HashKey
-	if testGroupHashKey != nil && who.HashKey != nil {
-		gw.groupHashKey = testGroupHashKey
-	}
-	return nil
-}
-
-// eventNode is the name the events of this gateway carry as their source.
-// In a group it is the node's name in the group (cluster.name, with
-// cluster.name_from_host its host, else node_name) and ends with the start
-// of the node id: the nodes tell their own events from the others' by it,
-// and a deployment often gives every node the same node_name.
-func (gw *Gateway) eventNode(cfg *config.Site) string {
-	if gw.groupNodeID == "" {
-		return cfg.NodeName
-	}
-	name := gw.groupName
-	if len(name) > 48 {
-		name = name[:48]
-	}
-	return name + "." + strings.TrimPrefix(gw.groupNodeID, "n-")[:12]
+// nameGateway is modules.ForCluster.NameGateway.
+func (gw *Gateway) nameGateway(name string) {
+	gw.Events.UseNode(name)
+	gw.Audit.UseNode(name)
 }
