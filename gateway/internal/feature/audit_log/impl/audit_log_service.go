@@ -63,5 +63,5 @@ var (
 	_ modules.LoadsStoredState     = (*AuditLogService)(nil)
 	_ modules.RecordsAppliedConfig = (*AuditLogService)(nil)
 	_ audit_log.AuditLog           = (*AuditLogService)(nil)
-	_ audit_log.SharesEntries      = (*AuditLogService)(nil)
+	_ audit_log.SharedEntries      = (*AuditLogService)(nil)
 )

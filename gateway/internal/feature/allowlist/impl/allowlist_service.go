@@ -154,7 +154,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	s.loadedVersion.Store(version)
 	now := time.Now()
 	for _, m := range s.endsBlocks {
-		m.EndBlocksOf(func(ip netip.Addr) bool {
+		m.EndBlocks(func(ip netip.Addr) bool {
 			return s.Lookup(ip, "", now).Level != ""
 		})
 	}

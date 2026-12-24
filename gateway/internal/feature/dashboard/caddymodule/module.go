@@ -53,8 +53,8 @@ func (m *DashboardServiceFactory) Listener() dashboard.Listener {
 	return impl.ListenerOf(m.DashboardConfig)
 }
 
-// ListenerInFile does not look at the settings of m.
-func (*DashboardServiceFactory) ListenerInFile(path string) (dashboard.Listener, error) {
+// ReadListener does not look at the settings of m.
+func (*DashboardServiceFactory) ReadListener(path string) (dashboard.Listener, error) {
 	var settings config.DashboardConfig
 	if err := caddy_config.ModuleSettings(path, "dashboard", &settings); err != nil {
 		return dashboard.Listener{}, err

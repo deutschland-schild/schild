@@ -67,7 +67,7 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 
 // connect is called by every config. Both are the same in each, and requests already use them
 // after the first.
-func (s *HotPathState) connect(m *metrics.Metrics, rules hot_path.HasRulesSwitch) {
+func (s *HotPathState) connect(m *metrics.Metrics, rules hot_path.RulesSwitch) {
 	s.connected.Do(func() { s.metrics, s.Gate.Metrics, s.Gate.RulesOff = m, m, rules.RulesOff })
 }
 

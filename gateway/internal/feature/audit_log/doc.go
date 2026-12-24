@@ -13,7 +13,7 @@
 //     and a change is made without an entry, still in one transaction.
 //   - Origin: who answers a call puts into the context where the call comes from (WithOrigin).
 //     The code that makes the change takes it from there.
-//   - SharesEntries: the group hands the entries on through it.
+//   - SharedEntries: the group hands the entries on through it.
 //   - Package outbox: a command on the host writes its entries with it.
 //   - modules.RecordsAppliedConfig: the core tells which config came into force.
 //

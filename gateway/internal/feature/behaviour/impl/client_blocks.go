@@ -148,7 +148,7 @@ func (m *BehaviourService) withClient(client netip.Addr, f func(incidents []stri
 	return m.clientBlocks(key, f)
 }
 
-func (m *BehaviourService) EndBlocksOf(own func(netip.Addr) bool) {
+func (m *BehaviourService) EndBlocks(own func(netip.Addr) bool) {
 	if n := m.Engine.DropBlocks(own); n > 0 {
 		m.core.Log.Info("behaviour blocks of allowlisted addresses ended", "blocks", n)
 	}

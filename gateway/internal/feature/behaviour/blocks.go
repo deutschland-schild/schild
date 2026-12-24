@@ -95,8 +95,8 @@ type Blocks interface {
 // EndsBlocks is the same module for the allowlist: an address that becomes an
 // own one must not stay blocked.
 type EndsBlocks interface {
-	// EndBlocksOf ends the running blocks of the clients own is true for.
-	EndBlocksOf(own func(netip.Addr) bool)
+	// EndBlocks ends the running blocks of the clients own is true for.
+	EndBlocks(own func(netip.Addr) bool)
 }
 
 // NewBlock is a block a person or an agent sets.

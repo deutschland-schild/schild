@@ -14,7 +14,7 @@ import (
 func PreflightChecks(settings dashboard.ReadsListener) preflight.Checks {
 	return preflight.Checks{
 		Keys: func(configPath string, report *contract.Report) error {
-			listener, err := settings.ListenerInFile(configPath)
+			listener, err := settings.ReadListener(configPath)
 			if err != nil {
 				return err
 			}
@@ -22,7 +22,7 @@ func PreflightChecks(settings dashboard.ReadsListener) preflight.Checks {
 			return nil
 		},
 		Addresses: func(configPath string) ([]string, error) {
-			listener, err := settings.ListenerInFile(configPath)
+			listener, err := settings.ReadListener(configPath)
 			if err != nil {
 				return nil, err
 			}

@@ -3,7 +3,7 @@ package events
 import "github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 
 // EventLogObserver gets the events this gateway writes, never those of the other gateways of a
-// group. A module that is one says so in Connect: it finds HasObservers and calls
+// group. A module that is one says so in Connect: it finds ObservableEventLog and calls
 // ObserveEvents.
 //
 // During a reload every batch goes to one instance: to the old one until the new
@@ -18,8 +18,8 @@ type EventLogObserver interface {
 	OnEventsStored(rows []*stored_events.EventRow)
 }
 
-// HasObservers is the event log for those who follow it.
-type HasObservers interface {
+// ObservableEventLog is the event log for those who follow it.
+type ObservableEventLog interface {
 	// ObserveEvents has observer get the events as long as this config runs. Called in Connect
 	// only.
 	ObserveEvents(observer EventLogObserver)
@@ -27,6 +27,6 @@ type HasObservers interface {
 
 // NeverWritesEvents stands for the event log in a build without one: there is nothing to
 // follow.
-var NeverWritesEvents HasObservers = noEventLog{}
+var NeverWritesEvents ObservableEventLog = noEventLog{}
 
 func (noEventLog) ObserveEvents(EventLogObserver) {}

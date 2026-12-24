@@ -61,7 +61,7 @@ func (s *ClusterService) Connect(builtModules modules.BuiltModules) error {
 	if err != nil {
 		return err
 	}
-	sharedEntries, err := builtModules.FindOrAbsent[audit_log.SharesEntries](nil)
+	sharedEntries, err := builtModules.FindOrAbsent[audit_log.SharedEntries](nil)
 	if err != nil {
 		return err
 	}

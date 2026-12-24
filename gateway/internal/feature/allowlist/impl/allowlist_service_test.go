@@ -27,7 +27,7 @@ func (*blocks) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
 func (*blocks) Start()                       {}
 func (*blocks) Stop()                        {}
 
-func (b *blocks) EndBlocksOf(own func(netip.Addr) bool) {
+func (b *blocks) EndBlocks(own func(netip.Addr) bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for ip := range b.running {

@@ -54,10 +54,10 @@ type AuditLog interface {
 	Retain(ctx context.Context) (int64, error)
 }
 
-// SharesEntries hands the entries on to the other gateways of a group (contracts/audit.md
+// SharedEntries are the entries for the other gateways of a group (contracts/audit.md
 // section 9), also those of gateways that are gone. A place is a number in the order this
 // gateway stored them.
-type SharesEntries interface {
+type SharedEntries interface {
 	// Epoch names the file the places count in. A gateway with another one starts at 0.
 	Epoch(ctx context.Context) (string, error)
 	// After returns at most AskBatch entries after a place, and the place of the last one.

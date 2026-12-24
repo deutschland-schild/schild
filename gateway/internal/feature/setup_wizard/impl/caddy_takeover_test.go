@@ -76,7 +76,7 @@ func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	if cfg.Profile != "production" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "" {
 		t.Fatalf("config: mode %q profile %q node %q upstream %q", cfg.Mode, cfg.Profile, cfg.NodeName, cfg.Upstream.URL)
 	}
-	if l, err := new(dashboard.DashboardServiceFactory).ListenerInFile(o.Path); err != nil || !listenaddr.Loopback(l.Address) {
+	if l, err := new(dashboard.DashboardServiceFactory).ReadListener(o.Path); err != nil || !listenaddr.Loopback(l.Address) {
 		t.Fatalf("dashboard not on loopback: %q (%v)", l.Address, err)
 	}
 	if fi, err := os.Stat(o.Path); err != nil || fi.Mode().Perm() != 0o644 {

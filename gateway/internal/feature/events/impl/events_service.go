@@ -58,11 +58,11 @@ func (s *EventsService) Stop() {
 }
 
 var (
-	_ modules.SchildService    = (*EventsService)(nil)
-	_ modules.ConnectsToOthers = (*EventsService)(nil)
-	_ events.EventLog          = (*EventsService)(nil)
-	_ events.HasObservers      = (*EventsService)(nil)
-	_ events.CalledFromHotPath = (*EventsService)(nil)
+	_ modules.SchildService     = (*EventsService)(nil)
+	_ modules.ConnectsToOthers  = (*EventsService)(nil)
+	_ events.EventLog           = (*EventsService)(nil)
+	_ events.ObservableEventLog = (*EventsService)(nil)
+	_ events.CalledFromHotPath  = (*EventsService)(nil)
 
 	_ hot_path.ProvidesFinishedStage = (*EventsService)(nil)
 	_ hot_path.FinishedStage         = (*EventsState)(nil)

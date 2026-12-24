@@ -87,7 +87,7 @@ var (
 	_ modules.ConnectsToOthers       = (*StorageService)(nil)
 	_ modules.ChangesSettings        = (*StorageService)(nil)
 	_ storage.Storage                = (*StorageService)(nil)
-	_ hot_path.HasRulesSwitch        = (*StorageService)(nil)
+	_ hot_path.RulesSwitch           = (*StorageService)(nil)
 	_ cluster.ProvidesSharedValues   = (*StorageService)(nil)
 	_ cluster.ProvidesSharedTables   = (*StorageService)(nil)
 	_ cluster.SharesForAbsentModules = (*StorageService)(nil)

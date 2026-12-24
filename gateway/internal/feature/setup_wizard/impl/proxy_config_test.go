@@ -39,7 +39,7 @@ func TestInitWritesAValidConfig(t *testing.T) {
 	if cfg.NodeName != "web-1" || cfg.Upstream.URL != "http://127.0.0.1:3000" || cfg.CaddyIngress() {
 		t.Fatalf("config: mode %q node %q upstream %q", cfg.Mode, cfg.NodeName, cfg.Upstream.URL)
 	}
-	if l, err := new(dashboard.DashboardServiceFactory).ListenerInFile(path); err != nil || l.Address != "127.0.0.1:8788" || !listenaddr.Loopback(l.Address) {
+	if l, err := new(dashboard.DashboardServiceFactory).ReadListener(path); err != nil || l.Address != "127.0.0.1:8788" || !listenaddr.Loopback(l.Address) {
 		t.Fatalf("dashboard not on loopback: %q (%v)", l.Address, err)
 	}
 	fi, err := os.Stat(path)

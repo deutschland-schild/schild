@@ -115,7 +115,7 @@ func allowlistInConfig(cfgPath string) (int, error) {
 func dashboardListener(path string) (dashboard.Listener, error) {
 	for _, m := range caddymodule.Modules() {
 		if m, ok := m.(dashboard.ReadsListener); ok {
-			return m.ListenerInFile(path)
+			return m.ReadListener(path)
 		}
 	}
 	return dashboard.Listener{}, nil

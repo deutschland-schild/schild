@@ -12,7 +12,7 @@
 //   - EventLog: a module finds it in Connect, emits events and has incidents stored. In a build
 //     without this module it is NoEventLog, and nothing is written down.
 //   - EventLogObserver: a module that wants every event registers in Connect
-//     (HasObservers.ObserveEvents). For now this is feature/export.
+//     (ObservableEventLog.ObserveEvents). For now this is feature/export.
 //   - CalledFromHotPath: the hot path has a number drawn for the block page. NoEvents stands for
 //     the module in a build without it.
 //   - Index has the columns to search an event by, and RowOf makes a stored event, for a

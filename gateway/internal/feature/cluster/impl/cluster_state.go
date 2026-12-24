@@ -39,7 +39,7 @@ type ClusterState struct {
 	// auditLog and sharedEntries are the audit log, as store. sharedEntries is nil in a build
 	// without one: this node answers then as one that knows none.
 	auditLog      audit_log.AuditLog
-	sharedEntries audit_log.SharesEntries
+	sharedEntries audit_log.SharedEntries
 	settings      config.ClusterConfig
 	identity      group.Identity // of the join; empty without cluster.enabled
 	// nameInEvents is the name of this gateway in its events, from the Connect of the first

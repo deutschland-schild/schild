@@ -40,7 +40,7 @@ func (testStorage) Start() {}
 func (testStorage) Stop() {}
 
 var (
-	_ modules.SchildService   = testStorage{}
-	_ storage.Storage         = testStorage{}
-	_ hot_path.HasRulesSwitch = testStorage{}
+	_ modules.SchildService = testStorage{}
+	_ storage.Storage       = testStorage{}
+	_ hot_path.RulesSwitch  = testStorage{}
 )

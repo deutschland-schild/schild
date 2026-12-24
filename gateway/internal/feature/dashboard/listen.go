@@ -24,9 +24,9 @@ func (l Listener) TLS() bool { return l.CertFile != "" && l.KeyFile != "" }
 
 // ReadsListener is the factory of the dashboard, for a command that runs next to the gateway.
 type ReadsListener interface {
-	// ListenerInFile is where the dashboard listens by the config at path. Settings the
+	// ReadListener returns where the dashboard listens by the config at path. Settings the
 	// module refuses are an error.
-	ListenerInFile(path string) (Listener, error)
+	ReadListener(path string) (Listener, error)
 }
 
 // CertFileKey is the setting a refusal of the certificate names.
