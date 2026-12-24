@@ -59,11 +59,11 @@ func (m *ServerCheckServiceFactory) Validate() error {
 	return nil
 }
 
-func (m *ServerCheckServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
+func (m *ServerCheckServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	state := serverCheckStates.Take(c, func() *impl.ServerCheckState {
 		return impl.NewServerCheckState(impl.DefaultLimits)
 	})
-	return impl.NewServerCheckService(ctx, m.ServerCheckConfig, c, state), nil
+	return impl.NewServerCheckService(m.ServerCheckConfig, c, state), nil
 }
 
 var (

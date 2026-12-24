@@ -24,9 +24,10 @@ type HostInventory struct {
 	*ServerCheckState
 
 	// dependencies
-	db       *sql.DB
+	db       *sql.DB // schild.db, from Connect
 	settings config.ServerCheckConfig
 	site     *contractconfig.Site
+	dataDir  string
 	log      *slog.Logger
 	clock    func() time.Time // nil for time.Now
 
@@ -54,7 +55,6 @@ type HostInventory struct {
 }
 
 type hostInventoryOptions struct {
-	DB       *sql.DB
 	Settings config.ServerCheckConfig
 	Site     *contractconfig.Site
 	DataDir  string
@@ -67,30 +67,6 @@ type hostInventoryOptions struct {
 // localHostID is the host id of the gateway itself.
 const localHostID = "local"
 
-// openHostInventory creates the tables and loads (or creates) the certificate of the agent
-// listener when agents are enabled. The agents of the config it only checks:
-// takeOverAgentsOfConfig takes them over.
-func openHostInventory(ctx context.Context, o hostInventoryOptions) (*HostInventory, error) {
-	g := newHostInventory(o)
-	if _, err := g.db.ExecContext(ctx, hostTablesSchema+acceptedTableSchema); err != nil {
-		return nil, fmt.Errorf("hosts: schema: %w", err)
-	}
-	if err := g.settings.CheckTrust(); err != nil {
-		return nil, err
-	}
-	if agents := g.settings.Agents; agents.Enabled {
-		cert, err := loadOrCreateCertificate(agents.TLSCert, agents.TLSKey, filepath.Join(o.DataDir, "agent-tls"), g.site.NodeName)
-		if err != nil {
-			return nil, fmt.Errorf("agent listener TLS: %w", err)
-		}
-		g.certificate = cert
-		leaf, _ := x509.ParseCertificate(cert.Certificate[0])
-		sum := sha256.Sum256(leaf.Raw)
-		g.certificatePin = "sha256:" + hex.EncodeToString(sum[:])
-	}
-	return g, nil
-}
-
 func newHostInventory(o hostInventoryOptions) *HostInventory {
 	log := o.Log
 	if log == nil {
@@ -100,8 +76,31 @@ func newHostInventory(o hostInventoryOptions) *HostInventory {
 	if u == nil {
 		u = NewServerCheckState(DefaultLimits)
 	}
-	return &HostInventory{ServerCheckState: u, db: o.DB, settings: o.Settings, site: o.Site, log: log.With("part", "hosts"), clock: o.Now,
+	return &HostInventory{ServerCheckState: u, settings: o.Settings, site: o.Site, dataDir: o.DataDir, log: log.With("part", "hosts"), clock: o.Now,
 		skippedFiles: map[string]bool{}, checkEnv: host_check.OSEnv{}}
+}
+
+// open creates the tables and loads (or creates) the certificate of the agent
+// listener when agents are enabled. The agents of the config it only checks:
+// takeOverAgentsOfConfig takes them over.
+func (m *HostInventory) open(ctx context.Context) error {
+	if _, err := m.db.ExecContext(ctx, hostTablesSchema+acceptedTableSchema); err != nil {
+		return fmt.Errorf("hosts: schema: %w", err)
+	}
+	if err := m.settings.CheckTrust(); err != nil {
+		return err
+	}
+	if agents := m.settings.Agents; agents.Enabled {
+		cert, err := loadOrCreateCertificate(agents.TLSCert, agents.TLSKey, filepath.Join(m.dataDir, "agent-tls"), m.site.NodeName)
+		if err != nil {
+			return fmt.Errorf("agent listener TLS: %w", err)
+		}
+		m.certificate = cert
+		leaf, _ := x509.ParseCertificate(cert.Certificate[0])
+		sum := sha256.Sum256(leaf.Raw)
+		m.certificatePin = "sha256:" + hex.EncodeToString(sum[:])
+	}
+	return nil
 }
 
 func (m *HostInventory) now() time.Time {
@@ -111,7 +110,7 @@ func (m *HostInventory) now() time.Time {
 	return time.Now().UTC()
 }
 
-// Available is false after a failure at the start (NewServerCheckService).
+// Available is false after a failure at the start (ServerCheckService.Load).
 func (m *HostInventory) Available() bool { return !m.failed }
 
 // agentsEnabled reports whether the agent listener runs.
