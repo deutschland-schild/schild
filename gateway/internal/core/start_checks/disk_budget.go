@@ -8,8 +8,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
-	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 )
 
 // budgetCheck is replaced in tests.

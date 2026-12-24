@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 )
 
 // StorageBudget returns the last disk budget check (ADR-0011; nil before the

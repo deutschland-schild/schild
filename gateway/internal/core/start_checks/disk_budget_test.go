@@ -11,9 +11,9 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/core/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule" // it says what it may store
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 )
 
 // TestPreflightStorageBudget: schild preflight and schild run refuse a
