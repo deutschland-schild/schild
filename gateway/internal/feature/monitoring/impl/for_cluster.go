@@ -1,4 +1,4 @@
-package for_cluster
+package impl
 
 import (
 	"context"
@@ -10,6 +10,45 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
+
+// GroupExchanges bring the numbers of each gateway to the others.
+func (m *MonitoringService) GroupExchanges() []cluster.GroupExchange {
+	if m.state.metricsExchange == nil {
+		return nil
+	}
+	return []cluster.GroupExchange{m.state.metricsExchange.GroupExchange()}
+}
+
+// SharedRequests bring the single requests of each gateway to the others.
+func (m *MonitoringService) SharedRequests() cluster.SharesRequests {
+	if m.state.ring == nil {
+		return nil
+	}
+	return NewRequestExchange(m.state.ring, func() time.Duration {
+		return time.Duration(min(m.state.settings.Requests.KeepHours, m.core.Config().Retention.RawIPDays*24)) * time.Hour
+	})
+}
+
+// AddVitals writes the numbers of the last minute into v. They are of this gateway alone, and
+// nothing of it is stored or decided on.
+func (m *MonitoringService) AddVitals(v *cluster.GroupVitals, now time.Time) {
+	if m.state.monitor == nil {
+		return
+	}
+	n, err := m.state.monitor.Now("", now)
+	if err != nil {
+		return
+	}
+	v.RequestsPerS = n.Traffic.RequestsPerS
+	v.StoppedShare, v.LatencyP95MS = n.Traffic.StoppedShare, n.Traffic.LatencyTotalP95MS
+	if s := n.Server; s != nil {
+		v.CPUUsage, v.MemoryUsedRatio = s.CPUUsage, s.MemoryUsedRatio
+		if s.Disk != nil {
+			r := s.Disk.UsedRatio
+			v.DiskUsedRatio = &r
+		}
+	}
+}
 
 // Bounds of a request another node hands over: what a member sends is input
 // from outside.

@@ -12,8 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/metrics_exchange"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -41,9 +41,9 @@ type MonitoringState struct {
 	settings config.MonitoringConfig
 
 	// instantiated
-	monitor         *Monitor                     // nil: off, or metrics.db cannot be opened
-	ring            *request_ring.RequestRing    // nil: off, or its directory cannot be used
-	metricsExchange *for_cluster.MetricsExchange // nil without monitor
+	monitor         *Monitor                          // nil: off, or metrics.db cannot be opened
+	ring            *request_ring.RequestRing         // nil: off, or its directory cannot be used
+	metricsExchange *metrics_exchange.MetricsExchange // nil without monitor
 
 	// state
 	core      atomic.Pointer[modules.SchildCore] // of the config that runs
@@ -102,7 +102,7 @@ func OpenMonitoringState(c modules.SchildCore, cfg config.MonitoringConfig) *Mon
 		return s
 	}
 	s.monitor = m
-	s.metricsExchange = for_cluster.NewMetricsExchange(m, c.Log)
+	s.metricsExchange = metrics_exchange.NewMetricsExchange(m, c.Log)
 	return s
 }
 

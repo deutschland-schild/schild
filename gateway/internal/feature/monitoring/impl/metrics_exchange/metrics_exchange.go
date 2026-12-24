@@ -1,4 +1,4 @@
-package for_cluster
+package metrics_exchange
 
 import (
 	"context"

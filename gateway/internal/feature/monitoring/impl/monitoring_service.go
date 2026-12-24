@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
@@ -13,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -96,31 +94,6 @@ func (m *MonitoringService) Requests() monitoring.Requests {
 		return nil
 	}
 	return m.state.ring
-}
-
-// GroupExchanges bring the numbers of each gateway to the others.
-func (m *MonitoringService) GroupExchanges() []cluster.GroupExchange {
-	if m.state.metricsExchange == nil {
-		return nil
-	}
-	return []cluster.GroupExchange{m.state.metricsExchange.GroupExchange()}
-}
-
-// SharedRequests bring the single requests of each gateway to the others.
-func (m *MonitoringService) SharedRequests() cluster.SharesRequests {
-	if m.state.ring == nil {
-		return nil
-	}
-	return for_cluster.NewRequestExchange(m.state.ring, func() time.Duration {
-		return time.Duration(min(m.state.settings.Requests.KeepHours, m.core.Config().Retention.RawIPDays*24)) * time.Hour
-	})
-}
-
-// AddVitals are the numbers of the last minute.
-func (m *MonitoringService) AddVitals(v *cluster.GroupVitals, now time.Time) {
-	if m.state.monitor != nil {
-		for_cluster.AddVitals(m.state.monitor, v, now)
-	}
 }
 
 func (m *MonitoringService) Settings() monitoring.Settings {
