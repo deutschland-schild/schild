@@ -37,6 +37,7 @@ var (
 		"internal/feature/cluster",
 		"internal/feature/crawlers",
 		"internal/feature/dynamic_routes",
+		"internal/feature/events",
 		"internal/feature/export",
 		"internal/feature/geo",
 		"internal/feature/hot_path",
@@ -133,6 +134,7 @@ var (
 		"internal/feature/crawlers",
 		"internal/feature/dashboard",
 		"internal/feature/dynamic_routes",
+		"internal/feature/events",
 		"internal/feature/export",
 		"internal/feature/geo",
 		"internal/feature/hot_path",
@@ -153,7 +155,6 @@ var (
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
 		"internal/feature/audit_log",
-		"internal/feature/events",
 		"internal/feature/waf_crowdsec",
 	}
 )
@@ -324,6 +325,7 @@ var moduleImportsForNow = map[string]string{
 	"internal/apptest -> internal/feature/waf/for_hot_path":                                 "never: tests fill the slots of the inspections, no build has it",
 	"internal/apptest/embedded_caddy -> internal/feature/waf/for_hot_path":                  "never: as internal/feature/waf/impl/engine",
 	"internal/apptest/embedded_caddy -> internal/feature/waf/impl/engine":                   "never: it runs a real gate behind Caddy for tests, no build has it",
+	"internal/apptest -> internal/feature/events/impl":                                      "never: it waits until the events are stored and checks each against its schema, no build has it",
 	"internal/apptest -> internal/feature/hot_path/impl":                                    "never: it sends requests through the gate without Caddy, no build has it",
 	"internal/apptest -> internal/feature/hot_path/impl/gate":                               "never: as internal/feature/hot_path/impl",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl":                     "never: it runs a real gate behind Caddy for tests, no build has it",

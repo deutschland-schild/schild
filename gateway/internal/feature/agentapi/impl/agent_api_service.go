@@ -43,7 +43,6 @@ type AgentAPIService struct {
 	// dependencies
 	apiConfig       agent_config.AgentAPIConfig // the settings of this API, config those of schild.yaml
 	core            modules.SchildCore
-	eventLog        *events.Log
 	runningWebsites func() *modules.WebsitesOfConfig
 	auditLog        *audit_log.Log
 	config          func() *config.Site
@@ -66,6 +65,7 @@ type AgentAPIService struct {
 	// monitoring that counts; of the others each but geo is nil in a build without the
 	// module. The blocks are in Blocks.
 	store              *store.Store
+	eventLog           events.EventLog
 	monitor            monitoring.Monitor
 	requests           reqring.Requests
 	RuleRepositories   ruleset.RuleRepositories
@@ -92,7 +92,7 @@ type AgentAPIService struct {
 // NewAgentAPIService counts on in state, which a reload hands from one config to the
 // next.
 func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
-	s := &AgentAPIService{apiConfig: apiConfig, core: c, eventLog: c.Events, runningWebsites: c.Websites, auditLog: c.Audit, config: c.Config, log: c.Log,
+	s := &AgentAPIService{apiConfig: apiConfig, core: c, runningWebsites: c.Websites, auditLog: c.Audit, config: c.Config, log: c.Log,
 		exceptions:    c.ForAgentAPI.Exceptions,
 		AgentAPIState: state, loops: background_loops.BackgroundLoops{Log: c.Log}, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
@@ -106,7 +106,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 9)
+	errs := make([]error, 10)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitoringSettings = counting.Settings()
@@ -122,6 +122,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	s.behaviourRules, errs[6] = modules.FindOrAbsent[behaviour.Rules](others, nil)
 	s.Blocks.blocks, errs[7] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
 	s.inspections, errs[8] = modules.FindOrAbsent(others, waf.NoInspections)
+	s.eventLog, errs[9] = modules.FindOrAbsent(others, events.NoEventLog)
 	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
 	return errors.Join(errs...)
 }

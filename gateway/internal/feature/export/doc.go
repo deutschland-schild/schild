@@ -12,7 +12,7 @@
 //
 // # API
 //
-// Nobody asks this module. It is told of each event (modules.EventLogObserver) and of each
+// Nobody asks this module. It is told of each event (events.EventLogObserver) and of each
 // request (monitoring.RequestObserver).
 //
 // # Implementation idea

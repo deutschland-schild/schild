@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -57,8 +58,8 @@ type moduleSet struct {
 	metrics metrics.HasMetrics
 	// monitoring is schild.monitoring.
 	monitoring monitoring.Monitoring
-	// takeEvents are those of running that want events (module_listeners.go).
-	takeEvents []modules.EventLogObserver
+	// events is schild.events.
+	events events.EventLog
 	// allowlist is the one to edit.
 	allowlist allowlist.EditsAllowlist
 	// dashboard listens for the dashboard.
@@ -94,7 +95,7 @@ func (gw *Gateway) RunningModules() modules.Others { return gw.modules.Load().ru
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
-	return modules.SchildCore{Gateway: gw.Identity, Audit: gw.Audit, Events: gw.Events, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
+	return modules.SchildCore{Gateway: gw.Identity, Audit: gw.Audit, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
 		Caddyfile:   runningCaddyfile{gw},
 		Started:     gw.started,
 		NoListeners: gw.opts.NoListeners,
@@ -144,7 +145,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if err != nil {
 		return nil, err
 	}
-	if err := gw.useStorage(ctx, stored, next); err != nil {
+	if err := gw.useStorage(ctx, set, stored, next); err != nil {
 		return nil, err
 	}
 	if err := set.load(ctx); err != nil {
@@ -174,6 +175,9 @@ func (set *moduleSet) connect() (err error) {
 	if set.monitoring, err = modules.FindOrAbsent(set.running, monitoring.NoMonitoring); err != nil {
 		return err
 	}
+	if set.events, err = modules.FindOrAbsent(set.running, events.NoEventLog); err != nil {
+		return err
+	}
 	if set.allowlist, err = modules.FindOrAbsent(set.running, allowlist.NoAllowlist); err != nil {
 		return err
 	}
@@ -189,7 +193,6 @@ func (set *moduleSet) connect() (err error) {
 	if _, err = modules.FindOrAbsent[dashboard.Pages](set.running, nil); err != nil {
 		return err
 	}
-	set.takeEvents = modules.All[modules.EventLogObserver](set.running)
 	set.takeSettings = modules.All[modules.TakesSettings](set.running)
 	set.pausesChanges = modules.All[modules.PausesChangesDuringReload](set.running)
 	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
@@ -222,9 +225,7 @@ func (set *moduleSet) load(ctx context.Context) error {
 func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
 	gw.tellSettings(ctx, set, gw.Config())
 	set.next.Store(nil)
-	gw.handover.Lock()
 	gw.modules.Store(set)
-	gw.handover.Unlock()
 	set.hotPath.TakeOver()
 }
 

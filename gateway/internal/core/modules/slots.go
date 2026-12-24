@@ -9,8 +9,8 @@ import (
 // other: the event log starts before those that take events, and ends before them too,
 // because they still have to see the last event. So a module names a slot of each.
 //
-// TEMPORARY: the audit log and the event log are no modules yet. The core starts and stops
-// them itself, where their slot stands (RFC-0174).
+// TEMPORARY: the audit log is no module yet. The core starts and stops it itself, where its
+// slot stands (RFC-0174).
 
 // StartSlot says when a module starts. The slots start in the order they stand here, and
 // the modules of one slot in no order they may rely on.

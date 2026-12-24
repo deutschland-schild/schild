@@ -19,8 +19,7 @@
 //     the config of Caddy, all of the factory, because a config is checked before there is a
 //     service.
 //   - PausesChangesDuringReload, HasWebsiteSettings: what a reload has to know.
-//   - HasOwnListener, HasGroupJobs, EventLogObserver: what it opens,
-//     checks on the host, does once for its group, and wants to hear.
+//   - HasOwnListener, HasGroupJobs: what it opens, and does once for its group.
 //
 // # What a module gets
 //

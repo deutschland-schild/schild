@@ -38,8 +38,9 @@ type CrawlersService struct {
 	core modules.SchildCore
 
 	// of Connect
-	bots  bots.Bots // nil without schild.bots
-	store *store.Store
+	bots   bots.Bots // nil without schild.bots
+	store  *store.Store
+	events event_log.EventLog
 }
 
 func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *CrawlersService {
@@ -60,7 +61,8 @@ func (s *CrawlersService) Connect(others modules.Others) (err error) {
 		return err
 	}
 	s.useMetrics(with.Metrics(), s.core.Log)
-	return nil
+	s.events, err = modules.FindOrAbsent(others, event_log.NoEventLog)
+	return err
 }
 
 // Load reads the policies from schild.db. At a reload the state has them already. The
@@ -146,7 +148,7 @@ func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next fu
 	}
 	s.ReplacePolicies(changed)
 	wire := policy.Wire()
-	s.core.Events.Emit(events.CrawlerPolicySet, now, events.CrawlerPolicyChange{Website: website, Categories: wire.Categories, Bots: wire.Bots,
+	s.events.Emit(events.CrawlerPolicySet, now, events.CrawlerPolicyChange{Website: website, Categories: wire.Categories, Bots: wire.Bots,
 		Impersonators: wire.Impersonators, Preset: change.Preset, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel, Reason: change.Reason},
 		event_log.Index{Site: website, Summary: "crawler policy of " + website + " set"})
 	s.core.Log.Info("crawler policy set", "website", website, "actor", change.Actor, "blocks", policy.Blocks(), "preset", change.Preset)

@@ -2,13 +2,10 @@ package core
 
 import (
 	"context"
-	"os"
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -34,33 +31,18 @@ func (gw *Gateway) prepareBodyTemp() error {
 }
 
 // prepareServices warns about the effective configuration and makes the
-// services every later phase reports to: the audit log, the event log and the
-// websites. The modules get the two logs in Build; both work from
-// useStorage on, and in a group they get the name of the node before that (nameGateway).
+// services every later phase reports to: the audit log and the websites. The modules get the
+// audit log in Build; it works from useStorage on, and in a group it gets the name of the node
+// before that (nameGateway).
 func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	if cfg.Profile == "test" {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
 	gw.Metrics = metrics.NoMetrics.Metrics() // until the modules are made (useMetrics)
 	gw.makeAudit(cfg)
-	gw.Events = events.New(nil, cfg.NodeName, gw.Metrics, gw.log)
 	gw.UseWebsites(gw.firstWebsites(cfg))
 	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Websites()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
-	}
-	gw.Events.WebsiteOfHost = gw.websiteOfHost
-	// Test lab evaluation: mirror local events as an NDJSON file for the
-	// evaluator. Never in release builds (the file is outside retention).
-	if dir := os.Getenv("SCHILD_EVENTS_NDJSON_DIR"); dir != "" {
-		if keys.Release {
-			gw.log.Warn("SCHILD_EVENTS_NDJSON_DIR is ignored in release builds")
-		} else if m, err := events.OpenNDJSONMirror(dir, 256<<20, gw.log); err != nil {
-			gw.log.Error("event NDJSON mirror not opened", "dir", dir, "err", err)
-		} else {
-			gw.Events.Mirror = m
-			gw.mirror = m
-			gw.log.Warn("TEST LAB: local events are mirrored as NDJSON (full IPs, outside retention)", "dir", dir)
-		}
 	}
 	return nil
 }
@@ -99,9 +81,6 @@ func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
 	gw.logConfigChange(ctx, gw.started, "", cfg)
 	gw.auditConfigApplied(ctx, cfg)
 	gw.setConfigHash(localRules)
-	// Once: a reload replaces the modules these ask. Nothing is written or
-	// served before Start.
-	gw.Events.OnWritten = gw.eventsWritten
 	return nil
 }
 
@@ -109,5 +88,4 @@ func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
 // module. Once: it has the same ones in every config, and nothing runs yet that counts.
 func (gw *Gateway) useMetrics(m *metrics.Metrics) {
 	gw.Metrics = m
-	gw.Events.UseMetrics(m)
 }

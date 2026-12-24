@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
@@ -70,6 +71,7 @@ type connectedModules struct {
 	operatingSystem monitoring.OperatingSystemSource // never nil
 	inspections     waf.Inspections                  // never nil
 	observers       []monitoring.RequestObserver
+	events          events.EventLog
 }
 
 // OpenMonitoringState opens the files of the monitoring as the settings want it. It never
@@ -176,9 +178,10 @@ func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 	return func(full bool) GatewayInternals {
 		c := s.core.Load()
 		var in GatewayInternals
-		used, capacity := c.Events.Queue()
+		eventLog := s.connected.Load().events
+		used, capacity := eventLog.Queue()
 		in.EventQueueUsed, in.EventQueueCapacity = int64(used), int64(capacity)
-		in.EventsDroppedTotal = c.Events.Dropped()
+		in.EventsDroppedTotal = eventLog.Dropped()
 		if connected := s.connected.Load(); connected != nil {
 			slots := connected.inspections.EvaluationSlots()
 			in.EvalSlotsUsed, in.EvalSlotsMax = slots.Running, int64(slots.Most)

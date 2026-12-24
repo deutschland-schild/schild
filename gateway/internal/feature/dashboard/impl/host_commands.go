@@ -76,8 +76,8 @@ func (s *DashboardService) resetAccess(ctx context.Context, account string) (cod
 	if !s.state.setupCode.LoadPending(ctx) {
 		return "", removed, errors.New("the users and sessions are removed, but the new setup code could not be read back from the store; restart schild and use the code this command printed, or run it again")
 	}
-	if s.events != nil && row != nil {
-		s.events.Bus().Notify()
+	if row != nil {
+		s.events.NotifySubscribers()
 	}
 	s.log.Warn("dashboard access reset on the host: users and sessions removed, first-run setup needs the code shown to the host command",
 		"users_removed", removed.UsersRemoved, "sessions_ended", removed.SessionsEnded)

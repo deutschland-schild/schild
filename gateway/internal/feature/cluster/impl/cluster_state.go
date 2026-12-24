@@ -14,6 +14,7 @@ import (
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -33,9 +34,13 @@ import (
 type ClusterState struct {
 	// dependencies
 	core     modules.SchildCore
-	store    *store.Store // from the Connect of the first config
+	store    *store.Store    // from the Connect of the first config
+	events   events.EventLog // as store
 	settings config.ClusterConfig
 	identity group.Identity // of the join; empty without cluster.enabled
+	// nameInEvents is the name of this gateway in its events, from the Connect of the first
+	// config.
+	nameInEvents string
 	// connected are the modules of the config in force (ClusterService.Start).
 	connected atomic.Pointer[connectedModules]
 	node      *mesh.Node // nil before the first ClusterService.Load

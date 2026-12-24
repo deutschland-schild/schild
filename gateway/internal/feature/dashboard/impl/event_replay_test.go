@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	events_impl "github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -29,7 +29,7 @@ func TestEventReplayAcrossPages(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer st.Close()
-			s := &DashboardService{store: st, events: events.New(st, "test", nil, nil)}
+			s := &DashboardService{store: st, events: events_impl.NewLog(st, "test", nil, nil)}
 			row := func(i int) *store.EventRow {
 				return &store.EventRow{ID: fmt.Sprintf("e%d", i), Type: "schild.request.evaluated.v1", Path: "/Shop/Ä_20%", IP: "203.0.113.1", Rules: []string{"123"}, Time: time.Now(), Body: []byte("{}")}
 			}

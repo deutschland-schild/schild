@@ -24,7 +24,6 @@ import (
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
 	"audit_log",
-	"events",
 	"waf_crowdsec",
 }
 
@@ -189,7 +188,6 @@ var askedOfAnyModule = map[string]string{
 	"ChecksCaddyConfig":         "any module may refuse a config of Caddy",
 	"ChecksUnknownSites":        "any module may refuse a config with sites schild does not know, today only accesslock does",
 	"ConnectsToOthers":          "any module may call others",
-	"EventLogObserver":          "any module may follow the event log",
 	"HasOwnListener":            "agentapi and integrationapi",
 	"HasStartOnlySettings":      "any module may have settings that need a restart, today only cluster does",
 	"HasWebsiteSettings":        "crawlers and humancheck",
@@ -301,7 +299,7 @@ var coreStillImports = map[string][]string{
 	"internal/core":                   {"agentapi", "allowlist", "audit_log", "behaviour", "bots", "dashboard", "events", "hot_path", "metrics", "monitoring", "storage", "waf"},
 	"internal/core/command_line":      {"audit_log", "storage"},
 	"internal/core/gateway_of_config": {"cluster", "hot_path"},
-	"internal/core/modules":           {"audit_log", "events", "storage"},
+	"internal/core/modules":           {"audit_log", "storage"},
 	"internal/core/released_clients":  {"storage"},
 }
 

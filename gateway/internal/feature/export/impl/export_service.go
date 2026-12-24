@@ -10,6 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/sink"
@@ -122,6 +123,11 @@ func (e *ExportService) Connect(others modules.Others) error {
 	if err != nil {
 		return err
 	}
+	log, err := modules.FindOrAbsent(others, events.NeverWritesEvents)
+	if err != nil {
+		return err
+	}
+	log.ObserveEvents(e)
 	m := with.Metrics()
 	group, err := modules.FindOrAbsent(others, cluster.Alone)
 	if err != nil {
@@ -307,6 +313,6 @@ func (w *exportSinkWorker) run(ctx context.Context) {
 var (
 	_ modules.SchildService      = (*ExportService)(nil)
 	_ modules.ConnectsToOthers   = (*ExportService)(nil)
-	_ modules.EventLogObserver   = (*ExportService)(nil)
+	_ events.EventLogObserver    = (*ExportService)(nil)
 	_ monitoring.RequestObserver = (*ExportService)(nil)
 )

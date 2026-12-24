@@ -68,7 +68,7 @@ func (s *AgentAPIService) streamEvents(w http.ResponseWriter, r *http.Request) {
 	defer s.eventStreams.release()
 
 	ctx := r.Context()
-	changed, unsubscribe := s.eventLog.Bus().Subscribe()
+	changed, unsubscribe := s.eventLog.Subscribe()
 	defer unsubscribe()
 
 	through, err := s.store.MaxSeq(ctx)

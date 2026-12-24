@@ -46,7 +46,6 @@ type DashboardService struct {
 	// dependencies
 	core modules.SchildCore
 	modules.ForDashboard
-	events *event_log.Log
 	config func() *config.Site
 	log    *slog.Logger
 	// settings are those of this config; the zero value in tests of a part.
@@ -68,6 +67,7 @@ type DashboardService struct {
 	// that counts, group on a gateway without one. RuleRepositories, bots, blocks, rules,
 	// wafRules and agentAPI are nil in a build without the module.
 	store            *store.Store
+	events           event_log.EventLog
 	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
 	requestRing      reqring.Requests         // nil answers 409 requests_off
 	RuleRepositories ruleset.RuleRepositories // nil answers 404
@@ -122,7 +122,7 @@ type DashboardState struct {
 // afterwards gives it back with Discard.
 func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
 	listener := ListenerOf(settings)
-	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), events: c.Events, config: c.Config, log: c.Log, settings: settings,
+	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), config: c.Config, log: c.Log, settings: settings,
 		audit: c.Audit, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
@@ -145,7 +145,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 13)
+	errs := make([]error, 14)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
@@ -163,6 +163,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	s.servers, errs[10] = modules.FindOrAbsent(others, servercheck.NoServers)
 	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
 	s.inspections, errs[12] = modules.FindOrAbsent(others, waf.NoInspections)
+	s.events, errs[13] = modules.FindOrAbsent(others, event_log.NoEventLog)
 	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
 	return errors.Join(errs...)
 }

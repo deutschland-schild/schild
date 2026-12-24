@@ -13,6 +13,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -165,7 +166,7 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		gen := g.ownHeads().Store
-		rows, next, err := s.store.EventsOfSource(actx, s.core.Events.Source(), q.After, dataScan, dataBatch)
+		rows, next, err := s.store.EventsOfSource(actx, events.Source(s.nameInEvents), q.After, dataScan, dataBatch)
 		if err != nil {
 			return nil, err
 		}
@@ -182,7 +183,7 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		gen := g.ownHeads().Store
-		rows, err := s.store.IncidentsOfSource(actx, s.core.Events.Source(), q.SinceMS, dataBatch)
+		rows, err := s.store.IncidentsOfSource(actx, events.Source(s.nameInEvents), q.SinceMS, dataBatch)
 		if err != nil {
 			return nil, err
 		}
@@ -419,7 +420,7 @@ func (g *groupData) pullEvents(ctx context.Context, peer string) (more, ok bool)
 				continue
 			}
 		}
-		own := s.core.Events.Source()
+		own := events.Source(s.nameInEvents)
 		rows := ans.Rows[:0]
 		for _, r := range ans.Rows[:min(len(ans.Rows), dataBatch)] {
 			// What a member hands over is input from outside.
@@ -435,7 +436,7 @@ func (g *groupData) pullEvents(ctx context.Context, peer string) (more, ok bool)
 		// Marked as another node's rows: they are no news of this node, so
 		// they move nothing the others would ask this node for.
 		ictx, cancel := context.WithTimeout(store.Foreign(ctx), 10*time.Second)
-		err = s.core.Events.Ingest(ictx, rows)
+		err = s.events.Ingest(ictx, rows)
 		cancel()
 		if err != nil {
 			ratelog.Warn(s.core.Log, "cluster: events of another node not stored, asked for again", "from", s.node.PeerName(peer), "err", err)

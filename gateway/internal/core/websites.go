@@ -14,9 +14,6 @@ func (gw *Gateway) Websites() *modules.WebsitesOfConfig { return gw.websites.Loa
 // theirs from their handler.
 func (gw *Gateway) UseWebsites(w *modules.WebsitesOfConfig) { gw.websites.Store(w) }
 
-// websiteOfHost is the website of an event without a request, "" for none.
-func (gw *Gateway) websiteOfHost(host string) string { return gw.Websites().Resolve(host) }
-
 // firstWebsites are the websites of the config the gateway starts with. A Caddyfile
 // that cannot be read gives the one website "default" (the adapter
 // refuses it anyway).

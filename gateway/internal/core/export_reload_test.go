@@ -105,7 +105,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 	}
 
 	before := emit(h.Gateway)
-	h.Gateway.Events.Flush(t.Context())
+	apptest.EventsOf(h.Gateway).Flush(t.Context())
 	visit("/before")
 
 	// Events and requests all the time while the target changes.
@@ -121,7 +121,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 			}
 			p := fmt.Sprintf("/during/%d", i)
 			during = append(during, emit(h.Gateway), p)
-			h.Gateway.Events.Flush(t.Context())
+			apptest.EventsOf(h.Gateway).Flush(t.Context())
 			h.Visit("GET", p, "198.51.100.7", "", "")
 		}
 	}()
@@ -130,7 +130,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 	close(stop)
 	<-done
 	after := emit(h.Gateway)
-	h.Gateway.Events.Flush(t.Context())
+	apptest.EventsOf(h.Gateway).Flush(t.Context())
 	visit("/after")
 
 	for _, id := range []string{before, "/before"} {
@@ -156,7 +156,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 		}
 	}
 	off := emit(h.Gateway)
-	h.Gateway.Events.Flush(t.Context())
+	apptest.EventsOf(h.Gateway).Flush(t.Context())
 	reload(exportTo(second))
 	// Written when the gateway already stops.
 	last := emit(h.Gateway)

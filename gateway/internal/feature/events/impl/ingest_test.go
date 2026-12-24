@@ -1,4 +1,4 @@
-package events
+package impl
 
 import (
 	"context"
@@ -15,8 +15,8 @@ func TestIngestNotifiesOnlyNewCommittedEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	l := New(st, "test", nil, nil)
-	ch, stop := l.Bus().Subscribe()
+	l := NewLog(st, "test", nil, nil)
+	ch, stop := l.Subscribe()
 	defer stop()
 	row := func(id string) *store.EventRow {
 		return &store.EventRow{ID: id, Time: time.Now(), Type: "schild.request.evaluated.v1", Body: []byte("{}")}

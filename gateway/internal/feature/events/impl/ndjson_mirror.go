@@ -1,4 +1,4 @@
-package events
+package impl
 
 import (
 	"log/slog"
@@ -9,6 +9,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
+
+// Mirror receives written events (never on the request path).
+type Mirror interface {
+	Write(rows []*store.EventRow)
+}
 
 // NDJSONMirror appends every written local event to <dir>/events.ndjson, one
 // CloudEvent per line, so the test lab's evaluator can read them
@@ -25,8 +30,8 @@ type NDJSONMirror struct {
 	log      *slog.Logger
 }
 
-// OpenNDJSONMirror opens (appends to) the file in dir.
-func OpenNDJSONMirror(dir string, maxBytes int64, log *slog.Logger) (*NDJSONMirror, error) {
+// openNDJSONMirror opens (appends to) the file in dir.
+func openNDJSONMirror(dir string, maxBytes int64, log *slog.Logger) (*NDJSONMirror, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}

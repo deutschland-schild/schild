@@ -16,21 +16,22 @@ import (
 // settings in force are not in it: during a reload two configs work on one state,
 // each by its own.
 type BehaviourState struct {
-	engine  *behaviour_engine.EngineState
-	group   groupBlocks
-	kept    *keptBlocks
-	runtime runtimeSettings
+	engine   *behaviour_engine.EngineState
+	group    groupBlocks
+	eventLog events.EventLog // of the first config, from BehaviourService.Load on
+	kept     *keptBlocks
+	runtime  runtimeSettings
 	// restore reads the kept blocks of clients once per start of the gateway.
 	restore sync.Once
 }
 
 // NewBehaviourState has counted nothing, and has no block until BehaviourService.UseSettings.
 func NewBehaviourState(core modules.SchildCore) *BehaviourState {
-	s := &BehaviourState{engine: behaviour_engine.NewEngineState(), kept: newKeptBlocks(core.Log)}
+	s := &BehaviourState{engine: behaviour_engine.NewEngineState(), eventLog: events.NoEventLog, kept: newKeptBlocks(core.Log)}
 	s.engine.KnownHost = func(host string) bool { return isWebsite(core.Websites, host) }
 	s.engine.Sink = behaviour_engine.Sink{
 		Emit: func(id, typ string, t time.Time, data any, idx events.Index) {
-			core.Events.EmitWithID(id, typ, t, data, idx)
+			s.eventLog.EmitWithID(id, typ, t, data, idx)
 		},
 		Incident: func(in behaviour_engine.Incident) {
 			core.ForBehaviour.Incident(&store.Incident{Incident: in.Incident, EventID: in.EventID, Time: in.Time, IP: in.IP, Host: in.Host,

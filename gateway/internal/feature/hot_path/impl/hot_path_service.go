@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
@@ -104,7 +105,11 @@ func (s *HotPathService) Connect(others modules.Others) error {
 	if err != nil {
 		return err
 	}
-	s.state.useMetrics(with.Metrics())
+	eventLog, err := modules.FindOrAbsent[events.EventLog](others, nil)
+	if err != nil {
+		return err
+	}
+	s.state.connect(with.Metrics(), eventLog)
 	return nil
 }
 

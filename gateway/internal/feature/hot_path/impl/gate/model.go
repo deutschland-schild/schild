@@ -97,7 +97,7 @@ type Gate struct {
 	// RulesOff reports that the operator switched every rule repository off.
 	// Only then may a request pass without an InspectStage; nil: never.
 	RulesOff func() bool
-	Events   *events.Log
+	Events   events.EventLog // nil in a build without one
 	// Counters count since the start.
 	Counters *request_counters.RequestCounters
 	Metrics  *metrics.Metrics

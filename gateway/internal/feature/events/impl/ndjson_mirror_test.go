@@ -1,4 +1,4 @@
-package events
+package impl
 
 import (
 	"os"
@@ -11,7 +11,7 @@ import (
 
 func TestNDJSONMirror(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "ndjson")
-	m, err := OpenNDJSONMirror(dir, 200, nil)
+	m, err := openNDJSONMirror(dir, 200, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

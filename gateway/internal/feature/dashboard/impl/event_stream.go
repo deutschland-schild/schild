@@ -27,7 +27,7 @@ func (s *DashboardService) streamEvents(w http.ResponseWriter, r *http.Request) 
 	var changed <-chan struct{}
 	if s.events != nil {
 		var unsubscribe func()
-		changed, unsubscribe = s.events.Bus().Subscribe()
+		changed, unsubscribe = s.events.Subscribe()
 		defer unsubscribe()
 	}
 	through, err := s.store.MaxSeq(ctx)

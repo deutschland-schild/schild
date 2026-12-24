@@ -90,8 +90,8 @@ type ForCluster struct {
 	LoadedConfig func() (schildYAML []byte, localRules string)
 	// EndProcess ends the process as SIGTERM does. It returns at once.
 	EndProcess func()
-	// NameGateway gives this gateway another name in its events and in the audit log than
-	// node_name. Called in the Connect of the first config, before either is written.
+	// NameGateway gives this gateway another name in the audit log than node_name. Called in the
+	// Connect of the first config, before it is written.
 	NameGateway func(name string)
 }
 

@@ -158,7 +158,7 @@ func TestGatewayWithoutGeo(t *testing.T) {
 	if w.Code != http.StatusForbidden {
 		t.Errorf("attack: %d", w.Code)
 	}
-	gw.Events.Flush(t.Context())
+	apptest.EventsOf(gw).Flush(t.Context())
 	if got := blockedFrom(t, gw.Store); got != "ZZ" {
 		t.Errorf("country %q, want ZZ", got)
 	}

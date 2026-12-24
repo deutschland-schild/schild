@@ -16,15 +16,14 @@ import (
 // itself keeps in it. site are the settings of that config: what people changed of the
 // retention goes on top of them. The modules read theirs afterwards (Load).
 //
-// TEMPORARY (RFC-0174): the core needs the database for the events, the audit log, the
-// incidents and the summaries, the rule exceptions, the notes of its jobs
+// TEMPORARY (RFC-0174): the core needs the database for the audit log, the summaries, the rule exceptions, the notes of its jobs
 // and the settings of the retention. Each leaves with the module that takes it over.
-func (gw *Gateway) useStorage(ctx context.Context, from storage.Storage, site *config.Site) error {
+func (gw *Gateway) useStorage(ctx context.Context, set *moduleSet, from storage.Storage, site *config.Site) error {
 	if gw.Store != nil {
 		return nil // a reload: it is the same database
 	}
 	gw.Store = from.Database()
-	gw.Events.UseStore(gw.Store)
+	gw.Events = set.events // it is the same one through every reload
 	if err := gw.Audit.Open(ctx, gw.Store, filepath.Join(gw.dataDir, audit_log.FileName)); err != nil {
 		return fmt.Errorf("open audit log in %s: %w", gw.dataDir, err)
 	}

@@ -125,7 +125,7 @@ the `schild` binary imports it.
   | `StopSlot` | `Features`, `Events`, `Listeners`, `Cluster`, `Monitoring`, `AuditLog`, `Storage` |
 
   Listeners take events or requests, such as `export`. Features are everyone else. The
-  audit log, the event log and the background loops of the gateway are no
+  audit log and the background loops of the gateway are no
   modules: the core starts and ends them itself, where their slot stands
   (`Gateway.Loops`, `Gateway.stop`). TEMPORARY (RFC-0174). When the gateway ends,
   `modules.AnswersCalls` comes before any module stops, so that a running call still

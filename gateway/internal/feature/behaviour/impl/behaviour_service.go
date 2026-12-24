@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -43,6 +44,7 @@ type BehaviourService struct {
 	cluster   cluster.Group // nil without a group
 	inGroup   bool
 	store     *store.Store
+	events    events.EventLog
 
 	// instantiated
 	Engine     *behaviour_engine.Engine
@@ -111,7 +113,8 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 		return err
 	}
 	m.store = found.Database()
-	return nil
+	m.events, err = modules.FindOrAbsent(others, events.NoEventLog)
+	return err
 }
 
 // Load puts what people changed on top of the config. It returns an error when that does not
@@ -123,7 +126,7 @@ func (m *BehaviourService) Load(ctx context.Context) error {
 	defer r.mu.Unlock()
 	if !r.loaded {
 		r.loaded = true
-		m.kept.store = m.store
+		m.kept.store, m.eventLog = m.store, m.events
 		m.loadRuntimeSettings(ctx)
 	}
 	settings, err := m.effective(r.change)

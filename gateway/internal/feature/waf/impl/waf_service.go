@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -26,6 +27,7 @@ type WAFService struct {
 	settings config.WAFConfig
 	*WAFState
 	store   *store.Store     // of Connect
+	events  events.EventLog  // of Connect
 	hotPath hot_path.HotPath // of Connect
 
 	// state
@@ -47,6 +49,9 @@ func (s *WAFService) Connect(others modules.Others) error {
 		return err
 	}
 	s.useMetrics(with.Metrics())
+	if s.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
+		return err
+	}
 	if s.hotPath, err = modules.FindRequired[hot_path.HotPath](others); err != nil {
 		return err
 	}
@@ -60,7 +65,7 @@ func (s *WAFService) Connect(others modules.Others) error {
 // when it is refused.
 func (s *WAFService) Load(ctx context.Context) error {
 	if s.RuleRegistry == nil {
-		return s.load(ctx, s.settings, s.store, s.hotPath)
+		return s.load(ctx, s.settings, s.store, s.events, s.hotPath)
 	}
 	if changed := s.ChangedSettings(s.settings); len(changed) > 0 {
 		for i, key := range changed {

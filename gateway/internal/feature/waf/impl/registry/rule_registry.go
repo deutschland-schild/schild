@@ -55,7 +55,7 @@ type RuleRegistryOptions struct {
 	Audit *audit_log.Log
 	// SettingsChanged is called after people here or in the group changed a setting.
 	SettingsChanged func(ctx context.Context)
-	Events          *events.Log
+	Events          events.EventLog
 	Log             *slog.Logger
 	Now             func() time.Time
 	// Mode is the gateway mode of the rule lists.

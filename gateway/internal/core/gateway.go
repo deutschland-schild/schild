@@ -92,12 +92,13 @@ type Gateway struct {
 	grants        []contractapi.ExceptionGrant
 	exceptions    []contractapi.RuleException
 	exceptionNums exceptionNumbers
-	Events        *events.Log
-	Metrics       *metrics.Metrics
+	// Events is the event log of the modules, from useStorage on. TEMPORARY: until the rule
+	// exceptions, which emit events, belong to a module.
+	Events  events.EventLog
+	Metrics *metrics.Metrics
 	// Released are the clients the operator released for a time.
 	Released *released_clients.ReleasedClients
 
-	mirror     *events.NDJSONMirror
 	sumFlushMu sync.Mutex
 	sumRetry   map[store.SummaryKey]int
 	sumMu      sync.Mutex
@@ -109,10 +110,6 @@ type Gateway struct {
 	Requests monitoring.Requests
 	// modules are those of the config that runs (modules.go).
 	modules atomic.Pointer[moduleSet]
-	// handover is held for reading while modules get events, and for writing while
-	// a reload replaces them: so an instance gets nothing after its Stop, and
-	// nothing is lost in between.
-	handover sync.RWMutex
 	// websites are those of the config that runs (Websites, UseWebsites).
 	websites atomic.Pointer[modules.WebsitesOfConfig]
 	// resolver tells the client of a request from the proxies in front (FEAT-01).

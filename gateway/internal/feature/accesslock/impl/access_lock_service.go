@@ -33,8 +33,9 @@ type AccessLockService struct {
 	*AccessLockState
 
 	// dependencies
-	core  modules.SchildCore
-	store *store.Store // of Connect
+	core   modules.SchildCore
+	store  *store.Store       // of Connect
+	events event_log.EventLog // of Connect
 }
 
 // setByCLI is who set a lock with `schild lock`.
@@ -46,7 +47,8 @@ func NewAccessLockService(core modules.SchildCore, state *AccessLockState) *Acce
 	return &AccessLockService{AccessLockState: state, core: core}
 }
 
-// Connect finds the storage, which has the stored locks, and what counts the logins.
+// Connect finds the storage, which has the stored locks, the event log, and what counts the
+// logins.
 func (a *AccessLockService) Connect(others modules.Others) error {
 	found, err := modules.FindRequired[storage.Storage](others)
 	if err != nil {
@@ -58,7 +60,8 @@ func (a *AccessLockService) Connect(others modules.Others) error {
 		return err
 	}
 	a.useMetrics(with.Metrics())
-	return nil
+	a.events, err = modules.FindOrAbsent(others, event_log.NoEventLog)
+	return err
 }
 
 // Load puts in force what lies in schild.db. At a reload the state has it already.
@@ -86,19 +89,19 @@ func (a *AccessLockService) Load(ctx context.Context) error {
 
 // reportLogins logs what happens at the login of a locked website.
 func (a *AccessLockService) reportLogins() {
-	core := a.core
+	log, eventLog := a.core.Log, a.events
 	a.onLogin = func(website string, prefix netip.Prefix, now time.Time) {
 		if prefix.IsValid() {
-			core.Events.Emit(events.AccessLogin, now, events.AccessLoginData{Website: website, AddressPrefix: prefix.String()},
+			eventLog.Emit(events.AccessLogin, now, events.AccessLoginData{Website: website, AddressPrefix: prefix.String()},
 				event_log.Index{Site: website, Summary: "access login " + website})
 		}
 	}
 	a.onLockout = func(website string, prefix netip.Prefix, until time.Time) {
 		if prefix.IsValid() {
-			core.Events.Emit(events.AccessPrefixLocked, time.Now(), events.AccessPrefixLockedData{Website: website, AddressPrefix: prefix.String(), Until: until.UTC().Format(time.RFC3339)},
+			eventLog.Emit(events.AccessPrefixLocked, time.Now(), events.AccessPrefixLockedData{Website: website, AddressPrefix: prefix.String(), Until: until.UTC().Format(time.RFC3339)},
 				event_log.Index{Site: website, Summary: "access login locked for " + prefix.String()})
 		}
-		core.Log.Warn("access lock: too many wrong passwords, prefix locked out", "website", website, "prefix", prefix.String(), "until", until)
+		log.Warn("access lock: too many wrong passwords, prefix locked out", "website", website, "prefix", prefix.String(), "until", until)
 	}
 }
 
@@ -153,7 +156,7 @@ func (a *AccessLockService) SetAccess(ctx context.Context, website string, chang
 	if err := a.storeAndPutInForce(ctx, next, audit_log.One("access_lock.set", website, website, auditedProtection(old), auditedProtection(stored))); err != nil {
 		return nil, err
 	}
-	a.core.Events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: protection.Scope, Paths: protection.Paths, Except: protection.Except,
+	a.events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: protection.Scope, Paths: protection.Paths, Except: protection.Except,
 		Password: protection.Password, Addresses: len(protection.Addresses), OwnNetworks: protection.OwnNetworks, Actor: change.Actor, User: change.User},
 		event_log.Index{Site: website, Summary: "access lock " + protection.Scope + " set on " + website})
 	a.core.Log.Info("access lock set", "website", website, "scope", protection.Scope, "actor", change.Actor)
@@ -177,7 +180,7 @@ func (a *AccessLockService) removeAccess(ctx context.Context, website, actor, us
 	if err := a.storeAndPutInForce(ctx, next, audit_log.One("access_lock.remove", website, website, auditedProtection(old), nil)); err != nil {
 		return false, err
 	}
-	a.core.Events.Emit(events.AccessProtectionRemoved, time.Now(), events.AccessProtectionEnded{Website: website, Scope: old.Protection.Scope, Actor: actor, User: user, Reason: reason},
+	a.events.Emit(events.AccessProtectionRemoved, time.Now(), events.AccessProtectionEnded{Website: website, Scope: old.Protection.Scope, Actor: actor, User: user, Reason: reason},
 		event_log.Index{Site: website, Summary: "access lock on " + website + " " + reason})
 	a.core.Log.Info("access lock ended", "website", website, "reason", reason, "actor", actor)
 	return true, nil
@@ -198,7 +201,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 		if err := a.storeAndPutInForce(ctx, next, audit_log.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(nil))); err != nil {
 			return nil, err
 		}
-		a.core.Events.Emit(events.AccessProtectionRemoved, now, events.AccessProtectionEnded{Website: website, Scope: access.ScopeSite, Actor: actor, User: user, Reason: "removed"},
+		a.events.Emit(events.AccessProtectionRemoved, now, events.AccessProtectionEnded{Website: website, Scope: access.ScopeSite, Actor: actor, User: user, Reason: "removed"},
 			event_log.Index{Site: website, Summary: "maintenance mode off for " + website})
 		a.core.Log.Info("maintenance mode off", "website", website, "actor", actor)
 		return nil, nil
@@ -224,7 +227,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 		return nil, err
 	}
 	if old == nil {
-		a.core.Events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: access.ScopeSite, OwnNetworks: true, Actor: actor, User: user},
+		a.events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: access.ScopeSite, OwnNetworks: true, Actor: actor, User: user},
 			event_log.Index{Site: website, Summary: "maintenance mode on for " + website})
 		a.core.Log.Info("maintenance mode on", "website", website, "actor", actor)
 	}

@@ -51,7 +51,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 		isReleased: c.ForAgentAPI.Released,
 		NetClass:   func(ip netip.Addr) string { return s.geo.Lookup(ip).NetClass },
 		emit: func(id, typ string, t time.Time, data any, idx events.Index) {
-			c.Events.EmitWithID(id, typ, t, data, idx)
+			s.eventLog.EmitWithID(id, typ, t, data, idx)
 		},
 		Incident: c.ForBehaviour.Incident, FlushIncidents: c.ForAgentAPI.FlushIncidents}
 }

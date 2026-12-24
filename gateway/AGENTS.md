@@ -32,7 +32,7 @@ background. Management packages never wrap the hot path. The hot-path packages
 (`hotPathPackages` in `arch_test.go`) never import `store` or a management package. The request path
 never reads or writes SQLite: events and incidents reach `store` only through
 non-blocking sends to background writers (`gate.RunIncidents`, the
-`eventlog` writer), and `gate`/`feature/*` import `store` for record types
+module `schild.events`), and `gate`/`feature/*` import `store` for record types
 and injected callbacks, not for queries during a request.
 
 ## 2. Where new code goes

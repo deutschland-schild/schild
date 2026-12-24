@@ -269,7 +269,7 @@ func New(t testing.TB, o Options) *Harness {
 	h.Gateway = gw
 	h.SetupCode = h.CurrentSetupCode()
 	if !o.Listeners {
-		gw.Events.Validate = true
+		checkEvents(gw)
 		if o.BeforeLoops != nil {
 			o.BeforeLoops(gw)
 		}
@@ -326,7 +326,7 @@ func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddyplugin.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.hot_path", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.metrics", "schild.monitoring", "schild.storage"} {
+	for _, id := range []string{"schild.hot_path", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.events", "schild.metrics", "schild.monitoring", "schild.storage"} {
 		only[id] = all[id]
 	}
 	return only
@@ -450,7 +450,7 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 		opts.Log, opts.BodyTemp, opts.BotsNow = log, false, botsNow(o)
 		opts.BeforeLoops = func(started *core.Gateway) {
 			gw = started
-			gw.Events.Validate = true
+			checkEvents(gw)
 			if o.BeforeLoops != nil {
 				o.BeforeLoops(gw)
 			}
@@ -610,7 +610,7 @@ func (h *Harness) Visit(method, path, ip, ctype, body string) *http.Response {
 func (h *Harness) Flush() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	h.Gateway.Events.Flush(ctx)
+	flushEvents(ctx, h.Gateway)
 	h.Gateway.HotPath().FlushIncidents(ctx)
 }
 

@@ -49,7 +49,7 @@ type Options struct {
 	Store    *store.Store
 	Builder  Builder
 	Settings func() waf.CrowdsecSettings // in force now
-	Events   *event_log.Log
+	Events   event_log.EventLog
 	Log      *slog.Logger
 	Now      func() time.Time
 	// Decisions are the decisions of people and agents on single rules

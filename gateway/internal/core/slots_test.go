@@ -33,6 +33,7 @@ type slotModule struct {
 	steps *slotSteps
 	core  modules.SchildCore
 	store *store.Store // of Connect
+	log   event_log.EventLog
 }
 
 type slotSteps struct {
@@ -53,7 +54,8 @@ func (m *slotModule) Connect(others modules.Others) error {
 		return err
 	}
 	m.store = found.Database()
-	return nil
+	m.log, err = modules.FindOrAbsent(others, event_log.NoEventLog)
+	return err
 }
 
 func (m *slotModule) StartSlot() modules.StartSlot { return m.start }
@@ -80,7 +82,7 @@ func (m *slotModule) Stop() {
 	defer m.steps.mu.Unlock()
 	m.steps.stopped = append(m.steps.stopped, fmt.Sprint(m.stop, " ", strings.Join(open, " ")))
 	if m.stop == modules.StopSlotFeatures {
-		m.core.Events.Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, event_log.Index{})
+		m.log.Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, event_log.Index{})
 	}
 }
 
@@ -90,6 +92,15 @@ type slotListener struct{ slotModule }
 func (m *slotListener) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	_, err := m.slotModule.Build(ctx, c)
 	return m, err
+}
+
+func (m *slotListener) Connect(others modules.Others) error {
+	log, err := modules.FindOrAbsent(others, event_log.NeverWritesEvents)
+	if err != nil {
+		return err
+	}
+	log.ObserveEvents(m)
+	return m.slotModule.Connect(others)
 }
 
 func (m *slotListener) OnEventsStored([]*store.EventRow) {
@@ -147,8 +158,8 @@ func TestModulesStartAndStopInTheOrderOfTheirSlots(t *testing.T) {
 	}
 	want := []string{
 		fmt.Sprint(modules.StopSlotFeatures, " loops audit store"),
+		"event", // the event log stops in this slot too, before the module of the test
 		fmt.Sprint(modules.StopSlotEvents, " loops audit store"),
-		"event",
 		fmt.Sprint(modules.StopSlotListeners, " audit store"),
 		fmt.Sprint(modules.StopSlotCluster, " audit store"),
 		fmt.Sprint(modules.StopSlotMonitoring, " audit store"),
@@ -184,7 +195,7 @@ func TestAModuleWithoutASlotIsRefused(t *testing.T) {
 func TestTakersOfEventsAndRequestsStopAsListeners(t *testing.T) {
 	takers := 0
 	for _, m := range apptest.New(t, apptest.Options{}).Gateway.RunningModules() {
-		_, takesEvents := m.(modules.EventLogObserver)
+		_, takesEvents := m.(event_log.EventLogObserver)
 		_, takesRequests := m.(monitoring.RequestObserver)
 		if !takesEvents && !takesRequests {
 			continue

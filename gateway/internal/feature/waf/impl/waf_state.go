@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -71,7 +72,7 @@ func NewWAFState(c modules.SchildCore) *WAFState {
 // load reads the repositories and compiles the first rules. It fails when the rules of
 // rules.d do not compile: a gateway without them would let requests pass that the operator
 // blocks.
-func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store, hotPath hot_path.HotPath) error {
+func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store, eventLog events.EventLog, hotPath hot_path.HotPath) error {
 	c := s.core
 	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: hard_limits.DefaultLimits.Args}
 	var err error
@@ -81,7 +82,7 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database
 	s.Composer = registry.NewComposer(s.Engine, base, c.Log)
 	s.Composer.UseMetrics(s.metrics)
 	start := time.Now()
-	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: c.Events, Log: c.Log,
+	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.ForWAF.Config, Audit: c.Audit, SettingsChanged: c.ForWAF.SettingsChanged, Events: eventLog, Log: c.Log,
 		Now: c.ForWAF.Now, Mode: c.ForWAF.Mode, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: c.ForWAF.Websites})
 	if err != nil {
 		return err

@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/for_hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )
@@ -48,13 +49,18 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	if err != nil {
 		return err
 	}
-	if s.state.store == nil { // the same database through every reload, and the node may run
-		s.state.store = found.Database()
+	eventLog, err := modules.FindOrAbsent(others, events.NoEventLog)
+	if err != nil {
+		return err
+	}
+	if s.state.store == nil { // the same ones through every reload, and the node may run
+		s.state.store, s.state.events = found.Database(), eventLog
+		s.state.nameInEvents = s.state.identity.NameInEvents(s.state.core.Config().NodeName)
 		if s.enabled {
 			// From the start: no release on this node goes without its lift for
 			// the group (store/outbox.go).
 			s.state.store.ShareLifts()
-			s.state.core.ForCluster.NameGateway(s.state.identity.NameInEvents(s.state.core.Config().NodeName))
+			s.state.core.ForCluster.NameGateway(s.state.nameInEvents)
 		}
 	}
 	c := &s.connected

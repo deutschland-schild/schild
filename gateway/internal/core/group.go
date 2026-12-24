@@ -86,6 +86,5 @@ func (gw *Gateway) DrainTraffic() {
 
 // nameGateway is modules.ForCluster.NameGateway.
 func (gw *Gateway) nameGateway(name string) {
-	gw.Events.UseNode(name)
 	gw.Audit.UseNode(name)
 }

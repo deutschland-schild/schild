@@ -108,7 +108,6 @@ func (gw *Gateway) cleanupComponents() {
 // registerDefaultComponents wires Gateway's background loops and shutdown cleanups
 // into the explicit component lifecycle in a single readable place.
 func (gw *Gateway) registerDefaultComponents() {
-	gw.registerComponent(newLoopComponent("events", gw.Events.Run))
 	// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
 	gw.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
 	gw.registerComponent(newLoopComponent("summaries", func(ctx context.Context) {
@@ -120,10 +119,4 @@ func (gw *Gateway) registerDefaultComponents() {
 		})
 	}))
 	gw.registerComponent(newLoopComponent("audit", gw.Audit.Run))
-	if gw.mirror != nil {
-		gw.registerComponent(newCleanerComponent("event-mirror", func() error {
-			gw.mirror.Close()
-			return nil
-		}))
-	}
 }

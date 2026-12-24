@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
@@ -25,11 +26,11 @@ type HotPathState struct {
 	Connections *connlimit.Limiter
 
 	memory  memlimit.Result
-	metrics *metrics.Metrics // of the first config, see useMetrics
+	metrics *metrics.Metrics // of the first config, see connect
 	dataDir string
 	log     *slog.Logger
-	// inForce and usesMetrics make sure that only the first config sets up the gate.
-	inForce, usesMetrics sync.Once
+	// inForce and connected make sure that only the first config sets up the gate.
+	inForce, connected sync.Once
 
 	lifecycleLock  sync.Mutex // for all fields below
 	startedConfigs int
@@ -53,7 +54,6 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	s.Gate = gate.New(gate.Settings{Mode: cfg.Mode, Limits: hard_limits.Limits{Body: int64(cfg.WAF.RequestBodyLimitBytes), Raw: cfg.WAF.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
 		Body: bodies, Requests: requests, Resolver: c.ForHotPath.Resolver})
 	s.Gate.RulesOff = c.ForHotPath.RulesOff
-	s.Gate.Events = c.Events
 	s.Gate.Metrics = s.metrics
 	s.Gate.Log = c.Log
 	s.Gate.Summary = c.ForHotPath.Summary
@@ -62,10 +62,11 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	return s, nil
 }
 
-// useMetrics is called by every config. The metrics are the same in each, and requests
-// already use them after the first.
-func (s *HotPathState) useMetrics(m *metrics.Metrics) {
-	s.usesMetrics.Do(func() { s.metrics, s.Gate.Metrics = m, m })
+// connect is called by every config. The metrics and the event log are the same in each, and
+// requests already use them after the first. A request that ends on a replaced config writes
+// its event into this one too.
+func (s *HotPathState) connect(m *metrics.Metrics, eventLog events.EventLog) {
+	s.connected.Do(func() { s.metrics, s.Gate.Metrics, s.Gate.Events = m, m, eventLog })
 }
 
 // Destruct has nothing to close: the last stop ended the background work.
