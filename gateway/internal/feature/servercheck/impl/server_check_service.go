@@ -61,7 +61,7 @@ func (s *ServerCheckService) Connect(others modules.Others) error {
 		return err
 	}
 	s.db = found.Database().DB()
-	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(found.Database()))
 	return err
 }
 

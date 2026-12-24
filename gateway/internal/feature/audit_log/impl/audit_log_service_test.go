@@ -2,6 +2,7 @@ package impl
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -145,19 +146,59 @@ func TestOnceWritesAnEntryOneTimeForAKey(t *testing.T) {
 // Without the module a change is made, and its error comes back as it is.
 func TestNoAuditLogMakesTheChange(t *testing.T) {
 	ctx := audit_log.WithOrigin(t.Context(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
+	noAuditLog := audit_log.NoAuditLog(openTestStore(t))
 	made := 0
 	change := func(context.Context) error { made++; return store.ErrNotFound }
-	if err := audit_log.NoAuditLog.Change(ctx, audit_log.One("settings.set", "", "", nil, nil), change); err != store.ErrNotFound {
+	if err := noAuditLog.Change(ctx, audit_log.One("settings.set", "", "", nil, nil), change); err != store.ErrNotFound {
 		t.Errorf("Change: %v", err)
 	}
-	err := audit_log.NoAuditLog.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+	err := noAuditLog.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		rec.Add(allow("al_1", "203.0.113.7"))
 		return change(ctx)
 	})
 	if err != store.ErrNotFound || made != 2 {
 		t.Errorf("Tx: %v, %d changes made, want 2", err, made)
 	}
-	if ok, _ := audit_log.NoAuditLog.BudgetLeft("token"); !ok {
+	if ok, _ := noAuditLog.BudgetLeft("token"); !ok {
 		t.Error("a token may change nothing")
+	}
+}
+
+// A change of several writes is one transaction without the module too: when the second write
+// fails, the first is gone.
+func TestNoAuditLogRollsTheChangeBack(t *testing.T) {
+	database := openTestStore(t)
+	noAuditLog := audit_log.NoAuditLog(database)
+	ctx := audit_log.WithOrigin(t.Context(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
+	refused := func(ctx context.Context) error {
+		if err := database.Put(ctx, "first", []byte("1")); err != nil {
+			return err
+		}
+		return store.ErrNotFound
+	}
+	made := func(ctx context.Context) error { return database.Put(ctx, "first", []byte("1")) }
+	for name, run := range map[string]func(write func(ctx context.Context) error) error{
+		"Tx": func(write func(ctx context.Context) error) error {
+			return noAuditLog.Tx(ctx, func(ctx context.Context, _ *audit_log.Rec) error { return write(ctx) })
+		},
+		"Change": func(write func(ctx context.Context) error) error {
+			return noAuditLog.Change(ctx, audit_log.One("settings.set", "", "", nil, nil), write)
+		},
+	} {
+		if err := run(refused); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s: %v, want the error of the second write", name, err)
+		}
+		if value, err := database.Get(t.Context(), "first"); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s: the first write stayed: %q, %v", name, value, err)
+		}
+		if err := run(made); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if _, err := database.Get(t.Context(), "first"); err != nil {
+			t.Errorf("%s: a change that is made is not stored: %v", name, err)
+		}
+		if err := database.Delete(t.Context(), "first"); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

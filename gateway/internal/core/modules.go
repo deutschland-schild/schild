@@ -148,6 +148,9 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if err != nil {
 		return nil, err
 	}
+	if set.auditLog, err = modules.FindOrAbsent(set.running, audit_log.NoAuditLog(stored.Database())); err != nil {
+		return nil, err
+	}
 	if err := gw.useStorage(ctx, set, stored, next); err != nil {
 		return nil, err
 	}
@@ -179,9 +182,6 @@ func (set *moduleSet) connect() (err error) {
 		return err
 	}
 	if set.events, err = modules.FindOrAbsent(set.running, events.NoEventLog); err != nil {
-		return err
-	}
-	if set.auditLog, err = modules.FindOrAbsent(set.running, audit_log.NoAuditLog); err != nil {
 		return err
 	}
 	if set.recordsAppliedConfig, err = modules.FindOrAbsent(set.running, modules.NeverRecordsAppliedConfig); err != nil {

@@ -95,7 +95,7 @@ type AgentAPIService struct {
 // NewAgentAPIService counts on in state, which a reload hands from one config to the
 // next.
 func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
-	s := &AgentAPIService{apiConfig: apiConfig, core: c, runningWebsites: c.Websites, auditLog: audit_log.NoAuditLog, config: c.Config, log: c.Log,
+	s := &AgentAPIService{apiConfig: apiConfig, core: c, runningWebsites: c.Websites, config: c.Config, log: c.Log,
 		exceptions:    ruleset.NoRuleExceptions,
 		AgentAPIState: state, loops: background_loops.BackgroundLoops{Log: c.Log}, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
@@ -126,7 +126,7 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	s.Blocks.blocks, errs[7] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
 	s.inspections, errs[8] = modules.FindOrAbsent(others, waf.NoInspections)
 	s.eventLog, errs[9] = modules.FindOrAbsent(others, events.NoEventLog)
-	s.auditLog, errs[10] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.auditLog, errs[10] = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
 	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
 	s.allowlist, errs[12] = modules.FindOrAbsent[allowlist.Allowlist](others, allowlist.NoAllowlist)
 	s.exceptions, errs[13] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)

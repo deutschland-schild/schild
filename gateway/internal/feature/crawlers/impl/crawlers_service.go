@@ -65,7 +65,7 @@ func (s *CrawlersService) Connect(others modules.Others) (err error) {
 	if s.events, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
 		return err
 	}
-	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
 	return err
 }
 

@@ -55,7 +55,7 @@ func (s *WAFService) Connect(others modules.Others) error {
 	if s.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
 		return err
 	}
-	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog); err != nil {
+	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store)); err != nil {
 		return err
 	}
 	if s.hotPath, err = modules.FindRequired[hot_path.HotPath](others); err != nil {

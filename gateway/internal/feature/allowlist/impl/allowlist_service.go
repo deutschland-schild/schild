@@ -67,7 +67,7 @@ func (s *AllowlistService) Connect(others modules.Others) error {
 	}
 	s.store = found.Database()
 	s.endsBlocks = modules.All[behaviour.EndsBlocks](others)
-	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
 	return err
 }
 

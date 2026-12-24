@@ -24,7 +24,7 @@ func TestStopWithoutStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	rules, err := registry.NewRuleRegistry(t.Context(), registry.RuleRegistryOptions{Store: st, Audit: audit_log.NoAuditLog, Log: slog.New(slog.DiscardHandler)})
+	rules, err := registry.NewRuleRegistry(t.Context(), registry.RuleRegistryOptions{Store: st, Audit: audit_log.NoAuditLog(st), Log: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

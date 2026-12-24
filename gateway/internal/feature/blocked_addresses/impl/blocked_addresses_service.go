@@ -44,7 +44,7 @@ func (s *BlockedAddressesService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
 	return err
 }
 

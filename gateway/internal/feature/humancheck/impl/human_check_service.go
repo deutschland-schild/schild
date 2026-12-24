@@ -57,7 +57,7 @@ func (s *HumanCheckService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog); err != nil {
+	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store)); err != nil {
 		return err
 	}
 	if s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil); err != nil {

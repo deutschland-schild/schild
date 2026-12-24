@@ -59,7 +59,7 @@ func (m *slotModule) Connect(others modules.Others) error {
 	if m.log, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
 		return err
 	}
-	m.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	m.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(m.store))
 	return err
 }
 

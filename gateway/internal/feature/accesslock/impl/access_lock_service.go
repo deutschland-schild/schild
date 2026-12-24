@@ -64,7 +64,7 @@ func (a *AccessLockService) Connect(others modules.Others) error {
 	if a.events, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
 		return err
 	}
-	a.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	a.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(a.store))
 	return err
 }
 

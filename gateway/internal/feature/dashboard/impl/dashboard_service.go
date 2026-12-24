@@ -124,7 +124,7 @@ type DashboardState struct {
 func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
 	listener := ListenerOf(settings)
 	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), config: c.Config, log: c.Log, settings: settings,
-		audit: audit_log.NoAuditLog, RuleExceptions: ruleset.NoRuleExceptions, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
+		RuleExceptions: ruleset.NoRuleExceptions, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
 	if listener.Enabled && !c.NoListeners {
@@ -166,7 +166,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
 	s.inspections, errs[12] = modules.FindOrAbsent(others, waf.NoInspections)
 	s.events, errs[13] = modules.FindOrAbsent(others, event_log.NoEventLog)
-	s.audit, errs[14] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.audit, errs[14] = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
 	s.RuleExceptions, errs[15] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
 	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
 	return errors.Join(errs...)

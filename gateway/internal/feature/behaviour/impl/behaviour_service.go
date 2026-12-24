@@ -120,7 +120,7 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 	if m.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
 		return err
 	}
-	m.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	m.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(m.store))
 	return err
 }
 

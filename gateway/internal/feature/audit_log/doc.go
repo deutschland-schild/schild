@@ -10,7 +10,7 @@
 // # API
 //
 //   - AuditLog: a module finds it in Connect. In a build without this module it is NoAuditLog,
-//     and a change is made without an entry.
+//     and a change is made without an entry, still in one transaction.
 //   - Origin: who answers a call puts into the context where the call comes from (WithOrigin).
 //     The code that makes the change takes it from there.
 //   - SharesEntries: the group hands the entries on through it.

@@ -55,7 +55,7 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	if err != nil {
 		return err
 	}
-	auditLog, err := modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	auditLog, err := modules.FindOrAbsent(others, audit_log.NoAuditLog(found.Database()))
 	if err != nil {
 		return err
 	}

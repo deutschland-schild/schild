@@ -79,7 +79,7 @@ type listener struct {
 // website of the session in every query, and writes rule exceptions as the
 // portal key.
 func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
-	return &IntegrationAPIService{settings: settings, core: core, websites: core.Websites, auditLog: audit_log.NoAuditLog, log: core.Log,
+	return &IntegrationAPIService{settings: settings, core: core, websites: core.Websites, log: core.Log,
 		exceptions: ruleset.NoRuleExceptions, IntegrationAPIState: state}
 }
 
@@ -97,7 +97,7 @@ func (s *IntegrationAPIService) Connect(others modules.Others) error {
 		s.monitoringNumbers = n.Group()
 	}
 	s.pages, errs[1] = modules.FindOrAbsent[dashboard.Pages](others, nil)
-	s.auditLog, errs[2] = modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	s.auditLog, errs[2] = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
 	s.exceptions, errs[3] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
 	s.endpoints = modules.All[integrationapi.ProvidesIntegrationEndpoints](others)
 	return errors.Join(errs...)

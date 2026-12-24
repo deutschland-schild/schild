@@ -72,17 +72,23 @@ type SharesEntries interface {
 }
 
 // NoAuditLog is the audit log of a build without this module: a change is made and nobody
-// writes it down.
-var NoAuditLog AuditLog = noAuditLog{}
+// writes it down. It is still one transaction of schild.db, so a change that is refused halfway
+// leaves nothing behind. That is why it needs the database.
+func NoAuditLog(database *store.Store) AuditLog { return noAuditLog{database: database} }
 
-type noAuditLog struct{}
-
-func (noAuditLog) Tx(ctx context.Context, f func(ctx context.Context, rec *Rec) error) error {
-	return f(ctx, new(Rec))
+type noAuditLog struct {
+	database *store.Store
 }
 
-func (noAuditLog) Change(ctx context.Context, _ func(o Origin) []AuditEntry, write func(ctx context.Context) error) error {
-	return write(ctx)
+func (n noAuditLog) Tx(ctx context.Context, f func(ctx context.Context, rec *Rec) error) error {
+	return n.database.InTx(ctx, func(ctx context.Context) error { return f(ctx, new(Rec)) })
+}
+
+func (n noAuditLog) Change(ctx context.Context, entries func(o Origin) []AuditEntry, write func(ctx context.Context) error) error {
+	if _, ok := OriginOf(ctx); !ok || entries == nil {
+		return write(ctx)
+	}
+	return n.database.InTx(ctx, write)
 }
 
 func (noAuditLog) Write(context.Context, ...AuditEntry) error { return nil }

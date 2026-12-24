@@ -30,7 +30,7 @@ func (s *StorageService) Connect(others modules.Others) (err error) {
 	if s.monitoring, err = modules.FindOrAbsent(others, monitoring.NoMonitoring); err != nil {
 		return err
 	}
-	audit, err := modules.FindOrAbsent(others, audit_log.NoAuditLog)
+	audit, err := modules.FindOrAbsent(others, audit_log.NoAuditLog(s.database))
 	if err != nil {
 		return err
 	}
