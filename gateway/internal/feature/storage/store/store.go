@@ -160,7 +160,7 @@ func Open(path string) (*Store, error) { return openDB(path, false, nil) }
 
 // OpenMigrate is Open for the gateway's start (`schild run`, which holds
 // the gateway lock of the data directory): a database of an older release
-// is copied to BackupPath and upgraded in one transaction (ADR-0011). log may be
+// is copied to backupPath and upgraded in one transaction (ADR-0011). log may be
 // nil.
 func OpenMigrate(path string, log *slog.Logger) (*Store, error) { return openDB(path, true, log) }
 

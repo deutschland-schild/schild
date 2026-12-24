@@ -90,7 +90,7 @@ func TestBudgetHintAndOK(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "other.log"), make([]byte, mib), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := UsedBytes(dir); got != 300*mib {
+	if got := usedBytes(dir); got != 300*mib {
 		t.Fatalf("used %d", got)
 	}
 	// 10 GB cap on a 20 GiB disk with 9 GiB available: the remaining

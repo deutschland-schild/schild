@@ -109,7 +109,7 @@ func insertEventsTx(ctx context.Context, tx *txn, rows []*EventRow) (int64, []*E
 	var inserted []*EventRow
 	for _, e := range rows {
 		res, err := st.ExecContext(ctx, e.ID, ms(e.Time), e.Type, e.IP, ipKey(e.IP), e.Country, e.ASN, e.Method, e.Host, e.Path, e.Status, e.Score,
-			e.Outcome, joinList(e.Rules), e.Incident, e.Session, e.UA, e.Summary, e.Body, e.Site, EventClass(e))
+			e.Outcome, joinList(e.Rules), e.Incident, e.Session, e.UA, e.Summary, e.Body, e.Site, eventClass(e))
 		if err != nil {
 			return 0, nil, err
 		}
@@ -176,10 +176,10 @@ type EventFilter struct {
 	Match        func(*EventRow) bool
 }
 
-// MatchScanMax bounds the rows ListEvents reads for one page when the
+// matchScanMax bounds the rows ListEvents reads for one page when the
 // filter has a Match: a page may then hold fewer rows than asked, with a
 // cursor to continue.
-const MatchScanMax = 20000
+const matchScanMax = 20000
 
 // where renders the filter as SQL text from constant fragments and "?"
 // placeholders; every filter value is a bound argument, never SQL text.
@@ -325,7 +325,7 @@ func (s *Store) ListEvents(ctx context.Context, f EventFilter, cursor int64, lim
 }
 
 // listMatching reads pages of the SQL filter newest first and keeps the
-// rows f.Match accepts, until limit rows or MatchScanMax rows read; next
+// rows f.Match accepts, until limit rows or matchScanMax rows read; next
 // then continues below the last row read.
 func (s *Store) listMatching(ctx context.Context, f EventFilter, cursor int64, limit int) ([]*EventRow, int64, error) {
 	match := f.Match
@@ -355,7 +355,7 @@ func (s *Store) listMatching(ctx context.Context, f EventFilter, cursor int64, l
 			return out, 0, nil
 		}
 		cursor = next
-		if scanned >= MatchScanMax {
+		if scanned >= matchScanMax {
 			return out, cursor, nil
 		}
 	}

@@ -245,7 +245,7 @@ func TestAgentCallLogNeverPushesOutEvents(t *testing.T) {
 	}
 	// Twice the ring of successful calls with large fields.
 	batch := make([]AgentCall, 0, 1000)
-	for i := 0; i < 2*AgentCallsMax; i++ {
+	for i := 0; i < 2*agentCallsMax; i++ {
 		batch = append(batch, AgentCall{TokenID: "tok_test", Time: now, Op: "getMonitoringNow" + strings.Repeat("x", 100), Status: 200, Rows: 1, Bytes: 1000})
 		if len(batch) == cap(batch) {
 			if err := s.LogAgentCalls(ctx, batch); err != nil {
@@ -256,8 +256,8 @@ func TestAgentCallLogNeverPushesOutEvents(t *testing.T) {
 	}
 	var n int
 	_ = s.DB().QueryRow(`SELECT COUNT(*) FROM agent_calls`).Scan(&n)
-	if n != AgentCallsMax {
-		t.Fatalf("call log has %d rows, want the ring of %d", n, AgentCallsMax)
+	if n != agentCallsMax {
+		t.Fatalf("call log has %d rows, want the ring of %d", n, agentCallsMax)
 	}
 	// A size cap below the call log: the call log is trimmed (at most its
 	// older half per pass, never wiped, ADR-0011), the events stay.
@@ -276,10 +276,10 @@ func TestAgentCallLogNeverPushesOutEvents(t *testing.T) {
 		}
 	}
 	_ = s.DB().QueryRow(`SELECT COUNT(*) FROM agent_calls`).Scan(&n)
-	if n == AgentCallsMax || n < AgentCallsMax/2 {
+	if n == agentCallsMax || n < agentCallsMax/2 {
 		t.Fatalf("call log has %d rows after the pass, want trimmed to at least its newer half", n)
 	}
-	if res.Cap == nil || res.Cap.Calls != AgentCallsMax-n {
+	if res.Cap == nil || res.Cap.Calls != agentCallsMax-n {
 		t.Fatalf("cap result %+v", res.Cap)
 	}
 	// The newest call survives.
