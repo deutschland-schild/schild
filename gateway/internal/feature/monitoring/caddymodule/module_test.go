@@ -197,7 +197,7 @@ func TestFailedReloadLeavesTheCounting(t *testing.T) {
 // TestRefusedConfigs: the files close with the last config that has them, also
 // when none of them started.
 func TestRefusedConfigs(t *testing.T) {
-	c := core(t)
+	c, _ := core(t)
 	first, endFirst := test_config.New(t, c)
 	second, endSecond := test_config.New(t, c)
 	a, err := new(caddymodule.MonitoringServiceFactory).Build(t.Context(), first)
@@ -229,15 +229,46 @@ func TestRefusedConfigs(t *testing.T) {
 	}
 }
 
+// TestRetentionBoundsTheRequests: what people changed of the retention lies in schild.db, so
+// it is known from Load on. Build deletes nothing that it still keeps.
+func TestRetentionBoundsTheRequests(t *testing.T) {
+	gateway, storage := core(t)
+	gateway.Config = func() *config.Site { return &config.Site{Retention: config.Retention{RawIPDays: 1, EventsDays: 1}} }
+	c, end := test_config.New(t, gateway)
+	defer end()
+	m := new(caddymodule.MonitoringServiceFactory)
+	m.SetDefaults()
+	service, err := m.Build(t.Context(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep := func() int {
+		return service.(monitoring.Monitoring).Requests().(*request_ring.RequestRing).Stats().KeepHours
+	}
+	if keep() != m.Requests.KeepHours || keep() <= 24 {
+		t.Fatalf("%d hours after Build, want the %d of the settings", keep(), m.Requests.KeepHours)
+	}
+	if err := test_config.Load(t, service, storage); err != nil {
+		t.Fatal(err)
+	}
+	if keep() != 24 {
+		t.Errorf("%d hours after Load, want the one day of the retention", keep())
+	}
+}
+
 // TestCleanupInAnyOrder: the state can be given back before the gateway stops, or
 // after it as the core does. What the gateway takes until it stops is
 // written, and nothing is taken later.
 func TestCleanupInAnyOrder(t *testing.T) {
 	for _, cleanupFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("cleanup first %v", cleanupFirst), func(t *testing.T) {
-			c, cleanup := test_config.New(t, core(t))
+			gateway, storage := core(t)
+			c, cleanup := test_config.New(t, gateway)
 			running, err := new(caddymodule.MonitoringServiceFactory).Build(t.Context(), c)
 			if err != nil {
+				t.Fatal(err)
+			}
+			if err := test_config.Load(t, running, storage); err != nil {
 				t.Fatal(err)
 			}
 			running.Start()
@@ -284,8 +315,8 @@ func TestCleanupInAnyOrder(t *testing.T) {
 	}
 }
 
-// core is what a gateway gives the module before anything runs.
-func core(t *testing.T) modules.SchildCore {
+// core is what a gateway gives the module before anything runs, and its storage.
+func core(t *testing.T) (modules.SchildCore, modules.SchildService) {
 	t.Helper()
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "schild.db"))
@@ -294,9 +325,9 @@ func core(t *testing.T) modules.SchildCore {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	cfg, log := &config.Site{}, slog.New(slog.DiscardHandler)
-	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), Store: st, DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
+	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
 		Events: eventlog.New(st, "test", nil, log), Started: time.Now(),
-		ForMonitoring: modules.ForMonitoring{EvalSlots: func() (used, most int64) { return 0, 1 }, StoreCapUnreachable: func() bool { return false }}}
+		ForMonitoring: modules.ForMonitoring{EvalSlots: func() (used, most int64) { return 0, 1 }}}, test_config.Storage(st)
 }
 
 // aTick waits for the first second of the counting: a monitor that ends before it

@@ -188,6 +188,14 @@ func newEmptyRequestRing(cfg RequestRingConfig) *RequestRing {
 		pinnedVisitors: map[[8]byte]pinnedSpan{}, visitorKeys: map[netip.Prefix][8]byte{}, closing: make(chan *segmentFile, 64), done: make(chan struct{}), flushRequests: make(chan chan struct{}), forgetRequests: make(chan chan struct{}), rawRatio: 4, userAgents: map[string]string{}}
 }
 
+// SetKeepHours bounds the ages as RequestRingConfig does, and deletes what is older now.
+// Only before Start.
+func (r *RequestRing) SetKeepHours(keep, pins int) {
+	r.cfg.KeepHours, r.cfg.PinKeepHours = keep, pins
+	applyDefaults(&r.cfg)
+	r.retain(r.cfg.Now())
+}
+
 // indexDir reads the ring directory: stale temp files are removed, raw files
 // left by a crash are compressed, closed files are indexed, and unreadable
 // files are removed with a warning.
