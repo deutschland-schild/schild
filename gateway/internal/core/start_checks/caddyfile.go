@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
@@ -48,7 +47,7 @@ func membershipIn(path string) (*cluster.Membership, error) {
 	if err := config_file.ModuleSettings(path, "cluster", &settings); err != nil {
 		return nil, err
 	}
-	return core.MembershipFromSettings(settings)
+	return caddy_config.MembershipFromSettings(settings)
 }
 
 // localChecks are the notes of `schild preflight` beyond the key check:

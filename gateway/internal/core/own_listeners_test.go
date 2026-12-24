@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // No two listeners of schild share an address (ADR-0007), also when one lies in
@@ -43,7 +44,7 @@ func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		err = core.CheckModuleListeners(cfg, apptest.LoadModulesWith(t, caddyplugin.Modules(), c.settings).Factories)
+		err = caddy_config.CheckModuleListeners(cfg, apptest.LoadModulesWith(t, caddyplugin.Modules(), c.settings).Factories)
 		if (err == nil) != (c.refused == nil) {
 			t.Errorf("%s: %v", c.name, err)
 		}

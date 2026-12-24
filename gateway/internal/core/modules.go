@@ -12,6 +12,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -109,7 +110,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if next == nil {
 		next = gw.Config()
 	}
-	if err := CheckModuleListeners(next, from); err != nil {
+	if err := caddy_config.CheckModuleListeners(next, from); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), settings: loaded.Settings, atConfigEnd: loaded.AtConfigEnd}

@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"net/netip"
 	"strings"
 	"time"
@@ -10,7 +9,6 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -100,7 +98,7 @@ func (gw *Gateway) Draining() bool {
 // running requests finish within cluster.drain.grace_s. From here on no
 // Caddyfile is loaded any more, in a group or not.
 func (gw *Gateway) DrainTraffic() {
-	gw.ingress.stop()
+	gw.ingress.Stop()
 	g := gw.Group()
 	if g == nil || gw.opts.NoListeners {
 		return
@@ -120,34 +118,10 @@ func (gw *Gateway) DrainTraffic() {
 // would break the tables of the first. Nil outside those tests.
 var testGroupHashKey *[16]byte
 
-const clusterModule = "schild.cluster"
-
 // joinerOf is the module of the group in the modules of a config, nil without it.
 func joinerOf(loaded map[string]modules.SchildServiceFactory) group.Joiner {
-	joiner, _ := loaded[clusterModule].(group.Joiner)
+	joiner, _ := loaded[caddy_config.ClusterModule].(group.Joiner)
 	return joiner
-}
-
-// membershipOf is nil for a gateway that runs alone, also in a build without the module.
-func membershipOf(loaded map[string]modules.SchildServiceFactory) *group.Membership {
-	if joiner := joinerOf(loaded); joiner != nil {
-		return joiner.Membership()
-	}
-	return nil
-}
-
-// MembershipFromSettings is what the JSON of the module schild.cluster says, for who has no
-// gateway: the adapter and the commands of the host. nil: no group. Settings for a
-// module that the build lacks are an error, a gateway of a group never runs alone.
-func MembershipFromSettings(settings json.RawMessage) (*group.Membership, error) {
-	if len(settings) == 0 {
-		return nil, nil
-	}
-	m, err := caddymodule.LoadModule(clusterModule, settings)
-	if err != nil {
-		return nil, err
-	}
-	return membershipOf(map[string]modules.SchildServiceFactory{clusterModule: m}), nil
 }
 
 // checkSameGroup refuses a reload that changes the settings of the group.

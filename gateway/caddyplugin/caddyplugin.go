@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
@@ -41,7 +42,7 @@ type App struct {
 	Site json.RawMessage `json:"site,omitempty"`
 	// Caddyfile is the Caddyfile that gave the sites of the config.
 	// `--adapter schild` sets it when the schild.yaml names one.
-	Caddyfile *core.Caddyfile `json:"caddyfile,omitempty"`
+	Caddyfile *caddy_config.Caddyfile `json:"caddyfile,omitempty"`
 	// ModulesRaw are the settings of the modules of Schild. Every module of the build
 	// runs, one that is not named here with its defaults.
 	ModulesRaw caddy.ModuleMap `json:"modules,omitempty" caddy:"namespace=schild"`

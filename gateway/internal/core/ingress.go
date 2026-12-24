@@ -1,138 +1,17 @@
 package core
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"fmt"
 	"slices"
-	"strings"
-	"sync"
 
-	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 )
 
-// runningIngress is the Caddyfile this gateway runs with.
-type runningIngress struct {
-	mu  sync.Mutex
-	cur ingressInForce
-}
-
-// ingressInForce is what runs at one moment.
-type ingressInForce struct {
-	json    []byte // the config Caddy runs; nil before the start and from the stop on
-	storage string
-	// text is the Caddyfile of the operator, additional the config that was
-	// put behind it.
-	text       []byte
-	additional string
-	sha        string // SHA-256 of both, hex
-}
-
-func (r *runningIngress) now() ingressInForce {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.cur
-}
-
-// set: Caddy runs n.
-func (r *runningIngress) set(n *nextIngress) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.cur = ingressInForce{json: n.ing.JSON, storage: n.ing.StorageRoot, text: n.text, additional: n.additional, sha: textSHA(caddy_config.WithAdditionalCaddyfile(n.text, n.additional))}
-}
-
-// stop refuses every later load.
-func (r *runningIngress) stop() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.cur.json = nil
-}
-
-func textSHA(text []byte) string {
-	h := sha256.Sum256(text)
-	return hex.EncodeToString(h[:])
-}
-
-func sameStorage(running ingressInForce, ing *caddy_config.Ingress) error {
-	if ing.StorageRoot == running.storage {
-		return nil
-	}
-	return fmt.Errorf("the certificate storage changes from %s to %s, that needs a restart", running.storage, ing.StorageRoot)
-}
-
-// sameListeners refuses a config that listens elsewhere than the running one.
-func sameListeners(running, next []byte) error {
-	old, err := caddy_config.ListenAddresses(running)
-	if err != nil {
-		return err
-	}
-	now, err := caddy_config.ListenAddresses(next)
-	if err != nil {
-		return err
-	}
-	if slices.Equal(old, now) {
-		return nil
-	}
-	return fmt.Errorf("the listen addresses change from %s to %s, that needs a restart", strings.Join(old, ", "), strings.Join(now, ", "))
-}
-
 // checkLocked refuses a config that takes a website with an access lock or a
 // maintenance mode out of how it is served. Called while the changes are paused.
-func (gw *Gateway) checkLocked(running ingressInForce, next *sites.View, nextJSON []byte) error {
-	gone, err := gw.lockedAndGone(running, gw.Sites.View(), next, nextJSON)
-	if err != nil {
-		return err
-	}
-	if len(gone) > 0 {
-		return fmt.Errorf("the access lock or the maintenance mode is on for %s, and the new Caddyfile changes how its names are served. While it is on, every block that serves a name of the website stays as it is: its own blocks, and a block that shares a name with it (a wildcard host, the block without a host). So do the settings of its server and the TLS settings for its names. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), or leave these blocks as they are", strings.Join(gone, ", "))
-	}
-	return nil
-}
-
-// lockedAndGone returns the websites with an access lock or a maintenance
-// mode that next would not serve as cur does. nextJSON is the config of
-// next, with the websites bound. Called while the changes are paused.
-//
-// Such a website has to be served by the same routes as before: everything
-// in the config that can decide a request for one of its names stays as it
-// is (caddy_config.RoutesServing). Comparing the Caddyfile block by block missed
-// a way out in every review: the order Caddy gives the blocks, a path, a
-// port, a branch without schild, the errors of a block.
-func (gw *Gateway) lockedAndGone(running ingressInForce, cur, next *sites.View, nextJSON []byte) ([]string, error) {
-	var out []string
-	for _, id := range gw.lockedWebsites() {
-		old, ok := cur.Website(id)
-		if !ok {
-			continue // was not in force before either
-		}
-		if now, ok := next.Website(id); !ok || now.Protection != websites.Protected {
-			out = append(out, id)
-			continue
-		}
-		anyName := cur.ID("") == id
-		was, err := caddy_config.RoutesServing(running.json, old.Hosts, anyName)
-		if err != nil {
-			return nil, err
-		}
-		now, err := caddy_config.RoutesServing(nextJSON, old.Hosts, anyName)
-		if err != nil {
-			return nil, err
-		}
-		// The routes, and the blocks the websites of these names come
-		// from: a schild handler without a website of its own looks the
-		// Host up in them.
-		// The order of the websites decides a name that two wildcard hosts
-		// match equally well.
-		if !slices.Equal(was, now) ||
-			!slices.Equal(caddy_config.BlocksServing(cur.Blocks, old.Hosts, anyName), caddy_config.BlocksServing(next.Blocks, old.Hosts, anyName)) ||
-			!slices.Equal(caddy_config.WebsitesServing(cur.Websites(), old.Hosts, anyName), caddy_config.WebsitesServing(next.Websites(), old.Hosts, anyName)) {
-			out = append(out, id)
-		}
-	}
-	return out, nil
+func (gw *Gateway) checkLocked(running caddy_config.InForce, next *caddy_config.CheckedCaddyfile) error {
+	return running.CheckLockedWebsites(gw.lockedWebsites(), gw.Sites.View(), next)
 }
 
 // lockedWebsites lists the ids with an access lock or a maintenance mode,

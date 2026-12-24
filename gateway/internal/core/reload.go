@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
@@ -54,7 +55,7 @@ type SiteChange struct {
 	base map[string]any
 	// next is the Caddyfile that comes with it, nil without one. routes: it
 	// is a load of the routes, and the Caddyfile of the operator is as before.
-	next   *nextIngress
+	next   *caddy_config.CheckedCaddyfile
 	routes bool
 	// site are the settings with the change, modules those made for them (nil:
 	// the ones that run stay).
@@ -72,7 +73,7 @@ type SiteChange struct {
 // schild does not know them (an xcaddy build). It changes nothing. Until
 // Apply or Discard the changes of the services stay paused, such as those of an
 // access lock. After an error they are not.
-func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file *Caddyfile, ownSites bool, loaded LoadedModules) (checked *SiteChange, err error) {
+func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file *caddy_config.Caddyfile, ownSites bool, loaded LoadedModules) (checked *SiteChange, err error) {
 	c, err := gw.CheckSite(path, body)
 	if err != nil {
 		return nil, err
@@ -245,8 +246,8 @@ func (gw *Gateway) replaceModules(ctx context.Context, set *moduleSet) {
 
 func (c *SiteChange) applyCaddyfile(ctx context.Context) {
 	gw := c.gw
-	changed := !bytes.Equal(gw.ingress.now().json, c.next.ing.JSON)
-	left := gw.settingsLeft(gw.Sites.View(), c.next.view)
+	changed := !bytes.Equal(gw.ingress.Now().JSON, c.next.Ingress.JSON)
+	left := gw.settingsLeft(gw.Sites.View(), c.next.View)
 	gw.putInForce(c.next)
 	if len(left) > 0 {
 		gw.log.Warn("no website has these names any more, so their browser check and their crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name", "names", left)
@@ -256,7 +257,7 @@ func (c *SiteChange) applyCaddyfile(ctx context.Context) {
 	}
 	gw.auditLoaded(ctx, c.next)
 	if changed {
-		gw.logIngressRuns(gw.Config(), c.next.ing)
+		gw.logIngressRuns(gw.Config(), c.next.Ingress)
 	}
 }
 

@@ -110,8 +110,8 @@ var (
 // IngressInForce is what this gateway runs: the config, the Caddyfile and the
 // config behind it.
 func (gw *Gateway) IngressInForce() (cfgJSON, text []byte, additional string) {
-	n := gw.ingress.now()
-	return n.json, n.text, n.additional
+	n := gw.ingress.Now()
+	return n.JSON, n.Text, n.Additional
 }
 
 // ReleaseMemory is the memory of releases of a node (noteReleased,
