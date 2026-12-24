@@ -2,7 +2,7 @@
 // for data-centre addresses that come back), with their expiry (FEAT-05 amendment, 2026-10-29).
 // They are reloaded at the start, so a restart never ends them early. A row goes when the
 // block ends or is released, or when the address is deleted (Art. 17 GDPR) or allowlisted.
-// for_storage defines the table.
+// behaviour_tables defines the table.
 package stored_blocks
 
 import (

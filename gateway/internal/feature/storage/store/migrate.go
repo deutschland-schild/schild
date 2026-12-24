@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl/audit_log_tables"
-	behaviour_tables "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_tables"
 )
 
 // Schema versions of schild.db (ADR-0011).

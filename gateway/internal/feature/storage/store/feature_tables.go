@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	behaviour_tables "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_tables"
 	dashboard_tables "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/for_storage"
 	events_tables "github.com/deutschland-schild/schild/gateway/internal/feature/events/for_storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/table_definitions"

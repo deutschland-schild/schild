@@ -1,6 +1,6 @@
-// Package for_storage defines the table of the blocks that behaviour keeps over a restart. The
+// Package behaviour_tables defines the table of the blocks that behaviour keeps over a restart. The
 // queries are in impl/stored_blocks.
-package for_storage
+package behaviour_tables
 
 import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/table_definitions"
