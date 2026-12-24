@@ -5,9 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -104,7 +102,7 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 	case gw.opts.Caddyfile != nil:
 		err = errors.New("ingress: this gateway runs a Caddyfile that schild checks, and the config comes without one: load it with schild reload")
 	case ownSites:
-		err = gw.checkNothingLocked()
+		err = gw.configFor(c.site, loaded.Factories).CheckUnknownSites()
 	case !c.site.CaddyIngress():
 		err = gw.checkUpstream(c.site, loaded.Factories)
 	}
@@ -138,21 +136,6 @@ func (gw *Gateway) settingsFile() map[string]any {
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	return gw.base
-}
-
-// checkNothingLocked refuses a config with sites schild does not know while a
-// website has an access lock or a maintenance mode: the config may serve it
-// without them. Called while the changes are paused.
-func (gw *Gateway) checkNothingLocked() error {
-	cur := gw.Sites.View()
-	on := slices.DeleteFunc(gw.lockedWebsites(), func(id string) bool {
-		_, ok := cur.Website(id)
-		return !ok
-	})
-	if len(on) == 0 {
-		return nil
-	}
-	return fmt.Errorf("the access lock or the maintenance mode is on for %s, and schild cannot tell whether the new config still serves it that way. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), then reload", strings.Join(on, ", "))
 }
 
 // HotPath is that of the new config. The handlers of the config keep it, so it is not the

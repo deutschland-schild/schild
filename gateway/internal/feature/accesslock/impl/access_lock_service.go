@@ -7,9 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/netip"
-	"slices"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
@@ -71,38 +69,14 @@ func (a *AccessLockService) Load(ctx context.Context) error {
 	if a.loaded {
 		return nil
 	}
-	stored := NewPersistentAccessLockState()
-	raw, err := a.store.Get(ctx, StoreKey)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-	case err != nil:
-		return fmt.Errorf("access lock: %w", err)
-	default:
-		if err := json.Unmarshal(raw, stored); err != nil {
-			return fmt.Errorf("access lock: %w", err)
-		}
-		if stored.Entries == nil {
-			stored.Entries = map[string]*accesslock.StoredAccessProtection{}
-		}
-		// FEAT-09: what the maintenance switch stored as a protection before is
-		// the maintenance mode now. Same effect, and the website is free for a
-		// protection of its own.
-		moved := false
-		for website, protection := range stored.Entries {
-			if isMaintenanceStoredAsProtection(protection.Protection) {
-				if stored.Maintenance == nil {
-					stored.Maintenance = map[string]*accesslock.StoredMaintenance{}
-				}
-				stored.Maintenance[website] = &accesslock.StoredMaintenance{Message: protection.Protection.Message, UpdatedAt: protection.UpdatedAt, Actor: protection.Actor, User: protection.User}
-				delete(stored.Entries, website)
-				moved = true
-			}
-		}
-		if moved {
-			if b, err := json.Marshal(stored); err == nil {
-				if err := a.store.Put(ctx, StoreKey, b); err != nil {
-					return fmt.Errorf("access lock: %w", err)
-				}
+	stored, moved, err := readStoredLocks(ctx, a.store)
+	if err != nil {
+		return err
+	}
+	if moved {
+		if b, err := json.Marshal(stored); err == nil {
+			if err := a.store.Put(ctx, StoreKey, b); err != nil {
+				return fmt.Errorf("access lock: %w", err)
 			}
 		}
 	}
@@ -154,13 +128,6 @@ func (a *AccessLockService) IntegrationEndpoints() []integrationapi.Endpoint {
 func (a *AccessLockService) PauseChanges() { a.changeLock.Lock() }
 
 func (a *AccessLockService) ResumeChanges() { a.changeLock.Unlock() }
-
-// LockedWebsites are the websites with an access lock or a maintenance mode.
-func (a *AccessLockService) LockedWebsites() []string {
-	inForce := a.Current()
-	websites := slices.Collect(maps.Keys(inForce.Entries))
-	return slices.AppendSeq(websites, maps.Keys(inForce.Maintenance))
-}
 
 func (a *AccessLockService) SetAccess(ctx context.Context, website string, change accesslock.AccessLockChange) (*accesslock.StoredAccessProtection, error) {
 	a.changeLock.Lock()
@@ -373,7 +340,6 @@ var (
 	_ modules.SchildService                       = (*AccessLockService)(nil)
 	_ modules.ConnectsToOthers                    = (*AccessLockService)(nil)
 	_ modules.LoadsStoredState                    = (*AccessLockService)(nil)
-	_ modules.LocksWebsites                       = (*AccessLockService)(nil)
 	_ modules.PausesChangesDuringReload           = (*AccessLockService)(nil)
 	_ accesslock.AccessLocks                      = (*AccessLockService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AccessLockService)(nil)

@@ -36,6 +36,15 @@ type ChecksCaddyConfig interface {
 	CheckCaddyConfig(next, running []byte, of CaddyConfigFor) (warnings []string, err error)
 }
 
+// ChecksUnknownSites is a SchildServiceFactory that can refuse a reload to a config whose
+// sites the operator wrote in the JSON of Caddy, for a Caddy built with the plugin. Schild
+// does not know these sites, so ChangesCaddyConfig and ChecksCaddyConfig are not asked.
+type ChecksUnknownSites interface {
+	// CheckUnknownSites refuses the config with an error. of has the running websites and
+	// not those of the config.
+	CheckUnknownSites(of CaddyConfigFor) error
+}
+
 // CaddyConfigFor says for which gateway a config of Caddy is made: what the rules of the
 // modules need and the JSON does not say.
 type CaddyConfigFor struct {

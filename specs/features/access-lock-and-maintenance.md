@@ -43,7 +43,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/accesslock/impl/` (the Caddy module `schild.accesslock`; a build without it closes no website), `gateway/internal/feature/accesslock/for_hot_path/` (its stage of the hot path with the pages and the login), `gateway/internal/feature/accesslock/impl/command_lock.go`, `dashboard/apps/client-dashboard/src/views/WebsiteAccessView.vue`
+- **Implementation:** `gateway/internal/feature/accesslock/impl/` (the Caddy module `schild.accesslock`; a build without it closes no website), `gateway/internal/feature/accesslock/for_hot_path/` (its stage of the hot path with the pages and the login), `gateway/internal/feature/accesslock/for_caddy_config/` (a reload keeps the routes of a locked website), `gateway/internal/feature/accesslock/impl/command_lock.go`, `dashboard/apps/client-dashboard/src/views/WebsiteAccessView.vue`
 - **Contracts:** `contract/access/`, `contracts/vectors/access-gate/`
-- **Tests:** `gateway/internal/feature/accesslock/{for_hot_path,impl}/*_test.go`, `gateway/internal/feature/hot_path/impl/gate/access_test.go`, `gateway/internal/host/failopen/*_test.go`
+- **Tests:** `gateway/internal/feature/accesslock/{caddymodule,for_caddy_config,for_hot_path,impl}/*_test.go`, `gateway/internal/feature/hot_path/impl/gate/access_test.go`, `gateway/internal/host/failopen/*_test.go`
 - **Related ADRs:** [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)
