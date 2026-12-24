@@ -14,7 +14,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
 // The group of ADR-0010: what happened is on every node. Every node
@@ -116,11 +116,14 @@ type requestsAnswer struct {
 	Epoch string `json:"epoch"`
 	// First is the lowest number that cannot have left the answering node
 	// with a deleted segment, Next the cursor for the following question.
-	First uint64                 `json:"first"`
-	Next  uint64                 `json:"next"`
-	Rows  []reqring.RequestEntry `json:"rows"`
+	First uint64 `json:"first"`
+	Next  uint64 `json:"next"`
+	// Rows are the requests, in the form of the answer (group.SharesRequests).
+	Rows json.RawMessage `json:"rows"`
 	// Heads: how far the answering node's own data went (heads.go).
 	Heads *heads `json:"heads,omitempty"`
+	// compact is the form the answer came in.
+	compact bool
 }
 
 type groupData struct {
@@ -188,47 +191,9 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 		}
 		return json.Marshal(incidentsAnswer{Rows: rows})
 	})
-	if s.requests != nil {
-		s.requests.Tee(requestsLog, requestsLogBytes)
-		node.OnAsk(askRequests, func(from string, body []byte) ([]byte, error) {
-			var q requestsQuestion
-			if err := json.Unmarshal(body, &q); err != nil {
-				return nil, err
-			}
-			block := q.Enc == encBlock && !g.asBuildBefore()
-			limit, size := requestsBatch, requestsBytes
-			if block {
-				limit, size = requestsBlockBatch, requestsBlockBytes
-				if q.Limit > 0 && q.Limit < limit {
-					limit = q.Limit
-				}
-			}
-			own := g.ownHeads()
-			rows, first, next := s.requests.Served(q.After, limit, size)
-			if rows == nil {
-				rows = []reqring.RequestEntry{}
-			}
-			now := time.Now()
-			g.noteAsked(from, func(s *peerSeen) {
-				if next+1 >= own.Requests {
-					// It holds everything this node had served when it asked.
-					s.requests, s.rOK = own.Requests, true
-				}
-				if len(rows) > 0 {
-					// It is fetching: it asks again by itself, and the answer
-					// tells it the heads.
-					s.expect = now.Add(headsExpect)
-				}
-			})
-			ans := requestsAnswer{Epoch: s.node.ID() + "@" + s.requests.ServedEpoch(), First: first, Next: next, Rows: rows, Heads: &own}
-			if block {
-				return encodeRequestsBlock(&ans), nil
-			}
-			if g.asBuildBefore() {
-				ans.Heads = nil
-			}
-			return json.Marshal(ans)
-		})
+	if requests := g.requests(); requests != nil {
+		requests.NumberRequests(requestsLog, requestsLogBytes)
+		node.OnAsk(askRequests, g.answerRequests)
 	}
 	g.startAudit()
 	node.OnTell(tellHeads, func(from string, body []byte) {
@@ -239,6 +204,50 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 	})
 	s.loop("cluster-heads", tick(headsEvery, func() { g.tellHeadsRound(ctx) }))
 	s.loop("cluster-data", g.pullLoop)
+}
+
+// requests are the single requests of this gateway, nil for none.
+func (g *groupData) requests() group.SharesRequests { return g.state.connected.Load().requests }
+
+// answerRequests answers a member with the requests this node served after a number.
+func (g *groupData) answerRequests(from string, body []byte) ([]byte, error) {
+	var q requestsQuestion
+	if err := json.Unmarshal(body, &q); err != nil {
+		return nil, err
+	}
+	block := q.Enc == encBlock && !g.asBuildBefore()
+	limit, size := requestsBatch, requestsBytes
+	if block {
+		limit, size = requestsBlockBatch, requestsBlockBytes
+		if q.Limit > 0 && q.Limit < limit {
+			limit = q.Limit
+		}
+	}
+	own := g.ownHeads()
+	served, err := g.requests().RequestsAfter(q.After, limit, size, block)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	g.noteAsked(from, func(s *peerSeen) {
+		if served.Next+1 >= own.Requests {
+			// It holds everything this node had served when it asked.
+			s.requests, s.rOK = own.Requests, true
+		}
+		if served.Count > 0 {
+			// It is fetching: it asks again by itself, and the answer
+			// tells it the heads.
+			s.expect = now.Add(headsExpect)
+		}
+	})
+	ans := requestsAnswer{Epoch: g.state.node.ID() + "@" + g.requests().NumbersEpoch(), First: served.First, Next: served.Next, Rows: served.Rows, Heads: &own}
+	if block {
+		return encodeRequestsBlock(&ans), nil
+	}
+	if g.asBuildBefore() {
+		ans.Heads = nil
+	}
+	return json.Marshal(ans)
 }
 
 // pullRequests asks a member for the requests it served after this node's
@@ -259,17 +268,17 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 // earlier build), and whether the member answered at all.
 func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, drained bool, said heads, ok bool) {
 	s := g.state
-	if s.requests == nil {
+	if g.requests() == nil {
 		return 0, true, heads{}, true
 	}
 	key := "requests:" + peer
 	for round, began := 0, time.Now(); round < requestsRounds && ctx.Err() == nil && (round < 4 || time.Since(began) < requestsSpan); round++ {
-		if waiting, room := s.requests.Backlog(); waiting > room/2 {
+		if g.requests().StorageBehind() {
 			return got, false, said, ok // the rest comes with a later round
 		}
 		epoch, cur := g.cursor(key)
 		after := uint64(max(cur, 0))
-		ans, ansHeads, answered := g.askRequests(ctx, peer, after)
+		ans, rows, ansHeads, answered := g.askRequests(ctx, peer, after)
 		ok = ok || answered
 		if ans == nil {
 			return got, false, said, ok
@@ -295,16 +304,12 @@ func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, dra
 		// numbers above this node's cursor counts them as missed; a first
 		// question counts nothing, it is the start.
 		g.countMissed(peer, after, ans.First)
-		now := time.Now()
-		nrows := len(ans.Rows)
-		take := g.takeRequests(ans.Rows, now)
-		placed := g.placeRequests(ctx, take)
+		placed, cursor, complete := g.placeRequests(ctx, rows, after, ans.Next)
 		got += placed
-		if placed < len(take) {
+		if !complete {
 			// The writer did not keep up: go on after the last request that
-			// was handed over. Without numbers (a member of an earlier
-			// draft) the rest of this answer is lost, as it always was.
-			g.markRequests(key, ans.Epoch, resumeAt(after, ans.Next, take, placed))
+			// was handed over.
+			g.markRequests(key, ans.Epoch, cursor)
 			return got, false, said, ok
 		}
 		if ans.Next == after {
@@ -313,7 +318,7 @@ func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, dra
 		g.markRequests(key, ans.Epoch, ans.Next)
 		// Half an answer of the earlier size or less: the member has no
 		// more for now.
-		if nrows < requestsBatch/2 {
+		if rows.Len() < requestsBatch/2 {
 			return got, true, said, ok
 		}
 	}
@@ -326,7 +331,7 @@ func (g *groupData) pullRequests(ctx context.Context, peer string) (got int, dra
 // use. The heads are the member's own statement of its data, zero from a
 // member of an earlier build or when it said none this node takes; answered
 // reports that an answer arrived, whatever the heads.
-func (g *groupData) askRequests(ctx context.Context, peer string, after uint64) (ans *requestsAnswer, said heads, answered bool) {
+func (g *groupData) askRequests(ctx context.Context, peer string, after uint64) (ans *requestsAnswer, rows group.ReceivedRequests, said heads, answered bool) {
 	question := requestsQuestion{After: after, Enc: encBlock, Limit: requestsBlockBatch}
 	if g.asBuildBefore() {
 		question = requestsQuestion{After: after}
@@ -337,18 +342,20 @@ func (g *groupData) askRequests(ctx context.Context, peer string, after uint64) 
 	raw, err := g.state.node.Ask(actx, peer, askRequests, q)
 	cancel()
 	if err != nil {
-		return nil, heads{}, false
+		return nil, nil, heads{}, false
 	}
-	ans, err = decodeRequestsAnswer(raw, requestsBlockBatch)
-	if err != nil || ans.Epoch == "" || len(ans.Epoch) > 128 {
-		return nil, heads{}, false
+	if ans, err = decodeRequestsAnswer(raw); err != nil || ans.Epoch == "" || len(ans.Epoch) > 128 {
+		return nil, nil, heads{}, false
+	}
+	if rows, err = g.requests().ReadRequests(ans.Rows, ans.compact, requestsBlockBatch); err != nil {
+		return nil, nil, heads{}, false
 	}
 	// The member's word of how far its own data went, read before anything
 	// else of the answer moves the cursor.
 	if ans.Heads != nil && ans.Heads.Boot != "" && len(ans.Heads.Boot) <= 64 && !g.asBuildBefore() {
 		said = *ans.Heads
 	}
-	return ans, said, true
+	return ans, rows, said, true
 }
 
 // countMissed notes the numbers of requests of a member that left its request
@@ -363,80 +370,17 @@ func (g *groupData) countMissed(peer string, after, first uint64) {
 	ratelog.Warn(g.state.core.Log, "cluster: requests of another node left its request store before this node asked for them", "from", g.state.node.PeerName(peer), "numbers", missed)
 }
 
-// takeRequests filters an answer down to the requests this node stores, in
-// place: the answer is no longer needed whole after this.
-func (g *groupData) takeRequests(rows []reqring.RequestEntry, now time.Time) []reqring.RequestEntry {
-	take := rows[:0]
-	for i := range rows {
-		if g.takesRequest(&rows[i], now) {
-			take = append(take, rows[i])
-		}
-	}
-	return take
-}
-
-// placeRequests hands the request ring over to its writer, waiting at most
+// placeRequests hands the requests over to the writer of the request ring, waiting at most
 // requestsPlace for it: what did not fit comes again in a later answer.
-func (g *groupData) placeRequests(ctx context.Context, take []reqring.RequestEntry) int {
+func (g *groupData) placeRequests(ctx context.Context, rows group.ReceivedRequests, after, next uint64) (placed int, cursor uint64, complete bool) {
 	pctx, cancel := context.WithTimeout(ctx, requestsPlace)
-	placed := g.state.requests.AddForeignWait(pctx, take)
-	cancel()
-	return placed
+	defer cancel()
+	return rows.Store(pctx, after, next, g.state.erased.at)
 }
 
 // markRequests keeps the cursor of a member's requests as epoch and number.
 func (g *groupData) markRequests(key, epoch string, next uint64) {
 	_ = g.state.node.SetMark(key, epoch+":"+strconv.FormatUint(next, 10))
-}
-
-// resumeAt is the cursor for the answer that the writer did not take whole:
-// it goes on after the last request that was handed over. Without numbers (a
-// member of an earlier draft) the rest of the answer is lost, as it always
-// was.
-func resumeAt(after, ansNext uint64, take []reqring.RequestEntry, placed int) uint64 {
-	if placed > 0 && take[placed-1].Seq > after {
-		return take[placed-1].Seq
-	}
-	if take[placed].Seq > 0 {
-		return after
-	}
-	return ansNext
-}
-
-// Bounds of a request another node hands over: what a member sends is input
-// from outside.
-const (
-	maxForeignHost = 255
-	maxForeignPath = 2048
-	maxForeignText = 1024
-)
-
-// takesRequest reports whether this node stores a request a member served:
-// its fields within their bounds, its time within what the ring keeps, and
-// its address not erased since (an erased address must not come back with a
-// request that was on its way).
-func (g *groupData) takesRequest(e *reqring.RequestEntry, now time.Time) bool {
-	s := g.state
-	if !e.Client.IsValid() || len(e.Host) > maxForeignHost || len(e.RawPath) > maxForeignPath || len(e.Template) > maxForeignPath ||
-		len(e.Site) > maxForeignHost || len(e.Referrer) > maxForeignText || len(e.UA) > maxForeignText || len(e.EventID) > 64 {
-		return false
-	}
-	for i := range e.Rules {
-		if len(e.Rules[i]) > 64 {
-			return false
-		}
-	}
-	t := time.UnixMilli(e.T)
-	cfg := s.core.Config()
-	keep := time.Duration(min(s.requestsKeepHours, cfg.Retention.RawIPDays*24)) * time.Hour
-	if t.After(now.Add(time.Minute)) || (keep > 0 && now.Sub(t) > keep) {
-		return false
-	}
-	// A minute of margin: the clocks of two nodes differ.
-	if at, ok := s.erased.at(e.Client); ok && !t.After(at.Add(time.Minute)) {
-		return false
-	}
-	return true
 }
 
 func (g *groupData) cursor(key string) (epoch string, n int64) {

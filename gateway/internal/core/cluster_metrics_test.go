@@ -43,7 +43,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 	deadline := time.Now().Add(40 * time.Second)
 	var theirs monitoring.NodeView
 	for {
-		stateOf(b.h).PullGroupMetrics(context.Background())
+		stateOf(b.h).RunExchangeRound(context.Background(), "cluster-metrics")
 		if !b.h.Gateway.MonitorImpl().NodeNewest(idA, cm.Res10s).IsZero() {
 			v, err := b.h.Gateway.Monitor.Nodes(idA)
 			if err != nil {
@@ -81,7 +81,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 		t.Fatalf("web-2 names web-1 as partial right after it took its buckets: %+v", sc.PartialNodes)
 	}
 	a.h.WaitFor("web-1 holds buckets of web-2, which had no visitor, and names nobody", func() bool {
-		stateOf(a.h).PullGroupMetrics(context.Background())
+		stateOf(a.h).RunExchangeRound(context.Background(), "cluster-metrics")
 		v, err := a.h.Gateway.Monitor.Nodes("")
 		if err != nil {
 			return false
@@ -91,7 +91,7 @@ func TestGroupShowsTheCountersOfEveryNode(t *testing.T) {
 		return s != nil && len(s.Nodes) == 2 && len(s.PartialNodes) == 0
 	})
 	// A node hands over what it measured itself, never what it holds of others.
-	stateOf(a.h).PullGroupMetrics(context.Background())
+	stateOf(a.h).RunExchangeRound(context.Background(), "cluster-metrics")
 	if v, err := a.h.Gateway.Monitor.Nodes(nodeOf(b.h).ID()); err == nil && requests(v) >= 25 {
 		t.Fatal("web-2 handed the buckets of web-1 back to it as its own")
 	}

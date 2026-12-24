@@ -22,6 +22,7 @@
 //   - StorageBounds: how much the monitoring may store. The disk budget asks the module,
 //     and its factory (PlansStorage) before a gateway runs
 //   - Settings: whether it is on, and how long it keeps what
+//   - for_cluster: every gateway of a group has the numbers and the single requests of all
 //
 // # Implementation idea
 //

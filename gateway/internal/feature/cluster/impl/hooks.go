@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"slices"
 	"sort"
 	"strings"
@@ -16,7 +17,6 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 // What the tests look at and hold up in the group. A release build has none of it
@@ -29,15 +29,6 @@ func (s *ClusterState) SharedRounds() int64 { return s.sharedRounds.Load() }
 // StateHashesComputed counts how often the fingerprint of the state was
 // computed anew (fingerprint.go stateHashes).
 func (s *ClusterState) StateHashesComputed() int64 { return s.stateWatch.computed.Load() }
-
-// MetricsAnswerHits counts the answers to members' questions for metric
-// buckets that were given from what was kept.
-func (s *ClusterState) MetricsAnswerHits() int64 {
-	if s.groupMetrics == nil {
-		return 0
-	}
-	return s.groupMetrics.answerHits.Load()
-}
 
 // StateHashes are the hashes of this node's state right now.
 func (s *ClusterState) StateHashes() map[string]string {
@@ -94,10 +85,9 @@ func StartAsBuildBefore() (undo func()) {
 // GroupConfigVersion is the config version a node tells its group (tests).
 var GroupConfigVersion = groupConfigVersion
 
-// TakesForeignRequest reports whether this node would store a request a
-// member of its group hands over (tests).
-func (s *ClusterState) TakesForeignRequest(e *reqring.RequestEntry) bool {
-	return s.groupData != nil && s.groupData.takesRequest(e, time.Now())
+// ErasedAt is when an address was erased in the group, as far as this node knows.
+func (s *ClusterState) ErasedAt(client netip.Addr) (at time.Time, erased bool) {
+	return s.erased.at(client)
 }
 
 // RequestsMissed counts requests of other nodes that were gone from their
@@ -132,13 +122,8 @@ func SetRequestsLog(n int) (undo func()) {
 	return func() { requestsLog = old }
 }
 
-// PullGroupMetrics asks the members for their metric buckets now, as the
-// loop does every ten seconds (metrics.go).
-func (s *ClusterState) PullGroupMetrics(ctx context.Context) {
-	if s.groupMetrics != nil {
-		s.groupMetrics.round(ctx)
-	}
-}
+// RunExchangeRound runs the round of an exchange now, as its loop does.
+func (s *ClusterState) RunExchangeRound(ctx context.Context, name string) { s.exchangeRound(ctx, name) }
 
 // SetFirstSyncWait shortens how long a node that reaches no member waits
 // before it serves with the state it has, and returns how to undo it.

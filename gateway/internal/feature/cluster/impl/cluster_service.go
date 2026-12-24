@@ -5,7 +5,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // ClusterService is the group for one config. It has nothing of its own: the group goes
@@ -23,12 +22,13 @@ type ClusterService struct {
 }
 
 // connectedModules are the modules of one config that the group calls. blocks and counts are
-// nil in a build without the module.
+// nil in a build without the module, and requests also when none are kept.
 type connectedModules struct {
 	blocks       group.SharesBlocks
 	counts       group.SharesCounts
 	routes       group.TakesGroupRoutes
-	monitoring   monitoring.Monitoring
+	requests     group.SharesRequests
+	vitals       []group.AddsVitals
 	exchanges    []group.GroupExchange
 	sharedValues []group.HasSharedValues
 	sharedTables []group.HasSharedTables
@@ -45,7 +45,9 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	c.blocks, errs[0] = modules.FindOrAbsent[group.SharesBlocks](others, nil)
 	c.counts, errs[1] = modules.FindOrAbsent[group.SharesCounts](others, nil)
 	c.routes, errs[2] = modules.FindOrAbsent(others, group.NoTakerOfGroupRoutes)
-	c.monitoring, errs[3] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	requests, err := modules.FindOrAbsent(others, group.NoSharedRequests)
+	c.requests, errs[3] = requests.SharedRequests(), err
+	c.vitals = modules.All[group.AddsVitals](others)
 	c.exchanges, errs[4] = exchangesOf(modules.All[group.HasGroupExchanges](others))
 	c.sharedValues = modules.All[group.HasSharedValues](others)
 	c.sharedTables = modules.All[group.HasSharedTables](others)

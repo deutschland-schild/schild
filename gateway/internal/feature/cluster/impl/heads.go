@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"sync"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 // A group that has nothing to say says nothing (ADR-0010). Every node
@@ -139,8 +137,8 @@ func (h *headsState) pullOf(peer string) *peerPull {
 // ownHeads is what this node says of itself right now.
 func (g *groupData) ownHeads() heads {
 	h := heads{Boot: g.heads.boot, Store: g.state.core.Store.OwnGen() + g.auditNewsCount()}
-	if g.state.requests != nil {
-		h.Requests = g.state.requests.ServedNext()
+	if requests := g.requests(); requests != nil {
+		h.Requests = requests.NextNumber()
 	}
 	return h
 }
@@ -167,7 +165,7 @@ func (g *groupData) tellHeadsRound(ctx context.Context) {
 	h.mu.Lock()
 	for _, peer := range node.Reachable() {
 		s := h.seenOf(peer)
-		behind := !s.eOK || !s.iOK || s.events != cur.Store || s.incidents != cur.Store || (g.state.requests != nil && (!s.rOK || s.requests != cur.Requests))
+		behind := !s.eOK || !s.iOK || s.events != cur.Store || s.incidents != cur.Store || (g.requests() != nil && (!s.rOK || s.requests != cur.Requests))
 		if !behind || now.Before(s.expect) || now.Sub(s.told) < headsRepeat {
 			continue
 		}
@@ -255,7 +253,7 @@ func (g *groupData) pullPeer(ctx context.Context, peer string) {
 	h := g.heads
 	// Requests first: their answer carries the member's heads, which may
 	// say that events and incidents moved too.
-	if wantR && g.state.requests != nil {
+	if wantR && g.requests() != nil {
 		before := g.toldOf(peer)
 		got, drained, ansHeads, ok := g.pullRequests(ctx, peer)
 		h.mu.Lock()
@@ -389,7 +387,8 @@ func (g *groupData) noteAsked(from string, f func(s *peerSeen)) {
 //
 //	"SRQ1" text(epoch) uvarint(first) uvarint(next) text(boot) uvarint(s) uvarint(r) block
 //
-// with text and block as in reqring/wire.go. An answer as JSON starts with
+// with text as in monitoring/reqring/wire.go, and block what the module with the requests makes
+// (group.SharesRequests). An answer as JSON starts with
 // "{" and can never be taken for it.
 
 const (
@@ -406,7 +405,7 @@ func appendText(dst []byte, s string) []byte {
 
 // encodeRequestsBlock builds the compact answer.
 func encodeRequestsBlock(ans *requestsAnswer) []byte {
-	out := make([]byte, 0, 64+len(ans.Rows)*72)
+	out := make([]byte, 0, 256+len(ans.Rows))
 	out = append(out, blockMagic...)
 	out = appendText(out, ans.Epoch)
 	out = binary.AppendUvarint(out, ans.First)
@@ -418,19 +417,16 @@ func encodeRequestsBlock(ans *requestsAnswer) []byte {
 	out = appendText(out, hd.Boot)
 	out = binary.AppendUvarint(out, uint64(max(hd.Store, 0)))
 	out = binary.AppendUvarint(out, hd.Requests)
-	return reqring.AppendEntries(out, ans.Rows)
+	return append(out, ans.Rows...)
 }
 
-// decodeRequestsAnswer reads an answer with requests in either form, at
-// most maxRows of them.
-func decodeRequestsAnswer(raw []byte, maxRows int) (*requestsAnswer, error) {
+// decodeRequestsAnswer reads an answer with requests in either form. The requests in it are
+// not read yet.
+func decodeRequestsAnswer(raw []byte) (*requestsAnswer, error) {
 	var ans requestsAnswer
 	if len(raw) < len(blockMagic) || string(raw[:len(blockMagic)]) != blockMagic {
 		if err := json.Unmarshal(raw, &ans); err != nil {
 			return nil, err
-		}
-		if len(ans.Rows) > maxRows {
-			ans.Rows = ans.Rows[:maxRows]
 		}
 		return &ans, nil
 	}
@@ -473,10 +469,6 @@ func decodeRequestsAnswer(raw []byte, maxRows int) (*requestsAnswer, error) {
 	if hd.Boot != "" {
 		ans.Heads = &hd
 	}
-	rows, err := reqring.ReadEntries(b, maxRows)
-	if err != nil {
-		return nil, err
-	}
-	ans.Rows = rows
+	ans.Rows, ans.compact = b, true
 	return &ans, nil
 }

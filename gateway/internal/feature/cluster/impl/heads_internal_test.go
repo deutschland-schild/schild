@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -87,36 +88,56 @@ func TestAnswerWithRequestsInBothForms(t *testing.T) {
 		{T: 1795000000456, Seq: 12, Client: netip.MustParseAddr("2001:db8::9"), Site: "shop.example", Host: "shop.example", RawPath: "/b/7", Template: "/b/{n}", UA: "curl/8", Status: 403, Outcome: reqring.OutcomeBlockedWAF,
 			EventID: "0195f3c2-7b1e-7c3a-9d11-5a4b3c2d1e0f", Rules: [3]string{"942100"}, NRules: 1, Score: 5, Pin: true},
 	}
-	ans := requestsAnswer{Epoch: "n-1@abc", First: 3, Next: 12, Rows: rows, Heads: &heads{Boot: "b1", Store: 9, Requests: 13}}
+	// What the module with the requests makes of the rows, and reads of them.
+	module := for_cluster.NewRequestExchange(nil, nil)
+	inJSON, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compact := reqring.AppendEntries(nil, rows)
+	read := func(raw []byte, max int) (*requestsAnswer, []reqring.RequestEntry, error) {
+		ans, err := decodeRequestsAnswer(raw)
+		if err != nil {
+			return nil, nil, err
+		}
+		got, err := module.ReadRequests(ans.Rows, ans.compact, max)
+		if err != nil {
+			return nil, nil, err
+		}
+		return ans, got.(*for_cluster.ReceivedRequests).Rows, nil
+	}
+	ans := requestsAnswer{Epoch: "n-1@abc", First: 3, Next: 12, Rows: inJSON, Heads: &heads{Boot: "b1", Store: 9, Requests: 13}}
 	js, err := json.Marshal(ans)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, raw := range map[string][]byte{"JSON": js, "compact": encodeRequestsBlock(&ans)} {
-		got, err := decodeRequestsAnswer(raw, 100)
+	inBlock := ans
+	inBlock.Rows = compact
+	for name, raw := range map[string][]byte{"JSON": js, "compact": encodeRequestsBlock(&inBlock)} {
+		got, gotRows, err := read(raw, 100)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if got.Epoch != ans.Epoch || got.First != 3 || got.Next != 12 || got.Heads == nil || *got.Heads != *ans.Heads || !reflect.DeepEqual(got.Rows, rows) {
+		if got.Epoch != ans.Epoch || got.First != 3 || got.Next != 12 || got.Heads == nil || *got.Heads != *ans.Heads || !reflect.DeepEqual(gotRows, rows) {
 			t.Errorf("%s: read %+v, heads %+v", name, got, got.Heads)
 		}
 	}
 	// An answer of the build before: JSON without heads.
-	ans.Heads = nil
+	ans.Heads, inBlock.Heads = nil, nil
 	js, _ = json.Marshal(ans)
-	if got, err := decodeRequestsAnswer(js, 100); err != nil || got.Heads != nil || len(got.Rows) != 2 {
+	if got, gotRows, err := read(js, 100); err != nil || got.Heads != nil || len(gotRows) != 2 {
 		t.Errorf("an answer without heads: %+v, %v", got, err)
 	}
-	blk := encodeRequestsBlock(&ans)
-	if got, err := decodeRequestsAnswer(blk, 100); err != nil || got.Heads != nil {
+	blk := encodeRequestsBlock(&inBlock)
+	if got, _, err := read(blk, 100); err != nil || got.Heads != nil {
 		t.Errorf("a compact answer without heads: %+v, %v", got, err)
 	}
 	for cut := len(blockMagic); cut < len(blk); cut++ {
-		if _, err := decodeRequestsAnswer(blk[:cut], 100); err == nil {
+		if _, _, err := read(blk[:cut], 100); err == nil {
 			t.Fatalf("a compact answer cut at %d of %d bytes was taken", cut, len(blk))
 		}
 	}
-	if _, err := decodeRequestsAnswer(blk, 1); err == nil {
+	if _, _, err := read(blk, 1); err == nil {
 		t.Error("a compact answer with more requests than asked for was taken")
 	}
 }

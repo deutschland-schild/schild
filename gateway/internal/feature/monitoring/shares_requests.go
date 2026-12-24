@@ -8,7 +8,7 @@ import (
 
 // SharesRequests is the module with the single requests. A gateway of a group
 // numbers those it serves, and the others ask for what came after the last one
-// they have.
+// they have (for_cluster).
 type SharesRequests interface {
 	// Tee starts the numbers, and keeps the newest max requests in memory for the
 	// others.

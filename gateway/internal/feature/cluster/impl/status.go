@@ -253,8 +253,8 @@ func (s *ClusterState) ownVersions() nodeVersions {
 }
 
 // ownVitals is how this node is doing right now: whether the balancer may
-// send it traffic, and the numbers of the last minute. Read from the
-// monitor of this node; nothing of it is stored or decided on.
+// send it traffic, and what the modules measured of the last minute. Nothing of it is
+// stored or decided on.
 func (s *ClusterState) ownVitals(now time.Time) *group.GroupVitals {
 	v := &group.GroupVitals{At: stamp(now), Service: "not_ready", StartedAt: stamp(s.core.Started)}
 	switch {
@@ -263,21 +263,8 @@ func (s *ClusterState) ownVitals(now time.Time) *group.GroupVitals {
 	case s.gateway.Ready():
 		v.Service = "ready"
 	}
-	if s.numbers == nil {
-		return v
-	}
-	n, err := s.numbers.Now("", now)
-	if err != nil {
-		return v
-	}
-	v.RequestsPerS = n.Traffic.RequestsPerS
-	v.StoppedShare, v.LatencyP95MS = n.Traffic.StoppedShare, n.Traffic.LatencyTotalP95MS
-	if s := n.Server; s != nil {
-		v.CPUUsage, v.MemoryUsedRatio = s.CPUUsage, s.MemoryUsedRatio
-		if s.Disk != nil {
-			r := s.Disk.UsedRatio
-			v.DiskUsedRatio = &r
-		}
+	for _, module := range s.connected.Load().vitals {
+		module.AddVitals(v, now)
 	}
 	return cleanVitals(v, now)
 }

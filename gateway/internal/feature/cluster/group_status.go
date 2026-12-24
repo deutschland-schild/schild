@@ -1,5 +1,7 @@
 package cluster
 
+import "time"
+
 // The group of gateways as the dashboard shows it (contracts/cluster.md). The
 // gateways send each other GroupVitals in the same form.
 
@@ -92,4 +94,10 @@ type GroupConfig struct {
 type ErasureNodes struct {
 	Reached []string `json:"reached"`
 	Open    []string `json:"open"`
+}
+
+// AddsVitals is a module that measures how this gateway is doing.
+type AddsVitals interface {
+	// AddVitals writes what the module knows into v, and leaves the rest as it is.
+	AddVitals(v *GroupVitals, now time.Time)
 }

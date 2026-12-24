@@ -1,26 +1,20 @@
-package impl
+package for_cluster
 
 import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
-	contract "github.com/deutschland-schild/schild/contract/cluster"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/ratelog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
-
-// The counters and charts of a group (ADR-0010, contracts/cluster.md
-// section 9a). Every gateway keeps the metric buckets of every other
-// gateway, so each dashboard shows the sum of the group and any one node,
-// also of a node that is gone. Pulled, like the events: every 10 s a
-// gateway asks every member it reaches for the buckets after its cursor.
-// Nothing here is in the request path, and nothing is decided by it.
 
 const (
 	askMetrics = "metrics"
@@ -60,8 +54,20 @@ type metricsAnswer struct {
 	Next int64 `json:"next,omitempty"`
 }
 
-type groupMetrics struct {
-	state *ClusterState
+// MetricsExchange makes the counters and charts those of the group (ADR-0010,
+// contracts/cluster.md section 9a). Every gateway keeps the metric buckets of every other
+// gateway, so each dashboard shows the sum of the group and any one node,
+// also of a node that is gone. Pulled, like the events: every 10 s a
+// gateway asks every member it reaches for the buckets after its cursor.
+// Nothing here is in the request path, and nothing is decided by it.
+//
+// It outlives a reload with the numbers: a cursor is written down every ten minutes only.
+type MetricsExchange struct {
+	// dependencies
+	numbers monitoring.SharesMetrics
+	log     *slog.Logger
+
+	// state
 	// seen is the hash of the newest buckets stored per member and ring, so
 	// a bucket asked for again while it is fresh is written only when it
 	// changed.
@@ -72,15 +78,32 @@ type groupMetrics struct {
 	cur   map[string]int64
 	saved map[string]time.Time
 	// answers keeps what this node answered while its own store stands
-	// (answer); answersGen is the Monitor.OwnGen they belong to.
+	// (keptAnswer); answersGen is the Monitor.OwnGen they belong to.
 	amu        sync.Mutex
-	answers    map[metricsQuestion]keptAnswer
+	answers    map[metricsQuestion]metricsKept
 	answersGen uint64
-	// answerHits counts the answers given from what was kept (tests).
-	answerHits atomic.Int64
 }
 
-type keptAnswer struct {
+func NewMetricsExchange(numbers monitoring.SharesMetrics, log *slog.Logger) *MetricsExchange {
+	return &MetricsExchange{numbers: numbers, log: log, seen: map[string][sha256.Size]byte{}, cur: map[string]int64{}, saved: map[string]time.Time{}}
+}
+
+func (g *MetricsExchange) GroupExchange() cluster.GroupExchange {
+	return cluster.GroupExchange{
+		Name: "cluster-metrics",
+		Begin: func(_ context.Context, others cluster.OtherGateways) {
+			g.numbers.SetSelf(others.ID(), others.Name())
+			g.openNodes(others)
+		},
+		Answers: map[string]func(context.Context, string, []byte) ([]byte, error){
+			askMetrics: g.answer,
+		},
+		Every: metricsEvery,
+		Round: g.round,
+	}
+}
+
+type metricsKept struct {
 	raw []byte
 	at  time.Time
 }
@@ -100,13 +123,13 @@ const (
 )
 
 // cursor is the start of the newest bucket stored of a member's ring.
-func (g *groupMetrics) cursor(key string) int64 {
+func (g *MetricsExchange) cursor(others cluster.OtherGateways, key string) int64 {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if v, ok := g.cur[key]; ok {
 		return v
 	}
-	v, _ := strconv.ParseInt(g.state.node.Mark(key), 10, 64)
+	v, _ := strconv.ParseInt(others.Mark(key), 10, 64)
 	g.cur[key] = v
 	if v > 0 {
 		// What the store holds counts as saved now; a cursor the store
@@ -116,7 +139,7 @@ func (g *groupMetrics) cursor(key string) int64 {
 	return v
 }
 
-func (g *groupMetrics) setCursor(key string, v int64, now time.Time) {
+func (g *MetricsExchange) setCursor(others cluster.OtherGateways, key string, v int64, now time.Time) {
 	g.mu.Lock()
 	g.cur[key] = v
 	save := now.Sub(g.saved[key]) >= metricsCursorSaved
@@ -125,22 +148,21 @@ func (g *groupMetrics) setCursor(key string, v int64, now time.Time) {
 	}
 	g.mu.Unlock()
 	if save {
-		_ = g.state.node.SetMark(key, strconv.FormatInt(v, 10))
+		_ = others.SetMark(key, strconv.FormatInt(v, 10))
 	}
 }
 
-// answer keeps what this node answers to a question while its own buckets
+// keptAnswer keeps what this node answers to a question while its own buckets
 // stand: every member asks the same question within the same ten seconds,
 // and each answer used to read the store.
-func (g *groupMetrics) answer(q metricsQuestion, now time.Time, make func() ([]byte, error)) ([]byte, error) {
-	gen := g.state.numbers.OwnGen()
+func (g *MetricsExchange) keptAnswer(q metricsQuestion, now time.Time, make func() ([]byte, error)) ([]byte, error) {
+	gen := g.numbers.OwnGen()
 	g.amu.Lock()
 	if g.answersGen != gen || g.answers == nil {
-		g.answers, g.answersGen = map[metricsQuestion]keptAnswer{}, gen
+		g.answers, g.answersGen = map[metricsQuestion]metricsKept{}, gen
 	}
 	if k, ok := g.answers[q]; ok && now.Sub(k.at) < metricsAnswerKept && !now.Before(k.at) {
 		g.amu.Unlock()
-		g.answerHits.Add(1)
 		return k.raw, nil
 	}
 	g.amu.Unlock()
@@ -152,110 +174,94 @@ func (g *groupMetrics) answer(q metricsQuestion, now time.Time, make func() ([]b
 	// Kept under the number read before the store was read: a bucket
 	// written in between moves it and the answer is dropped.
 	if g.answersGen == gen && len(g.answers) < metricsAnswersKept {
-		g.answers[q] = keptAnswer{raw: raw, at: now}
+		g.answers[q] = metricsKept{raw: raw, at: now}
 	}
 	g.amu.Unlock()
 	return raw, nil
 }
 
-// startGroupMetrics answers the members' questions for this node's buckets
-// and pulls theirs.
-func (s *ClusterState) startGroupMetrics(ctx context.Context) {
-	if s.numbers == nil {
-		return
+// answer hands out this node's own buckets.
+func (g *MetricsExchange) answer(_ context.Context, _ string, question []byte) ([]byte, error) {
+	var q metricsQuestion
+	if err := json.Unmarshal(question, &q); err != nil {
+		return nil, err
 	}
-	node := s.node
-	s.numbers.SetSelf(node.ID(), node.Name())
-	g := &groupMetrics{state: s, seen: map[string][sha256.Size]byte{}, cur: map[string]int64{}, saved: map[string]time.Time{}}
-	s.groupMetrics = g
-	g.openNodes()
-	node.OnAsk(askMetrics, func(_ string, body []byte) ([]byte, error) {
-		var q metricsQuestion
-		if err := json.Unmarshal(body, &q); err != nil {
-			return nil, err
-		}
-		return g.answer(q, time.Now(), func() ([]byte, error) { return s.metricsAnswer(q) })
-	})
-	s.loop("cluster-metrics", tick(metricsEvery, func() { g.round(ctx) }))
+	return g.keptAnswer(q, time.Now(), func() ([]byte, error) { return g.readBuckets(q) })
 }
 
-// metricsAnswer reads this node's own buckets for a member's question.
-func (s *ClusterState) metricsAnswer(q metricsQuestion) ([]byte, error) {
-	{
-		var from time.Time
-		if q.From > 0 {
-			from = time.Unix(q.From, 0)
+// readBuckets reads this node's own buckets for a member's question.
+func (g *MetricsExchange) readBuckets(q metricsQuestion) ([]byte, error) {
+	var from time.Time
+	if q.From > 0 {
+		from = time.Unix(q.From, 0)
+	}
+	// Only what this node measured itself: Buckets reads its own store.
+	// A ring is mostly empty on a node that started lately, so the
+	// answer walks on until it holds buckets or reaches the present.
+	ans := metricsAnswer{Res: q.Res, Items: []json.RawMessage{}}
+	now := time.Now()
+	cursor, size := "", 0
+	for walk := 0; walk < metricsWalk; walk++ {
+		page, err := g.numbers.Buckets(q.Res, from, cursor, 500, now)
+		if err != nil {
+			return nil, err
 		}
-		// Only what this node measured itself: Buckets reads its own store.
-		// A ring is mostly empty on a node that started lately, so the
-		// answer walks on until it holds buckets or reaches the present.
-		ans := metricsAnswer{Res: q.Res, Items: []json.RawMessage{}}
-		now := time.Now()
-		cursor, size := "", 0
-		for walk := 0; walk < metricsWalk; walk++ {
-			page, err := s.numbers.Buckets(q.Res, from, cursor, 500, now)
-			if err != nil {
-				return nil, err
+		for i := range page.Items {
+			raw, merr := json.Marshal(&page.Items[i])
+			if merr != nil {
+				return nil, merr
 			}
-			for i := range page.Items {
-				raw, merr := json.Marshal(&page.Items[i])
-				if merr != nil {
-					return nil, merr
+			if len(ans.Items) == metricsPage || (size+len(raw) > metricsAnswerBytes && len(ans.Items) > 0) {
+				// Cut: the next question starts at this bucket.
+				if t, perr := time.Parse(time.RFC3339, page.Items[i].T); perr == nil {
+					ans.More, ans.Next = true, t.Unix()
 				}
-				if len(ans.Items) == metricsPage || (size+len(raw) > metricsAnswerBytes && len(ans.Items) > 0) {
-					// Cut: the next question starts at this bucket.
-					if t, perr := time.Parse(time.RFC3339, page.Items[i].T); perr == nil {
-						ans.More, ans.Next = true, t.Unix()
-					}
-					return json.Marshal(ans)
-				}
-				size += len(raw)
-				ans.Items = append(ans.Items, raw)
-			}
-			if page.NextCursor == nil {
 				return json.Marshal(ans)
 			}
-			cursor = *page.NextCursor
+			size += len(raw)
+			ans.Items = append(ans.Items, raw)
 		}
-		// Not at the present yet: the asker goes on from the cursor.
-		if raw, derr := base64.RawURLEncoding.DecodeString(cursor); derr == nil {
-			if n, perr := strconv.ParseInt(string(raw), 10, 64); perr == nil {
-				ans.More, ans.Next = true, n
-			}
+		if page.NextCursor == nil {
+			return json.Marshal(ans)
 		}
-		return json.Marshal(ans)
+		cursor = *page.NextCursor
 	}
+	// Not at the present yet: the asker goes on from the cursor.
+	if raw, derr := base64.RawURLEncoding.DecodeString(cursor); derr == nil {
+		if n, perr := strconv.ParseInt(string(raw), 10, 64); perr == nil {
+			ans.More, ans.Next = true, n
+		}
+	}
+	return json.Marshal(ans)
 }
 
 // round asks every member this node reaches for its new buckets.
-func (g *groupMetrics) round(ctx context.Context) {
-	node := g.state.node
-	if node.Removed() {
+func (g *MetricsExchange) round(ctx context.Context, others cluster.OtherGateways) {
+	if others.Removed() {
 		return
 	}
-	g.openNodes()
-	for _, peer := range node.Reachable() {
+	g.openNodes(others)
+	for _, peer := range others.Reachable() {
 		for _, res := range []cm.Resolution{cm.Res10s, cm.Res1m, cm.Res10m} {
-			g.pull(ctx, peer, res)
+			g.pull(ctx, others, peer, res)
 		}
 	}
 }
 
 // openNodes opens the history of every gateway of the group and drops the
 // history of members that were removed.
-func (g *groupMetrics) openNodes() {
-	st, err := g.state.node.Live()
-	if err != nil || st == nil {
+func (g *MetricsExchange) openNodes(others cluster.OtherGateways) {
+	all, err := others.Members()
+	if err != nil {
 		return // keep what is open: a failed read is no removal
 	}
 	members := map[string]string{}
-	for _, m := range st.Members {
-		if m.Removed || m.Self || m.Member.Role != contract.RoleGateway {
-			continue
+	for _, m := range all {
+		if m.Gateway && !m.Removed && !m.Self {
+			members[m.ID] = m.Name
 		}
-		members[m.ID] = m.Member.Name
 	}
-	g.state.numbers.OpenNodes(members)
+	g.numbers.OpenNodes(members)
 }
 
 func stepOf(res cm.Resolution) time.Duration {
@@ -271,13 +277,12 @@ func stepOf(res cm.Resolution) time.Duration {
 // pull asks one member for the buckets of one ring after this node's
 // cursor and stores them. The cursor is the start of the newest bucket
 // stored; buckets that ended within metricsFresh are asked for again.
-func (g *groupMetrics) pull(ctx context.Context, peer string, res cm.Resolution) {
-	s := g.state
+func (g *MetricsExchange) pull(ctx context.Context, others cluster.OtherGateways, peer string, res cm.Resolution) {
 	key := "metrics:" + string(res) + ":" + peer
 	step := stepOf(res)
 	for round := 0; round < metricsRounds && ctx.Err() == nil; round++ {
 		now := time.Now()
-		cur := g.cursor(key)
+		cur := g.cursor(others, key)
 		var from int64
 		if cur > 0 {
 			from = cur + int64(step/time.Second)
@@ -287,7 +292,7 @@ func (g *groupMetrics) pull(ctx context.Context, peer string, res cm.Resolution)
 		}
 		q, _ := json.Marshal(metricsQuestion{Res: string(res), From: from})
 		actx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		raw, err := s.node.Ask(actx, peer, askMetrics, q)
+		raw, err := others.Ask(actx, peer, askMetrics, q)
 		cancel()
 		if err != nil {
 			return
@@ -327,8 +332,8 @@ func (g *groupMetrics) pull(ctx context.Context, peer string, res cm.Resolution)
 			}
 		}
 		if len(items) > 0 {
-			if _, err := s.numbers.PutNodeBuckets(peer, s.node.PeerName(peer), res, items, now); err != nil {
-				ratelog.Warn(s.core.Log, "cluster: the metric buckets of another node could not be stored", "from", s.node.PeerName(peer), "err", err)
+			if _, err := g.numbers.PutNodeBuckets(peer, others.PeerName(peer), res, items, now); err != nil {
+				ratelog.Warn(g.log, "cluster: the metric buckets of another node could not be stored", "from", others.PeerName(peer), "err", err)
 				return
 			}
 		}
@@ -340,7 +345,7 @@ func (g *groupMetrics) pull(ctx context.Context, peer string, res cm.Resolution)
 			next = max(next, ans.Next-int64(step/time.Second))
 		}
 		if limit := now.Add(2 * time.Minute).Unix(); next > cur && next <= limit {
-			g.setCursor(key, next, now)
+			g.setCursor(others, key, next, now)
 		} else if ans.More {
 			return // no progress: ask again in the next round
 		}
