@@ -113,8 +113,8 @@ var (
 	limitMethods      = map[string]bool{"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true}
 )
 
-// checkDraft validates the fields a draft and an input share.
-func checkDraft(d rateLimitDraft) []dashboard.FieldError {
+// check validates the fields a draft and an input share.
+func (d rateLimitDraft) check() []dashboard.FieldError {
 	var fe []dashboard.FieldError
 	if !routeInputPattern.MatchString(d.Route) {
 		fe = append(fe, dashboard.FieldError{Pointer: "/route", Detail: "Pfad mit / am Anfang; * für einen Abschnitt, ** für beliebig viele"})
@@ -140,7 +140,7 @@ func checkDraft(d rateLimitDraft) []dashboard.FieldError {
 }
 
 func (s *DashboardService) limitFromInput(w http.ResponseWriter, in rateLimitInput, id string) (config.RateLimit, bool) {
-	fe := checkDraft(rateLimitDraft{Route: in.Route, Methods: in.Methods, Limit: in.Limit, Per: in.Per, Burst: in.Burst, Site: in.Site})
+	fe := rateLimitDraft{Route: in.Route, Methods: in.Methods, Limit: in.Limit, Per: in.Per, Burst: in.Burst, Site: in.Site}.check()
 	if in.Mode != "" && in.Mode != config.BehaviourOff && in.Mode != config.BehaviourObserve && in.Mode != config.BehaviourBlock {
 		fe = append(fe, dashboard.FieldError{Pointer: "/mode", Detail: "off, observe oder block"})
 	}
@@ -268,7 +268,7 @@ func (s *DashboardService) dryRunRateLimit(w http.ResponseWriter, r *http.Reques
 	if !decode(w, r, &d) {
 		return
 	}
-	if fe := checkDraft(d); len(fe) > 0 {
+	if fe := d.check(); len(fe) > 0 {
 		invalid(w, "Dieses Limit ist so nicht möglich.", fe...)
 		return
 	}

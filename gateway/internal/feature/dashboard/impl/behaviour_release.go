@@ -80,7 +80,7 @@ func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req releaseReque
 	p := &releasePlan{req: req, ip: ip, now: now}
 	switch req.Allow {
 	case "exception":
-		p.exception = releaseException(req, ip, now)
+		p.exception = req.exception(ip, now)
 	case "permanent":
 		allow, ok := s.allowlist.NewEntry(ip, releaseLabel(req.Label), "never", now)
 		if !ok {
@@ -94,17 +94,17 @@ func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req releaseReque
 	return p, true
 }
 
-// releaseException is the exception of a release: for the scenario or the
+// exception is the exception of a release: for the scenario or the
 // limit it names, for every behaviour source without one.
-func releaseException(req releaseRequest, ip netip.Addr, now time.Time) *store.Exception {
+func (r releaseRequest) exception(ip netip.Addr, now time.Time) *store.Exception {
 	srcs := []string{"behaviour", "ratelimit"}
 	switch {
-	case req.Scenario != "":
-		srcs = []string{"behaviour:" + req.Scenario}
-	case req.LimitID != "":
-		srcs = []string{"ratelimit:" + req.LimitID}
+	case r.Scenario != "":
+		srcs = []string{"behaviour:" + r.Scenario}
+	case r.LimitID != "":
+		srcs = []string{"ratelimit:" + r.LimitID}
 	}
-	days := map[string]time.Duration{"24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour, "30d": 30 * 24 * time.Hour}[req.TTL]
+	days := map[string]time.Duration{"24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour, "30d": 30 * 24 * time.Hour}[r.TTL]
 	return &store.Exception{IP: ip.String(), Sources: srcs, Expires: now.Add(days)}
 }
 

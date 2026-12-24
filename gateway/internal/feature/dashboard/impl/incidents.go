@@ -72,7 +72,7 @@ func (s *DashboardService) incidentView(ctx context.Context, in *stored_events.I
 		v.Request = eventSummaryOf(e)
 		v.Block = incidentBlock(e, in.Incident)
 		if v.Block != nil {
-			behaviourRequest(&v.Request, e, in.IP)
+			v.Request.fillFromBehaviour(e, in.IP)
 			s.blockEnd(v.Block, in)
 		}
 	} else {
@@ -97,11 +97,11 @@ func incidentAggregate(in *stored_events.Incident) (int64, string, string) {
 	return n, timeText(first), timeText(last)
 }
 
-// behaviourRequest fills the request of a behaviour incident from the
+// fillFromBehaviour fills the request of a behaviour incident from the
 // event (FEAT-04 measurement D.4: the incident page had no address, host or
 // origin for a behaviour block): the client address of the incident, the
 // host and route the scenario counted, the client's origin.
-func behaviourRequest(r *eventSummary, e *stored_events.EventRow, ip string) {
+func (r *eventSummary) fillFromBehaviour(e *stored_events.EventRow, ip string) {
 	var body struct {
 		Data events.BehaviourTriggeredData `json:"data"`
 	}

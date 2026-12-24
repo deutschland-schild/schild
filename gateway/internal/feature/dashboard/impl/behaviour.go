@@ -280,7 +280,7 @@ var scenarioIDs = config.ScenarioIDs
 
 // dropChallenge shows a hit of an event written before FEAT-05 without the old
 // mode challenge: it only ever observed, there was no browser check.
-func dropChallenge(h *behaviourHit) {
+func (h *behaviourHit) dropChallenge() {
 	const challenge, unavailable = "challenge", "challenge_unavailable"
 	if h.Mode == challenge {
 		h.Mode = behaviourActionObserve
@@ -296,13 +296,13 @@ func dropChallenge(h *behaviourHit) {
 	}
 }
 
-// hitScenario fills the fields of a scenario hit.
-func hitScenario(h *behaviourHit, d *events.BehaviourTriggeredData) {
+// fillScenario fills the fields of a scenario hit.
+func (h *behaviourHit) fillScenario(d *events.BehaviourTriggeredData) {
 	h.Kind, h.Scenario, h.Scope = "scenario", d.Scenario, d.Scope
 	h.KeyBits, h.Host, h.Route, h.Preset = d.KeyBits, d.Host, d.Route, d.Preset
 	h.Count, h.Threshold, h.WindowS = d.Count, d.Threshold, d.WindowS
 	h.Mode, h.Action, h.WouldAction, h.Reason, h.Level, h.Incident = d.Mode, d.Action, d.WouldAction, d.Reason, d.Level, d.Incident
-	dropChallenge(h)
+	h.dropChallenge()
 	h.DurationS = d.DurationS
 	if d.Until != "" {
 		u := d.Until
@@ -310,8 +310,8 @@ func hitScenario(h *behaviourHit, d *events.BehaviourTriggeredData) {
 	}
 }
 
-// hitRateLimit fills the fields of a rate-limit hit.
-func hitRateLimit(h *behaviourHit, d *events.RateLimitExceededData, limits []behaviour.LimitInForce) {
+// fillRateLimit fills the fields of a rate-limit hit.
+func (h *behaviourHit) fillRateLimit(d *events.RateLimitExceededData, limits []behaviour.LimitInForce) {
 	h.Kind, h.LimitID, h.Scope = "rate_limit", d.LimitID, ""
 	h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
 	h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
@@ -369,14 +369,14 @@ func (s *DashboardService) hitOf(e *stored_events.EventRow, now time.Time, limit
 		if json.Unmarshal(ev.Data, &d) != nil {
 			return h, false
 		}
-		hitScenario(&h, &d)
+		h.fillScenario(&d)
 		client = d.Client
 	case events.RateLimitExceeded:
 		var d events.RateLimitExceededData
 		if json.Unmarshal(ev.Data, &d) != nil {
 			return h, false
 		}
-		hitRateLimit(&h, &d, limits)
+		h.fillRateLimit(&d, limits)
 		c := d.Client
 		client = &c
 	default:

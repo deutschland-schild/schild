@@ -73,7 +73,7 @@ func TestCertificateOfTheTestLabRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, on := range []bool{true, false} {
-		err := CheckListener(Listener{Enabled: on, Address: "127.0.0.1:8788", CertFile: certFile, KeyFile: "/missing.key"})
+		err := Listener{Enabled: on, Address: "127.0.0.1:8788", CertFile: certFile, KeyFile: "/missing.key"}.Check()
 		if err == nil || !strings.Contains(err.Error(), CertFileKey) || !strings.Contains(err.Error(), "refusing to start") {
 			t.Errorf("dashboard on %v: %v", on, err)
 		}

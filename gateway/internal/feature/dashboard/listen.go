@@ -59,17 +59,17 @@ const ExposedMsg = "the dashboard is not on loopback: everybody who reaches this
 // still attempt a login, so the port should stay restricted to a VPN.
 const ExposedTLSMsg = "the dashboard is not on loopback (TLS active): everybody who reaches this port can try to log in, and a logged-in session can use every action without a further password. Restrict the port to a VPN"
 
-// CheckListenAddress refuses plain HTTP on every interface without the switch.
-func CheckListenAddress(l Listener) error {
+// CheckAddress refuses plain HTTP on every interface without the switch.
+func (l Listener) CheckAddress() error {
 	if !l.TLS() && listenaddr.EveryInterface(l.Address) && os.Getenv(AnyInterfaceEnv) != "1" {
 		return fmt.Errorf("dashboard listener %s: dashboard.listen names every interface without dashboard.tls; use 127.0.0.1, set dashboard.tls, or set %s=1 only when the port is not reachable from outside (e.g. published on 127.0.0.1 of the host)", l.Address, AnyInterfaceEnv)
 	}
 	return nil
 }
 
-// CheckListener checks, without binding, what the dashboard would refuse when it
+// Check checks, without binding, what the dashboard would refuse when it
 // opens its listener.
-func CheckListener(l Listener) error {
+func (l Listener) Check() error {
 	report := preflight.New("schild")
 	report.ServingCert(CertFileKey, l.CertFile)
 	if err := report.Err(); err != nil {
@@ -82,7 +82,7 @@ func CheckListener(l Listener) error {
 		return fmt.Errorf("dashboard listener %q: %w", l.Address, err)
 	}
 	if !l.TLS() {
-		return CheckListenAddress(l)
+		return l.CheckAddress()
 	}
 	if _, err := tls.LoadX509KeyPair(l.CertFile, l.KeyFile); err != nil {
 		return fmt.Errorf("dashboard listener %s: %w", l.Address, err)

@@ -11,7 +11,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // runState is what Start opened and Stop closes.
@@ -164,7 +163,7 @@ func ValidateCaddySite(cfg *config.Site, loaded map[string]modules.SchildService
 		}
 	}
 	for _, l := range dashboardListeners(loaded) {
-		if err := dashboard.CheckListener(l); err != nil {
+		if err := l.Check(); err != nil {
 			return err
 		}
 	}

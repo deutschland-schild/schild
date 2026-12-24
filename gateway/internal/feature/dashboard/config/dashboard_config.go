@@ -28,7 +28,7 @@ type DashboardConfig struct {
 	// localhost, IP addresses and the host of Listen need no entry.
 	AllowedHosts []string `json:"allowed_hosts"`
 	// TLS is required when Listen is not on loopback. 0.0.0.0 and [::] are for a
-	// container, and the start checks them (dashboard.CheckListenAddress).
+	// container, and the start checks them (dashboard.Listener.CheckAddress).
 	TLS DashboardTLS `json:"tls"`
 }
 
