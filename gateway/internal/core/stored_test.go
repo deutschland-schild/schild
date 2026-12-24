@@ -11,7 +11,9 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 func hasReason(t *testing.T, h *apptest.Harness, code string) bool {
@@ -36,7 +38,7 @@ func hasReason(t *testing.T, h *apptest.Harness, code string) bool {
 // longer fit the configuration are not applied at start. The gateway starts with
 // the file's values and says so: in the overview (reason
 // dashboard_settings_dropped), and to `schild status` and `schild
-// preflight` (core.DroppedSettings). Saving settings again ends it (FEAT-12).
+// preflight` (preflight.DroppedSettings). Saving settings again ends it (FEAT-12).
 func TestDroppedSettingsAreVisible(t *testing.T) {
 	core.Parallel(t)
 	dir := t.TempDir()
@@ -46,20 +48,20 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 		t.Fatal("reason without dropped settings")
 	}
 	ctx := context.Background()
-	if n := core.DroppedSettings(ctx, h.Gateway.Store, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
+	if n := preflight.DroppedSettings(ctx, h.Gateway.Store, caddymodule.Modules(), filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes without an overlay: %v", n)
 	}
 	if code, b := h.API("PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}}); code != 200 {
 		t.Fatalf("settings: %d %s", code, b)
 	}
-	if n := core.DroppedSettings(ctx, h.Gateway.Store, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
+	if n := preflight.DroppedSettings(ctx, h.Gateway.Store, caddymodule.Modules(), filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes for a valid overlay: %v", n)
 	}
 	// ADR-0004: a mode an older version stored means nothing and drops nothing.
 	if err := h.Gateway.Store.Put(ctx, "settings_overlay_v1", []byte(`{"mode":"learn"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if n := core.DroppedSettings(ctx, h.Gateway.Store, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
+	if n := preflight.DroppedSettings(ctx, h.Gateway.Store, caddymodule.Modules(), filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes for an old mode: %v", n)
 	}
 	// What an older version stored, or what a changed configuration no longer
@@ -67,7 +69,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if err := h.Gateway.Store.Put(ctx, "retention_runtime_config_v1", []byte(`{"raw_ip_days":999}`)); err != nil {
 		t.Fatal(err)
 	}
-	notes := core.DroppedSettings(ctx, h.Gateway.Store, filepath.Join(dir, "schild.yaml"))
+	notes := preflight.DroppedSettings(ctx, h.Gateway.Store, caddymodule.Modules(), filepath.Join(dir, "schild.yaml"))
 	if len(notes) != 1 || !strings.Contains(notes[0], "NOT applied") || !strings.Contains(notes[0], "schild.yaml") {
 		t.Fatalf("notes: %v", notes)
 	}
@@ -89,7 +91,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if h2.Gateway.SettingsDropped() || hasReason(t, h2, "dashboard_settings_dropped") {
 		t.Fatal("still reported after the settings were saved again")
 	}
-	if n := core.DroppedSettings(ctx, h2.Gateway.Store, filepath.Join(dir, "schild.yaml")); len(n) != 0 {
+	if n := preflight.DroppedSettings(ctx, h2.Gateway.Store, caddymodule.Modules(), filepath.Join(dir, "schild.yaml")); len(n) != 0 {
 		t.Fatalf("notes after saving again: %v", n)
 	}
 }

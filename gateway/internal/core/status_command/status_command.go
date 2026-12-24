@@ -15,12 +15,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -57,7 +57,7 @@ func runStatus(args []string) error {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	dropped := core.DroppedSettings(ctx, st, *cfgPath)
+	dropped := preflight.DroppedSettings(ctx, st, caddymodule.Modules(), *cfgPath)
 	fmt.Println(buildinfo.String())
 	if cfg.Profile == "test" {
 		fmt.Printf("profile:         test (nothing is blocked)\n")

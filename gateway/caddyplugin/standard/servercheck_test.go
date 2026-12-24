@@ -11,7 +11,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/start_checks"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight/impl"
 )
 
 // No way of loading a config gets around the rule that this version has no agents
@@ -40,7 +40,7 @@ func TestAgentsAreRefusedEverywhere(t *testing.T) {
 			}
 			for way, err := range map[string]error{
 				"validate":  caddy.Validate(&cfg),
-				"preflight": start_checks.PreflightCommand.Run([]string{"--config", path}),
+				"preflight": impl.PreflightCommand.Run([]string{"--config", path}),
 			} {
 				if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
 					t.Errorf("%s: %v, want %q", way, err, c.want)

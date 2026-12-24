@@ -1,4 +1,4 @@
-package start_checks
+package impl
 
 import (
 	"cmp"
@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -42,19 +42,20 @@ func runPreflight(args []string) error {
 		return err
 	}
 	dir := config_file.DataDir(cfg, *data)
-	listener, pf, err := checkKeys(*cfgPath, cfg)
+	modules := checksOfModules()
+	report, err := checkKeys(modules, *cfgPath, cfg)
 	if err != nil {
 		return err
 	}
 	printStoredSettings(dir, *cfgPath)
-	notes, modulesErr := localChecks(cfg, *cfgPath, dir, listener)
+	notes, modulesErr := localChecks(modules, cfg, *cfgPath, dir)
 	for _, n := range notes {
-		fmt.Printf("  %s\n", n)
+		fmt.Fprintf(os.Stdout, "  %s\n", n)
 	}
 	ingressErr := caddy_config.CheckCaddyfileBeforeStart(os.Stdout, cfg, dir, loaded)
-	budgetErr := diskbudget.CheckBeforeStart(os.Stdout, budgetCheck, *cfgPath, cfg, dir)
-	pf.Print(os.Stdout)
-	if err := pf.Err(); err != nil {
+	budgetErr := checkDiskSpace(os.Stdout, modules, *cfgPath, cfg, dir)
+	report.Print(os.Stdout)
+	if err := report.Err(); err != nil {
 		return err
 	}
 	return cmp.Or(modulesErr, ingressErr, budgetErr)
@@ -69,14 +70,14 @@ func printStoredSettings(dataDir, configPath string) {
 	case errors.Is(err, os.ErrNotExist):
 		return
 	case errors.Is(err, store.ErrNeedsUpgrade):
-		fmt.Printf("  note      %s is from an older release: schild run upgrades it at start and keeps a backup copy next to it\n", storage.DatabasePath(dataDir))
+		fmt.Fprintf(os.Stdout, "  note      %s is from an older release: schild run upgrades it at start and keeps a backup copy next to it\n", storage.DatabasePath(dataDir))
 		return
 	case err != nil:
-		fmt.Printf("  WARN      %v\n", err)
+		fmt.Fprintf(os.Stdout, "  WARN      %v\n", err)
 		return
 	}
 	defer st.Close()
-	for _, n := range core.DroppedSettings(context.Background(), st, configPath) {
-		fmt.Printf("  WARN      %s\n", n)
+	for _, n := range preflight.DroppedSettings(context.Background(), st, caddymodule.Modules(), configPath) {
+		fmt.Fprintf(os.Stdout, "  WARN      %s\n", n)
 	}
 }

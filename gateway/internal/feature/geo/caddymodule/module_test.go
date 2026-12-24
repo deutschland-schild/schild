@@ -99,7 +99,7 @@ func TestPreflightReadsTheSettings(t *testing.T) {
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		out, err := new(GeoServiceFactory).PreflightLines(path, func(string) string { return "" })
+		out, err := new(GeoServiceFactory).PreflightChecks().Host(path, func(string) string { return "" })
 		return strings.Join(out, "\n"), err
 	}
 	if out, err := lines("caddy.json", `{"apps": {"schild": {"modules": {"geo": {"provider": "ipinfo"}}}}}`); err != nil || !strings.Contains(out, "geo provider ipinfo: downloads ipinfo_lite every 24 h") {

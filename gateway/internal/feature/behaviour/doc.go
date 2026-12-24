@@ -29,7 +29,7 @@
 //   - WebsiteBlocks: the integration API does the same for the blocks of one website
 //   - Rules: the dashboard shows scenarios, limits and waves, and changes their settings
 //   - EndsBlocks: the allowlist ends the block of an address that becomes an own one
-//   - ReadsStoredSettings: commands on the host ask which changed settings would not apply
+//   - ReadsStoredSettings: for_preflight asks which changed settings would not apply
 //
 // In a group of gateways the settings and the blocks for one website are shared with
 // for_cluster. The service itself fulfils cluster.SharesBlocks and SharesCounts: a block of the

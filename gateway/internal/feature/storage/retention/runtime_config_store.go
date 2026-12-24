@@ -59,10 +59,16 @@ func LoadRuntimeConfig(ctx context.Context, st *store.Store, log *slog.Logger) *
 	return s
 }
 
+// storedRows is schild.db (store.Store), or what stands for it in a check before a start.
+type storedRows interface {
+	// Get returns the row of key, store.ErrNotFound when there is none.
+	Get(ctx context.Context, key string) ([]byte, error)
+}
+
 // readStored reads the value under StoreKey. When there is none yet, it is the one an
 // older version stored.
-func readStored(ctx context.Context, st *store.Store) (config RetentionRuntimeConfig, fromOverlay bool, err error) {
-	raw, err := st.Get(ctx, StoreKey)
+func readStored(ctx context.Context, rows storedRows) (config RetentionRuntimeConfig, fromOverlay bool, err error) {
+	raw, err := rows.Get(ctx, StoreKey)
 	if err == nil {
 		config, err = readRuntimeConfig(raw)
 		return config, false, err
@@ -70,7 +76,7 @@ func readStored(ctx context.Context, st *store.Store) (config RetentionRuntimeCo
 	if !errors.Is(err, store.ErrNotFound) {
 		return config, false, err
 	}
-	raw, err = st.Get(ctx, sharedOverlayKey)
+	raw, err = rows.Get(ctx, sharedOverlayKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return config, false, nil
 	}
@@ -89,8 +95,8 @@ func readStored(ctx context.Context, st *store.Store) (config RetentionRuntimeCo
 
 // CheckStored says, without a running gateway, what LoadRuntimeConfig would not apply.
 // It changes nothing.
-func CheckStored(ctx context.Context, st *store.Store) error {
-	if _, _, err := readStored(ctx, st); err != nil {
+func CheckStored(ctx context.Context, rows storedRows) error {
+	if _, _, err := readStored(ctx, rows); err != nil {
 		return fmt.Errorf("%s (%w)", notAppliedMsg, err)
 	}
 	return nil

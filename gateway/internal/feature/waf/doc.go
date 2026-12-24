@@ -25,7 +25,7 @@
 //     their rules, and switch them
 //   - for_cluster: a group of gateways runs the same rules of the CrowdSec Hub on each one, with
 //     the same settings
-//   - ChecksStoredSettings: commands on the host ask whether changed settings can be used
+//   - ChecksStoredSettings: for_preflight asks whether changed settings can be used
 //
 // The operator uses `schild rules` on the host.
 //

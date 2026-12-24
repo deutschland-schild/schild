@@ -1,4 +1,4 @@
-package start_checks
+package impl
 
 import (
 	"fmt"
@@ -47,11 +47,11 @@ func TestDashboardSettingsBeforeTheStart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		listener, _, err := checkKeys(path, cfg)
-		if err != nil {
+		modules := checksOfModules()
+		if _, err := checkKeys(modules, path, cfg); err != nil {
 			t.Fatal(err)
 		}
-		lines, err := localChecks(cfg, path, dir, listener)
+		lines, err := localChecks(modules, cfg, path, dir)
 		if out := strings.Join(lines, "\n"); err != nil || !strings.Contains(out, want) {
 			t.Errorf("%s: %s, %v\nwant a line with %q", settings, out, err, want)
 		}

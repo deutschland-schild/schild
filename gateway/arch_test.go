@@ -41,6 +41,7 @@ var (
 		"internal/feature/humancheck",
 		"internal/feature/jobs",
 		"internal/feature/metrics",
+		"internal/feature/preflight",
 		"internal/feature/servercheck",
 		"internal/feature/setup_wizard",
 		"internal/feature/storage",
@@ -103,6 +104,7 @@ var (
 		"internal/feature/metrics",
 		"internal/feature/monitoring",
 		"internal/feature/monitoring/reqring",
+		"internal/feature/preflight",
 		"internal/feature/servercheck",
 		"internal/feature/storage",
 		"internal/feature/storage/retention",
@@ -130,6 +132,7 @@ var (
 		"internal/feature/jobs",
 		"internal/feature/metrics",
 		"internal/feature/monitoring",
+		"internal/feature/preflight",
 		"internal/feature/servercheck",
 		"internal/feature/setup_wizard",
 		"internal/feature/storage",
@@ -293,6 +296,8 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // when it goes.
 var moduleImportsForNow = map[string]string{
 	"cmd/schild-agent -> internal/feature/servercheck/host_cli":                             "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
+	"cmd/schild -> internal/feature/preflight/caddymodule":                                  "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
+	"cmd/schild -> internal/feature/preflight/impl":                                         "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
 	"cmd/schild -> internal/feature/setup_wizard/caddymodule":                               "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
 	"internal/apptest -> internal/feature/bots/impl":                                        "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
 	"internal/apptest -> internal/feature/geo/impl":                                         "when the database for tests is a package of its own",
@@ -303,7 +308,6 @@ var moduleImportsForNow = map[string]string{
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl":                     "never: it runs a real gate behind Caddy for tests, no build has it",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/gate":                "never: as internal/feature/hot_path/impl",
 	"internal/apptest/embedded_caddy -> internal/feature/hot_path/impl/admission/connlimit": "never: as internal/feature/hot_path/impl",
-	"internal/core/start_checks -> internal/feature/storage/diskbudget":                     "when the preflight asks the storage for its line about the disk",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec":                   "when the crowdsec rules are a module",
 	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":                     "when the crowdsec rules are a module",
 }
