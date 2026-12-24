@@ -5,7 +5,6 @@ package request_path
 import (
 	mrand "math/rand/v2"
 	"net/http"
-	"regexp"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -46,9 +45,6 @@ func (g *Gate) block(w http.ResponseWriter, r *http.Request, state *requestState
 	state.finish()
 }
 
-// requestIDRe is the events.schema.json request_id format.
-var requestIDRe = regexp.MustCompile(`^[A-Za-z0-9-]{8,64}$`)
-
 // RecordRequest tells the listeners what became of the request. Of a request that was checked
 // more than once, s is the state of the last check.
 func (s *requestState) RecordRequest(request hot_path.FinishedRequest) {
@@ -65,7 +61,7 @@ func (s *requestState) RecordRequest(request hot_path.FinishedRequest) {
 // by the Caddy adapter. website is that of the site block.
 func (g *Gate) RecordPanic(r *http.Request, website string) {
 	g.tellListeners(g.mods.Load(), hot_path.FinishedRequest{Panicked: true, Request: r, Status: http.StatusServiceUnavailable,
-		Facts: hot_path.RequestFacts{Website: g.websiteOf(r, website)}})
+		Facts: hot_path.RequestFacts{Website: g.Attribution.WebsiteOf(r, website)}})
 }
 
 // tellListeners comes after the answer and still inside the request. The listeners have no

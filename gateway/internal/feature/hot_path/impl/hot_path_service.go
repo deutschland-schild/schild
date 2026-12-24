@@ -146,7 +146,9 @@ func (s *HotPathService) RequestCounts(now time.Time) hot_path.RequestCounts {
 	return s.state.Gate.RequestCounts(now)
 }
 
-func (s *HotPathService) ProxyMissing(now time.Time) bool { return s.state.Gate.Proxies.Missing(now) }
+func (s *HotPathService) ProxyMissing(now time.Time) bool {
+	return s.state.Gate.Attribution.Proxies.Missing(now)
+}
 
 var (
 	_ modules.SchildService    = (*HotPathService)(nil)

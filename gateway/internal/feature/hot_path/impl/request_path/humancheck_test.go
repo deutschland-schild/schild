@@ -30,7 +30,7 @@ import (
 // browser verification) and monitoring.Challenged counting.
 func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
-	e.g.WebsiteOfHost = func(string) string { return "shop.example" }
+	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 
 	eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
 	if err != nil {
@@ -115,7 +115,7 @@ func (f humanCheckFunc) Answer(r *http.Request, facts hot_path.RequestFacts, ove
 // behaviour scenarios found.
 func TestHumanCheckMoments(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
-	e.g.WebsiteOfHost = func(string) string { return "shop.example" }
+	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 	const blocked, limited = "203.0.113.60", "100.64.1.1" // the second is cgnat
 	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
@@ -174,7 +174,7 @@ func TestHumanCheckMoments(t *testing.T) {
 // operator own IP > operator/agent manual block > website own IP > website manual block > rate limits.
 func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
-	e.g.WebsiteOfHost = func(string) string { return "shop.example" }
+	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 
 	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {

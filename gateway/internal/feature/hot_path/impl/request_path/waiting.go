@@ -107,15 +107,6 @@ func markOwn(w http.ResponseWriter) {
 	}
 }
 
-// websiteOf is the website of a request (FEAT-04): ofRoute, that of the site block Caddy
-// chose, and without one that of the Host ("" for none).
-func (g *Gate) websiteOf(r *http.Request, ofRoute string) string {
-	if ofRoute != "" || g.WebsiteOfHost == nil {
-		return ofRoute
-	}
-	return g.WebsiteOfHost(r.Host)
-}
-
 // decisionHeaders reads the request headers of the decision; a repeated
 // header is its values joined with ", " (only then does this allocate).
 func decisionHeaders(h http.Header) waitingpage.Headers {

@@ -71,6 +71,7 @@ var (
 		"internal/lib/pagekit",
 		"internal/feature/waf",
 		"internal/feature/hot_path/impl/admission/waitpage",
+		"internal/feature/hot_path/impl/attribution",
 		"internal/feature/hot_path/impl/recheck",
 		"internal/feature/hot_path/impl/reload_socket",
 	}

@@ -176,13 +176,13 @@ func (ev *requestEval) close() {
 // start creates the state of the request, wraps the writer and the body, and
 // attributes the client: address, optional trusted-proxy request id,
 // geolocation and allowlist. website is that of the Caddy route in ingress mode
-// (ServeRouted), and "" takes the one of the Host header (websiteOf).
+// (ServeRouted), and "" takes the one of the Host header (attribution).
 func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *recheck.Recheck, website string) *requestState {
 	state := &requestState{gate: g, mods: g.mods.Load(), recheck: st, place: st.Begin()}
 	state.Request = r
 	facts := &state.Facts
 	facts.Start, facts.EventID, facts.Mode = g.Now(), msg.NewID(), set.Mode
-	facts.Website = g.websiteOf(r, website)
+	facts.Website = g.Attribution.WebsiteOf(r, website)
 	if st != nil {
 		state.Request = recheck.AsChecked(r)
 	}
@@ -191,17 +191,7 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 		state.body.rc = r.Body
 		r.Body = &state.body
 	}
-	client := set.Resolver.Resolve(r)
-	g.Proxies.Note(facts.Start, client.Ignored)
-	facts.Client, facts.ClientPort, facts.ClientAttribution = client.IP, client.Port, client.Attribution
-	facts.ClientIsProxy = set.Resolver.Trusted(client.IP)
-	facts.PeerIsProxy = client.Peer.IsValid() && set.Resolver.Trusted(client.Peer)
-	facts.RequestID = facts.EventID
-	// A trusted front proxy's request id joins the local event to the proxy's
-	// logs (and the test lab's ground truth). Local only.
-	if v := r.Header.Get("X-Request-Id"); v != "" && requestIDRe.MatchString(v) && facts.PeerIsProxy {
-		facts.RequestID = v
-	}
+	g.Attribution.EnterClient(facts, r, set.Resolver)
 	facts.Geo = state.mods.Geo.Lookup(facts.Client)
 	facts.Allowlist = state.mods.Allowlist.Lookup(facts.Client, facts.Website, facts.Start)
 	return state

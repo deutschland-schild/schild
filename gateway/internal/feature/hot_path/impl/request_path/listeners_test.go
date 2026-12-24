@@ -58,7 +58,7 @@ func TestPanicIsNotCountedAsRequest(t *testing.T) {
 	m := NoModules()
 	m.Finished = []hot_path.FinishedStage{only}
 	g.UseModules(m)
-	g.WebsiteOfHost = func(string) string { return "shop.example" }
+	g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 	g.RecordPanic(httptest.NewRequest(http.MethodGet, "/", nil), "")
 	if n := g.RequestCounts(time.Now()).Requests; n != 0 {
 		t.Errorf("%d requests counted", n)

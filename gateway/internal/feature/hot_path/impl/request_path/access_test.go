@@ -22,7 +22,7 @@ const lockPassword = "korrekt-pferd-batterie"
 func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.AccessLockState) {
 	t.Helper()
 	e := newEnv(t, decide.ModeAutoblock)
-	e.g.WebsiteOfHost = func(string) string { return "shop.example" }
+	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 	l := accesslock.NewAccessLockState()
 	st := accesslock.NewPersistentAccessLockState()
 	p.Website = "shop.example"

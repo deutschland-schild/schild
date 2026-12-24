@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/attribution"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -98,15 +99,12 @@ type Gate struct {
 	// Counters count since the start.
 	Counters *request_counters.RequestCounters
 	Metrics  *metrics.Metrics
-	// Proxies notices a proxy in front that is not trusted (FEAT-01).
-	Proxies proxyWatch
-	Log     *slog.Logger
-	Now     func() time.Time
+	// Attribution finds out who sent a request, and for which website.
+	Attribution attribution.Attribution
+	Log         *slog.Logger
+	Now         func() time.Time
 	// Summary counts every request into hourly summaries without IPs.
 	Summary func(outcome, country string, t time.Time)
-	// WebsiteOfHost is the website of a request whose site block names none (FEAT-04). nil: it
-	// has none.
-	WebsiteOfHost func(host string) string
 	// mods are the modules of the config that runs (UseModules).
 	mods atomic.Pointer[Modules]
 

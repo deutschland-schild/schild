@@ -1,4 +1,4 @@
-package request_path
+package attribution
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestWatchMissing(t *testing.T) {
-	var w proxyWatch
+	var w ProxyWatch
 	now := time.Unix(1_800_000_000, 0)
 	for range 19 {
 		w.Note(now, true)
@@ -29,7 +29,7 @@ func TestWatchMissing(t *testing.T) {
 	if w.Missing(later) {
 		t.Fatal("still less than half in the window")
 	}
-	var v proxyWatch
+	var v ProxyWatch
 	for range 30 {
 		v.Note(now, true)
 	}

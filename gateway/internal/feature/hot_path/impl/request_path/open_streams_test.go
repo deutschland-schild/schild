@@ -36,7 +36,7 @@ func waitForStreams(t *testing.T, g *Gate, want [3]float64) {
 func gateWithStreams(t *testing.T) *Gate {
 	g := newEnv(t, "autoblock").g
 	g.Metrics = metrics.NewMetrics()
-	g.WebsiteOfHost = func(string) string { return "shop" }
+	g.Attribution.WebsiteOfHost = func(string) string { return "shop" }
 	return g
 }
 
