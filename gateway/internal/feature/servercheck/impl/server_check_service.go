@@ -50,18 +50,18 @@ func NewServerCheckService(settings config.ServerCheckConfig, core modules.Schil
 
 const notAvailable = "server check not available (request handling is not affected)"
 
-func (s *ServerCheckService) Connect(others modules.Others) error {
-	with, err := modules.FindOrAbsent(others, cluster.Alone)
+func (s *ServerCheckService) Connect(builtModules modules.BuiltModules) error {
+	with, err := builtModules.FindOrAbsent(cluster.Alone)
 	if err != nil {
 		return err
 	}
 	s.group = with.Group()
-	found, err := modules.FindRequired[storage.Storage](others)
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	s.db = found.Database().DB()
-	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(found.Database()))
+	s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(found.Database()))
 	return err
 }
 

@@ -50,21 +50,21 @@ func NewAccessLockService(core modules.SchildCore, state *AccessLockState) *Acce
 
 // Connect finds the storage, which has the stored locks, the event log, and what counts the
 // logins.
-func (a *AccessLockService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (a *AccessLockService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	a.store = found.Database()
-	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	with, err := builtModules.FindOrAbsent(metrics.NoMetrics)
 	if err != nil {
 		return err
 	}
 	a.useMetrics(with.Metrics())
-	if a.events, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
+	if a.events, err = builtModules.FindOrAbsent(event_log.NoEventLog); err != nil {
 		return err
 	}
-	a.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(a.store))
+	a.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(a.store))
 	return err
 }
 

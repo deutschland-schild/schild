@@ -154,7 +154,7 @@ func (gw *Gateway) settingsFile() map[string]any {
 
 // Modules are those of the new config. Its handlers keep them, so they are not the ones that
 // run now.
-func (c *SiteChange) Modules() modules.Others { return c.modules.running }
+func (c *SiteChange) Modules() modules.BuiltModules { return c.modules.running }
 
 // Discard ends the change, applied or not.
 func (c *SiteChange) Discard() { c.resumeChanges() }

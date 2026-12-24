@@ -31,8 +31,8 @@ func NewReleasedClientsService(core modules.SchildCore, state *ReleasedClientsSt
 	return &ReleasedClientsService{ReleasedClientsState: state, core: core, loops: background_loops.BackgroundLoops{Log: core.Log}}
 }
 
-func (s *ReleasedClientsService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *ReleasedClientsService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}

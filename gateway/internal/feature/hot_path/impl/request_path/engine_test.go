@@ -130,11 +130,11 @@ func alsoUse(g *Gate, m Modules) {
 func humanCheckService(t *testing.T, state *humancheck.HumanCheckState, catalogue *bots.BotDetector) *humancheck.HumanCheckService {
 	t.Helper()
 	service := humancheck.NewHumanCheckService(modules.SchildCore{}, state)
-	others := modules.Others{test_config.Storage(nil)}
+	builtModules := modules.BuiltModules{test_config.Storage(nil)}
 	if catalogue != nil {
-		others = append(others, &bots.BotsService{BotDetector: catalogue})
+		builtModules = append(builtModules, &bots.BotsService{BotDetector: catalogue})
 	}
-	if err := service.Connect(others); err != nil {
+	if err := service.Connect(builtModules); err != nil {
 		t.Fatal(err)
 	}
 	return service

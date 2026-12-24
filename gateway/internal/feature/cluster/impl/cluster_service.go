@@ -48,20 +48,20 @@ func NewClusterService(enabled bool, state *ClusterState) *ClusterService {
 	return &ClusterService{state: state, enabled: enabled}
 }
 
-func (s *ClusterService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *ClusterService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
-	eventLog, err := modules.FindOrAbsent(others, events.NoEventLog)
+	eventLog, err := builtModules.FindOrAbsent(events.NoEventLog)
 	if err != nil {
 		return err
 	}
-	auditLog, err := modules.FindOrAbsent(others, audit_log.NoAuditLog(found.Database()))
+	auditLog, err := builtModules.FindOrAbsent(audit_log.NoAuditLog(found.Database()))
 	if err != nil {
 		return err
 	}
-	sharedEntries, err := modules.FindOrAbsent[audit_log.SharesEntries](others, nil)
+	sharedEntries, err := builtModules.FindOrAbsent[audit_log.SharesEntries](nil)
 	if err != nil {
 		return err
 	}
@@ -77,20 +77,20 @@ func (s *ClusterService) Connect(others modules.Others) error {
 	}
 	c := &s.connected
 	errs := make([]error, 7)
-	c.blocks, errs[0] = modules.FindOrAbsent(others, group.NoSharedBlocks)
-	c.counts, errs[1] = modules.FindOrAbsent(others, group.NoSharedCounts)
-	c.routes, errs[2] = modules.FindOrAbsent(others, group.NoTakerOfGroupRoutes)
-	requests, err := modules.FindOrAbsent(others, group.NoSharedRequests)
+	c.blocks, errs[0] = builtModules.FindOrAbsent(group.NoSharedBlocks)
+	c.counts, errs[1] = builtModules.FindOrAbsent(group.NoSharedCounts)
+	c.routes, errs[2] = builtModules.FindOrAbsent(group.NoTakerOfGroupRoutes)
+	requests, err := builtModules.FindOrAbsent(group.NoSharedRequests)
 	c.requests, errs[3] = requests.SharedRequests(), err
-	c.hotPath, errs[5] = modules.FindRequired[hot_path.HotPath](others)
-	c.localRules, errs[6] = modules.FindOrAbsent(others, group.NoLocalRules)
-	c.vitals = modules.All[group.AddsVitals](others)
-	c.exchanges, errs[4] = exchangesOf(modules.All[group.HasGroupExchanges](others))
-	c.sharedValues = modules.All[group.HasSharedValues](others)
-	c.sharedTables = modules.All[group.HasSharedTables](others)
-	c.absent = modules.All[group.SharesForAbsentModules](others)
-	c.forgets = modules.All[group.ForgetsErasedClients](others)
-	for _, module := range modules.All[group.HasFollowedKeys](others) {
+	c.hotPath, errs[5] = builtModules.FindRequired[hot_path.HotPath]()
+	c.localRules, errs[6] = builtModules.FindOrAbsent(group.NoLocalRules)
+	c.vitals = builtModules.FindAll[group.AddsVitals]()
+	c.exchanges, errs[4] = exchangesOf(builtModules.FindAll[group.HasGroupExchanges]())
+	c.sharedValues = builtModules.FindAll[group.HasSharedValues]()
+	c.sharedTables = builtModules.FindAll[group.HasSharedTables]()
+	c.absent = builtModules.FindAll[group.SharesForAbsentModules]()
+	c.forgets = builtModules.FindAll[group.ForgetsErasedClients]()
+	for _, module := range builtModules.FindAll[group.HasFollowedKeys]() {
 		c.followedKeys = append(c.followedKeys, module.FollowedKeys()...)
 	}
 	return errors.Join(errs...)

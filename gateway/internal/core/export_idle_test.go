@@ -5,7 +5,6 @@ package core
 import (
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	wafimpl "github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
@@ -19,6 +18,6 @@ func SetSharedSafety(d time.Duration) (undo func()) {
 // SharedRuleRetry reports whether the last activation failed and optionally
 // advances only this node's retry deadline.
 func (gw *Gateway) SharedRuleRetry(advance bool) (pending bool) {
-	m, err := modules.FindRequired[*wafimpl.WAFService](gw.RunningModules())
+	m, err := gw.RunningModules().FindRequired[*wafimpl.WAFService]()
 	return err == nil && m.RulesOfGroup().RetryPending(advance)
 }

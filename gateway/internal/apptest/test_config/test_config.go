@@ -12,7 +12,7 @@ import (
 func Load(t testing.TB, service modules.SchildService, others ...modules.SchildService) error {
 	t.Helper()
 	if s, ok := service.(modules.ConnectsToOthers); ok {
-		if err := s.Connect(append(modules.Others{service}, others...)); err != nil {
+		if err := s.Connect(append(modules.BuiltModules{service}, others...)); err != nil {
 			return err
 		}
 	}

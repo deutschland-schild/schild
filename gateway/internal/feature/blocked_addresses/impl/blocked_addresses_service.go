@@ -38,13 +38,13 @@ func NewBlockedAddressesService(core modules.SchildCore, state *BlockedAddresses
 }
 
 // Connect finds the storage, which has the stored blocks.
-func (s *BlockedAddressesService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *BlockedAddressesService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	s.store = found.Database()
-	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
+	s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.store))
 	return err
 }
 

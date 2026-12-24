@@ -15,7 +15,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -146,12 +145,12 @@ func (a *App) hold() error {
 	if a.change != nil {
 		ofConfig = a.change.Modules()
 	}
-	hotPath, err := modules.FindRequired[hot_path.HotPath](ofConfig)
+	hotPath, err := ofConfig.FindRequired[hot_path.HotPath]()
 	if err != nil {
 		return err
 	}
 	a.gateway.HotPath = hotPath
-	with, err := modules.FindOrAbsent(a.st.app.RunningModules(), cluster.Alone)
+	with, err := a.st.app.RunningModules().FindOrAbsent(cluster.Alone)
 	if err != nil {
 		return err
 	}
@@ -246,17 +245,17 @@ func (s stopping) Handle(context.Context, caddy.Event) error {
 // requiredModules refuses a build no gateway can work with: without the hot path nothing
 // checks the requests, and without the storage nothing is kept.
 func requiredModules(gw *core.Gateway) error {
-	if _, err := modules.FindRequired[hot_path.HotPath](gw.RunningModules()); err != nil {
+	if _, err := gw.RunningModules().FindRequired[hot_path.HotPath](); err != nil {
 		return err
 	}
-	_, err := modules.FindRequired[storage.Storage](gw.RunningModules())
+	_, err := gw.RunningModules().FindRequired[storage.Storage]()
 	return err
 }
 
 // inspects refuses a config whose gate cannot inspect requests. A node of a
 // group that is out of service can: it answers 503 to the balancer.
 func inspects(gw *core.Gateway) error {
-	hotPath, err := modules.FindRequired[hot_path.HotPath](gw.RunningModules())
+	hotPath, err := gw.RunningModules().FindRequired[hot_path.HotPath]()
 	if err != nil {
 		return err
 	}

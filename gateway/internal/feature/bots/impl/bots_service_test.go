@@ -88,7 +88,7 @@ func TestReloadKeepsRobots(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Connect(modules.Others{monitoringModule{on: monitoringOn}}); err != nil {
+		if err := s.Connect(modules.BuiltModules{monitoringModule{on: monitoringOn}}); err != nil {
 			t.Fatal(err)
 		}
 		return s

@@ -36,32 +36,32 @@ func (gw *Gateway) ConfigHash() string {
 // SettingsDropped: settings stored by the dashboard were not applied at the start, and have
 // not been saved again since.
 func (gw *Gateway) SettingsDropped() bool {
-	stored, _ := modules.FindRequired[storage.Storage](gw.modules.Load().running)
+	stored, _ := gw.modules.Load().running.FindRequired[storage.Storage]()
 	r := gw.rules()
 	return stored.RetentionNotApplied() || r != nil && r.SettingsDropped()
 }
 
 // rules is the module that inspects the requests, nil in a build without it.
 func (gw *Gateway) rules() waf.Rules {
-	m, _ := modules.FindOrAbsent[waf.Rules](gw.modules.Load().running, nil)
+	m, _ := gw.modules.Load().running.FindOrAbsent[waf.Rules](nil)
 	return m
 }
 
 // EventLog is the one of the config that runs.
 func (gw *Gateway) EventLog() events.EventLog {
-	m, _ := modules.FindRequired[events.EventLog](gw.modules.Load().running)
+	m, _ := gw.modules.Load().running.FindRequired[events.EventLog]()
 	return m
 }
 
 // database is schild.db.
 func (gw *Gateway) database() *store.Store {
-	m, _ := modules.FindRequired[storage.Storage](gw.modules.Load().running)
+	m, _ := gw.modules.Load().running.FindRequired[storage.Storage]()
 	return m.Database()
 }
 
 // monitoring is the module schild.monitoring of the config that runs.
 func (gw *Gateway) monitoring() monitoring.Monitoring {
-	m, _ := modules.FindRequired[monitoring.Monitoring](gw.modules.Load().running)
+	m, _ := gw.modules.Load().running.FindRequired[monitoring.Monitoring]()
 	return m
 }
 
@@ -76,13 +76,13 @@ func (gw *Gateway) Ring() *request_ring.RequestRing {
 
 // behaviour is the module schild.behaviour of the config that runs.
 func (gw *Gateway) behaviour() *impl.BehaviourService {
-	m, _ := modules.FindRequired[*impl.BehaviourService](gw.modules.Load().running)
+	m, _ := gw.modules.Load().running.FindRequired[*impl.BehaviourService]()
 	return m
 }
 
 // blockedAddresses is the module schild.blocked_addresses of the config that runs.
 func (gw *Gateway) blockedAddresses() *blocked_addresses.BlockedAddressesService {
-	m, _ := modules.FindRequired[*blocked_addresses.BlockedAddressesService](gw.modules.Load().running)
+	m, _ := gw.modules.Load().running.FindRequired[*blocked_addresses.BlockedAddressesService]()
 	return m
 }
 

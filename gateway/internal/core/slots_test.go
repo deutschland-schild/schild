@@ -50,16 +50,16 @@ func (m *slotModule) Build(_ context.Context, c modules.SchildCore) (modules.Sch
 	return m, nil
 }
 
-func (m *slotModule) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (m *slotModule) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	m.store = found.Database()
-	if m.log, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
+	if m.log, err = builtModules.FindOrAbsent(event_log.NoEventLog); err != nil {
 		return err
 	}
-	m.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(m.store))
+	m.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(m.store))
 	return err
 }
 
@@ -99,13 +99,13 @@ func (m *slotListener) Build(ctx context.Context, c modules.SchildCore) (modules
 	return m, err
 }
 
-func (m *slotListener) Connect(others modules.Others) error {
-	log, err := modules.FindOrAbsent(others, event_log.NeverWritesEvents)
+func (m *slotListener) Connect(builtModules modules.BuiltModules) error {
+	log, err := builtModules.FindOrAbsent(event_log.NeverWritesEvents)
 	if err != nil {
 		return err
 	}
 	log.ObserveEvents(m)
-	return m.slotModule.Connect(others)
+	return m.slotModule.Connect(builtModules)
 }
 
 func (m *slotListener) OnEventsStored([]*stored_events.EventRow) {

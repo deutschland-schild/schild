@@ -83,8 +83,8 @@ func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules
 		exceptions: ruleset.NoRuleExceptions, IntegrationAPIState: state}
 }
 
-func (s *IntegrationAPIService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *IntegrationAPIService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
@@ -92,14 +92,14 @@ func (s *IntegrationAPIService) Connect(others modules.Others) error {
 	s.portalKeys = portal_api_keys.NewStore(s.store)
 	errs := make([]error, 4)
 	var counting monitoring.Monitoring
-	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	counting, errs[0] = builtModules.FindOrAbsent(monitoring.NoMonitoring)
 	if n := counting.Numbers(); n != nil {
 		s.monitoringNumbers = n.Group()
 	}
-	s.pages, errs[1] = modules.FindOrAbsent[dashboard.Pages](others, nil)
-	s.auditLog, errs[2] = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
-	s.exceptions, errs[3] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
-	s.endpoints = modules.All[integrationapi.ProvidesIntegrationEndpoints](others)
+	s.pages, errs[1] = builtModules.FindOrAbsent[dashboard.Pages](nil)
+	s.auditLog, errs[2] = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.store))
+	s.exceptions, errs[3] = builtModules.FindOrAbsent(ruleset.NoRuleExceptions)
+	s.endpoints = builtModules.FindAll[integrationapi.ProvidesIntegrationEndpoints]()
 	return errors.Join(errs...)
 }
 

@@ -314,7 +314,7 @@ func (n *namedSink) NameGateway(gatewayNodeID string) { n.gateway = gatewayNodeI
 func connectToMetrics(t *testing.T, e *ExportService) *metrics.Metrics {
 	t.Helper()
 	counters := metricsimpl.NewMetricsService(metricsimpl.NewMetricsState())
-	if err := e.Connect(modules.Others{e, counters}); err != nil {
+	if err := e.Connect(modules.BuiltModules{e, counters}); err != nil {
 		t.Fatal(err)
 	}
 	return counters.Metrics()

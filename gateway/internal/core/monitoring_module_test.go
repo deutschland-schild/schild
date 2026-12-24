@@ -12,7 +12,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	storage "github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -71,7 +70,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 func TestMonitoringLearnsOfTheStorage(t *testing.T) {
 	apptest.New(t, apptest.Options{Extra: "retention: {max_size_mb: 10}\n", BeforeLoops: func(gw *core.Gateway) {
 		m := gw.MonitorImpl()
-		kept, err := modules.FindRequired[*storage.StorageService](gw.RunningModules())
+		kept, err := gw.RunningModules().FindRequired[*storage.StorageService]()
 		if err != nil {
 			t.Fatal(err)
 		}

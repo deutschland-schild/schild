@@ -25,40 +25,40 @@ type noName struct{}
 
 func (noName) Name() string { return "absent" }
 
-func TestAll(t *testing.T) {
-	var running Others
-	if all := All[hasName](running); len(all) != 0 {
+func TestFindAll(t *testing.T) {
+	var running BuiltModules
+	if all := running.FindAll[hasName](); len(all) != 0 {
 		t.Fatalf("found %v in a gateway without modules", all)
 	}
 	running = []SchildService{plain{}, named{name: "a"}, named{name: "b"}}
-	if all := All[hasName](running); len(all) != 2 || all[0].Name() != "a" || all[1].Name() != "b" {
-		t.Fatalf("All: %v", all)
+	if all := running.FindAll[hasName](); len(all) != 2 || all[0].Name() != "a" || all[1].Name() != "b" {
+		t.Fatalf("FindAll: %v", all)
 	}
 }
 
 func TestFindRequired(t *testing.T) {
-	for _, running := range []Others{nil, {plain{}}} {
-		if _, err := FindRequired[hasName](running); err == nil || !strings.Contains(err.Error(), "modules.hasName") {
+	for _, running := range []BuiltModules{nil, {plain{}}} {
+		if _, err := running.FindRequired[hasName](); err == nil || !strings.Contains(err.Error(), "modules.hasName") {
 			t.Fatalf("without one: %v, want an error that names what is missing", err)
 		}
 	}
-	if one, err := FindRequired[hasName](Others{plain{}, named{name: "a"}}); err != nil || one.Name() != "a" {
+	if one, err := (BuiltModules{plain{}, named{name: "a"}}).FindRequired[hasName](); err != nil || one.Name() != "a" {
 		t.Fatalf("with one: %v %v", one, err)
 	}
-	_, err := FindRequired[hasName](Others{plain{}, named{name: "a"}, named{name: "b"}})
+	_, err := BuiltModules{plain{}, named{name: "a"}, named{name: "b"}}.FindRequired[hasName]()
 	wantTwoRefused(t, err)
 }
 
 func TestFindOrAbsent(t *testing.T) {
-	for _, running := range []Others{nil, {plain{}}} {
-		if one, err := FindOrAbsent[hasName](running, noName{}); err != nil || one != (noName{}) {
+	for _, running := range []BuiltModules{nil, {plain{}}} {
+		if one, err := running.FindOrAbsent[hasName](noName{}); err != nil || one != (noName{}) {
 			t.Fatalf("without one: %v %v, want the value for absent", one, err)
 		}
 	}
-	if one, err := FindOrAbsent[hasName](Others{plain{}, named{name: "a"}}, noName{}); err != nil || one.Name() != "a" {
+	if one, err := (BuiltModules{plain{}, named{name: "a"}}).FindOrAbsent[hasName](noName{}); err != nil || one.Name() != "a" {
 		t.Fatalf("with one: %v %v", one, err)
 	}
-	one, err := FindOrAbsent[hasName](Others{plain{}, named{name: "a"}, named{name: "b"}}, noName{})
+	one, err := BuiltModules{plain{}, named{name: "a"}, named{name: "b"}}.FindOrAbsent[hasName](noName{})
 	wantTwoRefused(t, err)
 	if one != (noName{}) {
 		t.Fatalf("with two of them: %v, want the value for absent", one)

@@ -309,7 +309,7 @@ func TestCoreImportsNoFeature(t *testing.T) {
 // the other Caddy modules of a config, once for each config.
 func TestModulesAreLookedUpOnlyAtTheStart(t *testing.T) {
 	for _, file := range parseGateway(t).files {
-		if file.isTest || file.path == "internal/core/modules.go" || file.path == "caddyplugin/state.go" {
+		if file.isTest || file.path == "internal/core/modules/find.go" || file.path == "internal/core/modules.go" || file.path == "caddyplugin/state.go" {
 			continue
 		}
 		for _, declaration := range file.syntax.Decls {
@@ -318,7 +318,7 @@ func TestModulesAreLookedUpOnlyAtTheStart(t *testing.T) {
 			}
 			ast.Inspect(declaration, func(node ast.Node) bool {
 				if selector, ok := node.(*ast.SelectorExpr); ok {
-					if name := selectorText(selector); slices.Contains([]string{"modules.FindRequired", "modules.FindOrAbsent", "modules.All"}, name) {
+					if name := selector.Sel.Name; slices.Contains([]string{"FindRequired", "FindOrAbsent", "FindAll"}, name) {
 						t.Errorf("%s: %s outside of Connect (CODING_GUIDELINES.md, section 8)", file.position(node), name)
 					}
 				}

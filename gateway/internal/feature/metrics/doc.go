@@ -9,7 +9,7 @@
 // increments its counter there. NoMetrics stands in when the build has no such module:
 // its counters work, and nobody reads them.
 //
-//	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+//	with, err := builtModules.FindOrAbsent(metrics.NoMetrics)
 //	...
 //	with.Metrics().ExportSent.WithLabelValues("nats").Inc()
 //

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	wafimpl "github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -47,7 +46,7 @@ func (gw *Gateway) ExceptionGrants() []contractapi.ExceptionGrant {
 // stored list that is no longer the stored one, as a change that arrives
 // late does.
 func (gw *Gateway) TakeStaleRuleExceptions(old []byte) error {
-	m, err := modules.FindRequired[*wafimpl.WAFService](gw.RunningModules())
+	m, err := gw.RunningModules().FindRequired[*wafimpl.WAFService]()
 	if err != nil {
 		return err
 	}

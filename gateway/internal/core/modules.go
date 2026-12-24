@@ -35,7 +35,7 @@ type moduleSet struct {
 	// factories are LoadedModules.Factories: a config made while the gateway runs goes
 	// through them.
 	factories     map[string]modules.SchildServiceFactory
-	running       modules.Others
+	running       modules.BuiltModules
 	takesRequests modules.TakesRequests
 	servesMetrics modules.ServesMetrics
 	// recordsAppliedConfig is told which config came into force.
@@ -64,7 +64,7 @@ func (set *moduleSet) sameSettings(settings map[string]json.RawMessage) bool {
 }
 
 // RunningModules are the modules of the config that runs.
-func (gw *Gateway) RunningModules() modules.Others { return gw.modules.Load().running }
+func (gw *Gateway) RunningModules() modules.BuiltModules { return gw.modules.Load().running }
 
 // core is what the modules of this gateway get now.
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
@@ -126,23 +126,23 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 // connect looks up who does what among the modules that were built: for the core in the
 // fields of set, and for the modules that call others. Nobody searches later.
 func (set *moduleSet) connect() (err error) {
-	if set.takesRequests, err = modules.FindOrAbsent(set.running, modules.NobodyTakesRequests); err != nil {
+	if set.takesRequests, err = set.running.FindOrAbsent(modules.NobodyTakesRequests); err != nil {
 		return err
 	}
-	if set.servesMetrics, err = modules.FindOrAbsent(set.running, modules.NobodyServesMetrics); err != nil {
+	if set.servesMetrics, err = set.running.FindOrAbsent(modules.NobodyServesMetrics); err != nil {
 		return err
 	}
-	if set.recordsAppliedConfig, err = modules.FindOrAbsent(set.running, modules.NeverRecordsAppliedConfig); err != nil {
+	if set.recordsAppliedConfig, err = set.running.FindOrAbsent(modules.NeverRecordsAppliedConfig); err != nil {
 		return err
 	}
-	set.takeSettings = modules.All[modules.TakesSettings](set.running)
-	set.changesSettings = modules.All[modules.ChangesSettings](set.running)
-	set.checksSettings = modules.All[modules.ChecksChangedSettings](set.running)
-	set.reloadsOnSignal = modules.All[modules.ReloadsOnSignal](set.running)
-	set.pausesChanges = modules.All[modules.PausesChangesDuringReload](set.running)
-	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
-	set.leavesTraffic = modules.All[modules.LeavesTraffic](set.running)
-	set.hasCommands = modules.All[host_commands.HasCommands](set.running)
+	set.takeSettings = set.running.FindAll[modules.TakesSettings]()
+	set.changesSettings = set.running.FindAll[modules.ChangesSettings]()
+	set.checksSettings = set.running.FindAll[modules.ChecksChangedSettings]()
+	set.reloadsOnSignal = set.running.FindAll[modules.ReloadsOnSignal]()
+	set.pausesChanges = set.running.FindAll[modules.PausesChangesDuringReload]()
+	set.hasWebsiteSettings = set.running.FindAll[modules.HasWebsiteSettings]()
+	set.leavesTraffic = set.running.FindAll[modules.LeavesTraffic]()
+	set.hasCommands = set.running.FindAll[host_commands.HasCommands]()
 	set.loadsSiteBlocks = map[string]modules.LoadsSiteBlocks{}
 	for i, m := range set.running {
 		if m, ok := m.(modules.LoadsSiteBlocks); ok {

@@ -8,7 +8,7 @@
 //
 // # API
 //
-//   - Storage: a module finds it with modules.FindRequired in Connect, and reads what it
+//   - Storage: a module finds it with FindRequired in Connect, and reads what it
 //     has stored in Load. A build without this module is refused when a config loads.
 //   - Storage.ChangeRetention changes how long data is kept while the gateway runs, and
 //     Storage.RecordSettings notes for the charts that settings changed.

@@ -35,18 +35,18 @@ func NewStorageService(state *StorageState) *StorageService {
 	return &StorageService{StorageState: state}
 }
 
-func (s *StorageService) Connect(others modules.Others) (err error) {
-	if s.monitoring, err = modules.FindOrAbsent(others, monitoring.NoMonitoring); err != nil {
+func (s *StorageService) Connect(builtModules modules.BuiltModules) (err error) {
+	if s.monitoring, err = builtModules.FindOrAbsent(monitoring.NoMonitoring); err != nil {
 		return err
 	}
-	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.database)); err != nil {
+	if s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.database)); err != nil {
 		return err
 	}
 	s.usesAuditLog.Do(func() { s.retention.UseAuditLog(s.audit) })
-	if s.behaviour, err = modules.FindOrAbsent[behaviour.KeepsSettings](others, nil); err != nil {
+	if s.behaviour, err = builtModules.FindOrAbsent[behaviour.KeepsSettings](nil); err != nil {
 		return err
 	}
-	s.rules, err = modules.FindOrAbsent[waf.Rules](others, nil)
+	s.rules, err = builtModules.FindOrAbsent[waf.Rules](nil)
 	return err
 }
 

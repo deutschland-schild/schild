@@ -31,8 +31,8 @@ func NewDynamicRoutesService(state *DynamicRoutesState) *DynamicRoutesService {
 
 // Connect takes the database and the group from the first config. They are the same in
 // every other one, and requests already use them then.
-func (s *DynamicRoutesService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *DynamicRoutesService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
@@ -42,7 +42,7 @@ func (s *DynamicRoutesService) Connect(others modules.Others) error {
 	if s.cluster != nil {
 		return nil
 	}
-	with, err := modules.FindOrAbsent(others, cluster.Alone)
+	with, err := builtModules.FindOrAbsent(cluster.Alone)
 	if group := with.Group(); group != nil {
 		s.cluster = group
 	}

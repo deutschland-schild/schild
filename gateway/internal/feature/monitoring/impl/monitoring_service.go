@@ -41,16 +41,16 @@ func NewMonitoringService(c modules.SchildCore, cfg config.MonitoringConfig, s *
 	return &MonitoringService{core: c, state: s}, nil
 }
 
-func (m *MonitoringService) Connect(others modules.Others) error {
-	catalogue, botsErr := modules.FindOrAbsent[bots.Bots](others, nil)
-	system, systemErr := modules.FindOrAbsent(others, monitoring.UnknownOperatingSystem)
-	inspections, inspectionsErr := modules.FindOrAbsent(others, waf.NoInspections)
-	eventLog, eventsErr := modules.FindOrAbsent(others, events.NoEventLog)
-	auditLog, auditErr := modules.FindOrAbsent[audit_log.AuditLog](others, nil)
-	m.connected = connectedModules{bots: catalogue, inspections: inspections, operatingSystem: system.OperatingSystemSource(), observers: modules.All[monitoring.RequestObserver](others), events: eventLog, auditLog: auditLog}
-	with, metricsErr := modules.FindOrAbsent(others, metrics.NoMetrics)
+func (m *MonitoringService) Connect(builtModules modules.BuiltModules) error {
+	catalogue, botsErr := builtModules.FindOrAbsent[bots.Bots](nil)
+	system, systemErr := builtModules.FindOrAbsent(monitoring.UnknownOperatingSystem)
+	inspections, inspectionsErr := builtModules.FindOrAbsent(waf.NoInspections)
+	eventLog, eventsErr := builtModules.FindOrAbsent(events.NoEventLog)
+	auditLog, auditErr := builtModules.FindOrAbsent[audit_log.AuditLog](nil)
+	m.connected = connectedModules{bots: catalogue, inspections: inspections, operatingSystem: system.OperatingSystemSource(), observers: builtModules.FindAll[monitoring.RequestObserver](), events: eventLog, auditLog: auditLog}
+	with, metricsErr := builtModules.FindOrAbsent(metrics.NoMetrics)
 	var storageErr error
-	m.storage, storageErr = modules.FindRequired[storage.Storage](others)
+	m.storage, storageErr = builtModules.FindRequired[storage.Storage]()
 	if err := errors.Join(botsErr, systemErr, inspectionsErr, eventsErr, auditErr, metricsErr, storageErr); err != nil {
 		return err
 	}

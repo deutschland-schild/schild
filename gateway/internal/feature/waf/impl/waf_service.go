@@ -42,26 +42,26 @@ func NewWAFService(settings config.WAFConfig, s *WAFState) *WAFService {
 	return &WAFService{settings: settings, WAFState: s}
 }
 
-func (s *WAFService) Connect(others modules.Others) error {
+func (s *WAFService) Connect(builtModules modules.BuiltModules) error {
 	var err error
-	if s.storage, err = modules.FindRequired[storage.Storage](others); err != nil {
+	if s.storage, err = builtModules.FindRequired[storage.Storage](); err != nil {
 		return err
 	}
-	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	with, err := builtModules.FindOrAbsent(metrics.NoMetrics)
 	if err != nil {
 		return err
 	}
 	s.useMetrics(with.Metrics())
-	if s.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
+	if s.events, err = builtModules.FindOrAbsent(events.NoEventLog); err != nil {
 		return err
 	}
-	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.storage.Database())); err != nil {
+	if s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.storage.Database())); err != nil {
 		return err
 	}
-	if s.hotPath, err = modules.FindRequired[hot_path.HotPath](others); err != nil {
+	if s.hotPath, err = builtModules.FindRequired[hot_path.HotPath](); err != nil {
 		return err
 	}
-	if s.released, err = modules.FindOrAbsent[released_clients.ReleasedClients](others, released_clients.NoReleasedClients); err != nil {
+	if s.released, err = builtModules.FindOrAbsent[released_clients.ReleasedClients](released_clients.NoReleasedClients); err != nil {
 		return err
 	}
 	return s.useEvaluationLimits(s.hotPath.MemoryLimit())

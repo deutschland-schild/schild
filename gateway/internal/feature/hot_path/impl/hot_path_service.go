@@ -43,48 +43,48 @@ func NewHotPathService(state *HotPathState) *HotPathService {
 }
 
 // Connect finds what the gate asks.
-func (s *HotPathService) Connect(others modules.Others) error {
+func (s *HotPathService) Connect(builtModules modules.BuiltModules) error {
 	var err error
-	if s.asks.Geo, err = modules.FindOrAbsent(others, geo.NoGeo); err != nil {
+	if s.asks.Geo, err = builtModules.FindOrAbsent(geo.NoGeo); err != nil {
 		return err
 	}
-	if s.asks.Allowlist, err = modules.FindOrAbsent[allowlist.CalledFromHotPath](others, allowlist.NoAllowlist); err != nil {
+	if s.asks.Allowlist, err = builtModules.FindOrAbsent[allowlist.CalledFromHotPath](allowlist.NoAllowlist); err != nil {
 		return err
 	}
-	if s.asks.AccessLock, err = modules.FindOrAbsent(others, accesslock.NoAccessLocks); err != nil {
+	if s.asks.AccessLock, err = builtModules.FindOrAbsent(accesslock.NoAccessLocks); err != nil {
 		return err
 	}
-	if s.asks.Crawlers, err = modules.FindOrAbsent(others, crawlers.NoCrawlers); err != nil {
+	if s.asks.Crawlers, err = builtModules.FindOrAbsent(crawlers.NoCrawlers); err != nil {
 		return err
 	}
-	if s.asks.BlockedAddresses, err = modules.FindOrAbsent(others, blocked_addresses.NoBlockedAddresses); err != nil {
+	if s.asks.BlockedAddresses, err = builtModules.FindOrAbsent(blocked_addresses.NoBlockedAddresses); err != nil {
 		return err
 	}
-	if s.asks.Behaviour, err = modules.FindOrAbsent(others, behaviour.NoBehaviour); err != nil {
+	if s.asks.Behaviour, err = builtModules.FindOrAbsent(behaviour.NoBehaviour); err != nil {
 		return err
 	}
-	if s.asks.HumanCheck, err = modules.FindOrAbsent(others, humancheck.NoHumanCheck); err != nil {
+	if s.asks.HumanCheck, err = builtModules.FindOrAbsent(humancheck.NoHumanCheck); err != nil {
 		return err
 	}
-	if s.asks.Group, err = modules.FindOrAbsent(others, cluster.NoCluster); err != nil {
+	if s.asks.Group, err = builtModules.FindOrAbsent(cluster.NoCluster); err != nil {
 		return err
 	}
-	if s.asks.WAF, err = modules.FindOrAbsent(others, waf.NoWAF); err != nil {
+	if s.asks.WAF, err = builtModules.FindOrAbsent(waf.NoWAF); err != nil {
 		return err
 	}
-	s.asks.Events, err = modules.FindOrAbsent(others, events.NoEvents)
+	s.asks.Events, err = builtModules.FindOrAbsent(events.NoEvents)
 	if err != nil {
 		return err
 	}
 	s.asks.Finished = nil
-	for _, module := range modules.All[hot_path.ProvidesFinishedStage](others) {
+	for _, module := range builtModules.FindAll[hot_path.ProvidesFinishedStage]() {
 		s.asks.Finished = append(s.asks.Finished, module.FinishedStage())
 	}
-	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	with, err := builtModules.FindOrAbsent(metrics.NoMetrics)
 	if err != nil {
 		return err
 	}
-	rules, err := modules.FindOrAbsent(others, hot_path.NoRulesSwitch)
+	rules, err := builtModules.FindOrAbsent(hot_path.NoRulesSwitch)
 	if err != nil {
 		return err
 	}

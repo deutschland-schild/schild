@@ -47,19 +47,19 @@ func NewHumanCheckService(core modules.SchildCore, state *HumanCheckState) *Huma
 
 // Connect finds the storage, which has the policies and the keys, the bot catalogue, and
 // whether this gateway is in a group.
-func (s *HumanCheckService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *HumanCheckService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	s.store = found.Database()
-	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store)); err != nil {
+	if s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.store)); err != nil {
 		return err
 	}
-	if s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil); err != nil {
+	if s.bots, err = builtModules.FindOrAbsent[bots.Bots](nil); err != nil {
 		return err
 	}
-	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	group, err := builtModules.FindOrAbsent(cluster.Alone)
 	s.inGroup = group.Identity().InGroup()
 	return err
 }

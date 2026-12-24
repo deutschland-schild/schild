@@ -105,35 +105,35 @@ func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildC
 	return s
 }
 
-func (s *AgentAPIService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *AgentAPIService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	s.store = found.Database()
 	errs := make([]error, 15)
 	var counting monitoring.Monitoring
-	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	counting, errs[0] = builtModules.FindOrAbsent(monitoring.NoMonitoring)
 	s.monitoringSettings = counting.Settings()
 	s.monitor, s.requests = counting.Numbers(), counting.Requests()
 	var catalogue bots.Bots
-	if catalogue, errs[1] = modules.FindOrAbsent[bots.Bots](others, nil); catalogue != nil && s.monitoringSettings.Enabled {
+	if catalogue, errs[1] = builtModules.FindOrAbsent[bots.Bots](nil); catalogue != nil && s.monitoringSettings.Enabled {
 		s.botDirectory = catalogue
 	}
-	s.pages, errs[2] = modules.FindOrAbsent[dashboard.Pages](others, nil)
-	s.RuleRepositories, errs[3] = modules.FindOrAbsent[ruleset.RuleRepositories](others, nil)
-	s.geo, errs[4] = modules.FindOrAbsent(others, geo.NoGeo)
-	s.wafRules, errs[5] = modules.FindOrAbsent[waf.Rules](others, nil)
-	s.behaviourRules, errs[6] = modules.FindOrAbsent[behaviour.Rules](others, nil)
-	s.Blocks.blocks, errs[7] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
-	s.inspections, errs[8] = modules.FindOrAbsent(others, waf.NoInspections)
-	s.eventLog, errs[9] = modules.FindOrAbsent(others, events.NoEventLog)
-	s.auditLog, errs[10] = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
-	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
-	s.allowlist, errs[12] = modules.FindOrAbsent[allowlist.Allowlist](others, allowlist.NoAllowlist)
-	s.exceptions, errs[13] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
-	s.releasedClients, errs[14] = modules.FindOrAbsent[released_clients.ReleasedClients](others, released_clients.NoReleasedClients)
-	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
+	s.pages, errs[2] = builtModules.FindOrAbsent[dashboard.Pages](nil)
+	s.RuleRepositories, errs[3] = builtModules.FindOrAbsent[ruleset.RuleRepositories](nil)
+	s.geo, errs[4] = builtModules.FindOrAbsent(geo.NoGeo)
+	s.wafRules, errs[5] = builtModules.FindOrAbsent[waf.Rules](nil)
+	s.behaviourRules, errs[6] = builtModules.FindOrAbsent[behaviour.Rules](nil)
+	s.Blocks.blocks, errs[7] = builtModules.FindOrAbsent[behaviour.Blocks](nil)
+	s.inspections, errs[8] = builtModules.FindOrAbsent(waf.NoInspections)
+	s.eventLog, errs[9] = builtModules.FindOrAbsent(events.NoEventLog)
+	s.auditLog, errs[10] = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.store))
+	s.hotPath, errs[11] = builtModules.FindRequired[hot_path.HotPath]()
+	s.allowlist, errs[12] = builtModules.FindOrAbsent[allowlist.Allowlist](allowlist.NoAllowlist)
+	s.exceptions, errs[13] = builtModules.FindOrAbsent(ruleset.NoRuleExceptions)
+	s.releasedClients, errs[14] = builtModules.FindOrAbsent[released_clients.ReleasedClients](released_clients.NoReleasedClients)
+	s.endpoints = builtModules.FindAll[agentapi.ProvidesAgentEndpoints]()
 	return errors.Join(errs...)
 }
 

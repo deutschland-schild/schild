@@ -42,7 +42,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	})
 
 	gw := new(Gateway)
-	set := &moduleSet{running: modules.Others{hotPathBehindProxy{proxies: res}, allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al), engineBlocks{e: eng}, test_config.Storage(nil)}}
+	set := &moduleSet{running: modules.BuiltModules{hotPathBehindProxy{proxies: res}, allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al), engineBlocks{e: eng}, test_config.Storage(nil)}}
 	if err := set.connect(); err != nil {
 		t.Fatal(err)
 	}

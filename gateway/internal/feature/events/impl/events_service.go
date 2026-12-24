@@ -25,10 +25,10 @@ type EventsService struct {
 
 func NewEventsService(state *EventsState) *EventsService { return &EventsService{EventsState: state} }
 
-func (s *EventsService) Connect(others modules.Others) error {
-	stored, storageErr := modules.FindRequired[storage.Storage](others)
-	with, metricsErr := modules.FindOrAbsent(others, metrics.NoMetrics)
-	group, groupErr := modules.FindOrAbsent(others, cluster.Alone)
+func (s *EventsService) Connect(builtModules modules.BuiltModules) error {
+	stored, storageErr := builtModules.FindRequired[storage.Storage]()
+	with, metricsErr := builtModules.FindOrAbsent(metrics.NoMetrics)
+	group, groupErr := builtModules.FindOrAbsent(cluster.Alone)
 	if err := errors.Join(storageErr, metricsErr, groupErr); err != nil {
 		return err
 	}

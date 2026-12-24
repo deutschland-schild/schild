@@ -96,20 +96,20 @@ func (m groupModule) Leaving() bool   { return m.leaving }
 // and every answer of one that leaves ends its connection. A gateway alone serves.
 func TestGroupDecidesAboutTraffic(t *testing.T) {
 	for name, tc := range map[string]struct {
-		others     modules.Others
-		status     int
-		connection string
+		builtModules modules.BuiltModules
+		status       int
+		connection   string
 	}{
 		"alone":          {nil, http.StatusOK, ""},
-		"in service":     {modules.Others{groupModule{inService: true}}, http.StatusOK, ""},
-		"not in step":    {modules.Others{groupModule{}}, http.StatusServiceUnavailable, ""},
-		"leaves traffic": {modules.Others{groupModule{leaving: true}}, http.StatusServiceUnavailable, "close"},
+		"in service":     {modules.BuiltModules{groupModule{inService: true}}, http.StatusOK, ""},
+		"not in step":    {modules.BuiltModules{groupModule{}}, http.StatusServiceUnavailable, ""},
+		"leaves traffic": {modules.BuiltModules{groupModule{leaving: true}}, http.StatusServiceUnavailable, "close"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
 			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
 			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
-			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {
+			if err := s.Connect(append(slices.Clone(tc.builtModules), test_config.Storage(nil))); err != nil {
 				t.Fatal(err)
 			}
 			s.TakeOver()
@@ -159,13 +159,13 @@ func TestNobodyInspectsAndNobodyKnows(t *testing.T) {
 func TestBuildWithoutAStage(t *testing.T) {
 	var calls []string
 	n := notesCalls{calls: &calls}
-	all := modules.Others{humanCheckModule{n}, behaviourModule{n}, blockedAddressesModule{n}, crawlersModule{n}, accessLockModule{n}, allowlistModule{n}, geoModule{n}, inspectModule{n}}
+	all := modules.BuiltModules{humanCheckModule{n}, behaviourModule{n}, blockedAddressesModule{n}, crawlersModule{n}, accessLockModule{n}, allowlistModule{n}, geoModule{n}, inspectModule{n}}
 	order := []string{"geo", "allowlist", "accesslock", "humancheck endpoint", "crawlers", "blocked_addresses", "behaviour", "humancheck", "inspect", "behaviour inspected", "website", "behaviour finished"}
 	website := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { n.note("website") })
 
 	for name, tc := range map[string]struct {
-		others modules.Others
-		gone   []string
+		builtModules modules.BuiltModules
+		gone         []string
 	}{
 		"every stage":               {all, nil},
 		"without humancheck":        {all[1:], []string{"humancheck endpoint", "humancheck"}},
@@ -182,7 +182,7 @@ func TestBuildWithoutAStage(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
 			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
 			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
-			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {
+			if err := s.Connect(append(slices.Clone(tc.builtModules), test_config.Storage(nil))); err != nil {
 				t.Fatal(err)
 			}
 			s.TakeOver()

@@ -49,7 +49,7 @@ func (m *stepsRecorderFactory) record(step string) {
 	recordedSteps = append(recordedSteps, step+" "+strings.TrimPrefix(m.ID, "schild.test_steps_"))
 }
 
-func (s *stepsRecorder) Connect(modules.Others) error {
+func (s *stepsRecorder) Connect(modules.BuiltModules) error {
 	s.record("connect")
 	return nil
 }

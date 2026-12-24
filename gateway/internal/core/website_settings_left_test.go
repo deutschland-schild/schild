@@ -26,7 +26,7 @@ func TestSettingsLeftByTheModules(t *testing.T) {
 		return modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: hosts})
 	}
 	gw := new(Gateway)
-	set := &moduleSet{running: modules.Others{settingsOf{"kept.example"}, settingsOf{"shop.example"}, hotPathStub{}}}
+	set := &moduleSet{running: modules.BuiltModules{settingsOf{"kept.example"}, settingsOf{"shop.example"}, hotPathStub{}}}
 	if err := set.connect(); err != nil {
 		t.Fatal(err)
 	}

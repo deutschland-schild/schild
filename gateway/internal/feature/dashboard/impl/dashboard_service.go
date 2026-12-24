@@ -142,36 +142,36 @@ func NewDashboardState() *DashboardState {
 	return &DashboardState{setupCode: new(dashboard_access.SetupCodeState), reasonsSince: map[string]time.Time{}, attempts: map[string][]time.Time{}, passwordChecks: make(chan struct{}, maxPasswordChecks)}
 }
 
-func (s *DashboardService) Connect(others modules.Others) error {
+func (s *DashboardService) Connect(builtModules modules.BuiltModules) error {
 	var err error
-	if s.storage, err = modules.FindRequired[storage.Storage](others); err != nil {
+	if s.storage, err = builtModules.FindRequired[storage.Storage](); err != nil {
 		return err
 	}
 	s.store = s.storage.Database()
 	s.accounts = stored_accounts.NewStoredAccounts(s.store)
 	errs := make([]error, 17)
 	var counting monitoring.Monitoring
-	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
+	counting, errs[0] = builtModules.FindOrAbsent(monitoring.NoMonitoring)
 	s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
 	var member cluster.HasGroup
-	member, errs[1] = modules.FindOrAbsent(others, cluster.Alone)
+	member, errs[1] = builtModules.FindOrAbsent(cluster.Alone)
 	s.group = member.Group()
-	s.RuleRepositories, errs[2] = modules.FindOrAbsent[ruleset.RuleRepositories](others, nil)
-	s.bots, errs[3] = modules.FindOrAbsent[bots.Bots](others, nil)
-	s.geo, errs[4] = modules.FindOrAbsent(others, geo.NoGeo)
-	s.blocks, errs[5] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
-	s.rules, errs[6] = modules.FindOrAbsent[behaviour.Rules](others, nil)
-	s.wafRules, errs[7] = modules.FindOrAbsent[waf.Rules](others, nil)
-	s.allowlist, errs[8] = modules.FindOrAbsent(others, allowlist.NoAllowlist)
-	s.agentAPI, errs[9] = modules.FindOrAbsent[agentapi.HasSwitch](others, nil)
-	s.servers, errs[10] = modules.FindOrAbsent(others, servercheck.NoServers)
-	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
-	s.inspections, errs[12] = modules.FindOrAbsent(others, waf.NoInspections)
-	s.events, errs[13] = modules.FindOrAbsent(others, event_log.NoEventLog)
-	s.audit, errs[14] = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
-	s.RuleExceptions, errs[15] = modules.FindOrAbsent(others, ruleset.NoRuleExceptions)
-	s.releasedClients, errs[16] = modules.FindOrAbsent(others, released_clients.NoReleasedClients)
-	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
+	s.RuleRepositories, errs[2] = builtModules.FindOrAbsent[ruleset.RuleRepositories](nil)
+	s.bots, errs[3] = builtModules.FindOrAbsent[bots.Bots](nil)
+	s.geo, errs[4] = builtModules.FindOrAbsent(geo.NoGeo)
+	s.blocks, errs[5] = builtModules.FindOrAbsent[behaviour.Blocks](nil)
+	s.rules, errs[6] = builtModules.FindOrAbsent[behaviour.Rules](nil)
+	s.wafRules, errs[7] = builtModules.FindOrAbsent[waf.Rules](nil)
+	s.allowlist, errs[8] = builtModules.FindOrAbsent(allowlist.NoAllowlist)
+	s.agentAPI, errs[9] = builtModules.FindOrAbsent[agentapi.HasSwitch](nil)
+	s.servers, errs[10] = builtModules.FindOrAbsent(servercheck.NoServers)
+	s.hotPath, errs[11] = builtModules.FindRequired[hot_path.HotPath]()
+	s.inspections, errs[12] = builtModules.FindOrAbsent(waf.NoInspections)
+	s.events, errs[13] = builtModules.FindOrAbsent(event_log.NoEventLog)
+	s.audit, errs[14] = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.store))
+	s.RuleExceptions, errs[15] = builtModules.FindOrAbsent(ruleset.NoRuleExceptions)
+	s.releasedClients, errs[16] = builtModules.FindOrAbsent(released_clients.NoReleasedClients)
+	s.endpoints = builtModules.FindAll[dashboard.ProvidesDashboardEndpoints]()
 	return errors.Join(errs...)
 }
 

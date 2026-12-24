@@ -58,14 +58,14 @@ func NewAllowlistService(cfg config.AllowlistConfig, core modules.SchildCore, st
 	return &AllowlistService{AllowlistState: state, cfg: cfg, core: core, loops: background_loops.BackgroundLoops{Log: core.Log}}
 }
 
-func (s *AllowlistService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *AllowlistService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	s.store = found.Database()
-	s.endsBlocks = modules.All[behaviour.EndsBlocks](others)
-	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
+	s.endsBlocks = builtModules.FindAll[behaviour.EndsBlocks]()
+	s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.store))
 	return err
 }
 

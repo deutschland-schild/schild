@@ -48,24 +48,24 @@ func NewCrawlersService(core modules.SchildCore, state *CrawlersState) *Crawlers
 	return &CrawlersService{CrawlersState: state, core: core}
 }
 
-func (s *CrawlersService) Connect(others modules.Others) (err error) {
-	if s.bots, err = modules.FindOrAbsent[bots.Bots](others, nil); err != nil {
+func (s *CrawlersService) Connect(builtModules modules.BuiltModules) (err error) {
+	if s.bots, err = builtModules.FindOrAbsent[bots.Bots](nil); err != nil {
 		return err
 	}
-	found, err := modules.FindRequired[storage.Storage](others)
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	s.store = found.Database()
-	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+	with, err := builtModules.FindOrAbsent(metrics.NoMetrics)
 	if err != nil {
 		return err
 	}
 	s.useMetrics(with.Metrics(), s.core.Log)
-	if s.events, err = modules.FindOrAbsent(others, event_log.NoEventLog); err != nil {
+	if s.events, err = builtModules.FindOrAbsent(event_log.NoEventLog); err != nil {
 		return err
 	}
-	s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store))
+	s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.store))
 	return err
 }
 

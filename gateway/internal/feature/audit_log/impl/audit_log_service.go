@@ -25,12 +25,12 @@ func NewAuditLogService(state *AuditLogState, dataDir string) *AuditLogService {
 	return &AuditLogService{AuditLogState: state, dataDir: dataDir}
 }
 
-func (s *AuditLogService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *AuditLogService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
-	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	group, err := builtModules.FindOrAbsent(cluster.Alone)
 	if err != nil {
 		return err
 	}

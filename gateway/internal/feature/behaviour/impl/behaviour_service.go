@@ -92,25 +92,25 @@ func (m *BehaviourService) engineConfig() behaviour_engine.Config {
 	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.site.Mode == contractconfig.ModeObserve, InstalledAt: m.installedAt}
 }
 
-func (m *BehaviourService) Connect(others modules.Others) (err error) {
-	if m.allowlist, err = modules.FindOrAbsent[allowlist.Allowlist](others, allowlist.NoAllowlist); err != nil {
+func (m *BehaviourService) Connect(builtModules modules.BuiltModules) (err error) {
+	if m.allowlist, err = builtModules.FindOrAbsent[allowlist.Allowlist](allowlist.NoAllowlist); err != nil {
 		return err
 	}
-	if m.geo, err = modules.FindOrAbsent(others, geo.NoGeo); err != nil {
+	if m.geo, err = builtModules.FindOrAbsent(geo.NoGeo); err != nil {
 		return err
 	}
-	catalogue, err := modules.FindOrAbsent[bots.Bots](others, nil)
+	catalogue, err := builtModules.FindOrAbsent[bots.Bots](nil)
 	if err != nil {
 		return err
 	}
 	if catalogue != nil {
 		m.forHotPath.Bots = catalogue
 	}
-	if m.released, err = modules.FindOrAbsent[released_clients.ReleasedClients](others, released_clients.NoReleasedClients); err != nil {
+	if m.released, err = builtModules.FindOrAbsent[released_clients.ReleasedClients](released_clients.NoReleasedClients); err != nil {
 		return err
 	}
 	m.forHotPath.Released = m.released
-	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	group, err := builtModules.FindOrAbsent(cluster.Alone)
 	if err != nil {
 		return err
 	}
@@ -119,15 +119,15 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 		// Before the first entry: the tables of the engine spread theirs by these hashes.
 		behaviour_engine.SetHashKey(*key)
 	}
-	found, err := modules.FindRequired[storage.Storage](others)
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
 	m.store, m.recordSettings = found.Database(), found.RecordSettings
-	if m.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
+	if m.events, err = builtModules.FindOrAbsent(events.NoEventLog); err != nil {
 		return err
 	}
-	m.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(m.store))
+	m.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(m.store))
 	return err
 }
 

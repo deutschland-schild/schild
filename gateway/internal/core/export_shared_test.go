@@ -7,7 +7,6 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
@@ -32,7 +31,7 @@ const (
 // without the module schild.waf.
 func (gw *Gateway) TakeRulesOfGroup(ctx context.Context, value string) error {
 	old, _ := gw.database().Get(ctx, RulesKey) // nil without one
-	stored, err := modules.FindRequired[cluster.SharesForAbsentModules](gw.RunningModules())
+	stored, err := gw.RunningModules().FindRequired[cluster.SharesForAbsentModules]()
 	if err != nil {
 		return err
 	}
@@ -41,7 +40,7 @@ func (gw *Gateway) TakeRulesOfGroup(ctx context.Context, value string) error {
 
 // ruleExceptions are those of the module schild.waf; without it there are none.
 func (gw *Gateway) ruleExceptions() ruleset.RuleExceptions {
-	x, _ := modules.FindOrAbsent(gw.RunningModules(), ruleset.NoRuleExceptions)
+	x, _ := gw.RunningModules().FindOrAbsent(ruleset.NoRuleExceptions)
 	return x
 }
 

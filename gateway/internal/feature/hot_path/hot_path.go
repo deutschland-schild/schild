@@ -9,9 +9,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
-// HotPath is the service of the module. The app module schild finds it with
-// modules.FindRequired, so a build without the module is refused: nothing would check the
-// requests.
+// HotPath is the service of the module. The app module schild finds it with FindRequired, so a
+// build without the module is refused: nothing would check the requests.
 type HotPath interface {
 	modules.SchildService
 	modules.TakesRequests

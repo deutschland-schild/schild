@@ -118,18 +118,18 @@ func newExportServiceWithSinks(cfg config.ExportConfig, gatewayNodeID string, m 
 }
 
 // Connect finds the counters, and the name of this gateway in its group.
-func (e *ExportService) Connect(others modules.Others) error {
-	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
+func (e *ExportService) Connect(builtModules modules.BuiltModules) error {
+	with, err := builtModules.FindOrAbsent(metrics.NoMetrics)
 	if err != nil {
 		return err
 	}
-	log, err := modules.FindOrAbsent(others, events.NeverWritesEvents)
+	log, err := builtModules.FindOrAbsent(events.NeverWritesEvents)
 	if err != nil {
 		return err
 	}
 	log.ObserveEvents(e)
 	m := with.Metrics()
-	group, err := modules.FindOrAbsent(others, cluster.Alone)
+	group, err := builtModules.FindOrAbsent(cluster.Alone)
 	if err != nil {
 		return err
 	}

@@ -25,8 +25,8 @@ type JobsService struct {
 
 func NewJobsService(state *JobsState) *JobsService { return &JobsService{JobsState: state} }
 
-func (s *JobsService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
+func (s *JobsService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
 	if err != nil {
 		return err
 	}
@@ -34,12 +34,12 @@ func (s *JobsService) Connect(others modules.Others) error {
 		s.localNotes.store = found.Database()
 	}
 	s.ofConfig = map[string]jobs.GroupJob{}
-	for _, m := range modules.All[jobs.HasGroupJobs](others) {
+	for _, m := range builtModules.FindAll[jobs.HasGroupJobs]() {
 		for _, job := range m.GroupJobs() {
 			s.ofConfig[job.Name] = job
 		}
 	}
-	s.group, err = modules.FindOrAbsent(others, cluster.NoJobsOfGroup)
+	s.group, err = builtModules.FindOrAbsent(cluster.NoJobsOfGroup)
 	return err
 }
 

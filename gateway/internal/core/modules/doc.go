@@ -29,6 +29,6 @@
 //
 // # What a module gets
 //
-// SchildCore goes to every Build. ConnectsToOthers finds the other modules through All,
-// FindRequired and FindOrAbsent.
+// SchildCore goes to every Build. ConnectsToOthers finds the other modules with FindAll,
+// FindRequired and FindOrAbsent of BuiltModules.
 package modules
