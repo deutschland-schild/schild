@@ -128,7 +128,7 @@ func TestRouteSeesTheReloadItWaitedFor(t *testing.T) {
 // TestReloadWithOlderRoutesRefused: `schild reload` reads the Caddyfile and the
 // routes in its own process. When a route is set before the config arrives, the
 // reload is refused, from the moment Caddy runs the route: also before
-// routes.json has it.
+// schild.db has it.
 func TestReloadWithOlderRoutesRefused(t *testing.T) {
 	var s *ingressSite
 	var older []byte

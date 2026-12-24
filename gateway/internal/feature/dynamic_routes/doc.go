@@ -16,8 +16,8 @@
 //	  -> putRoute          reads the JSON, answers with a status
 //	  -> Put               checks, loads and stores the route
 //
-// At a start and a reload the core asks the module for the Caddyfile config of its routes,
-// and puts it behind the Caddyfile of the operator. In a group the cluster module hands over
+// The routes are a table in schild.db. At a start and a reload the core asks the factory for
+// their site blocks, which reads the table, and puts them behind the Caddyfile of the operator. In a group the cluster module hands over
 // the routes that other gateways changed.
 //
 // # Implementation idea
@@ -25,14 +25,14 @@
 // A change is loaded into Caddy first, and stored after that:
 //
 //	Put, Delete --> load into Caddy --> record of the group, or
-//	                                    routes.json alone
+//	                                    schild.db alone
 //	                                         |
 //	                                         v
-//	other gateway --> TakeGroupRoute ------> view --> routes.json
+//	other gateway --> TakeGroupRoute ------> view --> schild.db
 //	                                         |
 //	                  look, every second <---+---> load into Caddy
 //
-// The view is what this gateway holds. The look writes files that are behind, and loads again
+// The view is what this gateway holds. The look writes schild.db when it is behind, and loads again
 // what could not be loaded.
 //
 // # Implementation details

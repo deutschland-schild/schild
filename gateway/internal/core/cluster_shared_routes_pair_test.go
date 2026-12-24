@@ -26,7 +26,7 @@ import (
 // only one gateway sets a route. The tests here stand one step below: every
 // gateway notes the routes it would load instead of loading them
 // (core.FakeRouteLoads). The calls of the dashboard (Gateway.PutRoute,
-// Gateway.DeleteRoute), the checks, routes.json, the records and the mesh run as
+// Gateway.DeleteRoute), the checks, schild.db, the records and the mesh run as
 // they are, so two gateways of one process both hold and set routes.
 
 // routeGateway is a gateway of a group that notes its route loads.
@@ -74,7 +74,7 @@ func (g *routeGateway) del(t *testing.T, id string) {
 	}
 }
 
-// held is the routes of a gateway (routes.json), as "id>upstream".
+// held is the routes of a gateway (schild.db), as "id>upstream".
 func (g *routeGateway) held() string {
 	list, err := g.h.Gateway.ListRoutes()
 	if err != nil {

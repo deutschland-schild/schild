@@ -427,9 +427,9 @@ In einem Cluster aktualisierst du alle Server auf diese Version. Eine ältere Ve
 
 **Caddyfile neu laden.** `schild ingress reload` und `schild ingress load` gibt es nicht mehr. Statt `schild ingress reload` nimmst du `schild reload`. Ein Programm, das sein Caddyfile bisher mit `schild ingress load` gesendet hat, schreibt es jetzt in die Datei aus `ingress.caddyfile` und ruft danach `schild reload` auf.
 
-Ältere Versionen haben nach `schild ingress load` und nach einer Änderung über `/api/v0/routes` eine eigene Kopie des Caddyfiles benutzt, `ingress/sent.caddyfile` im Datenverzeichnis. Stehen darin nur dein Caddyfile und die Websites aus `/api/v0/routes`, löscht Schild die Kopie beim ersten Start. Sonst startet Schild nicht und nennt beide Dateien. Vergleiche sie dann vor dem nächsten Start:
+Ältere Versionen haben nach `schild ingress load` und nach einer Änderung über `/api/v0/routes` eine eigene Kopie des Caddyfiles benutzt, `ingress/sent.caddyfile` im Datenverzeichnis. Stehen darin nur dein Caddyfile und die Websites aus `/api/v0/routes`, löscht Schild die Kopie beim ersten Start. Diese Websites übernimmt die neue Version nicht, die Datei `routes.json` liest sie nicht mehr. Leg sie nach dem Update über `/api/v0/routes` neu an. Sonst startet Schild nicht und nennt beide Dateien. Vergleiche sie dann vor dem nächsten Start:
 
-- Soll die Kopie gelten, übernimm ihre Websites in dein Caddyfile. Blöcke, über denen `# schild-route:` steht, lässt du weg, sie kommen aus `routes.json`. Danach löschst du die Kopie.
+- Soll die Kopie gelten, übernimm ihre Websites in dein Caddyfile. Blöcke, über denen `# schild-route:` steht, lässt du weg und legst diese Websites nach dem Start über `/api/v0/routes` neu an. Danach löschst du die Kopie.
 - Soll dein Caddyfile gelten, löschst du nur die Kopie.
 
 Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anleitung stehen die Schalter jetzt mit zwei Strichen, die Form mit einem funktioniert bei ihnen weiter.

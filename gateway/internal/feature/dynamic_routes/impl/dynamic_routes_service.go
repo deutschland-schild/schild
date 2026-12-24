@@ -7,10 +7,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 
-// DynamicRoutesService looks every second whether the routes, their files and what Caddy
+// DynamicRoutesService looks every second whether the routes, schild.db and what Caddy
 // runs fit together, as long as one config runs. The routes lie in DynamicRoutesState,
 // which outlives a reload.
 type DynamicRoutesService struct {
@@ -28,9 +29,16 @@ func NewDynamicRoutesService(state *DynamicRoutesState) *DynamicRoutesService {
 	return &DynamicRoutesService{DynamicRoutesState: state, looks: background_loops.BackgroundLoops{Log: state.core.Log}}
 }
 
-// Connect takes the group from the first config. It is the same in every other one, and
-// requests already use it then.
+// Connect takes the database and the group from the first config. They are the same in
+// every other one, and requests already use them then.
 func (s *DynamicRoutesService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	if s.database == nil {
+		s.database = found.Database()
+	}
 	if s.cluster != nil {
 		return nil
 	}
@@ -70,7 +78,7 @@ func (s *DynamicRoutesService) Stop() {
 }
 
 func (s *DynamicRoutesService) lookEverySecond(ctx context.Context) {
-	// The config that starts read routes.json, and the view may have changed
+	// The config that starts read schild.db, and the view may have changed
 	// since: look what runs.
 	s.viewLock.Lock()
 	s.loadKnown = false

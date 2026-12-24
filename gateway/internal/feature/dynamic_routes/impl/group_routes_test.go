@@ -1,17 +1,30 @@
 package impl
 
 import (
+	"context"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/routes"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 func testRoute(id, upstream string) routes.Route {
 	return routes.Route{ID: id, Hosts: []string{id + ".example"}, Upstreams: []string{upstream}, TLS: routes.TLSOff}
+}
+
+// openDatabase is the schild.db of dataDir.
+func openDatabase(t *testing.T, dataDir string) *store.Store {
+	t.Helper()
+	database, err := store.Open(storage.DatabasePath(dataDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	return database
 }
 
 // view is routes with records at the clocks given (0: no record) from the
@@ -27,9 +40,9 @@ func view(all []routes.Route, hlc map[string]uint64, origin map[string]string) (
 	return items, order
 }
 
-func fileOf(all []routes.Route, hlc map[string]uint64) ([]byte, error) {
+func tableOf(all []routes.Route, hlc map[string]uint64) ([]store.DynamicRoute, error) {
 	items, order := view(all, hlc, nil)
-	return routesFileOf(items, order, nil)
+	return rowsOf(items, order, nil, nil)
 }
 
 func resolved(all []routes.Route, hlc map[string]uint64, origin map[string]string) (load []string, lost []RouteConflict) {
@@ -45,18 +58,18 @@ func resolved(all []routes.Route, hlc map[string]uint64, origin map[string]strin
 }
 
 // Two routes share a host, as two gateways of a group can set them at the same
-// moment. A start and a reload read routes.json without the records of the
+// moment. A start and a reload read schild.db without the records of the
 // group and leave out the same route as the running gateway: the later one.
-func TestRoutesFileKeepsTheOrderOfTheRecords(t *testing.T) {
+func TestStoredRoutesKeepTheOrderOfTheRecords(t *testing.T) {
 	early, late, none := testRoute("z-early", "http://127.0.0.1:1"), testRoute("a-late", "http://127.0.0.1:1"), testRoute("a-none", "http://127.0.0.1:1")
 	early.Hosts, late.Hosts, none.Hosts = []string{"same.example"}, []string{"same.example"}, []string{"same.example"}
 	all, clocks := []routes.Route{late, none, early}, map[string]uint64{"z-early": 1, "a-late": 2}
-	raw, err := fileOf(all, clocks)
+	rows, err := tableOf(all, clocks)
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "routes.json"), raw, 0o600); err != nil {
+	if err := openDatabase(t, dir).ReplaceDynamicRoutes(context.Background(), rows); err != nil {
 		t.Fatal(err)
 	}
 	got, err := CaddyfileOfStoredRoutes(dir)
@@ -65,6 +78,17 @@ func TestRoutesFileKeepsTheOrderOfTheRecords(t *testing.T) {
 	}
 	if load, _ := resolved(all, clocks, nil); len(load) != 1 || load[0] != "z-early" {
 		t.Fatalf("the running gateway loads %v", load)
+	}
+}
+
+// Before the first start there is no schild.db. Asking for the routes does not make one.
+func TestStoredRoutesBeforeTheFirstStart(t *testing.T) {
+	dir := t.TempDir()
+	if text, err := CaddyfileOfStoredRoutes(dir); text != "" || err != nil {
+		t.Fatalf("got %q, %v", text, err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) > 0 {
+		t.Fatalf("the data directory holds %v, %v", files, err)
 	}
 }
 

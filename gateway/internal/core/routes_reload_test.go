@@ -4,9 +4,12 @@ package core_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -75,6 +78,76 @@ func TestReloadHasNoGapForARoute(t *testing.T) {
 	wg.Wait()
 	if asked.Load() == 0 || without.Load() > 0 {
 		t.Fatalf("%d of %d requests found no website for the route", without.Load(), asked.Load())
+	}
+}
+
+// A route that is added, changed and removed reloads Caddy each time, and no request for
+// another website is lost. The route is in schild.db and outlives a restart. (AC-14 of RFC-0174)
+func TestAChangedRouteLosesNoRequest(t *testing.T) {
+	b := startReloadBench(t, groupCaddyfile)
+	ctx, cancel := context.WithCancel(context.Background())
+	var asked atomic.Int64
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for ctx.Err() == nil {
+				code, body, err := tryHost("http://"+b.IngressAddr+"/", "shop.example")
+				asked.Add(1)
+				if err != nil || code != 200 || body != "app ok" {
+					t.Errorf("a request during a load of the routes: %d %q, %v", code, body, err)
+					return
+				}
+			}
+		})
+	}
+	for i := range 4 {
+		r := benchRoute(b, "extra")
+		r.Hosts = []string{fmt.Sprintf("extra%d.example", i)}
+		if err := b.Gateway.PutRoute(context.Background(), r); err != nil {
+			t.Error(err)
+		}
+		if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "more")); err != nil {
+			t.Error(err)
+		}
+		if err := b.Gateway.DeleteRoute(context.Background(), "more"); err != nil {
+			t.Error(err)
+		}
+	}
+	cancel()
+	wg.Wait()
+	if asked.Load() < 10 {
+		t.Fatalf("only %d requests ran", asked.Load())
+	}
+	if got := rawStoredRoutes(t, b.data()); len(got) != 1 || len(got["extra"]) != 1 {
+		t.Fatalf("stored are %v, want the route that was not removed", got)
+	}
+	if err := b.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	again := &reloadBench{Harness: apptest.New(t, apptest.Options{Dir: b.Dir, Listeners: true, Caddyfile: groupCaddyfile}), t: t}
+	if !again.served("extra3.example") {
+		t.Fatal("the route is not served after a restart")
+	}
+}
+
+// A routes.json in the data directory, which older versions kept, is not read.
+func TestAnOldRoutesFileIsNotRead(t *testing.T) {
+	dir := apptest.ShortDir(t)
+	data := filepath.Join(dir, "data")
+	if err := os.MkdirAll(data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const old = `[{"id":"old","hosts":["old.example"],"upstreams":["http://127.0.0.1:1"],"tls":"off"}]`
+	if err := os.WriteFile(filepath.Join(data, "routes.json"), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b := &reloadBench{Harness: apptest.New(t, apptest.Options{Dir: dir, Listeners: true, Caddyfile: groupCaddyfile}), t: t}
+	b.Gateway.SyncRoutes()
+	if list, err := b.Gateway.ListRoutes(); err != nil || len(list) != 0 {
+		t.Fatalf("the gateway holds %v, %v", list, err)
+	}
+	if code, _ := b.body("old.example"); code == 502 {
+		t.Fatal("the route of the old file runs")
 	}
 }
 

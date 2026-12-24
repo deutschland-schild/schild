@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -224,7 +223,7 @@ var (
 // FakeRouteLoads makes the gateway that runs on dataDir, now or later, note
 // its routes instead of loading them into Caddy: a process runs one Caddy,
 // and a test of two gateways that both set routes needs neither. Everything
-// above the load (the checks, routes.json, the records of the group) runs
+// above the load (the checks, schild.db, the records of the group) runs
 // as it is. The hooks stay for the process and answer only for the
 // directories named here, so the test may run in parallel.
 func FakeRouteLoads(dataDir string) *RouteLoads {
@@ -433,7 +432,3 @@ func BeforeRouteSwap(dataDir string, f func()) (restore func()) {
 	dynamic_routes.TestRouteSwap.Store(&hook)
 	return func() { dynamic_routes.TestRouteSwap.Store(nil) }
 }
-
-// RouteHandoverPath is where a gateway keeps the list of the routes it has
-// to hand over.
-func RouteHandoverPath(dataDir string) string { return filepath.Join(dataDir, "routes-handover.json") }

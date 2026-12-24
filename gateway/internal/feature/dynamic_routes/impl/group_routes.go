@@ -130,14 +130,14 @@ func (m *DynamicRoutesState) putRouteRecordLocked(rec *contract.Record) (changed
 		return false
 	}
 	if left, dropped := withoutInvalid(m.invalid, rec.ID); len(dropped) > 0 {
-		// The group's stands, also against a row of routes.json with this id
+		// The group's stands, also against a stored row with this id
 		// that this build does not take.
 		for _, x := range dropped {
-			if err := m.groupRoutes().Keep(rec.ID, x.raw); err != nil {
-				m.core.Log.Error("routes: a route of routes.json that does not keep the bounds of a route is replaced by the record of the group, and no copy of it could be kept in cluster.db (table replaced)", "id", rec.ID, "route", string(x.raw), "err", err)
+			if err := m.groupRoutes().Keep(rec.ID, x.Route); err != nil {
+				m.core.Log.Error("routes: a stored route that does not keep the bounds of a route is replaced by the record of the group, and no copy of it could be kept in cluster.db (table replaced)", "id", rec.ID, "route", string(x.Route), "err", err)
 			}
 		}
-		m.invalid, m.fileStale = left, true
+		m.invalid, m.tableStale = left, true
 	}
 	old, had := m.view[rec.ID]
 	if m.handover[rec.ID] {
@@ -206,7 +206,7 @@ func (m *DynamicRoutesState) TakeGroupRoute(rec *contract.Record) {
 		return
 	}
 	if err := m.saveRoutesLocked(); err != nil {
-		ratelog.Warn(m.core.Log, "routes: routes.json is not written, trying again", "err", err)
+		ratelog.Warn(m.core.Log, "routes: schild.db is not written, trying again", "err", err)
 	}
 	m.scheduleLoadLocked()
 }
@@ -224,15 +224,6 @@ func (m *DynamicRoutesState) rebuildRoutesLocked(node cluster.GroupRoutes) (chan
 		known[rec.ID] = true
 		if m.putRouteRecordLocked(rec) {
 			changed = true
-		}
-	}
-	if m.handoverErr != nil {
-		// Without the list nobody knows which routes are this gateway's own.
-		m.readRouteHandoverLocked()
-		if m.handoverErr != nil {
-			ratelog.Error(m.core.Log, "routes: the list of the routes to hand over cannot be read. Until it can, this gateway hands no route over and gives none up. Repair the file, or remove it: the gateway then takes every route it holds without a record for one of its own",
-				"file", m.routesHandoverPath(), "err", m.handoverErr)
-			return changed, nil
 		}
 	}
 	if !node.Synced() {
@@ -288,7 +279,7 @@ func (m *DynamicRoutesState) noteInStepRoutesLocked(node cluster.GroupRoutes, kn
 // one route that cannot be written for good does not hold up the others,
 // with more routes than one look takes or with fewer.
 func (m *DynamicRoutesState) handOverRoutesLocked(now time.Time) {
-	if len(m.handover) == 0 || m.handoverErr != nil || now.Before(m.handoverNext) {
+	if len(m.handover) == 0 || now.Before(m.handoverNext) {
 		return
 	}
 	ids := m.handoverBatchLocked()
@@ -323,7 +314,7 @@ func (m *DynamicRoutesState) handOverRoutesLocked(now time.Time) {
 		case err == nil:
 			m.order[id] = routeOrder{hlc: rec.HLC, origin: rec.Origin}
 			m.viewVersion++
-			m.fileStale = true // the order of the file
+			m.tableStale = true // the order of the rows
 			m.setRouteHandoverLocked(id, false)
 			written++
 			continue
@@ -388,7 +379,7 @@ func (m *DynamicRoutesState) syncGroupRoutesLocked(node cluster.GroupRoutes, now
 			m.stale, m.compared, m.seenGen, m.comparedAt = false, true, gen, now
 		}
 		if changed {
-			m.fileStale = true
+			m.tableStale = true
 		}
 	}
 	if inStep && m.inStepSeen {
@@ -396,17 +387,14 @@ func (m *DynamicRoutesState) syncGroupRoutesLocked(node cluster.GroupRoutes, now
 	}
 }
 
-// saveStaleRouteFilesLocked writes the view and the handover list when they
-// are behind, and drops the notes of removed routes once both are written.
+// saveStaleRoutesLocked writes the view and the handover list when schild.db
+// is behind, and drops the notes of removed routes once it is written.
 // Called with viewLock held.
-func (m *DynamicRoutesState) saveStaleRouteFilesLocked() {
-	if m.fileStale {
+func (m *DynamicRoutesState) saveStaleRoutesLocked() {
+	if m.tableStale {
 		if err := m.saveRoutesLocked(); err != nil {
-			ratelog.Warn(m.core.Log, "routes: routes.json is not written, trying again", "err", err)
+			ratelog.Warn(m.core.Log, "routes: schild.db is not written, trying again", "err", err)
 		}
-	}
-	if m.handoverStale {
-		m.saveRouteHandoverLocked()
 	}
 	if node := m.groupRoutes(); node != nil {
 		m.forgetRouteCancelsLocked(node)
@@ -415,7 +403,7 @@ func (m *DynamicRoutesState) saveStaleRouteFilesLocked() {
 
 // look is the look of every second: it builds the view from the records of
 // the group when they may have changed, hands over what this gateway held
-// before it had a group and writes the files that are behind. load: the view is
+// before it had a group and writes schild.db when it is behind. load: the view is
 // not what runs, and applyRoutes is due.
 func (m *DynamicRoutesState) look() (load bool) {
 	now := time.Now()
@@ -428,7 +416,7 @@ func (m *DynamicRoutesState) look() (load bool) {
 	if node := m.groupRoutes(); node != nil && !node.Removed() {
 		m.syncGroupRoutesLocked(node, now)
 	}
-	m.saveStaleRouteFilesLocked()
+	m.saveStaleRoutesLocked()
 	m.knowLoadLocked()
 	return (!m.loadedOK || m.loadedVersion != m.viewVersion) && m.waitingSince.IsZero() && !now.Before(m.loadNext)
 }

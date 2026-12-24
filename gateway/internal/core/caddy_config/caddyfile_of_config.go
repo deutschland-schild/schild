@@ -122,7 +122,7 @@ func (file *Caddyfile) CheckFiles(caddyfile, dataDir string, running InForce, ch
 	if err != nil {
 		return fmt.Errorf("ingress: %w. The running config stays", err)
 	}
-	// A route that was loaded a moment ago runs before routes.json has it.
+	// A route that was loaded a moment ago runs before it is stored.
 	ahead := changing && additional != running.Additional
 	if additional != file.Additional || ahead {
 		return errors.New("ingress: the routes changed since the command read them, run it again")

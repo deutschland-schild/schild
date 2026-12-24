@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // The declarative routes with a Caddy that runs: what a load that half
@@ -49,7 +50,7 @@ func (b *reloadBench) load(caddyfile string) {
 
 const sentSite = "\nhttp://sent.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 
-// A single gateway cannot write routes.json: the call is refused, and the
+// A single gateway cannot write schild.db: the call is refused, and the
 // route it loaded for the call does not run. A removal likewise: the route
 // goes on.
 func TestRouteCallThatIsNotStoredRunsNothing(t *testing.T) {
@@ -58,7 +59,7 @@ func TestRouteCallThatIsNotStoredRunsNothing(t *testing.T) {
 	if err := b.Gateway.PutRoute(ctx, benchRoute(b, "first")); err != nil {
 		t.Fatal(err)
 	}
-	unblock := blockRoutesFile(t, b.data())
+	unblock := blockStoredRoutes(t, b.data())
 	if err := b.Gateway.PutRoute(ctx, benchRoute(b, "extra")); core.RouteCode(err) != core.RouteNotStored {
 		t.Fatalf("a route whose file is not written: %v, want a refusal with the code %s", err, core.RouteNotStored)
 	}
@@ -184,7 +185,7 @@ func TestRoutesRunWithAnotherCaddyfile(t *testing.T) {
 	}
 }
 
-// A start serves the routes of routes.json from its first config on. The
+// A start serves the routes of schild.db from its first config on. The
 // upstream of the routes answers nothing: Caddy answers 502 for a route it
 // runs, and 200 without a body for a host it has no site for.
 func TestStartServesTheRoutes(t *testing.T) {
@@ -202,14 +203,21 @@ func TestStartServesTheRoutes(t *testing.T) {
 	}
 }
 
-// writeRoutes writes routes.json into the data directory below dir.
+// writeRoutes puts all in the place of the stored routes of the gateway below dir. No group
+// has to take them over.
 func writeRoutes(t *testing.T, dir string, all ...routes.Route) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o700); err != nil {
-		t.Fatal(err)
+	var rows []store.DynamicRoute
+	for _, r := range all {
+		raw, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows = append(rows, store.DynamicRoute{ID: r.ID, Route: raw})
 	}
-	raw, _ := json.Marshal(all)
-	if err := os.WriteFile(filepath.Join(dir, "data", "routes.json"), raw, 0o600); err != nil {
+	database := databaseOf(t, filepath.Join(dir, "data"))
+	defer database.Close()
+	if err := database.ReplaceDynamicRoutes(context.Background(), rows); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -358,16 +366,14 @@ func TestKeptCaddyfileLeavesOtherFiles(t *testing.T) {
 	}
 }
 
-// routes.json cannot be read. A start serves the Caddyfile without the routes.
+// schild.db cannot be read. A start serves the Caddyfile without the routes.
 // A reload would take them away, so it is refused.
 func TestReloadWithUnreadableRoutesIsRefused(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
 	if err := b.Gateway.PutRoute(context.Background(), benchRoute(b, "extra")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(b.data(), "routes.json"), []byte("[{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	storeUnreadableRoute(t, b.data())
 	b.write(groupCaddyfile + sentSite)
 	if _, err := b.Reload(); err == nil || !strings.Contains(err.Error(), "the routes cannot be read") {
 		t.Fatalf("got %v", err)

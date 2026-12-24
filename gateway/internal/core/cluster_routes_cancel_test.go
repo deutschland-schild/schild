@@ -86,35 +86,29 @@ func (g *routeGateway) restartInStep(t *testing.T, down func()) {
 // A route a gateway held before it had a group is removed by a call while
 // its handover is still to do. The call answers only when the removal is
 // stored in cluster.db, so the route stays removed after a stop at any
-// point behind that: before either file is written, between the two, and
-// behind both. No record is written for it, so the other gateway never
+// point behind that: before the table is written, and behind it. No record is written for it, so the other gateway never
 // holds it. (Before, the removal was durable in the two files only. The
 // call answered success when neither could be written, and after a restart
 // the gateway read the route and the list again and handed the route over:
 // it was back on both gateways. Review round 2, finding A.)
 //
-// A stop after a step is a file that the step did not write: the file next
-// to it, which a write renames into place, is a directory.
+// A stop after a step is a table that the step could not write.
 func TestRouteRemovedBeforeItsHandoverStaysRemoved(t *testing.T) {
 	core.Parallel(t)
 	for _, tc := range []struct {
-		name    string
-		blocked []string
-		// noted: the note is still in cluster.db when the gateway stops.
-		noted bool
+		name string
+		// blocked: the table is not written, so the note is still in cluster.db when the
+		// gateway stops.
+		blocked bool
 	}{
-		{"a stop after the note, before either file", []string{"routes.json.tmp", "routes-handover.json.tmp"}, true},
-		{"a stop after routes.json, before the list of the handover", []string{"routes-handover.json.tmp"}, true},
-		{"a stop after the list of the handover, routes.json not written", []string{"routes.json.tmp"}, true},
-		{"a stop after both files", nil, false},
+		{"a stop after the note, before the table", true},
+		{"a stop after both", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, b := pendingHandover(t)
-			dir := filepath.Join(a.dir, "data")
-			for _, f := range tc.blocked {
-				if err := os.Mkdir(filepath.Join(dir, f), 0o700); err != nil {
-					t.Fatal(err)
-				}
+			unblock := func() {}
+			if tc.blocked {
+				unblock = blockStoredRoutes(t, filepath.Join(a.dir, "data"))
 			}
 			if err := a.h.Gateway.DeleteRoute(context.Background(), "r"); err != nil {
 				t.Fatalf("the removal of a route that is still to hand over: %v", err)
@@ -122,20 +116,16 @@ func TestRouteRemovedBeforeItsHandoverStaysRemoved(t *testing.T) {
 			if got := a.held() + "|" + a.loaded() + "|" + a.record("r"); got != "||none" {
 				t.Fatalf("held, loaded and the record after the removal: %s", got)
 			}
-			if tc.noted {
-				// The look does not take the note out while a file is behind.
+			if tc.blocked {
+				// The look does not take the note out while the table is behind.
 				look(a)
 				if got := a.notes(t); got != "r" {
-					t.Errorf("the notes of cluster.db while a file is not written: %q, want the removed route", got)
+					t.Errorf("the notes of cluster.db while the table is not written: %q, want the removed route", got)
 				}
 			}
 			tried := a.loads.Attempts()
 			a.restartInStep(t, func() {
-				for _, f := range tc.blocked {
-					if err := os.Remove(filepath.Join(dir, f)); err != nil {
-						t.Fatal(err)
-					}
-				}
+				unblock()
 				a.loads.FailPublish(0)
 			})
 			// A gateway that is in step hands over in its look.
@@ -147,9 +137,9 @@ func TestRouteRemovedBeforeItsHandoverStaysRemoved(t *testing.T) {
 			if got := a.loads.Attempts(); got != tried {
 				t.Errorf("web-1 set out %d times to write a record of the removed route", got-tried)
 			}
-			// The files say now what the note said, and the note is gone.
-			if got := routesFile(t, a) + "|" + handoverList(t, a) + "|" + a.notes(t); got != "||" {
-				t.Errorf("routes.json, the list of the handover and the notes after the restart: %s", got)
+			// The table says now what the note said, and the note is gone.
+			if got := storedRoutes(t, a) + "|" + handoverList(t, a) + "|" + a.notes(t); got != "||" {
+				t.Errorf("the stored routes, the list of the handover and the notes after the restart: %s", got)
 			}
 		})
 	}
@@ -283,7 +273,7 @@ func TestHandoverGoesPastARouteThatCannotBeWritten(t *testing.T) {
 	a.h.WaitFor("the list of the handover of web-1 is empty", func() bool { look(a); return handoverList(t, a) == "" })
 }
 
-// A routes.json that cannot be read is no empty list for the reads either:
+// A schild.db that cannot be read is no empty list for the reads either:
 // the list and the single route answer 503 until the file is repaired.
 // (Before, the list answered 200 with no routes and a single route 404, so
 // a client took a gateway that did not know its routes for one without
@@ -295,17 +285,15 @@ func TestRoutesThatCannotBeReadAreNoEmptyList(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "routes.json"), []byte("[{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	storeUnreadableRoute(t, dir)
 	a.start(t)
 	inService(t, a.groupNode)
 	a.h.Login()
 	if list, err := a.h.Gateway.ListRoutes(); core.RouteCode(err) != core.RouteUnreadable || list != nil {
-		t.Fatalf("the list while routes.json cannot be read: %v, %v; want a refusal with the code %s", list, err, core.RouteUnreadable)
+		t.Fatalf("the list while schild.db cannot be read: %v, %v; want a refusal with the code %s", list, err, core.RouteUnreadable)
 	}
 	if _, ok, err := a.h.Gateway.GetRoute("shop"); core.RouteCode(err) != core.RouteUnreadable || ok {
-		t.Fatalf("one route while routes.json cannot be read: held %v, %v; want a refusal with the code %s", ok, err, core.RouteUnreadable)
+		t.Fatalf("one route while schild.db cannot be read: held %v, %v; want a refusal with the code %s", ok, err, core.RouteUnreadable)
 	}
 	for _, path := range []string{"/routes", "/routes/shop"} {
 		code, body := a.h.API("GET", path, nil)
@@ -314,11 +302,11 @@ func TestRoutesThatCannotBeReadAreNoEmptyList(t *testing.T) {
 		}
 		_ = json.Unmarshal(body, &p)
 		if code != 503 || p.Code != "route_not_stored" {
-			t.Fatalf("GET %s while routes.json cannot be read: %d %s, want 503 route_not_stored", path, code, p.Code)
+			t.Fatalf("GET %s while schild.db cannot be read: %d %s, want 503 route_not_stored", path, code, p.Code)
 		}
 	}
 	// Repaired, it is read without a restart.
-	writeRoutesFile(t, a, testRoute("shop", "http://127.0.0.1:9001"))
+	storeRoutes(t, a, testRoute("shop", "http://127.0.0.1:9001"))
 	if code, _ := a.h.API("GET", "/routes", nil); code != 200 {
 		t.Fatalf("GET /routes after the repair: %d", code)
 	}
@@ -330,35 +318,27 @@ func TestRoutesThatCannotBeReadAreNoEmptyList(t *testing.T) {
 	}
 }
 
-// rawRoutesFile is the rows of routes.json as they stand, by id.
-func rawRoutesFile(t *testing.T, dataDir string) map[string][]string {
+// rawStoredRoutes is the upstreams of the stored routes, by id.
+func rawStoredRoutes(t *testing.T, dataDir string) map[string][]string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(dataDir, "routes.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rows []json.RawMessage
-	if err := json.Unmarshal(raw, &rows); err != nil {
-		t.Fatalf("routes.json: %v", err)
-	}
 	out := map[string][]string{}
-	for _, row := range rows {
+	for _, row := range rowsOfRoutes(t, dataDir) {
 		var r routes.Route
-		if err := json.Unmarshal(row, &r); err != nil {
-			t.Fatal(err)
+		if err := json.Unmarshal(row.Route, &r); err != nil {
+			t.Fatalf("route %s in schild.db: %v", row.ID, err)
 		}
-		out[r.ID] = append(out[r.ID], strings.Join(r.Upstreams, ","))
+		out[row.ID] = append(out[row.ID], strings.Join(r.Upstreams, ","))
 	}
 	return out
 }
 
-// routes.json holds a route that an older build took and this one does not:
+// schild.db holds a route that an older build took and this one does not:
 // its upstream is longer than 256 bytes. The route is not loaded, and it is
 // not lost: every write of the file keeps the row as it stands, until a
 // call sets the id within the bounds or removes it. (Before, the row was
 // left out of the view with a warning, and the next write of the file
 // dropped it for good. Review round 2, finding F.)
-func TestRouteOfAnOlderBuildStaysInRoutesJSON(t *testing.T) {
+func TestRouteOfAnOlderBuildStaysStored(t *testing.T) {
 	core.Parallel(t)
 	g := routeGateways(newGroup(t, "web-1"))[0]
 	dir := filepath.Join(g.dir, "data")
@@ -367,7 +347,7 @@ func TestRouteOfAnOlderBuildStaysInRoutesJSON(t *testing.T) {
 	}
 	long := "http://" + strings.Repeat("x", 300)
 	old := func() {
-		writeRoutesFile(t, g, testRoute("shop", "http://127.0.0.1:9001"), testRoute("long", long))
+		storeRoutes(t, g, testRoute("shop", "http://127.0.0.1:9001"), testRoute("long", long))
 	}
 	solo := func() *routeGateway {
 		return &routeGateway{groupNode: &groupNode{dir: g.dir, name: "alone", h: apptest.New(t, apptest.Options{Dir: g.dir})}, loads: g.loads}
@@ -386,8 +366,8 @@ func TestRouteOfAnOlderBuildStaysInRoutesJSON(t *testing.T) {
 	s.put(t, "blog", "http://127.0.0.1:9002")
 	s.del(t, "shop")
 	look(s)
-	if got := rawRoutesFile(t, dir); len(got) != 2 || len(got["long"]) != 1 || got["long"][0] != long || len(got["blog"]) != 1 {
-		t.Fatalf("routes.json after two writes: %v, want the route set and the row of the older build as it stood", got)
+	if got := rawStoredRoutes(t, dir); len(got) != 2 || len(got["long"]) != 1 || got["long"][0] != long || len(got["blog"]) != 1 {
+		t.Fatalf("schild.db after two writes: %v, want the route set and the row of the older build as it stood", got)
 	}
 	if got := s.loaded(); got != "blog>http://127.0.0.1:9002" {
 		t.Fatalf("the gateway loaded [%s]: the row of the older build is not loaded", got)
@@ -396,8 +376,8 @@ func TestRouteOfAnOlderBuildStaysInRoutesJSON(t *testing.T) {
 	if err := s.h.Gateway.DeleteRoute(ctx, "long"); err != nil {
 		t.Fatalf("the removal of the row of the older build: %v", err)
 	}
-	if got := rawRoutesFile(t, dir); len(got) != 1 || len(got["long"]) != 0 {
-		t.Fatalf("routes.json after the removal: %v", got)
+	if got := rawStoredRoutes(t, dir); len(got) != 1 || len(got["long"]) != 0 {
+		t.Fatalf("schild.db after the removal: %v", got)
 	}
 	if err := s.h.Gateway.DeleteRoute(ctx, "long"); !os.IsNotExist(err) {
 		t.Fatalf("the removal of a route that is not there any more: %v, want not found", err)
@@ -410,8 +390,8 @@ func TestRouteOfAnOlderBuildStaysInRoutesJSON(t *testing.T) {
 	old()
 	s = solo()
 	s.put(t, "long", "http://127.0.0.1:9003")
-	if got := rawRoutesFile(t, dir); len(got["long"]) != 1 || got["long"][0] != "http://127.0.0.1:9003" {
-		t.Fatalf("routes.json after the id was set again: %v", got)
+	if got := rawStoredRoutes(t, dir); len(got["long"]) != 1 || got["long"][0] != "http://127.0.0.1:9003" {
+		t.Fatalf("schild.db after the id was set again: %v", got)
 	}
 	if err := s.h.Stop(); err != nil {
 		t.Fatal(err)
@@ -421,17 +401,17 @@ func TestRouteOfAnOlderBuildStaysInRoutesJSON(t *testing.T) {
 	// call is refused, and the row is still there after a restart.
 	old()
 	s = solo()
-	unblock := blockRoutesFile(t, dir)
+	unblock := blockStoredRoutes(t, dir)
 	if err := s.h.Gateway.DeleteRoute(ctx, "long"); core.RouteCode(err) != core.RouteNotStored {
 		t.Fatalf("the removal of the row while the file is not written: %v, want a refusal with the code %s", err, core.RouteNotStored)
 	}
 	unblock()
-	if got := rawRoutesFile(t, dir); len(got["long"]) != 1 || got["long"][0] != long {
-		t.Fatalf("routes.json after the refused removal: %v", got)
+	if got := rawStoredRoutes(t, dir); len(got["long"]) != 1 || got["long"][0] != long {
+		t.Fatalf("schild.db after the refused removal: %v", got)
 	}
 }
 
-// In a group the record of a route replaces a row of routes.json with its
+// In a group the record of a route replaces a row of schild.db with its
 // id that does not keep the bounds, and the gateway keeps a copy of the row
 // (cluster.db, table replaced).
 func TestRecordReplacesARouteOfAnOlderBuild(t *testing.T) {
@@ -442,7 +422,7 @@ func TestRecordReplacesARouteOfAnOlderBuild(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	writeRoutesFile(t, b, testRoute("long", "http://"+strings.Repeat("x", 300)))
+	storeRoutes(t, b, testRoute("long", "http://"+strings.Repeat("x", 300)))
 	a.start(t)
 	a.h.WaitFor("the mesh of web-1 listens", func() bool { return nodeOf(a.h).Addr() != "" })
 	b.start(t)
@@ -453,9 +433,9 @@ func TestRecordReplacesARouteOfAnOlderBuild(t *testing.T) {
 	}
 	a.put(t, "long", "http://127.0.0.1:9001")
 	routesOn(t, gws, "the route of the group", "long>http://127.0.0.1:9001")
-	b.h.WaitFor("routes.json of web-2 holds the route of the group alone", func() bool {
+	b.h.WaitFor("schild.db of web-2 holds the route of the group alone", func() bool {
 		look(b)
-		got := rawRoutesFile(t, dir)
+		got := rawStoredRoutes(t, dir)
 		return len(got) == 1 && len(got["long"]) == 1 && got["long"][0] == "http://127.0.0.1:9001"
 	})
 	if _, ok := replacedKeys(t, b.groupNode)["routes/long"]; !ok {
@@ -465,7 +445,7 @@ func TestRecordReplacesARouteOfAnOlderBuild(t *testing.T) {
 
 // A call whose durable step cannot be taken now loads nothing: the look
 // comes before the load. On a gateway of a group cluster.db takes no write,
-// on a single gateway routes.json cannot be written. (Before, the call
+// on a single gateway schild.db cannot be written. (Before, the call
 // loaded its routes into Caddy, found that it could not store them and
 // loaded the routes of before again: requests could reach a route of a call
 // that answered 503. Review round 2, finding J.)
@@ -505,8 +485,8 @@ func TestRouteCallThatCannotBeStoredLoadsNothing(t *testing.T) {
 	g := routeGateways(newGroup(t, "alone"))[0]
 	s := &routeGateway{groupNode: &groupNode{dir: g.dir, name: "alone", h: apptest.New(t, apptest.Options{Dir: g.dir})}, loads: g.loads}
 	s.put(t, "shop", "http://127.0.0.1:9001")
-	unblock := blockRoutesFile(t, filepath.Join(g.dir, "data"))
-	refused(s, "routes.json cannot be written")
+	unblock := blockStoredRoutes(t, filepath.Join(g.dir, "data"))
+	refused(s, "schild.db cannot be written")
 	unblock()
 	s.put(t, "blog", "http://127.0.0.1:9002")
 }

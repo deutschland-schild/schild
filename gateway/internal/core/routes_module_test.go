@@ -4,8 +4,6 @@ package core_test
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/routes"
@@ -82,7 +80,7 @@ func TestLookLoadsTheRoutesAndEndsItsModule(t *testing.T) {
 	}
 }
 
-// A reload reads routes.json, and the file holds other routes than the gateway:
+// A reload reads schild.db, and the file holds other routes than the gateway:
 // somebody changed it. The look of the new config finds that, and loads the
 // routes the gateway holds.
 func TestLookAfterAReloadWithOtherRoutes(t *testing.T) {
@@ -91,9 +89,7 @@ func TestLookAfterAReloadWithOtherRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.Gateway.SyncRoutes() // this config knows what runs
-	if err := os.WriteFile(filepath.Join(b.data(), "routes.json"), []byte("[]"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeRoutes(t, b.Dir)
 	if _, err := b.Reload(); err != nil {
 		t.Fatal(err)
 	}
@@ -105,10 +101,7 @@ func TestLookAfterAReloadWithOtherRoutes(t *testing.T) {
 func TestAdapterAddsTheRoutes(t *testing.T) {
 	b := startReloadBench(t, groupCaddyfile)
 	r := testRoute("extra", b.Backend.URL)
-	raw := []byte(`[{"id":"extra","hosts":["extra.example"],"upstreams":["` + b.Backend.URL + `"],"tls":"off"}]`)
-	if err := os.WriteFile(filepath.Join(b.data(), "routes.json"), raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeRoutes(t, b.Dir, r)
 	if _, err := b.Reload(); err != nil {
 		t.Fatal(err)
 	}

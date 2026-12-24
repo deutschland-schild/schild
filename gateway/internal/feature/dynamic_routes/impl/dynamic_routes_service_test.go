@@ -33,6 +33,7 @@ func startService(t *testing.T) (*DynamicRoutesService, *fakeCaddy) {
 	cfg.Ingress.Caddyfile = "Caddyfile"
 	s := NewDynamicRoutesService(NewDynamicRoutesState(modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
 		Config: func() *config.Site { return cfg }}))
+	s.database = openDatabase(t, s.core.DataDir)
 	return s, caddy
 }
 
@@ -83,7 +84,7 @@ func TestStopDuringALoadOfItsOwn(t *testing.T) {
 	})
 }
 
-// Stop ends the look: nothing touches the files of a gateway that is gone.
+// Stop ends the look: nothing touches the database of a gateway that is gone.
 func TestStopEndsTheLook(t *testing.T) {
 	s, _ := startService(t)
 	s.Stop() // a config that was refused is stopped without a start

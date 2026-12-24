@@ -94,6 +94,10 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 - The compose files publish the ports of the dashboard and the agent API as before, but in a bridge network both listen inside the container only, until their `listen` is set to `0.0.0.0` in the JSON.
 - Settings changed in the dashboard are kept.
 
+### Breaking: websites added over `/api/v0/routes`
+
+- **Breaking:** these websites are stored in `schild.db`. The files `routes.json` and `routes-handover.json` in the data directory are not read any more, and nothing is taken over from them. Set each website again with `PUT /api/v0/routes/{id}` after the update, then delete the two files.
+
 ### Breaking: `mode` in `schild.yaml`
 
 - **Breaking:** `mode` is an unknown key now, and schild does not start with it. Before, it was ignored with a warning, and `mode: observe` set the rule repositories without a state of their own to `detect`. Remove the line. If it said `observe`, set each repository that must not block to `detect`.
@@ -129,7 +133,7 @@ The `schild` binary moves to Caddy's own command line (RFC-0153). The way it is 
 - If your `schild.yaml` has one of the sections of "Breaking: settings of the modules", take them out before the restart and put the values you changed into Caddy's JSON.
 - Update all gateways of a cluster to this version: they share the rule settings of the dashboard under a new key, which an older version does not know.
 - If you wrote your own systemd unit, drop-in with `ExecStart`, container command or `command:` in a compose file, change `-config` to `--config`, and `-data` and `-check` as above, before the restart.
-- If `<data>/ingress/sent.caddyfile` exists, compare it with your Caddyfile before the update. When it holds other websites or settings, the new version does not start and names both files. Take what you need into your Caddyfile and delete the copy. A copy that only adds the websites of `/api/v0/routes` is removed at the start.
+- If `<data>/ingress/sent.caddyfile` exists, compare it with your Caddyfile before the update. When it holds other websites or settings, the new version does not start and names both files. Take what you need into your Caddyfile and delete the copy. A copy that only adds the websites of `/api/v0/routes` is removed at the start, and these websites have to be set again.
 - If a program reads the log, change it to stderr and the new keys.
 - The steps are in [docs/gateway/02-betrieb.md](docs/gateway/02-betrieb.md#von-010-alpha17-oder-älter-aktualisieren) (German).
 

@@ -2,7 +2,6 @@ package impl
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -14,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -21,13 +21,13 @@ import (
 // The routes of this gateway: what holds, and what settles a doubt.
 //
 //  1. In a group the records are the state. What this gateway holds (view,
-//     routes.json) is its view of the records that are the state of the
+//     and table dynamic_routes of schild.db) is its view of the records that are the state of the
 //     class. The view is built from them again and again: at the start,
 //     with every record taken (TakeGroupRoute), and by a look every second that
 //     compares when the store changed, when a step failed, and every 30 s
 //     anyway (look, rebuildRoutesLocked). This gateway's own records
 //     count like any other. A view that differs for whatever reason (a stop
-//     between the commit of a record and its handler, a routes.json that
+//     between the commit of a record and its handler, a table that
 //     was not written) is put right from the records.
 //
 //  2. A call is answered only when it is durable. In a group the durable
@@ -36,25 +36,26 @@ import (
 //     the record. A call has no later write. When the record is not
 //     written, the call is refused, the routes of before are loaded again
 //     and nothing is kept to try later. So no change of this gateway comes
-//     after a later removal on another one, nothing is inferred from a
-//     file, and there is no list of pending writes that could grow. On a
-//     single gateway the durable step is routes.json.
+//     after a later removal on another one, nothing is inferred from the
+//     table, and there is no list of pending writes that could grow. On a
+//     single gateway the durable step is the table.
 //
 //  3. A call runs in this order: the bounds of the route (contract/routes),
 //     its hosts against the routes held, a look whether the durable step
 //     can be taken now (probeStoreLocked), the load into Caddy, and then
-//     under viewLock the record and the view in one step, routes.json last. A
+//     under viewLock the record and the view in one step, the table last. A
 //     call refused before the load changed nothing. A call refused after it
-//     (the record or the file is not written although the look passed) ran
+//     (the record or the table is not written although the look passed) ran
 //     its routes for the time of that write: what it loaded is taken back.
 //     When that fails too, the answer says so and the look loads the view
-//     until it runs. A routes.json that is not written after the record is
-//     no failure of the call: the record is the state, the file follows.
+//     until it runs. A table that is not written after the record is
+//     no failure of the call: the record is the state, the table follows.
 //
 //  4. Routes a gateway held before it had a group are a list of their own
-//     (handover, routes-handover.json in the data directory): the routes of
-//     routes.json at the first start in a group, and what a call sets while
-//     the gateway runs without a group. They are no changes made by a
+//     (handover, column hand_over of the table): what a call sets while
+//     the gateway runs without a group. The list lies in schild.db and not in
+//     cluster.db: a new cluster directory must not turn the routes of a former
+//     member into routes to hand over. They are no changes made by a
 //     call. Once the gateway is in step, each is written only when the
 //     group holds no record of its id, a tombstone included, in one step
 //     with that look (cluster.GroupRoutes.PublishNew). A record of the group for
@@ -73,8 +74,8 @@ import (
 //     holds no record of the id, in one step with that look. The call
 //     answers once the note is stored. While the note is there the store
 //     writes no handover of the id, and a start takes the route off the
-//     view and the list whatever the two files say. The note goes once
-//     both files are written without the route.
+//     view and the list whatever the table says. The note goes once
+//     the table is written without the route.
 //
 //  5. A gateway that was away longer than a removal is remembered drops its
 //     records of the class at its start (cluster.GroupRoutes.Stale). When a member
@@ -89,7 +90,7 @@ import (
 //     earlier clock first, then the smaller origin, then the id; routes
 //     without a record last, by id), and a route is loaded unless a route
 //     before it that is loaded has one of its hosts. The route that lost
-//     stays in the view and in routes.json, is named in the log and by
+//     stays in the view and in the table, is named in the log and by
 //     RouteConflicts, and is loaded once the other route is removed or one
 //     of the two has other hosts. Routes that share no host are not held up.
 //
@@ -99,7 +100,7 @@ import (
 //     the first record that waits. The look loads again, with a wait that
 //     doubles up to a minute, while the routes that run are not the view:
 //     after a load that failed, and after a start or a reload that read
-//     other routes. A start and a reload read routes.json and put the
+//     other routes. A start and a reload read the table and put the
 //     routes behind the Caddyfile themselves
 //     (CaddyfileOfStoredRoutes), so
 //     there is no moment without them. A load of the routes puts them
@@ -108,14 +109,12 @@ import (
 //     next route. When a reload came in between, the load is refused and
 //     the look tries again.
 //
-//  8. A routes.json or a routes-handover.json that is there and cannot be
-//     read is an error and never an empty list. While routes.json is
-//     unreadable every call is refused, the reads included, and nothing is
-//     loaded or written; while the list of the handover is unreadable
-//     nothing is handed over and nothing given up. A route of routes.json
-//     that does not keep the bounds of this build (an older build took a
-//     longer upstream) is not loaded and not handed over, and it stays in
-//     the file as it is until a call sets or removes its id.
+//  8. A table that is there and cannot be read is an error and never an
+//     empty list. Meanwhile every call is refused, the reads included, and
+//     nothing is loaded, written or handed over. A stored route that does not
+//     keep the bounds of this build (another build may take more) is not
+//     loaded and not handed over, and it stays stored as it is until a call
+//     sets or removes its id.
 //
 // Lock order: loadLock, then viewLock. The handler of the class (TakeGroupRoute) runs
 // in the goroutine of the sync, which holds the node's lock of one take at a
@@ -137,7 +136,8 @@ import (
 // what it does to the routes has to wait for the same locks and see the change.
 type DynamicRoutesState struct {
 	// dependencies
-	core modules.SchildCore // what is taken from it is the gateway's, not that of a config
+	core     modules.SchildCore // what is taken from it is the gateway's, not that of a config
+	database *store.Store       // of Connect
 	// cluster is of Connect, nil without a group.
 	cluster cluster.Group
 
@@ -145,24 +145,21 @@ type DynamicRoutesState struct {
 	loadLock sync.Mutex // held for a whole load
 	viewLock sync.Mutex // for all fields below but the last three
 
-	// view is what this gateway holds, by id; loaded: it was read from routes.json.
+	// view is what this gateway holds, by id; loaded: it was read from the table.
 	view   map[string]routes.Route
 	loaded bool
-	// invalid is the rows of routes.json that do not keep the bounds of a
-	// route, as they stand in the file (point 8).
-	invalid []invalidRoute
+	// invalid is the rows of the table that do not keep the bounds of a
+	// route, as they are stored (point 8).
+	invalid []store.DynamicRoute
 	// order is the place of the record of each route of view.
 	order map[string]routeOrder
 	// viewVersion moves with every change of view or order.
 	viewVersion uint64
-	// fileStale: routes.json is not what view says; the look writes it.
-	fileStale bool
+	// tableStale: schild.db is not what view and handover say; the look writes it.
+	tableStale bool
 
-	// handover is the list of point 4. handoverErr: its file is there and
-	// cannot be read. handoverStale: the file is not what the list says.
-	handover      map[string]bool
-	handoverErr   error
-	handoverStale bool
+	// handover is the list of point 4.
+	handover map[string]bool
 	// inStepSeen: since its start this gateway looked, in step with its
 	// group, at the routes it holds without a record.
 	inStepSeen    bool
@@ -201,20 +198,13 @@ type DynamicRoutesState struct {
 	// noIngressSaid: the log said that this gateway loads no routes.
 	noIngressSaid bool
 
-	// changing: a call loads routes, and routes.json holds them a moment
+	// changing: a call loads routes, and schild.db holds them a moment
 	// later (LoadingSiteBlocks).
 	changing atomic.Bool
 	// runningConfigs is how many configs started and did not stop yet: two during a reload.
 	runningConfigs atomic.Int32
 	// loads are the loads the look began. They go on when the config of that look ends.
 	loads background_loops.BackgroundLoops
-}
-
-// invalidRoute is a row of routes.json that does not keep the bounds of a
-// route: its id as far as it could be read, and the row as it stands.
-type invalidRoute struct {
-	id  string
-	raw json.RawMessage
 }
 
 // routeOrder is where the record of a route stands among the records of
@@ -237,18 +227,12 @@ type RouteConflict struct {
 }
 
 const (
-	routesFileName = "routes.json"
-	// routesHandoverFileName is the list of the routes this gateway held
-	// before it had a group and has not handed over (point 4 above). It is
-	// in the data directory and not in cluster.db: a new cluster directory
-	// must not turn the routes of a former member into routes to hand over.
-	routesHandoverFileName = "routes-handover.json"
-	routeReloadDebounce    = 150 * time.Millisecond
+	routeReloadDebounce = 150 * time.Millisecond
 	// routeReloadLatest bounds the debounce: records that keep arriving do
 	// not put a load off for longer.
 	routeReloadLatest = time.Second
-	// routesLookEvery is how often a gateway looks whether its view, its
-	// files and the routes that run are what they have to be (look).
+	// routesLookEvery is how often a gateway looks whether its view,
+	// schild.db and the routes that run are what they have to be (look).
 	routesLookEvery = time.Second
 	// routesCompareEvery is how often the view is compared with the records
 	// when nothing says that they changed.
@@ -266,7 +250,7 @@ const (
 // errNoIngress: this gateway runs no Caddyfile, so it loads no routes.
 var errNoIngress = errors.New("ingress.caddyfile is not configured")
 
-// NewDynamicRoutesState reads nothing: a routes.json that cannot be read refuses the calls
+// NewDynamicRoutesState reads nothing: a table that cannot be read refuses the calls
 // and no config, and the notes of the group are there only once the group runs.
 func NewDynamicRoutesState(core modules.SchildCore) *DynamicRoutesState {
 	return &DynamicRoutesState{core: core}
@@ -349,7 +333,7 @@ func (m *DynamicRoutesState) Destruct() error {
 }
 
 // Put checks a route, loads it into Caddy without downtime and makes
-// it durable: the record of the group, or routes.json on a single gateway.
+// it durable: the record of the group, or schild.db on a single gateway.
 // It returns when Caddy serves the route and it is stored. A call that returns an
 // error changed nothing (point 3 at the top of this file), unless the text says
 // that the routes of before are not loaded again yet.

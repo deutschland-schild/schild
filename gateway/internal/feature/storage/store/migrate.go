@@ -40,6 +40,7 @@ type migration struct {
 var migrations = []migration{
 	{version: 2, name: "cluster_outbox", sql: outboxMigration},
 	{version: 3, name: "audit_log", sql: audit_log_tables.Tables},
+	{version: 4, name: "dynamic_routes", sql: dynamicRoutesMigration},
 }
 
 const migrationsSchema = `

@@ -18,6 +18,7 @@ var perNodeTables = map[string]string{
 	"audit_outbox":      "the audit entries this node wrote and has not moved to its audit.db yet (audit_log/for_storage); the group asks for entries, contracts/audit.md section 9",
 	"audit_state":       "the name of this node's audit log and the numbers of its entries",
 	"audit_config":      "keyed digests of the configuration this node applied last, for config.apply",
+	"dynamic_routes":    "the view this node has of the routes, which are shared as class routes, and which of them it still has to hand over",
 	"config_changes":    "the log of when this node applied a change; every node applies a shared change and logs it itself",
 	"schema_migrations": "the version of this node's schild.db",
 	"agent_calls":       "the calls of agents this node served, and with them when a token was last used here; what an agent changed is an event on every node",
