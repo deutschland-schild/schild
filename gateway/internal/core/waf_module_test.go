@@ -14,7 +14,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -125,7 +127,7 @@ func TestInvalidStoredRules(t *testing.T) {
 		t.Errorf("state %q, dropped %v", s, again.Gateway.SettingsDropped())
 	}
 	notes := func() []string {
-		return core.DroppedSettings(t.Context(), again.Gateway.Store, filepath.Join(h.Dir, "schild.yaml"))
+		return preflight.DroppedSettings(t.Context(), again.Gateway.Store, caddymodule.Modules(), filepath.Join(h.Dir, "schild.yaml"))
 	}
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)

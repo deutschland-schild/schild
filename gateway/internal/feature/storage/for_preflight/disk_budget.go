@@ -1,4 +1,4 @@
-package diskbudget
+package for_preflight
 
 import (
 	"fmt"
@@ -10,22 +10,23 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 )
 
-// CheckFunc is Check, or what stands for it in a test.
-type CheckFunc func(cfg *config.Site, bounds monitoring.StorageBounds, dataDir string, websites int) (Figures, error)
+// budgetCheck is replaced in tests.
+var budgetCheck = diskbudget.Check
 
-// CheckBeforeStart is the disk budget of ADR-0011 (contracts/storage-bounds.md
+// checkDiskBudget is the disk budget of ADR-0011 (contracts/storage-bounds.md
 // section 2): the bounds schild keeps on storage.path must fit the file
 // system, else `schild preflight` and `schild run` refuse (contract code
 // config, /retention/max_size_mb). path is the config that holds cfg. out gets the
 // figures.
-func CheckBeforeStart(out io.Writer, check CheckFunc, path string, cfg *config.Site, dataDir string) error {
+func checkDiskBudget(out io.Writer, path string, cfg *config.Site, dataDir string) error {
 	bounds, err := monitoringBounds(path)
 	if err != nil {
 		return fmt.Errorf("preflight: %w", err)
 	}
-	f, err := check(cfg, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
+	f, err := budgetCheck(cfg, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
 	if err != nil {
 		fmt.Fprintf(out, "  note      storage budget not checked: %v\n", err)
 		return nil
@@ -38,7 +39,7 @@ func CheckBeforeStart(out io.Writer, check CheckFunc, path string, cfg *config.S
 		state = "REFUSE  "
 	}
 	fmt.Fprintf(out, "  %s  storage budget %s (used %s) on %s: total %s, available %s, reserve %s\n", state,
-		MiB(f.BudgetBytes), MiB(f.UsedBytes), f.Path, MiB(f.TotalBytes), MiB(f.AvailBytes), MiB(f.ReserveBytes))
+		diskbudget.MiB(f.BudgetBytes), diskbudget.MiB(f.UsedBytes), f.Path, diskbudget.MiB(f.TotalBytes), diskbudget.MiB(f.AvailBytes), diskbudget.MiB(f.ReserveBytes))
 	if f.Verdict == storage.BudgetHint {
 		fmt.Fprintln(out, "            filling the bounds would leave less than the reserve available (hint storage_budget)")
 	}

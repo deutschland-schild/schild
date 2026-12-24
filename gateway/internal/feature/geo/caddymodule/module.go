@@ -6,11 +6,12 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 func init() {
@@ -44,21 +45,13 @@ func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 	return impl.NewGeoService(m.GeoConfig, geoStates.Take(c, impl.NewGeoState), c.Log), nil
 }
 
-// PreflightLines says in `schild preflight` which database is used.
-func (*GeoServiceFactory) PreflightLines(configPath string, getenv func(string) string) ([]string, error) {
-	var cfg config.GeoConfig
-	if err := config_file.ModuleSettings(configPath, "geo", &cfg); err != nil {
-		return nil, err
-	}
-	cfg.SetDefaults()
-	if err := cfg.Check(); err != nil {
-		return nil, err
-	}
-	return impl.PreflightLines(cfg, getenv), nil
+// PreflightChecks says in `schild preflight` which database is used.
+func (*GeoServiceFactory) PreflightChecks() preflight.Checks {
+	return for_preflight.Checks(impl.NewDatabaseOnHost)
 }
 
 var (
-	_ modules.HasPreflightLines    = (*GeoServiceFactory)(nil)
+	_ preflight.HasPreflightChecks = (*GeoServiceFactory)(nil)
 	_ modules.SchildServiceFactory = (*GeoServiceFactory)(nil)
 	_ caddy.Provisioner            = (*GeoServiceFactory)(nil)
 	_ caddy.Validator              = (*GeoServiceFactory)(nil)

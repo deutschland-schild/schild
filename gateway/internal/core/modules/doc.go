@@ -20,7 +20,7 @@
 //   - Guard: whether a request goes on.
 //   - PausesChangesDuringReload, LocksWebsites, HasWebsiteSettings: what a reload has to
 //     know.
-//   - HasOwnListener, HasPreflightLines, HasGroupJobs, EventLogObserver: what it opens,
+//   - HasOwnListener, HasGroupJobs, EventLogObserver: what it opens,
 //     checks on the host, does once for its group, and wants to hear.
 //
 // # What a module gets

@@ -1,14 +1,9 @@
 package core
 
 import (
-	"context"
 	"encoding/json"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // Settings stored by the dashboard that no longer fit are not applied at start: the config
@@ -24,28 +19,6 @@ func siteOf(base map[string]any) (*config.Site, error) {
 		return nil, err
 	}
 	return config.ParseSiteJSON(b)
-}
-
-// DroppedSettings checks, without a running gateway, what New would not
-// apply of the settings stored by the dashboard: one line per finding, with
-// the validation error. path is the config file. The rate limits come first, then the
-// retention and the rules.
-func DroppedSettings(ctx context.Context, st *store.Store, path string) []string {
-	out, err := droppedOfBehaviour(ctx, st, path)
-	if err != nil {
-		out = append(out, err.Error())
-	}
-	if err := retention.CheckStored(ctx, st); err != nil {
-		out = append(out, err.Error())
-	}
-	for _, m := range caddymodule.Modules() {
-		if m, ok := m.(waf.ChecksStoredSettings); ok {
-			if err := m.CheckStoredSettings(ctx, st); err != nil {
-				out = append(out, err.Error())
-			}
-		}
-	}
-	return out
 }
 
 // SettingsDropped reports whether settings stored by the dashboard were not applied at start and have not been saved again since.

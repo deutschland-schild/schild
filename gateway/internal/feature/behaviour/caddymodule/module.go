@@ -12,7 +12,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 func init() {
@@ -48,6 +50,8 @@ func (m *BehaviourServiceFactory) DroppedSettings(ctx context.Context, st behavi
 	return impl.DroppedSettings(ctx, st, m.BehaviourConfig)
 }
 
+func (m *BehaviourServiceFactory) PreflightChecks() preflight.Checks { return for_preflight.Checks(m) }
+
 // Build takes over the blocks and counters of the config before.
 func (m *BehaviourServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	state := behaviourStates.Take(c, func() *impl.BehaviourState { return impl.NewBehaviourState(c) })
@@ -58,5 +62,6 @@ var (
 	_ modules.SchildServiceFactory  = (*BehaviourServiceFactory)(nil)
 	_ caddy.Provisioner             = (*BehaviourServiceFactory)(nil)
 	_ caddy.Validator               = (*BehaviourServiceFactory)(nil)
+	_ preflight.HasPreflightChecks  = (*BehaviourServiceFactory)(nil)
 	_ behaviour.ReadsStoredSettings = (*BehaviourServiceFactory)(nil)
 )

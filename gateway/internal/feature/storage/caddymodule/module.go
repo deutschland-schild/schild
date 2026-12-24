@@ -8,6 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/for_preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 )
 
@@ -36,4 +38,10 @@ func (*StorageServiceFactory) Build(_ context.Context, c modules.SchildCore) (mo
 	return impl.NewStorageService(state), nil
 }
 
-var _ modules.SchildServiceFactory = (*StorageServiceFactory)(nil)
+// PreflightChecks are those of `schild preflight`.
+func (*StorageServiceFactory) PreflightChecks() preflight.Checks { return for_preflight.Checks() }
+
+var (
+	_ modules.SchildServiceFactory = (*StorageServiceFactory)(nil)
+	_ preflight.HasPreflightChecks = (*StorageServiceFactory)(nil)
+)

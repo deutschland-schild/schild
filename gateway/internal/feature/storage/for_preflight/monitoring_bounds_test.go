@@ -1,4 +1,4 @@
-package diskbudget
+package for_preflight
 
 import (
 	"os"

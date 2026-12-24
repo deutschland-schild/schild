@@ -10,8 +10,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
 )
@@ -55,9 +57,12 @@ func (*WAFServiceFactory) CheckStoredSettings(ctx context.Context, rows waf.Stor
 	return registry.CheckStoredSettings(ctx, rows)
 }
 
+func (m *WAFServiceFactory) PreflightChecks() preflight.Checks { return for_preflight.Checks(m) }
+
 var (
 	_ modules.SchildServiceFactory = (*WAFServiceFactory)(nil)
 	_ caddy.Provisioner            = (*WAFServiceFactory)(nil)
 	_ caddy.Validator              = (*WAFServiceFactory)(nil)
+	_ preflight.HasPreflightChecks = (*WAFServiceFactory)(nil)
 	_ waf.ChecksStoredSettings     = (*WAFServiceFactory)(nil)
 )

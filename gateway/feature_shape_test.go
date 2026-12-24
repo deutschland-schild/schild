@@ -52,12 +52,13 @@ var otherCaddyModules = map[string]string{
 // commandsOnly are features without a part in the running gateway: caddymodule registers
 // their commands, and there is no service.
 var commandsOnly = []string{
+	"preflight",
 	"setup_wizard",
 }
 
-// forFolders are what a feature can add something to: the APIs, the group of gateways, and
-// the storage of the core.
-var forFolders = []string{"for_agent_api", "for_cluster", "for_dashboard_api", "for_integration_api", "for_storage"}
+// forFolders are what a feature can add something to: the APIs, the group of gateways,
+// the checks before a start, and the storage of the core.
+var forFolders = []string{"for_agent_api", "for_cluster", "for_dashboard_api", "for_integration_api", "for_preflight", "for_storage"}
 
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
 // the list still lacks.
@@ -186,7 +187,6 @@ var askedOfAnyModule = map[string]string{
 	"EventLogObserver":          "any module may follow the event log",
 	"Guard":                     "any module may answer a request itself, today only accesslock does",
 	"HasOwnListener":            "agentapi and integrationapi",
-	"HasPreflightLines":         "any module may check its host, today only geo does",
 	"HasWebsiteSettings":        "crawlers and humancheck",
 	"LoadsSiteBlocks":           "belongs to AddsSiteBlocks",
 	"LoadsStoredState":          "any module may have stored something",
@@ -316,8 +316,7 @@ var coreStillImports = map[string][]string{
 	"internal/core/gateway_of_config":      {"cluster", "hot_path"},
 	"internal/core/modules":                {"storage"},
 	"internal/core/released_clients":       {"storage"},
-	"internal/core/start_checks":           {"dashboard", "storage"},
-	"internal/core/status_command":         {"allowlist", "dashboard", "storage"},
+	"internal/core/status_command":         {"allowlist", "dashboard", "preflight", "storage"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer

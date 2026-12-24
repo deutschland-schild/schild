@@ -45,6 +45,7 @@ Decision table — pick the row before creating a file:
 | New hot-path helper (attribution, limit, page) | `internal/lib/<name>` without state, else `internal/core/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to (`for_dashboard_api/`, `for_integration_api/`, `for_agent_api/`, as in `accesslock`); for a feature that is no module yet `internal/feature/dashboard/impl` (or `agentapi`, `integrationapi/impl`) | OpenAPI contract first, then handler |
 | New check of the server | `internal/feature/servercheck/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
+| New check before a start | `for_preflight/` of the module it belongs to (`preflight.HasPreflightChecks`); of the Caddyfile or the addresses `internal/core/caddy_config` | Writes nothing on the host; no secret in a line |
 | Something new the group shares | `for_cluster/` of the module it belongs to (`cluster.HasSharedValues`, `HasSharedTables`, `HasGroupExchanges`); a new class of records in `internal/feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
 | New background loop / reload | `internal/core` (`LoopRunner`, `Reloadable`, `Cleaner`) | `lifecycle.go`, `core.NewGateway` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
