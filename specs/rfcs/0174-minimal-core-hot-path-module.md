@@ -622,7 +622,22 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 
 **Caddy's config and websites**
 
-- [ ] `core/caddy_config`; `ChangesCaddyConfig` and `ChecksCaddyConfig`, change then check
+- [x] `core/caddy_config`; `ChangesCaddyConfig` and `ChecksCaddyConfig`, change then check
+  - `core/operator_caddyfile` is gone. Its code and the matching parts of `core/caddymodule` and `internal/core` are in `core/caddy_config`. The way of a config is the same at a start, at a reload, for a load of the dynamic routes, and in `schild preflight` and `schild ingress validate`, with a Caddyfile and with `upstream.url`. Its `doc.go` lists the steps.
+  - No module uses one of the two hooks yet. The rules are still in the core and move to their owners in the next step. Until then `caddy_config` imports `feature/cluster` (marked as temporary).
+  - Order: the modules change, then the core checks that no site is without `schild` and hardens the config, then the modules check. So no module can take the protection off a site or open the admin API. `ChangesCaddyConfig` sees the config before the hardening, `ChecksCaddyConfig` sees it after.
+  - The hooks run in the order of the module IDs. The command and the gateway each make the config and compare the results, so a change may depend only on the config and the settings of the module.
+  - Section 3.9 says that `running` is nil at a start. It is also nil wherever a config is checked on its own, such as in the process of a command. At a reload a module is therefore asked twice, once with nil and once with the running config.
+  - An error of a hook names the module. The refusals of all checks are shown together. The gateway logs the warnings of the checks at a reload.
+  - A config whose sites the operator wrote as JSON for a Caddy of his own does not go through the hooks. The rules of the core did not cover it before either.
+  - `schild ingress validate` is stricter: it loads all modules with their settings and goes the whole way. It also refuses broken settings of a module and a Caddyfile whose websites cannot be read, as a start does. `schild init`, when it takes over a Caddy, checks with the default settings of the modules.
+  - In `core/modules`, `HasCaddyfile` is now `AddsSiteBlocks` and `ChangesCaddyfile` is now `LoadsSiteBlocks`.
+  - Deviation: the way is not completely in `caddy_config`. The site of `upstream.url` (`BuildConfig`) and the wrapper around the connections in every server stay in `core/caddymodule`, because they move together with the handler. `core/caddymodule/for_caddy_config.go` hands out what `caddy_config` needs of them. Some tests stay there for the same reason.
+  - Left for later steps:
+    - `BuildConfig` and the wrapper go to `caddy_config` or to `hot_path`.
+    - Only one module per build may add site blocks, as before. The step of the dynamic routes changes this.
+    - With `upstream.url`, a server that a module adds in `ChangeCaddyConfig` does not get the wrapper around the connections. No module adds one today.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the reload, the routes, the listeners and the websites. The hooks were tried with test modules in one process only, not with `schild run` and `schild reload` as separate processes. A reload in a group of real gateways was not tried; the rules for the shared storage and the end of a gateway now run before the check of the sites, not after it. The changed path of the fuzz test in the CI workflow, the build of the website, `make contracts-test` and the test lab did not run either.
 - [ ] The rules with their owners in `for_caddy_config`: `hot_path`, `cluster`, `accesslock`
 - [ ] Websites from the site blocks: a website is its name, `schild off`, `schild { name … }`; `core/sites` and `config_file` go; `ingress.unprotected_sites` leaves the schema
 - [ ] Dynamic routes as a table in `schild.db`; several modules may add site blocks
