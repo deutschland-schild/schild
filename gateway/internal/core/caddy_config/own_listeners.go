@@ -84,9 +84,9 @@ func (f ConfigFor) CheckSites(file *Caddyfile) error {
 	var sites []byte
 	switch {
 	case !f.Site.CaddyIngress():
-		site, err := changedUpstream(f.Site, f.DataDir, f.Loaded)
+		site, err := f.changedUpstream()
 		if err == nil {
-			_, err = checkUpstream(f.Loaded, site, nil)
+			_, err = f.checkUpstream(site, nil)
 		}
 		if err != nil {
 			return err

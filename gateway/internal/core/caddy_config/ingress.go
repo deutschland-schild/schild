@@ -17,7 +17,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // IngressOptions describe the operator's Caddyfile (schild.yaml ingress,
@@ -48,8 +47,8 @@ type IngressOptions struct {
 	TrustedProxies []string
 	// ExposeServerHeaders is ingress.expose_server_headers: keep Server and Via.
 	ExposeServerHeaders bool
-	// Loaded are the modules that change the config, by their ID.
-	Loaded map[string]modules.SchildServiceFactory
+	// ChangeByModules lets the modules change the config, nil without any.
+	ChangeByModules func(next map[string]any) error
 }
 
 // Ingress is an adapted and checked Caddyfile, ready for Load.
@@ -136,8 +135,10 @@ func PrepareIngress(o IngressOptions) (*Ingress, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := changeByModules(o.Loaded, m); err != nil {
-		return nil, err
+	if o.ChangeByModules != nil {
+		if err := o.ChangeByModules(m); err != nil {
+			return nil, err
+		}
 	}
 	changed, err := json.Marshal(m)
 	if err != nil {

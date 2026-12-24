@@ -26,7 +26,7 @@ func (checksConfig) Build(context.Context, modules.SchildCore) (modules.SchildSe
 	return idle{}, nil
 }
 
-func (m checksConfig) CheckCaddyConfig(next, running []byte) ([]string, error) {
+func (m checksConfig) CheckCaddyConfig(next, running []byte, _ modules.CaddyConfigFor) ([]string, error) {
 	return nil, m.check(next, running)
 }
 

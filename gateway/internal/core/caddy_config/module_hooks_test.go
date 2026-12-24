@@ -3,6 +3,7 @@ package caddy_config
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,14 +18,16 @@ type changing struct {
 	change func(next map[string]any) error
 }
 
-func (m changing) ChangeCaddyConfig(next map[string]any) error { return m.change(next) }
+func (m changing) ChangeCaddyConfig(next map[string]any, _ modules.CaddyConfigFor) error {
+	return m.change(next)
+}
 
 type checking struct {
 	plainModule
 	check func(next, running []byte) ([]string, error)
 }
 
-func (m checking) CheckCaddyConfig(next, running []byte) ([]string, error) {
+func (m checking) CheckCaddyConfig(next, running []byte, _ modules.CaddyConfigFor) ([]string, error) {
 	return m.check(next, running)
 }
 
@@ -46,11 +49,12 @@ func eachWay(t *testing.T, test func(t *testing.T, make func(loaded map[string]m
 	t.Run("upstream.url", func(t *testing.T) {
 		cfg, dir := siteOf(t, "upstream: {url: \"http://127.0.0.1:9\"}\n"), t.TempDir()
 		test(t, func(loaded map[string]modules.SchildServiceFactory, running []byte) ([]byte, []string, error) {
-			next, err := changedUpstream(cfg, dir, loaded)
+			f := ConfigFor{Site: cfg, DataDir: dir, Loaded: loaded}
+			next, err := f.changedUpstream()
 			if err != nil {
 				return nil, nil, err
 			}
-			warnings, err := checkUpstream(loaded, next, running)
+			warnings, err := f.checkUpstream(next, running)
 			return next, warnings, err
 		})
 	})
@@ -114,6 +118,21 @@ func TestEveryModuleSaysWhatItRefuses(t *testing.T) {
 			t.Errorf("%v", err)
 		}
 	})
+}
+
+// The report has a line for each thing a module refuses, as the module says it. The error
+// names the module.
+func TestTheReportHasALineForEachRefusal(t *testing.T) {
+	dir := embedded_caddy.Dir(t)
+	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
+	two := checking{check: func([]byte, []byte) ([]string, error) { return nil, errors.Join(errors.New("one"), errors.New("two")) }}
+	n, err := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+p+"}\n"), DataDir: dir, Loaded: map[string]modules.SchildServiceFactory{"schild.a": two}}.CheckCaddyfile(nil, "")
+	if err == nil || err.Error() != "module schild.a: one; two" {
+		t.Errorf("%v", err)
+	}
+	if got := n.Ingress.Check.Errors; !slices.Equal(got, []string{"one", "two"}) {
+		t.Errorf("lines %q", got)
+	}
 }
 
 // Threat 2 of RFC-0174: a module that takes the handler schild off a site.

@@ -68,7 +68,7 @@ func (f ConfigFor) CheckCaddyfile(text []byte, additional string) (*CheckedCaddy
 	n := &CheckedCaddyfile{Text: text, Additional: additional}
 	body := WithAdditionalCaddyfile(text, additional)
 	var err error
-	if n.Ingress, err = prepareText(f.Site, f.DataDir, f.Loaded, body); err != nil {
+	if n.Ingress, err = f.prepareText(body); err != nil {
 		return n, err
 	}
 	n.View = websitesOf(f.Site, body, n.Ingress, nil, f.RunningWebsites, f.MaxTracked)
@@ -78,13 +78,11 @@ func (f ConfigFor) CheckCaddyfile(text []byte, additional string) (*CheckedCaddy
 	if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.View.Set.RouteWebsite); err != nil {
 		return n, err
 	}
-	var refused []error
-	n.WarningsOfModules, refused = checkByModules(f.Loaded, n.Ingress.JSON, f.RunningJSON)
-	n.Ingress.Check.Warnings = append(n.Ingress.Check.Warnings, n.WarningsOfModules...)
-	for _, err := range refused {
-		n.Ingress.Check.Errors = append(n.Ingress.Check.Errors, err.Error())
-	}
-	return n, errors.Join(refused...)
+	found := f.checkByModules(n.Ingress.JSON, f.RunningJSON, n.View)
+	n.WarningsOfModules = found.warnings
+	n.Ingress.Check.Warnings = append(n.Ingress.Check.Warnings, found.warnings...)
+	n.Ingress.Check.Errors = append(n.Ingress.Check.Errors, found.refusals...)
+	return n, found.err
 }
 
 // CheckCaddyfileOf is CheckCaddyfile for the Caddyfile of a config that Caddy

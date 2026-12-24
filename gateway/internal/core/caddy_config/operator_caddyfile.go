@@ -38,12 +38,12 @@ func CheckCaddyfileForCommand(cfg *config.Site, dataDir string, loaded map[strin
 	return n.Ingress, note, err
 }
 
-// prepareText is PrepareIngress for a gateway with the settings cfg. body is the text in
-// place of the file's (nil: the file).
-func prepareText(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory, body []byte) (*Ingress, error) {
-	o := IngressOptions{Caddyfile: cfg.Ingress.Caddyfile, Body: body, Storage: cfg.Ingress.CaddyStorage, ExposeServerHeaders: cfg.Ingress.ExposeServerHeaders,
-		DefaultStorage: DefaultStorage(dataDir), Unprotected: cfg.Ingress.UnprotectedSites, TrustedProxies: cfg.Ingress.TrustedProxies, Loaded: loaded}
-	if membership := membershipOf(loaded); membership != nil {
+// prepareText is PrepareIngress for this gateway. body is the text in place of the file's
+// (nil: the file).
+func (f ConfigFor) prepareText(body []byte) (*Ingress, error) {
+	o := IngressOptions{Caddyfile: f.Site.Ingress.Caddyfile, Body: body, Storage: f.Site.Ingress.CaddyStorage, ExposeServerHeaders: f.Site.Ingress.ExposeServerHeaders,
+		DefaultStorage: DefaultStorage(f.DataDir), Unprotected: f.Site.Ingress.UnprotectedSites, TrustedProxies: f.Site.Ingress.TrustedProxies, ChangeByModules: f.changeByModules}
+	if membership := membershipOf(f.Loaded); membership != nil {
 		o.Cluster, o.Grace = true, membership.DrainGrace
 	}
 	return PrepareIngress(o)
