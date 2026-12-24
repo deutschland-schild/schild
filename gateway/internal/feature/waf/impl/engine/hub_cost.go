@@ -55,7 +55,7 @@ func MeasureHubCost(ctx context.Context, reference, candidate []waf.HubRule, bud
 				if time.Now().After(deadline) {
 					return costSample(round, best), nil
 				}
-				d, err := timeProbe(inst, &crowdsec.CostProbes[p])
+				d, err := inst.timeProbe(&crowdsec.CostProbes[p])
 				if err != nil {
 					return s, err
 				}
@@ -95,7 +95,7 @@ func costSample(rounds int, best [][]time.Duration) crowdsec.CostSample {
 }
 
 // timeProbe runs one probe through the phases of the request path.
-func timeProbe(inst *Instance, p *crowdsec.CostProbe) (time.Duration, error) {
+func (inst *Instance) timeProbe(p *crowdsec.CostProbe) (time.Duration, error) {
 	r, err := http.NewRequest(p.Method, "http://www.example.test"+p.Target, strings.NewReader(p.Body))
 	if err != nil {
 		return 0, err

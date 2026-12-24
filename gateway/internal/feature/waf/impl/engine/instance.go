@@ -99,7 +99,7 @@ func Build(cfg Config) (*Instance, error) {
 		}
 	}
 	inst.cancels = &cancelRegistry{}
-	wc := coraza.NewWAFConfig().WithDebugLogger(cancelLogger{inner: debuglog.Noop(), registry: inst.cancels}).WithDirectives(directives(cfg))
+	wc := coraza.NewWAFConfig().WithDebugLogger(cancelLogger{inner: debuglog.Noop(), registry: inst.cancels}).WithDirectives(cfg.directives())
 	if cfg.CRS {
 		wc = wc.WithRootFS(coreruleset.FS)
 	}
@@ -144,7 +144,7 @@ func (inst *Instance) Close() {
 }
 
 // directives is all that Coraza gets of a config, as SecLang.
-func directives(cfg Config) string {
+func (cfg Config) directives() string {
 	var b strings.Builder
 	limit := cfg.BodyLimit
 	if limit <= 0 {
