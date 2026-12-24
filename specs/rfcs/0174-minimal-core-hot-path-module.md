@@ -638,8 +638,41 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - `schild.jobs` keeps the notes of a single gateway through `SchildCore.Store`, until the storage is a module.
     - `geo` and `servercheck` each still have their own code for a background task that crashes. They never used `SchildCore.Loop`.
   - Not run yet: the integration tests. Of `internal/core` only selected tests ran, and those before this step was put on top of `core/caddy_config` and `for_cluster`; the unit tests, without `internal/core`, ran after it. The test lab did not run, and the race detector ran only on the packages with changed loops, listeners, counters and jobs. Not tried: how a real group ends, now that its loops stop after the listeners, and the end of a gateway while a job or a load of the dynamic routes runs.
-- [ ] `feature/events`, with its queue in the `state_pool`
-- [ ] `feature/audit_log`, not required; the core's entry `config.apply` through an interface in `core/modules`; the three entries of host commands with `dashboard` and `cluster`
+- [x] `feature/events`, with its queue in the `state_pool`
+  - The module is `schild.events`. The queue of the events, the queue of the incidents and their loops lie in the `state_pool`, so they outlive a reload. A build without the module writes nothing down, and a blocked request still gets a number on its page (`events.NoEventLog`).
+  - The incidents belong to the module too: their numbers, their queue and their writer. The hot path only says which requests belong together. So it needs no storage any more and stops with the features. `HotPath.QueueIncident` and `HotPath.FlushIncidents` are gone.
+  - A module that wants every event registers in `Connect` (`events.HasObservers`). `EventLogObserver` left `core/modules`, and `SchildCore.Events` is gone.
+  - The event log takes its name from `cluster.HasGroup` in the `Connect` of the first config. `ForCluster.NameGateway` is gone.
+  - It ends in `StopSlotEvents`, before the background loops of the core end.
+  - The queries of the events and incidents are the package `feature/events/stored_events`. Its functions take the store, because the APIs, the group and the blocks read events too. The hot path may not import it.
+  - A feature runs its own queries on `Store.Querier(ctx)`, which is the transaction of the context. Every write of `stored_events` goes through `Store.InTx`. A nested call joins the outer transaction and has no savepoint of its own.
+  - Deviation: the tables are defined in `feature/events/for_storage`, and `storage/store` puts them into `schild.db`, because the file has one version and one list of migrations. `arch_test.go` allows `storage/store` exactly this import (`definesTables`). `for_storage` stays a folder, because `storage/store` imports it.
+  - Deviation: the clean-up of these tables (retention, size limit, shortening of addresses) stays in the storage, as section 3.3 says. The table of the lifts that wait for the group (`cluster_outbox`) stays in `storage/store` too.
+  - Deviation: `Gateway.Events` stays in the core as an interface, marked as temporary, until the rule exceptions are a module.
+  - Deviation: the hot path still builds the event of a request. Section 3.8 moves this to `events`; it comes with the listeners at the end.
+  - Deviation: `cluster` still exchanges the events and incidents itself, so `TestClusterNamesNoFeature` allows `events`.
+  - Left for later steps:
+    - The exchange of the events and incidents moves to `events`, and `cluster` names it no more.
+    - The clean-up of the tables and the table of the waiting lifts move to their owners, if this RFC is to go that far.
+  - Not run yet: the integration tests. The unit tests, the tests of `caddyplugin` and of the architecture passed, and of `internal/core` those on incidents, lifts, the export, the reload and the slots. The tests of the size limit that the short mode skips did not run on the last state. Not tried: the exchange of events between gateways of different builds, and a stop under load. The write of an event now also holds the lock of the waiting lifts; whether it waits longer under load was not measured.
+- [x] `feature/audit_log`, not required; the core's entry `config.apply` through an interface in `core/modules`; the three entries of host commands with `dashboard` and `cluster`
+  - The module is `schild.audit_log`. `audit.db` stays open through a reload and closes in `StopSlotAuditLog`. `SchildCore.Audit` is gone: a service finds the log in `Connect`. In a build without the module a change is made without an entry (`audit_log.NoAuditLog`).
+  - The core tells the module that implements `modules.RecordsAppliedConfig` which config came into force. It gives the settings as JSON; the audit log makes the names of the settings and the digests from them. When the entry cannot be written, the core logs it and the config runs. That log line no longer starts with `audit log:`.
+  - The commands of the host write their entries through a second contract package, `feature/audit_log/outbox`, because the gateway may be stopped then. `core/command_line` names no feature any more.
+  - `cluster.drain` is written by `cluster`. The two entries of the dashboard moved with `dashboard_access` before.
+  - The audit log takes its name from `cluster.HasGroup`, as the event log does.
+  - Changed: the modules load in the order of their `StartSlot`, so `audit.db` is open before another module loads. This replaces the note at `LoadsStoredState` that `Load` has no order. Within one slot there is still none.
+  - `AuditLog.Once` is new. It writes an entry one time per key, in place of the marks that the retention and `cluster` kept themselves. A database error while the end of a token is recorded is logged now; before, nothing said so.
+  - `cluster` asks for `audit_log.SharesEntries`. In a build without the audit log it answers another gateway like one that does not know this kind of entry.
+  - Deviation: the tables are defined in `feature/audit_log/for_storage`, for the same reason as those of the events. The queries lie in `feature/audit_log/outbox`.
+  - Deviation: `Gateway.Audit` stays in the core as an interface, marked as temporary, until the rule exceptions and the settings of the retention are modules.
+  - Deviation: `cluster` still exchanges the entries itself, so `TestClusterNamesNoFeature` allows `audit_log`.
+  - The tests of the changed settings of the retention are in the package `retention_test` now, because the outbox reads `schild.yaml` through `core/caddy_config`, which imports the retention. One of them reads the entry from the outbox and still checks for exactly one.
+  - Left for later steps:
+    - The exchange of the entries moves to `audit_log`, and `cluster` names it no more.
+    - In a build without `schild.audit_log`, the entries of host commands stay in the outbox.
+    - A change of the settings of a module in Caddy's JSON leaves no `config.apply` entry.
+  - Not run yet: the integration tests. Of `internal/core` only the tests on the audit log, the drain, the reload and the slots ran. The test lab, `pnpm check` and the build of the website did not run. Not tried: the drain of a real group, and the exchange of entries between gateways of different builds.
 - [x] `feature/preflight`, each check with its owner in `for_preflight`; `core/start_checks` goes
   - `feature/preflight` holds `schild preflight` and the checks of `schild run`, and names no module. `for_preflight` exists in `dashboard` (certificate, address), `geo` (database, token), `behaviour` and `waf` (changed settings) and `storage` (changed retention, space on the disk). Lines and exit codes of the commands are as before.
   - Deviation: section 3.5 says that the service hands out a `for_` folder in `Connect`. Here the factory hands out the checks (`preflight.HasPreflightChecks`), because no service exists before a start. The value for "not there" is the empty `preflight.Checks`, not a named `No…` value.
