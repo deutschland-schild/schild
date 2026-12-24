@@ -33,8 +33,8 @@ func (t nullableTime) MarshalJSON() ([]byte, error) {
 
 // geoSource describes the geo database that runs; the zero value: none.
 func (s *DashboardService) geoSource() geo.DatabaseSource {
-	if g, ok := s.geo.(geo.HasDatabaseSource); ok {
-		return g.SourceInfo()
+	if g, ok := s.geo.(geo.ProvidesDatabaseSource); ok {
+		return g.DatabaseSource()
 	}
 	return geo.DatabaseSource{}
 }

@@ -177,7 +177,7 @@ func (g *GeoState) rememberMissingDatabase(missing string) (isNew bool) {
 func (*GeoState) Destruct() error { return nil }
 
 var (
-	_ modules.SchildService = (*GeoService)(nil)
-	_ geo.HasDatabaseSource = (*GeoService)(nil)
-	_ geo.CalledFromHotPath = (*GeoService)(nil)
+	_ modules.SchildService      = (*GeoService)(nil)
+	_ geo.ProvidesDatabaseSource = (*GeoService)(nil)
+	_ geo.CalledFromHotPath      = (*GeoService)(nil)
 )

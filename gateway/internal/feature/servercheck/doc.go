@@ -15,7 +15,7 @@
 //
 //   - CheckedHosts: the servers, their findings and their agents. The endpoints of the
 //     dashboard show them
-//   - HasServers: the Server card on the overview of the dashboard
+//   - Servers: the Server card on the overview of the dashboard
 //   - the monitoring shows the system of this server that its report names
 //   - in a group the gateways get the reports of each other, and share the accepted findings
 //   - `schild check` runs the check on the host, and `schild check install` sets it up as a

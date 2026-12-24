@@ -23,7 +23,7 @@
 //     everything else only reads.
 //
 // Other modules add their endpoints with ProvidesAgentEndpoints. The dashboard turns the whole
-// API on and off with HasSwitch.
+// API on and off with AgentAPI.
 //
 // # Implementation idea
 //

@@ -133,8 +133,8 @@ func (d *GeoDatabase) Lookup(addr netip.Addr) geo.GeoInfo {
 	}
 }
 
-// SourceInfo describes the files in use and the last download.
-func (d *GeoDatabase) SourceInfo() geo.DatabaseSource {
+// DatabaseSource describes the files in use and the last download.
+func (d *GeoDatabase) DatabaseSource() geo.DatabaseSource {
 	if d == nil {
 		return geo.DatabaseSource{}
 	}

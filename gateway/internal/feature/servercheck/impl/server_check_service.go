@@ -190,5 +190,5 @@ var (
 	_ monitoring.OperatingSystemSource         = (*ServerCheckService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints     = (*ServerCheckService)(nil)
 	_ servercheck.CheckedHosts                 = (*ServerCheckService)(nil)
-	_ servercheck.HasServers                   = (*ServerCheckService)(nil)
+	_ servercheck.Servers                      = (*ServerCheckService)(nil)
 )

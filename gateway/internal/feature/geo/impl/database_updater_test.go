@@ -164,7 +164,7 @@ func (h *harness) update(want string) {
 	if got := h.u.updateDatabases(context.Background()); got != want {
 		h.t.Fatalf("update: %q, want %q; log:\n%s", got, want, h.logs)
 	}
-	src := h.db.SourceInfo()
+	src := h.db.DatabaseSource()
 	if src.LastError != want {
 		h.t.Fatalf("last_error %q want %q", src.LastError, want)
 	}
@@ -172,7 +172,7 @@ func (h *harness) update(want string) {
 
 func (h *harness) noSecrets() {
 	h.t.Helper()
-	ov, _ := json.Marshal(h.db.SourceInfo())
+	ov, _ := json.Marshal(h.db.DatabaseSource())
 	cfg, _ := json.Marshal(config.GeoConfig{Provider: h.u.provider, TokenFile: h.u.tokenFile, Database: h.u.databaseNames})
 	for _, where := range []struct{ name, text string }{{"log", h.logs.String()}, {"overview", string(ov)}, {"config", string(cfg)}} {
 		for _, s := range []string{testIPInfoToken, testMMKey, testMMAccount + ":"} {
@@ -199,7 +199,7 @@ func TestIPInfoDownload(t *testing.T) {
 	if got := h.db.Lookup(probe); got.Country != "US" || got.ASN != 64510 || got.ASOrg != "Example Search LLC" {
 		t.Fatalf("after download: %+v", got)
 	}
-	src := h.db.SourceInfo()
+	src := h.db.DatabaseSource()
 	if src.Provider != "ipinfo" || !src.Downloads || !src.Loaded || strings.Join(src.Databases, ",") != "ipinfo_lite" ||
 		src.BuiltAt.Unix() != test_databases.BuiltAt || src.RefreshedAt.IsZero() || src.LastError != "" {
 		t.Fatalf("source %+v", src)
@@ -223,7 +223,7 @@ func TestMaxMindDownload(t *testing.T) {
 			t.Errorf("%s: %+v want %+v", a, got, want)
 		}
 	}
-	src := h.db.SourceInfo()
+	src := h.db.DatabaseSource()
 	if src.Provider != "maxmind" || strings.Join(src.Databases, ",") != "GeoLite2-Country,GeoLite2-ASN" || len(src.OptionalFields) != 0 {
 		t.Fatalf("source %+v", src)
 	}
@@ -243,7 +243,7 @@ func TestMaxMindPaidOptionalFields(t *testing.T) {
 	if got := h.db.Lookup(probe); got.NetClass != "hosting" {
 		t.Fatalf("hosting: %+v", got)
 	}
-	if got := h.db.SourceInfo().OptionalFields; strings.Join(got, ",") != "is_vpn,is_proxy,is_tor,is_hosting" {
+	if got := h.db.DatabaseSource().OptionalFields; strings.Join(got, ",") != "is_vpn,is_proxy,is_tor,is_hosting" {
 		t.Fatalf("optional fields %v", got)
 	}
 }
@@ -255,7 +255,7 @@ func TestFailuresKeepLastGood(t *testing.T) {
 	good := test_databases.IPInfoLite(t, test_databases.BuiltAt, nil)
 	h.prov.set("/data/ipinfo_lite.mmdb", good)
 	h.update("")
-	before := h.db.SourceInfo()
+	before := h.db.DatabaseSource()
 	path := "/data/ipinfo_lite.mmdb"
 
 	badCountry := test_databases.NewWriter(t, "ipinfo ipinfo_lite.mmdb", test_databases.BuiltAt+86400)
@@ -297,7 +297,7 @@ func TestFailuresKeepLastGood(t *testing.T) {
 			h.u.maxBytes = c.cap
 			h.update(c.want)
 			h.wantFiles("ipinfo_lite.mmdb")
-			now := h.db.SourceInfo()
+			now := h.db.DatabaseSource()
 			if !now.BuiltAt.Equal(before.BuiltAt) || !now.RefreshedAt.Equal(before.RefreshedAt) || h.db.Lookup(probe).Country != "US" {
 				t.Fatalf("database changed: %+v", now)
 			}
@@ -315,7 +315,7 @@ func TestFailuresKeepLastGood(t *testing.T) {
 	h.prov.set(path, test_databases.IPInfoLite(t, test_databases.BuiltAt+86400, nil))
 	h.update("")
 	h.wantFiles("ipinfo_lite.mmdb")
-	if src := h.db.SourceInfo(); src.BuiltAt.Unix() != test_databases.BuiltAt+86400 {
+	if src := h.db.DatabaseSource(); src.BuiltAt.Unix() != test_databases.BuiltAt+86400 {
 		t.Fatalf("not swapped: %+v", src)
 	}
 }
@@ -493,7 +493,7 @@ func TestFallbackToBundled(t *testing.T) {
 	if got := db.Lookup(netip.MustParseAddr("203.0.113.1")); got.Country != "NL" {
 		t.Fatalf("bundled fallback: %+v", got)
 	}
-	src := db.SourceInfo()
+	src := db.DatabaseSource()
 	if src.Provider != "ipinfo" || len(src.Databases) != 0 || !src.Loaded {
 		t.Fatalf("%+v", src)
 	}

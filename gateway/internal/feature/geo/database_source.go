@@ -2,9 +2,9 @@ package geo
 
 import "time"
 
-// HasDatabaseSource is the module schild.geo for the overview of the dashboard.
-type HasDatabaseSource interface {
-	SourceInfo() DatabaseSource
+// ProvidesDatabaseSource is the module schild.geo for the overview of the dashboard.
+type ProvidesDatabaseSource interface {
+	DatabaseSource() DatabaseSource
 }
 
 // DatabaseSource describes the database in use and the last download. It never contains

@@ -2,14 +2,14 @@ package servercheck
 
 import "context"
 
-// HasServers is the module that knows the servers of the operator.
-type HasServers interface {
+// Servers is the module that knows the servers of the operator.
+type Servers interface {
 	// ServersSummary is the Server card of the overview, nil for none.
 	ServersSummary(ctx context.Context) *ServersSummary
 }
 
 // NoServers knows no server. It stands for the module in a build without it.
-var NoServers HasServers = noServers{}
+var NoServers Servers = noServers{}
 
 type noServers struct{}
 

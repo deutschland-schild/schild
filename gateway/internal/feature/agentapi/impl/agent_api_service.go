@@ -232,7 +232,7 @@ func (s *AgentAPIService) cfg() *config.Site { return s.config() }
 
 var (
 	_ modules.SchildService        = (*AgentAPIService)(nil)
-	_ agentapi.HasSwitch           = (*AgentAPIService)(nil)
+	_ agentapi.AgentAPI            = (*AgentAPIService)(nil)
 	_ cluster.ProvidesFollowedKeys = (*AgentAPIService)(nil)
 	_ modules.EndsCalls            = (*AgentAPIService)(nil)
 	_ modules.ConnectsToOthers     = (*AgentAPIService)(nil)

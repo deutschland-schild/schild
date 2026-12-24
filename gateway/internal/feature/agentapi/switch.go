@@ -7,9 +7,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 )
 
-// HasSwitch is the module schild.agentapi for the dashboard, which shows its switch and
+// AgentAPI is the module schild.agentapi for the dashboard, which shows its switch and
 // turns it (FEAT-13, ADR-0007).
-type HasSwitch interface {
+type AgentAPI interface {
 	AgentAPISwitch(ctx context.Context) Switch
 	// SetAgentAPI opens or closes the listener before it returns; nil gives the
 	// switch back to the config. After ErrListen and

@@ -94,7 +94,7 @@ func TestUpdatersTakeTurns(t *testing.T) {
 	}
 	before.Stop()
 	waitFor(t, "the download of the new instance", func() bool { return after.Lookup(probe).Country == "US" })
-	if src := after.SourceInfo(); src.LastError != "" || len(src.Databases) != 1 {
+	if src := after.DatabaseSource(); src.LastError != "" || len(src.Databases) != 1 {
 		t.Errorf("source %+v", src)
 	}
 	if n := temps(); n != 0 {
@@ -140,12 +140,12 @@ func TestFailureOutlivesAReload(t *testing.T) {
 	})
 	before := r.load(r.cfg)
 	before.Start()
-	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == geo.DownloadErrorTokenRejected })
+	waitFor(t, "the failure", func() bool { return before.DatabaseSource().LastError == geo.DownloadErrorTokenRejected })
 	after := r.load(r.cfg)
 	after.Start()
 	before.Stop()
 	time.Sleep(100 * time.Millisecond) // time for a mistake
-	if src := after.SourceInfo(); src.LastError != geo.DownloadErrorTokenRejected || src.LastErrorAt.IsZero() {
+	if src := after.DatabaseSource(); src.LastError != geo.DownloadErrorTokenRejected || src.LastErrorAt.IsZero() {
 		t.Errorf("source after a reload %+v", src)
 	}
 	if n := requests.Load(); n != 1 {
@@ -165,11 +165,11 @@ func TestFailureEndsWithItsProvider(t *testing.T) {
 	r := newReloads(t, func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", http.StatusForbidden) })
 	before := r.load(r.cfg)
 	before.Start()
-	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == geo.DownloadErrorTokenRejected })
+	waitFor(t, "the failure", func() bool { return before.DatabaseSource().LastError == geo.DownloadErrorTokenRejected })
 	after := r.load(config.GeoConfig{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP})
 	after.Start()
 	before.Stop()
-	if src := after.SourceInfo(); src.LastError != "" || !src.LastErrorAt.IsZero() {
+	if src := after.DatabaseSource(); src.LastError != "" || !src.LastErrorAt.IsZero() {
 		t.Errorf("source of the bundled database %+v", src)
 	}
 }
@@ -187,7 +187,7 @@ func TestNewTokenIsTriedAtOnce(t *testing.T) {
 	})
 	before := r.load(r.cfg)
 	before.Start()
-	waitFor(t, "the failure", func() bool { return before.SourceInfo().LastError == geo.DownloadErrorTokenRejected })
+	waitFor(t, "the failure", func() bool { return before.DatabaseSource().LastError == geo.DownloadErrorTokenRejected })
 	time.Sleep(20 * time.Millisecond) // the file has to be newer than the failure
 	if err := os.WriteFile(r.cfg.TokenFile, []byte("another-token"), 0o600); err != nil {
 		t.Fatal(err)

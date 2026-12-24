@@ -82,8 +82,8 @@ type DashboardService struct {
 	hotPath          hot_path.HotPath
 	allowlist        allowlist.EditsAllowlist
 	releasedClients  released_clients.EditsReleasedClients
-	agentAPI         agentapi.HasSwitch
-	servers          servercheck.HasServers
+	agentAPI         agentapi.AgentAPI
+	servers          servercheck.Servers
 	group            cluster.Group
 	// endpoints are of the modules that add operations to the dashboard.
 	endpoints []dashboard.ProvidesDashboardEndpoints
@@ -163,7 +163,7 @@ func (s *DashboardService) Connect(builtModules modules.BuiltModules) error {
 	s.rules, errs[6] = builtModules.FindOrAbsent[behaviour.Rules](nil)
 	s.wafRules, errs[7] = builtModules.FindOrAbsent[waf.Rules](nil)
 	s.allowlist, errs[8] = builtModules.FindOrAbsent(allowlist.NoAllowlist)
-	s.agentAPI, errs[9] = builtModules.FindOrAbsent[agentapi.HasSwitch](nil)
+	s.agentAPI, errs[9] = builtModules.FindOrAbsent[agentapi.AgentAPI](nil)
 	s.servers, errs[10] = builtModules.FindOrAbsent(servercheck.NoServers)
 	s.hotPath, errs[11] = builtModules.FindRequired[hot_path.HotPath]()
 	s.inspections, errs[12] = builtModules.FindOrAbsent(waf.NoInspections)

@@ -32,7 +32,7 @@ func TestFixtureLookup(t *testing.T) {
 			t.Errorf("%s: got %+v want %+v", ip, got, want)
 		}
 	}
-	if src := db.SourceInfo(); !src.Loaded || src.Source == "" || src.BuiltAt.Year() != 2026 {
+	if src := db.DatabaseSource(); !src.Loaded || src.Source == "" || src.BuiltAt.Year() != 2026 {
 		t.Fatalf("source %+v", src)
 	}
 }
