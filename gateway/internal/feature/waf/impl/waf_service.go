@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -88,21 +87,6 @@ func (s *WAFService) Stop() {
 		s.started = false
 		s.removeRunningConfig()
 	}
-}
-
-// GroupExchanges hand on the index of the hub one gateway downloaded.
-func (s *WAFService) GroupExchanges() []cluster.GroupExchange {
-	return []cluster.GroupExchange{s.hubExchange.GroupExchange()}
-}
-
-func (s *WAFService) FollowedKeys() []cluster.FollowedKey { return s.hubExchange.FollowedKeys() }
-
-func (s *WAFService) SharedTables() []cluster.SharedTable {
-	return for_cluster.SharedTables(s.core.ForWAF.ReloadShared)
-}
-
-func (s *WAFService) SharedValues() []cluster.SharedValue {
-	return for_cluster.SharedValues(s, s.core.ForWAF.ReloadShared)
 }
 
 var (

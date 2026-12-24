@@ -25,9 +25,9 @@
 //     monitoring, the agent API and the dashboard
 //   - ruleset.RuleRepositories: the dashboard and the agent API show the repositories and
 //     their rules, and switch them
-//   - for_cluster: a group of gateways runs the same rules of the CrowdSec Hub on each one, with
+//   - a group of gateways runs the same rules of the CrowdSec Hub on each one, with
 //     the same settings
-//   - ChecksStoredSettings: for_preflight asks whether changed settings can be used
+//   - `schild preflight` says whether changed settings can be used
 //
 // The operator uses `schild rules` on the host.
 //

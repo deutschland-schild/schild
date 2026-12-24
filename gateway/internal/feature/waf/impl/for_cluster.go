@@ -1,17 +1,51 @@
-package for_cluster
+package impl
 
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"sync/atomic"
 	"time"
 
+	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
+
+// GroupExchanges hand on the index of the hub one gateway downloaded.
+func (s *WAFService) GroupExchanges() []cluster.GroupExchange {
+	return []cluster.GroupExchange{s.hubExchange.GroupExchange()}
+}
+
+func (s *WAFService) FollowedKeys() []cluster.FollowedKey { return s.hubExchange.FollowedKeys() }
+
+// SharedTables are the rules that were switched off, and why. The rules are built again from
+// what is stored.
+func (s *WAFService) SharedTables() []cluster.SharedTable {
+	return []cluster.SharedTable{{Class: contract.ClassAccess, Name: "rule_decisions", Taken: s.core.ForWAF.ReloadShared}}
+}
+
+// SharedValues are what people changed of the settings, and who did.
+func (s *WAFService) SharedValues() []cluster.SharedValue {
+	return []cluster.SharedValue{{Key: waf.RuntimeConfigKey, Depth: 2, Take: s.takeSettingsOfGroup}, {Key: waf.RuleOwnersKey, Depth: 1}}
+}
+
+// takeSettingsOfGroup stores the settings of the group in place of old. States and settings of
+// the CRS need the rules built again.
+func (s *WAFService) takeSettingsOfGroup(ctx context.Context, old, shared []byte) error {
+	differs, err := s.TakeShared(ctx, old, shared)
+	if err != nil {
+		return fmt.Errorf("the settings of the rules of the group do not fit this node: %w", err)
+	}
+	if differs {
+		s.core.ForWAF.ReloadShared(ctx)
+	}
+	return nil
+}
 
 // hubResetKey holds when the hub rules were last reset to the image
 // snapshot, on any node of the group.

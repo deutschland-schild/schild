@@ -11,11 +11,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
 )
 
 func init() {
@@ -51,18 +48,11 @@ func (m *WAFServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 	return impl.NewWAFService(m.WAFConfig, wafStates.Take(c, func() *impl.WAFState { return impl.NewWAFState(c) })), nil
 }
 
-// CheckStoredSettings needs no settings of the config: which changes are valid does not
-// depend on them.
-func (*WAFServiceFactory) CheckStoredSettings(ctx context.Context, rows waf.StoredRows) error {
-	return registry.CheckStoredSettings(ctx, rows)
-}
-
-func (m *WAFServiceFactory) PreflightChecks() preflight.Checks { return for_preflight.Checks(m) }
+func (*WAFServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks() }
 
 var (
 	_ modules.SchildServiceFactory = (*WAFServiceFactory)(nil)
 	_ caddy.Provisioner            = (*WAFServiceFactory)(nil)
 	_ caddy.Validator              = (*WAFServiceFactory)(nil)
 	_ preflight.HasPreflightChecks = (*WAFServiceFactory)(nil)
-	_ waf.ChecksStoredSettings     = (*WAFServiceFactory)(nil)
 )
