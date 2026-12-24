@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -53,7 +54,7 @@ func TestCrawlerStage(t *testing.T) {
 		policy := &blocksBot7{}
 		r := httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", tc.userAgent)
-		got := NewCrawlerStage(policy).Answer(r, hot_path.RequestFacts{Website: tc.website, Mode: tc.mode, Allowlist: hot_path.AllowlistFacts{Level: tc.own}})
+		got := NewCrawlerStage(policy).Answer(r, hot_path.RequestFacts{Website: tc.website, Mode: tc.mode, Allowlist: allowlist.OwnAddress{Level: tc.own}})
 		if got.Outcome != tc.want || got.Reason != tc.reason || !slices.Equal(policy.counted, tc.counted) {
 			t.Errorf("%s: %+v, counted %v", tc.name, got, policy.counted)
 		}

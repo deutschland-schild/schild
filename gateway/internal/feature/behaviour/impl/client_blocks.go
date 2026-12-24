@@ -158,7 +158,7 @@ func (m *BehaviourService) EndBlocksOf(own func(netip.Addr) bool) {
 // now, always false in a build without the allowlist.
 func (m *BehaviourService) ownAt(now time.Time) func(netip.Addr) bool {
 	return func(ip netip.Addr) bool {
-		level, _ := m.allowlist.Allowed(ip, "", now)
+		level := m.allowlist.Lookup(ip, "", now).Level
 		return level != ""
 	}
 }

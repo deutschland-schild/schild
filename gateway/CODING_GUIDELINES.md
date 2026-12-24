@@ -128,7 +128,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Say whether you can work without the other module:** `modules.FindRequired` refuses a build that lacks it, and the error names what is missing. `modules.FindOrAbsent(others, cluster.Alone)` goes on without it. Two modules for the same task are an error in both.
 - **Who defines an interface defines the value for "not there":** `geo.NoGeo` lies next to `geo.Geo`. It is a real value that does nothing, so the caller calls it without a check for `nil`. The name is `No<Thing>`, or a word that says it better, such as `cluster.Alone`.
 - **Name a slot for the start and one for the stop:** `StartSlot()` and `StopSlot()` of a service say when it starts and stops among the others. The entries stand in their order in [slots.go](internal/core/modules/slots.go), and the core orders the modules by nothing else. Most services take `StartSlotFeatures` and `StopSlotFeatures`. A service that takes events or requests takes `StartSlotListeners` and `StopSlotListeners`, so that it sees the last one. The modules of one slot have no order among them. When an order between two of them matters, add an entry to the enum. It may carry the name of a module, such as `StopSlotMonitoring`.
-- **Call another module directly:** `m.allowlist.Allowed(ip, "", now)`. No method of your own that only looks up another module, or passes the call on.
+- **Call another module directly:** `m.allowlist.Lookup(ip, "", now)`. No method of your own that only looks up another module, or passes the call on.
 - **Delete unused code.**
 
 ## 8. A feature from top to bottom

@@ -9,6 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -55,7 +56,7 @@ func TestMaintenanceBeforeLogin(t *testing.T) {
 			site: {Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}},
 	})
 	for own, want := range map[string]string{"": "access:" + access.AnswerMaintenance, decide.AllowNoBlock: "access:login"} {
-		facts := hot_path.RequestFacts{Website: site, Allowlist: hot_path.AllowlistFacts{Level: own}, Start: time.Now()}
+		facts := hot_path.RequestFacts{Website: site, Allowlist: allowlist.OwnAddress{Level: own}, Start: time.Now()}
 		a := l.Answer(httptest.NewRequest("POST", LoginPath, nil), facts)
 		if a.Outcome != hot_path.Answered || !slices.Equal(a.Sources, []string{want}) {
 			t.Errorf("own network %q: %+v, want %s", own, a, want)

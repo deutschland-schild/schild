@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 
@@ -37,16 +38,8 @@ type RequestFacts struct {
 	ClientIsProxy, PeerIsProxy bool
 
 	Geo       geo.GeoInfo
-	Allowlist AllowlistFacts // of the AllowlistStage
+	Allowlist allowlist.OwnAddress
 }
 
 // FromOwnAddress: the client is an own address of the operator or of the website.
 func (f RequestFacts) FromOwnAddress() bool { return f.Allowlist.Level != "" }
-
-// AllowlistFacts says whether an address is an own one.
-type AllowlistFacts struct {
-	// Level is decide.AllowNoBlock or decide.AllowBypassWAF, "" for a foreign address.
-	Level string
-	// OfWebsite: it is an own address of the website alone, not of the operator.
-	OfWebsite bool
-}

@@ -12,10 +12,7 @@ import (
 // Allowlist is the module that knows the own addresses of the operator and of
 // the websites. Without it no address is an own one.
 type Allowlist interface {
-	// Allowed returns the level of addr for a request to website, "" when it is
-	// no own address. ofWebsite: it is one of the website alone, not of the
-	// operator. Without a website only those of the operator count.
-	Allowed(addr netip.Addr, website string, now time.Time) (level string, ofWebsite bool)
+	CalledFromHotPath
 	// Overlaps reports whether an own address lies in p.
 	Overlaps(p netip.Prefix, now time.Time) bool
 }
@@ -52,9 +49,7 @@ var NoAllowlist EditsAllowlist = noAllowlist{}
 
 type noAllowlist struct{}
 
-func (noAllowlist) Allowed(netip.Addr, string, time.Time) (level string, ofWebsite bool) {
-	return "", false
-}
+func (noAllowlist) Lookup(netip.Addr, string, time.Time) OwnAddress { return OwnAddress{} }
 
 func (noAllowlist) Overlaps(netip.Prefix, time.Time) bool { return false }
 

@@ -3,8 +3,6 @@ package hot_path
 import (
 	"io"
 	"net/http"
-	"net/netip"
-	"time"
 )
 
 // A stage is what a feature does with every request. There are four kinds, each with one
@@ -52,28 +50,6 @@ const (
 	// not only observe.
 	WouldHaveBlocked
 )
-
-// AllowlistStage knows the own addresses.
-type AllowlistStage interface {
-	// Lookup looks for client among those of the operator and of website. Without a
-	// website only those of the operator count.
-	Lookup(client netip.Addr, website string, at time.Time) AllowlistFacts
-}
-
-type ProvidesAllowlistStage interface {
-	AllowlistStage() AllowlistStage
-}
-
-// NoAllowlistStage knows no own address.
-var NoAllowlistStage ProvidesAllowlistStage = noAllowlistStage{}
-
-type noAllowlistStage struct{}
-
-func (s noAllowlistStage) AllowlistStage() AllowlistStage { return s }
-
-func (noAllowlistStage) Lookup(netip.Addr, string, time.Time) AllowlistFacts {
-	return AllowlistFacts{}
-}
 
 // AccessLockStage keeps strangers out of a locked website. It comes before everything that
 // could let a request pass.
@@ -244,7 +220,6 @@ func (noGroupStage) InService() bool { return true }
 func (noGroupStage) Leaving() bool { return false }
 
 var (
-	_ AllowlistStage        = noAllowlistStage{}
 	_ AccessLockStage       = noAccessLockStage{}
 	_ BlockedAddressesStage = noBlockedAddressesStage{}
 	_ CrawlerStage          = noCrawlerStage{}

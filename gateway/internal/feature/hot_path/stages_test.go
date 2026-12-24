@@ -15,9 +15,6 @@ func TestAbsentStagesHaveNothingToSay(t *testing.T) {
 	client := netip.MustParseAddr("192.0.2.7")
 	facts := RequestFacts{Start: time.Now(), Website: "shop.example", Client: client}
 
-	if got := NoAllowlistStage.AllowlistStage().Lookup(client, "shop.example", facts.Start); got != (AllowlistFacts{}) {
-		t.Errorf("allowlist: %+v", got)
-	}
 	if facts.FromOwnAddress() {
 		t.Error("allowlist: the address is an own one")
 	}

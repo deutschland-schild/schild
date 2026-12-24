@@ -10,12 +10,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -122,10 +120,6 @@ func (s *AllowlistService) Start() {
 
 func (s *AllowlistService) Stop() { s.loops.Stop() }
 
-func (s *AllowlistService) AllowlistStage() hot_path.AllowlistStage {
-	return for_hot_path.NewAllowlistStage(s)
-}
-
 // Reload puts the entries in the config and schild.db in force, and ends the
 // running blocks of the operator's own addresses: the allowlist always wins,
 // also over a kept 7-day block.
@@ -161,8 +155,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	now := time.Now()
 	for _, m := range s.endsBlocks {
 		m.EndBlocksOf(func(ip netip.Addr) bool {
-			level, _ := s.Allowed(ip, "", now)
-			return level != ""
+			return s.Lookup(ip, "", now).Level != ""
 		})
 	}
 	return nil
@@ -249,8 +242,6 @@ var (
 	_ allowlist.EditsAllowlist                    = (*AllowlistService)(nil)
 	_ allowlist.OperatorEntries                   = (*AllowlistService)(nil)
 	_ allowlist.WebsiteEntries                    = (*AllowlistService)(nil)
-	_ allowlist.CalledFromHotPath                 = (*AllowlistService)(nil)
-	_ hot_path.ProvidesAllowlistStage             = (*AllowlistService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AllowlistService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)
 	_ cluster.HasSharedValues                     = (*AllowlistService)(nil)

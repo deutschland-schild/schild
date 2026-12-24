@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
@@ -16,7 +17,7 @@ import (
 func TestStandardBuildHasEveryStage(t *testing.T) {
 	gw := apptest.New(t, apptest.Options{}).Gateway
 	core.RunningModule[geo.CalledFromHotPath](t, gw)
-	core.RunningModule[hot_path.ProvidesAllowlistStage](t, gw)
+	core.RunningModule[allowlist.CalledFromHotPath](t, gw)
 	core.RunningModule[hot_path.ProvidesAccessLockStage](t, gw)
 	core.RunningModule[hot_path.ProvidesCrawlerStage](t, gw)
 	core.RunningModule[hot_path.ProvidesBlockedAddressesStage](t, gw)

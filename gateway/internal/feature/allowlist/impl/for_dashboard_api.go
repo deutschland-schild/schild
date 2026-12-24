@@ -120,7 +120,7 @@ func (s *AllowlistService) addForDashboard(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *AllowlistService) getMyIP(w http.ResponseWriter, _ *http.Request, c dashboard.Call) {
-	level, _ := s.Allowed(c.IP, "", time.Now().UTC())
+	level := s.Lookup(c.IP, "", time.Now().UTC()).Level
 	dashboard.WriteJSON(w, http.StatusOK, MyIP{IP: c.IP.String(), Attribution: c.Attribution, Allowlisted: level != ""})
 }
 

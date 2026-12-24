@@ -34,7 +34,7 @@
 // The entries lie in memory, and a request reads them without a lock:
 //
 //	config -------+
-//	              +--> Reload --> AllowlistState <-- Allowed (each request)
+//	              +--> Reload --> AllowlistState <-- Lookup (each request)
 //	schild.db ----+                    ^
 //	                                   |
 //	DynDNS names --> system resolver --+

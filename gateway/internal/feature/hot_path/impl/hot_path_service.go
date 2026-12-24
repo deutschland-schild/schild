@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -40,11 +41,9 @@ func (s *HotPathService) Connect(others modules.Others) error {
 	if s.asks.Geo, err = modules.FindOrAbsent(others, geo.NoGeo); err != nil {
 		return err
 	}
-	allowlist, err := modules.FindOrAbsent(others, hot_path.NoAllowlistStage)
-	if err != nil {
+	if s.asks.Allowlist, err = modules.FindOrAbsent[allowlist.CalledFromHotPath](others, allowlist.NoAllowlist); err != nil {
 		return err
 	}
-	s.asks.Allowlist = allowlist.AllowlistStage()
 	accessLock, err := modules.FindOrAbsent(others, hot_path.NoAccessLockStage)
 	if err != nil {
 		return err

@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
@@ -44,10 +45,9 @@ func (m geoModule) Lookup(netip.Addr) geo.GeoInfo {
 	return geo.UnknownGeo
 }
 
-func (m allowlistModule) AllowlistStage() hot_path.AllowlistStage { return m }
-func (m allowlistModule) Lookup(netip.Addr, string, time.Time) hot_path.AllowlistFacts {
+func (m allowlistModule) Lookup(netip.Addr, string, time.Time) allowlist.OwnAddress {
 	m.note("allowlist")
-	return hot_path.AllowlistFacts{}
+	return allowlist.OwnAddress{}
 }
 
 func (m accessLockModule) AccessLockStage() hot_path.AccessLockStage { return m }

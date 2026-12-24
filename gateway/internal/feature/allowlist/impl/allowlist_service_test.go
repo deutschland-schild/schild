@@ -64,8 +64,7 @@ func newService(t *testing.T, cfg config.AllowlistConfig, core testCore, state *
 }
 
 func listed(l allowlist.Allowlist, ip, website string) bool {
-	level, _ := l.Allowed(netip.MustParseAddr(ip), website, time.Now())
-	return level != ""
+	return l.Lookup(netip.MustParseAddr(ip), website, time.Now()).Level != ""
 }
 
 func addStored(t *testing.T, st *store.Store, ip string) {
@@ -250,7 +249,7 @@ func TestRefreshDNSAddsToTheList(t *testing.T) {
 }
 
 // The gate asks for every request.
-func TestAllowedDoesNotAllocate(t *testing.T) {
+func TestLookupDoesNotAllocate(t *testing.T) {
 	l := NewAllowlistState()
 	l.ReplaceEntries([]store.AllowEntry{
 		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock, Expires: "never"},
@@ -258,10 +257,10 @@ func TestAllowedDoesNotAllocate(t *testing.T) {
 	})
 	var asked allowlist.Allowlist = l
 	ip, now := netip.MustParseAddr("203.0.113.9"), time.Now()
-	if n := testing.AllocsPerRun(1000, func() { asked.Allowed(ip, "shop.example", now) }); n != 0 {
+	if n := testing.AllocsPerRun(1000, func() { asked.Lookup(ip, "shop.example", now) }); n != 0 {
 		t.Fatalf("%v allocations per request", n)
 	}
-	if level, ofWebsite := asked.Allowed(ip, "shop.example", now); level != allowlist.AllowNoBlock || !ofWebsite {
-		t.Fatalf("%q %v", level, ofWebsite)
+	if own := asked.Lookup(ip, "shop.example", now); own != (allowlist.OwnAddress{Level: allowlist.AllowNoBlock, OfWebsite: true}) {
+		t.Fatalf("%+v", own)
 	}
 }

@@ -97,12 +97,6 @@ func compileEntry(e store.AllowEntry) (*CompiledAllowlistEntry, error) {
 	return compiled, nil
 }
 
-// Allowed is asked for each request: it takes no lock and allocates nothing.
-func (l *AllowlistState) Allowed(addr netip.Addr, website string, now time.Time) (level string, ofWebsite bool) {
-	level, _, ofWebsite = l.MatchFor(addr, website, now)
-	return level, ofWebsite
-}
-
 // Match returns the strongest level of the operator's entries for addr, "" for none.
 // Those of a website need MatchFor.
 func (l *AllowlistState) Match(addr netip.Addr, now time.Time) (string, *CompiledAllowlistEntry) {
