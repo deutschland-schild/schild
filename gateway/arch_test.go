@@ -44,6 +44,7 @@ var (
 		"internal/feature/preflight",
 		"internal/feature/servercheck",
 		"internal/feature/setup_wizard",
+		"internal/feature/status_command",
 		"internal/feature/storage",
 	}
 	// hotPathPackages must reach neither the store nor the management APIs.
@@ -135,6 +136,7 @@ var (
 		"internal/feature/preflight",
 		"internal/feature/servercheck",
 		"internal/feature/setup_wizard",
+		"internal/feature/status_command",
 		"internal/feature/storage",
 		"internal/feature/waf",
 	}
@@ -299,6 +301,7 @@ var moduleImportsForNow = map[string]string{
 	"cmd/schild -> internal/feature/preflight/caddymodule":                                  "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
 	"cmd/schild -> internal/feature/preflight/impl":                                         "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
 	"cmd/schild -> internal/feature/setup_wizard/caddymodule":                               "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
+	"cmd/schild -> internal/feature/status_command/caddymodule":                             "never: the commands are those of the schild binary, a Caddy with the plugin has none",
 	"internal/apptest -> internal/feature/bots/impl":                                        "never: it is the harness of the tests, no build has it, and it reads the day of the shipped ranges",
 	"internal/apptest -> internal/feature/geo/impl":                                         "when the database for tests is a package of its own",
 	"internal/apptest/embedded_caddy -> internal/feature/allowlist/impl":                    "never: it runs a real gate behind Caddy for tests, no build has it",

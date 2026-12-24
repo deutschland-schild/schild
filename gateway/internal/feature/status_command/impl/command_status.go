@@ -1,6 +1,4 @@
-// Package status_command is `schild status`, for a person, and `schild health`, for the health
-// check of a container. Both ask a running gateway over its own listeners.
-package status_command
+package impl
 
 import (
 	"context"
@@ -58,20 +56,20 @@ func runStatus(args []string) error {
 	defer st.Close()
 	ctx := context.Background()
 	dropped := preflight.DroppedSettings(ctx, st, caddymodule.Modules(), *cfgPath)
-	fmt.Println(buildinfo.String())
+	fmt.Fprintln(os.Stdout, buildinfo.String())
 	if cfg.Profile == "test" {
-		fmt.Printf("profile:         test (nothing is blocked)\n")
+		fmt.Fprintf(os.Stdout, "profile:         test (nothing is blocked)\n")
 	} else {
-		fmt.Printf("profile:         %s\n", cfg.Profile)
+		fmt.Fprintf(os.Stdout, "profile:         %s\n", cfg.Profile)
 	}
 	if cfg.CaddyIngress() {
-		fmt.Printf("ingress:         Caddyfile %s\n", cfg.Ingress.Caddyfile)
+		fmt.Fprintf(os.Stdout, "ingress:         Caddyfile %s\n", cfg.Ingress.Caddyfile)
 	} else {
-		fmt.Printf("upstream:        %s\n", cfg.Upstream.URL)
+		fmt.Fprintf(os.Stdout, "upstream:        %s\n", cfg.Upstream.URL)
 	}
-	fmt.Printf("data dir:        %s (%.1f MB)\n", dir, float64(st.SizeBytes())/(1<<20))
+	fmt.Fprintf(os.Stdout, "data dir:        %s (%.1f MB)\n", dir, float64(st.SizeBytes())/(1<<20))
 	es, _ := st.ListAllow(ctx)
-	fmt.Printf("allowlist:       %d stored + %d in the config\n", len(es), allowed)
+	fmt.Fprintf(os.Stdout, "allowlist:       %d stored + %d in the config\n", len(es), allowed)
 	type statusListener struct {
 		name        string
 		addr        string
@@ -93,10 +91,10 @@ func runStatus(args []string) error {
 	}
 	for _, p := range statusListeners {
 		state := probeReady(p.addr, p.tlsCertFile)
-		fmt.Printf("%-16s %s %s\n", p.name+":", p.display, state)
+		fmt.Fprintf(os.Stdout, "%-16s %s %s\n", p.name+":", p.display, state)
 	}
 	for _, n := range dropped {
-		fmt.Printf("WARNING:         %s\n", n)
+		fmt.Fprintf(os.Stdout, "WARNING:         %s\n", n)
 	}
 	return nil
 }
