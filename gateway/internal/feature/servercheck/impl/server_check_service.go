@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -19,11 +20,11 @@ import (
 
 // ServerCheckService is the server check in one config:
 //
-//   - NewServerCheckService creates the tables and the certificate of the agent listener
+//   - Load creates the tables and the certificate of the agent listener
 //   - Start reads the reports of this server, and opens the listener for agents
 //   - Stop closes the listener and waits for a report on its way
 //
-// After a failure in NewServerCheckService it knows no server and starts nothing. What must not
+// After a failure in Load it knows no server and starts nothing. What must not
 // begin anew with a reload lies in ServerCheckState.
 type ServerCheckService struct {
 	*HostInventory
@@ -38,17 +39,8 @@ type ServerCheckService struct {
 	endStarted []func()   // ends what Start started
 }
 
-// NewServerCheckService never refuses the config: request handling and the baseline
-// protection do not depend on the server check. After a failure the Server section just
-// stays empty.
-func NewServerCheckService(ctx context.Context, settings config.ServerCheckConfig, core modules.SchildCore, u *ServerCheckState) *ServerCheckService {
-	o := hostInventoryOptions{DB: core.Store.DB(), Settings: settings, Site: core.Config(), DataDir: core.DataDir, Log: core.Log, State: u}
-	g, err := openHostInventory(ctx, o)
-	if err != nil {
-		core.Log.Error(notAvailable, "err", err)
-		g = newHostInventory(o)
-		g.failed = true
-	}
+func NewServerCheckService(settings config.ServerCheckConfig, core modules.SchildCore, u *ServerCheckState) *ServerCheckService {
+	g := newHostInventory(hostInventoryOptions{Settings: settings, Site: core.Config(), DataDir: core.DataDir, Log: core.Log, State: u})
 	g.checkInProcess = os.Getenv("SCHILD_HOST_CHECK_INPROCESS") == "1"
 	g.checkTriggerFile = os.Getenv("SCHILD_HOST_CHECK_TRIGGER")
 	g.checkVersion = buildinfo.Version
@@ -59,8 +51,26 @@ const notAvailable = "server check not available (request handling is not affect
 
 func (s *ServerCheckService) Connect(others modules.Others) error {
 	with, err := modules.FindOrAbsent(others, cluster.Alone)
+	if err != nil {
+		return err
+	}
 	s.group = with.Group()
-	return err
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.db = found.Database().DB()
+	return nil
+}
+
+// Load never refuses the config: request handling and the baseline protection do not
+// depend on the server check. After a failure the Server section just stays empty.
+func (s *ServerCheckService) Load(ctx context.Context) error {
+	if err := s.open(ctx); err != nil {
+		s.core.Log.Error(notAvailable, "err", err)
+		s.failed = true
+	}
+	return nil
 }
 
 // GroupExchanges bring the newest report of each gateway to the others.
@@ -185,6 +195,7 @@ func (s *ServerCheckService) Stop() {
 
 var (
 	_ modules.SchildService                = (*ServerCheckService)(nil)
+	_ modules.LoadsStoredState             = (*ServerCheckService)(nil)
 	_ modules.ConnectsToOthers             = (*ServerCheckService)(nil)
 	_ servercheck.HostReports              = (*ServerCheckService)(nil)
 	_ cluster.HasGroupExchanges            = (*ServerCheckService)(nil)

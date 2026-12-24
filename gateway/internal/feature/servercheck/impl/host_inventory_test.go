@@ -81,9 +81,9 @@ func newGW(t testing.TB, node string, now time.Time, keep int, keys ...config.Ag
 	}
 	t.Cleanup(func() { st.Close() })
 	c := &clock{t: now}
-	g, err := openHostInventory(context.Background(), hostInventoryOptions{DB: st.DB(), Settings: settings, Site: site, DataDir: dir,
-		Log: testLog(), Now: c.Now})
-	if err != nil {
+	g := newHostInventory(hostInventoryOptions{Settings: settings, Site: site, DataDir: dir, Log: testLog(), Now: c.Now})
+	g.db = st.DB()
+	if err := g.open(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if err := g.takeOverAgentsOfConfig(context.Background()); err != nil {
