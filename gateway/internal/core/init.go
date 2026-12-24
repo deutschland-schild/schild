@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -43,7 +43,7 @@ func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	}
 	gw.Metrics = metrics.NoMetrics.Metrics() // until the modules are made (useMetrics)
 	gw.makeAudit(cfg)
-	gw.Events = eventlog.New(nil, cfg.NodeName, gw.Metrics, gw.log)
+	gw.Events = events.New(nil, cfg.NodeName, gw.Metrics, gw.log)
 	gw.UseWebsites(gw.firstWebsites(cfg))
 	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Websites()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
@@ -54,7 +54,7 @@ func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	if dir := os.Getenv("SCHILD_EVENTS_NDJSON_DIR"); dir != "" {
 		if keys.Release {
 			gw.log.Warn("SCHILD_EVENTS_NDJSON_DIR is ignored in release builds")
-		} else if m, err := eventlog.OpenNDJSONMirror(dir, 256<<20, gw.log); err != nil {
+		} else if m, err := events.OpenNDJSONMirror(dir, 256<<20, gw.log); err != nil {
 			gw.log.Error("event NDJSON mirror not opened", "dir", dir, "err", err)
 		} else {
 			gw.Events.Mirror = m

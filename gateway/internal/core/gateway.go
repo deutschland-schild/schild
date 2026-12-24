@@ -11,10 +11,10 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -92,12 +92,12 @@ type Gateway struct {
 	grants        []contractapi.ExceptionGrant
 	exceptions    []contractapi.RuleException
 	exceptionNums exceptionNumbers
-	Events        *eventlog.Log
+	Events        *events.Log
 	Metrics       *metrics.Metrics
 	// Released are the clients the operator released for a time.
 	Released *released_clients.ReleasedClients
 
-	mirror     *eventlog.NDJSONMirror
+	mirror     *events.NDJSONMirror
 	sumFlushMu sync.Mutex
 	sumRetry   map[store.SummaryKey]int
 	sumMu      sync.Mutex

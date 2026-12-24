@@ -101,6 +101,7 @@ var (
 		"internal/feature/crawlers",
 		"internal/feature/dashboard",
 		"internal/feature/dynamic_routes",
+		"internal/feature/events",
 		"internal/feature/geo",
 		"internal/feature/hot_path",
 		"internal/feature/hot_path/hard_limits",
@@ -152,6 +153,7 @@ var (
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
 		"internal/feature/audit_log",
+		"internal/feature/events",
 		"internal/feature/waf_crowdsec",
 	}
 )
@@ -285,7 +287,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			// name them, until each table lies with its owner.
 			ownContract := toContract && featureOf(target) == featureOf(pkgRel)
 			nameable := target == storePackage || target == auditLogPackage
-			if slices.Contains(contractPackages, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && !nameable || target == corePackage) {
+			if slices.Contains(contractPackages, pkgRel) && !slices.Contains(notYetModules, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && !nameable || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
 			}
 
@@ -384,10 +386,11 @@ func TestModuleImports(t *testing.T) {
 // reads and writes the shared rows in it. Nor is the hot path, whose contract says what the
 // stage of the group is, nor the audit log: the group writes entries about its own members.
 //
-// TEMPORARY: the group also hands on the entries of the audit log itself, because its heads say
-// how far a member is. That leaves when the exchange lies in feature/audit_log/for_cluster.
+// TEMPORARY: the group hands on the events and the entries of the audit log itself, because its
+// heads say how far a member is with them. That leaves when each exchange lies in the folder
+// for_cluster of its feature.
 func TestClusterNamesNoFeature(t *testing.T) {
-	notShared := []string{"", "cluster", "storage", "hot_path", "audit_log"}
+	notShared := []string{"", "cluster", "storage", "hot_path", "audit_log", "events"}
 	walkNonTestGoFiles(t, "internal/feature/cluster", func(path, _ string, file *ast.File) {
 		for _, imp := range file.Imports {
 			target, err := strconv.Unquote(imp.Path.Value)

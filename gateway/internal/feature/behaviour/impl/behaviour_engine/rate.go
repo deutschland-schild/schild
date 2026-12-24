@@ -9,8 +9,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -303,7 +303,7 @@ func (e *Engine) emitLimit(r *Request, bits int, h limitHit) {
 	if h.action == actionBlock {
 		d.RetryAfterS = behaviour.RetryAfterSeconds(h.retry)
 	}
-	e.Sink.Emit("", events.RateLimitExceeded, r.Time, d, eventlog.Index{IP: r.Client.IP, Country: r.Client.Geo.Country, ASN: r.Client.Geo.ASN,
+	e.Sink.Emit("", events.RateLimitExceeded, r.Time, d, event_log.Index{IP: r.Client.IP, Country: r.Client.Geo.Country, ASN: r.Client.Geo.ASN,
 		Method: r.Method, Host: d.Host, Path: d.Path, Outcome: h.action, Summary: "rate limit " + h.l.ID + " " + h.action})
 }
 

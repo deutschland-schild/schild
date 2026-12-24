@@ -14,8 +14,8 @@ import (
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
@@ -55,7 +55,7 @@ type RuleRegistryOptions struct {
 	Audit *audit_log.Log
 	// SettingsChanged is called after people here or in the group changed a setting.
 	SettingsChanged func(ctx context.Context)
-	Events          *eventlog.Log
+	Events          *events.Log
 	Log             *slog.Logger
 	Now             func() time.Time
 	// Mode is the gateway mode of the rule lists.

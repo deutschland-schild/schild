@@ -12,8 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -365,7 +365,7 @@ func (e *Engine) emitWave(w *wave, t time.Time) {
 	if w.Action == config.DistributedRespond {
 		d.Until = w.Until.UTC().Format("2006-01-02T15:04:05Z")
 	}
-	e.Sink.Emit(w.ID, events.DistributedDetected, t, d, eventlog.Index{Host: d.Host, Path: d.Route, Outcome: w.Action, Incident: w.Incident,
+	e.Sink.Emit(w.ID, events.DistributedDetected, t, d, event_log.Index{Host: d.Host, Path: d.Route, Outcome: w.Action, Incident: w.Incident,
 		Summary: "distributed " + w.Detector + " " + w.Action})
 }
 
@@ -393,7 +393,7 @@ func (e *Engine) endWave(w *wave, at time.Time, reason string) {
 	if e.share.Load() != nil {
 		id = derivedID("schild-wave-ended", w.ID) // one end per wave in a group
 	}
-	e.Sink.Emit(id, events.DistributedEnded, at, d, eventlog.Index{Host: d.Host, Path: d.Route, Summary: "distributed " + w.Detector + " ended " + reason})
+	e.Sink.Emit(id, events.DistributedEnded, at, d, event_log.Index{Host: d.Host, Path: d.Route, Summary: "distributed " + w.Detector + " ended " + reason})
 }
 
 // EndWave ends a running response early (operator). ok is false when the

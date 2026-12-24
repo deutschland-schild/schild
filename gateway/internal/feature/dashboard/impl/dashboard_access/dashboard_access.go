@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -65,7 +65,7 @@ func ResetAccess(ctx context.Context, st *store.Store, node, via, hostUser strin
 			return nil, fmt.Errorf("dashboard: audit event: %w", err)
 		}
 		var err error
-		row, err = eventlog.RowOf(ev, now, eventlog.Index{Summary: "dashboard access reset (" + via + ")"})
+		row, err = event_log.RowOf(ev, now, event_log.Index{Summary: "dashboard access reset (" + via + ")"})
 		return row, err
 	})
 	if err != nil {

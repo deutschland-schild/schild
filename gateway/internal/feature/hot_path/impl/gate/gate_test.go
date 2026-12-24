@@ -20,10 +20,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	geo_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/geo/for_hot_path"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
@@ -56,7 +56,7 @@ type tenv struct {
 	allow    *allowlist.AllowlistState
 	g        *Gate
 	st       *store.Store
-	ev       *eventlog.Log
+	ev       *event_log.Log
 	srv      *httptest.Server
 	backend  *httptest.Server
 	h        http.Handler
@@ -83,7 +83,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	e.st = st
 	ctx, cancel := context.WithCancel(context.Background())
 	e.cancel = cancel
-	e.ev = eventlog.New(st, "test-node", nil, quiet)
+	e.ev = event_log.New(st, "test-node", nil, quiet)
 	e.ev.Validate = true
 	go e.ev.Run(ctx)
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
@@ -146,7 +146,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		e := &tenv{st: st}
 		ctx, cancel := context.WithCancel(context.Background())
 		e.cancel = cancel
-		e.ev = eventlog.New(st, "test-node", nil, quiet)
+		e.ev = event_log.New(st, "test-node", nil, quiet)
 		e.ev.Validate = true
 		g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, Resolver: res, EventsPerSecond: 1000})
 		useEngine(g, inst)

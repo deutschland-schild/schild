@@ -11,9 +11,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 )
 
 var t0 = time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)
@@ -27,7 +27,7 @@ type rec struct {
 
 func (r *rec) sink() Sink {
 	return Sink{
-		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
+		Emit: func(id, typ string, t time.Time, data any, idx event_log.Index) {
 			r.mu.Lock()
 			r.events, r.types = append(r.events, data), append(r.types, typ)
 			r.mu.Unlock()

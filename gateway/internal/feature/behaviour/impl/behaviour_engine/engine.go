@@ -34,8 +34,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 )
 
 // Engine applies the settings of one config to what was counted. Safe for
@@ -103,7 +103,7 @@ type compiled struct {
 
 // Sink receives local events and incidents (never blocking).
 type Sink struct {
-	Emit     func(id, typ string, t time.Time, data any, idx eventlog.Index)
+	Emit     func(id, typ string, t time.Time, data any, idx event_log.Index)
 	Incident func(Incident)
 	// Persist keeps a block over persistOver (schild.db, FEAT-05 amendment);
 	// Unpersist removes the kept block of a client key (released, deleted

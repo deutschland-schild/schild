@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 )
 
 // logTarget is an OTLP target. got counts the records by their schild.id,
@@ -81,7 +81,7 @@ func exportTo(l *logTarget) string {
 }
 
 func emit(gw *core.Gateway) string {
-	return gw.Events.Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, eventlog.Index{})
+	return gw.Events.Emit(events.AccessLogin, time.Now(), events.AccessLoginData{Website: "default", AddressPrefix: "198.51.100.0/24"}, event_log.Index{})
 }
 
 // TestReloadSwapsTheExport (RFC-0153): a reload sends events and requests to the

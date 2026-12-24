@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -306,7 +306,7 @@ func (s *DashboardService) finishUnblock(ctx context.Context, p *unblockPlan) {
 	}
 	if s.events != nil {
 		data := events.Unblocked{Incident: p.in.Incident, RequestID: p.in.EventID, By: "operator", FalsePositive: p.req.FalsePositive, AllowlistEntry: p.allowID}
-		s.events.Emit(events.RequestUnblocked, p.now, data, eventlog.Index{IP: p.in.IP, Incident: p.in.Incident, Summary: "incident unblocked " + p.in.Incident})
+		s.events.Emit(events.RequestUnblocked, p.now, data, event_log.Index{IP: p.in.IP, Incident: p.in.Incident, Summary: "incident unblocked " + p.in.Incident})
 	}
 }
 

@@ -4,9 +4,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -29,7 +29,7 @@ func NewBehaviourState(core modules.SchildCore) *BehaviourState {
 	s := &BehaviourState{engine: behaviour_engine.NewEngineState(), kept: newKeptBlocks(core.Log)}
 	s.engine.KnownHost = func(host string) bool { return isWebsite(core.Websites, host) }
 	s.engine.Sink = behaviour_engine.Sink{
-		Emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
+		Emit: func(id, typ string, t time.Time, data any, idx events.Index) {
 			core.Events.EmitWithID(id, typ, t, data, idx)
 		},
 		Incident: func(in behaviour_engine.Incident) {

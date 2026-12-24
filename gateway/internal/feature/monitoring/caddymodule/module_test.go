@@ -22,8 +22,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
@@ -326,7 +326,7 @@ func core(t *testing.T) (modules.SchildCore, modules.SchildService) {
 	t.Cleanup(func() { _ = st.Close() })
 	cfg, log := &config.Site{}, slog.New(slog.DiscardHandler)
 	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
-		Events: eventlog.New(st, "test", nil, log), Started: time.Now()}, test_config.Storage(st)
+		Events: events.New(st, "test", nil, log), Started: time.Now()}, test_config.Storage(st)
 }
 
 // aTick waits for the first second of the counting: a monitor that ends before it

@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
@@ -97,7 +97,7 @@ type Gate struct {
 	// RulesOff reports that the operator switched every rule repository off.
 	// Only then may a request pass without an InspectStage; nil: never.
 	RulesOff func() bool
-	Events   *eventlog.Log
+	Events   *events.Log
 	// Counters count since the start.
 	Counters *request_counters.RequestCounters
 	Metrics  *metrics.Metrics

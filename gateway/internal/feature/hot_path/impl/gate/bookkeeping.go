@@ -14,7 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -283,9 +283,9 @@ func (g *Gate) emit(r *http.Request, ri *reqInfo, ruleIDs []string, now time.Tim
 	}
 	var body any = data
 	if len(ri.checkedPaths) > 0 {
-		body = eventlog.RequestData{Request: data, CheckedPaths: ri.checkedPaths}
+		body = event_log.RequestData{Request: data, CheckedPaths: ri.checkedPaths}
 	}
-	g.Events.EmitWithID(ri.facts.EventID, typ, ri.facts.Start, body, eventlog.Index{
+	g.Events.EmitWithID(ri.facts.EventID, typ, ri.facts.Start, body, event_log.Index{
 		IP: ip, Country: ri.facts.Geo.Country, ASN: ri.facts.Geo.ASN, Method: method, Host: host, Path: path, Status: data.Status, Score: data.Score,
 		Outcome: ri.decision.Outcome, Rules: ruleIDs, Incident: ri.incident, Session: session, UA: ua, Summary: summary,
 	})

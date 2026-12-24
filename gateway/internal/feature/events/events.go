@@ -1,9 +1,9 @@
-// Package eventlog writes local events (contract/events, CloudEvents 1.0)
+// Package events writes local events (contract/events, CloudEvents 1.0)
 // asynchronously in batches to the store and publishes them to live
 // subscribers (dashboard SSE). The request path only does a non-blocking
 // channel send; when the writer falls behind, events are dropped and
 // counted, requests are never slowed down.
-package eventlog
+package events
 
 import (
 	"context"

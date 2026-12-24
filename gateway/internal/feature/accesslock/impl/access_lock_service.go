@@ -13,12 +13,12 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -90,13 +90,13 @@ func (a *AccessLockService) reportLogins() {
 	a.onLogin = func(website string, prefix netip.Prefix, now time.Time) {
 		if prefix.IsValid() {
 			core.Events.Emit(events.AccessLogin, now, events.AccessLoginData{Website: website, AddressPrefix: prefix.String()},
-				eventlog.Index{Site: website, Summary: "access login " + website})
+				event_log.Index{Site: website, Summary: "access login " + website})
 		}
 	}
 	a.onLockout = func(website string, prefix netip.Prefix, until time.Time) {
 		if prefix.IsValid() {
 			core.Events.Emit(events.AccessPrefixLocked, time.Now(), events.AccessPrefixLockedData{Website: website, AddressPrefix: prefix.String(), Until: until.UTC().Format(time.RFC3339)},
-				eventlog.Index{Site: website, Summary: "access login locked for " + prefix.String()})
+				event_log.Index{Site: website, Summary: "access login locked for " + prefix.String()})
 		}
 		core.Log.Warn("access lock: too many wrong passwords, prefix locked out", "website", website, "prefix", prefix.String(), "until", until)
 	}
@@ -155,7 +155,7 @@ func (a *AccessLockService) SetAccess(ctx context.Context, website string, chang
 	}
 	a.core.Events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: protection.Scope, Paths: protection.Paths, Except: protection.Except,
 		Password: protection.Password, Addresses: len(protection.Addresses), OwnNetworks: protection.OwnNetworks, Actor: change.Actor, User: change.User},
-		eventlog.Index{Site: website, Summary: "access lock " + protection.Scope + " set on " + website})
+		event_log.Index{Site: website, Summary: "access lock " + protection.Scope + " set on " + website})
 	a.core.Log.Info("access lock set", "website", website, "scope", protection.Scope, "actor", change.Actor)
 	return stored, nil
 }
@@ -178,7 +178,7 @@ func (a *AccessLockService) removeAccess(ctx context.Context, website, actor, us
 		return false, err
 	}
 	a.core.Events.Emit(events.AccessProtectionRemoved, time.Now(), events.AccessProtectionEnded{Website: website, Scope: old.Protection.Scope, Actor: actor, User: user, Reason: reason},
-		eventlog.Index{Site: website, Summary: "access lock on " + website + " " + reason})
+		event_log.Index{Site: website, Summary: "access lock on " + website + " " + reason})
 	a.core.Log.Info("access lock ended", "website", website, "reason", reason, "actor", actor)
 	return true, nil
 }
@@ -199,7 +199,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 			return nil, err
 		}
 		a.core.Events.Emit(events.AccessProtectionRemoved, now, events.AccessProtectionEnded{Website: website, Scope: access.ScopeSite, Actor: actor, User: user, Reason: "removed"},
-			eventlog.Index{Site: website, Summary: "maintenance mode off for " + website})
+			event_log.Index{Site: website, Summary: "maintenance mode off for " + website})
 		a.core.Log.Info("maintenance mode off", "website", website, "actor", actor)
 		return nil, nil
 	}
@@ -225,7 +225,7 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 	}
 	if old == nil {
 		a.core.Events.Emit(events.AccessProtectionSet, now, events.AccessProtectionChange{Website: website, Scope: access.ScopeSite, OwnNetworks: true, Actor: actor, User: user},
-			eventlog.Index{Site: website, Summary: "maintenance mode on for " + website})
+			event_log.Index{Site: website, Summary: "maintenance mode on for " + website})
 		a.core.Log.Info("maintenance mode on", "website", website, "actor", actor)
 	}
 	return maintenance, nil

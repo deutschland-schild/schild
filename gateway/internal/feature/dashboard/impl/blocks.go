@@ -11,9 +11,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -217,7 +217,7 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 		// The block applies to the TCP peer with this address: attribution tcp_peer.
 		s.events.EmitWithID(id, events.BlockSet, now, events.AgentBlockSet{Actor: "dashboard", Effect: "block", Client: events.Client{IP: ip.String(), Attribution: "tcp_peer", Geo: geo},
 			KeyBits: key.Bits(), DurationS: req.DurationS, Until: until, Persisted: bi.Persisted, Incident: incident, TargetKind: "address", Reason: reason},
-			eventlog.Index{IP: ip.String(), Country: geo.Country, ASN: geo.ASN, Outcome: "blocked", Incident: incident, Summary: "dashboard block"})
+			event_log.Index{IP: ip.String(), Country: geo.Country, ASN: geo.ASN, Outcome: "blocked", Incident: incident, Summary: "dashboard block"})
 	}
 	writeJSON(w, http.StatusOK, runningBlock{Client: firewall.ClientOf(key), Source: "dashboard", Since: timeText(now), Until: until, DurationS: req.DurationS, Level: 1,
 		NetClass: geo.NetClass, Incident: incident, Kept: bi.Persisted, Firewall: s.firewallStateOf(firewall.ClientOf(key))})

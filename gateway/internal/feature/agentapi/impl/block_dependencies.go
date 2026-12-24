@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -26,7 +26,7 @@ type blockDependencies struct {
 	isReleased func(ip netip.Addr) bool
 	// NetClass of an address from the geo data ("" unknown).
 	NetClass func(ip netip.Addr) string
-	emit     func(id, typ string, t time.Time, data any, idx eventlog.Index)
+	emit     func(id, typ string, t time.Time, data any, idx events.Index)
 	Incident func(in *store.Incident)
 	// FlushIncidents stores what Incident queued, until ctx ends.
 	FlushIncidents func(ctx context.Context)
@@ -50,7 +50,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 		},
 		isReleased: c.ForAgentAPI.Released,
 		NetClass:   func(ip netip.Addr) string { return s.geo.Lookup(ip).NetClass },
-		emit: func(id, typ string, t time.Time, data any, idx eventlog.Index) {
+		emit: func(id, typ string, t time.Time, data any, idx events.Index) {
 			c.Events.EmitWithID(id, typ, t, data, idx)
 		},
 		Incident: c.ForBehaviour.Incident, FlushIncidents: c.ForAgentAPI.FlushIncidents}

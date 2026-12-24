@@ -11,7 +11,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -22,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	dashboardconfig "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -46,7 +46,7 @@ type DashboardService struct {
 	// dependencies
 	core modules.SchildCore
 	modules.ForDashboard
-	events *eventlog.Log
+	events *event_log.Log
 	config func() *config.Site
 	log    *slog.Logger
 	// settings are those of this config; the zero value in tests of a part.

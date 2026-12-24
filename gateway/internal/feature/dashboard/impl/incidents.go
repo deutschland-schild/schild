@@ -14,9 +14,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -309,7 +309,7 @@ func (s *DashboardService) exportIncident(w http.ResponseWriter, r *http.Request
 	}
 	if s.events != nil {
 		data := events.IncidentExportedData{Incident: in.Incident, By: sessionOf(r).User, Events: len(out.Events)}
-		s.events.Emit(events.IncidentExported, s.now(), data, eventlog.Index{Incident: in.Incident, Summary: "incident exported " + in.Incident})
+		s.events.Emit(events.IncidentExported, s.now(), data, event_log.Index{Incident: in.Incident, Summary: "incident exported " + in.Incident})
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="schild-incident-`+in.Incident+`.json"`)
 	writeJSON(w, 200, out)

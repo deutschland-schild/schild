@@ -11,7 +11,6 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -19,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -148,7 +148,7 @@ func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next fu
 	wire := policy.Wire()
 	s.core.Events.Emit(events.CrawlerPolicySet, now, events.CrawlerPolicyChange{Website: website, Categories: wire.Categories, Bots: wire.Bots,
 		Impersonators: wire.Impersonators, Preset: change.Preset, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel, Reason: change.Reason},
-		eventlog.Index{Site: website, Summary: "crawler policy of " + website + " set"})
+		event_log.Index{Site: website, Summary: "crawler policy of " + website + " set"})
 	s.core.Log.Info("crawler policy set", "website", website, "actor", change.Actor, "blocks", policy.Blocks(), "preset", change.Preset)
 	return stored, nil
 }

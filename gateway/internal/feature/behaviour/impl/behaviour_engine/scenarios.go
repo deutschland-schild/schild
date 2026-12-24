@@ -9,8 +9,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -405,7 +405,7 @@ func (e *Engine) observeSiteUsers(r *Request, c *compiled, s *siteState, lr *log
 	}
 	d := events.BehaviourTriggeredData{Scenario: config.ScenarioCredentialStuffing, Scope: "site", Host: trim(r.Host, 253), Route: lr.Path, Preset: lr.Preset,
 		Count: n, Threshold: thr, WindowS: t.WindowS, Mode: mode, Action: actionObserve, Reason: reasonSiteScope}
-	e.Sink.Emit("", events.BehaviourTriggered, r.Time, d, eventlog.Index{Host: d.Host, Path: d.Route, Outcome: actionObserve,
+	e.Sink.Emit("", events.BehaviourTriggered, r.Time, d, event_log.Index{Host: d.Host, Path: d.Route, Outcome: actionObserve,
 		Summary: "behaviour credential_stuffing site observe"})
 }
 
@@ -449,7 +449,7 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 	if e.Sink.Emit == nil {
 		return
 	}
-	e.Sink.Emit(id, events.BehaviourTriggered, r.Time, d, eventlog.Index{IP: cl.IP, Country: cl.Geo.Country, ASN: cl.Geo.ASN, Method: r.Method, Host: d.Host, Path: d.Route,
+	e.Sink.Emit(id, events.BehaviourTriggered, r.Time, d, event_log.Index{IP: cl.IP, Country: cl.Geo.Country, ASN: cl.Geo.ASN, Method: r.Method, Host: d.Host, Path: d.Route,
 		Outcome: action, Incident: d.Incident, Summary: "behaviour " + t.scenario + " " + action})
 }
 

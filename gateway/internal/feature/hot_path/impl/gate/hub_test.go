@@ -16,10 +16,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
@@ -250,7 +250,7 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 		useBehaviour(e.g, eng)
 		var triggered atomic.Int64
 		eng.Sink = behaviour_engine.Sink{
-			Emit: func(_, typ string, _ time.Time, _ any, _ eventlog.Index) {
+			Emit: func(_, typ string, _ time.Time, _ any, _ event_log.Index) {
 				if typ == events.BehaviourTriggered {
 					triggered.Add(1)
 				}

@@ -19,9 +19,9 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -212,7 +212,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	d.spend(token.ID, now)
 	setBlockBudgetHeaders(w, d.budget(token.ID, cfg.BlockWritesPerHour, cfg.MaxAgentBlocks, now))
 	result.EventID = id
-	d.emit(id, events.BlockSet, now, data, eventlog.Index{IP: evidence.ip.String(), Country: evidence.client.Geo.Country, ASN: evidence.client.Geo.ASN, Outcome: blockOutcome(*verdict.Effect),
+	d.emit(id, events.BlockSet, now, data, event_log.Index{IP: evidence.ip.String(), Country: evidence.client.Geo.Country, ASN: evidence.client.Geo.ASN, Outcome: blockOutcome(*verdict.Effect),
 		Incident: result.Incident, Summary: "agent block " + *verdict.Effect})
 	writeJSON(w, result)
 }
@@ -309,7 +309,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 			source = incident.Sources[0]
 		}
 		d.emit(msg.NewID(), events.BlockLifted, now, events.AgentBlockLifted{Incident: id, Source: source, TokenID: token.ID, TokenLabel: token.Label,
-			Reason: contractapi.Sanitize(req.Reason, contractapi.MaxReason)}, eventlog.Index{Incident: id, Summary: "agent block lifted"})
+			Reason: contractapi.Sanitize(req.Reason, contractapi.MaxReason)}, event_log.Index{Incident: id, Summary: "agent block lifted"})
 		// The stored row follows in the background; the answer already says so.
 		incident.Status, incident.UnblockedAt = "unblocked", now
 	}

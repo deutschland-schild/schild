@@ -23,8 +23,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -648,5 +648,5 @@ func (gw *Gateway) removeGrantsLocked(ctx context.Context, x contractapi.RuleExc
 
 func (gw *Gateway) emitRuleException(typ string, t time.Time, x contractapi.RuleException, reason, actor, tokenID, label, summary string) {
 	gw.Events.EmitWithID(msg.NewID(), typ, t, events.RuleExceptionChange{ID: x.RuleNumber, Key: x.Key, Website: x.Website, Path: x.Path, Target: x.Target, Repository: x.Repository, Rules: x.Rules,
-		Actor: actor, TokenID: tokenID, TokenLabel: label, Reason: reason}, eventlog.Index{Summary: summary})
+		Actor: actor, TokenID: tokenID, TokenLabel: label, Reason: reason}, event_log.Index{Summary: summary})
 }

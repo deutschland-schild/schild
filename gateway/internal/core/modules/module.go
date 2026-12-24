@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 )
 
 // SchildServiceFactory builds the service of one feature. It is the Caddy module
@@ -76,7 +76,7 @@ type SchildCore struct {
 	// Gateway is the same through every reload. A StatePool finds the state by it.
 	Gateway *GatewayIdentity
 	Audit   *audit_log.Log
-	Events  *eventlog.Log
+	Events  *events.Log
 	// Websites are those of the config that runs. While a config is built they are still
 	// those of the config before.
 	Websites func() *WebsitesOfConfig

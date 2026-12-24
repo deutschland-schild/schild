@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -49,7 +49,7 @@ type Options struct {
 	Store    *store.Store
 	Builder  Builder
 	Settings func() waf.CrowdsecSettings // in force now
-	Events   *eventlog.Log
+	Events   *event_log.Log
 	Log      *slog.Logger
 	Now      func() time.Time
 	// Decisions are the decisions of people and agents on single rules

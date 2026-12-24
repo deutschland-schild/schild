@@ -24,7 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -538,5 +538,5 @@ func (s *Source) emit(now time.Time, ev events.RepositoryUpdated, added, changed
 	case "reset":
 		sum = "crowdsec rules reset to the image snapshot"
 	}
-	s.o.Events.Emit(events.RuleRepositoryUpdated, now, ev, eventlog.Index{Summary: sum})
+	s.o.Events.Emit(events.RuleRepositoryUpdated, now, ev, event_log.Index{Summary: sum})
 }

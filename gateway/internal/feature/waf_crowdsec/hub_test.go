@@ -28,7 +28,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -132,7 +132,7 @@ type env struct {
 	b      *countingBuilder
 	dec    *decisions
 	src    *waf_crowdsec.Source
-	ev     *eventlog.Log
+	ev     *event_log.Log
 	cfg    atomic.Pointer[waf.CrowdsecSettings]
 	now    atomic.Pointer[time.Time]
 	srv    *httptest.Server
@@ -186,7 +186,7 @@ func newEnv(t *testing.T, o setup) *env {
 	e.dec = &decisions{disabled: map[string]string{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	e.cancel = cancel
-	e.ev = eventlog.New(e.st, "test", nil, quiet)
+	e.ev = event_log.New(e.st, "test", nil, quiet)
 	e.ev.Validate = true
 	go e.ev.Run(ctx)
 	e.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -609,7 +609,7 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 		e.dec = &decisions{disabled: map[string]string{}}
 		ctx, cancel := context.WithCancel(context.Background())
 		e.cancel = cancel
-		e.ev = eventlog.New(e.st, "test", nil, quiet)
+		e.ev = event_log.New(e.st, "test", nil, quiet)
 		e.ev.Validate = true
 		var bg sync.WaitGroup
 		bg.Add(1)

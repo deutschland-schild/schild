@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -28,7 +28,7 @@ func (r *RuleRegistry) emitSwitched(id rules.Repository, before rules.State, sw 
 		ev.TokenID, ev.TokenLabel = a.TokenID, a.Label
 	}
 	if r.options.Events != nil {
-		r.options.Events.Emit(events.RuleRepositorySwitched, now, ev, eventlog.Index{Summary: id.String() + " rules " + before.String() + " to " + sw.State.String()})
+		r.options.Events.Emit(events.RuleRepositorySwitched, now, ev, event_log.Index{Summary: id.String() + " rules " + before.String() + " to " + sw.State.String()})
 	}
 }
 
@@ -287,7 +287,7 @@ func (r *RuleRegistry) emitDisabled(repository rules.Repository, id, name string
 	}
 	r.log().Info("rule "+verb, "repository", repository, "rule", id, "actor", a.Kind, "token", a.TokenID)
 	if r.options.Events != nil {
-		r.options.Events.Emit(typ, now, ev, eventlog.Index{Summary: repository.String() + " rule " + id + " " + verb})
+		r.options.Events.Emit(typ, now, ev, event_log.Index{Summary: repository.String() + " rule " + id + " " + verb})
 	}
 }
 
@@ -305,5 +305,5 @@ func (r *RuleRegistry) emitUpdated(now time.Time, ev events.RepositoryUpdated, a
 		return x
 	}
 	ev.Added, ev.Changed, ev.Removed = cut(added), cut(changed), cut(removed)
-	r.options.Events.Emit(events.RuleRepositoryUpdated, now, ev, eventlog.Index{Summary: summary})
+	r.options.Events.Emit(events.RuleRepositoryUpdated, now, ev, event_log.Index{Summary: summary})
 }

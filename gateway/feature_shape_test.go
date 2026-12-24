@@ -24,6 +24,7 @@ import (
 // The test fails for one that has it and is still listed, so the list only shrinks.
 var notYetInShape = []string{
 	"audit_log",
+	"events",
 	"waf_crowdsec",
 }
 
@@ -297,11 +298,10 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // goes with the events, the audit log and the incidents, which become modules, and with
 // the tables, which go to their owners.
 var coreStillImports = map[string][]string{
-	"internal/core":                   {"agentapi", "allowlist", "audit_log", "behaviour", "bots", "dashboard", "hot_path", "metrics", "monitoring", "storage", "waf"},
+	"internal/core":                   {"agentapi", "allowlist", "audit_log", "behaviour", "bots", "dashboard", "events", "hot_path", "metrics", "monitoring", "storage", "waf"},
 	"internal/core/command_line":      {"audit_log", "storage"},
-	"internal/core/eventlog":          {"metrics", "storage"},
 	"internal/core/gateway_of_config": {"cluster", "hot_path"},
-	"internal/core/modules":           {"audit_log", "storage"},
+	"internal/core/modules":           {"audit_log", "events", "storage"},
 	"internal/core/released_clients":  {"storage"},
 }
 
@@ -344,7 +344,7 @@ func TestCoreImportsNoFeature(t *testing.T) {
 // new import, and for one that is gone and still listed, so the list only shrinks.
 //
 // The storage is on it for the rows of the incidents.
-var hotPathStillImports = []string{"metrics", "monitoring", "storage"}
+var hotPathStillImports = []string{"events", "metrics", "monitoring", "storage"}
 
 // TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
 func TestHotPathImportsNoFeature(t *testing.T) {

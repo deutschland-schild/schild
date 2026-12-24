@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
@@ -19,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -43,7 +43,7 @@ type AgentAPIService struct {
 	// dependencies
 	apiConfig       agent_config.AgentAPIConfig // the settings of this API, config those of schild.yaml
 	core            modules.SchildCore
-	eventLog        *eventlog.Log
+	eventLog        *events.Log
 	runningWebsites func() *modules.WebsitesOfConfig
 	auditLog        *audit_log.Log
 	config          func() *config.Site
