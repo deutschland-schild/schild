@@ -18,8 +18,8 @@
 // The hot path asks about each request that does not come from an own address
 // (CalledFromHotPath). A blocked client gets the block page, without a number of an incident.
 //
-// BlockedAddresses shows, sets and lifts blocks. for_integration_api asks it for the portal. In
-// a group of gateways the blocks are shared with for_cluster.
+// BlockedAddresses shows, sets and lifts blocks. A portal does it through the integration API
+// (IntegrationEndpoints). In a group of gateways the blocks are shared (SharedValues).
 //
 // Blocks for the whole gateway, set by a person, an agent or a scenario, belong to the module
 // schild.behaviour.
