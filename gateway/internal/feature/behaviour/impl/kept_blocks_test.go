@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -32,7 +33,7 @@ func keptBlock(n int) blockOp {
 
 func keptRows(t *testing.T, k *keptBlocks) int {
 	t.Helper()
-	rows, err := k.store.ListBlocks(context.Background())
+	rows, err := stored_blocks.NewStoredBlocks(k.store).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

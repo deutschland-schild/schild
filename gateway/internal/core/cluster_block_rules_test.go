@@ -25,6 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -182,7 +183,7 @@ func TestNodeWritesOnlyTheBlocksItDecided(t *testing.T) {
 		t.Fatalf("the record of the block is signed %q, want %q", got, want)
 	}
 	b.h.Gateway.FlushBlocks()
-	if taken, err := b.h.Gateway.Store.TakenBlocks(ctx); err != nil || !slices.Equal(taken, []string{ip}) {
+	if taken, err := stored_blocks.NewStoredBlocks(b.h.Gateway.Store).Taken(ctx); err != nil || !slices.Equal(taken, []string{ip}) {
 		t.Fatalf("web-2 keeps %v as taken from the group (%v), want the block of web-1 alone", taken, err)
 	}
 	// web-2 loses its cluster directory and starts as a new member.
@@ -494,7 +495,7 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 func keptRow(t *testing.T, g *groupNode, ip string) events.ActiveBlock {
 	t.Helper()
 	g.h.Gateway.FlushBlocks()
-	rows, err := g.h.Gateway.Store.ListBlocks(context.Background())
+	rows, err := stored_blocks.NewStoredBlocks(g.h.Gateway.Store).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -513,7 +514,7 @@ func keptRow(t *testing.T, g *groupNode, ip string) events.ActiveBlock {
 func keeps(t *testing.T, g *groupNode, ips ...string) bool {
 	t.Helper()
 	g.h.Gateway.FlushBlocks()
-	rows, err := g.h.Gateway.Store.ListBlocks(context.Background())
+	rows, err := stored_blocks.NewStoredBlocks(g.h.Gateway.Store).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -541,10 +542,11 @@ func (g *groupNode) putKept(t *testing.T, mark int, rows ...events.ActiveBlock) 
 		t.Fatal(err)
 	}
 	defer st.Close()
+	blocks := stored_blocks.NewStoredBlocks(st)
 	for _, r := range rows {
-		put := st.PutTakenBlock
+		put := blocks.PutTaken
 		if mark == keptOwn {
-			put = st.PutBlock
+			put = blocks.Put
 		}
 		if err := put(context.Background(), r); err != nil {
 			t.Fatal(err)
@@ -624,7 +626,7 @@ func TestKeptBlockThatMustNotRunEndsAtTheStart(t *testing.T) {
 		}
 	}
 	b.h.Gateway.FlushBlocks()
-	if rows, err := b.h.Gateway.Store.ListBlocks(ctx); err != nil || len(rows) != 0 {
+	if rows, err := stored_blocks.NewStoredBlocks(b.h.Gateway.Store).List(ctx); err != nil || len(rows) != 0 {
 		t.Errorf("web-2 still keeps %d blocks (%v), want none: the rows go with the blocks", len(rows), err)
 	}
 	// Ended, not lifted: the block web-2 lost the record of runs on web-1,
@@ -698,7 +700,7 @@ func TestSingleGatewayOwnsItsKeptBlocksWhenItJoinsAGroup(t *testing.T) {
 	if bi, ok := h.Gateway.Engine().ActiveBlock(netip.MustParseAddr(ipTaken)); !ok || !bi.Taken {
 		t.Fatalf("the single gateway runs %+v (%v) for the block it took from a group, want it as taken", bi, ok)
 	}
-	if rows, err := h.Gateway.Store.TakenBlocks(context.Background()); err != nil || !slices.Equal(rows, []string{ipTaken}) {
+	if rows, err := stored_blocks.NewStoredBlocks(h.Gateway.Store).Taken(context.Background()); err != nil || !slices.Equal(rows, []string{ipTaken}) {
 		t.Fatalf("the single gateway keeps %v as taken (%v), want the one block it took", rows, err)
 	}
 	if err := h.Stop(); err != nil {

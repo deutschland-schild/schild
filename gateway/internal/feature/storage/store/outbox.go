@@ -12,18 +12,12 @@ import (
 // that made it, and the node writes it to the group from here until that
 // succeeds, also after a restart. A row holds the incident number and the
 // time, no address.
-//
-// Migration 2 also marks who decided a kept block (kept_blocks.own): 1 this
-// gateway, 0 another node of its group (the block was taken from the
-// group). A node writes only its own decisions to its group. A row a build
-// before the mark kept does not say (-1) and counts as this gateway's own.
 
 const outboxMigration = `
 CREATE TABLE cluster_outbox (
   incident TEXT PRIMARY KEY,
   at_ms INTEGER NOT NULL
 );
-ALTER TABLE kept_blocks ADD COLUMN own INTEGER NOT NULL DEFAULT -1;
 `
 
 // Lift is one lift that waits for the group.

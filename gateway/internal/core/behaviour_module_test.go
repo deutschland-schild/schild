@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -202,7 +203,7 @@ func TestKeptBlockOverAReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := st.ListBlocks(t.Context())
+	rows, err := stored_blocks.NewStoredBlocks(st).List(t.Context())
 	_ = st.Close()
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("%d blocks in schild.db, %v; want 2", len(rows), err)

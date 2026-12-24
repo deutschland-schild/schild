@@ -26,10 +26,8 @@ type RetentionResult struct {
 	Deleted      int
 	DeletedSize  int
 	SummariesOld int
-	// KeptBlocks, Allow: ended kept blocks and expired allowlist entries
-	// deleted (ADR-0011).
-	KeptBlocks int
-	Allow      int
+	// Allow: expired allowlist entries deleted (ADR-0011).
+	Allow int
 	// Ended are the rows of the features whose time was over, by table.
 	Ended map[string]int
 	// Cap is the size-cap pass (nil with max_size_mb 0).
@@ -104,14 +102,6 @@ func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, 
 	if x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM summaries WHERE hour < ?", sumCut); err == nil {
 		n, _ := x.RowsAffected()
 		res.SummariesOld = int(n)
-	} else {
-		return res, err
-	}
-	// ADR-0011: kept behaviour blocks that ended and allowlist entries past their
-	// expiry.
-	if x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kept_blocks WHERE until_ms < ?", Millis(now)); err == nil {
-		n, _ := x.RowsAffected()
-		res.KeptBlocks = int(n)
 	} else {
 		return res, err
 	}

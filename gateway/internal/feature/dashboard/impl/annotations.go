@@ -104,7 +104,10 @@ func (s *DashboardService) waveAnnotations(ctx context.Context, site string, fro
 // FEAT-05 amendment).
 func (s *DashboardService) blockAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
-	if rows, err := s.store.ListBlocks(ctx); err == nil {
+	if s.blocks == nil {
+		return items
+	}
+	if rows, err := s.blocks.Kept(ctx); err == nil {
 		for _, b := range rows {
 			since, err1 := time.Parse(time.RFC3339, b.Since)
 			if err1 != nil || since.Before(from) || !since.Before(to) {

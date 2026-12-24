@@ -12,6 +12,7 @@ import (
 	"time"
 
 	audit_log_tables "github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/for_storage"
+	behaviour_tables "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/for_storage"
 )
 
 // Schema versions of schild.db (ADR-0011).
@@ -37,7 +38,7 @@ type migration struct {
 // migrations are the steps after the baseline, in order and without gaps:
 // the first has version baselineVersion+1. Tests replace the list.
 var migrations = []migration{
-	{version: 2, name: "cluster_outbox", sql: outboxMigration},
+	{version: 2, name: "cluster_outbox", sql: outboxMigration + behaviour_tables.WhoDecidedMigration},
 	{version: 3, name: "audit_log", sql: audit_log_tables.Tables},
 	{version: 4, name: "dynamic_routes", sql: dynamicRoutesMigration},
 }

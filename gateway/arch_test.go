@@ -82,6 +82,7 @@ var (
 	// stored there.
 	notHotPath = []string{
 		"internal/feature/behaviour/impl",
+		"internal/feature/behaviour/impl/stored_blocks",
 		"internal/feature/waf/impl",
 		"internal/feature/waf/impl/registry",
 		"internal/feature/waf/ruleset",

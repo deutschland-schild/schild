@@ -1,10 +1,13 @@
 package impl
 
 import (
+	"context"
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 )
 
 // What the dashboard and the agent API do with the blocks of clients
@@ -28,6 +31,10 @@ func (m *BehaviourService) Running() []behaviour.Block {
 
 func (m *BehaviourService) RunningFor(client netip.Addr) (behaviour.Block, bool) {
 	return m.Engine.ActiveBlock(client)
+}
+
+func (m *BehaviourService) Kept(ctx context.Context) ([]events.ActiveBlock, error) {
+	return stored_blocks.NewStoredBlocks(m.store).List(ctx)
 }
 
 func (m *BehaviourService) Set(q behaviour.NewBlock) (behaviour.Block, bool) {

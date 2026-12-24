@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -99,6 +100,7 @@ func (k *keptBlocks) write(op blockOp) {
 	if op.foreign {
 		ctx = store.Foreign(ctx)
 	}
+	stored := stored_blocks.NewStoredBlocks(k.store)
 	var err error
 	switch {
 	case op.ended != "":
@@ -106,11 +108,11 @@ func (k *keptBlocks) write(op blockOp) {
 			err = nil // already unblocked, deleted or never stored
 		}
 	case op.put != nil && op.taken:
-		err = k.store.PutTakenBlock(ctx, *op.put)
+		err = stored.PutTaken(ctx, *op.put)
 	case op.put != nil:
-		err = k.store.PutBlock(ctx, *op.put)
+		err = stored.Put(ctx, *op.put)
 	default:
-		err = k.store.DeleteBlock(ctx, op.del)
+		err = stored.Delete(ctx, op.del)
 	}
 	if err != nil {
 		ratelog.Error(k.log, "kept behaviour block not written", "err", err)
@@ -141,7 +143,8 @@ func (k *keptBlocks) queue(op blockOp) {
 // allowlisted ones are deleted. It asks the modules schild.geo and
 // schild.allowlist.
 func (m *BehaviourService) restoreBlocks(ctx context.Context) {
-	rows, err := m.store.ListBlocks(ctx)
+	stored := stored_blocks.NewStoredBlocks(m.store)
+	rows, err := stored.List(ctx)
 	if err != nil {
 		m.core.Log.Error("kept behaviour blocks not loaded", "err", err)
 		return
@@ -167,7 +170,7 @@ func (m *BehaviourService) restoreBlocks(ctx context.Context) {
 	// own decisions to its group. A row that does not say (a build before
 	// the mark kept it) is this gateway's own. When the marks cannot be
 	// read, no kept block counts as its own.
-	taken, err := m.store.TakenBlocks(ctx)
+	taken, err := stored.Taken(ctx)
 	if err != nil {
 		m.core.Log.Error("kept behaviour blocks: the marks of own decisions are not read; no kept block is handed to a group as this node's own", "err", err)
 		taken = taken[:0]
@@ -180,7 +183,7 @@ func (m *BehaviourService) restoreBlocks(ctx context.Context) {
 		m.core.Log.Info("kept behaviour blocks dropped: net class does not match the geo data", "blocks", d)
 	}
 	for _, k := range drop {
-		_ = m.store.DeleteBlock(ctx, k)
+		_ = stored.Delete(ctx, k)
 	}
 	if n > 0 {
 		m.core.Log.Info("kept behaviour blocks restored", "blocks", n)

@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
@@ -351,7 +352,7 @@ func TestAgentBlockKept(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	apptest.Module[*behaviourimpl.BehaviourService](a.h).FlushBlocks()
-	rows, err := a.h.Gateway.Store.ListBlocks(t.Context())
+	rows, err := stored_blocks.NewStoredBlocks(a.h.Gateway.Store).List(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].Source != "agent:"+contractapi.TokenID(tok) || rows[0].DurationS != 200000 {
 		t.Fatalf("%v %+v", err, rows)
 	}

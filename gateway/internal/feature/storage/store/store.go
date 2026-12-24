@@ -75,7 +75,7 @@ CREATE TABLE summaries (
   count INTEGER NOT NULL,
   PRIMARY KEY (hour, outcome, country)
 );
-` + agentSchema + websitesSchema + blocksSchema + decisionsSchema
+` + agentSchema + websitesSchema + decisionsSchema
 
 // Open opens the database at path and creates it with the schema when the
 // file is new or empty. It never converts an existing database: one of an

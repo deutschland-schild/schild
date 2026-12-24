@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -42,7 +43,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	// stored net class is not trusted, the row is dropped.
 	lied := row("198.51.100.60", now.Add(6*24*time.Hour))
 	for _, b := range []events.ActiveBlock{row("203.0.113.50", now.Add(6*24*time.Hour)), row("203.0.113.51", now.Add(-time.Minute)), row("203.0.113.52", now.Add(time.Hour)), row("203.0.113.54", now.Add(time.Hour)), wrong, lied} {
-		if err := st.PutBlock(context.Background(), b); err != nil {
+		if err := stored_blocks.NewStoredBlocks(st).Put(context.Background(), b); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,7 +73,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	if r := h2.Visit("GET", "/", "203.0.113.50", "", ""); r.StatusCode != 403 {
 		t.Fatalf("restored block not enforced: %d", r.StatusCode)
 	}
-	rows, _ := h2.Gateway.Store.ListBlocks(context.Background())
+	rows, _ := stored_blocks.NewStoredBlocks(h2.Gateway.Store).List(context.Background())
 	if len(rows) != 2 {
 		t.Fatalf("ended or wrong rows not deleted at start: %+v", rows)
 	}
@@ -106,7 +107,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 		return !ok
 	})
 	h2.Gateway.FlushBlocks()
-	if rows, _ := h2.Gateway.Store.ListBlocks(context.Background()); len(rows) != 0 {
+	if rows, _ := stored_blocks.NewStoredBlocks(h2.Gateway.Store).List(context.Background()); len(rows) != 0 {
 		t.Fatalf("rows left: %+v", rows)
 	}
 }
@@ -144,7 +145,7 @@ func TestBlockEndAfterRestartAndRelease(t *testing.T) {
 	hit("hit-short", "198.51.100.61", "residential", "K7QM-4XA2", 1, 900, now.Add(10*time.Minute))
 	long := now.Add(6 * 24 * time.Hour)
 	hit("hit-long", "203.0.113.62", "hosting", "K7QM-4XA3", 4, 604800, long)
-	if err := st.PutBlock(ctx, events.ActiveBlock{ClientKey: "203.0.113.62", KeyBits: 32, NetClass: "hosting", Source: "behaviour:login_bruteforce",
+	if err := stored_blocks.NewStoredBlocks(st).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.62", KeyBits: 32, NetClass: "hosting", Source: "behaviour:login_bruteforce",
 		Level: 4, DurationS: 604800, Since: long.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: long.Format(time.RFC3339), Incident: "K7QM-4XA3"}); err != nil {
 		t.Fatal(err)
 	}

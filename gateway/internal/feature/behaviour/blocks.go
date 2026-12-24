@@ -1,9 +1,12 @@
 package behaviour
 
 import (
+	"context"
 	"net/netip"
 	"strings"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/events"
 )
 
 // Block is a block of a client that runs.
@@ -64,6 +67,9 @@ type Blocks interface {
 	// Running returns every block that runs here, newest first.
 	Running() []Block
 	RunningFor(client netip.Addr) (Block, bool)
+	// Kept returns the blocks that schild.db keeps over a restart, those that end first in
+	// front. One that is over stays among them until the next clean-up.
+	Kept(ctx context.Context) ([]events.ActiveBlock, error)
 	// Set starts a block with a new incident number. created is false when one
 	// of the client runs already: b is that one then, and it stays as it is.
 	Set(q NewBlock) (b Block, created bool)

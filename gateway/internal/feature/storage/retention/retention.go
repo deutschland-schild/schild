@@ -99,16 +99,16 @@ func (r *Retention) RunOnce(ctx context.Context) {
 		r.log.Error("retention", "err", err)
 		return
 	}
-	calls := 0
+	calls, keptBlocks := 0, res.Ended["kept_blocks"]
 	if res.Cap != nil {
 		calls = res.Cap.Calls
 		r.noteSizeCap(res.Cap, time.Now())
 	}
 	r.deleteOldAuditEntries(ctx)
 	r.auditExpiredTokens(ctx)
-	if res.Truncated+res.Deleted+res.DeletedSize+calls+res.KeptBlocks+res.Allow > 0 {
+	if res.Truncated+res.Deleted+res.DeletedSize+calls+keptBlocks+res.Allow > 0 {
 		r.log.Info("retention applied", "ip_truncated", res.Truncated, "deleted_age", res.Deleted, "deleted_size", res.DeletedSize, "agent_calls_trimmed", calls,
-			"kept_blocks_ended", res.KeptBlocks, "allowlist_expired", res.Allow)
+			"kept_blocks_ended", keptBlocks, "allowlist_expired", res.Allow)
 	}
 }
 
