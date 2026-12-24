@@ -47,7 +47,7 @@ func runStatus(args []string) error {
 	if err != nil {
 		return err
 	}
-	listener, err := core.DashboardListenerInFile(*cfgPath)
+	listener, err := dashboardListener(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -110,6 +110,17 @@ func allowlistInConfig(cfgPath string) (int, error) {
 		}
 	}
 	return 0, nil
+}
+
+// dashboardListener is where the dashboard listens by the config at path, without an address
+// in a build without it.
+func dashboardListener(path string) (dashboard.Listener, error) {
+	for _, m := range caddymodule.Modules() {
+		if m, ok := m.(dashboard.ReadsListener); ok {
+			return m.ListenerInFile(path)
+		}
+	}
+	return dashboard.Listener{}, nil
 }
 
 // statusTLSConfig builds a verified TLS 1.3 client config for the local
