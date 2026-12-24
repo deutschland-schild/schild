@@ -44,11 +44,14 @@ type LoadedModules struct {
 // moduleSet are the modules of one config. A reload makes a new set, and puts
 // it in the place of the old one when Caddy has started the config.
 type moduleSet struct {
-	ids     []string
-	running modules.Others
-	gate    gate.Modules // those the gate asks
-	bots    bots.Bots    // the bot catalogue, nil without its module
-	rules   waf.Rules    // schild.waf, nil without it
+	ids []string
+	// factories are LoadedModules.Factories: a config made while the gateway runs goes
+	// through them.
+	factories map[string]modules.SchildServiceFactory
+	running   modules.Others
+	gate      gate.Modules // those the gate asks
+	bots      bots.Bots    // the bot catalogue, nil without its module
+	rules     waf.Rules    // schild.waf, nil without it
 	// monitoring is schild.monitoring.
 	monitoring monitoring.Monitoring
 	// takeEvents are those of running that want events (module_listeners.go).
@@ -113,7 +116,7 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if err := caddy_config.CheckModuleListeners(next, from); err != nil {
 		return nil, err
 	}
-	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), settings: loaded.Settings, atConfigEnd: loaded.AtConfigEnd}
+	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), factories: from, settings: loaded.Settings, atConfigEnd: loaded.AtConfigEnd}
 	set.next.Store(next)
 	core := gw.coreOf(set)
 	for _, id := range set.ids {

@@ -44,7 +44,7 @@ func (gw *Gateway) readAdditional(additional string) (next *caddy_config.Checked
 	if additional == running.Additional {
 		return nil, "", nil
 	}
-	next, err = caddy_config.CheckCaddyfileWithWebsites(cfg, gw.dataDir, gw.membership, gw.Sites.View(), gw.maxTrackedWebsites(), running.Text, additional)
+	next, err = gw.configFor(cfg, gw.modules.Load().factories).CheckCaddyfile(running.Text, additional)
 	if err != nil {
 		return nil, "", err
 	}

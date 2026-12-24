@@ -64,7 +64,7 @@ func (a *App) check(path string) error {
 	inst.dataDir = config_file.DataDir(inst.site, "")
 	// Without Site the operator wrote the sites, and schild does not know them.
 	if len(a.Site) > 0 {
-		if err := caddy_config.CheckSiteListeners(inst.site, inst.dataDir, a.Caddyfile, a.modules.Factories); err != nil {
+		if err := (caddy_config.ConfigFor{Site: inst.site, DataDir: inst.dataDir, Loaded: a.modules.Factories}).CheckSites(a.Caddyfile); err != nil {
 			return fmt.Errorf("schild: %s: %w", path, err)
 		}
 	}

@@ -124,6 +124,14 @@ func joinerOf(loaded map[string]modules.SchildServiceFactory) group.Joiner {
 	return joiner
 }
 
+// membershipOf is nil for a gateway that runs alone, also in a build without the module.
+func membershipOf(loaded map[string]modules.SchildServiceFactory) *group.Membership {
+	if joiner := joinerOf(loaded); joiner != nil {
+		return joiner.Membership()
+	}
+	return nil
+}
+
 // checkSameGroup refuses a reload that changes the settings of the group.
 func (gw *Gateway) checkSameGroup(loaded map[string]modules.SchildServiceFactory) error {
 	next := joinerOf(loaded)

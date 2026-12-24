@@ -15,6 +15,7 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // IngressOptions describe the operator's Caddyfile (schild.yaml ingress,
@@ -45,6 +46,8 @@ type IngressOptions struct {
 	TrustedProxies []string
 	// ExposeServerHeaders is ingress.expose_server_headers: keep Server and Via.
 	ExposeServerHeaders bool
+	// Loaded are the modules that change the config, by their ID.
+	Loaded map[string]modules.SchildServiceFactory
 }
 
 // Ingress is an adapted and checked Caddyfile, ready for Load.
@@ -141,11 +144,13 @@ func adaptCaddyfile(path string, body []byte) ([]byte, []string, error) {
 	return cfg, out, nil
 }
 
-// PrepareIngress adapts the operator's Caddyfile, checks that every site
-// that reaches a backend uses the schild directive (unless listed as
-// unprotected), disables the admin API and sets the storage root. With
-// check errors it returns the Ingress (for the report) and an error.
-// Automatic HTTPS and the storage checks stay as the Caddyfile says.
+// PrepareIngress adapts the operator's Caddyfile, sets the storage root, lets
+// the modules change their part, checks that every site that reaches a backend
+// uses the schild directive (unless listed as unprotected), and disables the
+// admin API. What the core checks and hardens comes after the modules, so none
+// of them can take the protection off a site. With check errors it returns the
+// Ingress (for the report) and an error. Automatic HTTPS and the storage checks
+// stay as the Caddyfile says.
 func PrepareIngress(o IngressOptions) (*Ingress, error) {
 	if o.Caddyfile == "" {
 		return nil, errors.New("caddyfile: ingress.caddyfile is not set")
@@ -154,29 +159,29 @@ func PrepareIngress(o IngressOptions) (*Ingress, error) {
 	if err != nil {
 		return nil, err
 	}
-	ing := &Ingress{}
-	if ing.Check, err = checkAdaptedIngress(raw, warns, o); err != nil {
-		return nil, err
-	}
 	var m map[string]any
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
-	if err := hardenAdaptedIngress(m, raw, ing, o); err != nil {
-		return nil, err
-	}
-	root, err := applyIngressStorage(m, ing, o)
+	replaced, err := applyIngressStorage(m, o)
 	if err != nil {
 		return nil, err
 	}
-	if root == "" {
-		// Another storage module (e.g. a cluster storage) stays as is.
-		ing.JSON, err = json.Marshal(m)
-		return ing, errors.Join(err, ing.Check.Err())
+	if err := changeByModules(o.Loaded, m); err != nil {
+		return nil, err
 	}
-	if o.Cluster {
-		applyClusterIngress(m, root, o)
+	changed, err := json.Marshal(m)
+	if err != nil {
+		return nil, err
 	}
+	ing := &Ingress{StorageRoot: storageRootOf(m)}
+	if ing.Check, err = checkAdaptedIngress(changed, warns, o); err != nil {
+		return nil, err
+	}
+	if err := hardenAdaptedIngress(m, changed, ing, o); err != nil {
+		return nil, err
+	}
+	ing.Check.Warnings = append(ing.Check.Warnings, replaced...)
 	ing.JSON, err = json.Marshal(m)
 	if err != nil {
 		return nil, err
@@ -224,34 +229,48 @@ func hardenAdaptedIngress(m map[string]any, raw []byte, ing *Ingress, o IngressO
 	return nil
 }
 
-// applyIngressStorage decides the Caddy storage root and writes it into m.
-// A root of "" means the Caddyfile keeps a storage module of its own (not
-// file_system, not the cluster storage): the caller marshals m as is.
-func applyIngressStorage(m map[string]any, ing *Ingress, o IngressOptions) (string, error) {
+// applyIngressStorage decides the Caddy storage root and writes it into m, with
+// what a group needs besides. A storage module that is neither file_system nor
+// the cluster storage stays as the Caddyfile has it. warnings say what the
+// Caddyfile loses.
+func applyIngressStorage(m map[string]any, o IngressOptions) (warnings []string, err error) {
 	root := o.Storage
 	cur, _ := m["storage"].(map[string]any)
 	switch {
 	case root != "":
 		if cur != nil && (cur["module"] != "file_system" || cur["root"] != root) {
-			ing.Check.Warnings = append(ing.Check.Warnings, "the storage option of the Caddyfile is replaced by ingress.storage "+root)
+			warnings = append(warnings, "the storage option of the Caddyfile is replaced by ingress.storage "+root)
 		}
 	case cur != nil:
 		if o.Cluster && cur["module"] != "file_system" && cur["module"] != GroupStorage {
-			return "", errors.New("caddyfile: cluster.enabled and a storage module of its own in the Caddyfile: in a group schild shares the certificates itself, remove the storage option")
+			return nil, errors.New("caddyfile: cluster.enabled and a storage module of its own in the Caddyfile: in a group schild shares the certificates itself, remove the storage option")
 		}
 		if cur["module"] != "file_system" && cur["module"] != GroupStorage {
-			return "", nil
+			return nil, nil
 		}
 		root, _ = cur["root"].(string)
 	default:
 		root = o.DefaultStorage
 	}
 	if root == "" {
-		return "", errors.New("caddyfile: no storage root (set ingress.storage)")
+		return nil, errors.New("caddyfile: no storage root (set ingress.storage)")
 	}
-	ing.StorageRoot = root
 	m["storage"] = map[string]any{"module": "file_system", "root": root}
-	return root, nil
+	if o.Cluster {
+		applyClusterIngress(m, root, o)
+	}
+	return warnings, nil
+}
+
+// storageRootOf is the root of the storage in m, "" for a storage module schild does not
+// know.
+func storageRootOf(m map[string]any) string {
+	storage, _ := m["storage"].(map[string]any)
+	if storage["module"] != "file_system" && storage["module"] != GroupStorage {
+		return ""
+	}
+	root, _ := storage["root"].(string)
+	return root
 }
 
 // GroupStorage is the storage a group shares its certificates with, as

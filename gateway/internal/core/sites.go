@@ -25,7 +25,7 @@ func (gw *Gateway) websitesView(cfg *config.Site) *sites.View {
 	if gw.first != nil {
 		v = gw.first.View
 	} else {
-		v = caddy_config.DeriveWebsites(cfg, gw.dataDir, gw.membership, nil, gw.maxTrackedWebsites())
+		v = caddy_config.DeriveWebsites(cfg, gw.dataDir, gw.opts.Modules.Factories, nil, gw.maxTrackedWebsites())
 	}
 	if !cfg.CaddyIngress() {
 		return v
