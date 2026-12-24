@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -34,8 +35,9 @@ type WAFState struct {
 
 	// instantiated
 	*registry.RuleRegistry
-	Engine   *engine.Engine
-	Composer *registry.Composer
+	Engine      *engine.Engine
+	Composer    *registry.Composer
+	hubExchange *for_cluster.HubExchange
 
 	// state
 	runningConfigsLock sync.Mutex
@@ -70,6 +72,7 @@ func LoadWAFState(ctx context.Context, settings config.WAFConfig, c modules.Schi
 	if s.State(rules.RepoCRS) != rules.StateOff {
 		c.Metrics.BaselineProtection.Set(1)
 	}
+	s.hubExchange = for_cluster.NewHubExchange(s.RuleRegistry.Hub(), c.Store, c.Log)
 	s.RuleRegistry.Hub().AroundCheck(func(ctx context.Context, check func()) {
 		s.auditRulesLoaded(ctx, rules.RepoCrowdsec, "system:hub_update", check)
 	})
@@ -109,9 +112,6 @@ func (s *WAFState) ReloadShared(ctx context.Context) (crs bool, err error) {
 	err = s.Reload(ctx)
 	return s.Composer.Config().CRS, err
 }
-
-// Hub lets the group hand on the index one node downloaded.
-func (s *WAFState) Hub() waf.HubOfGroup { return s.RuleRegistry.Hub() }
 
 // addRunningConfig starts the updates of the hub with the first config that runs,
 // removeRunningConfig ends them with the last one. A reload does not disturb their schedule.

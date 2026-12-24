@@ -5,16 +5,20 @@ package core_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // fakeHub stands for the hub source of a node: what it runs, and what it
 // was handed.
 type fakeHub struct {
+	for_cluster.HubOfGroup
 	mu     sync.Mutex
 	info   waf_crowdsec.IndexInfo
 	gz     []byte
@@ -52,14 +56,18 @@ func (f *fakeHub) runs() string {
 	return f.info.Digest
 }
 
+func hubExchangeOf(f *fakeHub) cluster.GroupExchange {
+	return for_cluster.NewHubExchange(f, nil, slog.New(slog.DiscardHandler)).GroupExchange()
+}
+
 // The node that downloaded a new hub index says so; the other fetches it
 // from that node and takes it, once. An older one never comes back.
 func TestGroupHandsOnTheHubIndex(t *testing.T) {
 	core.Parallel(t)
 	a, b := pair(t)
 	fa, fb := &fakeHub{}, &fakeHub{}
-	stateOf(a.h).SetHubShare(fa)
-	stateOf(b.h).SetHubShare(fb)
+	stateOf(a.h).ReplaceExchange(hubExchangeOf(fa))
+	stateOf(b.h).ReplaceExchange(hubExchangeOf(fb))
 	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 
 	first := waf_crowdsec.IndexInfo{Digest: "aaaa", FetchedAt: "2026-11-22T10:00:00Z"}
@@ -94,8 +102,8 @@ func TestGroupNodeKeepsItsHubRulesWhenItRefusesAnothers(t *testing.T) {
 	core.Parallel(t)
 	a, b := pair(t)
 	fa, fb := &fakeHub{}, &fakeHub{refuse: true}
-	stateOf(a.h).SetHubShare(fa)
-	stateOf(b.h).SetHubShare(fb)
+	stateOf(a.h).ReplaceExchange(hubExchangeOf(fa))
+	stateOf(b.h).ReplaceExchange(hubExchangeOf(fb))
 	a.h.WaitFor("the nodes reach each other", func() bool { return nodeOf(a.h).Synced() && nodeOf(b.h).Synced() })
 	fa.mu.Lock()
 	fa.info, fa.gz, fa.has = waf_crowdsec.IndexInfo{Digest: "aaaa", FetchedAt: "2026-11-22T10:00:00Z"}, []byte("index one"), true

@@ -124,6 +124,7 @@ export const packageNotes: Record<string, string> = {
   'feature/waf': 'Contract for the web application firewall: how the gate runs a request through the rules.',
   'feature/waf/config': 'Holds the settings of the web application firewall with their defaults and checks, and what people change of them at run time.',
   'feature/waf/caddymodule': 'Registers the web application firewall as a Caddy module.',
+  'feature/waf/for_cluster': 'Shares the settings of the rules with the group, and hands on the CrowdSec Hub rules one gateway downloaded.',
   'feature/waf/impl': 'Inspects requests with the configured rule repositories and keeps the rules through a reload.',
   'feature/waf/impl/engine': 'Builds Coraza firewall instances from the rules.',
   'feature/waf/impl/registry': 'Loads, switches and updates the rule repositories.',

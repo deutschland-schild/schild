@@ -42,8 +42,7 @@ type Rules interface {
 	// part of the module.
 	SetExceptions(text string) error
 	// ReloadShared takes the states, settings and disabled rules another node of the
-	// group stored. crs says whether the CRS runs afterwards. TEMPORARY, as
-	// Hub: until a module can speak with the group itself.
+	// group stored. crs says whether the CRS runs afterwards. TEMPORARY: until the core has
+	// nothing left to do after it.
 	ReloadShared(ctx context.Context) (crs bool, err error)
-	Hub() HubOfGroup
 }

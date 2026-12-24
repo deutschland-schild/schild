@@ -23,7 +23,8 @@
 //   - Rules: which repositories and settings are in force
 //   - ruleset.RuleRepositories: the dashboard and the agent API show the repositories and
 //     their rules, and switch them
-//   - HubOfGroup: a group of gateways runs the same rules of the CrowdSec Hub on each one
+//   - for_cluster: a group of gateways runs the same rules of the CrowdSec Hub on each one, with
+//     the same settings
 //   - ChecksStoredSettings: commands on the host ask whether changed settings can be used
 //
 // The operator uses `schild rules` on the host.
