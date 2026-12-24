@@ -1,4 +1,4 @@
-package for_caddy_config_test
+package no_backend_without_schild_test
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/no_backend_without_schild"
 )
 
 func adapt(t *testing.T, caddyfile string) []byte {
@@ -62,7 +62,7 @@ func TestCheckConfig(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, err := for_caddy_config.CheckConfig(adapt(t, tc.caddyfile))
+			c, err := no_backend_without_schild.CheckConfig(adapt(t, tc.caddyfile))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -71,7 +71,7 @@ func TestCheckConfig(t *testing.T) {
 			}
 		})
 	}
-	if c, _ := for_caddy_config.CheckConfig([]byte(`{"apps":{}}`)); c.Err() == nil {
+	if c, _ := no_backend_without_schild.CheckConfig([]byte(`{"apps":{}}`)); c.Err() == nil {
 		t.Fatal("config without sites accepted")
 	}
 }
@@ -101,7 +101,7 @@ func TestSchildOffWithoutAHost(t *testing.T) {
 	} {
 		for _, address := range []string{"http://a.example.test", ":8080", ":8080, :8081"} {
 			t.Run(tc.name+" "+address, func(t *testing.T) {
-				c, err := for_caddy_config.CheckConfig(adapt(t, "&(open) {\n\tschild off\n}\n"+address+" {\n"+tc.body+"}\n"))
+				c, err := no_backend_without_schild.CheckConfig(adapt(t, "&(open) {\n\tschild off\n}\n"+address+" {\n"+tc.body+"}\n"))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -110,20 +110,5 @@ func TestSchildOffWithoutAHost(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestTrustedProxiesWarning(t *testing.T) {
-	const site = "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
-	plain := adapt(t, site)
-	withProxies := adapt(t, "{\n\tservers {\n\t\ttrusted_proxies static 192.0.2.0/24\n\t}\n}\n"+site)
-	if for_caddy_config.TrustedProxiesWarning(plain, []string{"127.0.0.1/32", "::1/128"}) != "" {
-		t.Error("warning for the loopback default")
-	}
-	if for_caddy_config.TrustedProxiesWarning(plain, []string{"192.0.2.0/24"}) == "" {
-		t.Error("no warning for a proxy Caddy does not know")
-	}
-	if for_caddy_config.TrustedProxiesWarning(withProxies, []string{"192.0.2.0/24"}) != "" {
-		t.Error("warning although the Caddyfile sets trusted_proxies")
 	}
 }

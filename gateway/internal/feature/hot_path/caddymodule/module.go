@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 )
 
@@ -40,43 +39,13 @@ func (*HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (mo
 	return impl.NewHotPathService(state), nil
 }
 
-// ChangeCaddyConfig hardens every server, keeps open WebSockets over a reload and makes every
-// stop end. The answers of a website behind upstream.url keep Server and Via.
 func (*HotPathServiceFactory) ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) error {
-	for_caddy_config.HardenServers(next, hidesServerHeaders(of))
-	for_caddy_config.KeepStreams(next)
-	for_caddy_config.BoundStop(next)
+	impl.ChangeCaddyConfig(next, of)
 	return nil
 }
 
-func hidesServerHeaders(of modules.CaddyConfigFor) bool {
-	return of.Site.CaddyIngress() && !of.Site.Ingress.ExposeServerHeaders
-}
-
-// CheckCaddyConfig refuses a config that lets a request reach a backend without schild.
 func (*HotPathServiceFactory) CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) ([]string, error) {
-	if err := for_caddy_config.CheckHardenedServers(next, hidesServerHeaders(of)); err != nil {
-		return nil, err
-	}
-	if !of.Site.CaddyIngress() {
-		found, err := for_caddy_config.CheckConfig(next)
-		if err != nil {
-			return nil, err
-		}
-		return nil, found.Err()
-	}
-	found, err := for_caddy_config.CheckConfig(next)
-	if err != nil {
-		return nil, err
-	}
-	if running != nil {
-		// The command has printed the warnings: they are about the Caddyfile alone.
-		return nil, found.Err()
-	}
-	if w := for_caddy_config.TrustedProxiesWarning(next, of.Site.Ingress.TrustedProxies); w != "" {
-		found.Warnings = append(found.Warnings, w)
-	}
-	return found.Warnings, found.Err()
+	return impl.CheckCaddyConfig(next, running, of)
 }
 
 // serviceOf is the hot path of the gateway g, nil when its start failed. Ask it after

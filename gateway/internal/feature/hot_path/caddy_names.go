@@ -9,7 +9,7 @@ const (
 	RequestSeenHandler = "schild_request_seen"
 )
 
-// The routes that schild itself puts in front of a server (for_caddy_config). Each matches
+// The routes that schild itself puts in front of a server (impl/hardened_servers). Each matches
 // every request and lets it pass, so they are no site of the operator.
 
 // RequestSeenRoute tells the limits of connections that a request has come.

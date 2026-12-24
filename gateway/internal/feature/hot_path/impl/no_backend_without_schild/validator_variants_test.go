@@ -1,4 +1,4 @@
-package for_caddy_config_test
+package no_backend_without_schild_test
 
 import (
 	"os"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/no_backend_without_schild"
 )
 
 // The Caddyfile variants of the independent ADR-0014 measurement: 29 of the
@@ -55,7 +55,7 @@ func TestMeasurementVariants(t *testing.T) {
 					body.WriteString(l + "\n")
 				}
 			}
-			c, err := for_caddy_config.CheckConfig(adapt(t, body.String()))
+			c, err := no_backend_without_schild.CheckConfig(adapt(t, body.String()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -110,7 +110,7 @@ func TestCheckConfigConservative(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, err := for_caddy_config.CheckConfig(adapt(t, tc.caddyfile))
+			c, err := no_backend_without_schild.CheckConfig(adapt(t, tc.caddyfile))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -136,7 +136,7 @@ func TestCheckConfigJSONOnly(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, err := for_caddy_config.CheckConfig([]byte(tc.json))
+			c, err := no_backend_without_schild.CheckConfig([]byte(tc.json))
 			if err != nil {
 				t.Fatal(err)
 			}

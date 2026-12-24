@@ -1,4 +1,4 @@
-package for_caddy_config
+package hardened_servers
 
 import (
 	"strings"

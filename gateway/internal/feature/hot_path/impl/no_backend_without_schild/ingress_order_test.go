@@ -1,4 +1,4 @@
-package for_caddy_config_test
+package no_backend_without_schild_test
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/ingress"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/no_backend_without_schild"
 )
 
 // TestIngressOrderVectorsAdapt: the `servers` of every valid ingress-order
@@ -24,7 +24,7 @@ import (
 // file are dropped on both sides. CheckConfig reports the vector's expected
 // findings as ingress.Message errors.
 func TestIngressOrderVectorsAdapt(t *testing.T) {
-	files, err := filepath.Glob("../../../../../contracts/vectors/ingress-order/valid/*.json")
+	files, err := filepath.Glob("../../../../../../contracts/vectors/ingress-order/valid/*.json")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("vectors: %d files, %v", len(files), err)
 	}
@@ -78,7 +78,7 @@ func TestIngressOrderVectorsAdapt(t *testing.T) {
 				t.Fatalf("adapted servers differ\n got %s\nwant %s", g, w)
 			}
 			// The validator reports each expected finding as its message.
-			c, err := for_caddy_config.CheckConfig(raw)
+			c, err := no_backend_without_schild.CheckConfig(raw)
 			if err != nil {
 				t.Fatal(err)
 			}

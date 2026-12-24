@@ -33,9 +33,11 @@
 // ConnectionLimitsWrapper, RequestSeenRoute and HideServerHeadersRoute are what schild puts
 // into every server of a config itself.
 //
-// for_caddy_config has the rules of the module for that config. It refuses one with a site
-// that reaches a backend without schild, unless its site block says `schild off`. It also keeps
-// open WebSockets over a reload, and bounds how long a stop waits for running requests.
+// The module has rules for that config (impl/for_caddy_config.go). It refuses one with a site
+// that reaches a backend without schild, unless its site block says `schild off`
+// (impl/no_backend_without_schild), and puts the limits of connections around every server
+// (impl/hardened_servers). It also keeps open WebSockets over a reload, and bounds how long a
+// stop waits for running requests.
 //
 // # Implementation idea
 //

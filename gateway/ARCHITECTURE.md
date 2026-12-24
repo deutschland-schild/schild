@@ -171,7 +171,7 @@ the `schild` binary imports it.
   Every module changes before the first one checks, so a check sees the config as it will
   run, and `schild.hot_path` refuses it when a site lost the handler `schild`. The core sets
   the admin API last. Both hooks are on the factory, because no service exists while a
-  config is checked. The rules themselves lie in the folder `for_caddy_config` of each
+  config is checked. The rules themselves lie in `impl/for_caddy_config.go` of each
   feature: `hot_path` keeps every backend behind `schild`, `cluster` shares the
   certificates, `accesslock` keeps the routes of a locked website. A Caddy built with the
   plugin can run sites that schild does not know. For such a config a factory is only asked

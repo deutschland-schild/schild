@@ -1,6 +1,9 @@
-package for_caddy_config
+// Package hardened_servers puts what schild needs in front of every server of a config of Caddy,
+// and checks that it is still there after the other modules.
+package hardened_servers
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -124,6 +127,31 @@ func limitConns(server map[string]any) {
 		out = append(out, map[string]any{"wrapper": "tls"})
 	}
 	server["listener_wrappers"] = append(out, wrappers...)
+}
+
+// AsOperatorWrote is the config without what HardenServers adds to it, and its servers in
+// the form contract/ingress reads (json.Number). A finding names the place of a route in
+// its server, and the operator counts the routes of the Caddyfile. A server that has only
+// the routes of HardenServers stays: its name says nothing about what else is in it, and an
+// operator can give a server any name.
+func AsOperatorWrote(cfgJSON []byte) (servers map[string]any, without []byte, err error) {
+	var c map[string]any
+	dec := json.NewDecoder(bytes.NewReader(cfgJSON))
+	dec.UseNumber()
+	if err := dec.Decode(&c); err != nil {
+		return nil, nil, fmt.Errorf("caddyfile: adapted config: %w", err)
+	}
+	apps, _ := c["apps"].(map[string]any)
+	h, _ := apps["http"].(map[string]any)
+	servers, _ = h["servers"].(map[string]any)
+	for _, s := range servers {
+		server, _ := s.(map[string]any)
+		if routes, _ := server["routes"].([]any); len(routes) > 0 {
+			server["routes"] = slices.DeleteFunc(routes, isFrontRoute)
+		}
+	}
+	without, err = json.Marshal(c)
+	return servers, without, err
 }
 
 // isFrontRoute reports whether route is one that HardenServers puts in front of a server.

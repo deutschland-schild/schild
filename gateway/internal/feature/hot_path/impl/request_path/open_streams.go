@@ -11,8 +11,8 @@ import (
 )
 
 // openStreams counts the WebSockets that run, by website. A reload leaves them open for a
-// while (for_caddy_config.KeepStreams), on the config they began with, and an operator
-// wants to know how many of those are left.
+// while (impl/for_caddy_config.go), on the config they began with, and an operator wants to
+// know how many of those are left.
 type openStreams struct {
 	mu  sync.Mutex
 	all map[*openStream]struct{}

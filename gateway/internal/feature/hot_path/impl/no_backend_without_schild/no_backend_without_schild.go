@@ -1,15 +1,15 @@
-package for_caddy_config
+// Package no_backend_without_schild reads a config of Caddy and refuses one with a site that
+// reaches a backend without schild, unless its site block says `schild off`.
+package no_backend_without_schild
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/ingress"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/hardened_servers"
 )
 
 // Findings are what CheckConfig says about a config. An error refuses it.
@@ -35,7 +35,7 @@ func (f *Findings) Err() error {
 // adapted JSON, never the Caddyfile text, so imports, snippets and named
 // routes count as Caddy sees them.
 func CheckConfig(cfgJSON []byte) (Findings, error) {
-	servers, cfgJSON, err := asOperatorWrote(cfgJSON)
+	servers, cfgJSON, err := hardened_servers.AsOperatorWrote(cfgJSON)
 	if err != nil {
 		return Findings{}, err
 	}
@@ -58,31 +58,6 @@ func CheckConfig(cfgJSON []byte) (Findings, error) {
 		out.Errors = append(out.Errors, ingress.Message(f))
 	}
 	return out, nil
-}
-
-// asOperatorWrote is the config without what HardenServers adds to it, and its servers in
-// the form contract/ingress reads (json.Number). A finding names the place of a route in
-// its server, and the operator counts the routes of the Caddyfile. A server that has only
-// the routes of HardenServers stays: its name says nothing about what else is in it, and an
-// operator can give a server any name.
-func asOperatorWrote(cfgJSON []byte) (servers map[string]any, without []byte, err error) {
-	var c map[string]any
-	dec := json.NewDecoder(bytes.NewReader(cfgJSON))
-	dec.UseNumber()
-	if err := dec.Decode(&c); err != nil {
-		return nil, nil, fmt.Errorf("caddyfile: adapted config: %w", err)
-	}
-	apps, _ := c["apps"].(map[string]any)
-	h, _ := apps["http"].(map[string]any)
-	servers, _ = h["servers"].(map[string]any)
-	for _, s := range servers {
-		server, _ := s.(map[string]any)
-		if routes, _ := server["routes"].([]any); len(routes) > 0 {
-			server["routes"] = slices.DeleteFunc(routes, isFrontRoute)
-		}
-	}
-	without, err = json.Marshal(c)
-	return servers, without, err
 }
 
 // judge records what is wrong with one site.

@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/for_caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/no_backend_without_schild"
 )
 
 func init() {
@@ -17,7 +17,7 @@ func init() {
 	caddymodule.ListenAddresses = caddy_config.ListenAddresses
 	caddymodule.DNSTokenProblems = caddy_config.DNSTokenProblems
 	caddymodule.CheckConfig = func(cfgJSON []byte) (caddymodule.CaddyfileCheck, error) {
-		found, err := for_caddy_config.CheckConfig(cfgJSON)
+		found, err := no_backend_without_schild.CheckConfig(cfgJSON)
 		if err != nil {
 			return caddymodule.CaddyfileCheck{}, err
 		}
