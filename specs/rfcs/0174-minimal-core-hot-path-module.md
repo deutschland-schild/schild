@@ -18,7 +18,7 @@ RFC-0153 made every feature a module and left the rest in `internal/core`: the g
 
 A reader who wants to know what a module can rely on has to read all of it. The goal is a core that is small enough to reason about: it holds only what makes modules possible. Everything else is a module that hides something behind a small API. That something survives a reload, or that several modules need it, is no reason to put it in the core.
 
-This RFC builds on RFC-0153 and changes what lies in its `core/`. It does not change what a request gets as an answer.
+This RFC builds on RFC-0153 and changes what lies in its `core/`. It changes what a request gets as an answer only where section 3.14 says so.
 
 ## 2. Scope & Non-Goals
 
@@ -60,8 +60,8 @@ gateway/internal/
       doc.go
       request_facts.go  finished_request.go  answer.go     the contract
       caddymodule/      handler, directive schild, wrapper around Caddy's listeners
-      for_caddy_config/ no backend without schild, the wrapper in every server
       impl/
+        for_caddy_config.go  no backend without schild, the wrapper in every server
         request_path/   the order of the checks as code one can read
         attribution/    address, proxies, website
         admission/      connections, requests, bodies under load, waiting page
@@ -74,8 +74,10 @@ gateway/internal/
     metrics/
     waf/
       called_from_hot_path.go  what the hot path calls of waf with every request
-      for_cluster/      what waf shares in the group
-      caddymodule/  impl/  config/  for_dashboard_api/
+      caddymodule/  config/
+      impl/
+        for_cluster.go  what waf shares in the group
+        for_dashboard_api.go
     behaviour/  accesslock/  crawlers/  humancheck/  geo/  allowlist/
     monitoring/  bots/  cluster/  dashboard/  dynamic_routes/  export/ …
   lib/                  Loop, Listen and StopServer, ratelog
@@ -109,7 +111,7 @@ Only modules that are new or whose cut changes. The other features stay as they 
 | `storage` | `schild.db`: open, transaction, upgrade, clean-up, space on the disk | decided |
 | `jobs` | exactly one run per period, also in a group | decided |
 | `metrics` | how the counters leave the gateway | decided |
-| `preflight` | has commands only (`schild preflight`); each check lies with its owner in `feature/<name>/for_preflight` | decided |
+| `preflight` | has commands only (`schild preflight`); each check lies with its owner in `feature/<name>/impl/for_preflight.go` | decided |
 | `events` | queue, writing, incidents; builds the event of a request from the finished request | decided |
 | `audit_log` | the entry stands in the same transaction as the change; not required | decided |
 | `waf` | rules, transaction, bounded slots, evaluation, exceptions; hits per rule and the time of an inspection | decided |
@@ -188,6 +190,7 @@ func (s *CrawlersService) SharedValues() []cluster.SharedValue {
 | `for_cluster.go` | `feature/cluster` | what the feature shares, and how it moves received data into its own structure |
 | `for_caddy_config.go` | `core/caddy_config` | the rules of the feature for Caddy's config, and the site blocks it adds |
 | `for_preflight.go` | `feature/preflight` | the checks of the feature before a start |
+| `for_monitoring.go` | `feature/monitoring` | what the feature knows of the operating system |
 
 The hot path has no such file: it calls `CalledFromHotPath` (section 3.6).
 
@@ -331,8 +334,8 @@ status.example {
 - **A config always goes the same way,** at a start and at every reload:
   1. The core reads the Caddyfile of the operator.
   2. It asks the factories of the build for their site blocks and adds them. The modules do not exist yet.
-  3. Caddy's adapter makes JSON from the text. Every module changes its own part (`ChangesCaddyConfig`), then every module checks the result (`ChecksCaddyConfig`). The core checks the addresses of all listeners against each other.
-  4. Caddy builds its routes. The app `schild` walks them and tells each handler which website it belongs to.
+  3. Caddy's adapter makes JSON from the text. Every module changes its own part (`ChangesCaddyConfig`).
+  4. The core refuses Caddy's ACME server, closes the admin API, and writes the name of its website into the JSON of every `schild` handler (3.13, question 10). Then every module checks the result (`ChecksCaddyConfig`), and the core checks the addresses of all listeners against each other. The app `schild` does not walk the routes that Caddy has built.
   5. The modules are built, connected, loaded and started. When a step fails, the old config stays in force.
 - **Modules may add Caddyfile text,** under three conditions: the core keeps the text per module, and what an operator sees names the module above each part; a module adds site blocks only, no global options and no new ports; two modules that name the same host are refused, and the error names both.
 - **Modules may change Caddy's JSON,** not only check it. Two passes: first every module changes, then every module checks the end result. So every check sees the finished config, and the order of the modules counts only when two change the same place. Both hooks are on the factory, because no module exists while a config is checked.
@@ -342,14 +345,24 @@ status.example {
 
   // ChangesCaddyConfig is a factory that sets its own part of the Caddy config.
   type ChangesCaddyConfig interface {
-      ChangeCaddyConfig(next map[string]any) error
+      ChangeCaddyConfig(next map[string]any, of CaddyConfigFor) error
   }
 
-  // ChecksCaddyConfig is a factory that refuses a Caddy config. running is nil at a start.
+  // ChecksCaddyConfig is a factory that refuses a Caddy config. running is nil where next
+  // is checked on its own: at a start, and in the process of a command.
   type ChecksCaddyConfig interface {
-      CheckCaddyConfig(next []byte, running []byte) (warnings []string, err error)
+      CheckCaddyConfig(next, running []byte, of CaddyConfigFor) (warnings []string, err error)
+  }
+
+  // ChecksUnknownSites is a factory that can refuse a reload to a config whose sites the
+  // operator wrote in the JSON of Caddy. The two hooks above are not asked for such a config.
+  type ChecksUnknownSites interface {
+      CheckUnknownSites(of CaddyConfigFor) error
   }
   ```
+
+  - `CaddyConfigFor` has what the rules need and the JSON does not say: the settings of `schild.yaml`, the data directory, and the websites of the next and of the running config.
+  - `ChecksUnknownSites` is asked at a reload only, for a Caddy built with the plugin. Such a reload stays refused while a website is locked.
 
 - **Who owns which rule** of today's `core/caddymodule` and `core/operator_caddyfile`:
 
@@ -364,10 +377,10 @@ status.example {
 
 - **Dynamic routes** go the same way. They are a table in `schild.db`; the file `routes.json` goes. The factory of `dynamic_routes` opens the table for reading, makes site blocks from it and gives them in step 2. A changed route triggers a reload.
 - **A reload loses no request:** the listening socket stays the same over every change of the config. The code lies in `feature/hot_path/impl/reload_socket`.
-- **Open WebSockets outlive a reload.** Schild sets `stream_close_delay` to 5 minutes in every `reverse_proxy` that has none. A value of the operator always wins. It holds for every site block, because a reload replaces the whole config: a changed dynamic route would otherwise end the WebSockets of the operator's websites. The rule lies in `hot_path/for_caddy_config`.
+- **Open WebSockets outlive a reload.** Schild sets `stream_close_delay` to 5 minutes in every `reverse_proxy` that has none. A value of the operator always wins. It holds for every site block, because a reload replaces the whole config: a changed dynamic route would otherwise end the WebSockets of the operator's websites. The rule lies in `hot_path/impl/for_caddy_config.go`.
   - Caddy has no metric for it. The hot path counts itself, because it holds every request until its stream ends: open streams per website, how many of them on a replaced config, and streams a reload ended.
   - A stop of the process does not wait for this delay and cuts the streams.
-- **A stop always ends.** Schild sets `grace_period` to 30 seconds, in a group as today and outside one too (decided on 2026-12-23). Without it Caddy waits without limit for running requests, and a WebSocket over HTTP/2 or HTTP/3 counts as one. Proposed: the rule lies in `hot_path/for_caddy_config`, and a value of the operator wins.
+- **A stop always ends.** Schild sets `grace_period` to 30 seconds, in a group as today and outside one too (decided on 2026-12-23). Without it Caddy waits without limit for running requests, and a WebSocket over HTTP/2 or HTTP/3 counts as one. Proposed: the rule lies in `hot_path/impl/for_caddy_config.go`, and a value of the operator wins.
 
 ### 3.10 Where today's folders of the core go
 
@@ -445,7 +458,7 @@ Found by reading the code, and decided or proposed as each point says. Nothing h
   - The join writes nothing when name, address and key are the same. With a changed name or address it writes a new member entry, and with another secret it moves the whole directory; after a config that is refused later, that stays.
   - Reading the identity creates `cluster.db` and runs its schema today. The function for "before `Build`, reading only" has to open it for reading.
 - **A locked website at a reload.** *Decided on 2026-12-23:* two parts with one task each, in place of `LocksWebsites`.
-  - The comparison of two configs is an ordinary check on the factory of `accesslock` (`CheckCaddyConfig`, in `accesslock/for_caddy_config`). The factory reads the list of the locks from `schild.db`, opened for reading: a lock is stored before it is in force.
+  - The comparison of two configs is an ordinary check on the factory of `accesslock` (`CheckCaddyConfig`, in `accesslock/impl/for_caddy_config.go`). The factory reads the list of the locks from `schild.db`, opened for reading: a lock is stored before it is in force.
   - Holding still is an interface on the running service. Between the two calls every change of a lock waits until the reload is through. It is not refused, and requests are checked as before.
 
     ```go
@@ -464,7 +477,7 @@ Found by reading the code, and decided or proposed as each point says. Nothing h
   - Checked in the code: every lock is in `schild.db` before it is in force, the maintenance mode and a lock received from the group too. It is one row, `access_protections_v1`. Two things to mind: loading it today rewrites old maintenance entries, which a reader has to do in memory; and the row also holds the session key and the password hashes, more than the check needs.
   - Today's comparison needs more than the JSON, because it matches websites by their hosts over several blocks. With "a website is its name" that goes (3.13, question 10).
 - **Addresses blocked for one website.** Of the four routes of the integration API, `GET /blocks`, `POST /blocks` and `DELETE /blocks/{id}` belong to `blocked_addresses`, and `POST /blocks/{incident}/release` to `behaviour`; each module brings its own through `for_integration_api`, and URLs and format stay. The list holds no automatic blocks today, although `integration.openapi.yaml` promises them: an older gap, and the day it closes one place has to know both modules. The blocks themselves (an address or a network, set by the owner of the website over the integration API) lie in `behaviour` and do not use its engine. *Decided on 2026-12-23:* a small module `blocked_addresses` with a stage of its own, next to `allowlist`, which stays as it is. Blocks of clients stay in `behaviour`, and so does `ReleaseIncident`. That an own address is never blocked stands in the order of the hot path: it asks `allowlist` first and `blocked_addresses` only otherwise. Considered and dropped: `accesslock` (it never blocks single clients), and one module for both lists.
-- **The measurement of the server** (decided on 2026-12-23) stays in `monitoring`, as `monitoring/impl/host_sampler`. Only one link turns: `monitoring` defines a small interface for name, kernel and architecture, and `servercheck/for_monitoring` fulfils it.
+- **The measurement of the server** (decided on 2026-12-23) stays in `monitoring`, as `monitoring/impl/host_sampler`. Only one link turns: `monitoring` defines a small interface for name, kernel and architecture, and `servercheck/impl/for_monitoring.go` fulfils it.
 
 ### 3.12 Order of the work (proposed)
 
@@ -474,7 +487,7 @@ The order is free; this one keeps every step small. Each step is a commit or a f
 2. `storage`, `jobs`, `metrics` as modules; the core opens no database.
 3. `events` and `audit_log`.
 4. `hot_path`: first the module with today's gate inside, then one stage after the other behind the `CalledFromHotPath` of its feature, the WAF last. Then `reqInfo` splits.
-5. The hooks for Caddy's config and the folders `for_caddy_config`.
+5. The hooks for Caddy's config and the files `for_caddy_config.go`.
 6. Websites from site blocks; dynamic routes as a table.
 7. `cluster`: `for_cluster`, then its rest out of the core.
 8. `preflight`; `core/stats` dissolves.
@@ -493,6 +506,33 @@ The order is free; this one keeps every step small. Each step is a commit or a f
 10. *What a check of a config gets.* Today's check for locked websites needs the JSON, the site blocks of the Caddyfile text and the websites with their hosts, because it finds the routes of a website by matching hosts. With "a website is its name" the question is only whether the website with that name is still there. Proposed: the core writes the name into the JSON of every `schild` handler before the checks run, as `BindWebsites` does today with the field `website`; then every check can do with the JSON, and `CheckCaddyConfig(next, running []byte)` stays. *Decided on 2026-12-23:* strict as today. While a website is locked, its routes stay unchanged: the check compares the JSON of the routes of that website in the running and the next config, and who wants to change them lifts the lock first. "The handler with that name is still there" alone is not enough: content served before `schild`, a `file_server` in a `route` block, would open the website without a backend. Inferred from the code, not tried.
 11. *What a listener learns of a feature.* Both ways are fine: fields with the name of the feature as a prefix, or a general list of labelled values (3.8). Settled when it is built.
 
+Questions 12 to 17 come from a review on 2026-12-24. None is answered.
+
+12. *No storage in a request.* Since 2026-12-24 no import rule stands behind threat 5. Proposed: a test calls every method of every `CalledFromHotPath` with a storage that fails on any use, and the call still gives its answer.
+13. *`Finished` after `Stop`.* With `stream_close_delay`, a request can end up to 5 minutes after the modules of its config have stopped. Question 6 covers `monitoring`, `behaviour` and `events`. Proposed as a rule for every listener: `Finished` works on a stopped service, and a test calls it there.
+14. *WebSockets over HTTP/2 and HTTP/3 at a reload.* Question 7 says that `stream_close_delay` holds for them. They are not hijacked, so the server of the config before may count them as running requests when it shuts down, and `grace_period` (30 seconds) may then end them before the 5 minutes are over. Not read in Caddy's code, not tried. Proposed: AC-15 gets a second case with a WebSocket over HTTP/2.
+15. *Hosts that overlap.* AC-12 refuses two modules that name the same host. A dynamic route may name a wildcard and a port (`hostRE` in `contract/routes`), and Caddy sends a request to the most specific host. So a route `admin.shop.example` takes requests from a site block `*.shop.example` of the operator, and a route `*.shop.example` covers hosts that nobody named. Is that wanted, also against a site block of the operator and against a locked website? If not, the rule compares hosts as Caddy matches them.
+16. *Routes of a group in the table.* Today a gateway keeps the routes of its group in `routes.json`: with a handover, with rows that are not valid, and with routes that lost a host to another route. Section 3.9 says only that the routes become a table. How do the records of the group get into it, and does every gateway have its own table?
+17. *A website that changes its name.* A site block without `name` whose first host changes is a new website, and nothing says so. Proposed: a reload logs the websites that are gone and the ones that are new, with the warnings of the checks.
+
+### 3.14 Behaviour that changes
+
+Section 7 found these changes while the steps were built. They are meant, and AC-7 excepts them.
+
+- **Requests:**
+  - The rest of a request body is read before the page of the browser check is written, as for every other refusal. Before, it was read after the page.
+  - When Caddy has a request checked more than once, the findings of the checks are put together, no longer the analyses. For groups of hub rules the counted rules can then differ slightly.
+  - For a moment during a reload, a request that goes by its `Host` to a name that only the old config has belongs to no website.
+- **Start and config:**
+  - The modules start in the order of their slots: `cluster`, `monitoring` and `export` start before the features. Before, all modules started in the order of their IDs.
+  - The errors of the rules for Caddy's config start with the module (`module schild.hot_path: ...`) instead of `caddyfile:` or `ingress:`.
+  - `schild ingress validate` loads all modules with their settings. It also refuses broken settings of a module and a Caddyfile whose websites cannot be read.
+  - A `schild.yaml` with `ingress.unprotected_sites` is refused.
+- **A build without a module:**
+  - Without `blocked_addresses`, `behaviour` or `allowlist`, their operations of the integration API answer the general 404 for an unknown operation.
+  - Without `dashboard`, `schild dashboard setup-code` and `reset-password` answer "unknown operation". Without `cluster`, `schild cluster drain` does too.
+  - Without `waf`, the agent API and the monitoring show 1 evaluation slot.
+
 ## 4. Acceptance Criteria
 
 Each criterion maps 1:1 to at least one automated test in the implementation PR.
@@ -503,7 +543,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 - **AC-4:** *A build without a stage runs.* Given a build without `crawlers`, when a request arrives, then it passes that stage as if the module had nothing to say, and every other stage runs.
 - **AC-5:** *No stage is absent in the released build.* Given `caddyplugin/standard`, when the hot path has connected, then none of its stages is the value for "not there".
 - **AC-6:** *`Load` may refuse.* Given a module whose `Load` returns an error, when a reload runs, then the running config and its modules stay in force; and at a start the process ends with that error.
-- **AC-7:** *Requests get the same answer.* Given the existing tests of the gate and the contract vectors of events, when they run against `hot_path`, then every answer and every event is the same as before.
+- **AC-7:** *Requests get the same answer.* Given the existing tests of the gate and the contract vectors of events, when they run against `hot_path`, then every answer and every event is the same as before, except for the changes that section 3.14 names.
 - **AC-8:** *The finished request names its features.* Given `hot_path.FinishedRequest` and `hot_path.RequestFacts`, then every field that only one feature fills carries the name of that feature as a prefix, and the others name no feature.
 - **AC-9:** *No backend without `schild`.* Given a Caddyfile with a site block that reaches a backend and has neither `schild` nor `schild off`, when `validate` or `reload` runs, then the config is refused; with `schild off` it loads, and requests of that site reach no stage.
 - **AC-10:** *The name of a website.* Given `schild` in a site block, then the website has the name of the first host; given `schild { name intranet }`, then it has that name.
@@ -794,7 +834,6 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - `BuildConfig`, the config for `upstream.url`, stays in `core/caddymodule`.
     - The part of AC-9 about `schild off` comes with the websites from the site blocks. Until then `hot_path` reads `ingress.unprotected_sites`.
     - The grace period is still set in a group only.
-    - Section 3.9 does not describe `CaddyConfigFor` and `ChecksUnknownSites` yet.
   - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the locks, the reload, the routes, the modules and the websites. `schild run`, `schild reload` and `schild ingress validate` were not tried as separate processes, nor a real group with shared certificates and a load balancer that sends PROXY headers. No test reads the locks from `schild.db` while the gateway writes to it under load. The test lab did not run either.
 - [x] Websites from the site blocks: a website is its name, `schild off`, `schild { name … }`; `core/sites` and `config_file` go; `ingress.unprotected_sites` leaves the schema
   - The name of a website is the first host of its site block, or the one in `schild { name … }`. It has lower-case letters, digits, hyphens and dots; `default` is reserved.
@@ -867,7 +906,6 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - `servercheck.NoHostReports`, which older notes above name, is gone: nobody asked for it any more. `servercheck.HostReports` stays as what `for_cluster` and `for_monitoring` ask of the feature.
   - New packages for tests: `internal/apptest/server_files` (a made-up `/proc` and `/sys`) and `internal/apptest/api_schema` (checks an answer against the schema of the dashboard API).
   - Left for later steps:
-    - The table in section 3.5 has no row for `for_monitoring` yet. Its host is `feature/monitoring`, and it holds what the feature knows of the operating system.
     - The tests of `agentapi` and `dashboard` still have their own copies of the schema check. They can use `internal/apptest/api_schema`.
   - Not run yet: the integration tests. Of `internal/core` only the tests of the server check, the reports of the server and the monitoring module ran. No test changes the directory of the reports in a reload while the sampler goes on asking. The tests of the sampler ran on macOS with a made-up `/proc`; for Linux the two features were only checked with `go vet`. Three tests of `monitoring/impl` are skipped in short mode and did not run after the move: `TestQueryLatencyGuard`, `TestBreakdownBySiteLatency` and `TestMetricsSizeBound`. The race detector, the test lab, the build of the website and `pnpm check` did not run either.
 - [ ] The test that the core imports no feature has an empty list of exceptions (AC-1)
