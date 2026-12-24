@@ -69,7 +69,7 @@ func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 		s.countRefusedCall(r, "password.setup", "setupPassword")
 		return
 	}
-	if !s.SetupCode.Matches(req.SetupCode) {
+	if !s.state.setupCode.Matches(req.SetupCode) {
 		s.countRefusedCall(r, "password.setup", "setupPassword")
 		problem(w, http.StatusForbidden, "forbidden", "Der Einrichtungscode stimmt nicht. Du findest ihn im Server-Log von schild.",
 			[]dashboard.FieldError{{Pointer: "/setup_code", Detail: "Code aus dem Server-Log eingeben"}})
@@ -103,7 +103,7 @@ func (s *DashboardService) setup(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	if err := s.SetupCode.Used(ctx); err != nil && s.log != nil {
+	if err := s.state.setupCode.Used(ctx); err != nil && s.log != nil {
 		s.log.Warn("dashboard: pending setup code not cleared", "err", err)
 	}
 	s.setSessionCookie(w, r, token)

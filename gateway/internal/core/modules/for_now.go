@@ -8,7 +8,6 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -146,10 +145,6 @@ func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
 // are no modules yet: the settings, the rule exceptions, the gate. TEMPORARY
 // (RFC-0153, phase 4), as ForAgentAPI.
 type ForDashboard struct {
-	// SetupCode is the code the first password needs. `schild dashboard` has it
-	// too, also in a build without the dashboard.
-	SetupCode *dashboard_access.SetupCodeState
-
 	// Of the gate: whether it is in service, its mode, who sent a request, the
 	// clients the operator released, and what it counted since the start.
 	Ready       func() bool

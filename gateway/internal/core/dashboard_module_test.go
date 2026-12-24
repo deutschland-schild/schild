@@ -88,16 +88,11 @@ func reloadWith(t *testing.T, h *apptest.Harness, old, next string) error {
 	return err
 }
 
-// A build without the dashboard protects the websites. The commands on the host
-// work, and the two APIs answer without the pages that are the dashboard's.
-func TestGatewayWithoutTheDashboard(t *testing.T) {
+// The commands on the host get a code before the dashboard has a password, also while it is
+// switched off.
+func TestSetupCodeForTheHost(t *testing.T) {
 	core.Parallel(t)
-	h := apptest.New(t, apptest.Options{Without: noDashboard})
-	if resp := h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.9", "", ""); resp.StatusCode != http.StatusForbidden {
-		t.Errorf("attack: %d", resp.StatusCode)
-	}
-	h.Flush()
-
+	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"dashboard": `{"enabled": false}`}})
 	code := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "op"})
 	if !code.OK || code.SetupCode == "" {
 		t.Errorf("schild dashboard setup-code: %+v", code)
@@ -108,6 +103,24 @@ func TestGatewayWithoutTheDashboard(t *testing.T) {
 	}
 	if again := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "op"}); again.OK {
 		t.Errorf("the code of the start is still valid after a reset: %+v", again)
+	}
+}
+
+// A build without the dashboard protects the websites, and the two APIs answer without the
+// pages that are the dashboard's.
+func TestGatewayWithoutTheDashboard(t *testing.T) {
+	core.Parallel(t)
+	h := apptest.New(t, apptest.Options{Without: noDashboard})
+	if resp := h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.9", "", ""); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("attack: %d", resp.StatusCode)
+	}
+	h.Flush()
+
+	// `schild dashboard` is a command of the module, so nobody asks for these.
+	for _, op := range []string{host_commands.OpSetupCode, host_commands.OpResetDashboard} {
+		if resp := h.Gateway.Control(t.Context(), host_commands.Request{Op: op, HostUser: "op"}); resp.OK || resp.Error != "unknown operation" {
+			t.Errorf("%s: %+v", op, resp)
+		}
 	}
 
 	addr := "127.0.0.1:8789"

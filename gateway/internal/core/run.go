@@ -41,16 +41,6 @@ func (gw *Gateway) Start() error {
 		gw.opts.BeforeLoops(gw)
 	}
 	gw.Loops(ctx)
-	listener := gw.dashboardListener()
-	if code := gw.setupCode.FirstRunCode(); code != "" && listener.Enabled {
-		// One line, so `grep setup_code` on the log finds everything needed.
-		gw.log.Warn("FIRST START: the dashboard has no password yet. Open dashboard_url (from your own machine through ssh -L, see docs) and set one with setup_code. Show the code again: schild dashboard setup-code",
-			"setup_code", code, "dashboard_url", dashboard.URL(listener.Address, listener.TLS()), "dashboard", listener.Address)
-	}
-	if gw.setupCode.Pending() {
-		gw.log.Warn("dashboard: access was reset on the host. Set a new password with the one-time setup code shown by schild dashboard reset-password",
-			"dashboard", listener.Address)
-	}
 	WarnMetricsExposed(gw.log, cfg)
 	if gw.opts.NoListeners {
 		return nil

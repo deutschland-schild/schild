@@ -41,6 +41,10 @@
 //     (dashboard.allowed_hosts).
 //   - login, setup: five attempts for each address in 15 minutes. The first password needs
 //     the setup code, also from the server itself.
+//   - the setup code lives as long as the gateway, not as a config. It ends with the first
+//     password, also with one that arrives from the group. The running gateway answers
+//     `schild dashboard setup-code` and `reset-password`, also while the dashboard is
+//     switched off.
 //   - requireSession: 401 without a session. A change needs the Origin of the dashboard and
 //     the CSRF token of the session as well, or it is refused with 403.
 //   - operation: contracts/api/client-dashboard.openapi.yaml, one file for each subject. A

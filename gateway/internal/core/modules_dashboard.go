@@ -64,8 +64,6 @@ func (gw *Gateway) dashboardListener() dashboard.Listener {
 // forDashboard is TEMPORARY, see modules.ForDashboard.
 func (gw *Gateway) forDashboard() modules.ForDashboard {
 	return modules.ForDashboard{
-		SetupCode: gw.setupCode,
-
 		Ready:       func() bool { return gw.HotPath().Ready() },
 		Mode:        func() string { return gw.Config().Mode },
 		ClientOf:    func(r *http.Request) clientip.Result { return gw.resolver.Resolve(r) },

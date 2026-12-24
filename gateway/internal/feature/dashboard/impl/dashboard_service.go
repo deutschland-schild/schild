@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
+	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
@@ -96,10 +97,16 @@ type DashboardService struct {
 	stopping       chan struct{} // closed by EndCalls or Stop
 }
 
-// DashboardState is what a reload must not lose: the attempts to log in, the
-// password checks that run, and since when each reason of the overview holds.
+// DashboardState is what a reload must not lose: the setup code, the attempts to log in,
+// the password checks that run, and since when each reason of the overview holds.
 // During a reload two configs work on it. The sessions lie in schild.db.
 type DashboardState struct {
+	// setupCode is there while nobody has a password. Load of the first config fills it.
+	setupCode     *dashboard_access.SetupCodeState
+	loadSetupCode sync.Once
+	// logSetupCode: only the start of the gateway logs the code, no reload.
+	logSetupCode sync.Once
+
 	lock         sync.Mutex           // of both maps
 	reasonsSince map[string]time.Time // by the code of the reason
 	// attempts to give a password or the setup code, by the key of takeAttempt: failed
@@ -127,7 +134,7 @@ func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.Sch
 }
 
 func NewDashboardState() *DashboardState {
-	return &DashboardState{reasonsSince: map[string]time.Time{}, attempts: map[string][]time.Time{}, passwordChecks: make(chan struct{}, maxPasswordChecks)}
+	return &DashboardState{setupCode: new(dashboard_access.SetupCodeState), reasonsSince: map[string]time.Time{}, attempts: map[string][]time.Time{}, passwordChecks: make(chan struct{}, maxPasswordChecks)}
 }
 
 func (s *DashboardService) Connect(others modules.Others) error {
@@ -156,6 +163,12 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	return errors.Join(errs...)
 }
 
+// Load makes the setup code when nobody has a password yet.
+func (s *DashboardService) Load(ctx context.Context) error {
+	s.state.loadSetupCode.Do(func() { s.state.setupCode.Load(ctx, s.store) })
+	return nil
+}
+
 func (s *DashboardService) lookUpGeo(ip netip.Addr) events.Geo {
 	g := s.geo.Lookup(ip)
 	return events.Geo{Country: g.Country, ASN: g.ASN, ASOrg: g.ASOrg, NetClass: g.NetClass}
@@ -176,6 +189,7 @@ func (*DashboardService) StartSlot() modules.StartSlot { return modules.StartSlo
 func (*DashboardService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
 
 func (s *DashboardService) Start() {
+	s.state.logSetupCode.Do(s.tellSetupCode)
 	listener := s.listener
 	if listener == nil {
 		return
@@ -230,5 +244,6 @@ var (
 	_ dashboard.Pages          = (*DashboardService)(nil)
 	_ dashboard.HasListener    = (*DashboardService)(nil)
 	_ modules.ConnectsToOthers = (*DashboardService)(nil)
+	_ modules.LoadsStoredState = (*DashboardService)(nil)
 	_ modules.AnswersCalls     = (*DashboardService)(nil)
 )

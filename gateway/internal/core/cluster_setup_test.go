@@ -19,7 +19,7 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	a, b := pair(t)
 	ctx := context.Background()
 
-	codeB := b.h.Gateway.SetupCode()
+	codeB := b.h.CurrentSetupCode()
 	if codeB == "" {
 		t.Fatal("web-2 started without a first-run setup code")
 	}

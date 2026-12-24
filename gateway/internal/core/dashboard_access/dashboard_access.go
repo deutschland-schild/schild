@@ -1,6 +1,6 @@
 // Package dashboard_access is who may log in to the dashboard before it has a
-// password: the one-time setup code, and `schild dashboard reset-password`. The
-// commands on the host need it in a build without the dashboard too.
+// password: the one-time setup code, and `schild dashboard reset-password`, which works
+// on the store while the gateway is stopped too.
 package dashboard_access
 
 import (

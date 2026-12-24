@@ -265,7 +265,8 @@ func New(t testing.TB, o Options) *Harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.Gateway, h.SetupCode = gw, gw.SetupCode()
+	h.Gateway = gw
+	h.SetupCode = h.CurrentSetupCode()
 	if !o.Listeners {
 		gw.Events.Validate = true
 		if o.BeforeLoops != nil {

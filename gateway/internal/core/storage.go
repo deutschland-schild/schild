@@ -17,7 +17,7 @@ import (
 // retention goes on top of them. The modules read theirs afterwards (Load).
 //
 // TEMPORARY (RFC-0174): the core needs the database for the events, the audit log, the
-// incidents and the summaries, the rule exceptions, the setup code, the notes of its jobs
+// incidents and the summaries, the rule exceptions, the notes of its jobs
 // and the settings of the retention. Each leaves with the module that takes it over.
 func (gw *Gateway) useStorage(ctx context.Context, from storage.Storage, site *config.Site) error {
 	if gw.Store != nil {
@@ -44,6 +44,5 @@ func (gw *Gateway) useStorage(ctx context.Context, from storage.Storage, site *c
 	if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
 		gw.Released.Load(xs)
 	}
-	gw.setupCode.Load(ctx, gw.Store)
 	return nil
 }

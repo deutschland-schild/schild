@@ -293,7 +293,7 @@ func TestAuthAndSecurity(t *testing.T) {
 		t.Fatalf("remote setup without code: %d", resp.StatusCode)
 	}
 	resp.Body.Close()
-	req, _ = http.NewRequest("POST", h.Dash.URL+"/api/v0/auth/setup", strings.NewReader(`{"password":"short","setup_code":"`+h.Gateway.SetupCode()+`"}`))
+	req, _ = http.NewRequest("POST", h.Dash.URL+"/api/v0/auth/setup", strings.NewReader(`{"password":"short","setup_code":"`+h.CurrentSetupCode()+`"}`))
 	req.Header.Set("X-Forwarded-For", "203.0.113.9")
 	resp, _ = http.DefaultClient.Do(req)
 	if resp.StatusCode != 400 {
