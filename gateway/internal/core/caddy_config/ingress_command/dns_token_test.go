@@ -1,4 +1,4 @@
-package start_checks
+package ingress_command
 
 import (
 	"errors"
@@ -23,7 +23,7 @@ func TestIngressValidateDNSToken(t *testing.T) {
 	defer func() { readUnitSandbox = old }()
 	readUnitSandbox = func() unitSandbox { return unitSandbox{Known: true, Strict: true} }
 	token := filepath.Join(t.TempDir(), "hetzner.token")
-	cfg := writeStandalone(t, "*.example.test {\n\ttls {\n\t\tdns hetzner {file."+token+"}\n\t}\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
+	cfg := test_commands.WriteStandalone(t, "*.example.test {\n\ttls {\n\t\tdns hetzner {file."+token+"}\n\t}\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	run := func(args ...string) (string, error) {
 		var err error
 		out := test_commands.CaptureStdout(t, func() { err = runIngress(append([]string{"validate", "-config", cfg}, args...)) })

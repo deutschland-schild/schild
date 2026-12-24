@@ -1,4 +1,4 @@
-package start_checks
+package ingress_command
 
 import (
 	"fmt"
@@ -22,7 +22,7 @@ func TestIngressValidateFileAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	caddyfile := "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\tlog {\n\t\toutput file " + filepath.Join(logs, "new", "a.log") + "\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n"
-	cfg := writeStandalone(t, caddyfile)
+	cfg := test_commands.WriteStandalone(t, caddyfile)
 	old := readUnitSandbox
 	defer func() { readUnitSandbox = old }()
 	readUnitSandbox = func() unitSandbox { return unitSandbox{Known: true} }

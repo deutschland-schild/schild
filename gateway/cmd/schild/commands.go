@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog/audit_command"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/ingress_command"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/start_checks"
 	"github.com/deutschland-schild/schild/gateway/internal/core/status_command"
@@ -35,7 +36,7 @@ SCHILD_HOST_AGENTS=1, SCHILD_EVENTS_NDJSON_DIR, SCHILD_CROWDSEC_HUB_URL.`
 // hostCommands are the commands schild adds to those of Caddy.
 var hostCommands = []command_line.Command{
 	start_checks.PreflightCommand,
-	start_checks.IngressCommand,
+	ingress_command.IngressCommand,
 	status_command.StatusCommand,
 	front_command.FrontCommand,
 	status_command.HealthCommand,

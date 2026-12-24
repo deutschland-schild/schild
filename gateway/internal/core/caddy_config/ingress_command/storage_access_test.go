@@ -1,4 +1,4 @@
-package start_checks
+package ingress_command
 
 import (
 	"errors"
@@ -17,12 +17,12 @@ const readyCaddyfile = "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\
 // TestIngressValidateAdvice: `schild ingress validate` prints the lines to
 // add when a site lacks the directive, and counts the stored certificates.
 func TestIngressValidateAdvice(t *testing.T) {
-	bad := writeStandalone(t, "http://shop.example.de:18080 {\n\treverse_proxy 127.0.0.1:9\n}\n")
+	bad := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\treverse_proxy 127.0.0.1:9\n}\n")
 	out := test_commands.CaptureStdout(t, func() { _ = runIngress([]string{"validate", "-config", bad, "-adapt-only"}) })
 	if !strings.Contains(out, "        import schild\n      - shop.example.de\n") || !strings.Contains(out, "(schild) {") {
 		t.Errorf("no advice:\n%s", out)
 	}
-	good := writeStandalone(t, readyCaddyfile)
+	good := test_commands.WriteStandalone(t, readyCaddyfile)
 	out = test_commands.CaptureStdout(t, func() { _ = runIngress([]string{"validate", "-config", good, "-adapt-only"}) })
 	if strings.Contains(out, "add to ") || strings.Contains(out, "certificates:") {
 		t.Errorf("ready Caddyfile, empty storage, -adapt-only:\n%s", out)
@@ -53,7 +53,7 @@ func TestIngressValidateStorageAccess(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root may read everything")
 	}
-	cfg := writeStandalone(t, readyCaddyfile)
+	cfg := test_commands.WriteStandalone(t, readyCaddyfile)
 	root := filepath.Join(filepath.Dir(cfg), "caddy")
 	old := readUnitSandbox
 	defer func() { readUnitSandbox = old }()
@@ -164,7 +164,7 @@ func TestIngressValidateUnitSandbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	logFile := filepath.Join(logs, "access.log")
-	cfg := writeStandalone(t, "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\tlog {\n\t\toutput file "+logFile+"\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
+	cfg := test_commands.WriteStandalone(t, "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\tlog {\n\t\toutput file "+logFile+"\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
 	old := readUnitSandbox
 	defer func() { readUnitSandbox = old }()
 	run := func(u unitSandbox) (string, error) {
@@ -237,7 +237,7 @@ func TestIngressValidateDataDir(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root may write everywhere")
 	}
-	cfg := writeStandalone(t, readyCaddyfile)
+	cfg := test_commands.WriteStandalone(t, readyCaddyfile)
 	dir := filepath.Dir(cfg)
 	data := filepath.Join(dir, "data")
 	// The storage inside the data directory, as in the image.
@@ -340,7 +340,7 @@ func TestIngressValidateStorageLink(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root may read everything")
 	}
-	cfg := writeStandalone(t, readyCaddyfile)
+	cfg := test_commands.WriteStandalone(t, readyCaddyfile)
 	root := filepath.Join(filepath.Dir(cfg), "caddy")
 	target := filepath.Join(t.TempDir(), "real")
 	cert := filepath.Join(target, "certificates", "local", "shop.example.de")

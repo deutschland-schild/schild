@@ -9,33 +9,11 @@ import (
 	"slices"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
-
-// checkCaddyfile is the preflight part of ingress mode (ADR-0014): the Caddyfile
-// exists, adapts with the stock adapter and every site that reaches a
-// backend uses the schild directive. print writes the result (schild
-// preflight); otherwise only the error is returned. loaded are the modules of the config.
-func checkCaddyfile(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory, print bool) error {
-	if !cfg.CaddyIngress() {
-		return nil
-	}
-	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, loaded)
-	if print {
-		if note != "" {
-			fmt.Printf("  NOTE      %s\n", note)
-		}
-		caddy_config.PrintCaddyfileCheck(os.Stdout, cfg, ing, err)
-	}
-	if err != nil {
-		return fmt.Errorf("ingress: %w", err)
-	}
-	return nil
-}
 
 // localChecks are the notes of `schild preflight` beyond the key check:
 // data dir, the lines of the modules and listen addresses (ADR-0014). The error is that of

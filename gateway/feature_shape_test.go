@@ -316,7 +316,7 @@ var coreStillImports = map[string][]string{
 	"internal/core/gateway_of_config":      {"cluster", "hot_path"},
 	"internal/core/modules":                {"storage"},
 	"internal/core/released_clients":       {"storage"},
-	"internal/core/start_checks":           {"dashboard", "monitoring", "storage"},
+	"internal/core/start_checks":           {"dashboard", "storage"},
 	"internal/core/status_command":         {"allowlist", "dashboard", "storage"},
 }
 

@@ -9,9 +9,11 @@ import (
 	"os"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -35,7 +37,7 @@ func runPreflight(args []string) error {
 	if err != nil {
 		return err
 	}
-	loaded, err := checkModules(*cfgPath, cfg)
+	loaded, err := caddy_config.CheckModules(*cfgPath, cfg)
 	if err != nil {
 		return err
 	}
@@ -49,8 +51,8 @@ func runPreflight(args []string) error {
 	for _, n := range notes {
 		fmt.Printf("  %s\n", n)
 	}
-	ingressErr := checkCaddyfile(cfg, dir, loaded, true)
-	budgetErr := checkDiskBudget(*cfgPath, cfg, dir, true)
+	ingressErr := caddy_config.CheckCaddyfileBeforeStart(os.Stdout, cfg, dir, loaded)
+	budgetErr := diskbudget.CheckBeforeStart(os.Stdout, budgetCheck, *cfgPath, cfg, dir)
 	pf.Print(os.Stdout)
 	if err := pf.Err(); err != nil {
 		return err

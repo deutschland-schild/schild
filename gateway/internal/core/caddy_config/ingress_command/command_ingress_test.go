@@ -1,6 +1,7 @@
-package start_checks
+package ingress_command
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,37 +13,21 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 )
 
-func writeStandalone(t *testing.T, caddyfile string) string {
-	t.Helper()
-	dir := t.TempDir()
-	cf := filepath.Join(dir, "Caddyfile")
-	if err := os.WriteFile(cf, []byte(caddyfile), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg := "config_version: 0\nprofile: production\nnode_name: web-1\ningress:\n  caddyfile: " + cf +
-		"\n  storage: " + filepath.Join(dir, "caddy") + "\nstorage:\n  path: " + filepath.Join(dir, "data") + "\n"
-	p := filepath.Join(dir, "schild.yaml")
-	if err := os.WriteFile(p, []byte(cfg), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
-
 func TestIngressValidate(t *testing.T) {
-	good := writeStandalone(t, "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\treverse_proxy 127.0.0.1:9\n}\n")
+	good := test_commands.WriteStandalone(t, "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	if err := runIngress([]string{"validate", "-config", good}); err != nil {
 		t.Fatal(err)
 	}
 	if err := runIngress([]string{"validate", "-config", good, "-adapt-only"}); err != nil {
 		t.Fatal(err)
 	}
-	bad := writeStandalone(t, "http://shop.example.de:18080 {\n\treverse_proxy 127.0.0.1:9\n}\n")
+	bad := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\treverse_proxy 127.0.0.1:9\n}\n")
 	if err := runIngress([]string{"validate", "-config", bad}); err == nil || !strings.Contains(err.Error(), "without schild") {
 		t.Fatalf("unprotected site: %v", err)
 	}
 	// ADR-0014 amendment: a rewrite before schild is refused with the contract
 	// message, one REFUSE line per finding.
-	hidden := writeStandalone(t, "http://shop.example.de:18080 {\n\troute {\n\t\trewrite * /hidden?\n\t\tschild\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n")
+	hidden := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\troute {\n\t\trewrite * /hidden?\n\t\tschild\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\n")
 	var err error
 	out := test_commands.CaptureStdout(t, func() { err = runIngress([]string{"validate", "-config", hidden, "-adapt-only"}) })
 	if err == nil || !strings.Contains(err.Error(), ingress.CodeRewriteBeforeSchild) {
@@ -53,10 +38,10 @@ func TestIngressValidate(t *testing.T) {
 	if !strings.Contains(out, "  REFUSE    "+want+"\n") || !strings.Contains(out, "result: REFUSE (Caddyfile)") {
 		t.Fatalf("missing %q in:\n%s", want, out)
 	}
-	if hc, _, _ := config_file.Load(hidden); checkCaddyfile(hc, t.TempDir(), nil, false) == nil {
+	if hc, _, _ := config_file.Load(hidden); caddy_config.CheckCaddyfileBeforeStart(io.Discard, hc, t.TempDir(), nil) == nil {
 		t.Fatal("preflight accepted a rewrite before schild")
 	}
-	broken := writeStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\treverse_proxy\n")
+	broken := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\treverse_proxy\n")
 	if err := runIngress([]string{"validate", "-config", broken}); err == nil {
 		t.Fatal("broken Caddyfile accepted")
 	}
@@ -65,11 +50,11 @@ func TestIngressValidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := checkCaddyfile(cfg, t.TempDir(), nil, true); err != nil {
+	if err := caddy_config.CheckCaddyfileBeforeStart(os.Stdout, cfg, t.TempDir(), nil); err != nil {
 		t.Fatal(err)
 	}
 	cfg, _, _ = config_file.Load(bad)
-	if err := checkCaddyfile(cfg, t.TempDir(), nil, false); err == nil {
+	if err := caddy_config.CheckCaddyfileBeforeStart(io.Discard, cfg, t.TempDir(), nil); err == nil {
 		t.Fatal("preflight accepted an unprotected site")
 	}
 }
@@ -77,11 +62,11 @@ func TestIngressValidate(t *testing.T) {
 // TestDeployExample keeps deploy/schild.standalone.yaml and
 // deploy/Caddyfile.ingress valid together (adapt and directive check).
 func TestDeployExample(t *testing.T) {
-	cf, err := filepath.Abs("../../../deploy/Caddyfile.ingress")
+	cf, err := filepath.Abs("../../../../deploy/Caddyfile.ingress")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile("../../../deploy/schild.standalone.yaml")
+	b, err := os.ReadFile("../../../../deploy/schild.standalone.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +93,7 @@ func TestDeployExample(t *testing.T) {
 // warning with the contract message and a copytruncate logrotate rule,
 // never an error (the result and the exit code stay PASS).
 func TestIngressValidateLogRollDisabled(t *testing.T) {
-	cfg := writeStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_disabled\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
+	cfg := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_disabled\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
 	var err error
 	out := test_commands.CaptureStdout(t, func() { err = runIngress([]string{"validate", "-config", cfg, "-adapt-only"}) })
 	if err != nil {
@@ -132,7 +117,7 @@ func TestIngressValidateLogRollDisabled(t *testing.T) {
 // no data directory.
 func TestIngressValidateNoSideEffects(t *testing.T) {
 	logs := t.TempDir()
-	cfg := writeStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\tlog {\n\t\toutput file "+filepath.Join(logs, "sub", "access.log")+"\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
+	cfg := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\tlog {\n\t\toutput file "+filepath.Join(logs, "sub", "access.log")+"\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
 	var err error
 	out := test_commands.CaptureStdout(t, func() { err = runIngress([]string{"validate", "-config", cfg}) })
 	if err != nil || !strings.Contains(out, "caddy provisioning: valid") {
