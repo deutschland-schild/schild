@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 )
 
 // OncePerPeriod is oncePerPeriod (jobs.go).

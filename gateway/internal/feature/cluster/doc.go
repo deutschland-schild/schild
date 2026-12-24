@@ -16,8 +16,9 @@
 // HasGroup, nil on a gateway that runs alone:
 //
 //   - Records, Routes, Files: what is shared as records, and the certificates
-//   - Jobs: work that one gateway does for all
 //   - Status, Reasons, Erased: what the dashboard shows of the group
+//
+// HasJobsOfGroup is for work that one gateway does for all.
 //
 // The operator uses `schild cluster` on the host.
 //

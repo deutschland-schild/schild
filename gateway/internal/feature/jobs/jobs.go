@@ -37,20 +37,6 @@ type Lead interface {
 	Settle() time.Duration
 }
 
-// SharesJobs is the module that has the gateways of a group run a job once for all of them.
-type SharesJobs interface {
-	// JobsOfGroup returns where the group keeps the notes and who may run a job. inGroup is
-	// false for a gateway that runs alone. The node of the group has started before.
-	JobsOfGroup() (notes Store, lead Lead, inGroup bool)
-}
-
-// NoGroup stands in when the build has no group.
-var NoGroup SharesJobs = noGroup{}
-
-type noGroup struct{}
-
-func (noGroup) JobsOfGroup() (Store, Lead, bool) { return nil, nil, false }
-
 // Task is one named task.
 type Task struct {
 	// Name: 1 to MaxName of a-z, 0-9, "_", "-". The same on every node.

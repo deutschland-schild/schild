@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 

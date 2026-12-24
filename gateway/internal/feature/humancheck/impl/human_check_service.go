@@ -10,7 +10,6 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -18,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/for_dashboard_api"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 )
 
 // HumanCheckService is the browser check of one config: what the gate asks, and the

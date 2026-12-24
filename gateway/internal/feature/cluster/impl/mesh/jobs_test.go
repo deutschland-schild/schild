@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/core/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 )
 
 // The node that runs a task for the group goes away in the middle of a run.
