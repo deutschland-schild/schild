@@ -27,7 +27,7 @@ func (m *DynamicRoutesState) loadRoutes(all []routes.Route) error {
 	if f := testRouteSwap.Load(); f != nil {
 		(*f)(m.core.DataDir)
 	}
-	loaded, err := m.core.Caddyfile.LoadAdditional(routes.RenderCaddyfile(all))
+	loaded, err := m.core.Caddyfile.LoadSiteBlocks(routes.RenderCaddyfile(all))
 	if err != nil {
 		return err
 	}
@@ -199,7 +199,7 @@ func (m *DynamicRoutesState) startLoad() {
 	m.viewLock.Lock()
 	defer m.viewLock.Unlock()
 	load, _ := resolveRoutes(m.view, m.order)
-	running, ok := m.core.Caddyfile.Additional()
+	running, ok := m.core.Caddyfile.AddedSiteBlocks()
 	if !ok {
 		return // Caddy has not started its first config yet: look again
 	}

@@ -12,7 +12,7 @@
 //
 //  1. Read the Caddyfile that ingress.caddyfile names, or take listen.proxy and upstream.url
 //     as the one site.
-//  2. Put the site blocks of a module behind it (modules.HasCaddyfile).
+//  2. Put the site blocks of a module behind it (modules.AddsSiteBlocks).
 //  3. Let Caddy's own adapter make JSON of both, and set the root of the certificate storage.
 //  4. Let every module change its part (modules.ChangesCaddyConfig).
 //  5. Check that schild protects every site, harden the config, and give each site the name

@@ -14,7 +14,7 @@ The request path is one chain, top-down, and imports only point down:
 
 | Layer | Package | You touch it when… |
 | --- | --- | --- |
-| Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `Guard`, `HasCaddyfile`, …) |
+| Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `Guard`, `AddsSiteBlocks`, …) |
 | Request gate | `internal/core/gate` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
 | Core | `internal/core/*` | Changing what every feature needs: `caddy_config`, `caddymodule`, `store`, `auditlog`, `eventlog`, `sites`, `limits/connlimit`, `limits/waitpage`, `jobs`, `metrics`, `stats`, `ratelog`, `memlimit`, `diskbudget`, `host_commands` |
 | Protections | `internal/feature/*` | Adding or changing one self-contained protection: `accesslock`, `allowlist`, `behaviour`, `blocks`, `crawlers`, `humancheck` |

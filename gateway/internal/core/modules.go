@@ -63,7 +63,7 @@ type moduleSet struct {
 	// group is the module that shares with the other gateways.
 	group group.HasGroup
 	// caddyfile changes the Caddyfile while the gateway runs.
-	caddyfile          modules.ChangesCaddyfile
+	caddyfile          modules.LoadsSiteBlocks
 	takeSettings       []modules.TakesSettings
 	locksWebsites      []modules.LocksWebsites
 	pausesChanges      []modules.PausesChangesDuringReload
@@ -183,7 +183,7 @@ func (set *moduleSet) connect() (err error) {
 	if set.group, err = modules.FindOrAbsent(set.running, group.Alone); err != nil {
 		return err
 	}
-	if set.caddyfile, err = modules.FindOrAbsent(set.running, modules.NoCaddyfileChanges); err != nil {
+	if set.caddyfile, err = modules.FindOrAbsent(set.running, modules.NeverLoadsSiteBlocks); err != nil {
 		return err
 	}
 	if _, err = modules.FindOrAbsent[agentapi.HasSwitch](set.running, nil); err != nil {

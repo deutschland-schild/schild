@@ -96,7 +96,7 @@ func (s *DynamicRoutesService) load(ctx context.Context) {
 var (
 	_ modules.SchildService                = (*DynamicRoutesService)(nil)
 	_ modules.ConnectsToOthers             = (*DynamicRoutesService)(nil)
-	_ modules.ChangesCaddyfile             = (*DynamicRoutesService)(nil)
+	_ modules.LoadsSiteBlocks              = (*DynamicRoutesService)(nil)
 	_ dynamic_routes.DynamicRoutes         = (*DynamicRoutesService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*DynamicRoutesService)(nil)
 	_ cluster.TakesGroupRoutes             = (*DynamicRoutesService)(nil)

@@ -17,9 +17,9 @@ type fakeCaddy struct {
 	end  func()
 }
 
-func (c *fakeCaddy) Additional() (string, bool) { return c.text, true }
+func (c *fakeCaddy) AddedSiteBlocks() (string, bool) { return c.text, true }
 
-func (c *fakeCaddy) LoadAdditional(text string) (bool, error) {
+func (c *fakeCaddy) LoadSiteBlocks(text string) (bool, error) {
 	c.end()
 	c.text = text
 	return false, nil

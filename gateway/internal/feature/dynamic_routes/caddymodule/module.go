@@ -30,7 +30,7 @@ func (*DynamicRoutesServiceFactory) CaddyModule() caddy.ModuleInfo {
 
 // Caddyfile returns the added websites, so that a start or a reload serves them
 // from its first moment.
-func (*DynamicRoutesServiceFactory) Caddyfile(dataDir string) (string, error) {
+func (*DynamicRoutesServiceFactory) SiteBlocks(dataDir string) (string, error) {
 	return impl.CaddyfileOfStoredRoutes(dataDir)
 }
 
@@ -41,5 +41,5 @@ func (*DynamicRoutesServiceFactory) Build(_ context.Context, c modules.SchildCor
 
 var (
 	_ modules.SchildServiceFactory = (*DynamicRoutesServiceFactory)(nil)
-	_ modules.HasCaddyfile         = (*DynamicRoutesServiceFactory)(nil)
+	_ modules.AddsSiteBlocks       = (*DynamicRoutesServiceFactory)(nil)
 )

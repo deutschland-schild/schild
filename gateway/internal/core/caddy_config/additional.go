@@ -12,23 +12,23 @@ import (
 // `schild reload` too, where no module of a config is made, so it asks the
 // modules of the build.
 func AdditionalCaddyfile(dataDir string) (string, error) {
-	m, err := caddyfileModule(caddymodule.Modules())
+	m, err := siteBlocksModule(caddymodule.Modules())
 	if m == nil || err != nil {
 		return "", err
 	}
-	return m.Caddyfile(dataDir)
+	return m.SiteBlocks(dataDir)
 }
 
-// caddyfileModule is the one module of build with such config, nil for none.
-func caddyfileModule(build map[string]modules.SchildServiceFactory) (modules.HasCaddyfile, error) {
-	var found modules.HasCaddyfile
+// siteBlocksModule is the one module of build with such config, nil for none.
+func siteBlocksModule(build map[string]modules.SchildServiceFactory) (modules.AddsSiteBlocks, error) {
+	var found modules.AddsSiteBlocks
 	for _, m := range build {
-		h, ok := m.(modules.HasCaddyfile)
+		h, ok := m.(modules.AddsSiteBlocks)
 		if !ok {
 			continue
 		}
 		if found != nil {
-			return nil, fmt.Errorf("the build has two modules that add to the Caddyfile, and only one may: %T, %T", found, h)
+			return nil, fmt.Errorf("the build has two modules that add site blocks, and only one may: %T, %T", found, h)
 		}
 		found = h
 	}
