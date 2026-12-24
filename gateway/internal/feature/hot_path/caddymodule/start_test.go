@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 )
 
@@ -13,7 +14,7 @@ import (
 // accepted after its start, through the limiter; closing the listener ends the
 // wait; after a failed start nothing is accepted.
 func TestListenerWaitsForTheStart(t *testing.T) {
-	listen := func(gw *Gateway) net.Listener {
+	listen := func(gw *gateway_of_config.Gateway) net.Listener {
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
@@ -36,7 +37,7 @@ func TestListenerWaitsForTheStart(t *testing.T) {
 		return got
 	}
 
-	gw := &Gateway{Started: make(chan struct{})}
+	gw := &gateway_of_config.Gateway{Started: make(chan struct{})}
 	ln := listen(gw)
 	got := accept(ln)
 	c, err := net.Dial("tcp", ln.Addr().String())
@@ -60,7 +61,7 @@ func TestListenerWaitsForTheStart(t *testing.T) {
 		t.Fatalf("the connection passed the limiter by: %T", a.c)
 	}
 
-	ln = listen(&Gateway{Started: make(chan struct{})})
+	ln = listen(&gateway_of_config.Gateway{Started: make(chan struct{})})
 	got = accept(ln)
 	if err := ln.Close(); err != nil {
 		t.Fatal(err)
@@ -69,7 +70,7 @@ func TestListenerWaitsForTheStart(t *testing.T) {
 		t.Fatalf("after Close: %v", a.err)
 	}
 
-	failed := &Gateway{Started: make(chan struct{})}
+	failed := &gateway_of_config.Gateway{Started: make(chan struct{})}
 	close(failed.Started)
 	if a := <-accept(listen(failed)); !errors.Is(a.err, net.ErrClosed) {
 		t.Fatalf("after a failed start: %v", a.err)

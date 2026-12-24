@@ -15,6 +15,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 )
 
 // TestSiteBlocksRealWorld runs the Caddyfiles of the FEAT-11/FEAT-04 measurement
@@ -163,7 +164,7 @@ a.example.org {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p := writeFile(t, t.TempDir(), "Caddyfile", "{\n\tadmin off\n}\n"+tc.caddyfile+"\n")
+			p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", "{\n\tadmin off\n}\n"+tc.caddyfile+"\n")
 			ing, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: t.TempDir(), Unprotected: tc.unprotected})
 			if err != nil {
 				t.Fatal(err)
@@ -208,7 +209,7 @@ func hostPort(a string) string {
 
 func TestSiteBlocksDeriveWebsites(t *testing.T) {
 	dir := t.TempDir()
-	p := writeFile(t, dir, "Caddyfile", `{
+	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", `{
 	admin off
 }
 (protect) {

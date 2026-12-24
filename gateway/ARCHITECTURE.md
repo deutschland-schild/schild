@@ -14,7 +14,7 @@ needs, and features that can be left out. Every feature but `waf_crowdsec` and
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | The wiring root, and what every feature needs: the Caddy modules (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile (`caddy_config`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `stats`, `released_clients`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
+| `core/` | The wiring root, and what every feature needs: the config of Caddy for one application and the modules of the build (`caddymodule`), how a Caddy module finds the gateway of its config (`gateway_of_config`), the way of a config to Caddy with the checks of a Caddyfile (`caddy_config`), `store` (SQLite), what deletes old data (`storage/retention`), `auditlog`, `eventlog`, `sites`, `stats`, `released_clients`, `diskbudget`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
 | `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/gate`), the limits of connections and memory and the waiting page (`impl/admission`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `servercheck`, `setup_wizard` (`schild init`, commands only), `waf`, `waf_crowdsec` |
 | `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
@@ -35,7 +35,7 @@ round.
 ## 2. How a request travels
 
 Caddy terminates HTTP and calls the module `http.handlers.schild`
-(`core/caddymodule`), which got the one `gate.Gate` from the app module `schild`
+(`feature/hot_path/caddymodule`), which got the one `gate.Gate` from the app module `schild`
 when Caddy provisioned the config.
 Inside `Gate.Serve` the request moves through these stages:
 
@@ -79,8 +79,7 @@ A module offers management endpoints by returning them: `DashboardEndpoints()`,
 `IntegrationEndpoints()` and `AgentEndpoints()` return a list of the type `Endpoint`
 of that API. The API collects them and knows no single module.
 
-`core/caddymodule`, `caddyplugin` and the package `caddymodule` of a module keep
-the Caddy-style `init()` calls because they only register with Caddy.
+`caddyplugin` and the package `caddymodule` of a module keep the Caddy-style `init()` calls because they only register with Caddy.
 
 **Modules.** A feature that a build can leave out is a Caddy module
 `schild.<name>` (RFC-0153, phase 4). `caddyplugin/standard` lists them all, and
@@ -251,7 +250,8 @@ gateways and measure time windows, so they run in `gateway-test` as
 | What the gate asks its modules | [internal/feature/hot_path/impl/gate/model.go](internal/feature/hot_path/impl/gate/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |
-| Caddy module | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
+| Caddy handler and directive | [internal/feature/hot_path/caddymodule/handler.go](internal/feature/hot_path/caddymodule/handler.go) |
+| Config of Caddy for one application | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
 | Caddyfile of the operator | [internal/core/caddy_config/doc.go](internal/core/caddy_config/doc.go) |
 | WAF engine and rule sets | [internal/feature/waf/impl/engine/instance.go](internal/feature/waf/impl/engine/instance.go) |
 | One feature, start to finish | [internal/feature/crawlers/impl/crawlers_service.go](internal/feature/crawlers/impl/crawlers_service.go) |

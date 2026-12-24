@@ -1,18 +1,16 @@
 // Package caddymodule embeds Caddy v2 as the HTTP server of `schild run`.
-// Schild's request path is the Caddy module http.handlers.schild. Two ways to
+// Every request passes the Caddy module http.handlers.schild. Two ways to
 // load it:
 //
 //   - Proxy mode (listen.proxy + upstream): BuildConfig renders one route,
 //     schild before reverse_proxy, TLS terminates in front of schild.
 //   - Ingress mode (ingress.caddyfile, ADR-0014): the operator's Caddyfile
 //     is adapted with Caddy's stock Caddyfile adapter and every site block
-//     uses the Caddyfile directive `schild` (ingress.go, directive.go). Caddy
-//     does TLS and ACME as stock Caddy of the pinned version.
+//     uses the Caddyfile directive `schild` (core/caddy_config). Caddy does TLS and
+//     ACME as stock Caddy of the pinned version.
 //
-// Every http.handlers.schild instance of every config load gets its gate from
-// the app module schild (gateway/caddyplugin), which keeps it across reloads:
-// a second load never creates a second gate or resets counters. The gate itself stays independent of Caddy (internal/feature/hot_path/impl/gate uses
-// plain net/http); this package is only the adapter.
+// The handler, the directive and the wrapper around the connections are modules
+// of the hot path (internal/feature/hot_path/caddymodule).
 //
 // Standard Caddy modules are compiled in as in the stock `caddy` binary
 // (modules/standard), so a Caddyfile behaves as with stock Caddy for
@@ -25,14 +23,9 @@
 package caddymodule
 
 import (
-	"bufio"
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -40,296 +33,9 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 	_ "github.com/caddyserver/caddy/v2/caddyconfig/httpcaddyfile" // stock Caddyfile adapter
-	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
-	_ "github.com/caddyserver/caddy/v2/modules/standard" // every module of the stock caddy binary
-	_ "github.com/corazawaf/coraza-caddy/v2"             // stock http.handlers.waf for custom routes
-
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
+	_ "github.com/caddyserver/caddy/v2/modules/standard"          // every module of the stock caddy binary
+	_ "github.com/corazawaf/coraza-caddy/v2"                      // stock http.handlers.waf for custom routes
 )
-
-func init() { caddy.RegisterModule(Handler{}) }
-
-// Gateway is the gateway of a config for the modules of this package. The app
-// module schild sets the fields in its Start and then closes Started. Caddy
-// starts its apps in random order, so the HTTP app may be there first: read
-// the fields after Started only.
-type Gateway struct {
-	Started chan struct{}
-	Gate    *gate.Gate // nil: the start failed
-	Conns   *connlimit.Limiter
-	Group   cluster.Files // nil: this gateway is alone
-}
-
-// startWait bounds how long a request waits for the start of the gateway.
-var startWait = 10 * time.Second
-
-// gate is the gate of a request, nil when the gateway does not start.
-func (g *Gateway) gate(ctx context.Context) *gate.Gate {
-	select {
-	case <-g.Started: // always, but for the first moments of the process
-		return g.Gate
-	default:
-	}
-	ctx, cancel := context.WithTimeout(ctx, startWait)
-	defer cancel()
-	select {
-	case <-g.Started:
-		return g.Gate
-	case <-ctx.Done():
-		return nil
-	}
-}
-
-// ExternalProvider is implemented by the app module `schild` of
-// gateway/caddyplugin, where the modules of this package find the gateway.
-type ExternalProvider interface {
-	// Acquire returns the gateway of the schild.yaml config names (the
-	// `config` option of the directive; "" is the default schild.yaml). It
-	// starts nothing.
-	Acquire(config string) (*Gateway, error)
-}
-
-// externalProviderName is the module ID of that app module.
-const externalProviderName = "schild"
-
-// standIn takes the place of the app module schild while ValidateIngress
-// checks the Caddyfile alone, and in the tests of this package. nil in a
-// gateway.
-var standIn *Gateway
-
-// siteGateway is the gateway for a site with the directive `schild`. The app
-// module schild need not be in the config: Caddy loads it then.
-func siteGateway(ctx caddy.Context, config string) (*Gateway, error) {
-	if standIn != nil {
-		return standIn, nil
-	}
-	if _, err := caddy.GetModule(externalProviderName); err != nil {
-		return nil, errors.New("schild: this Caddy has no app module schild: build it with github.com/deutschland-schild/schild/gateway/caddyplugin/standard, or run schild(1)")
-	}
-	if len(ctx.Modules()) == 0 { // Provision called by hand, ctx.App would panic
-		return nil, errors.New("schild: no config to load the app module schild from")
-	}
-	mod, err := ctx.App(externalProviderName)
-	if err != nil {
-		return nil, fmt.Errorf("schild: loading the app module schild: %w", err)
-	}
-	return acquire(mod, config)
-}
-
-// ConfiguredGateway is the gateway of the config of ctx; nil when the config
-// has no app schild.
-func ConfiguredGateway(ctx caddy.Context) (*Gateway, error) {
-	if standIn != nil {
-		return standIn, nil
-	}
-	mod, err := ctx.AppIfConfigured(externalProviderName)
-	if errors.Is(err, caddy.ErrNotConfigured) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return acquire(mod, "")
-}
-
-func acquire(mod any, config string) (*Gateway, error) {
-	p, ok := mod.(ExternalProvider)
-	if !ok {
-		return nil, fmt.Errorf("schild: the app module schild is another one (%T)", mod)
-	}
-	return p.Acquire(config)
-}
-
-// Handler is the Caddy module http.handlers.schild.
-type Handler struct {
-	// WriteErrors makes the handler write errors of the next handler itself
-	// (plain text) instead of returning them to Caddy. Proxy mode sets it so
-	// the gate records the real upstream status; in ingress mode errors go
-	// back to Caddy so that handle_errors works as in stock Caddy.
-	WriteErrors bool `json:"write_errors,omitempty"`
-
-	// Website is the website of the site block this handler is in (FEAT-04),
-	// set by BindWebsites when schild loads an ingress config, never from
-	// the Caddyfile. Empty: the gate reads the website from the Host.
-	Website string `json:"website,omitempty"`
-
-	// Config is the schild.yaml of an external Caddy built with
-	// gateway/caddyplugin, from the `config` option of the directive:
-	//
-	//	schild {
-	//	    config /etc/schild/schild.yaml
-	//	}
-	//
-	// Empty: the plugin uses $SCHILD_CONFIG, else /etc/schild/schild.yaml.
-	// The standalone `schild` binary ignores it (its configuration is the
-	// schild.yaml `schild run` loaded, and its ingress check refuses the
-	// option).
-	Config string `json:"config,omitempty"`
-
-	gateway *Gateway
-}
-
-// CaddyModule gives the handler a name below http.handlers, where Caddy looks for it.
-func (Handler) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "http.handlers.schild", New: func() caddy.Module { return new(Handler) }}
-}
-
-// Provision finds the gateway of the config. A config without one is
-// refused: a handler without a gate would inspect no request.
-func (h *Handler) Provision(ctx caddy.Context) (err error) {
-	h.gateway, err = siteGateway(ctx, h.Config)
-	return err
-}
-
-// ServeHTTP lets the gate check the request. A panic anywhere below
-// (gate or later handlers) answers this one request with 503 and never stops
-// the server (ADR-0014); http.ErrAbortHandler keeps its meaning.
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
-	if m, _ := caddyhttp.GetVar(r.Context(), passedVar).(*passMark); m != nil && m.matches(r) {
-		// schild already inspected and passed this very request, as it
-		// looks now, earlier in the chain (typically the site's schild, now
-		// handle_errors' schild after a later handler failed). One request,
-		// one evaluation and one event; the decision stands.
-		return next.ServeHTTP(w, r)
-	}
-	g := h.gateway.gate(r.Context())
-	if g == nil {
-		// Fail closed: no gate, no answer from the application.
-		blockpage.Write(w, r, http.StatusServiceUnavailable, "", time.Now())
-		return nil
-	}
-	// What the gate inspects: Caddy runs handle_errors with the original
-	// method and URI, which may differ from what a route rewrote before the
-	// site's schild. The marker only
-	// skips a second evaluation of the same method and URI.
-	mark := markOf(r)
-	// One re-check state per request, shared by every schild evaluation of
-	// it, so a request schild inspects twice counts once (FEAT-11, FEAT-13 amendment).
-	st, _ := caddyhttp.GetVar(r.Context(), recheckVar).(*gate.Recheck)
-	if st == nil {
-		st = gate.NewRecheck()
-		caddyhttp.SetVar(r.Context(), recheckVar, st)
-	}
-	tw := &trackWriter{ResponseWriter: w}
-	defer func() {
-		rec := recover()
-		if rec == nil {
-			return
-		}
-		if rec == http.ErrAbortHandler { //nolint:errorlint // sentinel compared as net/http does
-			panic(rec)
-		}
-		if g.Log != nil {
-			ratelog.Error(g.Log, "schild handler panic recovered, answered 503", "panic", fmt.Sprint(rec), "path", r.URL.Path)
-		}
-		if g.Metrics != nil {
-			g.Metrics.HardLimits.WithLabelValues("panic").Inc()
-		}
-		g.RecordPanic(r)
-		if tw.wrote {
-			// The response has started: abort it rather than corrupt it.
-			panic(http.ErrAbortHandler)
-		}
-		blockpage.Write(tw.ResponseWriter, r, http.StatusServiceUnavailable, "", time.Now())
-		err = nil
-	}()
-	var nextErr error
-	g.ServeRouted(tw, r, http.HandlerFunc(func(w2 http.ResponseWriter, r2 *http.Request) {
-		caddyhttp.SetVar(r2.Context(), passedVar, mark)
-		e := next.ServeHTTP(w2, r2)
-		if e == nil {
-			return
-		}
-		status := http.StatusInternalServerError
-		var he caddyhttp.HandlerError
-		if errors.As(e, &he) && he.StatusCode != 0 {
-			status = he.StatusCode
-		} else if h.WriteErrors {
-			status = http.StatusBadGateway
-		}
-		if status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout {
-			// The proxy got no (timely) answer from the app (FEAT-11).
-			gate.NoteUpstream(w2, status)
-		}
-		if h.WriteErrors {
-			// Write the upstream error ourselves so that the gate records
-			// the real status (Caddy would write it after we return).
-			w2.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w2.WriteHeader(status)
-			_, _ = io.WriteString(w2, http.StatusText(status)+"\n")
-			return
-		}
-		// Ingress mode: Caddy writes the error (handle_errors); the gate
-		// records the status it will get.
-		gate.NoteStatus(w2, status)
-		st.MayFollow()
-		nextErr = e
-	}), st, h.Website)
-	return nextErr
-}
-
-// recheckVar is the Caddy request variable holding the request's
-// *gate.Recheck (unexported to configs as passedVar).
-const recheckVar = "schild.recheck"
-
-// passedVar is the Caddy request variable that marks a request schild has
-// inspected and passed.
-// Its value has an unexported type, so no config (vars, map) can forge it;
-// vars and map only ever store strings or other plain values. Since fix
-// round 3 the mark carries what was inspected (method, request URI, path
-// and query, host, remote address): a later schild skips only when the
-// request still looks the same, else it inspects again.
-const passedVar = "schild.passed"
-
-type passMark struct {
-	method, requestURI, uri, host, remote string
-}
-
-func markOf(r *http.Request) *passMark {
-	return &passMark{method: r.Method, requestURI: r.RequestURI, uri: r.URL.RequestURI(), host: r.Host, remote: r.RemoteAddr}
-}
-
-// matches reports whether r has the method and URI schild inspected.
-// r.URL.RequestURI() covers path and query (the WAF reads RawQuery),
-// RequestURI the raw form Coraza gets.
-func (m *passMark) matches(r *http.Request) bool {
-	return m.method == r.Method && m.requestURI == r.RequestURI && m.uri == r.URL.RequestURI() && m.host == r.Host && m.remote == r.RemoteAddr
-}
-
-// trackWriter remembers whether the response has started, so that a
-// recovered panic only writes a 503 when nothing was sent yet.
-type trackWriter struct {
-	http.ResponseWriter
-	wrote bool
-}
-
-func (t *trackWriter) WriteHeader(code int) {
-	if code >= 200 || code == http.StatusSwitchingProtocols {
-		t.wrote = true
-	}
-	t.ResponseWriter.WriteHeader(code)
-}
-
-func (t *trackWriter) Write(b []byte) (int, error) {
-	t.wrote = true
-	return t.ResponseWriter.Write(b)
-}
-
-func (t *trackWriter) Flush() {
-	t.wrote = true
-	_ = http.NewResponseController(t.ResponseWriter).Flush()
-}
-
-func (t *trackWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
-	t.wrote = true
-	return http.NewResponseController(t.ResponseWriter).Hijack()
-}
-
-func (t *trackWriter) Unwrap() http.ResponseWriter { return t.ResponseWriter }
 
 // CaddyVersion is the version of the embedded Caddy (module version from the
 // build info; "unknown" without it).
@@ -428,10 +134,3 @@ func httpApp(server map[string]any, grace time.Duration) map[string]any {
 	}
 	return h
 }
-
-var (
-	_ caddy.Provisioner           = (*Handler)(nil)
-	_ caddyhttp.MiddlewareHandler = (*Handler)(nil)
-	_ http.Flusher                = (*trackWriter)(nil)
-	_ http.Hijacker               = (*trackWriter)(nil)
-)

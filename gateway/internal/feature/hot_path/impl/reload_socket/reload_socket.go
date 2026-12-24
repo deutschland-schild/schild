@@ -1,19 +1,5 @@
-package caddymodule
-
-import (
-	"context"
-	"errors"
-	"net"
-	"reflect"
-	"slices"
-	"sync"
-	"sync/atomic"
-	"time"
-
-	"github.com/caddyserver/caddy/v2"
-)
-
-// One listening socket over every config load (FEAT-01).
+// Package reload_socket keeps one listening socket per address over every config load
+// (FEAT-01).
 //
 // Caddy opens a second socket for the same address with SO_REUSEPORT when it
 // loads a config, and closes the first one. The kernel resets what waits in
@@ -21,7 +7,7 @@ import (
 // visitors their connection: 1 to 5 of 4200 requests over 20 reloads.
 //
 // So the first socket of an address stays open for as long as any config
-// listens there, and a program on the socket group (socket_linux.go) sends
+// listens there, and a program on the socket group (first_takes_all_linux.go) sends
 // every connection to it. The sockets of later configs stay empty, and
 // closing them resets nothing. The connections go to the config that runs.
 //
@@ -29,14 +15,25 @@ import (
 // has accepted and whose first request it reads at that moment, without an
 // answer. So before Caddy stops the config before it, a new config that has
 // started takes the connections alone, and waits until the old one has read
-// the first request of those it has (takeOver). The wait is a time and no
+// the first request of those it has (TakeOver). The wait is a time and no
 // proof: a goroutine that pauses for longer than quietFor at that point
 // still loses its request.
+package reload_socket
 
-// keepSocket returns ln on the socket of its address that stays open, or ln
+import (
+	"errors"
+	"net"
+	"reflect"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// KeepSocket returns ln on the socket of its address that stays open, or ln
 // itself where that does not work (no TCP, not Linux, Multipath TCP, which
 // schild turns off: cmd/schild/main.go).
-func keepSocket(ln net.Listener, ka net.KeepAliveConfig, fresh *atomic.Int64) net.Listener {
+func KeepSocket(ln net.Listener, ka net.KeepAliveConfig, fresh *atomic.Int64) net.Listener {
 	tl := tcpListenerOf(ln)
 	if tl == nil {
 		return ln
@@ -135,7 +132,11 @@ func (a *acceptor) run() {
 			}
 			// Out of descriptors and the like: as net/http does it.
 			wait = min(max(2*wait, 5*time.Millisecond), time.Second)
-			time.Sleep(wait)
+			select {
+			case <-a.done:
+				return
+			case <-time.After(wait):
+			}
 			continue
 		}
 		wait = 0
@@ -172,7 +173,7 @@ type generation struct {
 	ka net.KeepAliveConfig
 	// fresh counts the connections of the server that have sent no request.
 	fresh *atomic.Int64
-	deaf  chan struct{} // closed: takes no more connections (takeOver)
+	deaf  chan struct{} // closed: takes no more connections (TakeOver)
 	once  sync.Once
 	done  chan struct{}
 }
@@ -236,11 +237,11 @@ const takeOverWait = 2 * time.Second
 // this long.
 const quietFor = 500 * time.Millisecond
 
-// takeOver leaves the connections of every address to its newest config, and
+// TakeOver leaves the connections of every address to its newest config, and
 // waits until the configs before it have read the first request of the
 // connections they have. Called when the new config has started and before
 // the old one stops.
-func takeOver() {
+func TakeOver() {
 	var old []*generation
 	acceptors.mu.Lock()
 	for _, a := range acceptors.m {
@@ -266,20 +267,13 @@ func takeOver() {
 	// connection the old config has accepted and not yet counted.
 	const step = 20 * time.Millisecond
 	calm := time.Duration(0)
-	for end := time.Now().Add(takeOverWait); time.Now().Before(end) && calm < quietFor; time.Sleep(step) {
+	ticks := time.NewTicker(step)
+	defer ticks.Stop()
+	for end := time.Now().Add(takeOverWait); time.Now().Before(end) && calm < quietFor; <-ticks.C {
 		if slices.ContainsFunc(old, func(g *generation) bool { return g.fresh.Load() > 0 }) {
 			calm = 0
 		} else {
 			calm += step
 		}
 	}
-}
-
-// onStarted runs takeOver when the config that provisions it has started.
-type onStarted struct{}
-
-// Handle runs after the new config has started and before the old one stops.
-func (onStarted) Handle(context.Context, caddy.Event) error {
-	takeOver()
-	return nil
 }

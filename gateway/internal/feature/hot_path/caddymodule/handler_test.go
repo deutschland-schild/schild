@@ -11,6 +11,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 )
 
@@ -37,7 +38,7 @@ func TestHandlerWithoutGateAnswers503(t *testing.T) {
 		return nil
 	})
 	for name, started := range map[string]chan struct{}{"failed": failed, "too late": make(chan struct{})} {
-		h := &Handler{gateway: &Gateway{Started: started}}
+		h := &Handler{gateway: &gateway_of_config.Gateway{Started: started}}
 		rec := httptest.NewRecorder()
 		if err := h.ServeHTTP(rec, httptest.NewRequest("GET", "http://a.example.test/", nil), next); err != nil {
 			t.Fatal(err)
@@ -51,14 +52,14 @@ func TestHandlerWithoutGateAnswers503(t *testing.T) {
 // TestRequestWaitsForTheStart: a request that comes before the gateway gets
 // its gate once it has started.
 func TestRequestWaitsForTheStart(t *testing.T) {
-	gw := &Gateway{Started: make(chan struct{})}
+	gw := &gateway_of_config.Gateway{Started: make(chan struct{})}
 	want := new(gate.Gate)
 	go func() {
 		time.Sleep(20 * time.Millisecond)
 		gw.Gate = want
 		close(gw.Started)
 	}()
-	if got := gw.gate(t.Context()); got != want {
+	if got := gateOf(t.Context(), gw); got != want {
 		t.Fatalf("gate %p, want %p", got, want)
 	}
 }

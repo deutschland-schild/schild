@@ -8,6 +8,10 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // TestRecheckCountsOnce (FEAT-11, FEAT-13 amendment 2026-10-29, contract
@@ -20,7 +24,7 @@ func TestRecheckCountsOnce(t *testing.T) {
 	backend := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "backend %s", r.URL.Path)
 	})}
-	baddr := freePort(t)
+	baddr := testport.Free(t)
 	ln, err := net.Listen("tcp", baddr)
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +32,7 @@ func TestRecheckCountsOnce(t *testing.T) {
 	go func() { _ = backend.Serve(ln) }()
 	defer backend.Close()
 
-	g := testGate(t)
+	g := embedded_caddy.NewGate(t)
 	var mu sync.Mutex
 	var outcomes []string
 	g.Summary = func(outcome, _ string, _ time.Time) {
@@ -36,7 +40,7 @@ func TestRecheckCountsOnce(t *testing.T) {
 		outcomes = append(outcomes, outcome)
 		mu.Unlock()
 	}
-	bind(t, g)
+	embedded_caddy.Bind(t, g)
 	empty := t.TempDir()
 	const attack = "q=%3Cscript%3Ealert(1)%3C%2Fscript%3E&id=1%27%20OR%201%3D1--"
 
@@ -86,29 +90,29 @@ http://a.example.test:%[1]s {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := caddyDir(t)
-			addr := freePort(t)
-			p := port(addr)
+			dir := embedded_caddy.Dir(t)
+			addr := testport.Free(t)
+			p := embedded_caddy.Port(addr)
 			caddyfile := fmt.Sprintf("{\n\tauto_https off\n\thttp_port %[1]s\n}\n\n(schild) {\n\tschild\n}\n"+tc.sites+"\n", p, baddr, filepath.ToSlash(empty))
-			ing, err := PrepareIngress(IngressOptions{Caddyfile: writeFile(t, dir, "Caddyfile", caddyfile), DefaultStorage: filepath.Join(dir, "caddy")})
+			ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile), DefaultStorage: filepath.Join(dir, "caddy")})
 			if ing == nil {
 				t.Fatal(err)
 			}
-			if err := Load(ing.JSON); err != nil {
+			if err := embedded_caddy.Load(ing.JSON); err != nil {
 				t.Fatal(err)
 			}
-			defer Stop()
+			defer embedded_caddy.Stop()
 			c := &http.Client{}
 			// Warm-up: the first request may be retried while Caddy starts.
-			fetch(t, c, "http://"+addr+"/warm", "a.example.test:"+p, nil)
+			embedded_caddy.Fetch(t, c, "http://"+addr+"/warm", "a.example.test:"+p, nil)
 			time.Sleep(50 * time.Millisecond)
 			mu.Lock()
 			outcomes = nil
 			mu.Unlock()
-			e0 := requestsSettled(t, g, 0)
-			r := fetch(t, c, "http://"+addr+tc.path, "a.example.test:"+p, nil)
-			if r.status != tc.status {
-				t.Fatalf("status %d, want %d (%q)", r.status, tc.status, r.body)
+			e0 := embedded_caddy.RequestsSettled(t, g, 0)
+			r := embedded_caddy.Fetch(t, c, "http://"+addr+tc.path, "a.example.test:"+p, nil)
+			if r.Status != tc.status {
+				t.Fatalf("status %d, want %d (%q)", r.Status, tc.status, r.Body)
 			}
 			deadline := time.Now().Add(2 * time.Second)
 			for {
@@ -121,7 +125,7 @@ http://a.example.test:%[1]s {
 				time.Sleep(10 * time.Millisecond)
 			}
 			time.Sleep(50 * time.Millisecond)
-			if n := requestsSettled(t, g, e0+1) - e0; n != 1 {
+			if n := embedded_caddy.RequestsSettled(t, g, e0+1) - e0; n != 1 {
 				t.Fatalf("requests counted %d, want 1", n)
 			}
 			mu.Lock()

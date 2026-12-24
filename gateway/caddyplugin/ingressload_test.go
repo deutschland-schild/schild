@@ -33,6 +33,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"      // the module schild.dashboard
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"       // the handler and the directive
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"     // the module schild.monitoring
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"            // the module schild.waf
 )

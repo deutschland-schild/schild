@@ -298,13 +298,14 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 // TEMPORARY: the list only shrinks. The test fails for a new import, and for one that is
 // gone and still listed.
 var coreStillImports = map[string][]string{
-	"internal/core":                {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "hot_path", "humancheck", "metrics", "monitoring", "waf"},
-	"internal/core/caddymodule":    {"cluster", "hot_path"},
-	"internal/core/diskbudget":     {"monitoring"},
-	"internal/core/caddy_config":   {"cluster"},
-	"internal/core/eventlog":       {"metrics"},
-	"internal/core/start_checks":   {"dashboard", "monitoring"},
-	"internal/core/status_command": {"allowlist", "dashboard"},
+	"internal/core":                   {"agentapi", "allowlist", "behaviour", "bots", "cluster", "crawlers", "dashboard", "geo", "hot_path", "humancheck", "metrics", "monitoring", "waf"},
+	"internal/core/caddymodule":       {"hot_path"},
+	"internal/core/diskbudget":        {"monitoring"},
+	"internal/core/caddy_config":      {"cluster", "hot_path"},
+	"internal/core/eventlog":          {"metrics"},
+	"internal/core/gateway_of_config": {"cluster", "hot_path"},
+	"internal/core/start_checks":      {"dashboard", "monitoring"},
+	"internal/core/status_command":    {"allowlist", "dashboard"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer

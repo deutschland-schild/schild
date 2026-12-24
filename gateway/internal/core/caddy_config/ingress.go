@@ -15,6 +15,7 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -433,7 +434,7 @@ func ValidateIngress(ing *Ingress, fallbackDirs ...string) error {
 	if err := json.Unmarshal(b, &cfg); err != nil {
 		return err
 	}
-	return caddymodule.WithoutGateway(func() error { return caddy.Validate(&cfg) })
+	return gateway_of_config.WithoutGateway(func() error { return caddy.Validate(&cfg) })
 }
 
 // DefaultStorage is the Caddy storage root under the schild data dir.

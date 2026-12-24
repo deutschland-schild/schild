@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule" // the module schild.dashboard
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"  // the directive schild
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 

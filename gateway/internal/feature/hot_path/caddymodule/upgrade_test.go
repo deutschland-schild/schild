@@ -11,6 +11,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // upgradeBackend answers 101 to any upgrade it gets, as an h2c or WebSocket
@@ -45,20 +49,20 @@ func upgradeBackend(t *testing.T) *httptest.Server {
 // the proxy listener and an ingress server have that reader.
 func TestDrainIsBoundedBehindCaddy(t *testing.T) {
 	back := upgradeBackend(t)
-	dir := caddyDir(t)
-	addr := freePort(t)
-	p := port(addr)
-	cf := writeFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n\thttp_port %[1]s\n}\n\nhttp://app.example.test:%[1]s {\n\tschild\n\treverse_proxy %[2]s\n}\n",
+	dir := embedded_caddy.Dir(t)
+	addr := testport.Free(t)
+	p := embedded_caddy.Port(addr)
+	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n\thttp_port %[1]s\n}\n\nhttp://app.example.test:%[1]s {\n\tschild\n\treverse_proxy %[2]s\n}\n",
 		p, strings.TrimPrefix(back.URL, "http://")))
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	bind(t, testGate(t))
-	if err := Load(ing.JSON); err != nil {
+	embedded_caddy.Bind(t, embedded_caddy.NewGate(t))
+	if err := embedded_caddy.Load(ing.JSON); err != nil {
 		t.Fatal(err)
 	}
-	defer Stop()
+	defer embedded_caddy.Stop()
 	c, err := net.Dial("tcp", addr)
 	if err != nil {
 		t.Fatal(err)
@@ -85,20 +89,20 @@ func TestDrainIsBoundedBehindCaddy(t *testing.T) {
 // never opens a tunnel, and a WebSocket upgrade still does.
 func TestIngressUpgrades(t *testing.T) {
 	back := upgradeBackend(t)
-	dir := caddyDir(t)
-	addr := freePort(t)
-	p := port(addr)
-	cf := writeFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n\thttp_port %[1]s\n}\n\nhttp://app.example.test:%[1]s {\n\tschild\n\treverse_proxy %[2]s\n}\n",
+	dir := embedded_caddy.Dir(t)
+	addr := testport.Free(t)
+	p := embedded_caddy.Port(addr)
+	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tauto_https off\n\thttp_port %[1]s\n}\n\nhttp://app.example.test:%[1]s {\n\tschild\n\treverse_proxy %[2]s\n}\n",
 		p, strings.TrimPrefix(back.URL, "http://")))
-	ing, err := PrepareIngress(IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
+	ing, err := caddy_config.PrepareIngress(caddy_config.IngressOptions{Caddyfile: cf, DefaultStorage: filepath.Join(dir, "caddy")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	bind(t, testGate(t))
-	if err := Load(ing.JSON); err != nil {
+	embedded_caddy.Bind(t, embedded_caddy.NewGate(t))
+	if err := embedded_caddy.Load(ing.JSON); err != nil {
 		t.Fatal(err)
 	}
-	defer Stop()
+	defer embedded_caddy.Stop()
 	send := func(request string) (*http.Response, net.Conn, *bufio.Reader) {
 		c, err := net.Dial("tcp", addr)
 		if err != nil {

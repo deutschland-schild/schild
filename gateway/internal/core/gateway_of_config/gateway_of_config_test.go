@@ -1,4 +1,4 @@
-package caddymodule
+package gateway_of_config
 
 import (
 	"errors"

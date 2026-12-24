@@ -121,7 +121,7 @@ const components = [
   {
     name: 'Proxy', icon: 'website-unprotected', area: 'Gate → Proxy',
     description: 'If the gate allows the request, Caddy continues to the next handler. The reverse proxy forwards it to the upstream server.',
-    links: { 'Proxy mode': feature('ingress-and-proxy'), 'Caddy handler': code('core/caddymodule/caddymod') },
+    links: { 'Proxy mode': feature('ingress-and-proxy'), 'Caddy handler': code('feature/hot_path/caddymodule/handler') },
   },
   {
     name: 'Browser', icon: 'visitor', area: 'Gate ↔ Browser check',
@@ -136,7 +136,7 @@ const components = [
   {
     name: 'Caddy', sync: 'Routes', icon: 'relay', area: 'Caddy → Gate',
     description: 'The Schild handler sends the request to the gate before a rewrite can change the input under inspection.',
-    links: { 'Ingress': feature('ingress-and-proxy'), 'Handler order': contract('ingress-order'), 'Caddy module': code('core/caddymodule/caddymod') },
+    links: { 'Ingress': feature('ingress-and-proxy'), 'Handler order': contract('ingress-order'), 'Caddy module': code('feature/hot_path/caddymodule/handler') },
   },
   {
     name: 'Access', sync: 'Settings', icon: 'log', area: 'Gate ↔ Access checks',

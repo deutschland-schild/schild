@@ -11,7 +11,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
 
 type stubGroup struct {
@@ -42,7 +42,7 @@ func TestClusterStorageWritesTheFileFirstAndTellsTheGroup(t *testing.T) {
 	g := &stubGroup{}
 	started := make(chan struct{})
 	close(started)
-	st.gateway = &caddymodule.Gateway{Started: started, Group: g}
+	st.gateway = &gateway_of_config.Gateway{Started: started, Group: g}
 	if err := st.Store(ctx, "certificates/ca/shop.example/shop.example.key", []byte("k")); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestClusterStorageWritesTheFileFirstAndTellsTheGroup(t *testing.T) {
 // TestOrderWaitsForTheStart: the lock of an order waits for the group of the
 // gateway. The locks Caddy takes while it provisions a config do not.
 func TestOrderWaitsForTheStart(t *testing.T) {
-	gw := &caddymodule.Gateway{Started: make(chan struct{})}
+	gw := &gateway_of_config.Gateway{Started: make(chan struct{})}
 	st := &ClusterStorage{Root: t.TempDir()}
 	if err := st.Provision(caddy.Context{}); err != nil {
 		t.Fatal(err)

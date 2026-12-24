@@ -7,6 +7,7 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 )
 
 const wantRollWarning = "log_roll_disabled: output file /var/log/caddy/access.log uses roll_disabled; the embedded Caddy does not reopen it, so the logrotate rule needs copytruncate (schild check: logs.logrotate_config)"
@@ -17,7 +18,7 @@ const wantRollWarning = "log_roll_disabled: output file /var/log/caddy/access.lo
 // turns into an error.
 func TestLogRollDisabled(t *testing.T) {
 	dir := t.TempDir()
-	p := writeFile(t, dir, "Caddyfile", `{
+	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", `{
 	log {
 		output file /var/log/caddy/global.log {
 			roll_disabled

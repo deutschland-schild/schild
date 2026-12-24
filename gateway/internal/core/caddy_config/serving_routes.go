@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
 // RoutesServing returns everything in an adapted config that can decide a
@@ -335,7 +335,7 @@ func ownRoute(canon string) bool {
 
 var ownRoutes = sync.OnceValue(func() []string {
 	var out []string
-	for _, r := range []map[string]any{serverHeadersRoute(), {"handle": []any{map[string]any{"handler": caddymodule.RequestSeenHandler}}}} {
+	for _, r := range []map[string]any{serverHeadersRoute(), {"handle": []any{map[string]any{"handler": hot_path.RequestSeenHandler}}}} {
 		raw, _ := json.Marshal(r)
 		canon, _ := canonicalRoute(raw, map[string]string{})
 		out = append(out, canon)

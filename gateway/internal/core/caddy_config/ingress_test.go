@@ -3,64 +3,24 @@ package caddy_config
 import (
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
 )
-
-// caddyDir is t.TempDir for tests that load Caddy with a storage folder
-// in it: Caddy's TLS app cleans its storage in a goroutine that Stop does
-// not wait for, and it may still hold a lock file in the folder while the
-// test ends (TempDir cleanup: "directory not empty", evening measurement
-// 2026-10-29 6). The cleanup retries the removal for a few seconds.
-func caddyDir(t testing.TB) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("", "schild-caddymod-*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		var err error
-		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-			if err = os.RemoveAll(dir); err == nil {
-				return
-			}
-		}
-		t.Errorf("remove %s: %v", dir, err)
-	})
-	return dir
-}
-
-func writeFile(t testing.TB, dir, name, body string) string {
-	t.Helper()
-	p := filepath.Join(dir, name)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
 
 func adapt(t *testing.T, caddyfile string) []byte {
 	t.Helper()
-	p := writeFile(t, t.TempDir(), "Caddyfile", caddyfile)
+	p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", caddyfile)
 	b, _, err := ReadCaddyfile(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return b
-}
-
-func port(addr string) string {
-	_, p, _ := net.SplitHostPort(addr)
-	return p
 }
 
 func TestCheckConfig(t *testing.T) {
@@ -126,9 +86,9 @@ func TestTrustedProxiesWarning(t *testing.T) {
 }
 
 func TestPrepareIngress(t *testing.T) {
-	dir := caddyDir(t)
-	p := writeFile(t, dir, "Caddyfile", "{\n\tadmin localhost:2019\n\tstorage file_system /var/lib/caddy-old\n}\nhttp://a.example.test {\n\timport sites/*.caddy\n\treverse_proxy 127.0.0.1:9\n}\n")
-	writeFile(t, dir, "sites/schild.caddy", "schild\n")
+	dir := embedded_caddy.Dir(t)
+	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "{\n\tadmin localhost:2019\n\tstorage file_system /var/lib/caddy-old\n}\nhttp://a.example.test {\n\timport sites/*.caddy\n\treverse_proxy 127.0.0.1:9\n}\n")
+	embedded_caddy.WriteFile(t, dir, "sites/schild.caddy", "schild\n")
 	ing, err := PrepareIngress(IngressOptions{Caddyfile: p, Storage: "/data/caddy", DefaultStorage: "/var/lib/schild/caddy"})
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +109,7 @@ func TestPrepareIngress(t *testing.T) {
 	if err != nil || ing.StorageRoot != "/var/lib/caddy-old" {
 		t.Fatalf("caddyfile storage: %v %v", ing, err)
 	}
-	p2 := writeFile(t, dir, "Caddyfile2", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
+	p2 := embedded_caddy.WriteFile(t, dir, "Caddyfile2", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	ing, err = PrepareIngress(IngressOptions{Caddyfile: p2, DefaultStorage: "/var/lib/schild/caddy"})
 	if err != nil || ing.StorageRoot != "/var/lib/schild/caddy" {
 		t.Fatalf("default storage: %v %v", ing, err)
@@ -158,14 +118,14 @@ func TestPrepareIngress(t *testing.T) {
 	if strings.Contains(string(ing.JSON), "disable_storage_check") || strings.Contains(string(ing.JSON), `"automatic_https"`) {
 		t.Fatalf("ingress config changed automatic HTTPS or storage checks: %s", ing.JSON)
 	}
-	p3 := writeFile(t, dir, "Caddyfile3", "http://a.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n")
+	p3 := embedded_caddy.WriteFile(t, dir, "Caddyfile3", "http://a.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n")
 	if _, err := PrepareIngress(IngressOptions{Caddyfile: p3, DefaultStorage: "/x"}); err == nil || !strings.Contains(err.Error(), "without schild") {
 		t.Fatalf("unprotected site: %v", err)
 	}
 	if _, err := PrepareIngress(IngressOptions{Caddyfile: filepath.Join(dir, "missing"), DefaultStorage: "/x"}); err == nil {
 		t.Fatal("missing Caddyfile accepted")
 	}
-	if _, err := PrepareIngress(IngressOptions{Caddyfile: writeFile(t, dir, "Caddyfile4", "http://a.example.test {\n\tnot_a_directive\n}\n"), DefaultStorage: "/x"}); err == nil {
+	if _, err := PrepareIngress(IngressOptions{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile4", "http://a.example.test {\n\tnot_a_directive\n}\n"), DefaultStorage: "/x"}); err == nil {
 		t.Fatal("unknown directive accepted")
 	}
 }
@@ -173,8 +133,8 @@ func TestPrepareIngress(t *testing.T) {
 // Every server refuses QUIC 0-RTT, also when the Caddyfile allows it: early
 // data can be replayed.
 func TestIngressRefusesEarlyData(t *testing.T) {
-	dir := caddyDir(t)
-	p := writeFile(t, dir, "Caddyfile", "{\n\tservers {\n\t\tprotocols h1 h2 h3\n\t}\n}\nhttps://a.example.test {\n\ttls internal\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\nhttp://b.example.test:8081 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
+	dir := embedded_caddy.Dir(t)
+	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", "{\n\tservers {\n\t\tprotocols h1 h2 h3\n\t}\n}\nhttps://a.example.test {\n\ttls internal\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\nhttp://b.example.test:8081 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	ing, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: "/var/lib/schild/caddy"})
 	if err != nil {
 		t.Fatal(err)
@@ -203,9 +163,9 @@ func TestIngressRefusesEarlyData(t *testing.T) {
 // effects: no storage, no log file and no log directory (the writers are
 // provisioned, not opened); a broken log writer is still refused.
 func TestValidateIngress(t *testing.T) {
-	dir := caddyDir(t)
-	p := writeFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tlog {\n\t\toutput file %s\n\t}\n}\nhttp://a.example.test:%s {\n\tschild\n\tlog {\n\t\toutput file %s\n\t\tformat json\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n",
-		filepath.Join(dir, "global", "caddy.log"), port(testport.Free(t)), filepath.Join(dir, "sub", "access.log")))
+	dir := embedded_caddy.Dir(t)
+	p := embedded_caddy.WriteFile(t, dir, "Caddyfile", fmt.Sprintf("{\n\tlog {\n\t\toutput file %s\n\t}\n}\nhttp://a.example.test:%s {\n\tschild\n\tlog {\n\t\toutput file %s\n\t\tformat json\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n",
+		filepath.Join(dir, "global", "caddy.log"), embedded_caddy.Port(testport.Free(t)), filepath.Join(dir, "sub", "access.log")))
 	ing, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: filepath.Join(dir, "caddy")})
 	if err != nil {
 		t.Fatal(err)
@@ -261,19 +221,19 @@ func TestValidateIngress(t *testing.T) {
 // has known flaws and no fixed v3 release; a gateway issues no certificates,
 // so the directive is refused wherever it stands.
 func TestPrepareIngressRefusesACMEServer(t *testing.T) {
-	dir := caddyDir(t)
+	dir := embedded_caddy.Dir(t)
 	for name, body := range map[string]string{
 		"site":     "https://ca.example.test {\n\tacme_server\n}\n",
 		"handle":   "https://ca.example.test {\n\tschild\n\thandle /acme/* {\n\t\tacme_server\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n",
 		"subroute": "https://ca.example.test {\n\troute {\n\t\tschild\n\t\tacme_server\n\t}\n}\n",
 	} {
-		p := writeFile(t, dir, "Caddyfile-"+name, body)
+		p := embedded_caddy.WriteFile(t, dir, "Caddyfile-"+name, body)
 		if _, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: filepath.Join(dir, "caddy")}); err == nil || !strings.Contains(err.Error(), "acme_server") {
 			t.Errorf("%s: acme_server accepted: %v", name, err)
 		}
 	}
 	// tls internal (Caddy's local CA for its own sites) stays available.
-	p := writeFile(t, dir, "Caddyfile-internal", "https://a.example.test {\n\ttls internal\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
+	p := embedded_caddy.WriteFile(t, dir, "Caddyfile-internal", "https://a.example.test {\n\ttls internal\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	if _, err := PrepareIngress(IngressOptions{Caddyfile: p, DefaultStorage: filepath.Join(dir, "caddy")}); err != nil {
 		t.Fatalf("tls internal refused: %v", err)
 	}

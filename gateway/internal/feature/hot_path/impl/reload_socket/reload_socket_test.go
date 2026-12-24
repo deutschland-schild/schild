@@ -1,4 +1,4 @@
-package caddymodule
+package reload_socket
 
 import (
 	"context"
@@ -26,7 +26,7 @@ func caddyListener(t *testing.T, addr string) net.Listener {
 
 // TestTCPListenerBelowCaddy: the TCP listener is found below what this
 // version of Caddy puts around it. When it fails after a Caddy update, a
-// reload costs connections again (socket.go).
+// reload costs connections again (reload_socket.go).
 func TestTCPListenerBelowCaddy(t *testing.T) {
 	ln := caddyListener(t, "127.0.0.1:0")
 	defer ln.Close()
@@ -45,8 +45,8 @@ func TestKeepSocket(t *testing.T) {
 	first := caddyListener(t, "127.0.0.1:0")
 	addr := first.Addr().String()
 	var fresh, fresh2 atomic.Int64
-	g1 := keepSocket(first, net.KeepAliveConfig{Enable: true}, &fresh)
-	g2 := keepSocket(caddyListener(t, addr), net.KeepAliveConfig{Enable: true}, &fresh2)
+	g1 := KeepSocket(first, net.KeepAliveConfig{Enable: true}, &fresh)
+	g2 := KeepSocket(caddyListener(t, addr), net.KeepAliveConfig{Enable: true}, &fresh2)
 	if _, ok := g1.(*generation); !ok {
 		t.Fatalf("not kept: %T", g1)
 	}
@@ -76,7 +76,7 @@ func TestKeepSocket(t *testing.T) {
 	fresh.Store(1)
 	time.AfterFunc(300*time.Millisecond, func() { fresh.Store(0) })
 	start := time.Now()
-	takeOver()
+	TakeOver()
 	if d := time.Since(start); d < 300*time.Millisecond || d > takeOverWait {
 		t.Fatalf("took over after %s", d)
 	}
