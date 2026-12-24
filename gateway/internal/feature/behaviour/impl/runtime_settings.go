@@ -121,16 +121,11 @@ func DroppedSettings(ctx context.Context, st behaviour.StoredValues, base config
 }
 
 // loadRuntimeSettings reads schild.db for the first config of the gateway. What does not fit
-// it is left out, so that the gateway starts, and the log and the dashboard say so.
+// it is left out, so that the gateway starts, and the log and the dashboard say so. Called
+// with runtime.mu held.
 func (m *BehaviourService) loadRuntimeSettings(ctx context.Context) {
 	r := &m.runtime
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.loaded {
-		return
-	}
-	r.loaded = true
-	s := readStoredSettings(ctx, m.core.Store, m.config)
+	s := readStoredSettings(ctx, m.store, m.config)
 	r.change, r.changeDropped, r.limitsDropped = s.change, s.changeErr != nil, s.limitsErr != nil
 	if s.limitsErr != nil {
 		m.core.Log.Warn(droppedLimitsMsg, "err", s.limitsErr)
@@ -142,7 +137,7 @@ func (m *BehaviourService) loadRuntimeSettings(ctx context.Context) {
 	if s.fromOverlay {
 		raw, err := json.Marshal(s.change)
 		if err == nil {
-			err = m.core.Store.Put(ctx, runtimeConfigKey, raw)
+			err = m.store.Put(ctx, runtimeConfigKey, raw)
 		}
 		if err != nil {
 			m.core.Log.Warn("behaviour settings not stored under their new key; the next start tries again", "err", err)
@@ -218,7 +213,7 @@ func (m *BehaviourService) changeSettings(ctx context.Context, change func(next 
 		return err
 	}
 	err = m.use(next, func(was, is behaviour.SettingsInForce) error {
-		return m.core.Audit.Change(ctx, entries(was, is), func(ctx context.Context) error { return m.core.Store.Put(ctx, runtimeConfigKey, raw) })
+		return m.core.Audit.Change(ctx, entries(was, is), func(ctx context.Context) error { return m.store.Put(ctx, runtimeConfigKey, raw) })
 	})
 	if err == nil {
 		r.changeDropped = false
@@ -239,7 +234,7 @@ func (m *BehaviourService) SetDashboardLimits(ctx context.Context, limits []cont
 	}
 	err = m.use(next, func(_, _ behaviour.SettingsInForce) error {
 		return m.core.Audit.Change(ctx, func(o auditlog.Origin) []auditlog.Entry { return limitEntries(o, old, limits) },
-			func(ctx context.Context) error { return m.core.Store.Put(ctx, rateLimitsKey, raw) })
+			func(ctx context.Context) error { return m.store.Put(ctx, rateLimitsKey, raw) })
 	})
 	if err == nil {
 		r.limitsDropped = false
@@ -312,7 +307,7 @@ func (m *BehaviourService) takeShared(ctx context.Context, key string, old, valu
 	var stored bool
 	err := m.use(next, func(_, _ behaviour.SettingsInForce) error {
 		stored = true
-		return m.core.Store.Swap(ctx, key, old, value)
+		return m.store.Swap(ctx, key, old, value)
 	})
 	if err != nil && !stored {
 		return fmt.Errorf("behaviour settings of the group do not fit the config of this node (config drift): %w", err)

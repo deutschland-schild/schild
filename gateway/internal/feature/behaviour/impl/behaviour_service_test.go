@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -19,15 +20,21 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
+// testCore is what a gateway gives the module, and the database of its storage.
+type testCore struct {
+	modules.SchildCore
+	Store *store.Store
+}
+
 // newCore is a gateway without anything the test does not set.
-func newCore(t *testing.T) modules.SchildCore {
+func newCore(t *testing.T) testCore {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "schild.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{} }}
+	return testCore{Store: st, SchildCore: modules.SchildCore{Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{} }}}
 }
 
 func defaultSettings() (c behaviourconfig.BehaviourConfig) {
@@ -45,8 +52,8 @@ func TestLoopsOfAConfig(t *testing.T) {
 	} {
 		core := newCore(t)
 		core.InGroup = inGroup
-		m, err := NewBehaviourService(t.Context(), defaultSettings(), core, NewBehaviourState(t.Context(), core))
-		if err != nil {
+		m := NewBehaviourService(defaultSettings(), core.SchildCore, NewBehaviourState(core.SchildCore))
+		if err := test_config.Load(t, m, test_config.Storage(core.Store)); err != nil {
 			t.Fatal(err)
 		}
 		if running := m.loops.Running(); len(running) != 0 {
@@ -68,7 +75,7 @@ func TestNodesOfAGroupHashAlike(t *testing.T) {
 	hash := func(key byte) uint64 {
 		core := newCore(t)
 		core.GroupHashKey = &[16]byte{key}
-		NewBehaviourState(t.Context(), core)
+		NewBehaviourState(core.SchildCore)
 		return behaviour_engine.HashUser("admin")
 	}
 	if a, other, again := hash(1), hash(2), hash(1); a != again || a == other {
@@ -80,7 +87,7 @@ func TestNodesOfAGroupHashAlike(t *testing.T) {
 func TestOnlyWebsitesAreCounted(t *testing.T) {
 	core := newCore(t)
 	core.Sites = sites.NewRegistry(sites.NewView(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
-	known := NewBehaviourState(t.Context(), core).engine.KnownHost
+	known := NewBehaviourState(core.SchildCore).engine.KnownHost
 	if !known("shop.example") || known("invented.example") {
 		t.Errorf("known: the website %v, an invented host %v", known("shop.example"), known("invented.example"))
 	}
@@ -96,11 +103,8 @@ func (nobody) Any() bool                              { return false }
 func TestErasureOfTheGroupEndsTheBlock(t *testing.T) {
 	core := newCore(t)
 	core.ForBehaviour.Released = nobody{}
-	m, err := NewBehaviourService(t.Context(), defaultSettings(), core, NewBehaviourState(t.Context(), core))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Connect(nil); err != nil {
+	m := NewBehaviourService(defaultSettings(), core.SchildCore, NewBehaviourState(core.SchildCore))
+	if err := test_config.Load(t, m, test_config.Storage(core.Store)); err != nil {
 		t.Fatal(err)
 	}
 	ip, now := netip.MustParseAddr("203.0.113.7"), time.Now()

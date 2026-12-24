@@ -43,7 +43,7 @@ func storedWebsiteBlocks(ctx context.Context, st *store.Store) ([]behaviour.Webs
 func (m *BehaviourService) TakeWebsiteBlocks(ctx context.Context, old, value []byte) error {
 	m.websites.mu.Lock()
 	defer m.websites.mu.Unlock()
-	if err := m.core.Store.Swap(ctx, websiteBlocksKey, old, value); err != nil {
+	if err := m.store.Swap(ctx, websiteBlocksKey, old, value); err != nil {
 		return err
 	}
 	m.loadWebsiteBlocks(ctx)
@@ -74,7 +74,7 @@ func (m *BehaviourService) BlocksOfWebsite(ctx context.Context, website string) 
 func (m *BehaviourService) AddWebsiteBlock(ctx context.Context, b behaviour.WebsiteBlock, d time.Duration) (behaviour.WebsiteBlock, error) {
 	m.websites.mu.Lock()
 	defer m.websites.mu.Unlock()
-	list, err := storedWebsiteBlocks(ctx, m.core.Store)
+	list, err := storedWebsiteBlocks(ctx, m.store)
 	if err != nil {
 		return behaviour.WebsiteBlock{}, err
 	}
@@ -110,7 +110,7 @@ func (m *BehaviourService) AddWebsiteBlock(ctx context.Context, b behaviour.Webs
 func (m *BehaviourService) RemoveWebsiteBlock(ctx context.Context, website, id string) (found, own bool, err error) {
 	m.websites.mu.Lock()
 	defer m.websites.mu.Unlock()
-	list, err := storedWebsiteBlocks(ctx, m.core.Store)
+	list, err := storedWebsiteBlocks(ctx, m.store)
 	if err != nil {
 		return false, false, err
 	}
@@ -134,7 +134,7 @@ func (m *BehaviourService) storeWebsiteBlocks(ctx context.Context, list []behavi
 	if err != nil {
 		return err
 	}
-	if err := m.core.Audit.Change(ctx, entry, func(ctx context.Context) error { return m.core.Store.Put(ctx, websiteBlocksKey, raw) }); err != nil {
+	if err := m.core.Audit.Change(ctx, entry, func(ctx context.Context) error { return m.store.Put(ctx, websiteBlocksKey, raw) }); err != nil {
 		return err
 	}
 	m.websites.Set(list)
@@ -155,7 +155,7 @@ func clientOf(b behaviour.WebsiteBlock) string {
 // transaction (store/outbox.go), and when the entry cannot be written the
 // block keeps running. The reason travels in the origin of ctx.
 func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, incident string) (found, released bool, err error) {
-	inc, err := m.core.Store.GetIncident(ctx, incident)
+	inc, err := m.store.GetIncident(ctx, incident)
 	if errors.Is(err, store.ErrNotFound) {
 		return false, false, nil
 	}
@@ -163,7 +163,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 		return false, false, err
 	}
 	// Verify the incident belongs to this website via its event.
-	ev, err := m.core.Store.GetEvent(ctx, inc.EventID)
+	ev, err := m.store.GetEvent(ctx, inc.EventID)
 	if err != nil || ev.Site != website {
 		return false, false, nil
 	}
@@ -188,7 +188,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 	now := time.Now().UTC()
 	released, err = m.Lift(incident, func() error {
 		return m.core.Audit.Change(ctx, auditlog.One("block.lift", incident, website, map[string]any{"client": client}, nil),
-			func(ctx context.Context) error { return m.core.Store.NoteLifts(ctx, now, incident) })
+			func(ctx context.Context) error { return m.store.NoteLifts(ctx, now, incident) })
 	})
 	return true, released, err
 }

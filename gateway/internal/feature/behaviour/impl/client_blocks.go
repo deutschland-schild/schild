@@ -51,7 +51,7 @@ func (m *BehaviourService) OfIncident(incident string) (client netip.Addr, live 
 // holds reports whether the group holds a block record of the incident that is
 // not lifted and not over. Called with groupBlocks.mu held.
 func (m *BehaviourService) holds(incident string) bool {
-	return m.group.state.Holds(incident, m.core.Store.LiftNoted)
+	return m.group.state.Holds(incident, m.store.LiftNoted)
 }
 
 func (m *BehaviourService) Lift(incident string, store func() error) (lifted bool, err error) {

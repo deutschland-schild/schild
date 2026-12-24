@@ -1,7 +1,6 @@
 package impl
 
 import (
-	"context"
 	"sync"
 	"time"
 
@@ -33,14 +32,13 @@ type websiteBlocks struct {
 	*behaviour_engine.PersistentWebsiteBlocksState
 }
 
-// NewBehaviourState also reads the blocks for one website. Those of clients wait for
-// UseSettings.
-func NewBehaviourState(ctx context.Context, core modules.SchildCore) *BehaviourState {
+// NewBehaviourState has counted nothing, and has no block until BehaviourService.Load.
+func NewBehaviourState(core modules.SchildCore) *BehaviourState {
 	if core.GroupHashKey != nil {
 		// Before the engine: its tables spread their entries by these hashes.
 		behaviour_engine.SetHashKey(*core.GroupHashKey)
 	}
-	s := &BehaviourState{engine: behaviour_engine.NewEngineState(), kept: newKeptBlocks(core.Store, core.Log),
+	s := &BehaviourState{engine: behaviour_engine.NewEngineState(), kept: newKeptBlocks(core.Log),
 		websites: websiteBlocks{PersistentWebsiteBlocksState: behaviour_engine.NewPersistentWebsiteBlocksState()}}
 	s.engine.KnownHost = func(host string) bool { return isWebsite(core.Sites, host) }
 	s.engine.Sink = behaviour_engine.Sink{
@@ -53,7 +51,6 @@ func NewBehaviourState(ctx context.Context, core modules.SchildCore) *BehaviourS
 		},
 	}
 	s.kept.from(&s.engine.Sink)
-	s.loadWebsiteBlocks(ctx)
 	return s
 }
 
