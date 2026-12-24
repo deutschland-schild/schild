@@ -1,6 +1,7 @@
-package for_preflight
+package impl
 
 import (
+	"context"
 	"fmt"
 	"io"
 
@@ -9,18 +10,34 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
 
 // budgetCheck is replaced in tests.
 var budgetCheck = diskbudget.Check
 
-// checkDiskBudget is the disk budget of ADR-0011 (contracts/storage-bounds.md
+// PreflightChecks are the settings of the retention people changed, and the space on the disk.
+// No service exists before a start, so the factory asks for them.
+func PreflightChecks() preflight.Checks {
+	return preflight.Checks{StoredSettings: droppedRetention, DiskSpace: checkDiskBudgetBeforeStart}
+}
+
+// droppedRetention does not need the config: which settings are valid does not depend on it.
+func droppedRetention(ctx context.Context, _ string, rows preflight.StoredRows) []string {
+	if err := retention.CheckStored(ctx, rows); err != nil {
+		return []string{err.Error()}
+	}
+	return nil
+}
+
+// checkDiskBudgetBeforeStart is the disk budget of ADR-0011 (contracts/storage-bounds.md
 // section 2): the bounds schild keeps on storage.path must fit the file
 // system, else `schild preflight` and `schild run` refuse (contract code
 // config, /retention/max_size_mb). path is the config that holds cfg. out gets the
 // figures.
-func checkDiskBudget(out io.Writer, path string, cfg *config.Site, dataDir string) error {
+func checkDiskBudgetBeforeStart(out io.Writer, path string, cfg *config.Site, dataDir string) error {
 	bounds, err := monitoringBounds(path)
 	if err != nil {
 		return fmt.Errorf("preflight: %w", err)

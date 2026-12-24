@@ -12,8 +12,9 @@
 //     has stored in Load. A build without this module is refused when a config loads.
 //   - OpenForReading: for a factory or a command of the host, which need something
 //     before a module exists.
-//   - for_preflight says before a start whether the changed settings of the retention still
-//     apply, and whether the disk has room for all the gateway may store.
+//   - PreflightChecks, of the factory: before a start `schild preflight` learns whether the
+//     changed settings of the retention still apply, and whether the disk has room for all
+//     the gateway may store.
 //   - store has the tables and their queries, retention the settings that people change.
 //     The tables of all features lie in store. TEMPORARY, until each lies with its owner.
 //
