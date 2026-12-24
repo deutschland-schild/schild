@@ -64,7 +64,7 @@ type metricsAnswer struct {
 // It outlives a reload with the numbers: a cursor is written down every ten minutes only.
 type MetricsExchange struct {
 	// dependencies
-	numbers monitoring.SharesMetrics
+	numbers monitoring.SharedMetrics
 	log     *slog.Logger
 
 	// state
@@ -84,7 +84,7 @@ type MetricsExchange struct {
 	answersGen uint64
 }
 
-func NewMetricsExchange(numbers monitoring.SharesMetrics, log *slog.Logger) *MetricsExchange {
+func NewMetricsExchange(numbers monitoring.SharedMetrics, log *slog.Logger) *MetricsExchange {
 	return &MetricsExchange{numbers: numbers, log: log, seen: map[string][sha256.Size]byte{}, cur: map[string]int64{}, saved: map[string]time.Time{}}
 }
 

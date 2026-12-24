@@ -495,7 +495,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 }
 
 // TestMonitoringNamesNoServerCheck: the monitoring says in its own contract what it wants to
-// know of the server (monitoring.ProvidesOperatingSystem), and servercheck answers in
+// know of the server (monitoring.ProvidesOperatingSystemSource), and servercheck answers in
 // impl/for_monitoring.go (RFC-0174, 3.11).
 func TestMonitoringNamesNoServerCheck(t *testing.T) {
 	walkNonTestGoFiles(t, "internal/feature/monitoring", func(path, _ string, file *ast.File) {

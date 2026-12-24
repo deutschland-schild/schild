@@ -14,7 +14,7 @@ type Monitoring interface {
 	Requests() Requests
 	// Settings is there while the monitoring is off, too.
 	Settings() Settings
-	HasStorageBounds
+	ProvidesStorageBounds
 }
 
 // Settings is what others show of the settings of the monitoring, or go by.
@@ -54,7 +54,7 @@ func (noMonitoring) StorageBounds() StorageBounds { return StorageBounds{} }
 // Numbers are the counted requests and the samples of the server.
 type Numbers interface {
 	Monitor
-	SharesMetrics
+	SharedMetrics
 	// SetStorageBudget hands over the last check of the disk budget (ADR-0011),
 	// which the monitoring shows as a hint.
 	SetStorageBudget(b StorageBudget)

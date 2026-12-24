@@ -17,14 +17,14 @@ type OperatingSystemSource interface {
 	OperatingSystem(ctx context.Context) (OperatingSystem, bool)
 }
 
-// ProvidesOperatingSystem is a module that knows the operating system of this server.
-type ProvidesOperatingSystem interface {
+// ProvidesOperatingSystemSource is a module that knows the operating system of this server.
+type ProvidesOperatingSystemSource interface {
 	OperatingSystemSource() OperatingSystemSource
 }
 
 // UnknownOperatingSystem stands for the module in a build without it. The monitoring then
 // shows what the kernel says.
-var UnknownOperatingSystem ProvidesOperatingSystem = unknownOperatingSystem{}
+var UnknownOperatingSystem ProvidesOperatingSystemSource = unknownOperatingSystem{}
 
 type unknownOperatingSystem struct{}
 

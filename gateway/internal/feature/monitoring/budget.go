@@ -33,15 +33,15 @@ type StorageBounds struct {
 	RequestsMaxSizeMB int
 }
 
-// HasStorageBounds is the module while it runs, and its factory before.
-type HasStorageBounds interface {
+// ProvidesStorageBounds is the module while it runs, and its factory before.
+type ProvidesStorageBounds interface {
 	StorageBounds() StorageBounds
 }
 
 // PlansStorage is the factory of the module. Before a gateway runs, somebody else fills it
 // with the settings of the config, sets the defaults and checks them.
 type PlansStorage interface {
-	HasStorageBounds
+	ProvidesStorageBounds
 	SetDefaults()
 	Check() error
 }

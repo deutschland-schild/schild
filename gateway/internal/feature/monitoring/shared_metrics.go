@@ -6,10 +6,10 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 )
 
-// SharesMetrics is the module with the numbers of the monitoring, in buckets of
+// SharedMetrics are the numbers of the monitoring as the group shares them, in buckets of
 // 10 s, 1 min and 10 min. Every gateway keeps those of every other one:
 // impl/metrics_exchange brings them over.
-type SharesMetrics interface {
+type SharedMetrics interface {
 	// SetSelf names this gateway among the nodes of its group.
 	SetSelf(id, name string)
 	// OpenNodes opens the history of the members, id to name, and removes that of
