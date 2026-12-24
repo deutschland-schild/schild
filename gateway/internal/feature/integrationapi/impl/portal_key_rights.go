@@ -17,6 +17,8 @@ func (s *IntegrationAPIService) PortalKeys(ctx context.Context) ([]portal_api_ke
 	return s.portalKeys.List(ctx)
 }
 
+// SetRights gives a key rights of its own for a website it covers, in place of those it has
+// for every website. It returns ErrNoSuchKey or ErrWebsiteNotCovered.
 func (s *IntegrationAPIService) SetRights(ctx context.Context, keyID, website string, capabilities []string) (*portal_api_keys.Key, error) {
 	return s.changeRights(ctx, keyID, website, func(key *portal_api_keys.Key) (after map[string]any, err error) {
 		if !key.Covers(website) {
@@ -30,6 +32,7 @@ func (s *IntegrationAPIService) SetRights(ctx context.Context, keyID, website st
 	})
 }
 
+// ResetRights takes the own rights for a website away. It returns ErrNoSuchKey.
 func (s *IntegrationAPIService) ResetRights(ctx context.Context, keyID, website string) (*portal_api_keys.Key, error) {
 	return s.changeRights(ctx, keyID, website, func(key *portal_api_keys.Key) (after map[string]any, err error) {
 		delete(key.PerWebsite, website)
@@ -71,6 +74,9 @@ func (s *IntegrationAPIService) changeRights(ctx context.Context, keyID, website
 	return updated, nil
 }
 
+// SetDataFrom says since when a website shows its data to a portal: "now", a time as RFC 3339,
+// or all of it with "none" or "". It returns the time as stored, "" for all, or
+// ErrInvalidDataFrom.
 func (s *IntegrationAPIService) SetDataFrom(ctx context.Context, website, from string) (stored string, err error) {
 	switch from = strings.TrimSpace(from); from {
 	case "", "none":
