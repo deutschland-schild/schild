@@ -297,7 +297,7 @@ var coreStillImports = map[string][]string{
 	"internal/core":                        {"agentapi", "allowlist", "behaviour", "bots", "cluster", "dashboard", "hot_path", "metrics", "monitoring", "storage", "waf"},
 	"internal/core/auditlog":               {"storage"},
 	"internal/core/auditlog/audit_command": {"storage"},
-	"internal/core/caddy_config":           {"cluster", "hot_path"},
+	"internal/core/caddy_config":           {"hot_path"},
 	"internal/core/command_line":           {"storage"},
 	"internal/core/eventlog":               {"metrics", "storage"},
 	"internal/core/gateway_of_config":      {"cluster", "hot_path"},

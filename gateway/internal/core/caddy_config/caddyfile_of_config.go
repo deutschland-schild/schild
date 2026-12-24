@@ -58,6 +58,8 @@ type ConfigFor struct {
 	RunningWebsites *sites.View
 	// MaxTracked is as for DeriveWebsites.
 	MaxTracked int
+	// InGroup is set for a gateway of a group. It only changes what an error advises.
+	InGroup bool
 }
 
 // CheckCaddyfile takes text (nil: the file of ingress.caddyfile) with additional behind it
@@ -98,7 +100,7 @@ func (f ConfigFor) CheckCaddyfileOf(file *Caddyfile) (*CheckedCaddyfile, error) 
 		return nil, fmt.Errorf("ingress: %w", err)
 	}
 	if textSHA(n.Ingress.JSON) != file.Digest {
-		if membershipOf(f.Loaded) != nil {
+		if f.InGroup {
 			// A group changes the config of Caddy, such as the storage of the certificates.
 			return nil, errors.New("ingress: the Caddyfile gives another config here than in the command. After a change of cluster settings in the JSON of Caddy load that file with --adapter schild, which makes the config anew for a gateway of a group. Otherwise a file the Caddyfile imports changed while it was read, or the command has other variables of the environment than schild")
 		}

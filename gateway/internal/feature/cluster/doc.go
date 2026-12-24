@@ -20,6 +20,10 @@
 //
 // HasJobsOfGroup is for work that one gateway does for all.
 //
+// for_caddy_config has what a group changes in the config of Caddy: the certificates and the
+// keys of TLS session tickets lie in the storage of the group, and a stop waits for running
+// requests for a limited time. It refuses a listener that takes a PROXY header from anybody.
+//
 // The operator uses `schild cluster` on the host.
 //
 // # Implementation idea
