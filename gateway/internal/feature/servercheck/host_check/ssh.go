@@ -28,7 +28,7 @@ var sshAliases = map[string]string{"challengeresponseauthentication": "kbdintera
 // challengeresponseauthentication separately, which switched
 // keyboard-interactive on as well. AuthenticationMethods other than "any"
 // is a deliberate setup (e.g. key plus one-time code) and is not judged.
-func passwordViaPAM(set SSHSettings) bool {
+func (set SSHSettings) passwordViaPAM() bool {
 	kbd := set["kbdinteractiveauthentication"] == "yes" || set["challengeresponseauthentication"] == "yes"
 	am := set["authenticationmethods"]
 	return kbd && set["usepam"] == "yes" && (am == "" || am == "any")
@@ -191,7 +191,7 @@ func (c *checker) checkSSH() {
 	case pwOn:
 		c.add(finding("ssh.password_authentication", area, "medium", "SSH erlaubt Anmeldung mit Passwort", pwExpl,
 			setFix("PasswordAuthentication", "no"), ev))
-	case passwordViaPAM(set):
+	case set.passwordViaPAM():
 		pwOn = true
 		ev.Setting, ev.Value = "KbdInteractiveAuthentication", sp("yes")
 		c.add(finding("ssh.password_authentication", area, "medium", "SSH erlaubt Anmeldung mit Passwort",
