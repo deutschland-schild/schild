@@ -1,10 +1,8 @@
 package impl
 
 import (
-	"context"
 	"sync"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -19,14 +17,12 @@ type AgentAPIState struct {
 	eventStreams eventStreams
 	calls        chan store.AgentCall
 	refusedCalls refusedCalls
+	loaded       bool // AgentAPIService.Load has read the switch
 }
 
-// NewAgentAPIState returns the state of a gateway that starts, with the switch
-// as it is stored.
-func NewAgentAPIState(ctx context.Context, core modules.SchildCore) *AgentAPIState {
-	s := &AgentAPIState{calls: make(chan store.AgentCall, 1024)}
-	s.agentSwitch.load(ctx, core.Store, core.Log)
-	return s
+// NewAgentAPIState returns the state of a gateway that starts.
+func NewAgentAPIState() *AgentAPIState {
+	return &AgentAPIState{calls: make(chan store.AgentCall, 1024)}
 }
 
 // Destruct has nothing to close. A StatePool takes only states that have it.

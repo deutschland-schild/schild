@@ -186,11 +186,11 @@ func (s *ClusterState) takeSharedValue(ctx context.Context, key string, old, val
 // is to do.
 func (s *ClusterState) kvThing(id string, codec entryCodec, write func(ctx context.Context, old, v []byte) error) sharedThing {
 	if write == nil {
-		write = func(ctx context.Context, old, v []byte) error { return s.core.Store.Swap(ctx, id, old, v) }
+		write = func(ctx context.Context, old, v []byte) error { return s.store.Swap(ctx, id, old, v) }
 	}
 	return sharedThing{class: contract.ClassSettings, id: id, codec: codec, write: write,
 		read: func(ctx context.Context) ([]byte, error) {
-			v, err := s.core.Store.Get(ctx, id)
+			v, err := s.store.Get(ctx, id)
 			if errors.Is(err, store.ErrNotFound) {
 				return nil, nil
 			}
@@ -201,9 +201,9 @@ func (s *ClusterState) kvThing(id string, codec entryCodec, write func(ctx conte
 // tableThing is a shared table. The module that runs is asked as for a value.
 func (s *ClusterState) tableThing(t group.SharedTable) sharedThing {
 	return sharedThing{class: t.Class, id: t.Name, codec: tableCodec{pk: store.SharedKeyColumns(t.Name)},
-		read: func(ctx context.Context) ([]byte, error) { return s.core.Store.DumpShared(ctx, t.Name) },
+		read: func(ctx context.Context) ([]byte, error) { return s.store.DumpShared(ctx, t.Name) },
 		write: func(ctx context.Context, old, v []byte) error {
-			if err := s.core.Store.SwapShared(ctx, t.Name, old, v); err != nil {
+			if err := s.store.SwapShared(ctx, t.Name, old, v); err != nil {
 				return err
 			}
 			for _, now := range s.sharedTables() {
@@ -287,7 +287,7 @@ func (s *ClusterState) startSharedState(ctx context.Context) {
 		s.migrateMarks(t, s.marksOf(t), local)
 	}
 	s.sharedMu.Unlock()
-	s.storeWatch = s.core.Store.Watch()
+	s.storeWatch = s.store.Watch()
 	s.loop("cluster-state", func(ctx context.Context) {
 		defer s.storeWatch.Close()
 		tick(sharedLookEvery, func() { s.syncShared(ctx) })(ctx)

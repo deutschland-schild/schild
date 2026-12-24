@@ -5,6 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )
 
 // ClusterService is the group for one config. It has nothing of its own: the group goes
@@ -39,6 +40,13 @@ func NewClusterService(enabled bool, state *ClusterState) *ClusterService {
 }
 
 func (s *ClusterService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	if s.state.store == nil { // the same database through every reload, and the node may run
+		s.state.store = found.Database()
+	}
 	c := &s.connected
 	errs := make([]error, 5)
 	c.blocks, errs[0] = modules.FindOrAbsent(others, group.NoSharedBlocks)

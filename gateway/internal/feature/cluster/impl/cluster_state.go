@@ -33,6 +33,7 @@ import (
 type ClusterState struct {
 	// dependencies
 	core     modules.SchildCore
+	store    *store.Store // from the Connect of the first config
 	settings config.ClusterConfig
 	gateway  group.Gateway // empty before Open
 	// connected are the modules of the config in force (ClusterService.TakeOver).
@@ -430,13 +431,13 @@ func (s *ClusterState) auditClusterJoined(ctx context.Context) {
 		return
 	}
 	mark := "joined:" + node.Group() + ":" + node.ID()
-	if v, err := s.core.Store.AuditState(ctx, mark); err != nil || v != "" {
+	if v, err := s.store.AuditState(ctx, mark); err != nil || v != "" {
 		return
 	}
 	err := s.core.Audit.Tx(ctx, func(ctx context.Context, rec *auditlog.Rec) error {
 		rec.Add(auditlog.Entry{Action: "cluster.join", Operation: "system:cluster", Actor: auditlog.System(), Subject: node.ID(),
 			After: map[string]any{"name": node.Name(), "version": buildinfo.String()}})
-		return s.core.Store.SetAuditState(ctx, mark, "1")
+		return s.store.SetAuditState(ctx, mark, "1")
 	})
 	if err != nil {
 		s.core.Log.Warn("audit log: the entry into the group is not recorded", "err", err)

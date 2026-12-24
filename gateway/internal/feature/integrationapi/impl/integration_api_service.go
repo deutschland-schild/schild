@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/for_agent_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/tlslisten"
@@ -38,7 +39,6 @@ type IntegrationAPIService struct {
 	// dependencies
 	settings config.IntegrationAPIConfig
 	core     modules.SchildCore
-	store    *store.Store
 	sites    *sites.Registry
 	auditLog *auditlog.Log // nil in tests of a part
 	log      *slog.Logger
@@ -47,19 +47,19 @@ type IntegrationAPIService struct {
 	// Now is the clock, nil for the real one.
 	Now func() time.Time
 
-	// instantiated
-	portalKeys *portal_api_keys.Store
-
 	// instantiated by prepareRoutes
 	prepareOnce         sync.Once
 	mux                 *http.ServeMux
 	operations          map[string]operation // pattern -> operation
 	gatewayPseudonymKey []byte
 
-	// Of other modules, from Connect. blocks and pages are nil in a build without the
+	// Of other modules, from Connect. store is schild.db, and portalKeys are the keys in it.
+	// blocks and pages are nil in a build without the
 	// module.
-	blocks behaviour.WebsiteBlocks
-	pages  dashboard.Pages
+	store      *store.Store
+	portalKeys *portal_api_keys.Store
+	blocks     behaviour.WebsiteBlocks
+	pages      dashboard.Pages
 	// monitoringNumbers are the history of every gateway of the group, nil without a
 	// monitoring that counts.
 	monitoringNumbers monitoring.NodeView
@@ -84,11 +84,17 @@ type listener struct {
 // website of the session in every query, and writes rule exceptions and blocks as the
 // portal key.
 func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
-	return &IntegrationAPIService{settings: settings, core: core, store: core.Store, sites: core.Sites, auditLog: core.Audit, log: core.Log,
-		exceptions: core.Exceptions, portalKeys: portal_api_keys.NewStore(core.Store), IntegrationAPIState: state}
+	return &IntegrationAPIService{settings: settings, core: core, sites: core.Sites, auditLog: core.Audit, log: core.Log,
+		exceptions: core.Exceptions, IntegrationAPIState: state}
 }
 
 func (s *IntegrationAPIService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
+	s.portalKeys = portal_api_keys.NewStore(s.store)
 	errs := make([]error, 3)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)

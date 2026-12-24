@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -44,7 +45,6 @@ type AgentAPIService struct {
 	// dependencies
 	apiConfig agent_config.AgentAPIConfig // the settings of this API, config those of schild.yaml
 	core      modules.SchildCore
-	store     *store.Store
 	eventLog  *eventlog.Log
 	sites     *sites.Registry
 	auditLog  *auditlog.Log
@@ -64,9 +64,10 @@ type AgentAPIService struct {
 	writes       *writeTable
 	pseudonymKey []byte
 
-	// Of other modules, from Connect. monitor, requests and botDirectory are nil without a
+	// Of other modules, from Connect. store is schild.db. monitor, requests and botDirectory are nil without a
 	// monitoring that counts; of the others each but geo is nil in a build without the
 	// module. The blocks are in Blocks.
+	store              *store.Store
 	monitor            monitoring.Monitor
 	requests           reqring.Requests
 	RuleRepositories   ruleset.RuleRepositories
@@ -92,7 +93,7 @@ type AgentAPIService struct {
 // NewAgentAPIService counts on in state, which a reload hands from one config to the
 // next.
 func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
-	s := &AgentAPIService{apiConfig: apiConfig, core: c, store: c.Store, eventLog: c.Events, sites: c.Sites, auditLog: c.Audit, config: c.Config, log: c.Log,
+	s := &AgentAPIService{apiConfig: apiConfig, core: c, eventLog: c.Events, sites: c.Sites, auditLog: c.Audit, config: c.Config, log: c.Log,
 		exceptions:    c.ForAgentAPI.Exceptions,
 		AgentAPIState: state, loops: background_loops.BackgroundLoops{Log: c.Log}, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
@@ -101,6 +102,11 @@ func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildC
 }
 
 func (s *AgentAPIService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
 	errs := make([]error, 8)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
@@ -118,6 +124,15 @@ func (s *AgentAPIService) Connect(others modules.Others) error {
 	s.Blocks.blocks, errs[7] = modules.FindOrAbsent[behaviour.Blocks](others, nil)
 	s.endpoints = modules.All[agentapi.ProvidesAgentEndpoints](others)
 	return errors.Join(errs...)
+}
+
+// Load reads the switch as it is stored. At a reload the state has it already.
+func (s *AgentAPIService) Load(ctx context.Context) error {
+	if !s.loaded {
+		s.agentSwitch.load(ctx, s.store, s.log)
+		s.loaded = true
+	}
+	return nil
 }
 
 func (*AgentAPIService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
@@ -215,4 +230,5 @@ var (
 	_ cluster.HasFollowedKeys  = (*AgentAPIService)(nil)
 	_ modules.AnswersCalls     = (*AgentAPIService)(nil)
 	_ modules.ConnectsToOthers = (*AgentAPIService)(nil)
+	_ modules.LoadsStoredState = (*AgentAPIService)(nil)
 )

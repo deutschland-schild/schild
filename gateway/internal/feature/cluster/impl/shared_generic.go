@@ -189,7 +189,7 @@ func (autoCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte,
 // stored, the modules that hold the value in memory are told (group.HasFollowedKeys).
 func (s *ClusterState) genericThing(id string) sharedThing {
 	return s.kvThing(id, autoCodec{}, func(ctx context.Context, old, v []byte) error {
-		if err := s.core.Store.Swap(ctx, id, old, v); err != nil {
+		if err := s.store.Swap(ctx, id, old, v); err != nil {
 			return err
 		}
 		for _, followed := range s.connected.Load().followedKeys {
@@ -255,7 +255,7 @@ func (s *ClusterState) addGenericKey(id string) {
 // addGenericKeys notes every key of this node's store that is shared without
 // registration, and every key another node sent for one.
 func (s *ClusterState) addGenericKeys(ctx context.Context) {
-	if keys, err := s.core.Store.Keys(ctx); err == nil {
+	if keys, err := s.store.Keys(ctx); err == nil {
 		for _, k := range keys {
 			s.addGenericKey(k)
 		}

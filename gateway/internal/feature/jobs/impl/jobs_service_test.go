@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -54,20 +55,21 @@ func TestAReloadKeepsTheRun(t *testing.T) {
 	t.Cleanup(func() { _ = st.Close() })
 	c := &clock{t: utc("2026-11-22T10:00:00Z")}
 	t.Cleanup(SetClock(c.now, time.Millisecond))
-	state := NewJobsState(modules.SchildCore{Store: st, Log: slog.New(slog.DiscardHandler)})
+	state := NewJobsState(modules.SchildCore{Log: slog.New(slog.DiscardHandler)})
+	storage := test_config.Storage(st)
 
 	var oldRuns, newRuns, goneRuns atomic.Int32
 	inRun, goOn, ended := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	gone := everyHour("gone", func(context.Context, *jobs.Run) error { goneRuns.Add(1); return nil })
-	before := connected(t, state, gone, everyHour("report", func(ctx context.Context, _ *jobs.Run) error {
+	before := connected(t, state, storage, gone, everyHour("report", func(ctx context.Context, _ *jobs.Run) error {
 		oldRuns.Add(1)
 		close(inRun)
 		<-goOn
 		ended <- ctx.Err()
 		return ctx.Err()
 	}))
-	after := connected(t, state, everyHour("report", func(context.Context, *jobs.Run) error { newRuns.Add(1); return nil }))
-	refused := connected(t, state)
+	after := connected(t, state, storage, everyHour("report", func(context.Context, *jobs.Run) error { newRuns.Add(1); return nil }))
+	refused := connected(t, state, storage)
 
 	before.Start()
 	<-inRun

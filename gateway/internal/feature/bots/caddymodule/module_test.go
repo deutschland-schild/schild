@@ -3,7 +3,6 @@ package caddymodule
 import (
 	"io"
 	"log/slog"
-	"path/filepath"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -11,18 +10,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // Two configs at the same time, as during a reload, share what the gateway
 // learned over the network; when the last one is gone, so is that.
 func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "schild.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	load := func() (end func(), state *impl.BotsState) {
 		t.Helper()
 		c, end := test_config.New(t, core)

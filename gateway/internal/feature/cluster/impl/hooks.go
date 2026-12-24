@@ -165,7 +165,7 @@ func SetStateDiffTimes(shown, repair, every time.Duration) (undo func()) {
 func (s *ClusterState) BreakSharedKey(ctx context.Context, key string, v []byte) error {
 	s.sharedMu.Lock()
 	defer s.sharedMu.Unlock()
-	if err := s.core.Store.Put(ctx, key, v); err != nil {
+	if err := s.store.Put(ctx, key, v); err != nil {
 		return err
 	}
 	t := s.genericThing(key)
@@ -207,7 +207,7 @@ func (s *ClusterState) SharedThingIDs() map[string][]string {
 // SharesStoreKey reports whether a build that names no thing of its own takes a
 // key the group holds for one of the store.
 func (s *ClusterState) SharesStoreKey(id string) bool {
-	bare := &ClusterState{node: s.node, core: s.core}
+	bare := &ClusterState{node: s.node, core: s.core, store: s.store}
 	bare.genericSeed()
 	bare.addGenericKey(id)
 	return bare.sharedGeneric[id]

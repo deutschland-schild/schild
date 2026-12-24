@@ -20,8 +20,8 @@ func init() {
 	command_line.Register(impl.TokenCommand)
 }
 
-// agentAPIStates holds the state of each running gateway, by its database. It outlives a
-// reload (impl.AgentAPIState says why).
+// agentAPIStates holds the state of each running gateway. It outlives a reload
+// (impl.AgentAPIState says why).
 var agentAPIStates = state_pool.New[*impl.AgentAPIState]()
 
 // AgentAPIServiceFactory is the Caddy module schild.agentapi. Caddy makes one for
@@ -49,11 +49,8 @@ func (m *AgentAPIServiceFactory) OwnListener() modules.OwnListener {
 	return modules.OwnListener{Setting: "agentapi.listen", Address: m.Listen, Opens: m.On()}
 }
 
-// Build makes the agent API of one config. The first one reads the switch, the
-// next go on with it.
-func (m *AgentAPIServiceFactory) Build(ctx context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := agentAPIStates.Take(c, func() *impl.AgentAPIState { return impl.NewAgentAPIState(ctx, c) })
-	return impl.NewAgentAPIService(m.AgentAPIConfig, c, state), nil
+func (m *AgentAPIServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	return impl.NewAgentAPIService(m.AgentAPIConfig, c, agentAPIStates.Take(c, impl.NewAgentAPIState)), nil
 }
 
 var (

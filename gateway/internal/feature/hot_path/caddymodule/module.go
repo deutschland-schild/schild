@@ -36,7 +36,7 @@ func (*HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (mo
 	if err != nil {
 		return nil, err
 	}
-	return impl.NewHotPathService(c, state), nil
+	return impl.NewHotPathService(state), nil
 }
 
 // serviceOf is the hot path of the gateway g, nil when its start failed. Ask it after

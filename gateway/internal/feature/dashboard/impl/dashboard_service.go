@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -44,7 +45,6 @@ type DashboardService struct {
 	// dependencies
 	core modules.SchildCore
 	modules.ForDashboard
-	store  *store.Store
 	events *eventlog.Log
 	config func() *config.Site
 	log    *slog.Logger
@@ -63,9 +63,10 @@ type DashboardService struct {
 	// instantiated
 	listener *dashboardListener // nil: the dashboard does not listen
 
-	// Of other modules, from Connect. monitor and requestRing are nil without a monitoring
+	// Of other modules, from Connect. store is schild.db. monitor and requestRing are nil without a monitoring
 	// that counts, group on a gateway without one. RuleRepositories, bots, blocks, rules,
 	// wafRules and agentAPI are nil in a build without the module.
+	store            *store.Store
 	monitor          monitoring.Monitor       // nil answers 409 monitoring_off
 	requestRing      reqring.Requests         // nil answers 409 requests_off
 	RuleRepositories ruleset.RuleRepositories // nil answers 404
@@ -112,7 +113,7 @@ type DashboardState struct {
 // afterwards gives it back with Discard.
 func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
 	listener := ListenerOf(settings)
-	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), store: c.Store, events: c.Events, config: c.Config, log: c.Log, settings: settings,
+	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), events: c.Events, config: c.Config, log: c.Log, settings: settings,
 		audit: c.Audit, sites: c.Sites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
@@ -130,6 +131,11 @@ func NewDashboardState() *DashboardState {
 }
 
 func (s *DashboardService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
 	errs := make([]error, 11)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)

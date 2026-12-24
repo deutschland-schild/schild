@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
@@ -33,21 +34,26 @@ type HotPathService struct {
 	state *HotPathState
 
 	// dependencies
-	core  modules.SchildCore
 	asks  gate.Modules     // of Connect
 	group cluster.HasGroup // of Connect
+	store *store.Store     // of Connect, for the incidents
 
 	started bool
 }
 
-func NewHotPathService(core modules.SchildCore, state *HotPathState) *HotPathService {
-	return &HotPathService{state: state, core: core, group: cluster.Alone}
+func NewHotPathService(state *HotPathState) *HotPathService {
+	return &HotPathService{state: state, group: cluster.Alone}
 }
 
 // Connect finds what the gate asks. The gate compares it with nil, so that is what stands
 // for a feature that the build lacks. TEMPORARY: the stages bring values of their own
 // (RFC-0174).
-func (s *HotPathService) Connect(others modules.Others) (err error) {
+func (s *HotPathService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
 	s.asks.Guards = modules.All[modules.Guard](others)
 	if s.asks.Crawlers, err = modules.FindOrAbsent[crawlers.CrawlerControl](others, nil); err != nil {
 		return err
@@ -112,7 +118,7 @@ func (s *HotPathService) UseSettings(_ context.Context, settings modules.Setting
 
 func (s *HotPathService) Start() {
 	s.started = true
-	s.state.start(s.core.Store)
+	s.state.start(s.store)
 }
 
 // Stop also comes for a config that never started: it must not count that one. Requests
