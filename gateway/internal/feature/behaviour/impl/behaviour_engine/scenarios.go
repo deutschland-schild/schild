@@ -187,7 +187,7 @@ type observeFlags struct {
 // login (of an enabled preset), a probe, a crawl request or a WAF hit.
 func observeFlagsOf(r *Request, o Outcome, c *compiled) (f observeFlags) {
 	if o.Forwarded {
-		f.login = loginOf(c, r)
+		f.login = c.loginOf(r)
 	}
 	f.loginFailed = f.login != nil && f.login.Failed(o.Response)
 	f.probing = o.Forwarded && (o.Response.Status == 404 || o.Response.Status == 403) && !isStatic(r.Path)
@@ -215,16 +215,16 @@ func (e *Engine) observeClient(c *compiled, r *Request, o Outcome, key Key, f ob
 			trig = append(trig, t)
 		}
 		if f.loginFailed {
-			hitLoginScenarios(c, s, o, f.login, now, hit)
+			c.hitLoginScenarios(s, o, f.login, now, hit)
 		}
 		if f.probing {
-			hitProbeScenario(c, s, r, now, hit)
+			c.hitProbeScenario(s, r, now, hit)
 		}
 		if f.crawl {
-			hitCrawlScenario(c, s, r, baseline, now, hit)
+			c.hitCrawlScenario(s, r, baseline, now, hit)
 		}
 		if f.waf {
-			hitWAFScenario(c, s, r, o, now, hit)
+			c.hitWAFScenario(s, r, o, now, hit)
 		}
 	})
 	return trig
@@ -233,7 +233,7 @@ func (e *Engine) observeClient(c *compiled, r *Request, o Outcome, key Key, f ob
 // hitLoginScenarios counts the login brute force of one client (fast and
 // slow window) and, with a user name, the distinct user names of credential
 // stuffing.
-func hitLoginScenarios(c *compiled, s *clientState, o Outcome, lr *loginRoute, now int64, hit func(string, trigger)) {
+func (c *compiled) hitLoginScenarios(s *clientState, o Outcome, lr *loginRoute, now int64, hit func(string, trigger)) {
 	t := c.thr[config.ScenarioLoginBruteforce]
 	fast := s.loginFast.add(now, int64(t.WindowS)*int64(time.Second), 1)
 	slow := s.loginSlow.add(now, int64(t.SlowWindowS)*int64(time.Second), 1)
@@ -257,7 +257,7 @@ func hitLoginScenarios(c *compiled, s *clientState, o Outcome, lr *loginRoute, n
 }
 
 // hitProbeScenario counts the distinct 404/403 paths of one client.
-func hitProbeScenario(c *compiled, s *clientState, r *Request, now int64, hit func(string, trigger)) {
+func (c *compiled) hitProbeScenario(s *clientState, r *Request, now int64, hit func(string, trigger)) {
 	t := c.thr[config.ScenarioPathProbing]
 	if s.probe == nil {
 		s.probe = &distinct[uint32]{}
@@ -279,7 +279,7 @@ func hitProbeScenario(c *compiled, s *clientState, r *Request, now int64, hit fu
 
 // hitCrawlScenario counts the non-static requests of one client against the
 // site baseline; a search bot that does not prove itself is only observed.
-func hitCrawlScenario(c *compiled, s *clientState, r *Request, baseline float64, now int64, hit func(string, trigger)) {
+func (c *compiled) hitCrawlScenario(s *clientState, r *Request, baseline float64, now int64, hit func(string, trigger)) {
 	t := c.thr[config.ScenarioAggressiveCrawl]
 	n := s.crawl.add(now, int64(t.WindowS)*int64(time.Second), 1)
 	thr := max(float64(t.Count), t.BaselineFactor*baseline)
@@ -294,7 +294,7 @@ func hitCrawlScenario(c *compiled, s *clientState, r *Request, baseline float64,
 
 // hitWAFScenario counts the WAF rule ids of one client over at least two
 // requests (one request that matches several CRS rules is no repeat).
-func hitWAFScenario(c *compiled, s *clientState, r *Request, o Outcome, now int64, hit func(string, trigger)) {
+func (c *compiled) hitWAFScenario(s *clientState, r *Request, o Outcome, now int64, hit func(string, trigger)) {
 	t := c.thr[config.ScenarioWAFRepeat]
 	if s.waf == nil {
 		s.waf = &distinct[int]{}

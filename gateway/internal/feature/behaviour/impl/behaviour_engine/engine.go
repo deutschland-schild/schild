@@ -240,7 +240,7 @@ func (e *Engine) SetConfig(cfg Config) {
 		c.presets[p] = true
 	}
 	add := func(l *Limit) {
-		if compileLimit(l) != nil || len(c.limits) >= 1<<16-1 {
+		if l.compile() != nil || len(c.limits) >= 1<<16-1 {
 			return
 		}
 		l.idx = uint16(len(c.limits))
@@ -373,7 +373,7 @@ func (c *compiled) effective(mode string) string {
 
 // loginOf is the login route of r: what ResolveLogin found, else what the
 // request line alone says (a body nobody read counts as unclear).
-func loginOf(c *compiled, r *Request) *loginRoute {
+func (c *compiled) loginOf(r *Request) *loginRoute {
 	if r.LoginResolved {
 		login, _ := r.Login.(*loginRoute)
 		return login

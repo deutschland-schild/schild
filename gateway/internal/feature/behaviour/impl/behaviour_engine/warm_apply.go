@@ -217,7 +217,7 @@ func (a *warmApply) applyRoutes(wrs []WarmRoute) {
 	rt := a.cfg.dist.thr[config.DetectorRouteWave]
 	for i := range cut(wrs, capacityRoutes) {
 		wr := &wrs[i]
-		if !a.e.knownHost(wr.Host) || !knownRoute(a.cfg, wr.Route) {
+		if !a.e.knownHost(wr.Host) || !a.cfg.knownRoute(wr.Route) {
 			continue
 		}
 		a.e.d.routes.with(wr.Host+"|"+wr.Route, true, func(s *routeState) {

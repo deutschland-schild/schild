@@ -292,7 +292,7 @@ func (sh *sharer) takeDist() *DistCounts {
 // knownRoute reports whether this node counts on a route itself: a login
 // route of a preset that is on, or a route the operator marked. What a node
 // is told of another route is left out.
-func knownRoute(c *compiled, route string) bool {
+func (c *compiled) knownRoute(route string) bool {
 	for i := range loginRoutes {
 		if lr := &loginRoutes[i]; lr.Path == route && c.presets[lr.Preset] {
 			return true
@@ -359,7 +359,7 @@ func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if w := d.waves[wn.ID]; w != nil {
-		extendWave(w, wn, until)
+		w.extend(wn, until)
 		return
 	}
 	if wn.Ended != 0 {
@@ -369,7 +369,7 @@ func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
 		// Two nodes detected the same wave within the second a note travels.
 		// The earlier one stays, on every node; the other leaves memory (its
 		// event stays, under the name of its node).
-		if earlierWave(cur, wn, started) {
+		if cur.earlierThan(wn, started) {
 			return
 		}
 		e.dropWave(cur.ID)
@@ -399,7 +399,7 @@ func (e *Engine) waveNoteWindow(c *compiled, wn *WaveNote, now time.Time) (resp,
 	h = wn.Host
 	if wn.Detector == config.DetectorShapeWave {
 		h = ""
-	} else if !e.knownHost(h) || !knownRoute(c, wn.Key) {
+	} else if !e.knownHost(h) || !c.knownRoute(wn.Key) {
 		return "", "", time.Time{}, time.Time{}, false
 	}
 	maxDur := time.Duration(c.dist.tighten.MaxMinutes) * time.Minute
@@ -410,9 +410,9 @@ func (e *Engine) waveNoteWindow(c *compiled, wn *WaveNote, now time.Time) (resp,
 	return resp, h, started, minTime(until, started.Add(maxDur)), true
 }
 
-// extendWave updates a wave this node holds: it was extended or ended
+// extend updates a wave this node holds: it was extended or ended
 // elsewhere.
-func extendWave(w *wave, wn *WaveNote, until time.Time) {
+func (w *wave) extend(wn *WaveNote, until time.Time) {
 	if w.Detector != wn.Detector {
 		return
 	}
@@ -428,10 +428,10 @@ func extendWave(w *wave, wn *WaveNote, until time.Time) {
 	}
 }
 
-// earlierWave reports whether the wave this node holds, cur, is the earlier
+// earlierThan reports whether the wave this node holds, w, is the earlier
 // of the two: it then stays, and the note's wave is dropped.
-func earlierWave(cur *wave, wn *WaveNote, started time.Time) bool {
-	return cur.Started.Before(started) || (cur.Started.Equal(started) && cur.ID < wn.ID)
+func (w *wave) earlierThan(wn *WaveNote, started time.Time) bool {
+	return w.Started.Before(started) || (w.Started.Equal(started) && w.ID < wn.ID)
 }
 
 // waveAction is the response a wave of the group takes here: respond only

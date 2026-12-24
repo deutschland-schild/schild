@@ -141,7 +141,7 @@ func ifSet[T int | float64](v T) *T {
 	return &v
 }
 
-// Check refuses what fits no BehaviourConfig. EffectiveSettings checks the rest, such as an
+// Check refuses what fits no BehaviourConfig. BehaviourConfig.WithChanges checks the rest, such as an
 // id of a rate limit that both have.
 func (c *BehaviourRuntimeConfig) Check() error {
 	if err := checkPresetLimitModes(c.PresetLimitModes); err != nil {
@@ -190,21 +190,21 @@ func (c *BehaviourRuntimeConfig) Check() error {
 
 func zero[T int | float64](v *T) bool { return v != nil && *v == 0 }
 
-// EffectiveSettings are the settings in force: base with change over it, checked as a whole.
-// It changes neither. base may lack its defaults.
-func EffectiveSettings(base BehaviourConfig, change BehaviourRuntimeConfig) (BehaviourConfig, error) {
+// WithChanges are the settings in force: b with change over it, checked as a whole.
+// It changes neither. b may lack its defaults.
+func (b *BehaviourConfig) WithChanges(change BehaviourRuntimeConfig) (BehaviourConfig, error) {
 	if err := change.Check(); err != nil {
 		return BehaviourConfig{}, err
 	}
-	s := base // the lists and the map are shared with base until they are cloned here
-	s.RateLimits = slices.Clone(base.RateLimits)
-	s.ObservedInsteadOfChallenge = slices.Clone(base.ObservedInsteadOfChallenge)
+	s := *b // the lists and the map are shared with b until they are cloned here
+	s.RateLimits = slices.Clone(b.RateLimits)
+	s.ObservedInsteadOfChallenge = slices.Clone(b.ObservedInsteadOfChallenge)
 	// Before the rate limits of the dashboard come in: an id that is made from the place
 	// in the list stays.
 	s.SetDefaults()
 
 	if len(change.PresetLimitModes) > 0 {
-		s.PresetLimitModes = maps.Clone(base.PresetLimitModes)
+		s.PresetLimitModes = maps.Clone(b.PresetLimitModes)
 		if s.PresetLimitModes == nil {
 			s.PresetLimitModes = map[string]string{}
 		}

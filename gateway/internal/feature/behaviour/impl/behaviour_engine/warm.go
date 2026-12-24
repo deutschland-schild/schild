@@ -182,7 +182,7 @@ func (e *Engine) WarmPage(cursor int) (page *Warm, next int) {
 		return page, -1
 	}
 	cfg := e.cfg.Load()
-	p := &warmPage{e: e, cfg: cfg, now: e.now().UnixNano(), sec: int64(time.Second), limits: limitByIndex(cfg)}
+	p := &warmPage{e: e, cfg: cfg, now: e.now().UnixNano(), sec: int64(time.Second), limits: cfg.limitByIndex()}
 	for ; cursor < warmEnd && page.entries() < warmPageEntries; cursor++ {
 		p.collect(page, cursor)
 	}
@@ -203,9 +203,9 @@ type warmPage struct {
 }
 
 // limitByIndex maps the index of every compiled limit to the limit.
-func limitByIndex(cfg *compiled) map[uint16]*Limit {
-	limits := make(map[uint16]*Limit, len(cfg.limits))
-	for _, l := range cfg.limits {
+func (c *compiled) limitByIndex() map[uint16]*Limit {
+	limits := make(map[uint16]*Limit, len(c.limits))
+	for _, l := range c.limits {
 		limits[l.idx] = l
 	}
 	return limits

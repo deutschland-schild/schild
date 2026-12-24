@@ -16,7 +16,7 @@ func effective(t *testing.T, base BehaviourConfig, stored string, limits ...conf
 	if err != nil {
 		return BehaviourConfig{}, err
 	}
-	return EffectiveSettings(base, change)
+	return base.WithChanges(change)
 }
 
 // What people changed wins field by field, and what they did not change stays as the config

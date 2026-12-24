@@ -64,7 +64,7 @@ func (l *Limit) matches(method, host, p, canon, rawQuery string) bool {
 	return true
 }
 
-func compileLimit(l *Limit) error {
+func (l *Limit) compile() error {
 	per, err := config.ParsePer(l.Per)
 	if err != nil {
 		return err
@@ -102,7 +102,7 @@ func compileLimit(l *Limit) error {
 func CompileLimit(r config.RateLimit) (*Limit, error) {
 	l := &Limit{RateLimit: r}
 	l.Mode = config.BehaviourObserve
-	return l, compileLimit(l)
+	return l, l.compile()
 }
 
 // Matches reports whether a request falls under the limit.
@@ -228,10 +228,10 @@ func (e *Engine) limitExempt(r *Request, id string) string {
 	return ""
 }
 
-// limitAction decides how a limit that the client exceeded acts: blocking
+// action decides how a limit that the client exceeded acts: blocking
 // only when the limit blocks, the check enforces it, the request is not
 // exempt and the gateway does not observe; anything else is an observation.
-func limitAction(l *Limit, enforce, observe bool, exempt string) (action string, blocked bool) {
+func (l *Limit) action(enforce, observe bool, exempt string) (action string, blocked bool) {
 	if l.Mode == config.BehaviourBlock && enforce && exempt == "" && !observe {
 		return actionBlock, true
 	}
@@ -270,7 +270,7 @@ func (e *Engine) observeLimits(r *Request, key Key, bits int, enforce bool) Rate
 		e.stats.add("rl:"+l.ID, r.Time, 1)
 		e.stats.addDistinct("rlc:"+l.ID, r.Time, hashKey(key))
 		exempt := e.limitExempt(r, l.ID)
-		action, blocked := limitAction(l, enforce, c.observe, exempt)
+		action, blocked := l.action(enforce, c.observe, exempt)
 		if blocked {
 			if !hit.Stops() || t.retry > hit.RetryAfter {
 				hit = RateLimitHit{LimitID: l.ID, RetryAfter: t.retry}

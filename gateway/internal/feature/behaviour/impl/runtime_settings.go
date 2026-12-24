@@ -66,7 +66,7 @@ func readStoredSettings(ctx context.Context, st behaviour.StoredValues, base con
 		s.limitsErr = err
 	default:
 		if s.limitsErr = json.Unmarshal(raw, &limits); s.limitsErr == nil {
-			_, s.limitsErr = config.EffectiveSettings(base, config.BehaviourRuntimeConfig{RateLimits: limits})
+			_, s.limitsErr = base.WithChanges(config.BehaviourRuntimeConfig{RateLimits: limits})
 		}
 	}
 	if s.limitsErr != nil {
@@ -84,7 +84,7 @@ func readStoredSettings(ctx context.Context, st behaviour.StoredValues, base con
 		change, err = config.ReadRuntimeConfig(raw, limits)
 	}
 	if err == nil {
-		_, err = config.EffectiveSettings(base, change)
+		_, err = base.WithChanges(change)
 	}
 	if err != nil {
 		s.changeErr = err
@@ -139,7 +139,7 @@ func (m *BehaviourService) CheckSettings() error {
 }
 
 func (m *BehaviourService) effective(change config.BehaviourRuntimeConfig) (config.BehaviourConfig, error) {
-	s, err := config.EffectiveSettings(m.config, change)
+	s, err := m.config.WithChanges(change)
 	if err != nil {
 		return s, fmt.Errorf("apps.schild.modules.behaviour does not fit the settings made in the dashboard: %w", err)
 	}
@@ -235,7 +235,7 @@ func (m *BehaviourService) use(next config.BehaviourRuntimeConfig, store func(wa
 	if running == nil {
 		running = m
 	}
-	settings, err := config.EffectiveSettings(running.config, next)
+	settings, err := running.config.WithChanges(next)
 	if err != nil {
 		return err
 	}

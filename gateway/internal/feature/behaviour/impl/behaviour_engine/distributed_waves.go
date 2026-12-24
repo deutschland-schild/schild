@@ -17,11 +17,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
-// routeWaveTrigger is the route_tighten trigger of a failed request, or nil
+// waveTrigger is the route_tighten trigger of a failed request, or nil
 // when the route has not reached its threshold. Senders are required so one
 // client cannot trigger route_tighten and throttle the whole login route
 // globally.
-func routeWaveTrigger(s *routeState, rt config.DetectorThresholds, route string) *trigger2 {
+func (s *routeState) waveTrigger(rt config.DetectorThresholds, route string) *trigger2 {
 	thr := max(float64(rt.Count), rt.Factor*s.baseline)
 	senders := s.senders.estimate()
 	failShare := s.failures / (s.failures + s.successes)
@@ -32,10 +32,10 @@ func routeWaveTrigger(s *routeState, rt config.DetectorThresholds, route string)
 	return nil
 }
 
-// routeInconsistencyTrigger is the inconsistency trigger of one request on
+// inconsistencyTrigger is the inconsistency trigger of one request on
 // the route state: failed requests that are stage-0 inconsistent, in their
 // own window, over at least minRouteWaveSenders senders.
-func routeInconsistencyTrigger(s *routeState, it config.DetectorThresholds, inconsistent, failed bool, now int64, route string) *trigger2 {
+func (s *routeState) inconsistencyTrigger(it config.DetectorThresholds, inconsistent, failed bool, now int64, route string) *trigger2 {
 	isize := int64(it.WindowS) * int64(time.Second)
 	if s.incStart == 0 || now-s.incStart >= isize {
 		s.incStart, s.incFails, s.incAll = now, 0, 0
@@ -102,9 +102,9 @@ func (e *Engine) observeRoute(c *compiled, r *Request, o Outcome, route, rk stri
 			s.successes++
 		} else {
 			s.failures++
-			rw = routeWaveTrigger(s, rt, route)
+			rw = s.waveTrigger(rt, route)
 		}
-		inc = routeInconsistencyTrigger(s, it, r.Inconsistent, failed, now, route)
+		inc = s.inconsistencyTrigger(it, r.Inconsistent, failed, now, route)
 	})
 	if sh != nil {
 		sh.distRoute(h, route, func(rc *RouteCount) {

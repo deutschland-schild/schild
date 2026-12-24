@@ -53,7 +53,7 @@ func (a *distApply) routes(cs []RouteCount) {
 	rt, it := a.c.dist.thr[config.DetectorRouteWave], a.c.dist.thr[config.DetectorInconsistency]
 	for i := range cut(cs, shareDistEntries) {
 		rc := &cs[i]
-		if !a.e.knownHost(rc.Host) || !knownRoute(a.c, rc.Route) {
+		if !a.e.knownHost(rc.Host) || !a.c.knownRoute(rc.Route) {
 			continue
 		}
 		ss := a.senders(rc.Senders)
@@ -107,7 +107,7 @@ func (a *distApply) fps(cs []FPCount) {
 	t := a.c.dist.thr[config.DetectorFingerprintCluster]
 	for i := range cut(cs, shareDistEntries) {
 		fc := &cs[i]
-		if fc.FP == "" || len(fc.FP) > shareDistText || !a.e.knownHost(fc.Host) || !knownRoute(a.c, fc.Route) {
+		if fc.FP == "" || len(fc.FP) > shareDistText || !a.e.knownHost(fc.Host) || !a.c.knownRoute(fc.Route) {
 			continue
 		}
 		ss := a.senders(fc.Senders)

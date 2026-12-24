@@ -447,7 +447,7 @@ func (e *Engine) observeDistributed(c *compiled, r *Request, o Outcome, key Key)
 	}
 	var failed bool
 	if isLogin {
-		lr := loginOf(c, r)
+		lr := c.loginOf(r)
 		if lr == nil {
 			return
 		}

@@ -207,8 +207,8 @@ func (e *Engine) ApplyCounts(c *Counts) {
 	e.applyDist(cfg, c.Dist)
 	t := e.now()
 	now := t.UnixNano()
-	boundCounts(c)
-	byID := limitsByID(cfg)
+	c.bound()
+	byID := cfg.limitsByID()
 	for _, lc := range c.Limits {
 		e.applyLimitCount(byID, lc, now)
 	}
@@ -220,9 +220,9 @@ func (e *Engine) ApplyCounts(c *Counts) {
 	}
 }
 
-// boundCounts cuts the lists of what another node tells at the bounds of
+// bound cuts the lists of what another node tells at the bounds of
 // what this node takes in.
-func boundCounts(c *Counts) {
+func (c *Counts) bound() {
 	c.Limits = c.Limits[:min(len(c.Limits), shareEntries)]
 	c.Clients = c.Clients[:min(len(c.Clients), shareEntries)]
 	c.Sites = c.Sites[:min(len(c.Sites), capacitySites)]
@@ -230,9 +230,9 @@ func boundCounts(c *Counts) {
 
 // limitsByID indexes the limits this node has by their id, for what another
 // node tells.
-func limitsByID(cfg *compiled) map[string]*Limit {
-	byID := make(map[string]*Limit, len(cfg.limits))
-	for _, l := range cfg.limits {
+func (c *compiled) limitsByID() map[string]*Limit {
+	byID := make(map[string]*Limit, len(c.limits))
+	for _, l := range c.limits {
 		byID[l.ID] = l
 	}
 	return byID
