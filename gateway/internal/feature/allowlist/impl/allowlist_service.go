@@ -67,6 +67,10 @@ func (s *AllowlistService) Connect(others modules.Others) error {
 	return nil
 }
 
+func (*AllowlistService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*AllowlistService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 func (s *AllowlistService) Start() {
 	if !s.isFirstConfig {
 		s.useConfig(s.cfg)

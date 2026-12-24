@@ -38,6 +38,10 @@ func (s *DynamicRoutesService) Connect(others modules.Others) error {
 	return err
 }
 
+func (*DynamicRoutesService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*DynamicRoutesService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 func (s *DynamicRoutesService) Start() { s.stopLooking = s.core.Loop("routes", s.lookEverySecond) }
 
 // Stop ends the look. It waits for a look, never for a load: the

@@ -7,8 +7,10 @@ import (
 
 type plain struct{}
 
-func (plain) Start() {}
-func (plain) Stop()  {}
+func (plain) StartSlot() StartSlot { return StartSlotFeatures }
+func (plain) StopSlot() StopSlot   { return StopSlotFeatures }
+func (plain) Start()               {}
+func (plain) Stop()                {}
 
 type named struct {
 	plain

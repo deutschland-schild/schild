@@ -14,6 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // liveKeys are the keys of schild.yaml a running gateway takes over at a
@@ -193,17 +194,23 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	return nil
 }
 
-// replaceModules starts the modules of a new config and stops the old ones. It
-// does not wait for those that take events or requests: they may still have some
-// to send, and get nothing new. The end of the gateway waits for them, as for
+// replaceModules starts the modules of a new config and stops the old ones, in the order
+// of their slots. It does not wait for those that take events or requests: they may still
+// have some to send, and get nothing new. The end of the gateway waits for them, as for
 // every loop.
+//
+// The calls the old modules still answer go on for a while (modules.StopServer). EndCalls
+// is for the end of the gateway only.
 func (gw *Gateway) replaceModules(ctx context.Context, set *moduleSet) {
 	old := gw.modules.Load()
 	gw.useModules(ctx, set)
 	set.start()
-	old.stopOthers()
-	old.stopMonitoring() // the new one goes on with the files
-	gw.startLoop(gw.loopsCtx, "modules-stop", func(context.Context) { old.stopListeners() })
+	for slot := range modules.StopSlots() {
+		if slot != modules.StopSlotListeners {
+			old.stopSlot(slot)
+		}
+	}
+	gw.startLoop(gw.loopsCtx, "modules-stop", func(context.Context) { old.stopSlot(modules.StopSlotListeners) })
 }
 
 func (c *SiteChange) applyCaddyfile(ctx context.Context) {

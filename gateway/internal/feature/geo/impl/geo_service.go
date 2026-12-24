@@ -66,6 +66,10 @@ func NewGeoService(cfg config.GeoConfig, state *GeoState, log *slog.Logger) *Geo
 
 func NewGeoState() *GeoState { return &GeoState{downloading: make(chan struct{}, 1)} }
 
+func (*GeoService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*GeoService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 func (s *GeoService) Start() {
 	s.logMissingDatabase()
 	// The download is the only connection geo opens, and no request waits for it.

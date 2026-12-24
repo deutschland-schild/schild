@@ -114,7 +114,9 @@ type engineBlocks struct {
 	e *behaviour_engine.Engine
 }
 
-func (engineBlocks) Start() {}
-func (engineBlocks) Stop()  {}
+func (engineBlocks) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+func (engineBlocks) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
+func (engineBlocks) Start()                       {}
+func (engineBlocks) Stop()                        {}
 
 func (b engineBlocks) Running() []behaviour.Block { return b.e.RunningBlocks() }

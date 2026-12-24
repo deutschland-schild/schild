@@ -119,6 +119,9 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 		if err != nil {
 			return nil, fmt.Errorf("module %s: %w", id, err)
 		}
+		if err := modules.CheckSlots(m); err != nil {
+			return nil, fmt.Errorf("module %s: %w", id, err)
+		}
 		set.running = append(set.running, m)
 	}
 	if err := set.connect(); err != nil {
@@ -229,16 +232,27 @@ func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
 	gw.Gate.UseModules(set.gate)
 }
 
+// start starts all modules, in the order of their StartSlot.
 func (s *moduleSet) start() {
-	for _, m := range s.running {
-		m.Start()
+	for slot := range modules.StartSlots() {
+		s.startSlot(slot)
 	}
 }
 
-func (s *moduleSet) stop() {
-	s.stopOthers()
-	s.stopListeners()
-	s.stopMonitoring()
+func (s *moduleSet) startSlot(slot modules.StartSlot) {
+	for _, m := range s.running {
+		if m.StartSlot() == slot {
+			m.Start()
+		}
+	}
+}
+
+func (s *moduleSet) stopSlot(slot modules.StopSlot) {
+	for _, m := range s.running {
+		if m.StopSlot() == slot {
+			m.Stop()
+		}
+	}
 }
 
 // endCalls waits for the calls the modules still answer, until ctx ends. All
@@ -251,40 +265,6 @@ func (s *moduleSet) endCalls(ctx context.Context) {
 		}
 	}
 	servers.Wait()
-}
-
-// stopOthers stops the modules that do not listen, stopListeners those that
-// take events or requests, and stopMonitoring the one that counts. When the
-// gateway ends, events are still written after the first, and everything else
-// has ended before the last: it closes the files the numbers go to.
-func (s *moduleSet) stopOthers() {
-	for _, m := range s.running {
-		if _, counts := m.(monitoring.Monitoring); !counts && !listens(m) {
-			m.Stop()
-		}
-	}
-}
-
-func (s *moduleSet) stopListeners() {
-	for _, m := range s.running {
-		if listens(m) {
-			m.Stop()
-		}
-	}
-}
-
-func (s *moduleSet) stopMonitoring() {
-	for _, m := range s.running {
-		if _, counts := m.(monitoring.Monitoring); counts {
-			m.Stop()
-		}
-	}
-}
-
-func listens(m modules.SchildService) bool {
-	_, events := m.(modules.EventLogObserver)
-	_, requests := m.(monitoring.RequestObserver)
-	return events || requests
 }
 
 // forIntegrationAPI is what the gateway does for the integration API in place of

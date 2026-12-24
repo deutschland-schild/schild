@@ -74,6 +74,10 @@ func newRobotsObserverOf(cfg *config.Site, websites *sites.Registry, log *slog.L
 	return newRobotsObserverWithState(state, func() []ObservedWebsite { return observedWebsitesOf(websites.View().Websites()) }, fetch)
 }
 
+func (*BotsService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*BotsService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 func (s *BotsService) Start() {
 	if s.verifyWith.FCrDNS {
 		s.log.Info("bots.verify.fcrdns on: claimed bot addresses are sent to the resolver for reverse lookups")

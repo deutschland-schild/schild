@@ -29,6 +29,8 @@ func TestWebsiteSettingsLeft(t *testing.T) {
 // settingsOf is a module with settings for the websites it names.
 type settingsOf []string
 
+func (settingsOf) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+func (settingsOf) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
 func (settingsOf) Start()                       {}
 func (settingsOf) Stop()                        {}
 func (s settingsOf) HasSettings(id string) bool { return slices.Contains(s, id) }

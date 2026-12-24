@@ -113,9 +113,29 @@ func (gw *Gateway) stop() {
 	for _, s := range gw.run.servers {
 		_ = s.Shutdown(ctx)
 	}
-	gw.modules.Load().endCalls(ctx)
-	gw.modules.Load().stopOthers()
-	// Before the loops end: they write events and summaries.
+	set := gw.modules.Load()
+	set.endCalls(ctx)
+	// What is no module yet, the gateway ends where its slot stands.
+	for slot := range modules.StopSlots() {
+		set.stopSlot(slot)
+		switch slot {
+		case modules.StopSlotEvents:
+			gw.endEvents(ctx)
+		case modules.StopSlotMonitoring:
+			if g := gw.Group(); g != nil {
+				g.Close()
+			}
+		case modules.StopSlotAuditLog:
+			gw.closeAudit()
+		case modules.StopSlotStorage:
+			_ = gw.Store.Close()
+		}
+	}
+}
+
+// endEvents writes the last events and summaries. Then it ends the background loops, which
+// write events too, and with them the jobs, which need the group.
+func (gw *Gateway) endEvents(ctx context.Context) {
 	gw.Events.Flush(ctx)
 	gw.flushSummaries(ctx)
 	if g := gw.Group(); g != nil {
@@ -128,14 +148,7 @@ func (gw *Gateway) stop() {
 	if !gw.waitLoops(5 * time.Second) {
 		gw.log.Warn("background loops still running at shutdown; closing the stores anyway")
 	}
-	gw.modules.Load().stopListeners() // the last event is written
-	gw.modules.Load().stopMonitoring()
 	gw.cleanupComponents()
-	if g := gw.Group(); g != nil {
-		g.Close()
-	}
-	gw.closeAudit()
-	_ = gw.Store.Close()
 }
 
 // Stopped is closed when Stop has finished.

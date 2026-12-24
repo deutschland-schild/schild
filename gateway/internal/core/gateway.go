@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/limits/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/memlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/operator_caddyfile"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
@@ -297,13 +298,21 @@ func (gw *Gateway) summariesDropped(s map[store.SummaryKey]int) {
 	gw.Metrics.SummaryCountsDropped.Add(float64(n))
 }
 
-// Loops starts the background goroutines (no listeners).
+// Loops starts the background goroutines (no listeners): those of the gateway itself, and
+// the modules in the order of their StartSlot.
 func (gw *Gateway) Loops(ctx context.Context) {
 	gw.loopsCtx = ctx
-	gw.startComponents(ctx)
-	gw.startGroup()
-	gw.startJobs(ctx)
-	gw.modules.Load().start()
+	set := gw.modules.Load()
+	for slot := range modules.StartSlots() {
+		switch slot {
+		case modules.StartSlotEvents:
+			gw.startComponents(ctx)
+		case modules.StartSlotCluster:
+			gw.startGroup()
+			gw.startJobs(ctx) // a group keeps their notes and their lock
+		}
+		set.startSlot(slot)
+	}
 }
 
 func every(ctx context.Context, d time.Duration, f func()) {

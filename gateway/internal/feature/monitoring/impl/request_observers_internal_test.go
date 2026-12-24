@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
@@ -43,9 +44,11 @@ type testObserver struct {
 	got          int
 }
 
-func (*testObserver) Start()                   {}
-func (*testObserver) Stop()                    {}
-func (o *testObserver) ObservesRequests() bool { return o.observes }
+func (*testObserver) StartSlot() modules.StartSlot { return modules.StartSlotListeners }
+func (*testObserver) StopSlot() modules.StopSlot   { return modules.StopSlotListeners }
+func (*testObserver) Start()                       {}
+func (*testObserver) Stop()                        {}
+func (o *testObserver) ObservesRequests() bool     { return o.observes }
 func (o *testObserver) OnRequestServed(monitoring.ServedRequest) {
 	o.got++
 	if o.busy != nil {

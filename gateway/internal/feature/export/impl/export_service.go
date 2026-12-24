@@ -117,6 +117,10 @@ func newExportServiceWithSinks(cfg config.ExportConfig, gatewayNodeID string, m 
 	return e
 }
 
+func (*ExportService) StartSlot() modules.StartSlot { return modules.StartSlotListeners }
+
+func (*ExportService) StopSlot() modules.StopSlot { return modules.StopSlotListeners }
+
 func (e *ExportService) Start() {
 	if !e.started.CompareAndSwap(false, true) {
 		return

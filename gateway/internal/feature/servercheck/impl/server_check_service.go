@@ -83,6 +83,10 @@ func (s *ServerCheckService) ServersSummary(ctx context.Context) *servercheck.Se
 	return sum
 }
 
+func (*ServerCheckService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*ServerCheckService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
 // Start takes over the agents of the config, reads the reports of this server
 // and opens the agent listener.
 func (s *ServerCheckService) Start() {

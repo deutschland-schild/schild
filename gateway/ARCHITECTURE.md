@@ -102,6 +102,23 @@ the `schild` binary imports it.
   | `Load` (`modules.LoadsStoredState`) | reads what it has stored into memory | yes | yes |
   | `Start` | begins background work and opens listeners | yes | no |
 
+- *The order of start and stop.* Every module names a `StartSlot` and a `StopSlot`, and
+  the core orders the modules by them alone. A service without one is refused after
+  `Build`. The entries stand in their order in
+  [slots.go](internal/core/modules/slots.go):
+
+  | | Order |
+  | --- | --- |
+  | `StartSlot` | `Storage`, `AuditLog`, `Events`, `Cluster`, `Monitoring`, `Listeners`, `Features` |
+  | `StopSlot` | `Features`, `Events`, `Listeners`, `Cluster`, `Monitoring`, `AuditLog`, `Storage` |
+
+  Listeners take events or requests, such as `export`. Features are everyone else. The
+  storage, the audit log, the event log and the background loops of the gateway are no
+  modules: the core starts and ends them itself, where their slot stands
+  (`Gateway.Loops`, `Gateway.stop`). TEMPORARY (RFC-0174). When the gateway ends,
+  `modules.AnswersCalls` comes before any module stops, so that a running call still
+  stores what it changes. At a reload the new modules start before the old ones stop, and
+  nobody waits for the old listeners, which may still send what they have.
 - *What survives a reload* is a small value called `...State` in a
   `state_pool.StatePool` of the package `caddymodule`. The core gives it back
   when the config ends ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 9).

@@ -126,6 +126,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **Read what is stored in `Load`:** A service with stored state implements `modules.LoadsStoredState`. The core calls `Load(ctx) error` once, after `Connect` of every module and before `Start` of any. An error refuses the config. Another module found in `Connect` may be called there, but it may not have loaded yet.
 - **Say whether you can work without the other module:** `modules.FindRequired` refuses a build that lacks it, and the error names what is missing. `modules.FindOrAbsent(others, cluster.Alone)` goes on without it. Two modules for the same task are an error in both.
 - **Who defines an interface defines the value for "not there":** `geo.NoGeo` lies next to `geo.Geo`. It is a real value that does nothing, so the caller calls it without a check for `nil`. The name is `No<Thing>`, or a word that says it better, such as `cluster.Alone`.
+- **Name a slot for the start and one for the stop:** `StartSlot()` and `StopSlot()` of a service say when it starts and stops among the others. The entries stand in their order in [slots.go](internal/core/modules/slots.go), and the core orders the modules by nothing else. Most services take `StartSlotFeatures` and `StopSlotFeatures`. A service that takes events or requests takes `StartSlotListeners` and `StopSlotListeners`, so that it sees the last one. The modules of one slot have no order among them. When an order between two of them matters, add an entry to the enum. It may carry the name of a module, such as `StopSlotMonitoring`.
 - **Call another module directly:** `m.allowlist.Allowed(ip, "", now)`. No method of your own that only looks up another module, or passes the call on.
 - **Delete unused code.**
 
@@ -179,8 +180,8 @@ The life of a service:
 2. `Build` makes the service from its settings and reads the files with secrets. It knows no other module, opens no connection and starts nothing: the config can still be refused.
 3. `Connect` looks up the other modules the service needs and keeps them in fields. `export` needs none, so it has no `Connect`.
 4. `Load` reads what the service has stored into memory. `export` stores nothing, so it has no `Load`.
-5. `Start` connects to the servers it sends to and starts the background work.
-6. `Stop` ends it within a fixed time, and sends or stores what is left.
+5. `Start` connects to the servers it sends to and starts the background work, in the order of `StartSlot` among all modules.
+6. `Stop` ends it within a fixed time, and sends or stores what is left, in the order of `StopSlot`.
 
 The core takes each of the steps 2 to 5 with every module before it begins the next. An error in `Build`, `Connect` or `Load` refuses the whole config: a start ends with it, and at a reload the running config and its modules stay in force. A service of a refused config never comes to `Start` and `Stop`. What it has to open before `Start` it closes through `SchildCore.AtConfigEnd`.
 

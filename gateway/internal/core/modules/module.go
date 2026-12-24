@@ -47,6 +47,11 @@ type SchildServiceFactory interface {
 // SchildService is a feature at work for one config. During a reload two configs
 // have one.
 type SchildService interface {
+	// StartSlot and StopSlot say when the service starts and stops among the others. They
+	// give the same answer for the whole config. The core orders the modules by nothing
+	// else, and refuses a service that names no slot.
+	StartSlot() StartSlot
+	StopSlot() StopSlot
 	// Start starts the background work and the listeners, when Caddy has
 	// started the whole config. The instance of the config before still runs.
 	Start()

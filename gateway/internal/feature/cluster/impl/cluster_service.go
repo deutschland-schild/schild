@@ -63,6 +63,10 @@ func (s *ClusterService) Group() group.Group {
 	return s.state
 }
 
+func (*ClusterService) StartSlot() modules.StartSlot { return modules.StartSlotCluster }
+
+func (*ClusterService) StopSlot() modules.StopSlot { return modules.StopSlotCluster }
+
 // Start and Stop do nothing. The gateway starts and ends the group.
 func (s *ClusterService) Start() {}
 

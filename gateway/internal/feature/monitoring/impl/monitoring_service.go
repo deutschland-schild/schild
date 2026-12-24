@@ -45,6 +45,10 @@ func (m *MonitoringService) UseSettings(context.Context, modules.Settings) {
 	m.state.use(m.core, &m.connected)
 }
 
+func (*MonitoringService) StartSlot() modules.StartSlot { return modules.StartSlotMonitoring }
+
+func (*MonitoringService) StopSlot() modules.StopSlot { return modules.StopSlotMonitoring }
+
 func (m *MonitoringService) Start() {
 	m.started = true
 	m.state.start()

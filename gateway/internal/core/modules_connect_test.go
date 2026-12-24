@@ -11,8 +11,10 @@ type needsClock struct{}
 
 type clock interface{ Now() string }
 
-func (needsClock) Start() {}
-func (needsClock) Stop()  {}
+func (needsClock) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+func (needsClock) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
+func (needsClock) Start()                       {}
+func (needsClock) Stop()                        {}
 
 func (needsClock) Connect(others modules.Others) error {
 	_, err := modules.FindRequired[clock](others)
