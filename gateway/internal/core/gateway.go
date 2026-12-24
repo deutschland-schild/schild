@@ -17,7 +17,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -99,8 +98,6 @@ type Gateway struct {
 	Metrics       *metrics.Metrics
 	// Released are the clients the operator released for a time.
 	Released *released_clients.ReleasedClients
-	// counters are what the gate counted since the start.
-	counters *stats.Counters
 
 	mirror     *eventlog.NDJSONMirror
 	sumFlushMu sync.Mutex
@@ -171,7 +168,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), counters: stats.NewCounters(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
@@ -220,12 +217,6 @@ func boolf(b bool) float64 {
 		return 1
 	}
 	return 0
-}
-
-// ruleHits are the rule hits of the last 24 h and the requests of that
-// window, for the rule lists.
-func (gw *Gateway) ruleHits(now time.Time) (map[string]int64, int64) {
-	return gw.counters.Hits.Rules(now), gw.counters.Rolling.Sum(stats.Requests, 24*time.Hour, now)
 }
 
 func (gw *Gateway) addSummary(outcome, country string, t time.Time) {

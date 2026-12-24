@@ -51,8 +51,13 @@
 // the pace it comes in with. Without the module waf the gate holds the body itself: hard
 // limits, scenarios and the login detection work without rules too.
 //
+// The hot path counts the requests of the last 24 hours itself, by what became of them
+// (HotPath.RequestCounts). What only one feature wants to know of them that feature counts,
+// as a FinishedStage.
+//
 // TEMPORARY: the gate still asks the contracts of the monitoring and the group. They bring
-// stages of their own (RFC-0174).
+// stages of their own. A FinishedRequest has only the fields that behaviour and waf read
+// (RFC-0174).
 //
 // # Implementation details
 //

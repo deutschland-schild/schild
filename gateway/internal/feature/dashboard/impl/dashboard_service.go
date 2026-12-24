@@ -24,6 +24,7 @@ import (
 	dashboardconfig "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
@@ -76,6 +77,8 @@ type DashboardService struct {
 	blocks           behaviour.Blocks
 	rules            behaviour.Rules
 	wafRules         waf.Rules
+	inspections      waf.Inspections
+	hotPath          hot_path.HotPath
 	allowlist        allowlist.EditsAllowlist
 	agentAPI         agentapi.HasSwitch
 	servers          servercheck.HasServers
@@ -143,7 +146,7 @@ func (s *DashboardService) Connect(others modules.Others) error {
 		return err
 	}
 	s.store = found.Database()
-	errs := make([]error, 11)
+	errs := make([]error, 13)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	s.monitor, s.requestRing = counting.Numbers(), counting.Requests()
@@ -159,6 +162,8 @@ func (s *DashboardService) Connect(others modules.Others) error {
 	s.allowlist, errs[8] = modules.FindOrAbsent(others, allowlist.NoAllowlist)
 	s.agentAPI, errs[9] = modules.FindOrAbsent[agentapi.HasSwitch](others, nil)
 	s.servers, errs[10] = modules.FindOrAbsent(others, servercheck.NoServers)
+	s.hotPath, errs[11] = modules.FindRequired[hot_path.HotPath](others)
+	s.inspections, errs[12] = modules.FindOrAbsent(others, waf.NoInspections)
 	s.endpoints = modules.All[dashboard.ProvidesDashboardEndpoints](others)
 	return errors.Join(errs...)
 }

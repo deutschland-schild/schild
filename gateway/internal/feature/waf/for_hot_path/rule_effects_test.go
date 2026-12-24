@@ -18,6 +18,8 @@ func (rulesInDetect) Instance() waf.Instance { return nil }
 
 func (rulesInDetect) Released(netip.Addr, string, time.Time) bool { return false }
 
+func (rulesInDetect) CountInspection([]string, time.Duration, time.Time) {}
+
 func (rulesInDetect) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	return rules.Compute(rules.Input{Mode: mode, State: rules.StateDetect, Origin: rules.OriginRelease, Now: now.Unix()})
 }

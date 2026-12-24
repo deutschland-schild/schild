@@ -21,7 +21,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -96,7 +95,6 @@ func newEnv(t *testing.T, mode string) *tenv {
 	db, _ := geo.OpenGeoDatabase(gp)
 	alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(e.allow), Geo: geo_for_hot_path.NewGeoStage(db)})
 	g.Events = e.ev
-	g.Counters = stats.NewCounters()
 	g.Log = quiet
 	g.SetReady(true)
 	go g.RunIncidents(ctx, st)
@@ -155,7 +153,6 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		e.allow = allowlist.NewAllowlistState()
 		alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(e.allow), Geo: geo_for_hot_path.NewGeoStage(geoReader)})
 		g.Events = e.ev
-		g.Counters = stats.NewCounters()
 		g.Log = quiet
 		g.SetReady(true)
 		var bg sync.WaitGroup
@@ -506,7 +503,6 @@ func BenchmarkGateOverhead(b *testing.B) {
 			g := New(Settings{Mode: decide.ModeAutoblock, Resolver: res})
 			useEngine(g, crsInstance(b))
 			alsoUse(g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(allowlist.NewAllowlistState())})
-			g.Counters = stats.NewCounters()
 			backend := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") })
 			var h http.Handler = backend
 			if withGate {

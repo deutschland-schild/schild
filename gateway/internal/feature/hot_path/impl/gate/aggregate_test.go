@@ -17,7 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -228,7 +228,7 @@ func TestIncidentAggregateFlood(t *testing.T) {
 				t.Fatalf("event carries %s, want %s", b.Incident, first)
 			}
 		}
-		if got := e.g.Counters.Rolling.Sum(stats.Incidents, time.Hour, c.now()); got != 1 {
+		if got := e.g.Counters.Sum(request_counters.Incidents, time.Hour, c.now()); got != 1 {
 			t.Fatalf("incident counter %d, want 1", got)
 		}
 

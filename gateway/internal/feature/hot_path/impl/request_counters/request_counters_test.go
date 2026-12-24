@@ -1,13 +1,12 @@
-package stats
+package request_counters
 
 import (
-	"math"
 	"testing"
 	"time"
 )
 
-func TestRolling(t *testing.T) {
-	var r Rolling
+func TestSum(t *testing.T) {
+	var r RequestCounters
 	now := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
 	r.Add(Requests, 5, now.Add(-25*time.Hour))
 	r.Add(Requests, 3, now.Add(-23*time.Hour))
@@ -20,39 +19,8 @@ func TestRolling(t *testing.T) {
 	}
 }
 
-func TestHits(t *testing.T) {
-	h := NewHits()
-	now := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
-	h.Add("930120", now.Add(-30*time.Hour))
-	h.Add("930120", now.Add(-time.Hour))
-	h.Add("930120", now)
-	if got := h.Count("930120", now); got != 2 {
-		t.Fatal(got)
-	}
-}
-
-func TestLatency(t *testing.T) {
-	var l Latency
-	now := time.Now()
-	if !math.IsNaN(l.Quantile(0.95, now)) {
-		t.Fatal("empty must be NaN")
-	}
-	for i := 0; i < 95; i++ {
-		l.Observe(500*time.Microsecond, now)
-	}
-	for i := 0; i < 5; i++ {
-		l.Observe(20*time.Millisecond, now)
-	}
-	if q := l.Quantile(0.95, now); q < 0.5 || q > 0.7 {
-		t.Fatalf("p95 %v", q)
-	}
-	if q := l.Quantile(0.99, now); q < 20 || q > 26 {
-		t.Fatalf("p99 %v", q)
-	}
-}
-
 func TestHourly(t *testing.T) {
-	var r Rolling
+	var r RequestCounters
 	now := time.Date(2026, 10, 26, 12, 30, 0, 0, time.UTC)
 	r.Add(Requests, 2, now)
 	r.Add(Requests, 3, now.Add(-59*time.Minute))

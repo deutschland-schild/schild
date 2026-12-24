@@ -18,9 +18,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -67,6 +67,8 @@ type Modules struct {
 	// Monitoring counts every finished request (FEAT-11). nil: its module is not
 	// in the build, or monitoring.enabled is false.
 	Monitoring monitoring.CountsRequests
+	// Finished are those who listen to the end of every request.
+	Finished []hot_path.FinishedStage
 }
 
 // NoModules is a build without any of them.
@@ -97,7 +99,8 @@ type Gate struct {
 	// Only then may a request pass without an InspectStage; nil: never.
 	RulesOff func() bool
 	Events   *eventlog.Log
-	Counters *stats.Counters
+	// Counters count since the start.
+	Counters *request_counters.RequestCounters
 	Metrics  *metrics.Metrics
 	// Proxies notices a proxy in front that is not trusted (FEAT-01).
 	Proxies proxyWatch

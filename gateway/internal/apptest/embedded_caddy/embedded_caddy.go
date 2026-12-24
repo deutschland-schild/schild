@@ -16,7 +16,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
@@ -57,7 +56,7 @@ func IsBound() bool {
 // Stop stops the embedded Caddy gracefully.
 func Stop() error { return caddy.Stop() }
 
-// RequestsSettled returns the request counter of the last hour once it has
+// RequestsSettled returns the request counter once it has
 // reached atLeast and stands still. schild counts a request after its response
 // is written, so a client can be ahead of the counter.
 func RequestsSettled(t testing.TB, g *gate.Gate, atLeast int64) int64 {
@@ -65,7 +64,7 @@ func RequestsSettled(t testing.TB, g *gate.Gate, atLeast int64) int64 {
 	deadline := time.Now().Add(5 * time.Second)
 	last := int64(-1)
 	for {
-		n := g.Counters.Rolling.Sum(stats.Requests, time.Hour, time.Now())
+		n := g.RequestCounts(time.Now()).Requests
 		if n >= atLeast && n == last {
 			return n
 		}
@@ -89,7 +88,6 @@ func NewGate(t testing.TB) *gate.Gate {
 	asks := gate.NoModules()
 	asks.Inspect = NewInspectStage(inst)
 	g.UseModules(asks)
-	g.Counters = stats.NewCounters()
 	g.SetReady(true)
 	return g
 }
@@ -149,6 +147,8 @@ type blocking struct{ rules *engine.Instance }
 func (b blocking) Instance() waf.Instance { return b.rules }
 
 func (blocking) Released(netip.Addr, string, time.Time) bool { return false }
+
+func (blocking) CountInspection([]string, time.Duration, time.Time) {}
 
 func (blocking) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	return rules.Compute(rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()})

@@ -89,6 +89,10 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.Inspect = inspect.InspectStage()
+	s.asks.Finished = nil
+	for _, module := range modules.All[hot_path.ProvidesFinishedStage](others) {
+		s.asks.Finished = append(s.asks.Finished, module.FinishedStage())
+	}
 	numbers, err := modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	if err != nil {
 		return err
@@ -150,6 +154,10 @@ func (s *HotPathService) Loaded() bool { return s.state.Gate.Loaded() }
 func (s *HotPathService) Ready() bool { return s.state.Gate.Ready() }
 
 func (s *HotPathService) MemoryLimit() int64 { return s.state.memory.Limit }
+
+func (s *HotPathService) RequestCounts(now time.Time) hot_path.RequestCounts {
+	return s.state.Gate.RequestCounts(now)
+}
 
 func (s *HotPathService) ProxyMissing(now time.Time) bool { return s.state.Gate.Proxies.Missing(now) }
 

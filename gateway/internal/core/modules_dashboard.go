@@ -32,13 +32,11 @@ func (gw *Gateway) dashboardListener() dashboard.Listener {
 // forDashboard is TEMPORARY, see modules.ForDashboard.
 func (gw *Gateway) forDashboard() modules.ForDashboard {
 	return modules.ForDashboard{
-		Ready:       func() bool { return gw.HotPath().Ready() },
-		Mode:        func() string { return gw.Config().Mode },
-		ClientOf:    func(r *http.Request) clientip.Result { return gw.resolver.Resolve(r) },
-		Releases:    gw.Released,
-		Requests24h: &gw.counters.Rolling,
-		Latency:     &gw.counters.Latency,
-		OwnAddress:  gw.ownAddress,
+		Ready:      func() bool { return gw.HotPath().Ready() },
+		Mode:       func() string { return gw.Config().Mode },
+		ClientOf:   func(r *http.Request) clientip.Result { return gw.resolver.Resolve(r) },
+		Releases:   gw.Released,
+		OwnAddress: gw.ownAddress,
 
 		ProxiesTooBroad: gw.proxiesTooBroad,
 		ProxyMissing:    func(now time.Time) bool { return gw.HotPath().ProxyMissing(now) },

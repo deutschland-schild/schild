@@ -9,7 +9,6 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contractcluster "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -21,7 +20,7 @@ import (
 // leaves this file with its job.
 
 // ForWAF is what the app does for the module schild.waf. TEMPORARY: until the
-// settings, the rule exceptions and the counters have a place of their own.
+// settings and the rule exceptions have a place of their own.
 type ForWAF struct {
 	// Config is the content of schild.yaml now, with the states single websites set.
 	Config func() *config.Site
@@ -31,9 +30,7 @@ type ForWAF struct {
 	Exceptions func() (string, error)
 	// Mode is the mode the gate runs in.
 	Mode func() string
-	// Hits are the rule hits of the last 24 h by rule id and the requests of
-	// that window.
-	Hits     func(now time.Time) (map[string]int64, int64)
+	// Released are the clients the operator released for a time.
 	Released ReleasedClients
 	// Websites are the ids of the websites schild serves.
 	Websites func() []string
@@ -56,16 +53,14 @@ type ForBehaviour struct {
 	SettingsChanged func(ctx context.Context)
 }
 
-// ForHotPath is what the core keeps for the gate. TEMPORARY: until the counters and
-// the summaries belong to modules, and the rules answer for
-// themselves in a build without them (RFC-0174).
+// ForHotPath is what the core keeps for the gate. TEMPORARY: until the summaries
+// belong to a module, and the rules answer for themselves in a build without them (RFC-0174).
 type ForHotPath struct {
 	// Resolver tells the client of a request from the proxies in front.
 	Resolver *clientip.Resolver
 	// RulesOff: the operator switched every rule repository off, in a build without the
 	// module that has them.
 	RulesOff func() bool
-	Counters *stats.Counters
 	// Summary counts a request in the summary of its hour, which has no addresses.
 	Summary func(outcome, country string, t time.Time)
 }
@@ -181,14 +176,12 @@ func (e *ErrExceptionRefused) Error() string { return e.Code + ": " + e.Detail }
 // are no modules yet: the settings, the rule exceptions, the gate. TEMPORARY
 // (RFC-0153, phase 4), as ForAgentAPI.
 type ForDashboard struct {
-	// Of the gate: whether it is in service, its mode, who sent a request, the
-	// clients the operator released, and what it counted since the start.
-	Ready       func() bool
-	Mode        func() string
-	ClientOf    func(r *http.Request) clientip.Result
-	Releases    EditsReleasedClients
-	Requests24h *stats.Rolling
-	Latency     *stats.Latency
+	// Of the gate: whether it is in service, its mode, who sent a request, and
+	// the clients the operator released.
+	Ready    func() bool
+	Mode     func() string
+	ClientOf func(r *http.Request) clientip.Result
+	Releases EditsReleasedClients
 	// OwnAddress: nobody blocks this address (FEAT-10).
 	OwnAddress func(ip netip.Addr) bool
 

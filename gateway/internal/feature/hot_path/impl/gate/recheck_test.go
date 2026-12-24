@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -83,7 +83,7 @@ func TestRecheckNestedCountsOnce(t *testing.T) {
 			if c.Requests != 1 || c.Rechecked != 1 || c.BlockedWAF != tc.blocked || c.Detections != tc.detect {
 				t.Fatalf("counters: %+v", c)
 			}
-			if n := e.g.Counters.Rolling.Sum(stats.Requests, time.Hour, time.Now()); n != 1 {
+			if n := e.g.Counters.Sum(request_counters.Requests, time.Hour, time.Now()); n != 1 {
 				t.Fatalf("rolling requests %d", n)
 			}
 			rows := e.events(t, store.EventFilter{})
