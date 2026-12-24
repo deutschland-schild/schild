@@ -17,15 +17,15 @@ const (
 	incidentOverhead = 64
 )
 
-// eventClass returns the class code of an event row. Behaviour and
+// class returns the class code of an event row. Behaviour and
 // rate-limit events store their action in the outcome column.
-func eventClass(e *EventRow) int {
+func (e *EventRow) class() int {
 	return store.ClassCode(storage.ClassOfEvent(e.Type, e.Outcome, e.Outcome, e.Sampled))
 }
 
-// eventBytes estimates what one event row costs in schild.db: its column
+// bytes estimates what one event row costs in schild.db: its column
 // bytes and the keys of its indexes.
-func eventBytes(e *EventRow) int64 {
+func (e *EventRow) bytes() int64 {
 	ik := int64(len(clientip.KeyOf(e.IP)))
 	rules := int64(len(store.JoinList(e.Rules)))
 	n := int64(len(e.ID)+len(e.Type)+len(e.IP)+len(e.Country)+len(e.Method)+len(e.Host)+len(e.Path)+len(e.Outcome)+
@@ -36,6 +36,6 @@ func eventBytes(e *EventRow) int64 {
 	return n + eventOverhead
 }
 
-func incidentBytes(in *Incident) int64 {
+func (in *Incident) bytes() int64 {
 	return int64(2*len(in.Incident)+len(in.EventID)+2*len(in.IP)+len(in.Status)+len(in.Reason)+len(store.JoinList(in.Sources))+2*len(in.Site)) + incidentOverhead
 }

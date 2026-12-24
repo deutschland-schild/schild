@@ -105,7 +105,7 @@ func TestAlertFiltersUseAlertIndexes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.f.Site = "shop.example"
 			tc.f.From, tc.f.To = base, base.Add(72*time.Hour)
-			q, args := alertQuery(tc.f, 500)
+			q, args := tc.f.query(500)
 			p := planOf(t, s, q, args)
 			if !strings.Contains(p, tc.index) || strings.Contains(p, "SCAN events") {
 				t.Errorf("plan %s, want index %s", p, tc.index)

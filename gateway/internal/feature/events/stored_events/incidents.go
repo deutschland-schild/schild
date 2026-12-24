@@ -64,7 +64,7 @@ func InsertIncident(ctx context.Context, db *store.Store, in *Incident) error {
 		VALUES(?,?,?,?,?,?,?,?,?,?,?)`, in.Incident, in.EventID, store.Millis(in.Time), in.IP, in.Status, in.Reason, store.JoinList(in.Sources), in.Site,
 		n, store.Millis(first), store.Millis(last))
 	if err == nil {
-		db.NoteWritten(ctx, incidentBytes(in))
+		db.NoteWritten(ctx, in.bytes())
 	}
 	return err
 }

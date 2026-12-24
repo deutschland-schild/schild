@@ -55,9 +55,9 @@ func EventsOfSource(ctx context.Context, db *store.Store, source string, after i
 		e.Time, e.ASN, e.Rules = store.FromMillis(t), uint32(asn), store.SplitList(rules)
 		// The value class of the size cap travels as the sampled flag.
 		probe := EventRow{Type: e.Type, Outcome: e.Outcome, Sampled: true}
-		if with := eventClass(&probe); with == cls {
+		if with := probe.class(); with == cls {
 			probe.Sampled = false
-			e.Sampled = eventClass(&probe) != cls
+			e.Sampled = probe.class() != cls
 		}
 		rows = append(rows, &e)
 	}

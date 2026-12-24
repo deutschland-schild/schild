@@ -107,7 +107,7 @@ func insertRows(ctx context.Context, tx store.Querier, rows []*EventRow) (int64,
 	var inserted []*EventRow
 	for _, e := range rows {
 		res, err := insert.ExecContext(ctx, e.ID, store.Millis(e.Time), e.Type, e.IP, clientip.KeyOf(e.IP), e.Country, e.ASN, e.Method, e.Host, e.Path, e.Status, e.Score,
-			e.Outcome, store.JoinList(e.Rules), e.Incident, e.Session, e.UA, e.Summary, e.Body, e.Site, eventClass(e))
+			e.Outcome, store.JoinList(e.Rules), e.Incident, e.Session, e.UA, e.Summary, e.Body, e.Site, e.class())
 		if err != nil {
 			return 0, nil, err
 		}
@@ -123,12 +123,12 @@ func insertRows(ctx context.Context, tx store.Querier, rows []*EventRow) (int64,
 			return 0, nil, err
 		}
 		e.Seq = id
-		written += eventBytes(e)
+		written += e.bytes()
 		if inserted == nil {
 			inserted = make([]*EventRow, 0, len(rows))
 		}
 		inserted = append(inserted, e)
-		if len(e.Rules) > 0 && isAlert(e) {
+		if len(e.Rules) > 0 && e.isAlert() {
 			if insertRule == nil {
 				if insertRule, err = tx.PrepareContext(ctx, `INSERT OR IGNORE INTO event_rules(rule, site, time_ms, seq) VALUES(?, ?, ?, ?)`); err != nil {
 					return 0, nil, err

@@ -10,7 +10,7 @@ import (
 )
 
 // isAlert mirrors for_storage.AlertCondition for the rows InsertEvents writes.
-func isAlert(e *EventRow) bool {
+func (e *EventRow) isAlert() bool {
 	switch e.Type {
 	case "schild.request.blocked.v1", "schild.behaviour.triggered.v1", "schild.ratelimit.exceeded.v1":
 		return true
@@ -38,7 +38,7 @@ type AlertFilter struct {
 // first, at most max. Every filter reads an index of the alert events in
 // time order (no scan of other events, no LIKE over the rows).
 func AlertEvents(ctx context.Context, db *store.Store, f AlertFilter, max int) ([]*EventRow, error) {
-	q, args := alertQuery(f, max)
+	q, args := f.query(max)
 	rows, err := db.Querier(ctx).QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -55,7 +55,7 @@ func AlertEvents(ctx context.Context, db *store.Store, f AlertFilter, max int) (
 	return out, rows.Err()
 }
 
-func alertQuery(f AlertFilter, max int) (string, []any) {
+func (f AlertFilter) query(max int) (string, []any) {
 	var q string
 	var args []any
 	timeCond := func(col string) string {
