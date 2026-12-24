@@ -600,7 +600,22 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 **Out of the core**
 
 - [ ] `feature/storage`; the core opens no database; an open for reading before `Build`
-- [ ] `feature/jobs`, `feature/metrics`; `Loop`, `Listen` and `StopServer`, `ratelog` in `lib`
+- [x] `feature/jobs`, `feature/metrics`; `Loop`, `Listen` and `StopServer`, `ratelog` in `lib`
+  - The modules are `schild.jobs` and `schild.metrics`. In `lib` lie `background_loops`, `own_listener` (`Listen`, `StopServer`) and `ratelog`. `Loop`, `Listen` and `Metrics` are gone from `SchildCore`. `SchildCore.NoListeners` is new: with it a gateway in a test opens no port.
+  - Deviation: nobody looks up `schild.jobs`. A module offers its jobs (`jobs.HasGroupJobs`), and `schild.jobs` collects them in `Connect`. A build without it does no such work: the keys of `humancheck` then change only when a single gateway starts, and never in a group.
+  - The group says in its own contract what it gives for a job: `cluster.HasJobsOfGroup`, with the notes and the lead. `schild.jobs` asks for it, with `cluster.NoJobsOfGroup` as the value for "not there". `Group.Jobs` is gone. So `cluster` still names no feature, and `TestClusterNamesNoFeature` stays as it is.
+  - The jobs start after the node of the group. They end in `StopSlotFeatures`, so before the last events are written and before the node ends. Their loops outlive a reload: a run is neither broken off nor started twice.
+  - Every module now holds its background loops itself and ends them in its `Stop`. The loops therefore end in the slot of their module: those of `cluster` and `monitoring` later than before, those of the features a little earlier. The loops of the core still end at the slot of the events.
+  - The last `Stop` waits up to 5 seconds for a job that runs, and up to 5 seconds for a load of the dynamic routes. Such a load may outlive the config that began it.
+  - The list of open listeners in `own_listener` belongs to the process and not to a gateway, because a port does. The check that no two listeners of a config have the same address stays in the core.
+  - Deviation: `listen.metrics` stays with the core, because `/healthz` and `/readyz` are on it too. `schild.metrics` gives only the handler of `/metrics`. A build without the module answers `/metrics` with 404 and keeps the other two.
+  - Deviation: the core still imports `feature/metrics`, in `internal/core`, `core/gate` and `core/eventlog`. It hands the counters to the gate and to the event log. The list of exceptions of AC-1 got longer by these three.
+  - `metrics.NoMetrics` gives counters that nobody reads, so no caller checks for nil. A state that outlives a reload takes the counters once, from its first config. The first rules of `waf` are in force before `Connect`; that swap is counted afterwards.
+  - Left for later steps:
+    - `Gateway.Metrics` and the three imports go when `events` and `hot_path` are modules.
+    - `schild.jobs` keeps the notes of a single gateway through `SchildCore.Store`, until the storage is a module.
+    - `geo` and `servercheck` each still have their own code for a background task that crashes. They never used `SchildCore.Loop`.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, and those before this step was put on top of `core/caddy_config` and `for_cluster`; the unit tests, without `internal/core`, ran after it. The test lab did not run, and the race detector ran only on the packages with changed loops, listeners, counters and jobs. Not tried: how a real group ends, now that its loops stop after the listeners, and the end of a gateway while a job or a load of the dynamic routes runs.
 - [ ] `feature/events`, with its queue in the `state_pool`
 - [ ] `feature/audit_log`, not required; the core's entry `config.apply` through an interface in `core/modules`; the three entries of host commands with `dashboard` and `cluster`
 - [ ] `feature/preflight`, each check with its owner in `for_preflight`; `core/start_checks` goes
@@ -660,7 +675,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - `waf/for_cluster` stands in the list `notHotPath` of `arch_test.go`, because it notes in `schild.db` that the hub rules were reset.
   - Left for later steps:
     - Events, incidents and the audit log are still exchanged by `cluster` itself, from the store of the core. They can bring a `for_cluster` when they are modules.
-    - When the storage, the jobs or the audit log become features that `cluster` imports, `TestClusterNamesNoFeature` fails and needs a decision.
+    - When the storage or the audit log become features that `cluster` imports, `TestClusterNamesNoFeature` fails and needs a decision. For the jobs it is settled: `cluster` says in its own contract what it gives.
     - `cluster` still names keys and tables of others as text: the order of the first sync (`firstSync`), the accepted findings (`acceptedID`) and the tables that stay on one node (`perNodeTables`).
     - `cluster.Gateway`, `coreShares` in the core and `ReloadShared` of `waf.Rules` stay until the settings, the rule exceptions and the gate are modules.
   - Not run yet: the integration tests. Of `internal/core` and `caddyplugin` only selected tests ran, among them the ones for the shared settings, the numbers, the requests, the hub rules and builds without single modules. No test takes a group of two real gateways through a reload and then checks that the exchanges of the new config answer; a unit test covers one round only. The test lab and the race detector did not run either.
