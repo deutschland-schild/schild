@@ -126,16 +126,17 @@ func copyBlock(sb caddyfile.ServerBlock) caddyfile.ServerBlock {
 // BindWebsites gives every schild handler in the routes of a site block the
 // website of that block (FEAT-04), so everything schild does for a website goes
 // by the site block Caddy chose, never by a second reading of the Host. The website is
-// the name a schild handler of the block has already, or website maps the hosts of its
-// route to the id ("" for none or more than one, see websites.Set.RouteWebsite). In a site
+// the name a schild handler of the block has already, or the one the hosts of its route
+// belong to in set ("" for none or more than one, see websites.Set.RouteWebsite). In a site
 // block without a host and a name the handlers read the Host: a name of a locked website
-// stays locked there too.
+// stays locked there too. A Host names one website only, so such a block is refused next to
+// a host of several websites: the lock of all but the first of them would not hold there.
 //
 // A named route is for several site blocks, and a schild handler in it reads the Host too,
 // as long as no website has a name: a host belongs to one website then. With a name one
 // host can be in two websites. Then each website gets a copy of the named routes it
 // invokes, with its own handlers (websiteRoutes).
-func BindWebsites(cfgJSON []byte, website func(hosts []string) string) ([]byte, error) {
+func BindWebsites(cfgJSON []byte, set *websites.Set) ([]byte, error) {
 	var m map[string]any
 	if err := json.Unmarshal(cfgJSON, &m); err != nil {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
@@ -146,7 +147,7 @@ func BindWebsites(cfgJSON []byte, website func(hosts []string) string) ([]byte, 
 	withNames := websiteIn(servers) != ""
 	for _, v := range servers {
 		if srv, ok := v.(map[string]any); ok {
-			if err := bindServer(srv, website, withNames); err != nil {
+			if err := bindServer(srv, set, withNames); err != nil {
 				return nil, err
 			}
 		}
@@ -155,7 +156,7 @@ func BindWebsites(cfgJSON []byte, website func(hosts []string) string) ([]byte, 
 }
 
 // bindServer is BindWebsites for one server. withNames: a website of the config has a name.
-func bindServer(srv map[string]any, website func(hosts []string) string, withNames bool) error {
+func bindServer(srv map[string]any, set *websites.Set, withNames bool) error {
 	routes, _ := srv["routes"].([]any)
 	if e, ok := srv["errors"].(map[string]any); ok {
 		ofErrors, _ := e["routes"].([]any)
@@ -175,13 +176,18 @@ func bindServer(srv map[string]any, website func(hosts []string) string, withNam
 		named, _ = srv["named_routes"].(map[string]any)
 	}
 	of := websiteRoutes{named: named, copies: map[string]string{}}
+	shared, sharedBy := hostOfSeveralWebsites(set)
 	for _, x := range routes {
 		r, _ := x.(map[string]any)
 		id := nameOf[siteBlockKey(r)]
 		if id == "" {
-			id = website(hostsOfRoute(r))
+			id = set.RouteWebsite(hostsOfRoute(r))
 		}
 		if id == "" {
+			if shared != "" && of.runsSchild(r["handle"], map[string]bool{}) {
+				return fmt.Errorf("caddyfile: the host %s is in the websites %s, and %s has no website: schild goes by the Host of a request there and cannot tell them apart, so the access lock of one of them would not hold. Give it a website of its own with `schild { name ... }`",
+					shared, strings.Join(sharedBy, " and "), siteBlockOfRoute(srv, r))
+			}
 			continue
 		}
 		if err := of.setWebsite(r["handle"], id); err != nil {
@@ -190,6 +196,34 @@ func bindServer(srv map[string]any, website func(hosts []string) string, withNam
 	}
 	of.dropUnused(routes)
 	return nil
+}
+
+// hostOfSeveralWebsites is the first host that a second website of set has too, with the
+// two, "" without one. Only a website with a name shares a host with another.
+func hostOfSeveralWebsites(set *websites.Set) (host string, ids []string) {
+	of := map[string]string{}
+	for _, w := range set.Websites {
+		for _, h := range w.Hosts {
+			if first, taken := of[h]; taken {
+				return h, []string{first, w.ID}
+			}
+			of[h] = w.ID
+		}
+	}
+	return "", nil
+}
+
+// siteBlockOfRoute says to the operator which site block of a server the route is of.
+func siteBlockOfRoute(srv, route map[string]any) string {
+	if hosts := hostsOfRoute(route); len(hosts) > 0 {
+		return "the site block " + strings.Join(hosts, ", ")
+	}
+	var addresses []string
+	listen, _ := srv["listen"].([]any)
+	for _, address := range listen {
+		addresses = append(addresses, fmt.Sprint(address))
+	}
+	return "the site block without a host on " + strings.Join(addresses, ", ")
 }
 
 // siteBlockKey is the same for the routes of one site block of a server, and another for
@@ -299,8 +333,14 @@ func (of websiteRoutes) leadsToSchild(name string, seen map[string]bool) bool {
 		return false
 	}
 	seen[name] = true
+	return of.runsSchild(of.named[name], seen)
+}
+
+// runsSchild reports whether v has a schild handler, or invokes a named route that leads to
+// one. seen are the named routes looked at.
+func (of websiteRoutes) runsSchild(v any, seen map[string]bool) bool {
 	found := false
-	eachHandler(of.named[name], func(handler map[string]any) {
+	eachHandler(v, func(handler map[string]any) {
 		invoked, _ := handler["name"].(string)
 		found = found || handler["handler"] == "schild" || handler["handler"] == "invoke" && of.leadsToSchild(invoked, seen)
 	})

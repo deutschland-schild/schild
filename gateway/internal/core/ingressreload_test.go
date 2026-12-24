@@ -179,14 +179,17 @@ func TestIngressReloadRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer busy.Close()
+	_, other, _ := net.SplitHostPort(apptest.FreeAddr(t))
 	for name, c := range map[string]struct{ text, want string }{
-		"syntax":             {reloadGlobal + "http://shop.example:{port} {\n\tschild\n\treverse_prox {backend}\n}\n", "reverse_prox"},
-		"unprotected":        {reloadGlobal + block("shop.example") + "http://offen.example:{port} {\n\treverse_proxy {backend}\n}\n", "without schild"},
-		"another port":       {reloadGlobal + block("shop.example") + "http://neu.example:" + fmt.Sprint(busy.Addr().(*net.TCPAddr).Port) + " {\n\tschild\n\treverse_proxy {backend}\n}\n", "address already in use"},
-		"no file":            {"", "Caddyfile"},
-		"empty":              {" \n", ""},
-		"not UTF-8":          {reloadGlobal + "# \xfc\n" + block("shop.example") + block("neu.example"), "UTF-8"},
-		"a module it lacks":  {reloadGlobal + block("shop.example") + "http://neu.example:{port} {\n\tschild\n\treverse_proxy {backend} {\n\t\ttransport nix\n\t}\n}\n", "nix"},
+		"syntax":            {reloadGlobal + "http://shop.example:{port} {\n\tschild\n\treverse_prox {backend}\n}\n", "reverse_prox"},
+		"unprotected":       {reloadGlobal + block("shop.example") + "http://offen.example:{port} {\n\treverse_proxy {backend}\n}\n", "without schild"},
+		"another port":      {reloadGlobal + block("shop.example") + "http://neu.example:" + fmt.Sprint(busy.Addr().(*net.TCPAddr).Port) + " {\n\tschild\n\treverse_proxy {backend}\n}\n", "address already in use"},
+		"no file":           {"", "Caddyfile"},
+		"empty":             {" \n", ""},
+		"not UTF-8":         {reloadGlobal + "# \xfc\n" + block("shop.example") + block("neu.example"), "UTF-8"},
+		"a module it lacks": {reloadGlobal + block("shop.example") + "http://neu.example:{port} {\n\tschild\n\treverse_proxy {backend} {\n\t\ttransport nix\n\t}\n}\n", "nix"},
+		"a host in two websites, a block that goes by the Host": {reloadGlobal + block("shop.example") + "http://shop.example:" + other + " {\n\tschild {\n\t\tname laden\n\t}\n\treverse_proxy {backend}\n}\n" +
+			"http://:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n", "shop.example is in the websites shop.example and laden"},
 		"fails to provision": {reloadGlobal + block("shop.example") + "http://neu.example:{port} {\n\tschild\n\t@x expression \"1 +\"\n\treverse_proxy @x {backend}\n}\n", "expression"},
 	} {
 		t.Run(name, func(t *testing.T) {

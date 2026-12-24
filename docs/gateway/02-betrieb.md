@@ -263,6 +263,8 @@ Willst du die Hosts eines Blocks ändern, gib ihm dabei seinen bisherigen Namen,
 
 Ein Name besteht aus Kleinbuchstaben, Ziffern, Bindestrichen und Punkten. `default` ist vergeben. Mehrere Blöcke mit demselben Namen sind eine Website. Blöcke ohne `name`, die sich einen Host teilen, sind es auch.
 
+Mit `name` können zwei Websites denselben Host haben, etwa auf verschiedenen Ports. Ein Block ohne Host wie `:8080` braucht dann auch einen `name`, sonst lehnt Schild das Caddyfile ab. Er ist damit eine eigene Website, und der Zugriffsschutz der beiden anderen gilt dort nicht.
+
 ### Caddyfile ändern
 
 Als Caddy-Distribution lädt Schild ein geändertes Caddyfile im laufenden Betrieb neu:

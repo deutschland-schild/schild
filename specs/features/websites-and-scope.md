@@ -19,7 +19,7 @@ Organizes observability, access protection, crawler policies, browser verificati
   - In ingress mode, each Caddyfile site block becomes one website. Its ID is the `name` in `schild { name intranet }`, or without one the first host of the block (lowercased, Punycode, no port or trailing dot); all remaining hosts in the block are aliases. Blocks with the same name are one website, and so are blocks without a name that share a host. A block without a name that gets another first host is a new website: settings, locks and numbers stay with the old ID. [`FEAT-01`](ingress-and-proxy.md) has the rules for the Caddyfile.
   - A site block that says `schild off` is listed as an unprotected website without numbers: Schild sees none of its requests.
   - In proxy mode, all requests map to a single implicit website (`default`, or configured `upstream.site_hosts`).
-  - The website of a request is that of the site block Caddy chose. Schild goes by the `Host` only in proxy mode, for a site block with neither a host nor a name, and for `schild` in a named route while no website of the Caddyfile has a `name`. There an exact host beats a wildcard, and a request whose `Host` matches no website has gateway-only scope.
+  - The website of a request is that of the site block Caddy chose. Schild goes by the `Host` only in proxy mode, for a site block with neither a host nor a name, and for `schild` in a named route while no website of the Caddyfile has a `name`. While two websites have the same host, a config with a site block that goes by the `Host` is refused, and the error asks for a `name` in that block. There an exact host beats a wildcard, and a request whose `Host` matches no website has gateway-only scope.
   - The websites of a config never change. A reload brings others, and a request that began before it stays with the website it began with.
 - **Decision precedence per request (`contracts/website-scope.md`):**
   1. **Operator own IPs** (gateway-scoped allowlist, `bypass_waf` or `no_block`)
@@ -48,6 +48,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 - **AC-2:** Operator/agent manual blocks take precedence over website-scoped own IPs, while operator own IPs beat manual blocks and website own IPs beat website manual blocks and rate limits (`TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks`).
 - **AC-3:** Where Schild goes by the `Host`, it finds the same site block as Caddy's own matcher across fuzzed inputs (`FuzzResolveFollowsCaddy` in `gateway/internal/core/caddy_config`).
 - **AC-4:** A route with `schild: false` is never served, whether a call, `schild.db` or the group brings it (`TestARouteWithoutSchildIsNotServed`).
+- **AC-5:** A site block with neither a host nor a name next to a host of two websites: the config is refused at a start and at a reload, and with a `name` in that block it loads (`TestNameOfAWebsite`, `TestIngressReloadRefused`).
 
 ## 5. Known Gaps & Non-Goals
 

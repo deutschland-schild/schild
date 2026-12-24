@@ -369,7 +369,7 @@ http://shared.example.org {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := BindWebsites(raw, set.RouteWebsite)
+	out, err := BindWebsites(raw, set)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,6 +477,14 @@ func TestNameOfAWebsite(t *testing.T) {
 			want: []string{"a.example.org: a.example.org", "b.example.org: b.example.org", "intranet: other.example.com"}, handlers: []string{"a.example.org", "b.example.org", "intranet"}},
 		{name: "a named route in a block without a host too", caddyfile: app + ":80 {\n\tinvoke app\n}\nhttp://a.example.org {\n\tinvoke app\n}\n" + other,
 			want: []string{"_any: ", "a.example.org: a.example.org", "intranet: other.example.com"}, handlers: []string{"", "a.example.org", "intranet"}},
+		{name: "a host in two websites, and a block without a host with a name", caddyfile: "http://a.example.org {\n\tschild\n" + proxy + "}\nhttp://a.example.org:8080 {\n" + named + proxy + "}\n:9090 {\n\tschild {\n\t\tname rest\n\t}\n" + proxy + "}\n",
+			want: []string{"a.example.org: a.example.org", "intranet: a.example.org", "rest: "}, handlers: []string{"a.example.org", "intranet", "rest"}},
+		{name: "a host in two websites, and a block without a host and a name", caddyfile: "http://a.example.org {\n\tschild\n" + proxy + "}\nhttp://a.example.org:8080 {\n" + named + proxy + "}\n:9090 {\n\tschild\n" + proxy + "}\n",
+			refused: "a.example.org is in the websites a.example.org and intranet, and the site block without a host on :9090"},
+		{name: "a wildcard in two websites, and a block without a host that invokes a route", caddyfile: app + "http://*.example.org {\n\tschild\n" + proxy + "}\nhttp://*.example.org:8080 {\n" + named + proxy + "}\n:9090 {\n\tinvoke app\n}\n",
+			refused: "*.example.org is in the websites _.example.org and intranet, and the site block without a host on :9090"},
+		{name: "a host in two websites, and a block with it that is no website", caddyfile: "http://a.example.org {\n\tschild\n" + proxy + "}\nhttp://a.example.org:8080 {\n" + named + proxy + "}\nhttp://a.example.org:9090, http://a_b.example.org:9090 {\n\tschild\n" + proxy + "}\n",
+			refused: "a.example.org is in the websites a.example.org and intranet, and the site block a.example.org, a_b.example.org"},
 		{name: "a named route where no website has a name", caddyfile: app + "http://a.example.org {\n\tinvoke app\n}\nhttp://b.example.org {\n\tinvoke app\n}\n",
 			want: []string{"a.example.org: a.example.org", "b.example.org: b.example.org"}, handlers: []string{""}},
 		{name: "a named route with the name of a copy", caddyfile: app + "\"&(app (website a.example.org))\" {\n\trespond hi\n}\nhttp://a.example.org {\n\tinvoke \"app (website a.example.org)\"\n\tinvoke app\n}\n" + other,

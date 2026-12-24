@@ -82,7 +82,7 @@ func (f ConfigFor) CheckCaddyfile(text []byte, added SiteBlocksOfModules) (*Chec
 	websites := n.Websites
 	if NotDerived(n.Websites) {
 		websites = nil
-	} else if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.Websites.RouteWebsite); err != nil {
+	} else if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.Websites.Set); err != nil {
 		return n, err
 	}
 	found := f.checkByModules(n.Ingress.JSON, f.RunningJSON, websites)

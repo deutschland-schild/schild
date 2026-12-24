@@ -917,7 +917,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - Fixed after the review, on 2026-12-24, each with a test that failed before:
     - `schild off` in a part of a site block without a host is refused (`TestSchildOffWithoutAHost`). Before, it opened every other backend of that block.
     - A request of a named route counts for the website of its site block, so a lock holds there (`TestLockHoldsInANamedRoute`). Each website gets its own copy of a named route, but only when some website of the Caddyfile has a `name`; without any name, requests are handled as before.
-    - Open, read in the code and not tested: a block with neither host nor name still goes by the `Host`. When two websites share that host it gets the earlier one, and a lock on the later one would not hold on that port.
+    - A block with neither host nor name still goes by the `Host`. When two websites share a host it got the earlier one, and a lock, the maintenance mode, a blocked address or a crawler rule of the later one did not hold on that port. Such a config is refused now, at a start and at a reload, and the error asks for a `name` in that block (`TestNameOfAWebsite`, `TestIngressReloadRefused`). This is the stricter reading: it does not look whether a request for the shared host can reach that block, and it also refuses a route of the API or the group that gives the host its second website.
   - Left for later steps:
     - ADR-0014 still names `ingress.unprotected_sites`.
     - Old measuring scripts under `tests/testlab/measure/monitoring` still use `unprotected_sites` and `core/sites`.
