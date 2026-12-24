@@ -697,9 +697,32 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The class of a request in the monitoring is no field. A test lists the fields it is made of, and the fields from which every other value of `monitoring.Request` and `events.Request` comes.
   - Left for later steps: `Limits`, `LimitError`, `Precheck`, `HasBody` and `CopyBody` are still in the contract of `waf`. When the hard limits move to the admission, the limits that apply while a body is read (arguments, depth of JSON) need a place in `InspectRequest`.
   - Not run yet: the integration tests. The stages are covered by unit tests of their own only, because nothing is wired to them.
-- [ ] `geo/for_hot_path`, `allowlist/for_hot_path` (`Lookup`)
-- [ ] `accesslock/for_hot_path`, `crawlers/for_hot_path`, `humancheck/for_hot_path`, `behaviour/for_hot_path` (`Answer`)
-- [ ] `feature/blocked_addresses` out of `behaviour`, with its stage and its routes of the integration API
+- [x] `geo/for_hot_path`, `allowlist/for_hot_path` (`Lookup`)
+  - The gate keeps what it knows of a request in the `RequestFacts` and asks `GeoStage` and `AllowlistStage` for their part. `Connect` of the hot path finds each stage with `FindOrAbsent` and its `No…Stage`, for these two and for the stages of the next two boxes.
+  - `TestBuildWithoutAStage` sends a request through the gate with each stage missing and with all of them missing, and checks the order of the others. `TestStandardBuildHasEveryStage` checks that the standard build hands out all seven.
+  - A stage can be fetched before the `Connect` of its feature has run. So it asks for what the feature finds there with every request and copies nothing.
+  - Not run yet: the integration tests.
+- [x] `accesslock/for_hot_path`, `crawlers/for_hot_path`, `humancheck/for_hot_path`, `behaviour/for_hot_path` (`Answer`)
+  - `modules.Guard`, `GuardRequest`, `GuardAnswer` and `Refusal` are gone. The gate calls the stages by name, in the same order as before.
+  - Deviation: the engine that counts for `behaviour` stays in `impl/behaviour_engine` and is reached through `CalledFromHotPath`. In `for_hot_path` lie the reading of the request, the fingerprint of the headers, the login form and the pages.
+  - Deviation: the gate fills only the fields of `FinishedRequest` that `behaviour` reads (`Facts`, `Status`, `Duration`, `Forwarded`, `ResponseHeader`, `WAFCountedRules`). The others come with the listeners at the end.
+  - Changed: the rest of a request body is read before the page of the browser check is written, as for every other refusal. Before, it was read after the page. Only GET and HEAD get that page.
+  - The stage of `accesslock` lies in the state that outlives a reload and is the same for every config. So a reload gives nobody new attempts for a password.
+  - `crawlers` asks the bot catalogue its policies were compiled for. `humancheck` looks up a verified bot only for a website that has the check. `behaviour` asks `schild.bots` itself whether a bot is a false one. The gate no longer has the bots.
+  - The types `behaviour` judges a request by (`ClientRequest`, `RequestOutcome`, `WebsiteResponse`, `LoginForm`, `RateLimitHit`) lie in its contract. The engine uses them through type aliases.
+  - `internal/lib/php_form` is new. It reads a form the way PHP does, for the engine and for `for_hot_path`.
+  - With `behaviour` on, a request that passes costs 71 allocations in `BenchmarkGateBehaviour` instead of 70, about 50 bytes more. The time is about the same.
+  - Left for later steps: the hot path still imports `cluster`, `metrics`, `monitoring`, `storage` and `waf` (`hotPathStillImports`). `waf` and `monitoring` are still nil in a build without them. What `behaviour` learns at the end of a request becomes a listener.
+  - Not run yet: the integration tests. The page of the browser check for a request with a body is worth a look there.
+- [x] `feature/blocked_addresses` out of `behaviour`, with its stage and its routes of the integration API
+  - The module `schild.blocked_addresses` has the stage, the row `website_blocks_v1` of `schild.db`, its share of the group, and `GET`, `POST` and `DELETE` of `/blocks`. The row and the answers are the same as before: a blocked client gets the same 403 page without an incident, and the source is still `website_block:<id>`.
+  - `POST /blocks/{incident}/release` stays with `behaviour`, in its own `for_integration_api`, because it ends a block of `behaviour`.
+  - The module finds the storage in `Connect` and reads its blocks in `Load`, once per start of the gateway. The gateway also starts when they cannot be read, as before. The blocks in force outlive a reload.
+  - Changed: in a build without `schild.blocked_addresses`, `schild.behaviour` or `schild.allowlist`, their operations of the integration API answer the general 404 for an unknown operation, no longer a text of their own. The standard build answers as before.
+  - `integrationapi.Endpoint` has `AnyOf` (one of several capabilities is enough). `Call` has `SeeClient` and `FullAddresses`. The type `Client` moved to the top package. The new module needs all of them.
+  - `TestOrderOfTheFirstSync` now names `website_blocks_v1` among the values that a build without the module does not share.
+  - Left open: `GET /blocks` still lists no automatic blocks. It did not before either.
+  - Not run yet: the integration tests. Worth a look there: the blocks of a website in a group of real gateways, and a reload while such blocks are in force. The test lab, `make contracts-test` and `pnpm check` did not run; `contracts/` and `contract/` did not change.
 - [ ] `waf/for_hot_path` (`Inspect`), `called_from_hot_path.go`; the hard limits move to the admission
 - [ ] The listeners at the end (`Finished`): `monitoring`, `behaviour`, `events`, the counters
 - [ ] `reqInfo` split into finished request, working state and state of the stages; `emit` in `events`
