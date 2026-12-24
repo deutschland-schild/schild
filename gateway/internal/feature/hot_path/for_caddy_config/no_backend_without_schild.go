@@ -62,7 +62,9 @@ func CheckConfig(cfgJSON []byte) (Findings, error) {
 
 // asOperatorWrote is the config without what HardenServers adds to it, and its servers in
 // the form contract/ingress reads (json.Number). A finding names the place of a route in
-// its server, and the operator counts the routes of the Caddyfile.
+// its server, and the operator counts the routes of the Caddyfile. A server that has only
+// the routes of HardenServers stays: its name says nothing about what else is in it, and an
+// operator can give a server any name.
 func asOperatorWrote(cfgJSON []byte) (servers map[string]any, without []byte, err error) {
 	var c map[string]any
 	dec := json.NewDecoder(bytes.NewReader(cfgJSON))
@@ -73,16 +75,10 @@ func asOperatorWrote(cfgJSON []byte) (servers map[string]any, without []byte, er
 	apps, _ := c["apps"].(map[string]any)
 	h, _ := apps["http"].(map[string]any)
 	servers, _ = h["servers"].(map[string]any)
-	for name, s := range servers {
+	for _, s := range servers {
 		server, _ := s.(map[string]any)
-		routes, _ := server["routes"].([]any)
-		others := slices.DeleteFunc(routes, isFrontRoute)
-		if len(others) == len(routes) {
-			continue
-		}
-		server["routes"] = others
-		if len(others) == 0 && strings.HasPrefix(name, redirectServer) {
-			delete(servers, name)
+		if routes, _ := server["routes"].([]any); len(routes) > 0 {
+			server["routes"] = slices.DeleteFunc(routes, isFrontRoute)
 		}
 	}
 	without, err = json.Marshal(c)

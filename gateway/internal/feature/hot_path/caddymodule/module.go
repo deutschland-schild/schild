@@ -43,13 +43,17 @@ func (*HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (mo
 // ChangeCaddyConfig hardens every server. The answers of a website behind upstream.url keep
 // Server and Via.
 func (*HotPathServiceFactory) ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) error {
-	for_caddy_config.HardenServers(next, of.Site.CaddyIngress() && !of.Site.Ingress.ExposeServerHeaders)
+	for_caddy_config.HardenServers(next, hidesServerHeaders(of))
 	return nil
+}
+
+func hidesServerHeaders(of modules.CaddyConfigFor) bool {
+	return of.Site.CaddyIngress() && !of.Site.Ingress.ExposeServerHeaders
 }
 
 // CheckCaddyConfig refuses a config that lets a request reach a backend without schild.
 func (*HotPathServiceFactory) CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) ([]string, error) {
-	if err := for_caddy_config.CheckHardenedServers(next); err != nil {
+	if err := for_caddy_config.CheckHardenedServers(next, hidesServerHeaders(of)); err != nil {
 		return nil, err
 	}
 	if !of.Site.CaddyIngress() {

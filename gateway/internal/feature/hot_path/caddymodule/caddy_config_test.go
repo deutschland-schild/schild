@@ -157,17 +157,56 @@ func (m changesLater) ChangeCaddyConfig(next map[string]any, _ modules.CaddyConf
 func TestEveryServerStaysHardened(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	caddyfile := embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
-	for name, change := range map[string]func(servers map[string]any){
-		"a new server":   func(servers map[string]any) { servers["mine"] = map[string]any{"listen": []any{":8099"}} },
-		"0-RTT":          func(servers map[string]any) { servers["srv0"].(map[string]any)["allow_0rtt"] = true },
-		"no wrapper":     func(servers map[string]any) { delete(servers["srv0"].(map[string]any), "listener_wrappers") },
-		"no first route": func(servers map[string]any) { servers["srv0"].(map[string]any)["routes"] = []any{} },
+	srv0 := func(change func(server map[string]any, routes, wrappers []any)) func(servers map[string]any) {
+		return func(servers map[string]any) {
+			server := servers["srv0"].(map[string]any)
+			change(server, server["routes"].([]any), server["listener_wrappers"].([]any))
+		}
+	}
+	const wrapper, routes, earlyData = "limits of connections do not come first", "first routes are not those of schild", "allows QUIC 0-RTT"
+	for name, c := range map[string]struct {
+		change func(servers map[string]any)
+		says   string
+	}{
+		"a new server": {func(servers map[string]any) { servers["mine"] = map[string]any{"listen": []any{":8099"}} }, wrapper},
+		"0-RTT":        {srv0(func(server map[string]any, _, _ []any) { server["allow_0rtt"] = true }), earlyData},
+		"no wrapper":   {srv0(func(server map[string]any, _, _ []any) { delete(server, "listener_wrappers") }), wrapper},
+		"a wrapper in front": {srv0(func(server map[string]any, _, wrappers []any) {
+			server["listener_wrappers"] = append([]any{map[string]any{"wrapper": "http_redirect"}}, wrappers...)
+		}), wrapper},
+		"the proxy protocol": {srv0(func(server map[string]any, _, wrappers []any) {
+			server["listener_wrappers"] = append([]any{wrappers[0], map[string]any{"wrapper": "proxy_protocol", "allow": []any{"192.0.2.0/24"}}}, wrappers[1:]...)
+		}), wrapper},
+		"no routes":             {srv0(func(server map[string]any, _, _ []any) { server["routes"] = []any{} }), routes},
+		"the headers are shown": {srv0(func(server map[string]any, routes, _ []any) { server["routes"] = routes[1:] }), routes},
+		"no request seen": {srv0(func(server map[string]any, routes, _ []any) {
+			server["routes"] = append([]any{routes[0]}, routes[2:]...)
+		}), routes},
+		"the other way round":   {srv0(func(server map[string]any, routes, _ []any) { routes[0], routes[1] = routes[1], routes[0] }), routes},
+		"an answer before both": {srv0(func(server map[string]any, routes, _ []any) { server["routes"] = append([]any{answers()}, routes...) }), routes},
+		"an answer between them": {srv0(func(server map[string]any, routes, _ []any) {
+			server["routes"] = append([]any{routes[0], answers()}, routes[1:]...)
+		}), routes},
 	} {
 		_, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: config.Ingress{Caddyfile: caddyfile}}, DataDir: dir,
-			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(HotPathServiceFactory), "schild.later": changesLater{change: change}}}.CheckCaddyfile(nil, "")
-		if err == nil || !strings.Contains(err.Error(), "limits of connections") {
+			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(HotPathServiceFactory), "schild.later": changesLater{change: c.change}}}.CheckCaddyfile(nil, "")
+		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func answers() map[string]any {
+	return map[string]any{"handle": []any{map[string]any{"handler": "static_response", "body": "mine"}}}
+}
+
+// An operator can give a server any name, also the one that schild gives the server of its
+// redirects. The error routes of such a server reach a backend like those of any other.
+func TestErrorsOfAServerNamedLikeTheRedirects(t *testing.T) {
+	dir := embedded_caddy.Dir(t)
+	caddyfile := embedded_caddy.WriteFile(t, dir, "Caddyfile", "{\n\tservers :8443 {\n\t\tname schild_redirects\n\t\tstrict_sni_host on\n\t}\n}\n:8443 {\n\ttls internal {\n\t\ton_demand\n\t}\n\thandle_errors {\n\t\treverse_proxy 127.0.0.1:9\n\t}\n}\nhttp://g.example.test:8090 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
+	if _, err := checkedCaddyfile(caddyfile, dir); err == nil || !strings.Contains(err.Error(), "without schild") {
+		t.Errorf("accepted: %v", err)
 	}
 }
 

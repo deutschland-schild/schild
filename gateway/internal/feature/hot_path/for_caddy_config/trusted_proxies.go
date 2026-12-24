@@ -23,6 +23,9 @@ func TrustedProxiesWarning(cfgJSON []byte, trusted []string) string {
 	}
 	for _, s := range servers {
 		server, _ := s.(map[string]any)
+		if routes, _ := server["routes"].([]any); len(routes) == 0 && server["errors"] == nil {
+			continue // it reaches no backend: the server of the redirects
+		}
 		if _, set := server["trusted_proxies"]; !set {
 			return "ingress.trusted_proxies only sets the client address schild sees; the Caddyfile has no trusted_proxies, so the backend gets the proxy's address in X-Forwarded-For. Add `servers { trusted_proxies static ... }` to the global options with the same ranges"
 		}

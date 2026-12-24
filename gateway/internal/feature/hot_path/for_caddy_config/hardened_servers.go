@@ -35,24 +35,21 @@ func HardenServers(config map[string]any, hideServerHeaders bool) {
 		// replayed: a captured request would run again, and before the handshake
 		// completes the client address is not proven yet.
 		server["allow_0rtt"] = false
-		if hideServerHeaders {
-			putInFront(server, hot_path.HideServerHeadersRoute())
-		}
+		routes, _ := server["routes"].([]any)
+		server["routes"] = append(frontRoutes(hideServerHeaders), routes...)
 	}
 }
 
 // CheckHardenedServers refuses a config with a server that HardenServers has not seen, or
-// that another module changed back.
-func CheckHardenedServers(cfgJSON []byte) error {
+// that another module changed back. hideServerHeaders is that of HardenServers.
+func CheckHardenedServers(cfgJSON []byte, hideServerHeaders bool) error {
 	var c struct {
 		Apps struct {
 			HTTP struct {
 				Servers map[string]struct {
-					Wrappers []struct {
-						Wrapper string `json:"wrapper"`
-					} `json:"listener_wrappers"`
-					Routes    []any `json:"routes"`
-					EarlyData *bool `json:"allow_0rtt"`
+					Wrappers  []listenerWrapper `json:"listener_wrappers"`
+					Routes    []any             `json:"routes"`
+					EarlyData *bool             `json:"allow_0rtt"`
 				} `json:"servers"`
 			} `json:"http"`
 		} `json:"apps"`
@@ -60,27 +57,52 @@ func CheckHardenedServers(cfgJSON []byte) error {
 	if err := json.Unmarshal(cfgJSON, &c); err != nil {
 		return fmt.Errorf("the config of the servers: %w", err)
 	}
-	var open []string
+	front := frontRoutes(hideServerHeaders)
+	var changed []string
 	for name, server := range c.Apps.HTTP.Servers {
-		limited := len(server.Wrappers) > 0 && server.Wrappers[0].Wrapper == hot_path.ConnectionLimitsWrapper
-		seen := slices.ContainsFunc(server.Routes, isFrontRoute)
-		if !limited || !seen || server.EarlyData == nil || *server.EarlyData {
-			open = append(open, name)
+		switch {
+		case !limitsConnections(server.Wrappers):
+			changed = append(changed, name+" (the limits of connections do not come first)")
+		case len(server.Routes) < len(front) || !reflect.DeepEqual(server.Routes[:len(front)], front):
+			changed = append(changed, name+" (the first routes are not those of schild, which tell the limits of connections of a request and hide Server and Via)")
+		case server.EarlyData == nil || *server.EarlyData:
+			changed = append(changed, name+" (it allows QUIC 0-RTT)")
 		}
 	}
-	if len(open) == 0 {
+	if len(changed) == 0 {
 		return nil
 	}
-	sort.Strings(open)
-	return fmt.Errorf("another module of this build took the limits of connections off a server or allowed QUIC 0-RTT there: %s", strings.Join(open, ", "))
+	sort.Strings(changed)
+	return fmt.Errorf("another module of this build changed what schild puts in front of a server: %s", strings.Join(changed, ", "))
 }
 
-// limitConns puts the wrapper of the hot path in front of a server's wrappers, and its
-// handler for requests seen in front of its routes. It sits before TLS (ADR-0003), so a
-// refused connection costs no handshake: Caddy runs what stands before the tls placeholder
-// below TLS, and adds the placeholder at the front when there is none, so it is written out
-// here. With proxy_protocol in the list the address is the proxy's at this point: reading
-// the header earlier would block the accept loop on any client that sends nothing.
+// listenerWrapper is what the check reads of a wrapper around the listener of a server.
+type listenerWrapper struct {
+	Wrapper string `json:"wrapper"`
+	Proxied bool   `json:"proxied"`
+}
+
+// limitsConnections reports whether the limits of connections come first, and take the
+// address of a connection for a proxy's exactly when the server reads the proxy protocol.
+func limitsConnections(wrappers []listenerWrapper) bool {
+	proxied := slices.ContainsFunc(wrappers, func(w listenerWrapper) bool { return w.Wrapper == "proxy_protocol" })
+	return len(wrappers) > 0 && wrappers[0] == listenerWrapper{Wrapper: hot_path.ConnectionLimitsWrapper, Proxied: proxied}
+}
+
+// frontRoutes are the routes every server begins with after HardenServers.
+func frontRoutes(hideServerHeaders bool) []any {
+	if hideServerHeaders {
+		return []any{hot_path.HideServerHeadersRoute(), hot_path.RequestSeenRoute()}
+	}
+	return []any{hot_path.RequestSeenRoute()}
+}
+
+// limitConns puts the wrapper of the hot path in front of a server's wrappers. It sits
+// before TLS (ADR-0003), so a refused connection costs no handshake: Caddy runs what stands
+// before the tls placeholder below TLS, and adds the placeholder at the front when there is
+// none, so it is written out here. With proxy_protocol in the list the address is the
+// proxy's at this point: reading the header earlier would block the accept loop on any
+// client that sends nothing.
 func limitConns(server map[string]any) {
 	wrappers, _ := server["listener_wrappers"].([]any)
 	proxied, hasTLS := false, false
@@ -102,12 +124,6 @@ func limitConns(server map[string]any) {
 		out = append(out, map[string]any{"wrapper": "tls"})
 	}
 	server["listener_wrappers"] = append(out, wrappers...)
-	putInFront(server, hot_path.RequestSeenRoute())
-}
-
-func putInFront(server, route map[string]any) {
-	routes, _ := server["routes"].([]any)
-	server["routes"] = append([]any{route}, routes...)
 }
 
 // isFrontRoute reports whether route is one that HardenServers puts in front of a server.
