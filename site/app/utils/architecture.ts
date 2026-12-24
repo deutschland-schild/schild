@@ -126,12 +126,12 @@ const components = [
   {
     name: 'Browser', icon: 'visitor', area: 'Gate ↔ Browser check',
     description: 'When a policy requires verification, the gate can return a browser challenge before the request reaches the application.',
-    links: { 'Browser verification': feature('browser-check'), 'Challenge format': contract('human-check'), 'Gate integration': code('feature/hot_path/impl/request_path/humancheck') },
+    links: { 'Browser verification': feature('browser-check'), 'Challenge format': contract('human-check'), 'Gate integration': code('feature/hot_path/impl/request_path/gate') },
   },
   {
     name: 'Rate limits', sync: 'Counters', icon: 'dashboard', area: 'Gate ↔ Rate limits',
     description: 'The gate checks request rates and behaviour scenarios against local counters. A scenario such as waf_repeat blocks a client that keeps tripping WAF rules. Cluster peers share counter updates in the background so a limit can account for traffic across gateways.',
-    links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('feature/hot_path/impl/request_path/behaviour') },
+    links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('feature/hot_path/impl/request_path/gate') },
   },
   {
     name: 'Caddy', sync: 'Routes', icon: 'relay', area: 'Caddy → Gate',
@@ -141,12 +141,12 @@ const components = [
   {
     name: 'Access', sync: 'Settings', icon: 'log', area: 'Gate ↔ Access checks',
     description: 'The gate checks the policy for the requested website. Access locks and maintenance rules can stop the request here.',
-    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/hot_path/impl/request_path/access') },
+    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/accesslock/for_hot_path/access_lock_stage') },
   },
   {
     name: 'WAF', sync: 'Settings', icon: 'shield', area: 'Gate ↔ WAF',
     description: 'The gate runs the firewall inspection with a time budget. Rule matches inform the decision. If inspection fails, the gate returns HTTP 503.',
-    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/hot_path/impl/request_path/evaluate'), 'Rule handling': code('feature/hot_path/impl/request_path/rules') },
+    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/waf/for_hot_path/inspect_stage'), 'Rule handling': code('feature/waf/for_hot_path/rule_effects') },
   },
 ] as const
 

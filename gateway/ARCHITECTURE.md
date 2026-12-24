@@ -15,7 +15,7 @@ needs, and features that can be left out. Every feature but `waf_crowdsec`,
 | Folder | What lies there |
 | --- | --- |
 | `core/` | The wiring root, and what every feature needs: the config of Caddy for one application and the modules of the build (`caddymodule`), how a Caddy module finds the gateway of its config (`gateway_of_config`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), `sites`, `released_clients`, the commands for a running gateway (`host_commands`), and what the core and its modules know of each other (`modules`) |
-| `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/request_path`), the limits of connections and memory and the waiting page (`impl/admission`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `audit_log` (who changed what), `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `events` (writes what happened), `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `preflight` (`schild preflight` and the checks of `schild run`, commands only), `servercheck`, `setup_wizard` (`schild init`, commands only), `status_command` (`schild status` and `schild health`, commands only), `storage` (`schild.db`; `storage/store`: SQLite, `storage/retention`: what deletes old data, `storage/diskbudget`: the space on the disk), `waf`, `waf_crowdsec` |
+| `feature/` | One folder for each capability. `hot_path` is the way of a request: the pipeline (`impl/request_path`), who sent a request and for which website (`impl/attribution`), the limits of requests, bodies, connections and memory and the waiting page (`impl/admission`), and several checks of one request (`impl/recheck`). Protections wired into the gate: `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`. Management APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi`. The others: `audit_log` (who changed what), `bots`, `cluster` (this gateway as a node of its group), `dynamic_routes`, `events` (writes what happened), `export`, `geo`, `jobs` (what is done once per period, in a group by one gateway for all), `metrics` (the counters for Prometheus), `monitoring`, `preflight` (`schild preflight` and the checks of `schild run`, commands only), `servercheck`, `setup_wizard` (`schild init`, commands only), `status_command` (`schild status` and `schild health`, commands only), `storage` (`schild.db`; `storage/store`: SQLite, `storage/retention`: what deletes old data, `storage/diskbudget`: the space on the disk), `waf`, `waf_crowdsec` |
 | `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `process_log`, `ratelog`, `redact`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
@@ -40,8 +40,9 @@ its config. The gate outlives a reload; which features it asks belongs to the co
 (`HotPathService.Connect`, `TakeOver`).
 Inside `Gate.Serve` the request moves through these stages:
 
-1. **start** — health endpoints, re-check bookkeeping, client attribution
-   (`clientip`) and the request info struct.
+1. **start** — health endpoints, re-check bookkeeping, the client and the website
+   (`attribution`) and the `requestState`. After guardStop the request takes its place in the
+   `admission`.
 2. **guardStop** — the stages before any WAF work, in this order: the access
    lock, the endpoints of the browser check, the crawler policy, the addresses
    blocked for the website, the blocks and rate limits of `behaviour`, the
@@ -59,8 +60,16 @@ Inside `Gate.Serve` the request moves through these stages:
 
 What a feature does in these stages lies in its folder `for_hot_path`. The gate calls it
 through an interface of its own (`feature/hot_path/stages.go`) and imports no feature for
-it. TEMPORARY: not every feature has the folder yet (`hotPathStillImports` in
-`feature_shape_test.go`, RFC-0174).
+it. TEMPORARY: `hotPathStillImports` in `feature_shape_test.go` lists the features the hot
+path still imports (RFC-0174).
+
+After the answer the listeners learn what became of the request (`FinishedStage`):
+`monitoring`, `events`, `waf` for the hits of its rules, and the counters of the hot path itself. They have no order among them
+and still run inside the request, so what they write goes through a queue. Each gets the same
+`FinishedRequest`. Only the gate fills it: a stage returns its result, and the gate enters it.
+Whether an event is written the gate decides as well (`Logged`). What the gate needs on the
+way and nobody else may see lies in the private `requestState`. A request that is checked more
+than once is one `FinishedRequest` all the same (`impl/recheck`).
 
 Every stage reads compiled state from atomic pointers. A rule swap builds a
 new immutable instance in the background and swaps it atomically; a request
@@ -253,7 +262,7 @@ the `schild` binary imports it.
   only shrink.
 - **No `init()`** in `internal/core`, the protections, the modules or `core/modules`
   (`TestNoInitInFeaturesOrApp`).
-- **No `fmt.Print*`** in `gate`, `core/modules` or a protection
+- **No `fmt.Print*`** in `request_path`, `core/modules` or a protection
   (`TestNoFmtPrintInFeaturesOrGate`).
 - **No `time.Sleep`** in `core/modules` or a protection
   (`TestNoTimeSleepOnHotPath`).
@@ -290,6 +299,8 @@ gateways and measure time windows, so they run in `gateway-test` as
 | Request pipeline | [internal/feature/hot_path/impl/request_path/gate.go](internal/feature/hot_path/impl/request_path/gate.go) |
 | The gate and its features in one config | [internal/feature/hot_path/impl/hot_path_service.go](internal/feature/hot_path/impl/hot_path_service.go) |
 | What a feature can do with a request | [internal/feature/hot_path/stages.go](internal/feature/hot_path/stages.go), [inspection.go](internal/feature/hot_path/inspection.go), [finished_request.go](internal/feature/hot_path/finished_request.go) |
+| What becomes of a finished request | [internal/feature/monitoring/impl/for_hot_path.go](internal/feature/monitoring/impl/for_hot_path.go), [internal/feature/events/impl/for_hot_path.go](internal/feature/events/impl/for_hot_path.go) |
+| How many requests and bodies at once | [internal/feature/hot_path/impl/admission/admission.go](internal/feature/hot_path/impl/admission/admission.go) |
 | What the rules do with a request | [internal/feature/waf/for_hot_path/inspect_stage.go](internal/feature/waf/for_hot_path/inspect_stage.go) |
 | What the gate asks its modules | [internal/feature/hot_path/impl/request_path/model.go](internal/feature/hot_path/impl/request_path/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
