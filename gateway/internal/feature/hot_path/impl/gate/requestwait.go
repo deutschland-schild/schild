@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // Requests waiting for the backend (ADR-0003, contracts/body-limits.md section 2a).
@@ -84,7 +83,7 @@ func (a *requestAdmission) end() {
 // holds no admission of its own, so it never reaches this count.
 func (state *requestState) endRequest() {
 	if state.waitAdmission != nil {
-		state.recheck.noteRequest(false)
+		state.recheck.NotePlace(false)
 		state.waitAdmission.end()
 	}
 }
@@ -94,13 +93,13 @@ func (state *requestState) endRequest() {
 // none: one request counts once (FEAT-11, FEAT-13). An evaluation that follows the first one
 // (handle_errors) takes a new place, the first one has given it back.
 func (g *Gate) admitRequest(w http.ResponseWriter, r *http.Request, state *requestState, set *Settings) bool {
-	if state.recheck.requestHeld() {
+	if state.recheck.PlaceHeld() {
 		return true
 	}
-	adm, d := g.bodies.admitRequest(set.Requests, state.facts.Client, state.facts.Geo.NetClass, g.draw(), g.Metrics)
+	adm, d := g.bodies.admitRequest(set.Requests, state.Facts.Client, state.Facts.Geo.NetClass, g.draw(), g.Metrics)
 	if d.Admitted {
 		state.waitAdmission = adm
-		state.recheck.noteRequest(true)
+		state.recheck.NotePlace(true)
 		return true
 	}
 	g.refuse(w, r, state, d)
@@ -125,14 +124,10 @@ func (g *Gate) refuse(w http.ResponseWriter, r *http.Request, state *requestStat
 		return
 	}
 	g.countAbort(state)
-	state.status = *d.Status
-	state.decision = decide.Output{Outcome: decide.Blocked, Status: state.status, Sources: []string{"limit:" + state.limit.Code}}
-	if g.Metrics != nil {
-		g.Metrics.HardLimits.WithLabelValues(state.limit.Code).Inc()
-	}
+	state.refusedByLimit()
 	g.drain(w, r, state)
-	blockpage.WriteBodyShare(w, r, waitingpage.Document(r.Method, decisionHeaders(r.Header)), state.limit.Code, *d.RetryAfter, state.facts.Start)
-	g.finish(r, state)
+	blockpage.WriteBodyShare(w, r, waitingpage.Document(r.Method, decisionHeaders(r.Header)), state.limit.Code, *d.RetryAfter, state.Facts.Start)
+	state.finish()
 }
 
 // refusalOf is the limit of a refused admission.

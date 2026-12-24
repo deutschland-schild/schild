@@ -16,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // Limits on request bodies (ADR-0003, contracts/body-limits.md). They protect the
@@ -184,13 +183,13 @@ func (state *requestState) endRead() { state.admission.end() }
 // returns false. A request holds one admission however often it is evaluated
 // (FEAT-11, FEAT-13).
 func (g *Gate) admitBody(w http.ResponseWriter, r *http.Request, state *requestState, set *Settings) bool {
-	if state.recheck.bodyAdmitted() {
+	if state.recheck.BodyAdmitted() {
 		return true
 	}
-	adm, d := g.bodies.admit(set.Body, state.facts.Client, state.facts.Geo.NetClass, r.ContentLength, g.draw(), g.Metrics)
+	adm, d := g.bodies.admit(set.Body, state.Facts.Client, state.Facts.Geo.NetClass, r.ContentLength, g.draw(), g.Metrics)
 	if d.Admitted {
 		state.admission = adm
-		state.recheck.noteBodyAdmitted()
+		state.recheck.NoteBodyAdmitted()
 		return true
 	}
 	g.refuse(w, r, state, d)
@@ -270,13 +269,12 @@ func (g *Gate) drain(w http.ResponseWriter, r *http.Request, state *requestState
 // read: no incident, no event, no body_read_error, only the counter. The status
 // goes out for a client that stalled or only closed its sending side, so that it
 // never reads a 200 for a body nobody saw.
-func (g *Gate) clientGone(w http.ResponseWriter, r *http.Request, state *requestState) {
+func (g *Gate) clientGone(w http.ResponseWriter, state *requestState) {
 	state.quiet = true
 	g.countAbort(state)
-	state.status = state.limit.Status
-	state.decision = decide.Output{Outcome: decide.Blocked, Status: state.status, Sources: []string{"limit:" + state.limit.Code}}
-	w.WriteHeader(state.status)
-	g.finish(r, state)
+	state.enterLimit()
+	w.WriteHeader(state.Status)
+	state.finish()
 }
 
 // rateMeter measures a body in fixed windows from its start, the online form

@@ -76,6 +76,20 @@ func (g *Gate) Serve(w http.ResponseWriter, r *http.Request, next http.Handler) 
 	g.serve(w, r, next, nil, "")
 }
 
+// ServeChecked is Serve for the Caddy adapter: st (nil: none) is shared by every schild
+// check of the request.
+func (g *Gate) ServeChecked(w http.ResponseWriter, r *http.Request, next http.Handler, st *Recheck) {
+	g.serve(w, r, next, st, "")
+}
+
+// ServeRouted is ServeChecked for a request Caddy routed to the site block
+// of website (ingress mode, FEAT-04): the access lock and crawler control decide
+// by that website, not by a second reading of the Host header. An empty
+// website reads the Host as ServeChecked does.
+func (g *Gate) ServeRouted(w http.ResponseWriter, r *http.Request, next http.Handler, st *Recheck, website string) {
+	g.serve(w, r, next, st, website)
+}
+
 // serve is the request path in stages: start (health, re-check bookkeeping and
 // attribution), guardStop (the stages before any WAF work), allowBypass (an
 // allowlist level that skips the WAF), evaluate (the inspection by the rules),
@@ -96,9 +110,7 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	set := g.settings.Load()
 	state := g.start(w, r, set, st, website)
 	w = &state.sw
-	if st != nil {
-		defer g.leaveUnfinished(state, r)
-	}
+	defer state.leaveUnfinished()
 	if g.guardStop(w, r, state) {
 		return
 	}
@@ -128,10 +140,10 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 // allowBypass forwards a request whose allowlist level skips the WAF
 // (decide.AllowBypassWAF): it is answered as passed without any inspection.
 func (g *Gate) allowBypass(r *http.Request, state *requestState, next http.Handler) bool {
-	if state.facts.Allowlist.Level != decide.AllowBypassWAF {
+	if state.Facts.Allowlist.Level != decide.AllowBypassWAF {
 		return false
 	}
-	state.decision = decide.Output{Outcome: decide.Passed}
+	state.Outcome = decide.Passed
 	g.forward(r, next, state)
 	return true
 }
@@ -140,6 +152,7 @@ func (g *Gate) allowBypass(r *http.Request, state *requestState, next http.Handl
 // the body it read. It lives only between evaluate and handover.
 type requestEval struct {
 	inspection hot_path.Inspection // nil before evaluate got so far
+	hits       []decide.Hit        // of its findings
 	guard      *bodyGuard          // nil without a body
 	// handedOver: a copy of the body goes to the backend and stays held.
 	handedOver bool
@@ -162,18 +175,18 @@ func (ev *requestEval) close() {
 	}
 }
 
-// start creates the request info, wraps the writer and the body, and
+// start creates the state of the request, wraps the writer and the body, and
 // attributes the client: address, optional trusted-proxy request id,
 // geolocation and allowlist. website is that of the Caddy route in ingress mode
 // (ServeRouted), and "" takes the one of the Host header (websiteOf).
 func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *Recheck, website string) *requestState {
-	state := &requestState{mods: g.mods.Load()}
-	facts := &state.facts
+	state := &requestState{gate: g, mods: g.mods.Load(), recheck: st, place: st.Begin()}
+	state.Request = r
+	facts := &state.Facts
 	facts.Start, facts.EventID, facts.Mode = g.Now(), msg.NewID(), set.Mode
 	facts.Website = g.websiteOf(r, website)
 	if st != nil {
-		state.recheck, state.req = st, inspected(r)
-		st.enter(state)
+		state.Request = AsChecked(r)
 	}
 	state.sw = statusWriter{ResponseWriter: w, status: http.StatusOK}
 	if r.Body != nil && r.Body != http.NoBody {
@@ -203,11 +216,11 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *
 func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, state *requestState) bool {
 	// The access lock comes before everything that could pass a request on (FEAT-09):
 	// nothing of a locked website reaches the app without a way in.
-	if g.answered(w, r, state, state.mods.AccessLock.Answer(r, state.facts)) {
+	if g.answered(w, r, state, state.mods.AccessLock.Answer(r, state.Facts)) {
 		return true
 	}
 	// Browser verification endpoints ({prefix}verify and {prefix}continue).
-	if g.answered(w, r, state, state.mods.HumanCheck.AnswerEndpoint(r, state.facts)) {
+	if g.humanCheckAnswered(w, r, state, state.mods.HumanCheck.AnswerEndpoint(r, state.Facts)) {
 		return true
 	}
 	// Crawlers that name themselves, before any work for them (FEAT-07).
@@ -215,19 +228,19 @@ func (g *Gate) guardStop(w http.ResponseWriter, r *http.Request, state *requestS
 		return true
 	}
 	// What the owner of the website has blocked for it (FEAT-04). An own address wins.
-	if !state.facts.FromOwnAddress() && g.answered(w, r, state, state.mods.BlockedAddresses.Answer(r, state.facts)) {
+	if !state.Facts.FromOwnAddress() && g.answered(w, r, state, state.mods.BlockedAddresses.Answer(r, state.Facts)) {
 		return true
 	}
 	// Blocks of the client for all websites, and rate limits (FEAT-04 to FEAT-06).
-	if state.facts.Client.IsValid() {
-		watched, result := state.mods.Behaviour.Answer(r, state.facts)
+	if state.Facts.Client.IsValid() {
+		watched, result := state.mods.Behaviour.Answer(r, state.Facts)
 		if g.answered(w, r, state, result) {
 			return true
 		}
-		state.watched, state.wouldRL = watched, result.Outcome == hot_path.WouldHaveBlocked
+		state.watched, state.BehaviourOverObservedLimit = watched, result.Outcome == hot_path.WouldHaveBlocked
 	}
 	// Browser verification ("Kurze Prüfung") and Under Attack (ADR-0017 v1_cut).
-	return g.answered(w, r, state, state.mods.HumanCheck.Answer(r, state.facts, state.wouldRL))
+	return g.humanCheckAnswered(w, r, state, state.mods.HumanCheck.Answer(r, state.Facts, state.BehaviourOverObservedLimit))
 }
 
 // evaluate has the request inspected and maps every limit to its answer. It
@@ -240,7 +253,7 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, state *requestSt
 	if !withoutRules && !state.mods.Inspect.Ready() {
 		// No rules yet (startup): fail closed, never pass uninspected.
 		state.limit = hard_limits.ErrTimeout
-		state.notReady = true
+		state.NotReady = true
 		g.block(w, r, state)
 		return false
 	}
@@ -252,7 +265,7 @@ func (g *Gate) evaluate(w http.ResponseWriter, r *http.Request, state *requestSt
 		}
 		defer state.endRead()
 	}
-	state.evaluated = !withoutRules
+	state.WAFInspected = !withoutRules
 	if err := hard_limits.Precheck(r, set.Limits); err != nil {
 		state.limit, _ = hard_limits.IsLimit(err)
 		g.block(w, r, state)
@@ -278,14 +291,16 @@ func (g *Gate) inspect(r *http.Request, state *requestState, set *Settings, ev *
 			r.Body = body
 		}()
 	}
-	request := hot_path.InspectRequest{Facts: state.facts, Limits: set.Limits, BodyGone: ev.bodyGone}
+	request := hot_path.InspectRequest{Facts: state.Facts, Limits: set.Limits, BodyGone: ev.bodyGone}
 	if withoutRules {
 		ev.inspection, err = holdBody(r, request)
 	} else {
 		ev.inspection, err = state.mods.Inspect.Inspect(r, request)
 	}
-	state.wafTime, state.found = ev.inspection.Duration(), ev.inspection.Findings()
-	state.inspected = err == nil || isEvaluationError(err, hot_path.EvaluationOfBrokenBody, hot_path.EvaluationOfTooManyArguments)
+	found := ev.inspection.Findings()
+	state.enterFindings(found)
+	state.WAFDuration, ev.hits = ev.inspection.Duration(), found.Hits
+	state.rulesHaveResult = err == nil || isEvaluationError(err, hot_path.EvaluationOfBrokenBody, hot_path.EvaluationOfTooManyArguments)
 	return err
 }
 
@@ -301,7 +316,7 @@ func (g *Gate) refuseUninspected(w http.ResponseWriter, r *http.Request, state *
 	case errors.As(err, &read):
 		state.limit = ev.guard.verdict(r, read.Err)
 		if state.limit == hard_limits.ErrClientGone {
-			g.clientGone(w, r, state)
+			g.clientGone(w, state)
 			return
 		}
 		state.quiet = state.limit == hard_limits.ErrBodyBusy
@@ -313,7 +328,7 @@ func (g *Gate) refuseUninspected(w http.ResponseWriter, r *http.Request, state *
 		state.limit = hard_limits.ErrTooManyArgs
 	default: // it took too long, it broke, or an error nobody expects
 		state.limit = hard_limits.ErrTimeout
-		state.notReady = isEvaluationError(err, hot_path.EvaluationHasNoRules)
+		state.NotReady = isEvaluationError(err, hot_path.EvaluationHasNoRules)
 	}
 	g.block(w, r, state)
 }
@@ -322,16 +337,16 @@ func (g *Gate) refuseUninspected(w http.ResponseWriter, r *http.Request, state *
 // when the request is stopped: a block, a shape block or an account slowdown.
 // It reports whether the request may be forwarded.
 func (g *Gate) decideRequest(w http.ResponseWriter, r *http.Request, state *requestState, ev *requestEval) bool {
-	state.decision = decide.Decide(decide.Input{Allow: state.facts.Allowlist.Level, Hits: state.found.Hits, AnyMatch: len(state.found.RuleKeys) > 0})
-	if state.decision.Outcome == decide.Blocked {
+	state.enterDecision(decide.Decide(decide.Input{Allow: state.Facts.Allowlist.Level, Hits: ev.hits, AnyMatch: len(state.WAFRuleKeys) > 0}))
+	if state.Outcome == decide.Blocked {
 		g.block(w, r, state)
 		return false
 	}
 	if state.watched == nil {
 		return true
 	}
-	inspected := hot_path.InspectedRequest{CountedRules: countedRules(state)}
-	if len(state.found.RuleKeys) > 0 && !state.facts.FromOwnAddress() {
+	inspected := hot_path.InspectedRequest{CountedRules: state.WAFCountedRules}
+	if len(state.WAFRuleKeys) > 0 && !state.Facts.FromOwnAddress() {
 		inspected.Parameters = ev.inspection.Parameters()
 	}
 	if hard_limits.HasBody(r) {
@@ -361,7 +376,7 @@ func (g *Gate) handover(w http.ResponseWriter, r *http.Request, next http.Handle
 		return
 	}
 	if wb != nil {
-		defer g.bodies.wait(state.facts.Client, n, g.Metrics).end()
+		defer g.bodies.wait(state.Facts.Client, n, g.Metrics).end()
 		orig := r.Body
 		r.Body = struct {
 			io.Reader

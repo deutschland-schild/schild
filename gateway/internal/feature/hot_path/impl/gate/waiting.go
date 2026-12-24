@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/waitpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // SetWaitingPage switches the waiting page (schild.yaml
@@ -27,7 +26,7 @@ func overloadReason(state *requestState) string {
 	switch {
 	case state.limit == hard_limits.ErrBusy:
 		return waitingpage.ReasonWAFBusy
-	case state.limit == hard_limits.ErrTimeout && !state.notReady:
+	case state.limit == hard_limits.ErrTimeout && !state.NotReady:
 		return waitingpage.ReasonWAFTimeout
 	case state.limit == hard_limits.ErrBodyBusy, state.limit == hard_limits.ErrBodyShareBusy, state.limit == hard_limits.ErrBodyWaitShareBusy,
 		state.limit == hard_limits.ErrRequestBusy, state.limit == hard_limits.ErrRequestShareBusy:
@@ -57,30 +56,25 @@ func (g *Gate) overload(w http.ResponseWriter, r *http.Request, state *requestSt
 	}
 	d := waitingpage.Decide(waitingpage.Input{
 		Reason: reason, Enabled: true, Method: r.Method, Headers: decisionHeaders(r.Header),
-		Host: r.Host, Website: state.facts.Website, JitterDraw: draw,
+		Host: r.Host, Website: state.Facts.Website, JitterDraw: draw,
 	})
 	if d.Answer == waitingpage.AnswerUnchanged {
 		return false
 	}
-	status := state.limit.Status
-	state.status = status
-	state.decision = decide.Output{Outcome: decide.Blocked, Status: status, Sources: []string{"limit:" + state.limit.Code}}
-	if g.Metrics != nil {
-		g.Metrics.HardLimits.WithLabelValues(state.limit.Code).Inc()
-	}
+	state.refusedByLimit()
 	g.drain(w, r, state)
 	markOwn(w)
 	switch d.Answer {
 	case waitingpage.AnswerWaitingPage:
-		state.waiting = true
-		waitpage.Write(w, d, state.facts.Start)
+		state.WaitingPage = true
+		waitpage.Write(w, d, state.Facts.Start)
 	default: // AnswerProblem
 		if !state.quiet {
 			g.drawIncident(state)
 		}
-		blockpage.WriteProblem(w, state.incident, *d.RetryAfter, *d.Body)
+		blockpage.WriteProblem(w, state.Incident, *d.RetryAfter, *d.Body)
 	}
-	g.finish(r, state)
+	state.finish()
 	return true
 }
 

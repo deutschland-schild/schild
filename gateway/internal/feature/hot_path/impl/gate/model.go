@@ -1,6 +1,5 @@
-// Request-path state of the gate: the runtime settings, the shared counters,
-// the rule-repository lookup, the per-request info record and the response
-// writer wrapper that every later stage reads.
+// The gate itself: the runtime settings, the modules it asks, the shared counters and the
+// response writer that every request gets.
 
 package gate
 
@@ -23,7 +22,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // Settings can change at runtime (dashboard) and are swapped atomically.
@@ -135,71 +133,6 @@ func (g *Gate) UseModules(m Modules) { g.streams.useModules(&g.mods, &m) }
 // Modules are those of the config that runs.
 func (g *Gate) Modules() Modules { return *g.mods.Load() }
 
-type requestState struct {
-	mods *Modules
-	// facts are complete once start returned.
-	facts hot_path.RequestFacts
-
-	found     hot_path.InspectionFindings // of the rules
-	inspected bool                        // the rules came to a result: found is one
-	wafTime   time.Duration
-	limit     *hard_limits.LimitError
-	decision  decide.Output
-	status    int
-	incident  string
-	sampled   bool
-	evaluated bool
-	// FEAT-05
-	watched   hot_path.WatchedRequest // nil: the address of the client is not known
-	stopped   bool                    // answered by a module
-	forwarded bool
-	// Monitoring (FEAT-11): the response writer and body counter live in the
-	// request info, so counting adds no allocation.
-	sw          statusWriter
-	body        countingBody
-	upstreamDur time.Duration
-	notReady    bool
-	wouldRL     bool // an exceeded rate limit was only observed
-	// waiting: answered with the waiting page (FEAT-03): no incident, and its
-	// event is sampled like an unremarkable request.
-	waiting bool
-	// closeNow: a refused body under memory pressure ends its connection with
-	// the answer (closeRefused, ADR-0003).
-	closeNow bool
-	// quiet: refused by the body limits (ADR-0003): no incident, and its event is
-	// sampled like an unremarkable request.
-	quiet bool
-	// admission counts this request's body while it is read (ADR-0003).
-	admission *admission
-	// waitAdmission counts this request until it ended (ADR-0003).
-	waitAdmission *requestAdmission
-	// ADR-0011: joined is a WAF or limit block that joined the open incident of
-	// its aggregate key (no row of its own).
-	joined      bool
-	incidentKey events.IncidentKey
-	// FEAT-11, FEAT-13 amendment: the request's re-check state (Caddy adapter; nil in
-	// proxy mode), this evaluation's place in it and whether it left it;
-	// the request as inspected; rechecked and checkedPaths of the combined
-	// record (combine).
-	recheck      *Recheck
-	seq          int
-	left         bool
-	req          *http.Request
-	rechecked    bool
-	checkedPaths []string
-	// end and timed are taken when the evaluation finishes (the record may
-	// be written after the response, see Recheck).
-	end   time.Time
-	timed bool
-	// FEAT-07 crawler control: crawlerNone, crawlerWould or crawlerBlocked,
-	// the rule that hit as sources, the reason of a would_block, and whether
-	// the outcome would_block is the crawler rule's alone (crawlerOutcome).
-	crawler        uint8
-	crawlerSources []string
-	crawlerReason  string
-	crawlerOnly    bool
-}
-
 // countingBody counts the request body bytes the gate reads (bytes_in).
 type countingBody struct {
 	rc io.ReadCloser
@@ -219,12 +152,10 @@ func (c *countingBody) Close() error { return c.rc.Close() }
 
 type statusWriter struct {
 	http.ResponseWriter
-	status int
-	wrote  bool
-	bytes  int64
-	// upstream: monitoring.UpstreamError or UpstreamTimeout when the proxy
-	// got no (timely) answer (NoteUpstream).
-	upstream uint8
+	status   int
+	wrote    bool
+	bytes    int64
+	upstream hot_path.UpstreamFailure // NoteUpstream
 	// forwarding: the request went to the next handler (backend); its
 	// response headers lose a Schild-Waiting marker (stripMarker) unless
 	// own is set.
@@ -303,9 +234,9 @@ func NoteStatus(w http.ResponseWriter, code int) {
 func NoteUpstream(w http.ResponseWriter, status int) {
 	if s, ok := w.(*statusWriter); ok {
 		if status == http.StatusGatewayTimeout {
-			s.upstream = monitoring.UpstreamTimeout
+			s.upstream = hot_path.UpstreamTooSlow
 		} else {
-			s.upstream = monitoring.UpstreamError
+			s.upstream = hot_path.UpstreamUnreachable
 		}
 	}
 }

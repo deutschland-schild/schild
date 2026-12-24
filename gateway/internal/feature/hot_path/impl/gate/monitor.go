@@ -3,93 +3,100 @@ package gate
 import (
 	"net/http"
 	"strings"
-	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-// record hands one finished request to the monitor (FEAT-11 counting point:
+// countRequest hands one finished request to the monitor (FEAT-11 counting point:
 // every request that reached the handler, forwarded or stopped). The
 // monitoring.Request lives on the stack; nothing here allocates for a request
 // without a detection.
-func (g *Gate) record(r *http.Request, state *requestState, dur time.Duration, emitted bool) {
-	q := monitoring.Request{R: r, Website: state.facts.Website, Status: state.status, BytesIn: state.body.n, BytesOut: state.sw.bytes, Total: dur, UpstreamDur: state.upstreamDur,
-		Client: state.facts.Client, Country: state.facts.Geo.Country, ASN: state.facts.Geo.ASN, ASOrg: state.facts.Geo.ASOrg, NetClass: state.facts.Geo.NetClass}
+func countRequest(monitor monitoring.CountsRequests, request *hot_path.FinishedRequest) {
+	facts := &request.Facts
+	q := monitoring.Request{R: request.Request, Website: facts.Website, Class: classOf(request), Status: request.Status, WaitingPage: request.WaitingPage,
+		BytesIn: request.BytesIn, BytesOut: request.BytesOut, Total: request.Duration, UpstreamDur: request.UpstreamDuration, Timed: request.Timed, Rechecked: request.Rechecked,
+		Client: facts.Client, Country: facts.Geo.Country, ASN: facts.Geo.ASN, ASOrg: facts.Geo.ASOrg, NetClass: facts.Geo.NetClass,
+		Start: facts.Start, Score: request.WAFScore, RingRules: request.WAFTopRules, Crawler: request.CrawlersDecided}
 	if q.Status == 0 {
 		q.Status = http.StatusOK
 	}
-	q.Class = classOf(state)
-	q.WaitingPage = state.waiting
+	wouldBlock := request.Outcome == decide.WouldBlock
+	if wouldBlock {
+		q.WBReason = request.WouldBlockReason
+	}
 	if q.Class == monitoring.Forwarded {
-		q.WouldBlock = state.decision.Outcome == decide.WouldBlock
-		q.WouldRL = state.wouldRL
-		q.Upstream = state.sw.upstream
+		q.WouldBlock = wouldBlock
+		q.WouldRL = request.BehaviourOverObservedLimit
+		switch request.UpstreamFailure {
+		case hot_path.UpstreamUnreachable:
+			q.Upstream = monitoring.UpstreamError
+		case hot_path.UpstreamTooSlow:
+			q.Upstream = monitoring.UpstreamTimeout
+		}
 	}
 	// A would_block of the crawler policy alone is no WAF detection (FEAT-07).
-	q.Detection = q.Class == monitoring.BlockedWAF || q.WouldBlock && !state.crawlerOnly
-	q.Crawler = state.crawlerOnly || state.crawler == crawlerBlocked
+	alert := q.WouldBlock && !request.CrawlersDecided
+	q.Detection = q.Class == monitoring.BlockedWAF || alert
 	if q.Detection {
-		q.Rules = distinct(state.found.RuleKeys)
+		q.Rules = distinct(request.WAFRuleKeys)
 	}
-	// request ring (FEAT-11).
-	q.Start = state.facts.Start
-	if emitted {
-		q.EventID = state.facts.EventID
-	}
-	q.Score, q.RingRules = state.found.Score, state.found.TopRules
 	for q.NRingRules < uint8(len(q.RingRules)) && q.RingRules[q.NRingRules] != "" {
 		q.NRingRules++
 	}
-	if state.decision.Outcome == decide.WouldBlock {
-		q.WBReason = state.decision.WouldBlockReason
+	if request.Logged {
+		q.EventID = facts.EventID
+		// Pin the visitor's context: a request that drew its own incident, or
+		// an alert with an event (observe mode, false positive review).
+		q.Pin = request.DrewIncident() || alert
 	}
-	// Pin the visitor's context: a request that drew its own incident, or
-	// an alert with an event (observe mode, false positive review).
-	q.Pin = emitted && (state.incident != "" && !state.joined && !state.stopped || q.WouldBlock && !state.crawlerOnly)
-	q.Timed = state.timed
-	q.Rechecked = state.rechecked
-	state.mods.Monitoring.Record(q)
+	monitor.Record(q)
 }
 
-func classOf(state *requestState) monitoring.Class {
-	if l := state.limit; l != nil {
-		switch l {
-		case hard_limits.ErrBusy:
-			return monitoring.FailBusy
-		case hard_limits.ErrBodyBusy, hard_limits.ErrBodyShareBusy, hard_limits.ErrBodyWaitShareBusy, hard_limits.ErrRequestBusy, hard_limits.ErrRequestShareBusy:
-			return monitoring.FailBodyBusy
-		case hard_limits.ErrTimeout:
-			if state.notReady {
-				return monitoring.FailNotReady
-			}
-			return monitoring.FailTimeout
-		}
-		return monitoring.RejectedLimit
-	}
-	if state.crawler == crawlerBlocked {
-		return monitoring.BlockedCrawler
-	}
-	if state.stopped {
-		src := ""
-		if len(state.decision.Sources) > 0 {
-			src = state.decision.Sources[0]
-		}
-		switch {
-		case state.status == http.StatusTooManyRequests:
-			return monitoring.RateLimited
-		case strings.HasPrefix(src, "distributed:shape"):
-			return monitoring.BlockedWAF // FEAT-06 shape_block counts with the WAF (contract)
-		case strings.HasPrefix(src, "human_check:"):
-			return monitoring.Challenged
-		}
-		return monitoring.BlockedBehaviour
-	}
-	if state.decision.Outcome == decide.Blocked && !state.forwarded {
+func classOf(request *hot_path.FinishedRequest) monitoring.Class {
+	switch {
+	case request.LimitCode != "":
+		return classOfLimit(request)
+	case request.Answered:
+		return classOfAnswer(request)
+	case request.Outcome == decide.Blocked && !request.Forwarded:
 		return monitoring.BlockedWAF
 	}
 	return monitoring.Forwarded
+}
+
+// classOfLimit: a limit refuses with 503 when the gateway is the reason, and with another
+// status when the request is.
+func classOfLimit(request *hot_path.FinishedRequest) monitoring.Class {
+	if request.Status != http.StatusServiceUnavailable {
+		return monitoring.RejectedLimit
+	}
+	switch request.LimitCode {
+	case hard_limits.ErrBusy.Code:
+		return monitoring.FailBusy
+	case hard_limits.ErrTimeout.Code:
+		if request.NotReady {
+			return monitoring.FailNotReady
+		}
+		return monitoring.FailTimeout
+	}
+	return monitoring.FailBodyBusy
+}
+
+func classOfAnswer(request *hot_path.FinishedRequest) monitoring.Class {
+	switch {
+	case request.CrawlersDecided:
+		return monitoring.BlockedCrawler
+	case request.Status == http.StatusTooManyRequests:
+		return monitoring.RateLimited
+	case len(request.Sources) > 0 && strings.HasPrefix(request.Sources[0], "distributed:shape"):
+		return monitoring.BlockedWAF // FEAT-06 shape_block counts with the WAF (contract)
+	case request.HumanCheckAnswered:
+		return monitoring.Challenged
+	}
+	return monitoring.BlockedBehaviour
 }
 
 // RecordPanic counts a request whose handler panicked and was answered 503

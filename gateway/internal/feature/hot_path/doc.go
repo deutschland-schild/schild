@@ -56,8 +56,10 @@
 // (HotPath.RequestCounts). What only one feature wants to know of them that feature counts,
 // as a FinishedStage.
 //
-// TEMPORARY: the gate still asks the contracts of the monitoring and the group. They bring
-// stages of their own. A FinishedRequest has only the fields that behaviour and waf read
+// Of every request there is one FinishedRequest. The gate fills it on the way, with what the
+// stages say, and hands it to the listeners at the end. It keeps nothing else of a request.
+//
+// TEMPORARY: the gate still writes the event itself and asks the contract of the monitoring
 // (RFC-0174).
 //
 // # Implementation details

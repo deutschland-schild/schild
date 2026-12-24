@@ -11,9 +11,9 @@ import (
 // a request limit (ADR-0011 aggregation). Without a client address the request
 // gets its own incident.
 func (g *Gate) drawIncident(state *requestState) {
-	ck := clientip.ClientKey(state.facts.Client)
+	ck := clientip.ClientKey(state.Facts.Client)
 	if ck == "" || g.Events == nil {
-		state.incident = events.NewIncident()
+		state.Incident = events.NewIncident()
 		return
 	}
 	limit := ""
@@ -21,8 +21,8 @@ func (g *Gate) drawIncident(state *requestState) {
 	if state.limit != nil {
 		limit = state.limit.Code
 	} else {
-		rules = state.found.BlockingRules
+		rules = state.WAFBlockingRules
 	}
 	state.incidentKey = event_log.IncidentKey{Client: ck, Rule: storage.RuleKey(rules, limit)}
-	state.incident, state.joined = g.Events.DrawIncident(state.incidentKey, state.facts.Start)
+	state.Incident, state.IncidentJoined = g.Events.DrawIncident(state.incidentKey, state.Facts.Start)
 }

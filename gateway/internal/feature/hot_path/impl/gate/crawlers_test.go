@@ -286,12 +286,12 @@ func TestCrawlerStopNoAlloc(t *testing.T) {
 		for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 			r := httptest.NewRequest("GET", "/", nil)
 			r.Header.Set("User-Agent", ua)
-			state := &requestState{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}
+			state := &requestState{mods: e.g.mods.Load(), FinishedRequest: hot_path.FinishedRequest{Facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}}
 			e.g.crawlerStop(nil, r, state) // fill the caches
 			if n := testing.AllocsPerRun(200, func() { e.g.crawlerStop(nil, r, state) }); n != 0 {
 				t.Errorf("monitor %v, %q: %.1f allocations", monitor, ua, n)
 			}
-			if hit := state.crawler == crawlerWould; hit != (ua == uaGPTBot) {
+			if hit := state.crawlers.Outcome == hot_path.WouldHaveBlocked; hit != (ua == uaGPTBot) {
 				t.Errorf("%q: would be blocked %v", ua, hit)
 			}
 		}
@@ -312,10 +312,12 @@ func TestCrawlerSources(t *testing.T) {
 		e, _, _ := crawlerEnv(t, decide.ModeObserve, policy)
 		r := httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", uaGooglebot)
-		state := &requestState{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}
-		state.decision.Outcome = decide.Passed
-		if e.g.crawlerStop(nil, r, state) || !crawlerOutcome(state) || !slices.Equal(state.decision.Sources, []string{want}) {
-			t.Errorf("%+v, want would_block by %s", state.decision, want)
+		state := &requestState{mods: e.g.mods.Load(), FinishedRequest: hot_path.FinishedRequest{Facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}}
+		state.Outcome = decide.Passed
+		stopped := e.g.crawlerStop(nil, r, state)
+		state.enterCrawlers()
+		if stopped || !state.CrawlersDecided || !slices.Equal(state.Sources, []string{want}) {
+			t.Errorf("%s of %v, want would_block by %s", state.Outcome, state.Sources, want)
 		}
 	}
 }

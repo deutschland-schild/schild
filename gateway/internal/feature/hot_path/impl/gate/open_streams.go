@@ -56,10 +56,10 @@ func isExtendedConnect(r *http.Request) bool {
 // followStream has the request counted as a stream once its handshake succeeds. The caller calls end
 // on the result. It is nil when an evaluation further up the chain follows the request.
 func (g *Gate) followStream(r *http.Request, state *requestState) *openStream {
-	if g.Metrics == nil || !asksForWebSocket(r) || !state.recheck.takeStream() {
+	if g.Metrics == nil || !asksForWebSocket(r) || !state.recheck.TakeStream() {
 		return nil
 	}
-	s := &openStream{streams: &g.streams, metrics: g.Metrics, website: state.facts.Website,
+	s := &openStream{streams: &g.streams, metrics: g.Metrics, website: state.Facts.Website,
 		mods: state.mods, running: &g.mods, extendedConnect: isExtendedConnect(r)}
 	state.sw.stream = s
 	return s

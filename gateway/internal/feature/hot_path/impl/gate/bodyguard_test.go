@@ -420,7 +420,7 @@ func TestBodyOneAdmissionPerRequest(t *testing.T) {
 	e.waitBodies(t, 1)
 
 	st := NewRecheck()
-	st.noteBodyAdmitted()
+	st.NoteBodyAdmitted()
 	r := httptest.NewRequest("POST", "/upload", strings.NewReader("a=1"))
 	r.RemoteAddr = "198.51.100.7:1"
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")

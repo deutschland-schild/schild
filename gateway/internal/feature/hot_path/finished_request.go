@@ -34,8 +34,8 @@ type FinishedRequest struct {
 	Answered bool
 	// WaitingPage: the visitor got the waiting page in place of an error.
 	WaitingPage bool
-	// Panicked: the way of the request ended in a panic, and everything else but Request and
-	// Status is empty.
+	// Panicked: the way of the request ended in a panic, and everything else but Request,
+	// Status and Facts.Website is empty.
 	Panicked bool
 
 	// Incident is the number on the page that the visitor got, "" without one.
@@ -73,7 +73,8 @@ type FinishedRequest struct {
 	// WAFInspected: the rules saw the request, whether they came to a result or not.
 	WAFInspected bool
 	WAFDuration  time.Duration
-	// The others are those of InspectionFindings.
+	// The others are those of InspectionFindings. A request that a limit refused has no
+	// WAFCountedRules.
 	WAFFindings      []events.MatchedRule
 	WAFRuleKeys      []string
 	WAFTopRules      [3]string
@@ -91,6 +92,12 @@ type FinishedRequest struct {
 
 	// HumanCheckAnswered: the visitor got the browser check, or an answer to its solution.
 	HumanCheckAnswered bool
+}
+
+// DrewIncident: the request is the first one of its incident, which has to be stored. A stage
+// that answers with a number of its own has stored that incident itself.
+func (r *FinishedRequest) DrewIncident() bool {
+	return r.Incident != "" && !r.IncidentJoined && !r.Answered
 }
 
 // UpstreamFailure is what went wrong between the gateway and the website. An error that the
