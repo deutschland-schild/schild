@@ -78,7 +78,7 @@ func (l Listener) Check() error {
 
 // WarnExposed warns when the dashboard listens beyond loopback. No contract
 // forbids that (a VPN address is a fair choice), so the gateway starts and says so.
-func WarnExposed(log *slog.Logger, l Listener) {
+func (l Listener) WarnExposed(log *slog.Logger) {
 	if l.Enabled && !listenaddr.Loopback(l.Address) {
 		msg := ExposedMsg
 		if l.TLS() {

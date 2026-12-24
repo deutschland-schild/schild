@@ -39,7 +39,7 @@ func TestWarnExposed(t *testing.T) {
 		if c.tls {
 			l.CertFile, l.KeyFile = "/etc/schild/dash.crt", "/etc/schild/dash.key"
 		}
-		WarnExposed(slog.New(slog.NewTextHandler(&b, nil)), l)
+		l.WarnExposed(slog.New(slog.NewTextHandler(&b, nil)))
 		if strings.Contains(b.String(), "not on loopback") != c.warns {
 			t.Errorf("%+v: %q", c, b.String())
 		}

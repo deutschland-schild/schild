@@ -206,7 +206,7 @@ func (s *DashboardService) Start() {
 	if listener == nil {
 		return
 	}
-	dashboard.WarnExposed(s.log, s.Listener())
+	s.Listener().WarnExposed(s.log)
 	listener.server = &http.Server{Addr: s.listenAddress, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		err := listener.server.Serve(listener.bound)
