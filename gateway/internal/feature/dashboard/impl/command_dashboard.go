@@ -13,10 +13,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
-	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -147,7 +147,7 @@ var errGatewayUnreachable = errors.New("dashboard reset-password: refused")
 // directly in the store while holding the gateway lock. With a running
 // gateway that does not answer it changes nothing. hostUser is the host
 // account as the command saw it: the event takes it when it is a plain
-// account name (dashboard_access.HostUser), the audit entry as it is.
+// account name, the audit entry as it is.
 func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult, error) {
 	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: hostUser})
 	switch {
