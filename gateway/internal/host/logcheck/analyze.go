@@ -153,7 +153,7 @@ func (nonEmpty) Close() error             { return nil }
 // precheck runs the gate's Precheck without a Content-Type (not every log
 // format has one), so a body has no class here and only the whole body
 // limit applies: the raw body limit of ADR-0003 is not checked.
-func precheck(lim Limits, cl int64, ce string, query string) string {
+func (lim Limits) precheck(cl int64, ce string, query string) string {
 	r := &http.Request{Header: http.Header{}, URL: &url.URL{RawQuery: query}, ContentLength: cl}
 	if cl != 0 {
 		r.Body = nonEmpty{}
@@ -190,12 +190,12 @@ func (a *Analyzer) requestOf(r Record) request {
 		query = query[:i]
 	}
 	method := strings.ToUpper(r.Method)
-	return request{lim: a.opt.Limits, method: method, tpl: pathtpl.Template(path), query: query, body: recordBody(r, method), ip: r.IP}
+	return request{lim: a.opt.Limits, method: method, tpl: pathtpl.Template(path), query: query, body: r.body(method), ip: r.IP}
 }
 
-// recordBody is the body size of a record: bytes actually read, else the
+// body is the body size of a record: bytes actually read, else the
 // declared Content-Length.
-func recordBody(r Record, method string) int64 {
+func (r Record) body(method string) int64 {
 	body := r.BodyBytes
 	if body < 0 || (r.ContentLength > body) {
 		if r.ContentLength >= 0 {
@@ -240,11 +240,11 @@ func (a *Analyzer) checkEncoding(s *site, r Record, req request) {
 	}
 	switch {
 	case req.body > 0:
-		if precheck(req.lim, req.body, ce, "") == CatBodyEncoding {
+		if req.lim.precheck(req.body, ce, "") == CatBodyEncoding {
 			a.hit(s, CatBodyEncoding, true, req.tpl, req.ip, req.body)
 		}
 	case req.body < 0 && bodyMethods[req.method]:
-		if precheck(req.lim, -1, ce, "") == CatBodyEncoding {
+		if req.lim.precheck(-1, ce, "") == CatBodyEncoding {
 			a.hit(s, CatBodyEncoding, false, req.tpl, req.ip, 0)
 		}
 	}
@@ -254,7 +254,7 @@ func (a *Analyzer) checkEncoding(s *site, r Record, req request) {
 // is unknown the request_length is only an upper bound.
 func (a *Analyzer) checkTooLarge(s *site, r Record, req request) {
 	if req.body >= 0 {
-		if precheck(req.lim, req.body, "", "") == CatBodyTooLarge {
+		if req.lim.precheck(req.body, "", "") == CatBodyTooLarge {
 			a.hit(s, CatBodyTooLarge, true, req.tpl, req.ip, req.body)
 		}
 		return
@@ -289,7 +289,7 @@ func (a *Analyzer) addQuery(s *site, req request) {
 	if n > s.maxArgs {
 		s.maxArgs = n
 	}
-	if precheck(req.lim, 0, "", req.query) == CatTooManyArgs {
+	if req.lim.precheck(0, "", req.query) == CatTooManyArgs {
 		a.hit(s, CatTooManyArgs, true, req.tpl, req.ip, int64(n))
 	}
 	longest := longestValue(req.query)
@@ -570,7 +570,7 @@ func (a *Analyzer) siteReport(s *site) SiteReport {
 		sz.Buckets = append(sz.Buckets, BucketCount{b.name, counts[i]})
 	}
 	sr.Sizes = sz
-	sr.Suggest = suggest(lim, s, sz)
+	sr.Suggest = lim.suggest(s, sz)
 	return sr
 }
 
@@ -585,7 +585,7 @@ func roundUp(v, step int64) int64 {
 // legitimate body x 2, rounded up to a MiB, at most 128 MiB, never below the
 // current limit; eval timeout only when the log shows values whose estimated
 // evaluation time exceeds the current timeout.
-func suggest(lim Limits, s *site, sz SizeStats) Suggestion {
+func (lim Limits) suggest(s *site, sz SizeStats) Suggestion {
 	sg := Suggestion{RequestBodyLimitBytes: lim.BodyBytes, EvalTimeoutMS: lim.EvalTimeoutMS, Notes: []string{}}
 	maxBody := sz.Max
 	// The logged size is client-controlled: cap it before doubling, so a

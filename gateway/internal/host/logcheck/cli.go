@@ -112,7 +112,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer, load LimitsL
 				name = strings.TrimSuffix(strings.TrimSuffix(filepath.Base(file), ".gz"), ".log")
 			}
 		}
-		if err := readInput(an, name, file, *format, *byHost, stdin); err != nil {
+		if err := an.readInput(name, file, *format, *byHost, stdin); err != nil {
 			return err
 		}
 	}
@@ -125,7 +125,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer, load LimitsL
 	return WriteText(stdout, rep)
 }
 
-func readInput(an *Analyzer, site, file, format string, byHost bool, stdin io.Reader) error {
+func (a *Analyzer) readInput(site, file, format string, byHost bool, stdin io.Reader) error {
 	r := stdin
 	if file != "-" {
 		f, err := os.Open(file)
@@ -155,7 +155,7 @@ func readInput(an *Analyzer, site, file, format string, byHost bool, stdin io.Re
 				name = strings.ToLower(rec.Host)
 			}
 		}
-		if err := an.Line(name, format, line); err != nil && !errors.Is(err, ErrSkip) {
+		if err := a.Line(name, format, line); err != nil && !errors.Is(err, ErrSkip) {
 			continue
 		}
 	}

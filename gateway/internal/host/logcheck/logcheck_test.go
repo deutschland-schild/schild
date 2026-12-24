@@ -203,7 +203,7 @@ func timeNow() time.Time { return time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC) }
 // maximum limit with its note instead of overflowing into "no change".
 func TestSuggestHugeBody(t *testing.T) {
 	lim := DefaultLimits()
-	sg := suggest(lim, &site{}, SizeStats{Max: 1 << 62})
+	sg := lim.suggest(&site{}, SizeStats{Max: 1 << 62})
 	if sg.RequestBodyLimitBytes != MaxBodyLimit {
 		t.Fatalf("suggested %d, want %d", sg.RequestBodyLimitBytes, MaxBodyLimit)
 	}
