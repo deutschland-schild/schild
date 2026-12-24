@@ -1,6 +1,6 @@
 // Package stored_accounts is who may log in to the dashboard, as it lies in schild.db: the
-// accounts, their sessions, and the code of a reset that nobody has used yet. for_storage
-// defines the tables.
+// accounts, their sessions, and the code of a reset that nobody has used yet.
+// dashboard_tables defines the tables.
 package stored_accounts
 
 import (
