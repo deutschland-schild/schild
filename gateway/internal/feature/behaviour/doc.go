@@ -22,8 +22,8 @@
 //
 // # API
 //
-// The gate asks Behaviour at three moments of a request: before the WAF, when the WAF let it
-// pass, and when it is over. Others can use:
+// The hot path asks at three moments of a request: before the WAF, when the WAF let it pass,
+// and when it is over (CalledFromHotPath). Others can use:
 //
 //   - Blocks: the dashboard and the agent API show, set and lift the blocks of clients
 //   - ReleasesIncidents: the owner of a website ends the block of a visitor it needs
@@ -32,8 +32,8 @@
 //   - EndsBlocks: the allowlist ends the block of an address that becomes an own one
 //   - ReadsStoredSettings: for_preflight asks which changed settings would not apply
 //
-// In a group of gateways the settings are shared with for_cluster. The service itself fulfils cluster.SharesBlocks and SharesCounts: a block of the
-// group starts and ends under the locks of the engine, like one that starts here.
+// In a group of gateways the settings are shared with for_cluster. The service itself
+// fulfils cluster.SharesBlocks and SharesCounts: a block of the group starts and ends under the locks of the engine, like one that starts here.
 //
 // `schild firewall` runs next to the gateway. It gets the blocks from the agent API and keeps
 // them in the firewall of the host.
@@ -42,7 +42,7 @@
 //
 // An engine judges every request, and the rest stands around it:
 //
-//	request --> requests.Checker --> behaviour_engine --> events, incidents
+//	request --> for_hot_path --> behaviour_engine --> events, incidents
 //	                                   |          ^
 //	                                   v          |
 //	                               keptBlocks   groupBlocks <--> group
@@ -52,7 +52,7 @@
 //
 // # Implementation details
 //
-//   - requests.Checker: takes from a request what the engine judges it by, and writes the
+//   - for_hot_path: takes from a request what the engine judges it by, and writes the
 //     page for a client that is stopped.
 //   - behaviour_engine: counts, and decides about blocks and limits. It keeps all of it in
 //     memory and waits for nobody.

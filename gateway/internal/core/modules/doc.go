@@ -17,7 +17,6 @@
 //     (module.go, slots.go).
 //   - AddsSiteBlocks, ChangesCaddyConfig, ChecksCaddyConfig: its part in the config of Caddy,
 //     all of the factory, because a config is checked before there is a service.
-//   - Guard: whether a request goes on.
 //   - PausesChangesDuringReload, LocksWebsites, HasWebsiteSettings: what a reload has to
 //     know.
 //   - HasOwnListener, HasGroupJobs, EventLogObserver: what it opens,

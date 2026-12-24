@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
@@ -120,11 +120,12 @@ func (g *Gate) complete(r *http.Request, ri *reqInfo) {
 	}
 	ruleIDs := g.countRules(ri, now)
 	if ri.watched != nil && !ri.stopped {
-		end := behaviour.RequestEnd{Time: now, Forwarded: ri.forwarded, Rules: wafRuleIDs(ri)}
+		// Only what the behaviour reads.
+		finished := hot_path.FinishedRequest{Facts: ri.facts, Status: ri.status, Duration: dur, Forwarded: ri.forwarded, WAFCountedRules: wafRuleIDs(ri)}
 		if ri.forwarded {
-			end.Status, end.Header = ri.status, ri.sw.Header()
+			finished.ResponseHeader = ri.sw.Header()
 		}
-		ri.watched.Done(end)
+		ri.watched.Finished(finished)
 	}
 	if ri.decision.Outcome == decide.Blocked && !ri.stopped && !ri.waiting && !ri.quiet && !ri.joined {
 		g.writeIncident(ri, ruleIDs, r.Host)

@@ -419,7 +419,7 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 	switch {
 	case r.Allowlisted || r.WebsiteAllowlisted || r.TrustedProxy:
 		exempt = reasonAllowlisted
-	case r.except("behaviour") || r.except("behaviour:"+t.scenario):
+	case excepted(r, "behaviour") || excepted(r, "behaviour:"+t.scenario):
 		exempt = reasonReleased
 	}
 	action, would, reason := decide(mode, r.Client.Geo.NetClass, exempt)

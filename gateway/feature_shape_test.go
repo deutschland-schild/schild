@@ -198,14 +198,6 @@ var askedOfAnyModule = map[string]string{
 	"EditsReleasedClients":      "TEMPORARY: as ReleasedClients",
 }
 
-// askedInARequest are the types of internal/core/modules that the gate and the features
-// hand each other during a request. The core asks for none of them any more.
-//
-// TEMPORARY: each leaves with the feature that gets its stage, whose contract lies in
-// feature/hot_path (RFC-0174). The test fails for one that is gone or that the core needs,
-// so the list only shrinks.
-var askedInARequest = []string{"GuardAnswer", "GuardRequest", "Refusal"}
-
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any
 // module, or gives them. A type that only features use, or an interface that only one
 // feature can fulfil, lies in feature/<name> of the one that offers it.
@@ -285,13 +277,8 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 			t.Errorf("askedOfAnyModule names modules.%s, and there is no such interface", name)
 		}
 	}
-	for _, name := range askedInARequest {
-		if _, ok := uses[name]; !ok || needed[name] {
-			t.Errorf("askedInARequest names modules.%s, which is gone or needed by the core: take it off the list", name)
-		}
-	}
 	for _, name := range slices.Sorted(maps.Keys(uses)) {
-		if ast.IsExported(name) && !needed[name] && !slices.Contains(askedInARequest, name) {
+		if ast.IsExported(name) && !needed[name] {
 			t.Errorf("modules.%s is used by features only: move it to feature/<name> of the one that offers it (CODING_GUIDELINES.md, section 8)", name)
 		}
 	}
@@ -357,7 +344,7 @@ func TestCoreImportsNoFeature(t *testing.T) {
 // new import, and for one that is gone and still listed, so the list only shrinks.
 //
 // The storage is on it for the rows of the incidents and the released clients.
-var hotPathStillImports = []string{"behaviour", "bots", "cluster", "metrics", "monitoring", "storage", "waf"}
+var hotPathStillImports = []string{"cluster", "metrics", "monitoring", "storage", "waf"}
 
 // TestHotPathImportsNoFeature: the hot path says what a stage is, and imports none.
 func TestHotPathImportsNoFeature(t *testing.T) {

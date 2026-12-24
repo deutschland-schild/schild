@@ -2,32 +2,12 @@ package behaviour_engine
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
-
-func TestFormValues(t *testing.T) {
-	for _, tc := range []struct {
-		raw, k string
-		want   []string
-	}{
-		{"", "a", nil},
-		{"a=1&b=2&a=3", "a", []string{"1", "3"}},
-		{"a=1;b=2&c=3", "c", []string{"3"}},
-		{"a=1;b=2&c=3", "a", []string{"1;b=2"}}, // ';' cuts nothing, as in PHP
-		{"%61=x&a&&a=%zz&b=%zz", "a", []string{"x", "", "%zz"}},
-		{"user+name=a%20b", "user name", []string{"a b"}},
-		{"%61=a%20b%zz%4", "a", []string{"a b%zz%4"}}, // a bad escape stays, the good ones count
-	} {
-		if got := FormValues(tc.raw, tc.k); !slices.Equal(got, tc.want) {
-			t.Errorf("FormValues(%q, %q) = %q, want %q", tc.raw, tc.k, got, tc.want)
-		}
-	}
-}
 
 // noBody is the form of a request without body.
 func noBody() Form { return Form{} }

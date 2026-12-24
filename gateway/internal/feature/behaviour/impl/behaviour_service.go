@@ -12,9 +12,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/requests"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -43,7 +44,8 @@ type BehaviourService struct {
 	store     *store.Store
 
 	// instantiated
-	*requests.Checker
+	Engine     *behaviour_engine.Engine
+	forHotPath *EngineForHotPath
 
 	// state
 	loops background_loops.BackgroundLoops
@@ -66,10 +68,8 @@ func NewBehaviourService(cfg config.BehaviourConfig, core modules.SchildCore, s 
 	m.settings.Store(&cfg)
 	s.runtime.mu.Lock()
 	defer s.runtime.mu.Unlock()
-	m.Checker = &requests.Checker{
-		Engine:   behaviour_engine.NewEngine(s.engine, m.engineConfig()),
-		Released: core.ForBehaviour.Released,
-	}
+	m.Engine = behaviour_engine.NewEngine(s.engine, m.engineConfig())
+	m.forHotPath = &EngineForHotPath{Engine: m.Engine, Released: core.ForBehaviour.Released}
 	return m
 }
 
@@ -88,6 +88,13 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 	}
 	if m.geo, err = modules.FindOrAbsent(others, geo.NoGeo); err != nil {
 		return err
+	}
+	catalogue, err := modules.FindOrAbsent[bots.Bots](others, nil)
+	if err != nil {
+		return err
+	}
+	if catalogue != nil {
+		m.forHotPath.Bots = catalogue
 	}
 	group, err := modules.FindOrAbsent(others, cluster.Alone)
 	if err != nil {
@@ -121,6 +128,10 @@ func (m *BehaviourService) Load(ctx context.Context) error {
 	m.settings.Store(&settings)
 	m.Engine.SetConfig(m.engineConfig())
 	return nil
+}
+
+func (m *BehaviourService) BehaviourStage() hot_path.BehaviourStage {
+	return m.forHotPath.BehaviourStage()
 }
 
 // UseSettings also brings back the kept blocks, the first time: they need the
@@ -177,7 +188,7 @@ var (
 	_ modules.SchildService                       = (*BehaviourService)(nil)
 	_ modules.LoadsStoredState                    = (*BehaviourService)(nil)
 	_ modules.ConnectsToOthers                    = (*BehaviourService)(nil)
-	_ behaviour.Behaviour                         = (*BehaviourService)(nil)
+	_ hot_path.ProvidesBehaviourStage             = (*BehaviourService)(nil)
 	_ modules.TakesSettings                       = (*BehaviourService)(nil)
 	_ behaviour.Blocks                            = (*BehaviourService)(nil)
 	_ behaviour.EndsBlocks                        = (*BehaviourService)(nil)

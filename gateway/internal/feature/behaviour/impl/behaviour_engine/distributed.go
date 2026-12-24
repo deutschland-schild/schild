@@ -174,9 +174,6 @@ type wave struct {
 	last    int64
 }
 
-// ShapeSource is the source of a decision against the shape of a request.
-const ShapeSource = "distributed:shape"
-
 type dist struct {
 	routes   *table[string, routeState]
 	accounts *table[uint64, accountState]

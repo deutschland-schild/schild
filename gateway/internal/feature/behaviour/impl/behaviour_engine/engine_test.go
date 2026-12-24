@@ -560,8 +560,8 @@ func TestRateLimit(t *testing.T) {
 		}
 	}
 	v := check(e, req(c, "203.0.113.5", "residential", "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback"))
-	if !v.RateLimited || v.LimitID != "contact" || RetryAfterSeconds(v.RetryAfter) != 20 {
-		t.Fatalf("4th request: %+v (retry %d)", v, RetryAfterSeconds(v.RetryAfter))
+	if !v.RateLimited || v.LimitID != "contact" || behaviour.RetryAfterSeconds(v.RetryAfter) != 20 {
+		t.Fatalf("4th request: %+v (retry %d)", v, behaviour.RetryAfterSeconds(v.RetryAfter))
 	}
 	// GET is not limited, another client neither.
 	if v := check(e, req(c, "203.0.113.5", "residential", "GET", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {

@@ -20,8 +20,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -59,17 +57,13 @@ type Modules struct {
 	Crawlers   hot_path.CrawlerStage
 	// BlockedAddresses is not asked for an own address.
 	BlockedAddresses hot_path.BlockedAddressesStage
-	HumanCheck       hot_path.HumanCheckStage
+	// Behaviour is not asked for a client without a known address.
+	Behaviour  hot_path.BehaviourStage
+	HumanCheck hot_path.HumanCheckStage
 
-	// Bots tells who a client claims to be and whether that is true. nil
-	// without its module: then nobody is verified and nobody an impersonator.
-	Bots bots.BotMatcher
 	// WAF inspects the requests (FEAT-02). nil: its module is not in the
 	// build, and requests pass only while Gate.RulesOff says so.
 	WAF waf.WAF
-	// Behaviour holds the scenarios over several requests, the rate limits and
-	// the blocks of clients (FEAT-04 to FEAT-06), nil without its module.
-	Behaviour behaviour.Behaviour
 	// Monitoring counts every finished request (FEAT-11). nil: its module is not
 	// in the build, or monitoring.enabled is false.
 	Monitoring monitoring.CountsRequests
@@ -83,6 +77,7 @@ func NoModules() Modules {
 		AccessLock:       hot_path.NoAccessLockStage.AccessLockStage(),
 		Crawlers:         hot_path.NoCrawlerStage.CrawlerStage(),
 		BlockedAddresses: hot_path.NoBlockedAddressesStage.BlockedAddressesStage(),
+		Behaviour:        hot_path.NoBehaviourStage.BehaviourStage(),
 		HumanCheck:       hot_path.NoHumanCheckStage.HumanCheckStage(),
 	}
 }
@@ -174,8 +169,8 @@ type reqInfo struct {
 	params    []string
 	evaluated bool
 	// FEAT-05
-	watched   behaviour.WatchedRequest // nil: the behaviour module does not follow it
-	stopped   bool                     // answered by a module
+	watched   hot_path.WatchedRequest // nil: the address of the client is not known
+	stopped   bool                    // answered by a module
 	forwarded bool
 	// Monitoring (FEAT-11): the response writer and body counter live in the
 	// request info, so counting adds no allocation.

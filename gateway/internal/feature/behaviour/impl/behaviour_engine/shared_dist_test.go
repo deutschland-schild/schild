@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // distGroup is n engines with the detectors of distributed attacks on
@@ -34,7 +35,7 @@ func (g *group) spread(n int, fp string, talk bool) {
 		e := g.engs[i%len(g.engs)]
 		rq := req(g.c, fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), "residential", "POST", "/wp-login.php")
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
-		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, FPHeaders, true
+		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, behaviour.FingerprintHeaders, true
 		if v := check(e, rq); !v.blocked && !v.RateLimited {
 			e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}, HasUser: true, UserHash: HashUser(fmt.Sprintf("victim%d@example.org", i))})
 		}

@@ -42,7 +42,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	m.UseBots(eng)
-	alsoUse(e.g, Modules{Monitoring: m, Bots: eng})
+	alsoUse(e.g, Modules{Monitoring: m})
 
 	hcg := humancheck.NewHumanCheckState()
 	st := humancheck.NewPersistentHumanCheckState(time.Now())

@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 
@@ -219,7 +220,7 @@ func (e *Engine) limitExempt(r *Request, id string) string {
 	switch {
 	case r.Allowlisted || r.TrustedProxy:
 		return reasonAllowlisted
-	case r.except("ratelimit") || r.except("ratelimit:"+id):
+	case excepted(r, "ratelimit") || excepted(r, "ratelimit:"+id):
 		return reasonReleased
 	case sharedNetClass(r.Client.Geo.NetClass):
 		return reasonNetClass
@@ -300,16 +301,10 @@ func (e *Engine) emitLimit(r *Request, bits int, h limitHit) {
 		Path: trim(redact.Path(r.Path), 512), Client: r.Client, KeyBits: bits, Limit: h.l.Limit, PerS: h.l.PerS, Burst: h.l.Burst,
 		Count: h.count, Mode: mode, Action: h.action, Reason: h.reason}
 	if h.action == actionBlock {
-		d.RetryAfterS = RetryAfterSeconds(h.retry)
+		d.RetryAfterS = behaviour.RetryAfterSeconds(h.retry)
 	}
 	e.Sink.Emit("", events.RateLimitExceeded, r.Time, d, eventlog.Index{IP: r.Client.IP, Country: r.Client.Geo.Country, ASN: r.Client.Geo.ASN,
 		Method: r.Method, Host: d.Host, Path: d.Path, Outcome: h.action, Summary: "rate limit " + h.l.ID + " " + h.action})
-}
-
-// RetryAfterSeconds rounds up to whole seconds (at least 1).
-func RetryAfterSeconds(d time.Duration) int {
-	s := int((d + time.Second - 1) / time.Second)
-	return min(max(s, 1), 86400)
 }
 
 func trim(s string, n int) string {

@@ -3,7 +3,6 @@ package gate
 import (
 	"net/http"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -26,9 +25,4 @@ func (g *Gate) answered(w http.ResponseWriter, r *http.Request, ri *reqInfo, res
 	ri.decision = decide.Output{Outcome: outcome, Status: ri.status, Sources: result.Sources}
 	g.finish(r, ri)
 	return true
-}
-
-// guardRequest is what the gate tells a module without a stage of a request.
-func (g *Gate) guardRequest(ri *reqInfo) modules.GuardRequest {
-	return modules.GuardRequest{Website: ri.facts.Website, Client: ri.facts.Client, Own: ri.facts.FromOwnAddress(), Time: ri.facts.Start}
 }
