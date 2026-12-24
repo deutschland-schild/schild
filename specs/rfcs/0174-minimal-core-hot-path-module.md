@@ -705,25 +705,26 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The dashboard shares the tables `users` and `sessions` through `for_cluster` and ends the setup code when logins arrive from the group. The core still lists both tables too, so that a build without the dashboard shares them all the same.
   - The factory of the dashboard says where it listens by a config file (`dashboard.ReadsListener`). This takes the place of `core.DashboardListenerInFile`.
   - Not run yet: the integration tests. Of `internal/core` and `caddyplugin` only selected tests ran, among them the ones for the dashboard, the setup code, the logins of a group, the stored settings, the listeners and the reload. The line `FIRST START` and the line after a reset now come from the start of the dashboard module, once per gateway. No unit test reads them or checks that a reload does not repeat them, so the scripts of the test lab that look for `setup_code` in the log are worth a run. That logins from another gateway end the setup code was not tried with a group of real gateways.
-- [ ] `SchildCore` without `Store`, `Audit`, `Events`, `Sites`, `Metrics`, `Loop`, `Listen` and the `For…` structs
-  - Of the names in this step, `Store`, `Audit`, `Events`, `Sites`, `Metrics`, `Loop` and `Listen` are gone from `SchildCore`. So is `ForIntegrationAPI`. The other `For…` structs are still there with fewer fields, so this step stays open.
+- [x] `SchildCore` without `Store`, `Audit`, `Events`, `Sites`, `Metrics`, `Loop`, `Listen` and the `For…` structs
+  - All names of this step are gone from `SchildCore`, and `core/modules/for_now.go` with them. What the notes above left open for `Gateway.Store`, `Gateway.Audit`, `modules.ForHotPath` and `modules.ForCluster` is settled.
   - What moved to its owner:
     - `hot_path` says who the client of a request is, which proxies are trusted too broadly and which addresses are the gateway's own (`ClientOf`, `ProxiesTooBroad`, `GatewayAddresses`). `dashboard`, `agentapi` and `cluster` find it in `Connect`.
     - `events` counts the requests of each hour, at the end of every request (`impl/for_hot_path.go`). The counts lie in the `state_pool`. A build without `schild.events` counts no hours.
     - `waf` has the exceptions from rules (`waf/impl/rule_exceptions`). The APIs find them as `ruleset.RuleExceptions`, with `ruleset.NoRuleExceptions` as the value for "not there".
     - `waf` tries again to build the rules of the group that did not build. This runs in an exchange of the group that looks every second, and no longer in each round of the sync.
-  - Deviation: a build without `schild.waf` still shares the exceptions of its group. The names of these shared values lie in the contract of `waf` for that. Such a build takes over the list of exceptions of 0.1.0-alpha.15 only at a start with the module. It answers a new exception with "this rule does not run" and does not check the website first.
+    - `schild.released_clients` is a new module for the clients that an operator released. `waf`, `behaviour`, `agentapi` and `dashboard` find it in `Connect`, and it shares its table with the group itself. `behaviour` names the one method it needs in an interface of its own, because a contract names no other feature.
+    - `storage` keeps the settings of the retention that people changed (`ChangeRetention`) and the log of config changes (`RecordSettings`). It finds `waf` and `behaviour` to compute the sum in that log, and the sum is the same as before.
+    - `cluster` erases a client in the group itself and tells every module that holds something else of the client (`cluster.ForgetsErasedClients`). It also knows itself which settings of an earlier build it leaves alone.
+  - A module that changes settings of `schild.yaml` is a `modules.ChangesSettings`. The core lays the changes over the file, and `SchildCore.UpdateSettings` puts a new change in force under the lock of the reload.
+  - `SchildCore` got three plain fields: `SchildYAML` (the text of the file as loaded), `CaddyStorage` and `EndProcess`.
+  - What a build without a module still has to do for its group is asked through `cluster.SharesForAbsentModules`, which `storage` answers. In a build without `waf`, `storage` also answers whether the group switched the rules on (`hot_path.HasRulesSwitch`). When no module answers this, no request passes uninspected.
+  - Changed: the config version of the agent API follows a reload of `schild.yaml`, as its contract says ("as loaded"). Before, it changed only at a start and with the next change of `rules.d`. `specs/features/agent-api.md` says so.
+  - Changed: the first entry of the log of config changes is written when the modules start. A gateway whose start is refused before that leaves no entry.
+  - Changed: when the released clients cannot be read at the start, this is logged and tried again. It does not refuse the config.
+  - Deviation: a build without `schild.waf` still shares the exceptions of its group. `storage` names these shared values for that. Such a build takes over the list of exceptions of 0.1.0-alpha.15 only at a start with the module. It answers a new exception with "this rule does not run" and does not check the website first.
   - Deviation: a build without `schild.behaviour` shows no kept blocks in the charts of the dashboard.
   - Deviation: the list `notHotPath` in `arch_test.go` got longer by `behaviour/impl/stored_blocks` and `waf/impl/rule_exceptions`. Both store what a person or an agent changes, and no request goes through them.
-  - Left for later steps:
-    - `Gateway.Store` and `Gateway.Audit`, and in `ForDashboard` the settings: they go when the retention leaves `schild.yaml`.
-    - `Released` in `ForWAF`, `ForBehaviour` and `ForAgentAPI`, `ForDashboard.Releases` and most of `ForCluster.Erase`: the released clients have no module that owns them yet.
-    - `SettingsChanged` in `ForWAF` and `ForBehaviour`: the log of config changes has no owner yet.
-    - `ForAgentAPI.ConfigVersion`, `ForCluster.LoadedConfig` and `ForWAF.OnLocal`: they go with `schild.yaml`.
-    - `ForHotPath.RulesOff`, `ForCluster.SharedValues` and `ForCluster.SharedTables`: they stay until a build without a module can share the values of that module in another way.
-    - `ForCluster.Retired`: it goes when no group has a gateway of 0.1.0-alpha.15 any more.
-    - `ForCluster.StorageRoot` and `ForCluster.EndProcess` belong to the core and can become plain fields of `SchildCore`. `ForWAF.Now` is the clock of the tests.
-  - Not run yet: the integration tests. Of `internal/core` only selected tests ran. Not tried: a group of gateways of different versions that shares exceptions, and the new attempt at the rules of the group with real gateways. `internal/apptest` does not compile with the build tag `release`, and did not before this step either.
+  - Not run yet: the integration tests. The whole suite of `internal/core` did not finish within 10 minutes in short mode, so only selected tests of it have a result. Its tests of a group ran as a whole only before the last lookups of features left the core. Not tried: a group of gateways of different versions that shares exceptions, the new attempt at the rules of the group with real gateways, a `SIGHUP` with a changed `rules.d`, and a reload while requests run.
 
 **The hot path**
 
@@ -991,7 +992,17 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - The table in section 3.5 has no row for `for_monitoring` yet. Its host is `feature/monitoring`, and it holds what the feature knows of the operating system.
     - The tests of `agentapi` and `dashboard` still have their own copies of the schema check. They can use `internal/apptest/api_schema`.
   - Not run yet: the integration tests. Of `internal/core` only the tests of the server check, the reports of the server and the monitoring module ran. No test changes the directory of the reports in a reload while the sampler goes on asking. The tests of the sampler ran on macOS with a made-up `/proc`; for Linux the two features were only checked with `go vet`. Three tests of `monitoring/impl` are skipped in short mode and did not run after the move: `TestQueryLatencyGuard`, `TestBreakdownBySiteLatency` and `TestMetricsSizeBound`. The race detector, the test lab, the build of the website and `pnpm check` did not run either.
-- [ ] The test that the core imports no feature has an empty list of exceptions (AC-1)
+- [x] The test that the core imports no feature has an empty list of exceptions (AC-1)
+  - `TestCoreImportsNoFeature` has no list any more. The core asks modules only what any module could answer. New in `core/modules` for this are `TakesRequests`, `ServesMetrics`, `ReloadsOnSignal`, `ChecksChangedSettings` and `ChecksOwnListener`.
+  - Deviation: the test reads the code and skips the tests, as before. The tests of `internal/core` still run a whole gateway with its features and import them.
+  - The app module `schild` (`caddyplugin/state.go`) now requires the hot path and the storage, before a gateway starts, and hands the hot path to the handlers. The core did this before, as the notes at `feature/hot_path` and `feature/storage` say.
+  - Without a module that takes requests, `/readyz` never says ready. `/metrics` answers 404 when no module serves it.
+  - `core/gateway_of_config` has an interface of its own for what it needs of the group (`SharesFiles`).
+  - The command of a host puts its caller into the context (`host_commands.WithCaller`), and `audit_log` makes the origin of the entry from it.
+  - Changed: the log lines `schild running` and `schild running as ingress` name the listener of every module that opens one, with the name of the module as the key. Before, they named only the dashboard. A dashboard that is switched off is no longer named.
+  - The core no longer refuses two modules that both fulfil `agentapi.HasSwitch`, `dashboard.Pages` or `bots.Bots`. The modules that look for one of them in `Connect` still do.
+  - Left for a later step: the tests of `internal/core` that need features can move to their feature or to a build under `caddyplugin`.
+  - Not run yet: the integration tests. The start and the drain of a real group, `/readyz`, `/metrics` and every script that reads the key `dashboard` of the line `schild running` are worth a look there. The race detector and `pnpm check` did not run either.
 
 **Around it**
 
