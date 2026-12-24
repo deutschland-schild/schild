@@ -70,7 +70,7 @@ func (g *Gate) overload(w http.ResponseWriter, r *http.Request, state *requestSt
 		waitpage.Write(w, d, state.Facts.Start)
 	default: // AnswerProblem
 		if !state.quiet {
-			g.drawIncident(state)
+			state.drawIncident()
 		}
 		blockpage.WriteProblem(w, state.Incident, *d.RetryAfter, *d.Body)
 	}

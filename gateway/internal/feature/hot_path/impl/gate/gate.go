@@ -1,7 +1,6 @@
 package gate
 
 import (
-	"crypto/rand"
 	"errors"
 	"io"
 	"net/http"
@@ -19,8 +18,6 @@ import (
 func New(s Settings) *Gate {
 	g := &Gate{Now: time.Now, Counters: new(request_counters.RequestCounters)}
 	g.UseModules(NoModules())
-	g.sessionKey = make([]byte, 32)
-	_, _ = rand.Read(g.sessionKey)
 	g.SetSettings(s)
 	return g
 }

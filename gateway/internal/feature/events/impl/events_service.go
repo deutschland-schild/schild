@@ -6,6 +6,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )
@@ -61,4 +62,8 @@ var (
 	_ modules.ConnectsToOthers = (*EventsService)(nil)
 	_ events.EventLog          = (*EventsService)(nil)
 	_ events.HasObservers      = (*EventsService)(nil)
+	_ events.CalledFromHotPath = (*EventsService)(nil)
+
+	_ hot_path.ProvidesFinishedStage = (*EventsService)(nil)
+	_ hot_path.FinishedStage         = (*Log)(nil)
 )

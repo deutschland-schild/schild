@@ -58,6 +58,9 @@ type Modules struct {
 	// Inspect runs the requests through the rules (FEAT-02). NoInspectStage: no
 	// module of the build does, and requests pass only while Gate.RulesOff says so.
 	Inspect hot_path.InspectStage
+	// Events draws the numbers of incidents. events.NoEvents: nobody writes an event, so no
+	// request is Logged.
+	Events events.CalledFromHotPath
 	// Finished are those who listen to the end of every request, in no order.
 	Finished []hot_path.FinishedStage
 }
@@ -74,12 +77,15 @@ func NoModules() Modules {
 		HumanCheck:       hot_path.NoHumanCheckStage.HumanCheckStage(),
 		Group:            hot_path.NoGroupStage.GroupStage(),
 		Inspect:          hot_path.NoInspectStage.InspectStage(),
+		Events:           events.NoEvents,
 	}
 }
 
 // nobodyInspects: the build has no module with rules. One that has none yet is
 // there all the same.
 func (m *Modules) nobodyInspects() bool { return m.Inspect == hot_path.NoInspectStage.InspectStage() }
+
+func (m *Modules) nobodyWritesEvents() bool { return m.Events == events.NoEvents }
 
 func (m *Modules) tellFinished(request hot_path.FinishedRequest) {
 	for _, stage := range m.Finished {
@@ -95,7 +101,6 @@ type Gate struct {
 	// RulesOff reports that the operator switched every rule repository off.
 	// Only then may a request pass without an InspectStage; nil: never.
 	RulesOff func() bool
-	Events   events.EventLog // nil in a build without one
 	// Counters count since the start.
 	Counters *request_counters.RequestCounters
 	Metrics  *metrics.Metrics
@@ -116,12 +121,11 @@ type Gate struct {
 	// jitter overrides the Retry-After draw of the waiting page decision (tests only).
 	jitter func() uint32
 
-	settings   atomic.Pointer[Settings]
-	bodies     bodyLimiter
-	streams    openStreams
-	sessionKey []byte
-	ready      atomic.Bool
-	rate       struct {
+	settings atomic.Pointer[Settings]
+	bodies   bodyLimiter
+	streams  openStreams
+	ready    atomic.Bool
+	rate     struct {
 		mu     sync.Mutex
 		second int64
 		n      int

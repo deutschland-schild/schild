@@ -2,6 +2,7 @@ package gate
 
 import (
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
+	monitoring "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -90,7 +92,7 @@ func useEngine(g *Gate, inst *engine.Instance) {
 }
 
 // alsoUse is UseModules that keeps the modules most tests need: the WAF, the
-// allowlist, the geo lookup and the monitoring of g, unless m has its own.
+// allowlist, the geo lookup and the events of g, unless m has its own, and every listener.
 func alsoUse(g *Gate, m Modules) {
 	now := g.mods.Load()
 	m.Inspect = now.Inspect
@@ -115,9 +117,10 @@ func alsoUse(g *Gate, m Modules) {
 	if m.HumanCheck == nil {
 		m.HumanCheck = NoModules().HumanCheck
 	}
-	if m.Finished == nil {
-		m.Finished = now.Finished
+	if m.Events == nil {
+		m.Events = now.Events
 	}
+	m.Finished = slices.Concat(now.Finished, m.Finished)
 	if m.Group == nil {
 		m.Group = now.Group
 	}
@@ -142,7 +145,10 @@ func humanCheckStage(t *testing.T, state *humancheck.HumanCheckState, catalogue 
 // withoutMonitoring is g with monitoring.enabled false.
 func withoutMonitoring(g *Gate) {
 	m := *g.mods.Load()
-	m.Finished = nil
+	m.Finished = slices.DeleteFunc(slices.Clone(m.Finished), func(stage hot_path.FinishedStage) bool {
+		_, counts := stage.(*monitoring.Monitor)
+		return counts
+	})
 	g.UseModules(m)
 }
 

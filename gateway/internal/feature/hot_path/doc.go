@@ -59,8 +59,6 @@
 // Of every request there is one FinishedRequest. The gate fills it on the way, with what the
 // stages say, and hands it to the listeners at the end. It keeps nothing else of a request.
 //
-// TEMPORARY: the gate still writes the event itself (RFC-0174).
-//
 // # Implementation details
 //
 //   - The gate, its counts and the open connections outlive a reload (impl.HotPathState).

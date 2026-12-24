@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
@@ -61,11 +60,10 @@ func NewHotPathState(c modules.SchildCore) (*HotPathState, error) {
 	return s, nil
 }
 
-// connect is called by every config. The metrics and the event log are the same in each, and
-// requests already use them after the first. A request that ends on a replaced config writes
-// its event into this one too.
-func (s *HotPathState) connect(m *metrics.Metrics, eventLog events.EventLog) {
-	s.connected.Do(func() { s.metrics, s.Gate.Metrics, s.Gate.Events = m, m, eventLog })
+// connect is called by every config. The metrics are the same in each, and requests already
+// use them after the first.
+func (s *HotPathState) connect(m *metrics.Metrics) {
+	s.connected.Do(func() { s.metrics, s.Gate.Metrics = m, m })
 }
 
 // Destruct has nothing to close: the last stop ended the background work.

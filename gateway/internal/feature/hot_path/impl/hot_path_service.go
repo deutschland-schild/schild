@@ -80,6 +80,10 @@ func (s *HotPathService) Connect(others modules.Others) error {
 		return err
 	}
 	s.asks.Inspect = inspect.InspectStage()
+	s.asks.Events, err = modules.FindOrAbsent(others, events.NoEvents)
+	if err != nil {
+		return err
+	}
 	s.asks.Finished = nil
 	for _, module := range modules.All[hot_path.ProvidesFinishedStage](others) {
 		s.asks.Finished = append(s.asks.Finished, module.FinishedStage())
@@ -88,11 +92,7 @@ func (s *HotPathService) Connect(others modules.Others) error {
 	if err != nil {
 		return err
 	}
-	eventLog, err := modules.FindOrAbsent[events.EventLog](others, nil)
-	if err != nil {
-		return err
-	}
-	s.state.connect(with.Metrics(), eventLog)
+	s.state.connect(with.Metrics())
 	return nil
 }
 

@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/deutschland-schild/schild/contract/events"
 )
 
 // filledByOneFeature are the fields that only one feature has a value for. Every other
@@ -86,38 +84,5 @@ func TestFieldsNameTheirFeature(t *testing.T) {
 	}
 	if seen != listed {
 		t.Errorf("the lists of this test name %d fields, and there are %d", listed, seen)
-	}
-}
-
-// The events get everything from the FinishedRequest. The value says from which fields, so a
-// new field needs a place here first.
-func TestFinishedRequestHasWhatListenersNeed(t *testing.T) {
-	needs := map[reflect.Type]map[string]string{
-		reflect.TypeFor[events.Request](): {
-			"RequestID": "Facts.RequestID", "Incident": "Incident",
-			"Client": "Facts.Client Facts.ClientPort Facts.ClientAttribution Facts.Allowlist.Level Facts.Geo.City Facts.Geo.Country Facts.Geo.ASN Facts.Geo.ASOrg Facts.Geo.NetClass",
-			"Method": "Request", "Host": "Request", "Path": "Request", "Query": "Request", "Protocol": "Request", "UserAgent": "Request",
-			"SessionID": "Facts.Client Request Facts.Start",
-			"Status":    "Status", "Rules": "WAFFindings", "Score": "WAFScore", "Outcome": "Outcome", "Mode": "Facts.Mode",
-			"DurationMS": "Duration", "WAFMS": "WAFDuration", "Sampled": "Sampled", "WouldBlockReason": "WouldBlockReason",
-		},
-	}
-	for record, from := range needs {
-		for i := range record.NumField() {
-			field := record.Field(i).Name
-			if from[field] == "" {
-				t.Errorf("%s.%s has no place in the FinishedRequest", record, field)
-			}
-			for _, path := range strings.Fields(from[field]) {
-				at := reflect.TypeFor[FinishedRequest]()
-				for name := range strings.SplitSeq(path, ".") {
-					next, ok := at.FieldByName(name)
-					if !ok {
-						t.Fatalf("%s.%s comes from %s, and %s has no field %s", record, field, path, at, name)
-					}
-					at = next.Type
-				}
-			}
-		}
 	}
 }

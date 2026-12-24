@@ -2,6 +2,7 @@ package impl
 
 import (
 	"context"
+	"crypto/rand"
 	"log/slog"
 	"sync/atomic"
 	"time"
@@ -26,6 +27,9 @@ type Log struct {
 	bus       *bus
 	flushed   chan chan struct{}
 	incidents *incidentLog
+	// sessionKey makes the session ids of the visitors (session). It lives as long as the
+	// process, so nobody can compute them later.
+	sessionKey []byte
 	// Validate checks each event against events.schema.json before it is
 	// written (on in tests; costs ~50 µs per event).
 	Validate bool
@@ -46,7 +50,9 @@ type Log struct {
 // NewLog returns a log for node; call Run to start writing. st may be nil until then. m may be
 // nil.
 func NewLog(st *store.Store, node string, m *metrics.Metrics, log *slog.Logger) *Log {
-	return &Log{st: st, node: node, ch: make(chan *stored_events.EventRow, 8192), m: m, log: log, bus: newBus(), flushed: make(chan chan struct{}), incidents: newIncidentLog(m, log)}
+	sessionKey := make([]byte, 32)
+	_, _ = rand.Read(sessionKey)
+	return &Log{sessionKey: sessionKey, st: st, node: node, ch: make(chan *stored_events.EventRow, 8192), m: m, log: log, bus: newBus(), flushed: make(chan chan struct{}), incidents: newIncidentLog(m, log)}
 }
 
 // Queue returns the writer queue fill (schild internals).

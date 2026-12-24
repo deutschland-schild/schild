@@ -13,6 +13,8 @@
 //     without this module it is NoEventLog, and nothing is written down.
 //   - EventLogObserver: a module that wants every event registers in Connect
 //     (HasObservers.ObserveEvents). For now this is feature/export.
+//   - CalledFromHotPath: the hot path has a number drawn for the block page. NoEvents stands for
+//     the module in a build without it.
 //   - Index has the columns to search an event by, and RowOf makes a stored event, for a
 //     command of the host that writes one without a gateway.
 //   - stored_events has the queries of the events and the incidents in schild.db, for the APIs
@@ -28,6 +30,9 @@
 // It has a queue and a loop of its own. Blocked requests of one client with one rule in one
 // minute share a number: the first one makes the incident, and each later one only adds to its
 // count, twice a second in one transaction for all (ADR-0011).
+//
+// The event of a request is made at its end, of the hot_path.FinishedRequest
+// (impl/for_hot_path.go). The hot path decides whether there is one.
 //
 // The queues and the loops are in EventsState, which outlives a reload. A request that began
 // before a reload ends with the modules it began with, and its event gets into the same queue
