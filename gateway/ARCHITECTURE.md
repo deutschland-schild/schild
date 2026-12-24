@@ -202,9 +202,9 @@ the `schild` binary imports it.
   bot catalogue, `feature/dashboard`, `feature/agentapi` and `feature/integrationapi`
   the endpoints others add, `feature/jobs` the work a module wants done once per
   period, `feature/cluster` what a module shares with its group (each says it in its
-  folder `for_cluster`, and `cluster` names no feature but the storage, the events, the audit
+  `impl/for_cluster.go`, and `cluster` names no feature but the storage, the events, the audit
   log and the hot path), `feature/preflight` what a
-  module checks before a start (its folder `for_preflight`), `feature/monitoring` what it
+  module checks before a start (its `impl/for_preflight.go`), `feature/monitoring` what it
   wants to know of the server itself (`servercheck` answers in `impl/for_monitoring.go`).
   `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package

@@ -72,9 +72,9 @@ The headings are those of `go doc`, and lists and pictures are indented, or `go 
 // The module registers its endpoints with the dashboard API, which knows nothing of routes:
 //
 //	PUT /api/v0/routes/shop
-//	  -> dashboard API     checks login, origin and CSRF token, writes the audit log
-//	  -> for_dashboard_api reads the JSON, answers with a status
-//	  -> DynamicRoutes     checks and stores the route
+//	  -> dashboard API      checks login, origin and CSRF token, writes the audit log
+//	  -> DashboardEndpoints reads the JSON, answers with a status
+//	  -> DynamicRoutes      checks and stores the route
 //
 // # Implementation idea
 //
@@ -148,38 +148,38 @@ feature/export/
     sink/                    ExportSink and its implementations
 ```
 
-A feature that others ask, or that adds something to another module, has two more parts:
+A feature that others ask, or that adds something to another module, has more parts:
 
 ```
 feature/dynamic_routes/
   dynamic_routes.go          DynamicRoutes: the interface of the feature, and its errors
-  for_dashboard_api/         the endpoints it adds to the dashboard API
-  for_storage/               the tables it adds to schild.db
+  impl/
+    for_dashboard_api.go     the endpoints it adds to the dashboard API
 ```
 
 - **The top level is the API of the feature:** interfaces and types others may use. `impl` fulfils them and is private: only `caddymodule` and tests import it.
-- **`for_<name>/` is what a feature adds to another one:** `for_dashboard_api`, `for_integration_api`, `for_agent_api`. The name says the direction. It translates between the two: for an API it reads the request, calls the interface at the top level and writes the answer. It does not import `impl`, and it decides nothing about the domain.
+- **`impl/for_<name>.go` is what a feature does for another module:** `for_dashboard_api.go`, `for_integration_api.go`, `for_agent_api.go`. The name says the direction. The other one, the host, defines the interface, and the service fulfils it in this file. It translates between the two: for an API it reads the request, calls the service and writes the answer. It decides nothing about the domain. `for_` is the name of a file only: a large part that stands for itself becomes a package below `impl` that is named after what it holds, such as `accesslock/impl/served_routes`. It gets values and no service.
 - **`for_hot_path/` is what a feature does with every request:** a stage as `feature/hot_path` defines it. This folder does not only translate: the code of the check itself lies here. What it needs of its feature it gets as one interface, which is called `CalledFromHotPath` in every feature and lies in `called_from_hot_path.go` at the top level. It is the list of the methods that run with requests, so none of them waits for the database or the network. The service hands the stage out, and the hot path fetches it in its `Connect`. That can come before the `Connect` of the feature: a stage asks for what the feature finds there with every request and does not copy it. The folder imports no `impl`, nothing of the storage and no management API, not in a test either (`TestForHotPathImports`). `feature/geo` is the smallest example.
 - **`impl/for_hot_path.go` is what a feature does with a finished request:** the service returns a `hot_path.FinishedStage`, and the hot path tells it what became of every request. The listeners have no order among them. They run after the answer and still inside the request, so whatever writes goes through a queue. A listener reads the `FinishedRequest` and never changes it. When the hot path itself has to ask such a feature something, the feature has a `CalledFromHotPath` too, with its value for "not there" next to it: `events` draws the number of an incident this way (`events.NoEvents`).
-- **`for_caddy_config/` holds the rules of a feature for the config of Caddy:** what it sets in it, and what it refuses. The factory calls it in `ChangeCaddyConfig` and `CheckCaddyConfig`, because no service exists while a config is checked. What a rule needs besides the JSON the core gives it with `modules.CaddyConfigFor`. A rule that refuses several things joins them with `errors.Join`: the report of the Caddyfile gets a line for each. It does not import Caddy: it works on the JSON.
-- **`for_storage/` is what a feature adds to the module `storage`:** its tables, as a `table_definitions.TablesOfFeature`. That says how the tables are made, which rows end at some time, which are about a client and go when everything about an IP address is deleted, and which a group shares. It is data and no code. The storage opens the database and the transaction, and does these four things without knowing what the rows mean. The queries only the feature needs lie in `impl`.
-- **`for_cluster/` is what a feature shares with the other gateways of its group:** the values and tables (`cluster.SharedValue`, `cluster.SharedTable`), and what the module asks and tells itself on another gateway (`cluster.GroupExchange`). It says how the feature moves received data into its own structure, through an interface it defines and `impl` fulfils. The group calls it and does not know what is in it. Where a shared thing is part of the inner state of the feature, such as the blocks in `behaviour`, the service fulfils the interface of `cluster` itself.
-- **`for_preflight/` is what a feature checks before a start:** its `Checks` returns a `preflight.Checks`. No service exists then, so the factory hands them out (`preflight.HasPreflightChecks`), and each check reads the settings of its module from the path of the config. `schild preflight` and `schild run` ask every module of the build. What `impl` knows, such as which database would be opened, comes through an interface the folder defines, as in `geo`.
-- **`for_monitoring/` is what a feature tells the monitoring:** `servercheck` reads the operating system of the server from its report, as a `monitoring.OperatingSystemSource`. The monitoring defines the interface and imports nothing of the feature.
+- **`impl/for_caddy_config.go` holds the rules of a feature for the config of Caddy:** what it sets in it, and what it refuses. The rules are functions, and the factory calls them in one line each, in `ChangeCaddyConfig` and `CheckCaddyConfig`, because no service exists while a config is checked. What a rule needs besides the JSON the core gives it with `modules.CaddyConfigFor`. A rule that refuses several things joins them with `errors.Join`: the report of the Caddyfile gets a line for each. It does not import Caddy: it works on the JSON.
+- **`impl/<name>_tables` is what a feature adds to the module `storage`:** its tables, as a `table_definitions.TablesOfFeature`. That says how the tables are made, which rows end at some time, which are about a client and go when everything about an IP address is deleted, and which a group shares. It is data and no code. The storage opens the database and the transaction, and does these four things without knowing what the rows mean. It is a package and no file `for_storage.go`, because the store imports the tables of every feature, and `impl` imports the store for its queries.
+- **`impl/for_cluster.go` is what a feature shares with the other gateways of its group:** the values and tables (`cluster.SharedValue`, `cluster.SharedTable`), and what the module asks and tells itself on another gateway (`cluster.GroupExchange`). It says how the feature moves received data into its own structure. The group calls it and does not know what is in it.
+- **`impl/for_preflight.go` is what a feature checks before a start:** its function `PreflightChecks` returns a `preflight.Checks`. No service exists then, so the factory hands them out (`preflight.HasPreflightChecks`), and each check reads the settings of its module from the path of the config. `schild preflight` and `schild run` ask every module of the build.
+- **`impl/for_monitoring.go` is what a feature tells the monitoring:** `servercheck` reads the operating system of the server from its report, as a `monitoring.OperatingSystemSource`. The monitoring defines the interface and imports nothing of the feature.
 - **What belongs to the feature itself has no `for_`:** `config`, `impl`, and parts such as `impl/sink`.
 - **A part that a program outside the gateway links gets a package of its own next to `impl`,** such as `servercheck/host_check`. It imports neither Caddy nor the core nor `impl`. `cmd/schild-agent/main_test.go` names each package the agent may link.
-- **`feature_shape_test.go` checks it:** one package comment in the top `doc.go`, none in `impl` (`caddymodule` has its own). `for_agent_api`, `for_caddy_config`, `for_cluster`, `for_dashboard_api`, `for_hot_path`, `for_integration_api`, `for_monitoring`, `for_preflight` and `for_storage` are the only names, and none imports an `impl`.
+- **`feature_shape_test.go` checks it:** one package comment in the top `doc.go`, none in `impl` (`caddymodule` has its own). `for_hot_path` is the only folder with such a name, and it imports no `impl`.
 
 A module registers its endpoints, and the API collects them from all modules when it starts. So the API knows no single module, no module has to register or unregister anything, and a build without the API needs no special case:
 
 ```go
-// in impl
+// impl/for_dashboard_api.go
 func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
-	return for_dashboard_api.Endpoints(s)
+	return []dashboard.Endpoint{
+		{Method: "GET", Path: "/routes", Operation: "listRoutes", Handler: s.listRoutes},
+	}
 }
 ```
-
-`Endpoints` takes the interface of the feature, and the log when it has errors to log: `for_dashboard_api.Endpoints(s, s.core.Log)`.
 
 The life of a service:
 
@@ -200,13 +200,13 @@ What a reload must not lose goes into a `StatePool` (section 9).
 
 A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `impl/host_commands.go` instead. `feature/allowlist` is an example. A feature can consist of commands only, such as `feature/setup_wizard`, `feature/preflight` and `feature/status_command`: it has no service and stands in the list `commandsOnly` of the shape test. `cmd/schild` imports its `caddymodule`, because only the `schild` binary has these commands. A command about a part of the core or of the host, such as `schild ingress validate`, lies next to that part, below `internal/core` or `internal/host`, and `cmd/schild` lists it.
 
-**Tables of a feature:** The queries lie with the feature that owns the rows, and run on `Querier(ctx)` of the store: that is the transaction of the context (`InTx`), or the database without one. Where only the feature reads the table, they are methods of a type in a package below `impl`, such as `dashboard/impl/stored_accounts`. `feature/events/stored_events` lies at the top level, because other features read events too. The table is described in the folder `for_storage` of the feature, and the list `tablesOfFeatures` in `storage/store` names it. The file has one version for all features: the tables of the first release are its baseline, and every later change is a migration in `storage/store/migrate.go`.
+**Tables of a feature:** The queries lie with the feature that owns the rows, and run on `Querier(ctx)` of the store: that is the transaction of the context (`InTx`), or the database without one. Where only the feature reads the table, they are methods of a type in a package below `impl`, such as `dashboard/impl/stored_accounts`. `feature/events/stored_events` lies at the top level, because other features read events too. The table is described in the package `impl/<name>_tables` of the feature, and the list `tablesOfFeatures` in `storage/store` names it. The file has one version for all features: the tables of the first release are its baseline, and every later change is a migration in `storage/store/migrate.go`.
 
 **Entries of the audit log:** A service that changes something on behalf of a person finds the log in `Connect`, `modules.FindOrAbsent(others, audit_log.NoAuditLog(database))`, and makes the change inside `Tx` or `Change`, so that change and entry are one transaction. In a build without `schild.audit_log` the change is made without an entry, still in one transaction, and nobody asks for nil. A command that changes `schild.db` itself, because the gateway may be stopped, opens it with `outbox.Open` of `feature/audit_log/outbox`.
 
 What to check, in this order:
 
-1. The folders, `for_<name>` included, as a move of its own that changes nothing else.
+1. The folders and the files `impl/for_<name>.go`, as a move of its own that changes nothing else.
 2. `<Name>ServiceFactory` builds a `<Name>Service` through `impl.New<Name>Service`. The factory passes single dependencies on, not the whole `SchildCore`, as long as they are few.
 3. **The core imports no feature.** It asks only what any module could answer, through an interface of `internal/core/modules` such as `AddsSiteBlocks` or `HasOwnListener`, and it does not know who answers. What a feature needs in the config of Caddy it sets itself (`ChangesCaddyConfig`), and what it cannot allow there it refuses itself (`ChecksCaddyConfig`). What only one feature can do lies in that feature, with everything it needs: the core does not call it by name. `TestCoreImportsNoFeature` has no exceptions. A build that cannot work without a feature is refused by the app module `schild` in `caddyplugin`, not by the core. The hot path imports no feature that brings a stage (`TestHotPathImportsNoStage`): it calls them through interfaces of its own, the stages in `feature/hot_path/stages.go`, each with its value for "not there". Only the contracts of `events` and `metrics` it asks directly. A field of `RequestFacts` or `FinishedRequest` that one feature fills begins with the name of that feature, such as `WAFScore` (`TestFieldsNameTheirFeature`).
    Features may ask each other. The interface lies at the top level of the one that offers it, such as `bots.Bots` or `geo.DatabaseSource`, never in `internal/core/modules` (`TestCoreHoldsOnlyItsOwnContracts`), and the others never import its `impl`.
