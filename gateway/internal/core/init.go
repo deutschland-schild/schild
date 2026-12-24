@@ -2,21 +2,15 @@ package core
 
 import (
 	"context"
-	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -25,36 +19,26 @@ import (
 // explicit (no init()); each phase only fills the fields of Gateway that the
 // phases after it read.
 
-// openStore prepares the data directory, opens the store and returns the
-// configuration with the stored settings overlay applied. It also records the
-// installation time when it is missing.
-func (gw *Gateway) openStore(ctx context.Context, cfg *config.Site) (*config.Site, error) {
-	if gw.opts.BodyTemp {
-		n, err := body_temp.Prepare(gw.dataDir)
-		if err != nil {
-			return nil, err
-		}
-		if n > 0 {
-			gw.log.Info("removed temp files of request bodies from an earlier process", "files", n)
-		}
+// prepareBodyTemp empties the temp space of bodies.
+func (gw *Gateway) prepareBodyTemp() error {
+	if !gw.opts.BodyTemp {
+		return nil
 	}
-	var err error
-	gw.Store, err = store.OpenMigrate(filepath.Join(gw.dataDir, "schild.db"), gw.log)
+	n, err := body_temp.Prepare(gw.dataDir)
 	if err != nil {
-		return nil, fmt.Errorf("open store in %s: %w", gw.dataDir, err)
+		return err
 	}
-	gw.retentionRuntime = retention.LoadRuntimeConfig(ctx, gw.Store, gw.log)
-	gw.useRuntimeRetention(cfg)
-	if _, err := gw.Store.Get(ctx, installedAtKey); err != nil {
-		_ = gw.Store.Put(ctx, installedAtKey, []byte(time.Now().UTC().Format(time.RFC3339)))
+	if n > 0 {
+		gw.log.Info("removed temp files of request bodies from an earlier process", "files", n)
 	}
-	return cfg, nil
+	return nil
 }
 
-// prepareServices warns about the effective configuration and opens the
+// prepareServices warns about the effective configuration and makes the
 // services every later phase reports to: the cluster node, the
-// audit log, the retention, the event log and the website registry.
-func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error {
+// audit log, the event log and the website registry. The modules get the two
+// logs in Build; both work from useStorage on.
+func (gw *Gateway) prepareServices(cfg *config.Site) error {
 	if cfg.Profile == "test" {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
@@ -64,11 +48,8 @@ func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error 
 		return err
 	}
 	// After it joined its group: an entry names the node as its events do.
-	if err := gw.openAudit(ctx, cfg); err != nil {
-		return err
-	}
-	gw.Retention = retention.NewRetention(gw.Store, gw.Audit, func() retention.RetentionConfig { return retention.RetentionConfig(gw.Config().Retention) }, gw.log)
-	gw.Events = eventlog.New(gw.Store, gw.eventNode(cfg), gw.Metrics, gw.log)
+	gw.makeAudit(cfg)
+	gw.Events = eventlog.New(nil, gw.eventNode(cfg), gw.Metrics, gw.log)
 	gw.Sites = sites.NewRegistry(gw.websitesView(cfg))
 	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Sites.View()); len(left) > 0 {
 		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
@@ -105,19 +86,6 @@ func (gw *Gateway) makeResolver(cfg *config.Site) error {
 		gw.log.Error("ingress.trusted_proxies is too broad: forwarding headers are ignored, every client counts as its TCP peer", "ranges", strings.Join(broad, ","))
 	}
 	gw.resolver = resolver
-	return nil
-}
-
-// openStored loads the rule exceptions and the stored releases, and creates the
-// first-run setup code when no user exists yet.
-func (gw *Gateway) openStored(ctx context.Context) error {
-	if _, err := gw.loadRuleExceptions(context.Background()); err != nil {
-		return err
-	}
-	if xs, err := gw.Store.ActiveExceptions(ctx, time.Now()); err == nil {
-		gw.Released.Load(xs)
-	}
-	gw.setupCode = dashboard_access.NewSetupCodeState(ctx, gw.Store)
 	return nil
 }
 

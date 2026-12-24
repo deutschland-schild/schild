@@ -91,13 +91,16 @@ type Mirror interface {
 	Write(rows []*store.EventRow)
 }
 
-// New returns a log for node; call Run to start writing.
+// New returns a log for node; call Run to start writing. st may be nil until UseStore.
 func New(st *store.Store, node string, m *metrics.Metrics, log *slog.Logger) *Log {
 	return &Log{st: st, node: node, ch: make(chan *store.EventRow, 8192), m: m, log: log, bus: NewBus(), flushed: make(chan chan struct{})}
 }
 
 // UseMetrics replaces the counters of New, before Run and the first Emit of a request.
 func (l *Log) UseMetrics(m *metrics.Metrics) { l.m = m }
+
+// UseStore names the store the events go to. Called before Run.
+func (l *Log) UseStore(st *store.Store) { l.st = st }
 
 // Bus returns the live subscriber hub.
 func (l *Log) Bus() *Bus { return l.bus }

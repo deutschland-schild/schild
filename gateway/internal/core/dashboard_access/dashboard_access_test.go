@@ -21,7 +21,8 @@ func TestResetNextToTakenLoginsKeepsItsCode(t *testing.T) {
 	}
 	defer st.Close()
 	ctx := context.Background()
-	s := NewSetupCodeState(ctx, st)
+	s := new(SetupCodeState)
+	s.Load(ctx, st)
 	// As the control path of the gateway does it.
 	reset := func() (string, error) {
 		code, _, _, err := ResetAccess(ctx, st, "test-node", ViaControlPath, "op", time.Now())

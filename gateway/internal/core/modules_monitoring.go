@@ -14,7 +14,10 @@ func (gw *Gateway) forMonitoring() modules.ForMonitoring {
 			slots := gw.HotPath().EvaluationSlots()
 			return slots.Running, int64(slots.Most)
 		},
-		StoreCapUnreachable: gw.Retention.SizeCapUnreachable}
+		StoreCapUnreachable: func() bool {
+			set := gw.modules.Load()
+			return set != nil && set.storage.SizeCapUnreachable()
+		}}
 }
 
 // showMonitoring gives the numbers to those that are no modules yet. Called once:
@@ -41,9 +44,4 @@ func (gw *Gateway) maxTrackedWebsites() int {
 		return 0
 	}
 	return m.StorageBounds().MaxTrackedWebsites
-}
-
-// monitoringBounds is what the monitoring that runs may store.
-func (gw *Gateway) monitoringBounds() monitoring.StorageBounds {
-	return gw.modules.Load().monitoring.StorageBounds()
 }

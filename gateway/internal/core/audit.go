@@ -2,21 +2,19 @@ package core
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 )
 
-// openAudit opens the audit log of this gateway (FEAT-16): audit.db in the
+// makeAudit makes the audit log of this gateway (FEAT-16): audit.db in the
 // data directory, a file of its own outside retention.max_size_mb and the
-// disk budget. It never keeps the gateway from starting because of its
-// size; a file that cannot be read is kept under another name and a new log
-// starts (auditlog.Open).
-func (gw *Gateway) openAudit(ctx context.Context, cfg *config.Site) error {
+// disk budget. It opens with the storage (useStorage). It never keeps the
+// gateway from starting because of its size; a file that cannot be read is
+// kept under another name and a new log starts (auditlog.Log.Open).
+func (gw *Gateway) makeAudit(cfg *config.Site) {
 	stream, err := auditStream(cfg.Audit.Stream)
 	if err != nil {
 		// The copy never holds the gateway back: said once, and the log
@@ -24,18 +22,13 @@ func (gw *Gateway) openAudit(ctx context.Context, cfg *config.Site) error {
 		gw.log.Error("audit.stream cannot be opened: the audit log is written, the copy is not", "stream", cfg.Audit.Stream, "err", err)
 	}
 	gw.auditStream = stream
-	l, err := auditlog.Open(ctx, gw.Store, filepath.Join(gw.dataDir, auditlog.FileName), auditlog.Options{
+	gw.Audit = auditlog.NewLog(auditlog.Options{
 		Node:     gw.eventNode(cfg),
 		KeepDays: func() int64 { return gw.Config().Audit.Days() },
 		Stream:   stream,
 		Log:      gw.log,
 		Now:      gw.opts.Now,
 	})
-	if err != nil {
-		return fmt.Errorf("open audit log in %s: %w", gw.dataDir, err)
-	}
-	gw.Audit = l
-	return nil
 }
 
 // auditStream opens the copy of the audit log: stdout, or a file that is

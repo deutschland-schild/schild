@@ -119,7 +119,6 @@ func (gw *Gateway) registerDefaultComponents() {
 			}
 		})
 	}))
-	gw.registerComponent(newLoopComponent("retention", gw.Retention.Run))
 	gw.registerComponent(newLoopComponent("audit", gw.Audit.Run))
 	if gw.mirror != nil {
 		gw.registerComponent(newCleanerComponent("event-mirror", func() error {
@@ -127,5 +126,4 @@ func (gw *Gateway) registerDefaultComponents() {
 			return nil
 		}))
 	}
-	gw.registerComponent(newLoopComponent("storage-budget", gw.storageBudgetLoop))
 }

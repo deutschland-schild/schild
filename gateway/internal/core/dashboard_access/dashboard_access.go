@@ -104,7 +104,7 @@ func NewSetupCode() string {
 // lies in schild.db. It lives as long as the gateway.
 type SetupCodeState struct {
 	// dependencies
-	store *store.Store
+	store *store.Store // nil before Load
 
 	// state
 	mu   sync.Mutex
@@ -112,14 +112,13 @@ type SetupCodeState struct {
 	hash []byte // of a reset, in place of code
 }
 
-// NewSetupCodeState takes over the code of a reset, or makes one when there is no
-// user yet.
-func NewSetupCodeState(ctx context.Context, st *store.Store) *SetupCodeState {
-	s := &SetupCodeState{store: st}
+// Load takes over the code of a reset, or makes one when there is no user yet. Called
+// once, before anybody asks for the code.
+func (s *SetupCodeState) Load(ctx context.Context, st *store.Store) {
+	s.store = st
 	if !st.HasUsers(ctx) && !s.LoadPending(ctx) {
 		s.code = NewSetupCode()
 	}
-	return s
 }
 
 // LoadPending takes over the hash that ResetAccess stored. It reports whether

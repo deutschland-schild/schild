@@ -31,7 +31,7 @@ type runState struct {
 // them.
 //
 // A listener address that cannot be bound fails the start. The caller calls
-// Stop then as well: it ends whatever was started and closes the store. Start
+// Stop then as well: it ends whatever was started. Start
 // runs once, and Stop after it: the pool of the Caddy module sees to that.
 func (gw *Gateway) Start() error {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -97,7 +97,7 @@ func (gw *Gateway) addServer(srv *http.Server) { gw.run.servers = append(gw.run.
 
 // Stop shuts the management listeners down, waits up to 10 s for the calls that
 // run, those of the modules included, flushes events and summaries,
-// ends the loops and closes the store. It is idempotent, works after a Start
+// ends the loops and stops the modules, the storage last. It is idempotent, works after a Start
 // that failed partway or never ran, and returns when all of it is done.
 func (gw *Gateway) Stop() {
 	gw.run.once.Do(func() {
@@ -123,8 +123,6 @@ func (gw *Gateway) stop() {
 			gw.endEvents(ctx)
 		case modules.StopSlotAuditLog:
 			gw.closeAudit()
-		case modules.StopSlotStorage:
-			_ = gw.Store.Close()
 		}
 	}
 }

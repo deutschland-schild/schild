@@ -4,7 +4,8 @@
 //	xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
 //
 // Package caddyplugin alone is the core without the modules listed here. It loads no
-// config: schild.hot_path is required, because nothing else checks the requests.
+// config: schild.hot_path is required, because nothing else checks the requests, and
+// schild.storage, which keeps schild.db.
 package standard
 
 import (
@@ -27,5 +28,6 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/caddymodule"        // schild.metrics
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"     // schild.monitoring
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/caddymodule"    // schild.servercheck
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"        // schild.storage
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"            // schild.waf
 )

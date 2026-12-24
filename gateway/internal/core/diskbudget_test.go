@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 )
 
 // TestStorageBudgetChecked: the running gateway checks the disk budget at
@@ -17,10 +18,11 @@ func TestStorageBudgetChecked(t *testing.T) {
 	core.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
 	deadline := time.Now().Add(5 * time.Second)
-	for h.Gateway.StorageBudget() == nil && time.Now().Before(deadline) {
+	kept := apptest.Module[*impl.StorageService](h)
+	for kept.DiskBudget() == nil && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	f := h.Gateway.StorageBudget()
+	f := kept.DiskBudget()
 	if f == nil {
 		t.Fatal("no budget check after the start")
 	}

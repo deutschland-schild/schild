@@ -22,7 +22,7 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	core := modules.SchildCore{Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Store: st, Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	load := func() (end func(), state *impl.BotsState) {
 		t.Helper()
 		c, end := test_config.New(t, core)

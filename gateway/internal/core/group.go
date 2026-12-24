@@ -141,9 +141,6 @@ func (gw *Gateway) joinGroup(cfg *config.Site) error {
 	if gw.membership == nil {
 		return nil
 	}
-	// From the start: no release on this node goes without its lift for
-	// the group (store/outbox.go).
-	gw.Store.ShareLifts()
 	who, err := joinerOf(gw.opts.Modules.Factories).Join(cfg.NodeName, gw.dataDir, gw.log)
 	if err != nil {
 		return err

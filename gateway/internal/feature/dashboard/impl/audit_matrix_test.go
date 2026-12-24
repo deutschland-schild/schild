@@ -33,6 +33,7 @@ import (
 	servercheck_api "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/for_dashboard_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
+	storage "github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -1478,7 +1479,7 @@ func TestAuditSurvival(t *testing.T) {
 	if res.Total() == 0 || events() >= had {
 		t.Fatalf("the size cap deleted nothing (%d events before, %d after, %+v): the test does not show what it should", had, events(), res)
 	}
-	h.Gateway.Retention.RunOnce(ctx)
+	apptest.Module[*storage.StorageService](h).CleanUp(ctx)
 	check := func(what string, l *audittest.Log, hh *apptest.Harness) {
 		t.Helper()
 		after := l.All("")

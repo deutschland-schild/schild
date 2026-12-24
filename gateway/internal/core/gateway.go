@@ -22,7 +22,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
@@ -82,13 +81,14 @@ type Gateway struct {
 	base    map[string]any
 	dataDir string
 
+	// Identity is SchildCore.Gateway.
+	Identity *modules.GatewayIdentity
+	// Store is schild.db, from useStorage on. The storage opened it and closes it.
 	Store *store.Store
 	// Audit is the audit log (FEAT-16): every change with who made it.
 	Audit       *auditlog.Log
 	auditStream io.Writer
-	// Retention deletes old data. retentionRuntime is what people changed of its
-	// settings, under mu.
-	Retention        *retention.Retention
+	// retentionRuntime is what people changed of the settings of the retention, under mu.
 	retentionRuntime *retention.RuntimeConfigStore
 	// Rule exceptions of agents (ADR-0006), exceptionsMu around changes.
 	// grants is what the store holds, exceptions the same read as
@@ -125,8 +125,6 @@ type Gateway struct {
 	handover sync.RWMutex
 	// Sites are the websites of this gateway (v0.5, FEAT-04).
 	Sites *sites.Registry
-	// budget is the last disk budget check (ADR-0011).
-	budget atomic.Pointer[diskbudget.Figures]
 	// resolver tells the client of a request from the proxies in front (FEAT-01).
 	resolver *clientip.Resolver
 	// proxiesTooBroad: forwarding headers are ignored (G5, FEAT-01).
@@ -174,8 +172,8 @@ func (gw *Gateway) Config() *config.Site { return gw.cfg.Load() }
 func (gw *Gateway) SetupCode() string { return gw.setupCode.FirstRunCode() }
 
 // NewGateway builds the gateway without starting listeners or loops. The phase helpers
-// in init.go run in order: store and configuration, shared services, who the client of a
-// request is, what is stored, the modules, then the mesh listener.
+// in init.go run in order: configuration, shared services, who the client of a request is,
+// the modules with what is stored, then the mesh listener.
 func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	log := opts.Log
 	if log == nil {
@@ -185,16 +183,17 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), counters: stats.NewCounters(), drainCh: make(chan struct{}), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), counters: stats.NewCounters(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), setupCode: new(dashboard_access.SetupCodeState), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
 		if err != nil {
 			gw.run.cancelNew()
+			_ = gw.Audit.Close()
 		}
 	}()
 	if opts.BodyTemp {
-		// openStore points TMPDIR at the temp space of bodies: claim it
+		// prepareBodyTemp points TMPDIR at the temp space of bodies: claim it
 		// while it still holds the previous value.
 		gw.run.tmpClaim = pushTmpdirClaim(body_temp.Dir(gw.dataDir))
 		defer func() {
@@ -203,7 +202,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 			}
 		}()
 	}
-	if cfg, err = gw.openStore(ctx, cfg); err != nil {
+	if err := gw.prepareBodyTemp(); err != nil {
 		return nil, err
 	}
 	gw.cfg.Store(cfg)
@@ -215,13 +214,10 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 			return nil, err
 		}
 	}
-	if err := gw.prepareServices(ctx, cfg); err != nil {
+	if err := gw.prepareServices(cfg); err != nil {
 		return nil, err
 	}
 	if err := gw.makeResolver(cfg); err != nil {
-		return nil, err
-	}
-	if err := gw.openStored(ctx); err != nil {
 		return nil, err
 	}
 	if err := gw.wireManagement(ctx, cfg); err != nil {

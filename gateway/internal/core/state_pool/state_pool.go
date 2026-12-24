@@ -15,16 +15,13 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // StatePool holds one State for each running gateway. A module has it in a package
 // variable, because nothing else of a module outlives its config. Destruct of the State
 // runs when the last config that took it has ended.
 type StatePool[State caddy.Destructor] struct {
-	// states has the store of the gateway as its key: it stays the same in a reload,
-	// and every gateway has its own, also when a test runs several.
-	states *caddy.UsagePool
+	states *caddy.UsagePool // by SchildCore.Gateway
 }
 
 func New[State caddy.Destructor]() *StatePool[State] {
@@ -40,20 +37,23 @@ func (p *StatePool[State]) Take(c modules.SchildCore, create func() State) State
 // TakeOrLoad is Take for a state that can fail to load, from the database for example.
 // After an error nothing stays in the pool.
 func (p *StatePool[State]) TakeOrLoad(c modules.SchildCore, load func() (State, error)) (State, error) {
-	state, _, err := p.states.LoadOrNew(c.Store, func() (caddy.Destructor, error) { return load() })
+	if c.Gateway == nil {
+		panic("state_pool: SchildCore.Gateway is nil, so all gateways would share one state")
+	}
+	state, _, err := p.states.LoadOrNew(c.Gateway, func() (caddy.Destructor, error) { return load() })
 	if err != nil {
 		var none State
 		return none, err
 	}
 	c.AtConfigEnd(func() error {
-		_, err := p.states.Delete(c.Store)
+		_, err := p.states.Delete(c.Gateway)
 		return err
 	})
 	return state.(State), nil
 }
 
 // References is the number of configs that hold the state of a gateway, for tests.
-func (p *StatePool[State]) References(gateway *store.Store) int {
+func (p *StatePool[State]) References(gateway *modules.GatewayIdentity) int {
 	n, _ := p.states.References(gateway)
 	return n
 }

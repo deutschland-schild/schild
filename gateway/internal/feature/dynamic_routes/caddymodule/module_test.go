@@ -18,9 +18,10 @@ func TestRoutesLiveAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Store: st}
 	load := func() (end func(), state *impl.DynamicRoutesState) {
 		t.Helper()
-		c, end := test_config.New(t, modules.SchildCore{Store: st})
+		c, end := test_config.New(t, core)
 		s, err := new(DynamicRoutesServiceFactory).Build(t.Context(), c)
 		if err != nil {
 			t.Fatal(err)
