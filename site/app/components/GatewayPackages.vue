@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowUpRight, ChevronRight, Folder, Package, Search } from 'lucide-vue-next'
 import packages from '#build/gateway-packages'
+import moduleInterfaces from '#build/module-interfaces'
 import { packageNotes } from '~/utils/packageNotes'
 import { sourceUrl } from '~/utils/release'
 
@@ -92,9 +93,24 @@ watch(path, () => { if (detail.value) detail.value.scrollTop = 0 })
           <button v-for="item in children(path)" :key="item.path" @click="open(item.path)">{{ item.path }}</button>
         </div>
         <template v-else>
-          <button v-for="[name,title] in [['feature/hot_path/impl/request_path','Follow a request'],['feature/behaviour/impl/behaviour_engine','Explore rate limits and presets'],['feature/dashboard','Find the APIs'],['cluster','See how gateways synchronize']]" :key="name" class="start" @click="open(name)">
+          <button v-for="[name,title] in [['feature/hot_path/impl/request_path','Follow a request'],['feature/behaviour/impl/behaviour_engine','Explore rate limits and presets'],['feature/dashboard','Find the APIs'],['feature/cluster','See how gateways synchronize']]" :key="name" class="start" @click="open(name)">
             {{ title }} <ChevronRight />
           </button>
+          <h3 class="interfaces">What a module can do</h3>
+          <p>Every feature is a module with a factory and a service. Each interface below is one more thing a module can do, with the moment it is called and a module that has it.</p>
+          <details v-for="group in moduleInterfaces" :key="group.title">
+            <summary>{{ group.title }} ({{ group.interfaces.length }})</summary>
+            <dl>
+              <template v-for="item in group.interfaces" :key="item.name + item.on">
+                <dt><code>{{ item.name }}</code> <small>on the {{ item.on }}</small></dt>
+                <dd>
+                  <template v-for="(part,i) in item.text.split('`')" :key="i"><code v-if="i % 2">{{ part }}</code><template v-else>{{ part }}</template></template>.
+                  <button @click="open('feature/' + item.example)">{{ item.example }} <ChevronRight /></button>
+                </dd>
+              </template>
+            </dl>
+          </details>
+          <a :href="sourceUrl('gateway/ARCHITECTURE.md')" target="_blank" rel="noopener">Read the whole architecture <ArrowUpRight /></a>
         </template>
       </template>
     </article>
@@ -123,6 +139,10 @@ h3,summary { font-size:14px; font-weight:650; margin:18px 0 8px; }
 .links { display:flex; flex-wrap:wrap; gap:6px; }
 .links button { font-size:13px; font-weight:550; border-radius:8px; padding:6px 10px; background:white; }
 .note { margin-top:16px; }
+.interfaces { margin-top:28px; }
+dt { margin-top:14px; font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+dd { max-width:60ch; font-size:14px; line-height:1.6; }
+dd button { display:inline-flex; gap:2px; font-weight:600; color:var(--accent); }
 @container (max-width: 760px) {
   .browser { grid-template-columns:100%; grid-template-rows:auto 190px minmax(0,1fr); gap:12px; }
   nav { font-size:13px; gap:4px; }

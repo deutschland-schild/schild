@@ -185,7 +185,7 @@ const apps = [
 
 const mesh = flows.map(flow => ({
   ...flow, icon: 'peers' as const, area: 'Cluster · Background sync',
-  links: { 'Feature spec': feature(flow.spec), ...cluster.links, 'Peer sync code': code('cluster/mesh') },
+  links: { 'Feature spec': feature(flow.spec), ...cluster.links, 'Peer sync code': code('feature/cluster/impl/mesh/mesh') },
 }))
 
 export const scenes = { System: system, Gateway: components, 'App presets': apps, Cluster: mesh }

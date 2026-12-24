@@ -20,7 +20,7 @@ var overviewRow = regexp.MustCompile("^\\| `([^`]+)` \\| (factory|service) \\| (
 
 // TestOverviewOfModuleInterfaces: the overview in ARCHITECTURE.md names every interface that a guard
 // of a service or a factory names, with the one of the two that has it and a feature that does. The
-// website reads the same tables (site/modules/module-interfaces.ts).
+// website reads the same tables (site/modules/module-interfaces/parse.ts).
 func TestOverviewOfModuleInterfaces(t *testing.T) {
 	folders, err := filepath.Glob("internal/feature/*")
 	if err != nil || len(folders) == 0 {
