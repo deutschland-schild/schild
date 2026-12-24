@@ -20,7 +20,7 @@ func TestUsedBytesCountsRequestRing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "schild.db"), make([]byte, 1000), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := UsedBytes(dir); got != 5096 {
+	if got := usedBytes(dir); got != 5096 {
 		t.Fatalf("used %d", got)
 	}
 }

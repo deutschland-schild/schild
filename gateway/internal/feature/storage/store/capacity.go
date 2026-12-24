@@ -54,9 +54,9 @@ var classCode = func() map[string]int {
 	return m
 }()
 
-// EventClass returns the class code of an event row. Behaviour and
+// eventClass returns the class code of an event row. Behaviour and
 // rate-limit events store their action in the outcome column.
-func EventClass(e *EventRow) int {
+func eventClass(e *EventRow) int {
 	return classCode[storage.ClassOfEvent(e.Type, e.Outcome, e.Outcome, e.Sampled)]
 }
 

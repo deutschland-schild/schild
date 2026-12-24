@@ -20,13 +20,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
-// Pointer is the JSON pointer of the refusal.
-const Pointer = "/retention/max_size_mb"
+// refusalPointer is the JSON pointer of the refusal.
+const refusalPointer = "/retention/max_size_mb"
 
-// BoundedFiles are the files below storage.path whose bounds make up the
+// boundedFiles are the files below storage.path whose bounds make up the
 // budget (the event store and the metric rings with their WALs). The FEAT-11
 // request ring segments (storage.path/requests, reqring.Dir) count too.
-var BoundedFiles = []string{"schild.db", "schild.db-wal", "metrics.db", "metrics.db-wal"}
+var boundedFiles = []string{"schild.db", "schild.db-wal", "metrics.db", "metrics.db-wal"}
 
 // Figures is one budget check.
 type Figures struct {
@@ -48,10 +48,10 @@ func Input(cfg *config.Site, bounds monitoring.StorageBounds, websites int) stor
 		MetricsBoundBytes: bounds.MetricsBoundBytes(int64(websites)), RequestsMaxSizeMB: int64(bounds.RequestsMaxSizeMB)}
 }
 
-// UsedBytes sums the sizes of the bounded files in dir (missing files count 0).
-func UsedBytes(dir string) int64 {
+// usedBytes sums the sizes of the bounded files in dir (missing files count 0).
+func usedBytes(dir string) int64 {
 	var n int64
-	for _, f := range BoundedFiles {
+	for _, f := range boundedFiles {
 		if st, err := os.Stat(filepath.Join(dir, f)); err == nil && st.Mode().IsRegular() {
 			n += st.Size()
 		}
@@ -68,7 +68,7 @@ func Check(cfg *config.Site, bounds monitoring.StorageBounds, dataDir string, we
 	}
 	in := Input(cfg, bounds, websites)
 	in.FSTotalBytes, in.FSAvailBytes = total, avail
-	in.SchildUsedBytes = UsedBytes(dataDir)
+	in.SchildUsedBytes = usedBytes(dataDir)
 	return Figures{Path: dataDir, TotalBytes: total, AvailBytes: avail, UsedBytes: in.SchildUsedBytes,
 		MetricsBoundBytes: in.MetricsBoundBytes, RequestsMaxSizeMB: in.RequestsMaxSizeMB, BodySpoolBytes: in.BodySpoolBytes, BudgetResult: storage.Budget(in)}, nil
 }
@@ -79,7 +79,7 @@ func (f Figures) Err() error {
 		return nil
 	}
 	return contract.Errf(contract.CodeConfig, "storage budget %s (retention.max_size_mb + 10 %% + 2 x 64 MiB WAL + metrics.db bound %s + request ring %d MiB + body temp space %s) exceeds the file system of %s (%s): lower retention.max_size_mb, monitoring.requests.max_size_mb or waf.body.max_in_flight_bytes",
-		MiB(f.BudgetBytes), MiB(f.MetricsBoundBytes), f.RequestsMaxSizeMB, MiB(f.BodySpoolBytes), f.Path, MiB(f.TotalBytes)).WithPointer(Pointer)
+		MiB(f.BudgetBytes), MiB(f.MetricsBoundBytes), f.RequestsMaxSizeMB, MiB(f.BodySpoolBytes), f.Path, MiB(f.TotalBytes)).WithPointer(refusalPointer)
 }
 
 // Hint is the storage_budget hint of these figures: value = what would stay

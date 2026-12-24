@@ -82,9 +82,6 @@ func AfterCommit(ctx context.Context, g func()) {
 	g()
 }
 
-// InTransaction reports whether ctx carries a transaction of InTx.
-func InTransaction(ctx context.Context) bool { return txOf(ctx) != nil }
-
 // querier is what a statement runs on: the database or a transaction.
 type querier interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
@@ -100,19 +97,6 @@ func (s *Store) q(ctx context.Context) querier {
 	return s.db
 }
 
-// Querier is q for the packages that keep tables of their own in schild.db
-// (hosts): db is the handle they hold.
-func Querier(ctx context.Context, db *sql.DB) interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-} {
-	if st := txOf(ctx); st != nil {
-		return st.tx
-	}
-	return db
-}
-
 // txn is a transaction of a method of the store: its own, or a savepoint in
 // the transaction of the context.
 type txn struct {
@@ -123,9 +107,7 @@ type txn struct {
 }
 
 // begin opens a transaction, or a savepoint in the one of ctx.
-func (s *Store) begin(ctx context.Context) (*txn, error) { return beginOn(ctx, s.db) }
-
-func beginOn(ctx context.Context, db *sql.DB) (*txn, error) {
+func (s *Store) begin(ctx context.Context) (*txn, error) {
 	if st := txOf(ctx); st != nil {
 		st.sp++
 		sp := "sp" + strconv.Itoa(st.sp)
@@ -134,18 +116,12 @@ func beginOn(ctx context.Context, db *sql.DB) (*txn, error) {
 		}
 		return &txn{Tx: st.tx, st: st, sp: sp}, nil
 	}
-	tx, err := db.BeginTx(ctx, nil)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	return &txn{Tx: tx}, nil
 }
-
-// Txn is begin for the packages that keep tables of their own in schild.db.
-type Txn = txn
-
-// Begin opens a transaction on db, or a savepoint in the one of ctx.
-func Begin(ctx context.Context, db *sql.DB) (*Txn, error) { return beginOn(ctx, db) }
 
 // nested reports whether t is a savepoint.
 func (t *txn) nested() bool { return t.sp != "" }

@@ -30,8 +30,8 @@ CREATE TABLE rule_decisions (
 // Decision kinds.
 const (
 	DecisionDisabled = "disabled"
-	DecisionApproved = "approved"
-	DecisionRejected = "rejected"
+	decisionApproved = "approved"
+	decisionRejected = "rejected"
 )
 
 // RuleDecision is one row of rule_decisions.
@@ -101,9 +101,9 @@ func (s *Store) PutRuleDecision(ctx context.Context, d RuleDecision) error {
 				return err
 			}
 		}
-		if d.Kind == DecisionApproved || d.Kind == DecisionRejected {
+		if d.Kind == decisionApproved || d.Kind == decisionRejected {
 			if _, err := s.q(ctx).ExecContext(ctx, `DELETE FROM rule_decisions WHERE repository = ? AND rule = ? AND kind IN (?, ?)`,
-				d.Repository, d.Rule, DecisionApproved, DecisionRejected); err != nil {
+				d.Repository, d.Rule, decisionApproved, decisionRejected); err != nil {
 				return err
 			}
 		}

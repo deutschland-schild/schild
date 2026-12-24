@@ -133,7 +133,7 @@ func TestMigrateFromBaseline(t *testing.T) {
 				t.Fatalf("events %d, marks %d", events, marks)
 			}
 			// The backup is the database before the upgrade, private.
-			bak := BackupPath(path, 1)
+			bak := backupPath(path, 1)
 			fi, err := os.Stat(bak)
 			if err != nil {
 				t.Fatal(err)
@@ -218,7 +218,7 @@ func TestMigrateFailureRollsBack(t *testing.T) {
 		s.Close()
 		t.Fatal("opened after a failed migration")
 	}
-	for _, want := range []string{"schema version 3", "broken", "unchanged", BackupPath(path, 1)} {
+	for _, want := range []string{"schema version 3", "broken", "unchanged", backupPath(path, 1)} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
@@ -235,7 +235,7 @@ func TestMigrateFailureRollsBack(t *testing.T) {
 		t.Fatal("column of the first migration stayed")
 	}
 	db.Close()
-	if _, err := os.Stat(BackupPath(path, 1)); err != nil {
+	if _, err := os.Stat(backupPath(path, 1)); err != nil {
 		t.Fatal(err)
 	}
 	withMigrations(t)
@@ -281,7 +281,7 @@ func TestMigrateNeedsBackup(t *testing.T) {
 	path := baselineDB(t, true)
 	withMigrations(t, testMigrations...)
 	// A directory in the place of the backup makes the rename fail.
-	if err := os.MkdirAll(filepath.Join(BackupPath(path, 1), "x"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(backupPath(path, 1), "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	s, err := OpenMigrate(path, nil)
@@ -295,7 +295,7 @@ func TestMigrateNeedsBackup(t *testing.T) {
 	if v := userVersion(t, path); v != 1 {
 		t.Fatalf("user_version %d", v)
 	}
-	if _, err := os.Stat(BackupPath(path, 1) + ".tmp"); err == nil {
+	if _, err := os.Stat(backupPath(path, 1) + ".tmp"); err == nil {
 		t.Fatal("partial backup left behind")
 	}
 }
@@ -315,7 +315,7 @@ func TestMigrateKeepsOneBackup(t *testing.T) {
 	}
 	s.Close()
 	m, _ := filepath.Glob(path + ".backup*")
-	if len(m) != 1 || m[0] != BackupPath(path, 2) {
-		t.Fatalf("backups %v, want only %s", m, BackupPath(path, 2))
+	if len(m) != 1 || m[0] != backupPath(path, 2) {
+		t.Fatalf("backups %v, want only %s", m, backupPath(path, 2))
 	}
 }

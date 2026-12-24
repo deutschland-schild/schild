@@ -34,13 +34,13 @@ CREATE TABLE agent_calls (
 CREATE INDEX agent_calls_time ON agent_calls(time_ms);
 `
 
-// AgentCallsMax bounds the call log on its own: it is a ring of the newest
+// agentCallsMax bounds the call log on its own: it is a ring of the newest
 // rows, whatever log_days says. Refused calls are one row per token and
 // minute, so a flood of 429s cannot fill it, and the size cap of the
 // retention trims the call log before it deletes a single event (FEAT-11
 // measurement: 240 000 refused calls wrote 240 000 rows and the size cap
 // then deleted every event).
-const AgentCallsMax = 50000
+const agentCallsMax = 50000
 
 // AgentToken is a stored token (the token itself is never stored).
 type AgentToken struct {
@@ -132,7 +132,7 @@ type AgentCall struct {
 }
 
 // LogAgentCalls appends calls to the call log and keeps only the newest
-// AgentCallsMax rows.
+// agentCallsMax rows.
 func (s *Store) LogAgentCalls(ctx context.Context, calls []AgentCall) error {
 	tx, err := s.begin(ctx)
 	if err != nil {
@@ -145,7 +145,7 @@ func (s *Store) LogAgentCalls(ctx context.Context, calls []AgentCall) error {
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM agent_calls WHERE seq <= (SELECT MAX(seq) FROM agent_calls) - ?`, AgentCallsMax); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM agent_calls WHERE seq <= (SELECT MAX(seq) FROM agent_calls) - ?`, agentCallsMax); err != nil {
 		return err
 	}
 	return tx.Commit()

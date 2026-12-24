@@ -6,11 +6,11 @@ import (
 	"time"
 )
 
-// DashboardSetupKey keeps the SHA-256 of a pending one-time setup code from
+// dashboardSetupKey keeps the SHA-256 of a pending one-time setup code from
 // `schild dashboard reset-password` (FEAT-12 addendum, ADR-0011), so the code
 // printed on the host still works after a restart. The code itself is never
 // stored.
-const DashboardSetupKey = "dashboard_setup_code_v1"
+const dashboardSetupKey = "dashboard_setup_code_v1"
 
 // AccessReset is the result of ResetDashboardAccess.
 type AccessReset struct {
@@ -45,7 +45,7 @@ func (s *Store) ResetDashboardAccess(ctx context.Context, setupHash []byte, now 
 	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions"); err != nil {
 		return res, err
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO kv(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", DashboardSetupKey, setupHash); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO kv(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", dashboardSetupKey, setupHash); err != nil {
 		return res, err
 	}
 	if audit != nil {
@@ -69,7 +69,7 @@ func (s *Store) ResetDashboardAccess(ctx context.Context, setupHash []byte, now 
 // PendingSetupHash returns the hash stored by ResetDashboardAccess, nil when
 // none is pending.
 func (s *Store) PendingSetupHash(ctx context.Context) []byte {
-	v, err := s.Get(ctx, DashboardSetupKey)
+	v, err := s.Get(ctx, dashboardSetupKey)
 	if err != nil || len(v) == 0 {
 		return nil
 	}
@@ -78,13 +78,13 @@ func (s *Store) PendingSetupHash(ctx context.Context) []byte {
 
 // ClearPendingSetup removes the pending setup code hash (it works once).
 func (s *Store) ClearPendingSetup(ctx context.Context) error {
-	_, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kv WHERE k = ?", DashboardSetupKey)
+	_, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kv WHERE k = ?", dashboardSetupKey)
 	return err
 }
 
 // ClearPendingSetupWithUsers removes the hash only while there are users: one
 // statement, so it never takes the hash of a reset that just removed them.
 func (s *Store) ClearPendingSetupWithUsers(ctx context.Context) error {
-	_, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kv WHERE k = ? AND EXISTS (SELECT 1 FROM users)", DashboardSetupKey)
+	_, err := s.q(ctx).ExecContext(ctx, "DELETE FROM kv WHERE k = ? AND EXISTS (SELECT 1 FROM users)", dashboardSetupKey)
 	return err
 }

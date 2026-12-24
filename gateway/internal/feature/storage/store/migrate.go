@@ -71,9 +71,9 @@ func checkMigrations() error {
 	return nil
 }
 
-// BackupPath is where the copy of the database of schema version from is
+// backupPath is where the copy of the database of schema version from is
 // kept before it is upgraded.
-func BackupPath(path string, from int) string {
+func backupPath(path string, from int) string {
 	return fmt.Sprintf("%s.backup-v%d", path, from)
 }
 
@@ -105,7 +105,7 @@ func refuse(path string, version int, empty bool) error {
 	case version > latest:
 		return fmt.Errorf("store: %s has schema version %d, this build of schild knows versions up to %d: the database was last used by a newer schild. "+
 			"Nothing was changed. Start that newer version again, or stop schild and put back the backup it made before its upgrade (%s, as %s without -wal and -shm files)",
-			path, version, latest, BackupPath(path, latest), filepath.Base(path))
+			path, version, latest, backupPath(path, latest), filepath.Base(path))
 	}
 	return nil
 }
@@ -166,13 +166,13 @@ func initSchema(db *sql.DB, path string, migrate bool, log *slog.Logger) error {
 			return err
 		}
 		if log != nil {
-			log.Info("upgrading schild.db: backup written", "path", path, "from_version", version, "to_version", latest, "backup", BackupPath(path, version))
+			log.Info("upgrading schild.db: backup written", "path", path, "from_version", version, "to_version", latest, "backup", backupPath(path, version))
 		}
 	}
 	applied, err := upgrade(db, path, version, empty)
 	if err != nil {
 		if !empty {
-			return fmt.Errorf("%w. The database is unchanged (still schema version %d); a copy is at %s", err, version, BackupPath(path, version))
+			return fmt.Errorf("%w. The database is unchanged (still schema version %d); a copy is at %s", err, version, backupPath(path, version))
 		}
 		return err
 	}
@@ -180,7 +180,7 @@ func initSchema(db *sql.DB, path string, migrate bool, log *slog.Logger) error {
 		dropOldBackups(path, version)
 		if log != nil {
 			log.Info("schild.db upgraded", "path", path, "from_version", version, "to_version", latest, "migrations", applied,
-				"backup", BackupPath(path, version), "note", "delete the backup once the new version runs well")
+				"backup", backupPath(path, version), "note", "delete the backup once the new version runs well")
 		}
 	}
 	return nil
@@ -246,11 +246,11 @@ func upgrade(db *sql.DB, path string, expect int, expectEmpty bool) (applied int
 }
 
 // backup writes a consistent copy of the database (WAL included) to
-// BackupPath, mode 0600, with VACUUM INTO. A copy left by an earlier attempt
+// backupPath, mode 0600, with VACUUM INTO. A copy left by an earlier attempt
 // is replaced: the database is still at that version. Without the copy
 // there is no upgrade.
 func backup(db *sql.DB, path string, version int) error {
-	dst := BackupPath(path, version)
+	dst := backupPath(path, version)
 	tmp := dst + ".tmp"
 	fail := func(err error) error {
 		_ = os.Remove(tmp)
@@ -284,7 +284,7 @@ func backup(db *sql.DB, path string, version int) error {
 func dropOldBackups(path string, keep int) {
 	old, _ := filepath.Glob(path + ".backup-v*")
 	for _, p := range old {
-		if p != BackupPath(path, keep) {
+		if p != backupPath(path, keep) {
 			_ = os.Remove(p)
 		}
 	}
