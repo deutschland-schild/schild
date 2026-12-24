@@ -1,6 +1,3 @@
-// Package modules is what the core and its modules know of each other
-// (RFC-0153). A module is a feature that a build can leave out; the core
-// imports none.
 package modules
 
 import (

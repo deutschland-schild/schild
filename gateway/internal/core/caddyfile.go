@@ -17,7 +17,7 @@ import (
 
 // Every Caddyfile reaches the gateway in a Caddy config: from the adapter
 // (schild run, schild reload) or from a module that changes its additional
-// config (LoadAdditional). The module schild checks it before Caddy starts the
+// config (LoadSiteBlocks). The module schild checks it before Caddy starts the
 // config (CheckLoad), and puts it in force when the whole config runs (Apply).
 
 // configFor is what a config with the settings cfg and the modules loaded is made and
@@ -58,7 +58,7 @@ func (gw *Gateway) checkLoaded(cfg *config.Site, file *caddy_config.Caddyfile, l
 		return nil, errors.New("ingress: another Caddyfile was loaded in the meantime, run the command again")
 	}
 	if file.Replaces == "" {
-		changing := gw.modules.Load().caddyfile.CaddyfileChanging()
+		changing := gw.modules.Load().caddyfile.LoadingSiteBlocks()
 		if err := file.CheckFiles(cfg.Ingress.Caddyfile, gw.dataDir, running, changing); err != nil {
 			return nil, err
 		}

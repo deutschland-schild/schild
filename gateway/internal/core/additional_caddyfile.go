@@ -12,12 +12,12 @@ import (
 // of the Caddyfile that runs, and nothing else of the Gateway.
 type runningCaddyfile struct{ gw *Gateway }
 
-func (r runningCaddyfile) Additional() (text string, ok bool) {
+func (r runningCaddyfile) AddedSiteBlocks() (text string, ok bool) {
 	running := r.gw.ingress.Now()
 	return running.Additional, running.JSON != nil
 }
 
-func (r runningCaddyfile) LoadAdditional(additional string) (loaded bool, err error) {
+func (r runningCaddyfile) LoadSiteBlocks(additional string) (loaded bool, err error) {
 	next, replaces, err := r.gw.readAdditional(additional)
 	if err != nil || next == nil {
 		return false, err

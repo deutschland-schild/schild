@@ -201,7 +201,7 @@ type DynamicRoutesState struct {
 	noIngressSaid bool
 
 	// changing: a call loads routes, and routes.json holds them a moment
-	// later (CaddyfileChanging).
+	// later (LoadingSiteBlocks).
 	changing atomic.Bool
 }
 
@@ -324,9 +324,9 @@ func (m *DynamicRoutesState) routesOfGroup() bool {
 	return m.groupRoutes() != nil
 }
 
-// CaddyfileChanging reports a load on its way. A reload in between would take the
+// LoadingSiteBlocks reports a load on its way. A reload in between would take the
 // new route away again, and is refused.
-func (m *DynamicRoutesState) CaddyfileChanging() bool { return m.changing.Load() }
+func (m *DynamicRoutesState) LoadingSiteBlocks() bool { return m.changing.Load() }
 
 // Destruct ends the load that a record scheduled: no config uses the routes any
 // more.
