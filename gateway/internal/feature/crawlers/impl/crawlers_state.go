@@ -185,7 +185,7 @@ func (c *CrawlersState) compileAndSwap(policies *PersistentCrawlersState, botCat
 		c.inForce.Store(&policiesInForce{policies: policies, compiled: compiled})
 		return nil
 	}
-	policies, unknown = withoutUnknownBots(policies, botCatalogue)
+	policies, unknown = policies.withoutUnknownBots(botCatalogue)
 	for website, stored := range policies.Entries {
 		policy := compilePolicy(stored.Policy, botCatalogue)
 		if policy == nil {
@@ -204,7 +204,7 @@ func (c *CrawlersState) compileAndSwap(policies *PersistentCrawlersState, botCat
 
 // withoutUnknownBots returns policies without rules for bots the catalogue does not know
 // (a copy when there were any), and those bots, sorted.
-func withoutUnknownBots(policies *PersistentCrawlersState, botCatalogue bots.Bots) (*PersistentCrawlersState, []string) {
+func (policies *PersistentCrawlersState) withoutUnknownBots(botCatalogue bots.Bots) (*PersistentCrawlersState, []string) {
 	var unknown []string
 	for _, stored := range policies.Entries {
 		for id := range stored.Policy.Bots {
