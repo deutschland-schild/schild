@@ -380,6 +380,23 @@ func TestClusterNamesNoFeature(t *testing.T) {
 	})
 }
 
+// TestMonitoringNamesNoServerCheck: the monitoring says in its own contract what it wants to
+// know of the server (monitoring.ProvidesOperatingSystem), and servercheck/for_monitoring
+// answers (RFC-0174, 3.11).
+func TestMonitoringNamesNoServerCheck(t *testing.T) {
+	walkNonTestGoFiles(t, "internal/feature/monitoring", func(path, _ string, file *ast.File) {
+		for _, imp := range file.Imports {
+			target, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				continue
+			}
+			if featureOf(strings.TrimPrefix(target, modulePrefix)) == "servercheck" {
+				t.Errorf("%s: imports %s; let servercheck bring it in feature/servercheck/for_monitoring", path, target)
+			}
+		}
+	})
+}
+
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
 // registration magic in the app, the featurePackages and the contracts between modules.
 func TestNoInitInFeaturesOrApp(t *testing.T) {

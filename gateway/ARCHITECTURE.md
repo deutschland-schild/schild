@@ -160,7 +160,8 @@ the `schild` binary imports it.
   the endpoints others add, `feature/jobs` the work a module wants done once per
   period, `feature/cluster` what a module shares with its group (each says it in its
   folder `for_cluster`, and `cluster` names no feature but the storage), `feature/preflight` what a
-  module checks before a start (its folder `for_preflight`).
+  module checks before a start (its folder `for_preflight`), `feature/monitoring` what it
+  wants to know of the server itself (`servercheck` answers in its folder `for_monitoring`).
   `TestCoreHoldsOnlyItsOwnContracts` refuses such a type in `core/modules`.
 - *Every module has the same parts:* the folder is its contract, or only a package
   comment when it has none, `impl/` holds the code, and `caddymodule/` registers

@@ -1,4 +1,4 @@
-package impl
+package host_sampler
 
 import (
 	"context"
@@ -6,28 +6,21 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // lateReport is a server check whose report comes after a while.
 type lateReport struct {
-	servercheck.HostReports
 	from  time.Time
 	asked int
 }
 
-func (*lateReport) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
-func (*lateReport) StopSlot() modules.StopSlot   { return modules.StopSlotFeatures }
-func (*lateReport) Start()                       {}
-func (*lateReport) Stop()                        {}
-
-func (r *lateReport) LocalReportRaw(context.Context) (servercheck.HostReportInfo, []byte, bool, error) {
+func (r *lateReport) OperatingSystem(context.Context) (monitoring.OperatingSystem, bool) {
 	r.asked++
 	if time.Now().Before(r.from) {
-		return servercheck.HostReportInfo{}, nil, false, nil
+		return monitoring.OperatingSystem{}, false
 	}
-	return servercheck.HostReportInfo{}, []byte(`{"host": {"os": {"name": "Debian"}}}`), true, nil
+	return monitoring.OperatingSystem{Name: "Debian"}, true
 }
 
 // TestHostOSOfALateReport: the monitoring takes a sample every 10 s. A report that
@@ -44,9 +37,7 @@ func TestHostOSOfALateReport(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			start := time.Now()
 			reports := &lateReport{from: start.Add(c.after)}
-			s := &MonitoringState{}
-			s.connected.Store(&connectedModules{hostReports: reports})
-			hostOS := s.hostOS()
+			hostOS := hostOS(reports)
 			for ; time.Since(start) < 6*time.Hour; time.Sleep(10 * time.Second) {
 				if got := hostOS() != nil; got != (c.seenBy > 0 && time.Since(start) >= c.seenBy) {
 					t.Fatalf("report after %v: %v after %v", c.after, got, time.Since(start))
