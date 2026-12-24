@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/for_agent_api"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -203,10 +202,6 @@ func (s *IntegrationAPIService) prepareRoutes() {
 	})
 }
 
-func (s *IntegrationAPIService) AgentEndpoints() []agentapi.Endpoint {
-	return for_agent_api.Endpoints(s)
-}
-
 func (s *IntegrationAPIService) now() time.Time {
 	if s.Now != nil {
 		return s.Now().UTC()
@@ -218,6 +213,5 @@ var (
 	_ modules.SchildService           = (*IntegrationAPIService)(nil)
 	_ modules.AnswersCalls            = (*IntegrationAPIService)(nil)
 	_ modules.ConnectsToOthers        = (*IntegrationAPIService)(nil)
-	_ integrationapi.PortalKeys       = (*IntegrationAPIService)(nil)
 	_ agentapi.ProvidesAgentEndpoints = (*IntegrationAPIService)(nil)
 )

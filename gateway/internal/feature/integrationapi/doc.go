@@ -18,8 +18,8 @@
 // accepted on another.
 //
 //   - ProvidesIntegrationEndpoints: other modules add their endpoints with it
-//   - PortalKeys: what a key may do on a website. The agent API changes it (for_agent_api),
-//     also while the listener of this API is closed
+//   - the agent API has endpoints that change what a key may do on a website, also while
+//     the listener of this API is closed
 //
 // # Implementation idea
 //
