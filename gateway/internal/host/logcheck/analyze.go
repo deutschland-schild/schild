@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
 
-// Defaults mirrored from the client: waf.DefaultLimits (body, arguments) and
+// Defaults mirrored from the client: hard_limits.DefaultLimits (body, arguments) and
 // the schild.yaml default waf.eval_timeout_ms (contract/config).
 const (
 	DefaultEvalTimeoutMS = 1000
@@ -39,7 +39,7 @@ type Limits struct {
 
 // DefaultLimits returns the limits of a schild.yaml without overrides.
 func DefaultLimits() Limits {
-	return Limits{BodyBytes: waf.DefaultLimits.Body, Args: waf.DefaultLimits.Args, EvalTimeoutMS: DefaultEvalTimeoutMS, Source: "defaults (client code)"}
+	return Limits{BodyBytes: hard_limits.DefaultLimits.Body, Args: hard_limits.DefaultLimits.Args, EvalTimeoutMS: DefaultEvalTimeoutMS, Source: "defaults (client code)"}
 }
 
 // Categories (codes equal the client's LimitError codes where they exist).
@@ -102,10 +102,10 @@ func New(opt Options) *Analyzer {
 		opt.Examples = 5
 	}
 	if opt.Limits.BodyBytes <= 0 {
-		opt.Limits.BodyBytes = waf.DefaultLimits.Body
+		opt.Limits.BodyBytes = hard_limits.DefaultLimits.Body
 	}
 	if opt.Limits.Args <= 0 {
-		opt.Limits.Args = waf.DefaultLimits.Args
+		opt.Limits.Args = hard_limits.DefaultLimits.Args
 	}
 	if opt.Limits.EvalTimeoutMS <= 0 {
 		opt.Limits.EvalTimeoutMS = DefaultEvalTimeoutMS
@@ -161,8 +161,8 @@ func precheck(lim Limits, cl int64, ce string, query string) string {
 	if ce != "" {
 		r.Header.Set("Content-Encoding", ce)
 	}
-	if err := waf.Precheck(r, waf.Limits{Body: lim.BodyBytes, Raw: lim.BodyBytes, Args: lim.Args}); err != nil {
-		if le, ok := waf.IsLimit(err); ok {
+	if err := hard_limits.Precheck(r, hard_limits.Limits{Body: lim.BodyBytes, Raw: lim.BodyBytes, Args: lim.Args}); err != nil {
+		if le, ok := hard_limits.IsLimit(err); ok {
 			return le.Code
 		}
 	}

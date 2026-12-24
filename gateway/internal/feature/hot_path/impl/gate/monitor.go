@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -56,11 +57,11 @@ func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted b
 func classOf(ri *reqInfo) monitoring.Class {
 	if l := ri.limit; l != nil {
 		switch l {
-		case waf.ErrBusy:
+		case hard_limits.ErrBusy:
 			return monitoring.FailBusy
-		case waf.ErrBodyBusy, waf.ErrBodyShareBusy, waf.ErrBodyWaitShareBusy, waf.ErrRequestBusy, waf.ErrRequestShareBusy:
+		case hard_limits.ErrBodyBusy, hard_limits.ErrBodyShareBusy, hard_limits.ErrBodyWaitShareBusy, hard_limits.ErrRequestBusy, hard_limits.ErrRequestShareBusy:
 			return monitoring.FailBodyBusy
-		case waf.ErrTimeout:
+		case hard_limits.ErrTimeout:
 			if ri.notReady {
 				return monitoring.FailNotReady
 			}

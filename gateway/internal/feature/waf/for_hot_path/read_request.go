@@ -15,7 +15,7 @@ import (
 
 	"github.com/corazawaf/coraza/v3/types"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 )
 
 // BodyInfo describes a buffered request body for the cost estimate.
@@ -94,26 +94,26 @@ func corazaMultipart(contentType string) bool {
 // memory and spills the rest to a temporary file), enforces the hard size
 // limit and the structural parse limits, and returns a reader with the
 // complete body for the backend. It never runs phase 2.
-func ReadBody(tx types.Transaction, r *http.Request, lim waf.Limits) (io.Reader, int64, error) {
+func ReadBody(tx types.Transaction, r *http.Request, lim hard_limits.Limits) (io.Reader, int64, error) {
 	rd, info, err := ReadBodyInfo(tx, r, lim)
 	return rd, info.Bytes, err
 }
 
 // ReadBodyInfo is ReadBody that also reports the body's shape.
-func ReadBodyInfo(tx types.Transaction, r *http.Request, lim waf.Limits) (io.Reader, BodyInfo, error) {
+func ReadBodyInfo(tx types.Transaction, r *http.Request, lim hard_limits.Limits) (io.Reader, BodyInfo, error) {
 	lim = lim.WithDefaults()
-	if !waf.HasBody(r) {
+	if !hard_limits.HasBody(r) {
 		return nil, BodyInfo{}, nil
 	}
 	ct := r.Header.Get("Content-Type")
-	class := waf.BodyClass(r)
+	class := hard_limits.BodyClass(r)
 	if tx.IsRuleEngineOff() || !tx.IsRequestBodyAccessible() {
 		// Coraza would buffer nothing and the backend would get an empty
 		// body. Build refuses the operator rules that lead here
 		// (checkEngineSettings); this is the net behind it.
-		return nil, BodyInfo{}, waf.ErrBodyBusy
+		return nil, BodyInfo{}, hard_limits.ErrBodyBusy
 	}
-	body := waf.NewLimitedBody(r, lim)
+	body := hard_limits.NewLimitedBody(r, lim)
 	_, _, err := tx.ReadRequestBodyFrom(body)
 	info := BodyInfo{Bytes: body.BytesRead()}
 	if err := body.Refusal(err); err != nil {
@@ -127,13 +127,13 @@ func ReadBodyInfo(tx types.Transaction, r *http.Request, lim waf.Limits) (io.Rea
 	if info.Files {
 		rd, err := tx.RequestBodyReader()
 		if err != nil {
-			return nil, info, waf.ErrBodyRead
+			return nil, info, hard_limits.ErrBodyRead
 		}
 		info.Text = multipartText(ct, rd, info.Bytes)
 	}
 	fwd, err := tx.RequestBodyReader()
 	if err != nil {
-		return nil, info, waf.ErrBodyRead
+		return nil, info, hard_limits.ErrBodyRead
 	}
 	return fwd, info, nil
 }
@@ -176,13 +176,13 @@ func multipartText(contentType string, body io.Reader, total int64) int64 {
 // stricter than Coraza. Multipart counts for the first value only, the one
 // Coraza takes (Transaction.AddRequestHeader). It returns the largest number
 // of arguments a value led to.
-func checkStructureValues(tx types.Transaction, values []string, lim waf.Limits) (int, error) {
+func checkStructureValues(tx types.Transaction, values []string, lim hard_limits.Limits) (int, error) {
 	var checkedForm, checkedJSON bool
 	maxArgs := 0
 	run := func(ct string) error {
 		rd, err := tx.RequestBodyReader()
 		if err != nil {
-			return waf.ErrBodyRead
+			return hard_limits.ErrBodyRead
 		}
 		n, err := checkStructure(ct, rd, lim)
 		if err != nil {
@@ -237,7 +237,7 @@ func isJSONMediaType(mt, raw string) bool {
 // parsing values, so that Coraza never silently drops arguments beyond
 // SecArgumentsLimit (a classic bypass). It returns the number of arguments
 // (urlencoded arguments, JSON keys and values, multipart parts).
-func checkStructure(contentType string, body io.Reader, lim waf.Limits) (int, error) {
+func checkStructure(contentType string, body io.Reader, lim hard_limits.Limits) (int, error) {
 	mt, params, _ := mime.ParseMediaType(contentType)
 	br := bufio.NewReaderSize(body, 32<<10)
 	switch {
@@ -251,7 +251,7 @@ func checkStructure(contentType string, body io.Reader, lim waf.Limits) (int, er
 			if b == '&' {
 				n++
 				if n > lim.Args {
-					return n, waf.ErrTooManyArgs
+					return n, hard_limits.ErrTooManyArgs
 				}
 			}
 		}
@@ -263,7 +263,7 @@ func checkStructure(contentType string, body io.Reader, lim waf.Limits) (int, er
 		// only in phase 2.
 		boundary := params["boundary"]
 		if boundary == "" {
-			return 0, waf.ErrBodyUnparseable
+			return 0, hard_limits.ErrBodyUnparseable
 		}
 		delim := []byte("--" + boundary)
 		count := 0
@@ -287,7 +287,7 @@ func checkStructure(contentType string, body io.Reader, lim waf.Limits) (int, er
 			}
 		}
 		if count-1 > lim.Args {
-			return count - 1, waf.ErrMultipartParts
+			return count - 1, hard_limits.ErrMultipartParts
 		}
 		return max(count-1, 0), nil
 	}
@@ -297,7 +297,7 @@ func checkStructure(contentType string, body io.Reader, lim waf.Limits) (int, er
 // scanJSON checks depth, value count and syntax with a streaming decoder.
 // Coraza's JSON processor (gjson) accepts broken JSON silently, which would
 // let the WAF and the backend see different arguments.
-func scanJSON(br *bufio.Reader, lim waf.Limits) (int, error) {
+func scanJSON(br *bufio.Reader, lim hard_limits.Limits) (int, error) {
 	dec := json.NewDecoder(br)
 	dec.UseNumber()
 	depth, values := 0, 0
@@ -305,23 +305,23 @@ func scanJSON(br *bufio.Reader, lim waf.Limits) (int, error) {
 		tok, err := dec.Token()
 		if err == io.EOF {
 			if values == 0 || depth != 0 {
-				return values, waf.ErrBodyUnparseable
+				return values, hard_limits.ErrBodyUnparseable
 			}
 			return values, nil
 		}
 		if err != nil {
-			return values, waf.ErrBodyUnparseable
+			return values, hard_limits.ErrBodyUnparseable
 		}
 		switch t := tok.(type) {
 		case json.Delim:
 			switch t {
 			case '{', '[':
 				if depth == 0 && values > 0 {
-					return values, waf.ErrBodyUnparseable // second top-level value
+					return values, hard_limits.ErrBodyUnparseable // second top-level value
 				}
 				depth++
 				if depth > lim.JSONDepth {
-					return values, waf.ErrJSONTooDeep
+					return values, hard_limits.ErrJSONTooDeep
 				}
 				values++
 			default:
@@ -329,11 +329,11 @@ func scanJSON(br *bufio.Reader, lim waf.Limits) (int, error) {
 			}
 		default:
 			if depth == 0 && values > 0 {
-				return values, waf.ErrBodyUnparseable
+				return values, hard_limits.ErrBodyUnparseable
 			}
 			values++
 			if values > lim.Args*2 { // keys and values
-				return values, waf.ErrTooManyArgs
+				return values, hard_limits.ErrTooManyArgs
 			}
 		}
 	}

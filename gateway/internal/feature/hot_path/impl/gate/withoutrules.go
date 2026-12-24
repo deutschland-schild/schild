@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -44,11 +45,11 @@ type plainBody struct {
 	n    int64
 }
 
-func (b *plainBody) read(r *http.Request, lim waf.Limits) (io.Reader, int64, error) {
-	if !waf.HasBody(r) {
+func (b *plainBody) read(r *http.Request, lim hard_limits.Limits) (io.Reader, int64, error) {
+	if !hard_limits.HasBody(r) {
 		return nil, 0, nil
 	}
-	n, err := waf.CopyBody(b, r, lim)
+	n, err := hard_limits.CopyBody(b, r, lim)
 	if err != nil {
 		return nil, n, err
 	}

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
@@ -35,7 +36,7 @@ func evalWithCancel(t *testing.T, inst *Instance, body string, onCheck func(int6
 			}
 		}()
 		for_hot_path.ProcessHeaders(tx, r, "203.0.113.7", 40000)
-		if _, _, err := for_hot_path.ReadBody(tx, r, waf.DefaultLimits); err != nil {
+		if _, _, err := for_hot_path.ReadBody(tx, r, hard_limits.DefaultLimits); err != nil {
 			t.Fatal(err)
 		}
 		_, _ = tx.ProcessRequestBody()

@@ -8,8 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -135,9 +135,9 @@ func (g *Gate) refuse(w http.ResponseWriter, r *http.Request, ri *reqInfo, d bod
 }
 
 // refusalOf is the limit of a refused admission.
-func refusalOf(status int, code string) *waf.LimitError {
+func refusalOf(status int, code string) *hard_limits.LimitError {
 	limited := status == http.StatusTooManyRequests
-	pick := func(share, shared *waf.LimitError) *waf.LimitError {
+	pick := func(share, shared *hard_limits.LimitError) *hard_limits.LimitError {
 		if limited {
 			return share
 		}
@@ -145,15 +145,15 @@ func refusalOf(status int, code string) *waf.LimitError {
 	}
 	switch code {
 	case bodylimit.CodeClientShare:
-		return pick(waf.ErrBodyShare, waf.ErrBodyShareBusy)
+		return pick(hard_limits.ErrBodyShare, hard_limits.ErrBodyShareBusy)
 	case bodylimit.CodeWaitingShare:
-		return pick(waf.ErrBodyWaitShare, waf.ErrBodyWaitShareBusy)
+		return pick(hard_limits.ErrBodyWaitShare, hard_limits.ErrBodyWaitShareBusy)
 	case bodylimit.CodeRequestShare:
-		return pick(waf.ErrRequestShare, waf.ErrRequestShareBusy)
+		return pick(hard_limits.ErrRequestShare, hard_limits.ErrRequestShareBusy)
 	case bodylimit.CodeRequestBusy:
-		return waf.ErrRequestBusy
+		return hard_limits.ErrRequestBusy
 	}
-	return waf.ErrBodyBusy
+	return hard_limits.ErrBodyBusy
 }
 
 // closeRefused sends the answer and closes the connection of a refused body at

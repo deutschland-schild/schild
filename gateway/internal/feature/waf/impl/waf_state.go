@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -60,7 +61,7 @@ func NewWAFState(c modules.SchildCore) *WAFState {
 // blocks.
 func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store) error {
 	c := s.core
-	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: waf.DefaultLimits.Args}
+	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: hard_limits.DefaultLimits.Args}
 	var err error
 	if base.Exceptions, err = c.ForWAF.Exceptions(); err != nil {
 		return err

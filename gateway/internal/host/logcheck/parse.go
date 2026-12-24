@@ -13,7 +13,7 @@
 //	caddy         Caddy JSON access log (request.headers, bytes_read)
 //	auto          per line: Caddy JSON, nginx JSON, combined, apache-check
 //
-// The 413, 415 and 400 decisions call the client's own waf.Precheck for
+// The 413, 415 and 400 decisions call the client's own hard_limits.Precheck for
 // the body limit, compressed bodies and the argument count. Not checked
 // (yet): the raw body limit of non-form bodies (ADR-0003, raw_body_too_large)
 // and the query length (query_too_long), which the gate rejects too.

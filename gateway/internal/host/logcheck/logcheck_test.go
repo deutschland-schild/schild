@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 )
 
 func find(sr SiteReport, cat string) *Finding {
@@ -46,7 +46,7 @@ func siteOf(t *testing.T, rep *Report, name string) SiteReport {
 
 func TestDefaultsMirrorClient(t *testing.T) {
 	l := DefaultLimits()
-	if l.BodyBytes != waf.DefaultLimits.Body || l.Args != waf.DefaultLimits.Args || l.EvalTimeoutMS != 1000 {
+	if l.BodyBytes != hard_limits.DefaultLimits.Body || l.Args != hard_limits.DefaultLimits.Args || l.EvalTimeoutMS != 1000 {
 		t.Fatalf("defaults %+v", l)
 	}
 }

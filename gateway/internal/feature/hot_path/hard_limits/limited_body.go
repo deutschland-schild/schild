@@ -1,4 +1,4 @@
-package waf
+package hard_limits
 
 import (
 	"errors"

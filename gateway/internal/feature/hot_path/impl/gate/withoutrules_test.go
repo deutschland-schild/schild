@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -80,7 +80,7 @@ func TestWithoutWAFBodies(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	withoutWAF(e)
 	set := e.g.Settings()
-	set.Limits = waf.Limits{Body: 1 << 20, Args: 100, JSONDepth: 16}
+	set.Limits = hard_limits.Limits{Body: 1 << 20, Args: 100, JSONDepth: 16}
 	e.g.SetSettings(set)
 	for name, n := range map[string]int{"memory": 1000, "file": int(bodylimit.WaitingMemoryBodyBytes) * 3} {
 		body := "a=" + strings.Repeat("x", n)

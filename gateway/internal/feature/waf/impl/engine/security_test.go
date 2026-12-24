@@ -4,14 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 func TestMultiContentTypeJSONStructureChecked(t *testing.T) {
 	inst := crs(t)
 	deep := strings.Repeat("[", 20) + "1" + strings.Repeat("]", 20)
-	lim := waf.Limits{Body: 1 << 20, JSONDepth: 10}
+	lim := hard_limits.Limits{Body: 1 << 20, JSONDepth: 10}
 
 	for _, tc := range []struct {
 		name   string
@@ -19,15 +19,15 @@ func TestMultiContentTypeJSONStructureChecked(t *testing.T) {
 		body   string
 		want   error
 	}{
-		{"deep json second header", []string{"text/plain", "application/json"}, deep, waf.ErrJSONTooDeep},
-		{"deep +json second header", []string{"text/plain", "application/problem+json; charset=utf-8"}, deep, waf.ErrJSONTooDeep},
-		{"malformed json second header", []string{"text/plain", "application/json"}, `{"a":`, waf.ErrBodyUnparseable},
+		{"deep json second header", []string{"text/plain", "application/json"}, deep, hard_limits.ErrJSONTooDeep},
+		{"deep +json second header", []string{"text/plain", "application/problem+json; charset=utf-8"}, deep, hard_limits.ErrJSONTooDeep},
+		{"malformed json second header", []string{"text/plain", "application/json"}, `{"a":`, hard_limits.ErrBodyUnparseable},
 		{"valid json second header", []string{"text/plain", "application/json"}, `{"ok":true}`, nil},
 		{"invalid utf8 form second header", []string{"text/plain", "application/x-www-form-urlencoded"}, "a=%ff", nil},
 		// Prefix matches of rules 200001 and 200006 that Go parses as no media type.
-		{"deep json, junk after the subtype", []string{"application/json x"}, deep, waf.ErrJSONTooDeep},
-		{"deep +json, junk after the subtype", []string{"application/vnd.api+json x"}, deep, waf.ErrJSONTooDeep},
-		{"malformed +json, longer subtype", []string{"application/a+json-seq"}, `{"a":`, waf.ErrBodyUnparseable},
+		{"deep json, junk after the subtype", []string{"application/json x"}, deep, hard_limits.ErrJSONTooDeep},
+		{"deep +json, junk after the subtype", []string{"application/vnd.api+json x"}, deep, hard_limits.ErrJSONTooDeep},
+		{"malformed +json, longer subtype", []string{"application/a+json-seq"}, `{"a":`, hard_limits.ErrBodyUnparseable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := parseRequest(tc.values, tc.body)

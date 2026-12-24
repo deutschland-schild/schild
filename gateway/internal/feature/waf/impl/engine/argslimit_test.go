@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
@@ -26,14 +26,14 @@ func jsonArray(n int) string {
 // during the Coraza 3.3.3 -> 3.8.1 upgrade).
 func TestArgumentsLimitReached(t *testing.T) {
 	inst := crs(t)
-	a, err := eval(t, inst, browserReq("POST", "/api/items", "application/json", jsonArray(waf.DefaultLimits.Args)))
+	a, err := eval(t, inst, browserReq("POST", "/api/items", "application/json", jsonArray(hard_limits.DefaultLimits.Args)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a.ArgsLimit || !a.CRSBlock {
 		t.Fatalf("array at the limit: ArgsLimit=%v CRSBlock=%v ids=%v, want the tail inspected", a.ArgsLimit, a.CRSBlock, a.MatchedIDs)
 	}
-	a, err = eval(t, inst, browserReq("POST", "/api/items", "application/json", jsonArray(waf.DefaultLimits.Args+1)))
+	a, err = eval(t, inst, browserReq("POST", "/api/items", "application/json", jsonArray(hard_limits.DefaultLimits.Args+1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestArgumentsLimitReached(t *testing.T) {
 // checks that Coraza's own flag is wired as well (defence in depth).
 func TestArgumentsLimitQuery(t *testing.T) {
 	inst := crs(t)
-	q := strings.Repeat("a=1&", waf.DefaultLimits.Args) + "b=2"
+	q := strings.Repeat("a=1&", hard_limits.DefaultLimits.Args) + "b=2"
 	r := browserReq("GET", "/search?"+q, "", "")
 	tx := inst.WAF.NewTransaction()
 	defer tx.Close()

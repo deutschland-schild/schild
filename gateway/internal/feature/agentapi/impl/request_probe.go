@@ -13,6 +13,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -123,7 +124,7 @@ func (s *AgentAPIService) testRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	analysis, hits, err := instance.Probe(sample, probeBudget)
 	if err != nil {
-		if le, ok := waf.IsLimit(err); ok {
+		if le, ok := hard_limits.IsLimit(err); ok {
 			writeProblem(w, http.StatusUnprocessableEntity, "sample_refused", "A real request like this gets "+strconv.Itoa(le.Status)+" "+le.Code+" before any rule runs.")
 			return
 		}

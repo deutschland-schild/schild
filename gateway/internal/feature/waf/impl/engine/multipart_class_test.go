@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
@@ -97,7 +97,7 @@ func TestMultipartClassFollowsCoraza(t *testing.T) {
 		{"alternative", []string{"multipart/alternative; boundary=b"}, bodylimit.BodyRaw, false, nil, false, false},
 		{"byteranges", []string{"multipart/byteranges; boundary=b"}, bodylimit.BodyRaw, false, nil, false, false},
 		// Raw limit, and the JSON check every +json type gets.
-		{"suffix", []string{"multipart/x+json; boundary=b"}, bodylimit.BodyRaw, false, waf.ErrBodyUnparseable, false, false},
+		{"suffix", []string{"multipart/x+json; boundary=b"}, bodylimit.BodyRaw, false, hard_limits.ErrBodyUnparseable, false, false},
 		{"mixed without boundary", []string{"multipart/mixed"}, bodylimit.BodyRaw, false, nil, false, false},
 		{"no slash", []string{"multipartform-data; boundary=b"}, bodylimit.BodyRaw, false, nil, false, false},
 
@@ -106,11 +106,11 @@ func TestMultipartClassFollowsCoraza(t *testing.T) {
 		{"longer subtype", []string{"multipart/form-data-x; boundary=b"}, bodylimit.BodyRaw, false, nil, true, false},
 
 		// Both sides refuse these, the gate before phase 2.
-		{"no boundary", []string{noBoundary}, bodylimit.BodyMultipart, false, waf.ErrBodyUnparseable, true, true},
-		{"empty boundary", []string{`multipart/form-data; boundary=""`}, bodylimit.BodyMultipart, false, waf.ErrBodyUnparseable, true, true},
-		{"boundary without value", []string{"multipart/form-data; boundary"}, bodylimit.BodyMultipart, false, waf.ErrBodyUnparseable, true, true},
-		{"boundary twice", []string{"multipart/form-data; boundary=b; boundary=c"}, bodylimit.BodyMultipart, false, waf.ErrBodyUnparseable, true, true},
-		{"comma", []string{"multipart/form-data, text/plain; boundary=b"}, bodylimit.BodyRaw, false, waf.ErrBodyUnparseable, true, true},
+		{"no boundary", []string{noBoundary}, bodylimit.BodyMultipart, false, hard_limits.ErrBodyUnparseable, true, true},
+		{"empty boundary", []string{`multipart/form-data; boundary=""`}, bodylimit.BodyMultipart, false, hard_limits.ErrBodyUnparseable, true, true},
+		{"boundary without value", []string{"multipart/form-data; boundary"}, bodylimit.BodyMultipart, false, hard_limits.ErrBodyUnparseable, true, true},
+		{"boundary twice", []string{"multipart/form-data; boundary=b; boundary=c"}, bodylimit.BodyMultipart, false, hard_limits.ErrBodyUnparseable, true, true},
+		{"comma", []string{"multipart/form-data, text/plain; boundary=b"}, bodylimit.BodyRaw, false, hard_limits.ErrBodyUnparseable, true, true},
 
 		// A header sent twice names no parser.
 		{"twice, form first", []string{"multipart/form-data; boundary=b", "text/plain"}, bodylimit.BodyRaw, false, nil, true, false},
@@ -121,7 +121,7 @@ func TestMultipartClassFollowsCoraza(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			r := parseRequest(c.values, file)
-			if got := waf.BodyClass(r); got != c.class {
+			if got := hard_limits.BodyClass(r); got != c.class {
 				t.Fatalf("class %s, want %s", got, c.class)
 			}
 			parser, refused := corazaVerdict(t, inst, c.values, file)
@@ -134,7 +134,7 @@ func TestMultipartClassFollowsCoraza(t *testing.T) {
 			tx, _ := inst.NewTransaction()
 			defer tx.Close()
 			for_hot_path.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-			_, info, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20})
+			_, info, err := for_hot_path.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20})
 			if err != c.gateErr {
 				t.Fatalf("gate: %v, want %v", err, c.gateErr)
 			}
@@ -152,22 +152,22 @@ func TestOtherSubtypesFollowRawPath(t *testing.T) {
 	const boundary = "; boundary="
 	form := "multipart/form-data" + boundary + "x"
 	other := "multipart/mixed" + boundary + "x"
-	lim := waf.Limits{Raw: 1 << 10, Body: 8 << 10}
-	if err := waf.Precheck(parseRequest([]string{other}, body), lim); err != waf.ErrRawTooLarge {
+	lim := hard_limits.Limits{Raw: 1 << 10, Body: 8 << 10}
+	if err := hard_limits.Precheck(parseRequest([]string{other}, body), lim); err != hard_limits.ErrRawTooLarge {
 		t.Fatalf("declared: %v", err)
 	}
-	if err := waf.Precheck(parseRequest([]string{form}, body), lim); err != nil {
+	if err := hard_limits.Precheck(parseRequest([]string{form}, body), lim); err != nil {
 		t.Fatalf("form declared: %v", err)
 	}
 	inst := crs(t)
 	tx, _ := inst.NewTransaction()
 	defer tx.Close()
-	if _, _, err := for_hot_path.ReadBodyInfo(tx, unknownLength(other, body), lim); err != waf.ErrRawTooLarge {
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, unknownLength(other, body), lim); err != hard_limits.ErrRawTooLarge {
 		t.Fatalf("streamed: %v", err)
 	}
 	tx2, _ := inst.NewTransaction()
 	defer tx2.Close()
-	_, info, err := for_hot_path.ReadBodyInfo(tx2, parseRequest([]string{other}, body), waf.Limits{Raw: 1 << 20, Body: 1 << 20})
+	_, info, err := for_hot_path.ReadBodyInfo(tx2, parseRequest([]string{other}, body), hard_limits.Limits{Raw: 1 << 20, Body: 1 << 20})
 	if err != nil || info.Files || info.Text != 0 || info.Bytes != int64(len(body)) {
 		t.Fatalf("estimate: %v %+v", err, info)
 	}
@@ -185,7 +185,7 @@ func TestFullDiskIsBusy(t *testing.T) {
 	defer tx.Close()
 	r := unknownLength("text/plain", "")
 	r.Body = failingBody{fmt.Errorf("write: %w", syscall.ENOSPC)}
-	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, waf.Limits{Body: 1 << 20}); err != waf.ErrBodyBusy {
+	if _, _, err := for_hot_path.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20}); err != hard_limits.ErrBodyBusy {
 		t.Fatalf("%v", err)
 	}
 }

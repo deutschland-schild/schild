@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -203,15 +203,15 @@ func (g *Gate) countAbort(ri *reqInfo) {
 	}
 	reason := ""
 	switch ri.limit {
-	case waf.ErrBodyTooLarge, waf.ErrRawTooLarge:
+	case hard_limits.ErrBodyTooLarge, hard_limits.ErrRawTooLarge:
 		reason = bodylimit.AbortTooLarge
-	case waf.ErrBodyShare, waf.ErrBodyShareBusy:
+	case hard_limits.ErrBodyShare, hard_limits.ErrBodyShareBusy:
 		reason = bodylimit.AbortShare
-	case waf.ErrBodyWaitShare, waf.ErrBodyWaitShareBusy:
+	case hard_limits.ErrBodyWaitShare, hard_limits.ErrBodyWaitShareBusy:
 		reason = bodylimit.AbortWaiting
-	case waf.ErrBodyBusy:
+	case hard_limits.ErrBodyBusy:
 		reason = bodylimit.AbortBusy
-	case waf.ErrClientGone:
+	case hard_limits.ErrClientGone:
 		reason = bodylimit.AbortClientGone
 	default:
 		return
@@ -352,7 +352,7 @@ type bodyGuard struct {
 }
 
 func (g *Gate) newBodyGuard(r *http.Request, ri *reqInfo, set *Settings) *bodyGuard {
-	b := &bodyGuard{g: g, rc: r.Body, class: waf.BodyClass(r), max: set.Body.MaxInFlightBytes, start: time.Now()}
+	b := &bodyGuard{g: g, rc: r.Body, class: hard_limits.BodyClass(r), max: set.Body.MaxInFlightBytes, start: time.Now()}
 	if ri.admission != nil {
 		b.meter = &rateMeter{sample: g.bodySample}
 		b.arm()
@@ -394,7 +394,7 @@ func (b *bodyGuard) Read(p []byte) (int, error) {
 			// Over max_in_flight_bytes: this body ends with the answer of a
 			// full gateway, and its bytes go when its transaction closes.
 			b.busy = true
-			return n, waf.ErrBodyBusy
+			return n, hard_limits.ErrBodyBusy
 		}
 	}
 	if err != nil && err != io.EOF {
@@ -455,17 +455,17 @@ func (b *bodyGuard) release() {
 }
 
 // verdict maps the error of reading the body to its limit.
-func (b *bodyGuard) verdict(r *http.Request, err error) *waf.LimitError {
+func (b *bodyGuard) verdict(r *http.Request, err error) *hard_limits.LimitError {
 	if b != nil && b.busy {
-		return waf.ErrBodyBusy
+		return hard_limits.ErrBodyBusy
 	}
-	if l, ok := waf.IsLimit(err); ok && l != waf.ErrBodyRead {
+	if l, ok := hard_limits.IsLimit(err); ok && l != hard_limits.ErrBodyRead {
 		return l
 	}
 	if b != nil && b.readErr != nil && bodylimit.ReadEndCode(readEnd(r, b.readErr)) == bodylimit.CodeClientGone {
-		return waf.ErrClientGone
+		return hard_limits.ErrClientGone
 	}
-	return waf.ErrBodyRead
+	return hard_limits.ErrBodyRead
 }
 
 // readEnd says how reading a body failed. A read timeout of the server

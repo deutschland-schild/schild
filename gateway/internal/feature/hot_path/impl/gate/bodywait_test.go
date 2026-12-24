@@ -22,8 +22,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -399,10 +399,10 @@ func TestWaitWithoutClient(t *testing.T) {
 
 // The errors of a shared address keep their answer in the waiting page path.
 func TestWaitShareOnSharedAddressIsBusy(t *testing.T) {
-	if waf.ErrBodyWaitShareBusy.Status != http.StatusServiceUnavailable || waf.ErrBodyWaitShare.Status != http.StatusTooManyRequests {
+	if hard_limits.ErrBodyWaitShareBusy.Status != http.StatusServiceUnavailable || hard_limits.ErrBodyWaitShare.Status != http.StatusTooManyRequests {
 		t.Fatal("status")
 	}
-	ri := &reqInfo{limit: waf.ErrBodyWaitShareBusy}
+	ri := &reqInfo{limit: hard_limits.ErrBodyWaitShareBusy}
 	if overloadReason(ri) == "" {
 		t.Fatal("no waiting page for a shared address")
 	}
