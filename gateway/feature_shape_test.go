@@ -54,10 +54,11 @@ var commandsOnly = []string{
 	"status_command",
 }
 
-// forFolders are what a feature can add something to: the way of a request, the APIs, the
-// config of Caddy, the group of gateways, the monitoring, the checks before a start, and
-// the storage.
-var forFolders = []string{"for_agent_api", "for_caddy_config", "for_cluster", "for_dashboard_api", "for_hot_path", "for_integration_api", "for_monitoring", "for_preflight", "for_storage"}
+// forFolders are the folders for_<host> a feature may have. What it does for a host lies in
+// a file, impl/for_<host>.go (RFC-0174, 3.5).
+//
+// TEMPORARY: for_hot_path goes when the hot path calls its features directly (RFC-0174, 3.6).
+var forFolders = []string{"for_hot_path"}
 
 // TestFeatureShape: go test -run TestFeatureShape -v . also says what each feature of
 // the list still lacks.

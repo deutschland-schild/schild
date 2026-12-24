@@ -509,16 +509,16 @@ func TestForHotPathImports(t *testing.T) {
 }
 
 // TestClusterNamesNoFeature: the group knows the mesh and its members, and nothing of what
-// travels between them (RFC-0174, 3.3). What a feature shares it brings itself, in its folder
-// for_cluster. So a build can leave the feature out, and a new one needs no change in cluster.
+// travels between them (RFC-0174, 3.3). What a feature shares it brings itself, in its
+// impl/for_cluster.go. So a build can leave the feature out, and a new one needs no change in cluster.
 //
 // The storage is no such feature: every build has it, it shares nothing itself, and the group
 // reads and writes the shared rows in it. Nor is the hot path, whose contract says what the
 // stage of the group is, nor the audit log: the group writes entries about its own members.
 //
 // TEMPORARY: the group hands on the events and the entries of the audit log itself, because its
-// heads say how far a member is with them. That leaves when each exchange lies in the folder
-// for_cluster of its feature.
+// heads say how far a member is with them. That leaves when each exchange lies in
+// impl/for_cluster.go of its feature.
 func TestClusterNamesNoFeature(t *testing.T) {
 	notShared := []string{"", "cluster", "storage", "hot_path", "audit_log", "events"}
 	walkNonTestGoFiles(t, "internal/feature/cluster", func(path, _ string, file *ast.File) {
@@ -528,7 +528,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 				continue
 			}
 			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); !slices.Contains(notShared, feature) {
-				t.Errorf("%s: imports %s; let %s bring it in feature/%s/for_cluster", path, target, feature, feature)
+				t.Errorf("%s: imports %s; let %s bring it in feature/%s/impl/for_cluster.go", path, target, feature, feature)
 			}
 		}
 	})
