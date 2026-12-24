@@ -848,9 +848,32 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - Old measuring scripts under `tests/testlab/measure/monitoring` still use `unprotected_sites` and `core/sites`.
     - Of the German user docs only `docs/gateway/02-betrieb.md` is changed.
   - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the reload, the locks, the websites and the settings, and they ran before this step was put on top of the steps for `waf` and `cluster`. The test lab and `pnpm check` of the dashboards did not run; in the client dashboard, descriptions in the generated API schema and one text were changed by hand. `TestMonitorPerWebsite` failed once, with one estimate of the visitors off, and passed in every run after that; the cause is not known. Worth a look: the old and the new config side by side during a reload with named routes, and the numbers per website after a reload.
-- [ ] Dynamic routes as a table in `schild.db`; several modules may add site blocks
-- [ ] `stream_close_delay` of 5 minutes as a default, with the counters of open streams
-- [ ] `grace_period` of 30 seconds outside a group too
+- [x] Dynamic routes as a table in `schild.db`; several modules may add site blocks
+  - The table `dynamic_routes` is migration 4 of `schild.db`. `routes.json` and `routes-handover.json` are not read. The list of routes that a gateway hands over when it gets a group is the column `hand_over` of the table; a route set without a group is marked at once. Routes are written with `synchronous=FULL`.
+  - After an upgrade of the schema, the first start runs for a moment without the dynamic routes and then loads them. Only `Build` upgrades `schild.db`, and the site blocks are read before it.
+  - The core keeps the site blocks of each module apart. A module sees and changes its own only. The Caddyfile that schild prints, the report of `schild ingress validate` and every error name the module.
+  - Two modules conflict when they name the same host, whatever the scheme and the port. The operator against a module is left to Caddy, which refuses only the same address twice. The text of a module cannot use the snippets of the operator.
+  - Changed: a site block of a module on a port that the Caddyfile does not open is now refused at a start and at a reload too. So a Caddyfile that loses the port of a stored route is refused, and the error names the module.
+  - Two of the four cases of `TestRouteRemovedBeforeItsHandoverStaysRemoved` are gone, because they tested two files that no longer exist. `TestOneModuleAddsToTheCaddyfile` is replaced by tests with several modules, because its rule is reversed.
+  - Two rules of the box about `for_caddy_config` became stricter:
+    - A missing `schild.db` refuses a reload, because nobody can read the locks then. A missing row still means that nothing is locked. This replaces the note above.
+    - `hot_path` refuses every change to what it puts in front of a server, and its check for backends without `schild` leaves out no server any more.
+  - Left for a later step: the table is defined in `storage/store`. It can move to its feature, as the tables of the audit log did.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the routes, the reload, the site blocks and the adapter. Everything ran on macOS only; how the listening sockets behave at a reload on Linux was not tried. It was not checked that the new tests for the stricter rules of `hot_path` fail with the old code. `TestNoAttackPassesAReload` failed once on a busy machine with "too few requests for a test" and passed alone.
+- [x] `stream_close_delay` of 5 minutes as a default, with the counters of open streams
+  - The default holds for `upstream.url` too. A Caddy of the operator with the plugin does not get it, because the hooks that change a config do not run there.
+  - An explicit `0` cannot be told from "no value" in the JSON of Caddy, so it becomes 5 minutes. `FEAT-01` says to use `1ms` instead. The same holds for `grace_period` and its 30 seconds.
+  - The metrics are `schild_streams_open`, `schild_streams_on_replaced_config` and `schild_streams_ended_by_reload_total`, each with the label `website`. They count WebSockets only, not event streams or downloads, because `stream_close_delay` acts on nothing else. A request that passes two `schild` handlers counts once.
+  - A stream that a reload ended is recognised by the close frame "going away" (1001) that Caddy writes. An application that sends this frame itself on a replaced config is counted too.
+  - Deviation from section 3.13, question 7: over HTTP/3 the 5 minutes do not hold. By the code of Caddy and quic-go, `grace_period` ends requests over HTTP/3 at a reload, WebSockets included.
+  - Not run yet: the integration tests. WebSockets over HTTP/3 at a reload were only read in the code.
+- [x] `grace_period` of 30 seconds outside a group too
+  - The rule lies in `hot_path/for_caddy_config`, as proposed in section 3.9. It sets the value only where none is set. `cluster` changes the config before `hot_path` (the order of the module IDs), so `cluster.drain.grace_s` wins in a group, and a value of the operator wins everywhere.
+  - Changed: outside a group, requests over HTTP/3 had no limit at a reload and now have 30 seconds. Downloads over HTTP/1.1 and HTTP/2 outlive the grace period at a reload; this was tried once, and no test keeps it.
+  - Deviation from AC-16: a WebSocket over HTTP/2 does not open on a site with `schild`. The gate reads a request to its end first, and an extended CONNECT has no end. By the code the same holds for HTTP/3. Go also takes WebSockets over HTTP/2 only with `GODEBUG=http2xconnect=1`. The test of AC-16 therefore uses a site with `schild off` and sets this variable for its own process. `FEAT-01` lists the gap.
+  - Open: whether WebSockets over HTTP/2 and HTTP/3 shall work on a site with `schild`. The gate would have to treat an extended CONNECT as a request without a body.
+  - Left for the box with the German user docs: `docs/gateway/03-cluster.md` still says that every download, upload or stream breaks off when the grace period is over after a reload. For downloads over HTTP/1.1 and HTTP/2 this is not so.
+  - Not run yet: the integration tests. `TestAStopEndsWithAnOpenWebSocket` takes 30 seconds and is skipped in short mode; it passed once, before this step was put on top of the steps for the events and the audit log. Long downloads and WebSockets over HTTP/3 at a stop were only read in the code.
 
 **The group and the rest**
 
