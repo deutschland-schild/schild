@@ -71,6 +71,7 @@ var (
 		"internal/lib/pagekit",
 		"internal/feature/waf",
 		"internal/feature/hot_path/impl/admission/waitpage",
+		"internal/feature/hot_path/impl/recheck",
 		"internal/feature/hot_path/impl/reload_socket",
 	}
 	// notHotPath lie below one of the hotPathPackages and are not on the hot

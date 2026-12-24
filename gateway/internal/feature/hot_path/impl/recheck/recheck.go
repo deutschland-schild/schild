@@ -1,4 +1,5 @@
-package request_path
+// Package recheck makes one record of a request that is checked more than once.
+package recheck
 
 import (
 	"context"

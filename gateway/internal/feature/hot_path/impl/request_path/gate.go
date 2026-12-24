@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -75,7 +76,7 @@ func (g *Gate) Serve(w http.ResponseWriter, r *http.Request, next http.Handler) 
 
 // ServeChecked is Serve for the Caddy adapter: st (nil: none) is shared by every schild
 // check of the request.
-func (g *Gate) ServeChecked(w http.ResponseWriter, r *http.Request, next http.Handler, st *Recheck) {
+func (g *Gate) ServeChecked(w http.ResponseWriter, r *http.Request, next http.Handler, st *recheck.Recheck) {
 	g.serve(w, r, next, st, "")
 }
 
@@ -83,7 +84,7 @@ func (g *Gate) ServeChecked(w http.ResponseWriter, r *http.Request, next http.Ha
 // of website (ingress mode, FEAT-04): the access lock and crawler control decide
 // by that website, not by a second reading of the Host header. An empty
 // website reads the Host as ServeChecked does.
-func (g *Gate) ServeRouted(w http.ResponseWriter, r *http.Request, next http.Handler, st *Recheck, website string) {
+func (g *Gate) ServeRouted(w http.ResponseWriter, r *http.Request, next http.Handler, st *recheck.Recheck, website string) {
 	g.serve(w, r, next, st, website)
 }
 
@@ -93,7 +94,7 @@ func (g *Gate) ServeRouted(w http.ResponseWriter, r *http.Request, next http.Han
 // decideRequest (the rule decision and stop policies) and handover (the body
 // hand-over and forwarding). A stage that ends the request writes the answer
 // itself.
-func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, st *Recheck, website string) {
+func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, st *recheck.Recheck, website string) {
 	if g.mods.Load().Group.Leaving() {
 		// The node stops soon. A client that keeps connections open through a balancer
 		// leaves before that, and none of its requests is cut (finding F3 of the lab
@@ -176,14 +177,14 @@ func (ev *requestEval) close() {
 // attributes the client: address, optional trusted-proxy request id,
 // geolocation and allowlist. website is that of the Caddy route in ingress mode
 // (ServeRouted), and "" takes the one of the Host header (websiteOf).
-func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *Recheck, website string) *requestState {
+func (g *Gate) start(w http.ResponseWriter, r *http.Request, set *Settings, st *recheck.Recheck, website string) *requestState {
 	state := &requestState{gate: g, mods: g.mods.Load(), recheck: st, place: st.Begin()}
 	state.Request = r
 	facts := &state.Facts
 	facts.Start, facts.EventID, facts.Mode = g.Now(), msg.NewID(), set.Mode
 	facts.Website = g.websiteOf(r, website)
 	if st != nil {
-		state.Request = AsChecked(r)
+		state.Request = recheck.AsChecked(r)
 	}
 	state.sw = statusWriter{ResponseWriter: w, status: http.StatusOK}
 	if r.Body != nil && r.Body != http.NoBody {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 )
 
@@ -147,7 +148,7 @@ func TestStreamsThatAReloadEnded(t *testing.T) {
 // A request that passes two schild handlers is one stream.
 func TestAStreamCountsOncePerRequest(t *testing.T) {
 	g := gateWithStreams(t)
-	st := NewRecheck()
+	st := recheck.NewRecheck()
 	backend := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		conn, _, err := http.NewResponseController(w).Hijack()
 		if err != nil {

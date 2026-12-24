@@ -14,6 +14,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -115,9 +116,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 	mark := markOf(r)
 	// One re-check state per request, shared by every schild evaluation of
 	// it, so a request schild inspects twice counts once (FEAT-11, FEAT-13 amendment).
-	st, _ := caddyhttp.GetVar(r.Context(), recheckVar).(*request_path.Recheck)
+	st, _ := caddyhttp.GetVar(r.Context(), recheckVar).(*recheck.Recheck)
 	if st == nil {
-		st = request_path.NewRecheck()
+		st = recheck.NewRecheck()
 		caddyhttp.SetVar(r.Context(), recheckVar, st)
 	}
 	tw := &trackWriter{ResponseWriter: w}
@@ -179,7 +180,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 }
 
 // recheckVar is the Caddy request variable holding the request's
-// *request_path.Recheck (unexported to configs as passedVar).
+// *recheck.Recheck (unexported to configs as passedVar).
 const recheckVar = "schild.recheck"
 
 // passedVar is the Caddy request variable that marks a request schild has

@@ -25,6 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -420,7 +421,7 @@ func TestBodyOneAdmissionPerRequest(t *testing.T) {
 	defer other.close()
 	e.waitBodies(t, 1)
 
-	st := NewRecheck()
+	st := recheck.NewRecheck()
 	st.NoteBodyAdmitted()
 	r := httptest.NewRequest("POST", "/upload", strings.NewReader("a=1"))
 	r.RemoteAddr = "198.51.100.7:1"

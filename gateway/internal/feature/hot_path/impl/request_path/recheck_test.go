@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -56,7 +57,7 @@ func TestRecheckNestedCountsOnce(t *testing.T) {
 			e, m := recheckEnv(t, decide.ModeAutoblock)
 			backend := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				st := NewRecheck()
+				st := recheck.NewRecheck()
 				e.g.ServeChecked(w, r, http.HandlerFunc(func(w2 http.ResponseWriter, r2 *http.Request) {
 					// A rewrite after the first schild, then schild again.
 					r2.URL.Path, r2.URL.RawQuery = tc.second.path, tc.second.query
@@ -110,7 +111,7 @@ func TestRecheckSequentialCountsOnce(t *testing.T) {
 	for _, second := range []bool{true, false} {
 		e, m := recheckEnv(t, decide.ModeAutoblock)
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			st := NewRecheck()
+			st := recheck.NewRecheck()
 			e.g.ServeChecked(w, r, http.HandlerFunc(func(w2 http.ResponseWriter, r2 *http.Request) {
 				r2.URL.Path = strings.TrimPrefix(r2.URL.Path, "/app") // handle_path strip
 				NoteStatus(w2, 404)

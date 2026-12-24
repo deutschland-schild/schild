@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -45,9 +46,9 @@ type requestState struct {
 	// rulesHaveResult: the rules came to a result, and the findings are one.
 	rulesHaveResult bool
 
-	recheck *Recheck // nil: the request is checked once
-	place   int      // of this check among those of recheck
-	left    bool     // this check has told recheck that it ended
+	recheck *recheck.Recheck // nil: the request is checked once
+	place   int              // of this check among those of recheck
+	left    bool             // this check has told recheck that it ended
 }
 
 // enterDecision replaces every decision before it. The status is that of the answer when the
@@ -106,7 +107,7 @@ func (s *requestState) finish() {
 	}
 	s.enterEnd(s.gate.Now())
 	s.left = true
-	s.recheck.Finish(s.Request.Context(), s.place, FinishedCheck{Request: &s.FinishedRequest, RulesHaveResult: s.rulesHaveResult, Recorder: s})
+	s.recheck.Finish(s.Request.Context(), s.place, recheck.FinishedCheck{Request: &s.FinishedRequest, RulesHaveResult: s.rulesHaveResult, Recorder: s})
 }
 
 // leaveUnfinished ends a check that came to no result: a panic below it.
@@ -117,4 +118,4 @@ func (s *requestState) leaveUnfinished() {
 	}
 }
 
-var _ RecordsRequest = (*requestState)(nil)
+var _ recheck.RecordsRequest = (*requestState)(nil)

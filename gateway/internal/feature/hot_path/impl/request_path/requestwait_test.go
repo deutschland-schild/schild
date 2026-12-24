@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -223,7 +224,7 @@ func TestRequestRecheckCountsOnce(t *testing.T) {
 	e, _, _ := requestEnv(t, decide.ModeObserve, bodylimit.RequestLimits{MaxPerClient: 1, MaxPerNetwork: 1, Max: 1})
 	var during, following, inner atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		st := NewRecheck()
+		st := recheck.NewRecheck()
 		e.g.ServeChecked(w, r, http.HandlerFunc(func(w2 http.ResponseWriter, r2 *http.Request) {
 			r2.URL.Path = "/inner"
 			r2.RequestURI = "/inner"
