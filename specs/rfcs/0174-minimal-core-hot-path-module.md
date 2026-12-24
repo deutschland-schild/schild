@@ -806,6 +806,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 
 - [ ] Feature specs (code location notes, `FEAT-01`), `gateway/ARCHITECTURE.md`, `gateway/CODING_GUIDELINES.md`
 - [ ] One overview of what a module can do beyond `Build`, in `gateway/ARCHITECTURE.md` and on the website under `/developers`: every optional interface of a factory and of a service (`ChangesCaddyConfig`, `AddsSiteBlocks`, `LoadsStoredState`, `HasOwnListener`, …), also those a host module defines for its guests (`ProvidesAgentEndpoints`, `ProvidesDashboardEndpoints`, `HasSharedTables`, `HasPreflightChecks`, `HasGroupJobs`, `HasMetrics`, …), who defines it (the core or which host), when it is called, and one module that has it. A test keeps the overview complete
+- [ ] One way to name what a module can do (decided on 2026-12-24), as pure renames: `Provides<Thing>` with the method `<Thing>()` where the module gives its host something once (`HasPreflightChecks` becomes `ProvidesPreflightChecks`); `<Verb>s<Thing>` with the method `<Verb><Thing>` where the host calls the module at a moment (`ChangesCaddyConfig`); no prefix for the API of a module that others find (`HasGroup` becomes `cluster.Group`), and the large `Shares…` contracts are named after what is shared
 - [ ] German user docs (`schild off`, the name of a website, WebSockets over a reload)
 - [ ] ADR for the lasting rules, with the acceptance of this RFC
 - [ ] Independent review (tier 3)
