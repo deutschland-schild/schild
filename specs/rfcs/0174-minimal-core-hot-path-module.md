@@ -796,7 +796,25 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - The grace period is still set in a group only.
     - Section 3.9 does not describe `CaddyConfigFor` and `ChecksUnknownSites` yet.
   - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the locks, the reload, the routes, the modules and the websites. `schild run`, `schild reload` and `schild ingress validate` were not tried as separate processes, nor a real group with shared certificates and a load balancer that sends PROXY headers. No test reads the locks from `schild.db` while the gateway writes to it under load. The test lab did not run either.
-- [ ] Websites from the site blocks: a website is its name, `schild off`, `schild { name … }`; `core/sites` and `config_file` go; `ingress.unprotected_sites` leaves the schema
+- [x] Websites from the site blocks: a website is its name, `schild off`, `schild { name … }`; `core/sites` and `config_file` go; `ingress.unprotected_sites` leaves the schema
+  - The name of a website is the first host of its site block, or the one in `schild { name … }`. It has lower-case letters, digits, hyphens and dots; `default` is reserved.
+  - Blocks with the same name are one website. Blocks without a name that share a host are joined. Refused are: two names in one block, a name in one `schild` of a block and none in another, and a name in a named route.
+  - `schild off` holds for a whole site block with its `handle_errors`. With a matcher, in a part of the block or next to `schild` it is refused. This settles the part of AC-9 that the step before left open.
+  - `ingress.unprotected_sites` is an unknown key now, and a `schild.yaml` that has it is refused. The numbers of the retired vectors stay unused.
+  - Deviation: the app `schild` does not walk the routes that Caddy has built, as step 4 of section 3.9 says. The core writes the website into the JSON of every `schild` handler before the modules check the config (section 3.13, question 10), so that the checks see it.
+  - Deviation: `schild` without a name in a block without a host still goes by the `Host` of the request, as `schild` in a named route does. An access lock has to cover its names on such a port too.
+  - Deviation: `config_file` is gone as a package, but not what it did, because the commands of the host and the features still read `schild.yaml`. This lies in `core/caddy_config/settings_file.go`.
+  - A Caddy built with the plugin whose sites the operator wrote stays one website. `name` is refused there.
+  - `core/sites` is gone. The websites of a config are one value that never changes, `modules.WebsitesOfConfig`, and `SchildCore` has `Websites` in place of `Sites`. The exception for a false positive lies in the dashboard, its only user.
+  - The counters per website lie in `monitoring`. A website keeps its place there through every reload, and one that is gone keeps it until the next start. A new website takes a free place, or counts in `_other` when none is left. A request that ends after a reload counts for the website it began with, also when that is gone.
+  - `monitoring.Request` has the new field `Website`. `websites.Input.MaxTracked` left the Go contract.
+  - Changed: the old and the new websites are not known side by side during a reload any more. For a moment, a request that goes by its `Host` to a name that only the old config has belongs to no website. Locked websites are not affected, because `accesslock` refuses such a config.
+  - Changed: with the monitoring off, the list of websites says `tracked` for the first 32, whatever `max_tracked` is. The log line `websites` at the start has only their count.
+  - Left for later steps:
+    - ADR-0014 still names `ingress.unprotected_sites`.
+    - Old measuring scripts under `tests/testlab/measure/monitoring` still use `unprotected_sites` and `core/sites`.
+    - Of the German user docs only `docs/gateway/02-betrieb.md` is changed.
+  - Not run yet: the integration tests. Of `internal/core` only selected tests ran, among them the ones for the ingress, the reload, the locks, the websites and the settings, and they ran before this step was put on top of the steps for `waf` and `cluster`. The test lab and `pnpm check` of the dashboards did not run; in the client dashboard, descriptions in the generated API schema and one text were changed by hand. `TestMonitorPerWebsite` failed once, with one estimate of the visitors off, and passed in every run after that; the cause is not known. Worth a look: the old and the new config side by side during a reload with named routes, and the numbers per website after a reload.
 - [ ] Dynamic routes as a table in `schild.db`; several modules may add site blocks
 - [ ] `stream_close_delay` of 5 minutes as a default, with the counters of open streams
 - [ ] `grace_period` of 30 seconds outside a group too
