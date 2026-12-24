@@ -44,6 +44,14 @@ func newTestWAF() *testWAF {
 // wafOf is the module schild.waf of g.
 func wafOf(g *Gate) *testWAF { return g.mods.Load().Inspect.(*testWAF) }
 
+// releasedOf are the clients that the rules of g let pass, none in a build without them.
+func releasedOf(g *Gate) *released_clients.ReleasedClients {
+	if w, ok := g.mods.Load().Inspect.(*testWAF); ok {
+		return w.released
+	}
+	return released_clients.NewReleasedClients()
+}
+
 func (w *testWAF) Released(client netip.Addr, source string, now time.Time) bool {
 	return w.released.Has(client, source, now)
 }
@@ -153,7 +161,7 @@ func useBehaviour(g *Gate, e *behaviour_engine.Engine) {
 // catalogue.
 func useBehaviourWithBots(g *Gate, e *behaviour_engine.Engine, catalogue bots_contract.BotMatcher) {
 	m := *g.mods.Load()
-	m.Behaviour = (&behaviour.EngineForHotPath{Engine: e, Released: wafOf(g).released, Bots: catalogue}).BehaviourStage()
+	m.Behaviour = (&behaviour.EngineForHotPath{Engine: e, Released: releasedOf(g), Bots: catalogue}).BehaviourStage()
 	g.UseModules(m)
 }
 
