@@ -10,12 +10,12 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	clustercontract "github.com/deutschland-schild/schild/contract/cluster"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
@@ -183,14 +183,15 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allow
 
 // SharedValues are the own IPs of the websites, SharedTables those of the operator.
 func (s *AllowlistService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: WebsiteAllowlistKey, ListID: "id", Take: s.takeSharedWebsiteEntries}}
+	return for_cluster.SharedValues(WebsiteAllowlistKey, s)
 }
 
 func (s *AllowlistService) SharedTables() []cluster.SharedTable {
-	return []cluster.SharedTable{{Class: clustercontract.ClassAccess, Name: "allowlist", Taken: func(ctx context.Context) { _ = s.Reload(ctx) }}}
+	return for_cluster.SharedTables(s)
 }
 
-func (s *AllowlistService) takeSharedWebsiteEntries(ctx context.Context, old, value []byte) error {
+// TakeWebsiteEntries takes the entries of the group in place of the stored ones.
+func (s *AllowlistService) TakeWebsiteEntries(ctx context.Context, old, value []byte) error {
 	s.websitesLock.Lock()
 	defer s.websitesLock.Unlock()
 	if err := s.core.Store.Swap(ctx, WebsiteAllowlistKey, old, value); err != nil {
