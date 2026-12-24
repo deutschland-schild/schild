@@ -1,4 +1,4 @@
-package for_preflight
+package impl
 
 import (
 	"fmt"
@@ -9,8 +9,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 
-// Checks are the certificate of the dashboard and who reaches its address.
-func Checks(settings dashboard.ReadsListener) preflight.Checks {
+// PreflightChecks are the certificate of the dashboard and who reaches its address. No service
+// exists before a start, so the factory asks for them.
+func PreflightChecks(settings dashboard.ReadsListener) preflight.Checks {
 	return preflight.Checks{
 		Keys: func(configPath string, report *contract.Report) error {
 			listener, err := settings.ListenerInFile(configPath)

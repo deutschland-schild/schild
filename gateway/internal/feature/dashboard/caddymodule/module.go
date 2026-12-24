@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/for_preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
@@ -67,7 +66,7 @@ func (*DashboardServiceFactory) ListenerInFile(path string) (dashboard.Listener,
 	return impl.ListenerOf(settings), nil
 }
 
-func (m *DashboardServiceFactory) PreflightChecks() preflight.Checks { return for_preflight.Checks(m) }
+func (m *DashboardServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks(m) }
 
 func (m *DashboardServiceFactory) OwnListener() modules.OwnListener {
 	l := m.Listener()

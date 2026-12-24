@@ -250,4 +250,5 @@ var (
 	_ modules.ConnectsToOthers = (*DashboardService)(nil)
 	_ modules.LoadsStoredState = (*DashboardService)(nil)
 	_ modules.AnswersCalls     = (*DashboardService)(nil)
+	_ cluster.HasSharedTables  = (*DashboardService)(nil)
 )
