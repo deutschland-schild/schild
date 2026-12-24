@@ -11,6 +11,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	allowlist_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
@@ -191,7 +192,7 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	}); len(errs) > 0 {
 		t.Fatalf("allowlist set errors: %v", errs)
 	}
-	alsoUse(e.g, Modules{Allowlist: al})
+	alsoUse(e.g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(al)})
 
 	// Website-scoped manual block on siteIPFree should be beaten by its website own IP.
 	useBehaviour(e.g, beh, behaviour.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: siteIPFree.String()})

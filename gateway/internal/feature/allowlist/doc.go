@@ -19,8 +19,9 @@
 //
 // # API
 //
-// Allowlist says whether an address is an own one. The gate asks it for every request, and
-// others ask it too, e.g. so that no own address gets into the firewall of the host.
+// Allowlist says whether an address is an own one. Others ask it, e.g. so that no own
+// address gets into the firewall of the host. The hot path asks for the client of every
+// request (CalledFromHotPath).
 //
 // The entries are changed in three places:
 //

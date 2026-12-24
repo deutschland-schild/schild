@@ -14,8 +14,7 @@ import (
 type Allowlist interface {
 	// Allowed returns the level of addr for a request to website, "" when it is
 	// no own address. ofWebsite: it is one of the website alone, not of the
-	// operator. Without a website only those of the operator count. The gate
-	// asks for every request.
+	// operator. Without a website only those of the operator count.
 	Allowed(addr netip.Addr, website string, now time.Time) (level string, ofWebsite bool)
 	// Overlaps reports whether an own address lies in p.
 	Overlaps(p netip.Prefix, now time.Time) bool
