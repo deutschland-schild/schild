@@ -7,7 +7,7 @@ area: gateway
 issue: "#174"
 pr: ""
 updated: 2026-12-24
-summary: The core keeps the mechanism only (module system, the Caddy app, the way of a config, the entry for commands). The request pipeline becomes the module hot_path, which defines every stage as an interface; a feature brings its code for a stage in its folder for_hot_path. The storage, the logs, the jobs and the metrics become modules that others find. Websites come from the site blocks of the Caddyfile.
+summary: The core keeps the mechanism only (module system, the Caddy app, the way of a config, the entry for commands). The request pipeline becomes the module hot_path, which holds the order of the checks and calls each feature through the one interface CalledFromHotPath of that feature. The storage, the logs, the jobs and the metrics become modules that others find. Websites come from the site blocks of the Caddyfile.
 ---
 
 # RFC-0174: A Minimal Core. The Hot Path, the Storage and the Logs Become Modules
@@ -26,7 +26,7 @@ This RFC builds on RFC-0153 and changes what lies in its `core/`. It does not ch
   - The core as mechanism only, and a test that it imports no feature.
   - The modules `hot_path`, `storage`, `events`, `audit_log`, `jobs`, `metrics`, `preflight`, `blocked_addresses`.
   - `modules.FindRequired` and `modules.FindOrAbsent` in place of `modules.Find`; the step `Load` between `Connect` and `Start`.
-  - The folders `for_<host>` (`for_hot_path`, `for_cluster`, `for_caddy_config`, `for_preflight`) and the interface `CalledFromHotPath`.
+  - The folders `for_<host>` (`for_cluster`, `for_caddy_config`, `for_preflight`) and the interface `CalledFromHotPath`.
   - The finished request in place of `reqInfo`.
   - Websites from the site blocks of the Caddyfile; `schild off`; `schild { name … }`; dynamic routes as a table in `schild.db`.
   - Modules that change and check their own part of Caddy's config.
@@ -58,7 +58,7 @@ gateway/internal/
   feature/
     hot_path/           the way of a request; others require it
       doc.go
-      request_facts.go  finished_request.go  stages.go     the contract
+      request_facts.go  finished_request.go  answer.go     the contract
       caddymodule/      handler, directive schild, wrapper around Caddy's listeners
       for_caddy_config/ no backend without schild, the wrapper in every server
       impl/
@@ -73,8 +73,7 @@ gateway/internal/
     jobs/
     metrics/
     waf/
-      called_from_hot_path.go  what for_hot_path calls of waf
-      for_hot_path/     the code of waf that runs with every request
+      called_from_hot_path.go  what the hot path calls of waf with every request
       for_cluster/      what waf shares in the group
       caddymodule/  impl/  config/  for_dashboard_api/
     behaviour/  accesslock/  crawlers/  humancheck/  geo/  allowlist/
@@ -135,7 +134,7 @@ Only modules that are new or whose cut changes. The other features stay as they 
   func FindOrAbsent[T any](others Others, absent T) (T, error)
   ```
 
-  - The value for "not there" comes from whoever defines the interface, for a stage of the hot path from `feature/hot_path` (`hot_path.NoCrawlerStage`). The core hands it on and does not know what it means.
+  - The value for "not there" comes from whoever defines the interface, for a feature the hot path calls from that feature (`crawlers.NoCrawlers`). The core hands it on and does not know what it means.
   - Two modules of a build for the same task are an error in both functions.
   - In the released binary every search finds the real module. Nobody looks for a module during a request.
   - Features ask each other the same way: `humancheck` finds `bots` in its own `Connect` and asks it itself. The hot path does not pass answers between them.
@@ -167,15 +166,14 @@ Only modules that are new or whose cut changes. The other features stay as they 
 
 ### 3.5 Folders named `for_<host>`
 
-A `for_` folder works the same way everywhere:
+A `for_` folder is for a host that cannot name its guests: an API with the endpoints of many features, the group, the config of Caddy. It works the same way everywhere:
 
 1. *The host defines the contract.* The interface lies in the package of the host, and next to it the value for "not there".
-2. *The folder holds the code that runs in the host.* `feature/waf/for_hot_path` is what `waf` does with every request.
+2. *The folder holds the code that runs in the host.* `feature/waf/for_cluster` is what `waf` shares in the group.
 3. *The service hands it out,* once, when the host fetches it in `Connect`.
 
 | Folder | Host | Holds |
 | --- | --- | --- |
-| `for_hot_path` | `feature/hot_path` | the stage of the feature |
 | `for_dashboard_api`, `for_agent_api`, `for_integration_api` | the API | the endpoints of the feature (RFC-0153) |
 | `for_cluster` | `feature/cluster` | what the feature shares, and how it moves received data into its own structure |
 | `for_caddy_config` | `core/caddy_config` | the rules of the feature for Caddy's config, and the site blocks it adds |
@@ -185,45 +183,36 @@ A `for_` folder works the same way everywhere:
 
 The hot path owns the order of the checks. It stands as code in one place, `impl/request_path`. What a check does belongs to its feature.
 
-- **Four kinds of stage,** each with one verb:
+- **No `for_hot_path` folder** (decided on 2026-12-24). The hot path knows every feature it asks by name, so it needs no contract of its own for them. It calls the feature through its API, as every module calls another one: `hot_path/impl` imports the top package of the feature and finds it in `Connect`.
+- **`CalledFromHotPath`.** The API of a feature for the hot path is one interface. It has this name in every feature and lies in `called_from_hot_path.go` in the top package of the feature, with the value for "not there" next to it. It is the list of the methods that run with requests, and a search for the name shows them for the whole project. The service implements it, and the code lies in `impl`.
 
-  | Verb | What the stage does | Features |
+  ```go
+  // feature/waf/called_from_hot_path.go
+  type CalledFromHotPath interface {
+      // Inspect must not wait, and asks no third party (ADR-0003).
+      Inspect(r *http.Request, facts hot_path.RequestFacts) (hot_path.Inspection, error)
+  }
+
+  // NoWAF inspects nothing. It stands for the module in a build without it.
+  var NoWAF CalledFromHotPath = noWAF{}
+
+  // feature/hot_path/impl: finds it in Connect
+  waf, err := modules.FindOrAbsent(others, waf.NoWAF)
+  ```
+
+- **Four kinds of call,** each with one verb. A stage is one place in the order:
+
+  | Verb | What the feature does | Features |
   | --- | --- | --- |
   | `Lookup` | gives a fact about the request | `geo`, `allowlist` |
   | `Answer` | can answer the request itself | `accesslock`, `blocked_addresses`, `crawlers`, `humancheck`, `behaviour` |
   | `Inspect` | checks the request with its body | `waf` |
   | `Finished` | learns at the end what became of the request | `monitoring`, `behaviour`, `events`, the counters |
 
-- A stage returns one of three results: nothing, "answered", or "would have blocked" with a reason and a source. The third is the same for every stage: the WAF in observe mode, a rate limit that is only observed.
-- The hot path knows every stage by name (`AccessLockStage`, `CrawlerStage`, `HumanCheckStage`, `InspectStage`, …). So the order stays code one can read, and the hot path still imports no feature that brings a stage. Only the listeners at the end are a list without an order.
-
-  ```go
-  // feature/hot_path: the host defines every stage
-  type InspectStage interface {
-      Inspect(r *http.Request, facts RequestFacts) (Inspection, error)
-  }
-
-  // ProvidesInspectStage is a module that inspects requests.
-  type ProvidesInspectStage interface {
-      InspectStage() InspectStage
-  }
-
-  // NoInspectStage inspects nothing. The hot path uses it in a build without such a module.
-  var NoInspectStage ProvidesInspectStage = noInspectStage{}
-
-  // feature/waf/for_hot_path: the code of waf that runs with every request
-  func NewInspectStage(waf waf.CalledFromHotPath, log *slog.Logger) hot_path.InspectStage
-
-  // feature/waf/impl: hands it out
-  func (s *WAFService) InspectStage() hot_path.InspectStage {
-      return for_hot_path.NewInspectStage(s, s.core.Log)
-  }
-  ```
-
-- **Two rules show what runs with every request:**
-  - During a request the hot path calls code of `for_hot_path` folders only, never a method of a service.
-  - A `for_hot_path` folder imports no `impl`, no database and no management. An import test checks it.
-- **`CalledFromHotPath`.** What the folder needs of its feature it gets as one interface. It has this name in every feature and lies in `called_from_hot_path.go` in the top package of the feature. It is the list of the methods that run with requests, and a search for the name shows them for the whole project.
+- A stage returns one of three results: nothing, "answered", or "would have blocked" with a reason and a source. The third is the same for every stage: the WAF in observe mode, a rate limit that is only observed. These types lie in the top package of `hot_path`.
+- **The imports have no cycle.** `hot_path/impl` imports the top package of a feature. The feature imports the top package of `hot_path` for `RequestFacts` and the results. The top package of `hot_path` imports a feature only for a type that stands in `RequestFacts` (`geo.GeoInfo`), and such a feature needs nothing of the hot path.
+- Only the listeners at the end are a list without an order. The hot path cannot name them, so it defines their interface itself, and a listener registers.
+- **One rule shows what runs with every request:** during a request the hot path calls a feature through its `CalledFromHotPath` only, and imports of a feature only the top package. An import test checks the second part.
 - **What passes between stages.** No free bag travels on the request. Three ways are enough:
   - *Facts of the request* (`RequestFacts`): address, country, website, time. Only the hot path writes them.
   - *Visible return values:* when a later stage needs the result of an earlier one, the handover stands in the code of the order.
@@ -472,7 +461,7 @@ The order is free; this one keeps every step small. Each step is a commit or a f
 1. `FindRequired`, `FindOrAbsent` and `Load`; `Find` goes.
 2. `storage`, `jobs`, `metrics` as modules; the core opens no database.
 3. `events` and `audit_log`.
-4. `hot_path`: first the module with today's gate inside, then one stage after the other into its `for_hot_path`, the WAF last. Then `reqInfo` splits.
+4. `hot_path`: first the module with today's gate inside, then one stage after the other behind the `CalledFromHotPath` of its feature, the WAF last. Then `reqInfo` splits.
 5. The hooks for Caddy's config and the folders `for_caddy_config`.
 6. Websites from site blocks; dynamic routes as a table.
 7. `cluster`: `for_cluster`, then its rest out of the core.
@@ -497,7 +486,7 @@ The order is free; this one keeps every step small. Each step is a commit or a f
 Each criterion maps 1:1 to at least one automated test in the implementation PR.
 
 - **AC-1:** *The core imports no feature.* Given the architecture test in `gateway/`, then no package under `internal/core` imports a package under `internal/feature`, and the list of exceptions is empty.
-- **AC-2:** *The hot path imports no stage.* Given the same test, then `feature/hot_path` imports no feature that brings a stage, and of `events` only the contract; and no `for_hot_path` folder imports an `impl` package, the storage or a management API.
+- **AC-2:** *The hot path imports contracts only.* Given the same test, then `feature/hot_path` imports of every other feature only the top package, and during a request it calls a feature through its `CalledFromHotPath` only; no feature has a `for_hot_path` folder.
 - **AC-3:** *A required module is named.* Given a build without `hot_path` or without `storage`, when a config loads, then the load is refused with an error that names the missing module.
 - **AC-4:** *A build without a stage runs.* Given a build without `crawlers`, when a request arrives, then it passes that stage as if the module had nothing to say, and every other stage runs.
 - **AC-5:** *No stage is absent in the released build.* Given `caddyplugin/standard`, when the hot path has connected, then none of its stages is the value for "not there".
@@ -521,7 +510,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
   - No new personal data. The finished request holds what `reqInfo` holds today, and it lives as long as the request.
 - **Hot-path impact:**
   - Modules are looked up while a config is built, never per request. A stage is one interface call.
-  - No synchronous SQLite write per request: a `for_hot_path` folder cannot import the storage (AC-2), and listeners write through a queue (`ADR-0002`, `ADR-0003`).
+  - No synchronous SQLite write per request: no method of a `CalledFromHotPath` writes to the storage, and listeners write through a queue (`ADR-0002`, `ADR-0003`).
   - The guard around a body, the bounded slots of the WAF and its time limits stay as they are.
 - **Failure mode & rollback:**
   - A config that fails in `Build`, `Connect`, `Load` or a check is refused as a whole, and the running one stays.
@@ -532,7 +521,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
   - *Threat 2 — A module takes the protection off a website through Caddy's config.* Changing the JSON could remove the `schild` handler of another site. **Mitigation:** every change comes before every check, and "no backend without `schild`" checks the end result (AC-9, AC-11). Modules are compiled in and reviewed; none is loaded at run time.
   - *Threat 3 — A module's site block takes over a host.* **Mitigation:** site blocks only, a host claimed twice is refused (AC-12), and the full check runs on the combined text.
   - *Threat 4 — A lock is lost between check and swap.* **Mitigation:** changes of locks wait from before the check to the end of the swap (`PausesChangesDuringReload`, AC-13).
-  - *Threat 5 — Slow or blocking work moves into the request.* A feature could call its service, and through it the database, from its stage. **Mitigation:** the import rule of `for_hot_path` and the one interface `CalledFromHotPath`, which a reviewer reads as the list of what runs with requests (AC-2).
+  - *Threat 5 — Slow or blocking work moves into the request.* A feature could call its service, and through it the database, from its stage. **Mitigation:** the one interface `CalledFromHotPath`, which a reviewer reads as the list of what runs with requests (AC-2), and the existing tests for allocations and time per request. Since 2026-12-24 no import rule stands behind it: the code of a stage lies in `impl`, which may import the storage.
   - *Threat 6 — A stream outlives its checks.* A WebSocket that stays open for 5 minutes after a reload runs on the config before: what the new config changes for its website (a site that is gone, a `schild off` that became `schild`) does not reach it until the delay ends. **Accepted on 2026-12-23:** at most 5 minutes on the config before are enough, and a reload does not end the streams of a website it locks or removes. An operator who needs less sets `stream_close_delay` for that `reverse_proxy`. Today a reload ends such a stream.
 
 ## 6. Verification & Documentation Plan
@@ -545,7 +534,7 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 - **Living Feature Spec(s) to update:** `specs/features/ingress-and-proxy.md` (`FEAT-01`), and the code location notes of every spec whose code moves
 - **Architecture docs to update:** `gateway/ARCHITECTURE.md`; `gateway/CODING_GUIDELINES.md` (the `for_<host>` folders, `CalledFromHotPath`, `FindRequired` and `FindOrAbsent`), with the step that builds each
 - **German user docs to update:** `docs/gateway/` (`schild off`, the name of a website, WebSockets over a reload in `02-betrieb.md`)
-- **ADRs created or superseded:** a new ADR with the acceptance of this RFC, for the rules that last: the core is mechanism only and imports no feature; the host defines the contract of a `for_<host>` folder; during a request only `for_hot_path` code runs. An ADR has no draft state, so there is no file yet.
+- **ADRs created or superseded:** a new ADR with the acceptance of this RFC, for the rules that last: the core is mechanism only and imports no feature; the host defines the contract of a `for_<host>` folder; during a request the hot path calls a feature through its `CalledFromHotPath` only. An ADR has no draft state, so there is no file yet.
 
 ## 7. Progress
 
@@ -727,6 +716,8 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 - [ ] The listeners at the end (`Finished`): `monitoring`, `behaviour`, `events`, the counters
 - [ ] `reqInfo` split into finished request, working state and state of the stages; `emit` in `events`
 - [ ] The import tests: the hot path imports no stage, no `for_hot_path` folder imports `impl`, storage or management
+- [ ] The `for_hot_path` folders fold into `impl`, and the hot path calls `CalledFromHotPath` directly (section 3.6)
+  - Decided on 2026-12-24, after the stages above were built: the stage of `geo` was a wrapper that only changed a type. The boxes above stand as they were built. This step takes the stage interfaces out of `hot_path` again and replaces the import tests of the box before.
 
 **Caddy's config and websites**
 
