@@ -52,7 +52,7 @@ func (a *Analysis) Sum(best int) {
 func (a *Analysis) pickTop(best int, any bool) {
 	if best >= 0 {
 		a.TopMsg = a.Matches[best].Msg
-		a.Category = category(a.Matches[best])
+		a.Category = a.Matches[best].category()
 		return
 	}
 	if a.HasHub && any {
@@ -117,7 +117,7 @@ func (a *Analysis) score() int {
 
 var notInCategoryRe = regexp.MustCompile(`[^a-z0-9-]+`)
 
-func category(m Match) string {
+func (m Match) category() string {
 	if m.Source == "local" {
 		return "local-rule"
 	}
