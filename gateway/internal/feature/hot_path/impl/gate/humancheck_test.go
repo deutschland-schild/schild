@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -121,8 +122,8 @@ func TestHumanCheckMoments(t *testing.T) {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourObserve}}
-	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}),
-		behaviour.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: blocked})
+	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
+	blockForWebsite(e.g, blocked_addresses.BlockedAddress{ID: "wb-1", Website: "shop.example", IP: blocked})
 
 	var asked []hot_path.RequestFacts
 	var overLimit []bool
@@ -196,7 +197,8 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	alsoUse(e.g, Modules{Allowlist: allowlist_for_hot_path.NewAllowlistStage(al)})
 
 	// Website-scoped manual block on siteIPFree should be beaten by its website own IP.
-	useBehaviour(e.g, beh, behaviour.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: siteIPFree.String()})
+	useBehaviour(e.g, beh)
+	blockForWebsite(e.g, blocked_addresses.BlockedAddress{ID: "wb-1", Website: "shop.example", IP: siteIPFree.String()})
 
 	// Operator manual blocks on both opIP and siteIP.
 	now := time.Now()

@@ -270,9 +270,8 @@ func (m *BehaviourService) settingsChanged(ctx context.Context) {
 	}
 }
 
-// SharedValues are the changed settings and the blocks for one website.
 func (m *BehaviourService) SharedValues() []cluster.SharedValue {
-	return for_cluster.SharedValues(for_cluster.Keys{RateLimits: rateLimitsKey, RuntimeConfig: runtimeConfigKey, WebsiteBlocks: websiteBlocksKey}, m)
+	return for_cluster.SharedValues(for_cluster.Keys{RateLimits: rateLimitsKey, RuntimeConfig: runtimeConfigKey}, m)
 }
 
 // TakeRateLimits takes the limits of the group in place of those made here.

@@ -42,6 +42,7 @@ func TestOrderOfTheFirstSync(t *testing.T) {
 	ofOtherModules := []string{
 		"settings/access_protections_v1",
 		"settings/website_allowlist_v1",
+		"settings/website_blocks_v1",
 		"settings/crawler_policies_v1",
 		"settings/human_check_v1",
 		"settings/host_accepted",

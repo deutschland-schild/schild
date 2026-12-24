@@ -45,10 +45,6 @@ const (
 	OpListExceptions   = "listExceptions"
 	OpCreateException  = "createException"
 	OpRemoveException  = "removeException"
-	OpListBlocks       = "listBlocks"
-	OpCreateBlock      = "createBlock"
-	OpRemoveBlock      = "removeBlock"
-	OpReleaseBlock     = "releaseBlock"
 	OpListChanges      = "listChanges"
 )
 
@@ -56,9 +52,6 @@ const (
 var auditActionOfWrite = map[string]string{
 	OpCreateException: "rule_exception.set",
 	OpRemoveException: "rule_exception.remove",
-	OpCreateBlock:     "block.set",
-	OpRemoveBlock:     "block.lift",
-	OpReleaseBlock:    "block.lift",
 }
 
 // Operations lists the operations the server serves: pattern -> id, the
@@ -115,15 +108,11 @@ func (s *IntegrationAPIService) mountReadRoutes(h func(string, operation, http.H
 	h("GET "+prefix+"/events/{event}/exception", operation{id: OpSuggestException, calledBy: bySession, capability: contract.CapEventsRead}, s.suggestException)
 }
 
-// mountControlRoutes serves the rule exceptions and blocks of one website.
+// mountControlRoutes serves the rule exceptions of one website.
 func (s *IntegrationAPIService) mountControlRoutes(h func(string, operation, http.HandlerFunc)) {
 	h("GET "+prefix+"/exceptions", operation{id: OpListExceptions, calledBy: bySession, capability: contract.CapExceptionsWrite}, s.listExceptions)
 	h("POST "+prefix+"/exceptions", operation{id: OpCreateException, calledBy: bySession, capability: contract.CapExceptionsWrite, write: true}, s.createException)
 	h("POST "+prefix+"/exceptions/{id}/remove", operation{id: OpRemoveException, calledBy: bySession, capability: contract.CapExceptionsWrite, write: true}, s.removeException)
-	h("GET "+prefix+"/blocks", operation{id: OpListBlocks, calledBy: bySession, anyOf: []string{contract.CapBlocksWrite, contract.CapBlocksRelease}}, s.listBlocks)
-	h("POST "+prefix+"/blocks", operation{id: OpCreateBlock, calledBy: bySession, capability: contract.CapBlocksWrite, write: true}, s.createBlock)
-	h("DELETE "+prefix+"/blocks/{id}", operation{id: OpRemoveBlock, calledBy: bySession, capability: contract.CapBlocksWrite, write: true}, s.removeBlock)
-	h("POST "+prefix+"/blocks/{incident}/release", operation{id: OpReleaseBlock, calledBy: bySession, capability: contract.CapBlocksRelease, write: true}, s.releaseBlock)
 }
 
 // mountChangeRoutes registers the change list, which a session of any
@@ -136,10 +125,12 @@ func (s *IntegrationAPIService) mountChangeRoutes(h func(string, operation, http
 func (s *IntegrationAPIService) mountModuleRoutes(h func(string, operation, http.HandlerFunc)) {
 	for _, m := range s.endpoints {
 		for _, rt := range m.IntegrationEndpoints() {
-			op := operation{id: rt.Operation, calledBy: bySession, capability: rt.Capability, write: rt.Change != "", change: rt.Change}
+			op := operation{id: rt.Operation, calledBy: bySession, capability: rt.Capability, anyOf: rt.AnyOf, write: rt.Change != "", change: rt.Change}
 			h(rt.Method+" "+prefix+rt.Path, op, func(w http.ResponseWriter, r *http.Request) {
 				c, key := callerOf(r).session, callerOf(r).key
-				rt.Handler(w, r, integrationapi.Call{Website: c.Website, Actor: c.Actor, KeyID: key.ID, KeyLabel: key.Label, CountChange: func() bool { return s.countChange(w, r) }})
+				rt.Handler(w, r, integrationapi.Call{Website: c.Website, Actor: c.Actor, KeyID: key.ID, KeyLabel: key.Label,
+					SeeClient: func(address string) integrationapi.Client { return s.clientSeenBy(c, address) }, FullAddresses: c.Addresses == contract.AddressesFull,
+					CountChange: func() bool { return s.countChange(w, r) }})
 			})
 		}
 	}

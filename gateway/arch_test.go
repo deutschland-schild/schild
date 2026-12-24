@@ -31,6 +31,7 @@ var (
 		"internal/feature/accesslock",
 		"internal/feature/allowlist",
 		"internal/feature/behaviour",
+		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
 		"internal/feature/cluster",
 		"internal/feature/crawlers",
@@ -71,6 +72,7 @@ var (
 	// their exchange with the group runs there too, and the blocks of clients are
 	// stored there.
 	notHotPath = []string{
+		"internal/feature/behaviour/for_integration_api",
 		"internal/feature/behaviour/impl",
 		"internal/feature/waf/for_cluster",
 		"internal/feature/waf/impl",
@@ -91,6 +93,7 @@ var (
 		"internal/feature/agentapi",
 		"internal/feature/allowlist",
 		"internal/feature/behaviour",
+		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
 		"internal/feature/cluster",
 		"internal/feature/crawlers",
@@ -120,6 +123,7 @@ var (
 		"internal/feature/agentapi",
 		"internal/feature/allowlist",
 		"internal/feature/behaviour",
+		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
 		"internal/feature/cluster",
 		"internal/feature/crawlers",

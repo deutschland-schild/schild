@@ -8,7 +8,8 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
+	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -21,7 +22,7 @@ const (
 	RuleStateByKey      = waf.RuleOwnersKey
 	RuleExceptionsKey   = ruleExceptionsKey
 	WebsiteAllowlistKey = allowlist.WebsiteAllowlistKey
-	WebsiteBlocksKey    = "website_blocks_v1" // of schild.behaviour
+	WebsiteBlocksKey    = blocked_addresses.StoreKey
 )
 
 // TakeRulesOfGroup is what the group does with changed settings of the rules, in a build
@@ -50,17 +51,17 @@ func (gw *Gateway) RemoveRuleException(ctx context.Context, key string, rules []
 }
 
 // WebsiteBlocks is the list of the blocks set by hand for a website.
-func (gw *Gateway) WebsiteBlocks(ctx context.Context, website string) []behaviour.WebsiteBlock {
-	return gw.behaviour().BlocksOfWebsite(ctx, website)
+func (gw *Gateway) WebsiteBlocks(ctx context.Context, website string) []blocked_addresses_contract.BlockedAddress {
+	return gw.blockedAddresses().BlockedFor(ctx, website)
 }
 
 // AddWebsiteBlock is createBlock of the integration API.
-func (gw *Gateway) AddWebsiteBlock(ctx context.Context, website, ip, reason string, d time.Duration) (behaviour.WebsiteBlock, error) {
-	return gw.behaviour().AddWebsiteBlock(ctx, behaviour.WebsiteBlock{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
+func (gw *Gateway) AddWebsiteBlock(ctx context.Context, website, ip, reason string, d time.Duration) (blocked_addresses_contract.BlockedAddress, error) {
+	return gw.blockedAddresses().Block(ctx, blocked_addresses_contract.BlockedAddress{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
 }
 
 // RemoveWebsiteBlock is deleteBlock of the integration API.
 func (gw *Gateway) RemoveWebsiteBlock(ctx context.Context, website, id string) (found bool, err error) {
-	found, _, err = gw.behaviour().RemoveWebsiteBlock(ctx, website, id)
+	found, _, err = gw.blockedAddresses().Unblock(ctx, website, id)
 	return found, err
 }

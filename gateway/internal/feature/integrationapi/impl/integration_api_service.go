@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/config"
@@ -54,11 +53,9 @@ type IntegrationAPIService struct {
 	gatewayPseudonymKey []byte
 
 	// Of other modules, from Connect. store is schild.db, and portalKeys are the keys in it.
-	// blocks and pages are nil in a build without the
-	// module.
+	// pages is nil in a build without the module.
 	store      *store.Store
 	portalKeys *portal_api_keys.Store
-	blocks     behaviour.WebsiteBlocks
 	pages      dashboard.Pages
 	// monitoringNumbers are the history of every gateway of the group, nil without a
 	// monitoring that counts.
@@ -81,7 +78,7 @@ type listener struct {
 }
 
 // NewIntegrationAPIService reads through the same stores as the dashboard, with the
-// website of the session in every query, and writes rule exceptions and blocks as the
+// website of the session in every query, and writes rule exceptions as the
 // portal key.
 func NewIntegrationAPIService(settings config.IntegrationAPIConfig, core modules.SchildCore, state *IntegrationAPIState) *IntegrationAPIService {
 	return &IntegrationAPIService{settings: settings, core: core, sites: core.Sites, auditLog: core.Audit, log: core.Log,
@@ -95,14 +92,13 @@ func (s *IntegrationAPIService) Connect(others modules.Others) error {
 	}
 	s.store = found.Database()
 	s.portalKeys = portal_api_keys.NewStore(s.store)
-	errs := make([]error, 3)
+	errs := make([]error, 2)
 	var counting monitoring.Monitoring
 	counting, errs[0] = modules.FindOrAbsent(others, monitoring.NoMonitoring)
 	if n := counting.Numbers(); n != nil {
 		s.monitoringNumbers = n.Group()
 	}
-	s.blocks, errs[1] = modules.FindOrAbsent[behaviour.WebsiteBlocks](others, nil)
-	s.pages, errs[2] = modules.FindOrAbsent[dashboard.Pages](others, nil)
+	s.pages, errs[1] = modules.FindOrAbsent[dashboard.Pages](others, nil)
 	s.endpoints = modules.All[integrationapi.ProvidesIntegrationEndpoints](others)
 	return errors.Join(errs...)
 }

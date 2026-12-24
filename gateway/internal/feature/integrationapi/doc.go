@@ -7,8 +7,8 @@
 // website a portal can:
 //
 //   - read traffic and events (e.g. a report of the last 7 days)
-//   - set rule exceptions and blocks, and release a client
-//   - use what other modules add (e.g. the allowlist, access protection)
+//   - set rule exceptions
+//   - use what other modules add (e.g. blocks, the allowlist, access protection)
 //
 // # API
 //

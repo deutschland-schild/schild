@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/group_blocks"
+	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 	monitoringimpl "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
@@ -45,7 +46,13 @@ func (gw *Gateway) behaviour() *impl.BehaviourService {
 	return m
 }
 
-// Engine is the engine of that module.
+// blockedAddresses is the module schild.blocked_addresses of the config that runs.
+func (gw *Gateway) blockedAddresses() *blocked_addresses.BlockedAddressesService {
+	m, _ := modules.FindRequired[*blocked_addresses.BlockedAddressesService](gw.modules.Load().running)
+	return m
+}
+
+// Engine is the engine of the module schild.behaviour.
 func (gw *Gateway) Engine() *behaviour_engine.Engine { return gw.behaviour().Engine }
 
 // gatewayOf is the gateway a module got c from.

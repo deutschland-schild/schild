@@ -57,7 +57,9 @@ type Modules struct {
 	// AccessLock comes before everything that could pass a request on (FEAT-09).
 	AccessLock hot_path.AccessLockStage
 	Crawlers   hot_path.CrawlerStage
-	HumanCheck hot_path.HumanCheckStage
+	// BlockedAddresses is not asked for an own address.
+	BlockedAddresses hot_path.BlockedAddressesStage
+	HumanCheck       hot_path.HumanCheckStage
 
 	// Bots tells who a client claims to be and whether that is true. nil
 	// without its module: then nobody is verified and nobody an impersonator.
@@ -76,11 +78,12 @@ type Modules struct {
 // NoModules is a build without any of them.
 func NoModules() Modules {
 	return Modules{
-		Geo:        hot_path.NoGeoStage.GeoStage(),
-		Allowlist:  hot_path.NoAllowlistStage.AllowlistStage(),
-		AccessLock: hot_path.NoAccessLockStage.AccessLockStage(),
-		Crawlers:   hot_path.NoCrawlerStage.CrawlerStage(),
-		HumanCheck: hot_path.NoHumanCheckStage.HumanCheckStage(),
+		Geo:              hot_path.NoGeoStage.GeoStage(),
+		Allowlist:        hot_path.NoAllowlistStage.AllowlistStage(),
+		AccessLock:       hot_path.NoAccessLockStage.AccessLockStage(),
+		Crawlers:         hot_path.NoCrawlerStage.CrawlerStage(),
+		BlockedAddresses: hot_path.NoBlockedAddressesStage.BlockedAddressesStage(),
+		HumanCheck:       hot_path.NoHumanCheckStage.HumanCheckStage(),
 	}
 }
 

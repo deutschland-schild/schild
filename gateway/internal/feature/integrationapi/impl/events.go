@@ -16,6 +16,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/events"
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -23,32 +24,20 @@ type Event struct {
 	ID   string `json:"id"`
 	Time string `json:"time"`
 	// Kind is request, block, unblock, behaviour or rate_limit.
-	Kind             string   `json:"kind"`
-	Outcome          string   `json:"outcome,omitempty"`
-	WouldBlockReason string   `json:"would_block_reason,omitempty"`
-	Client           Client   `json:"client"`
-	Method           string   `json:"method,omitempty"`
-	Host             string   `json:"host,omitempty"`
-	Path             string   `json:"path,omitempty"`
-	UserAgent        string   `json:"user_agent,omitempty"`
-	Status           int      `json:"status,omitempty"`
-	Score            int      `json:"score,omitempty"`
-	Rules            []string `json:"rules"`
-	Incident         string   `json:"incident,omitempty"`
-	Summary          string   `json:"summary,omitempty"`
-	Matches          []Match  `json:"matches,omitempty"`
-}
-
-// Client of an event. Address is set only in a session with addresses full,
-// and only while the gateway still keeps it (retention.raw_ip_days).
-type Client struct {
-	Network   string `json:"network,omitempty"`
-	Pseudonym string `json:"pseudonym,omitempty"`
-	Address   string `json:"address,omitempty"`
-	Country   string `json:"country,omitempty"`
-	ASN       uint32 `json:"asn,omitempty"`
-	ASOrg     string `json:"as_org,omitempty"`
-	NetClass  string `json:"net_class,omitempty"`
+	Kind             string                `json:"kind"`
+	Outcome          string                `json:"outcome,omitempty"`
+	WouldBlockReason string                `json:"would_block_reason,omitempty"`
+	Client           integrationapi.Client `json:"client"`
+	Method           string                `json:"method,omitempty"`
+	Host             string                `json:"host,omitempty"`
+	Path             string                `json:"path,omitempty"`
+	UserAgent        string                `json:"user_agent,omitempty"`
+	Status           int                   `json:"status,omitempty"`
+	Score            int                   `json:"score,omitempty"`
+	Rules            []string              `json:"rules"`
+	Incident         string                `json:"incident,omitempty"`
+	Summary          string                `json:"summary,omitempty"`
+	Matches          []Match               `json:"matches,omitempty"`
 }
 
 // Match is a rule that matched (getEvent only).
@@ -330,12 +319,12 @@ func (s *IntegrationAPIService) event(session *contract.Claims, e *store.EventRo
 // /48) and a pseudonym of this website, and the address itself only in a
 // session with addresses full. An address the gateway no longer keeps is
 // nothing.
-func (s *IntegrationAPIService) clientSeenBy(session *contract.Claims, ip string) Client {
+func (s *IntegrationAPIService) clientSeenBy(session *contract.Claims, ip string) integrationapi.Client {
 	a, err := netip.ParseAddr(ip)
 	if err != nil {
-		return Client{}
+		return integrationapi.Client{}
 	}
-	out := Client{Network: contractapi.ClientNet(a), Pseudonym: contractapi.ClientPseudonym(s.pseudonymKey(session.Website), a)}
+	out := integrationapi.Client{Network: contractapi.ClientNet(a), Pseudonym: contractapi.ClientPseudonym(s.pseudonymKey(session.Website), a)}
 	if session.Addresses == contract.AddressesFull {
 		out.Address = a.Unmap().String()
 	}
