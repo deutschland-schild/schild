@@ -1,5 +1,5 @@
 // Package coreonly tests the plugin as a build without package standard has
-// it: the core and no module. It is a package of its own because importing a
+// it: the core and the hot path, which every build needs, and no other module. It is a package of its own because importing a
 // module, as other tests do, registers it for the whole test binary.
 package coreonly
 
@@ -7,10 +7,12 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -24,16 +26,17 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
-func withModules(cfg []byte, list string) []byte {
-	return bytes.Replace(cfg, []byte(`"modules":{}`), []byte(`"modules":`+list), 1)
+// withModule puts another module next to the hot path.
+func withModule(cfg []byte, module string) []byte {
+	return bytes.Replace(cfg, []byte(`"modules":{"hot_path":{}}`), []byte(`"modules":{"hot_path":{},`+module+`}`), 1)
 }
 
 // TestCoreHasNoModules: the plugin without package standard registers no
-// module. It serves the website, and nothing inspects the requests. Settings of a
+// module besides the hot path that this package imports. It serves the website, and nothing inspects the requests. Settings of a
 // module are refused.
 func TestCoreHasNoModules(t *testing.T) {
-	if n := len(caddyplugin.Modules()); n != 0 {
-		t.Fatalf("%d modules in the core", n)
+	if ids := slices.Collect(maps.Keys(caddyplugin.Modules())); !slices.Equal(ids, []string{"schild.hot_path"}) {
+		t.Fatalf("modules %v, want the hot path alone", ids)
 	}
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") }))
 	t.Cleanup(backend.Close)
@@ -64,7 +67,7 @@ func TestCoreHasNoModules(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		inGroup := withModules(cfg, `{"cluster":`+group+`}`)
+		inGroup := withModule(cfg, `"cluster":`+group)
 		if err := caddy.Load(inGroup, true); err == nil || !strings.Contains(err.Error(), "schild.cluster") {
 			t.Fatalf("%v, want an error that names the module", err)
 		}

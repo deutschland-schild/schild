@@ -15,16 +15,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -50,9 +48,11 @@ type moduleSet struct {
 	// through them.
 	factories map[string]modules.SchildServiceFactory
 	running   modules.Others
-	gate      gate.Modules // those the gate asks
-	bots      bots.Bots    // the bot catalogue, nil without its module
-	rules     waf.Rules    // schild.waf, nil without it
+	hotPath   hot_path.HotPath
+	bots      bots.Bots // the bot catalogue, nil without its module
+	rules     waf.Rules // schild.waf, nil without it
+	// behaviour is schild.behaviour as the core asks it for its settings, nil without it.
+	behaviour behaviour.KeepsSettings
 	// metrics is schild.metrics.
 	metrics metrics.HasMetrics
 	// monitoring is schild.monitoring.
@@ -85,6 +85,10 @@ func (set *moduleSet) sameSettings(settings map[string]json.RawMessage) bool {
 	return maps.EqualFunc(set.settings, settings, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) })
 }
 
+// HotPath is the module of the config that runs. Every config has one: connect refuses
+// others.
+func (gw *Gateway) HotPath() hot_path.HotPath { return gw.modules.Load().hotPath }
+
 // core is what the modules of this gateway get now.
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
@@ -102,7 +106,8 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			return gw.Config()
 		},
 		ForIntegrationAPI: gw.forIntegrationAPI(), ForWAF: gw.forWAF(),
-		ForBehaviour: modules.ForBehaviour{Released: gw.Released, Incident: gw.Gate.QueueIncident, SettingsChanged: gw.noteChangedSettings}, ForMonitoring: gw.forMonitoring(),
+		ForBehaviour: modules.ForBehaviour{Released: gw.Released, Incident: func(incident *store.Incident) { gw.HotPath().QueueIncident(incident) }, SettingsChanged: gw.noteChangedSettings}, ForMonitoring: gw.forMonitoring(),
+		ForHotPath:  modules.ForHotPath{Resolver: gw.resolver, RulesOff: func() bool { return !gw.rulesOn.Load() }, Counters: gw.counters, Released: gw.Released, Summary: gw.addSummary},
 		ForAgentAPI: gw.forAgentAPI(), ForDashboard: gw.forDashboard}
 }
 
@@ -140,43 +145,25 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 }
 
 // connect looks up who does what among the modules that were built: for the core in the
-// fields of set, and for the modules that call others. Nobody searches later. The gate
-// compares its modules with nil, so what it asks is nil in a build without the module.
+// fields of set, and for the modules that call others. Nobody searches later.
 func (set *moduleSet) connect() (err error) {
-	set.gate.Guards = modules.All[modules.Guard](set.running)
-	if set.gate.Crawlers, err = modules.FindOrAbsent[crawlers.CrawlerControl](set.running, nil); err != nil {
+	if set.hotPath, err = modules.FindRequired[hot_path.HotPath](set.running); err != nil {
 		return err
 	}
-	if set.gate.Geo, err = modules.FindOrAbsent[geo.Geo](set.running, nil); err != nil {
-		return err
-	}
-	if set.gate.HumanCheck, err = modules.FindOrAbsent[humancheck.HumanCheck](set.running, nil); err != nil {
-		return err
-	}
-	if set.gate.Allowlist, err = modules.FindOrAbsent[allowlist.Allowlist](set.running, nil); err != nil {
-		return err
-	}
-	if set.gate.Behaviour, err = modules.FindOrAbsent[behaviour.Behaviour](set.running, nil); err != nil {
+	if set.behaviour, err = modules.FindOrAbsent[behaviour.KeepsSettings](set.running, nil); err != nil {
 		return err
 	}
 	if set.bots, err = modules.FindOrAbsent[bots.Bots](set.running, nil); err != nil {
 		return err
 	}
-	set.gate.Bots = set.bots
 	if set.rules, err = modules.FindOrAbsent[waf.Rules](set.running, nil); err != nil {
 		return err
-	}
-	if set.rules != nil { // a nil pointer is no nil interface
-		set.gate.WAF = set.rules
 	}
 	if set.metrics, err = modules.FindOrAbsent(set.running, metrics.NoMetrics); err != nil {
 		return err
 	}
 	if set.monitoring, err = modules.FindOrAbsent(set.running, monitoring.NoMonitoring); err != nil {
 		return err
-	}
-	if n := set.monitoring.Numbers(); n != nil {
-		set.gate.Monitoring = n
 	}
 	if set.allowlist, err = modules.FindOrAbsent(set.running, allowlist.NoAllowlist); err != nil {
 		return err
@@ -233,7 +220,7 @@ func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
 	gw.modules.Store(set)
 	set.group.TakeOver()
 	gw.handover.Unlock()
-	gw.Gate.UseModules(set.gate)
+	set.hotPath.TakeOver()
 }
 
 // start starts all modules, in the order of their StartSlot.

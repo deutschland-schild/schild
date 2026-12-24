@@ -45,7 +45,7 @@ func TestHealthHandlerReflectsReadinessAndDoesNotExposeMetrics(t *testing.T) {
 
 	// Not-ready state (e.g. drain or clock skew): /health and /readyz return 503,
 	// while /healthz (process liveness) remains 200.
-	h.Gateway.Gate.SetReady(false)
+	apptest.GateOf(h.Gateway).SetReady(false)
 	for _, path := range []string{"/health", "/readyz"} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -117,7 +117,7 @@ func TestHealthListenerTakesAProxyHeader(t *testing.T) {
 	}
 	for _, hd := range headers {
 		t.Run(hd.name, func(t *testing.T) {
-			h.Gateway.Gate.SetReady(true)
+			apptest.GateOf(h.Gateway).SetReady(true)
 			for _, path := range []string{"/readyz", "/health", "/healthz"} {
 				if code, body := ask(t, hd.prefix, path); code != http.StatusOK || body != "ok" {
 					t.Fatalf("GET %s while ready: %d %q, want 200 ok", path, code, body)
@@ -127,7 +127,7 @@ func TestHealthListenerTakesAProxyHeader(t *testing.T) {
 			if code, _ := ask(t, hd.prefix, "/metrics"); code != http.StatusNotFound {
 				t.Fatalf("GET /metrics: %d, want 404", code)
 			}
-			h.Gateway.Gate.SetReady(false)
+			apptest.GateOf(h.Gateway).SetReady(false)
 			if code, _ := ask(t, hd.prefix, "/readyz"); code != http.StatusServiceUnavailable {
 				t.Fatalf("GET /readyz while not ready: %d, want 503", code)
 			}

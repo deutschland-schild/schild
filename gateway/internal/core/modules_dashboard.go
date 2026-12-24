@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -65,16 +66,16 @@ func (gw *Gateway) forDashboard() modules.ForDashboard {
 	return modules.ForDashboard{
 		SetupCode: gw.setupCode,
 
-		Ready:       gw.Gate.Ready,
+		Ready:       func() bool { return gw.HotPath().Ready() },
 		Mode:        func() string { return gw.Config().Mode },
-		ClientOf:    func(r *http.Request) clientip.Result { return gw.Gate.Settings().Resolver.Resolve(r) },
+		ClientOf:    func(r *http.Request) clientip.Result { return gw.resolver.Resolve(r) },
 		Releases:    gw.Released,
 		Requests24h: &gw.counters.Rolling,
 		Latency:     &gw.counters.Latency,
 		OwnAddress:  gw.ownAddress,
 
 		ProxiesTooBroad: gw.proxiesTooBroad,
-		ProxyMissing:    gw.Gate.Proxies.Missing,
+		ProxyMissing:    func(now time.Time) bool { return gw.HotPath().ProxyMissing(now) },
 		SettingsDropped: gw.SettingsDropped,
 
 		Apply:       gw.Apply,

@@ -26,8 +26,8 @@ the reverse proxy. `internal/core` is the **explicit wiring root**: it loads
 configuration, opens local storage, constructs every component and runs the
 background loops. Caddy starts it: `caddyplugin` holds the app module `schild`,
 which checks a config in `Provision`, starts `internal/core` in `Start`, keeps it
-across reloads in a pool keyed by the data directory, and hands the gate to the
-other Caddy modules. The `schild` binary is Caddy's command line with this
+across reloads in a pool keyed by the data directory, and hands the module
+`schild.hot_path` to the other Caddy modules of the config. The `schild` binary is Caddy's command line with this
 module compiled in. No protection imports
 `internal/core`; features are handed to the wiring root, never the other way
 round.
@@ -35,8 +35,9 @@ round.
 ## 2. How a request travels
 
 Caddy terminates HTTP and calls the module `http.handlers.schild`
-(`feature/hot_path/caddymodule`), which got the one `gate.Gate` from the app module `schild`
-when Caddy provisioned the config.
+(`feature/hot_path/caddymodule`), which takes the gate from the module `schild.hot_path` of
+its config. The gate outlives a reload; which features it asks belongs to the config
+(`HotPathService.Connect`, `TakeOver`).
 Inside `Gate.Serve` the request moves through these stages:
 
 1. **start** — health endpoints, re-check bookkeeping, client attribution
@@ -166,7 +167,8 @@ the `schild` binary imports it.
   interfaces. A service that needs another one has a method `Connect`, which the core
   calls once after every module was built. There `modules.All` finds every module that
   does. `modules.FindRequired` finds the one, and a build without it is refused.
-  `modules.FindOrAbsent` finds the one or returns the value for "not there", which the
+  The core itself requires `schild.hot_path` this way, because nothing else checks the
+  requests. `modules.FindOrAbsent` finds the one or returns the value for "not there", which the
   package of the interface offers and which does nothing, such as `cluster.Alone`.
 - *Without its module* a feature does not run. Only a build can lack one, a config
   cannot leave it out. The core does not look for what is stored and would need the
@@ -210,6 +212,9 @@ the `schild` binary imports it.
   `caddyplugin/standard` imports a module, a module imports of other features
   the contracts only and not `internal/core` itself, and only its package `caddymodule` imports Caddy.
   `moduleImportsForNow` lists the exceptions and what ends each.
+- **The core and the hot path import fewer and fewer features** (`TestCoreImportsNoFeature`,
+  `TestHotPathImportsNoFeature`): the lists `coreStillImports` and `hotPathStillImports`
+  only shrink.
 - **No `init()`** in `internal/core`, the protections, the modules or `core/modules`
   (`TestNoInitInFeaturesOrApp`).
 - **No `fmt.Print*`** in `gate`, `core/modules` or a protection
@@ -247,6 +252,7 @@ gateways and measure time windows, so they run in `gateway-test` as
 | --- | --- |
 | Rules for contributors | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) |
 | Request pipeline | [internal/feature/hot_path/impl/gate/gate.go](internal/feature/hot_path/impl/gate/gate.go) |
+| The gate and its features in one config | [internal/feature/hot_path/impl/hot_path_service.go](internal/feature/hot_path/impl/hot_path_service.go) |
 | What the gate asks its modules | [internal/feature/hot_path/impl/gate/model.go](internal/feature/hot_path/impl/gate/model.go) (`Modules`) |
 | Lifecycle interfaces | [internal/core/lifecycle.go](internal/core/lifecycle.go) |
 | Wiring root | [internal/core/doc.go](internal/core/doc.go) |

@@ -3,7 +3,8 @@
 //
 //	xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
 //
-// Package caddyplugin alone is the core without the modules listed here.
+// Package caddyplugin alone is the core without the modules listed here. It loads no
+// config: schild.hot_path is required, because nothing else checks the requests.
 package standard
 
 import (

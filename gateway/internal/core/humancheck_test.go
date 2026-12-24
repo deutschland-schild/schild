@@ -138,7 +138,7 @@ func TestGatewayWithoutBrowserCheck(t *testing.T) {
 		w, r := httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")
 		r.Header.Set("Accept", "text/html")
-		gw.Gate.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		apptest.GateOf(gw).Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
 		return w.Code
 	}
 	if n := status(h.Gateway); n != hc.StatusChallenge {

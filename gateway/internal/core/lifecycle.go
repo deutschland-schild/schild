@@ -109,11 +109,6 @@ func (gw *Gateway) cleanupComponents() {
 // into the explicit component lifecycle in a single readable place.
 func (gw *Gateway) registerDefaultComponents() {
 	gw.registerComponent(newLoopComponent("events", gw.Events.Run))
-	gw.registerComponent(newLoopComponent("incidents", func(ctx context.Context) {
-		gw.Gate.RunIncidents(ctx, gw.Store)
-	}))
-	gw.registerComponent(newLoopComponent("body-spool", gw.spoolLoop))
-	gw.registerComponent(newLoopComponent("memory", gw.watchMemory))
 	// Reports the suppressed tail of rate-limited warnings (ADR-0011 section 5).
 	gw.registerComponent(newLoopComponent("ratelog", ratelog.Default.Run))
 	gw.registerComponent(newLoopComponent("summaries", func(ctx context.Context) {

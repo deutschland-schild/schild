@@ -1,0 +1,49 @@
+// Package caddymodule registers the hot path with Caddy, as schild.hot_path, and brings it
+// into Caddy: the handler http.handlers.schild with its Caddyfile directive, and the
+// wrapper around the listeners of every server.
+package caddymodule
+
+import (
+	"context"
+
+	"github.com/caddyserver/caddy/v2"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
+)
+
+func init() {
+	caddy.RegisterModule(new(HotPathServiceFactory))
+}
+
+var hotPathStates = state_pool.New[*impl.HotPathState]()
+
+// HotPathServiceFactory is the Caddy module schild.hot_path. Caddy makes one for every
+// config, and Build makes the HotPathService that runs. It has no settings of its own:
+// they lie in schild.yaml.
+type HotPathServiceFactory struct{}
+
+// CaddyModule gives the module its name in the config, schild.hot_path.
+func (*HotPathServiceFactory) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "schild.hot_path", New: func() caddy.Module { return new(HotPathServiceFactory) }}
+}
+
+// Build takes over the gate and the open connections of the config before.
+func (*HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
+	state, err := hotPathStates.TakeOrLoad(c, func() (*impl.HotPathState, error) { return impl.NewHotPathState(c) })
+	if err != nil {
+		return nil, err
+	}
+	return impl.NewHotPathService(c, state), nil
+}
+
+// serviceOf is the hot path of the gateway g, nil when its start failed. Ask it after
+// g.Started only.
+func serviceOf(g *gateway_of_config.Gateway) *impl.HotPathService {
+	service, _ := g.HotPath.(*impl.HotPathService)
+	return service
+}
+
+var _ modules.SchildServiceFactory = (*HotPathServiceFactory)(nil)

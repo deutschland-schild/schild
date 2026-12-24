@@ -23,13 +23,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // Options of a run.
@@ -77,7 +75,6 @@ type Gateway struct {
 	// ingress is the Caddyfile that runs (ReloadIngress).
 	ingress caddy_config.RunningConfig
 	first   *caddy_config.CheckedCaddyfile // the Caddyfile of Options.Caddyfile
-	mem     memlimit.Result
 	opts    Options
 	log     *slog.Logger
 	mu      sync.Mutex
@@ -100,7 +97,6 @@ type Gateway struct {
 	grants        []contractapi.ExceptionGrant
 	exceptions    []contractapi.RuleException
 	exceptionNums exceptionNumbers
-	Gate          *gate.Gate
 	Events        *eventlog.Log
 	Metrics       *metrics.Metrics
 	// Released are the clients the operator released for a time.
@@ -131,10 +127,10 @@ type Gateway struct {
 	Sites *sites.Registry
 	// budget is the last disk budget check (ADR-0011).
 	budget atomic.Pointer[diskbudget.Figures]
+	// resolver tells the client of a request from the proxies in front (FEAT-01).
+	resolver *clientip.Resolver
 	// proxiesTooBroad: forwarding headers are ignored (G5, FEAT-01).
 	proxiesTooBroad bool
-	// Conns bounds the open connections of the ingress (ADR-0003).
-	Conns *connlimit.Limiter
 	// configHash is the config version of the agent API (ADR-0003).
 	configHash atomic.Pointer[string]
 	// loops are the background loops of the gateway itself. Stop waits for them before it
@@ -178,9 +174,8 @@ func (gw *Gateway) Config() *config.Site { return gw.cfg.Load() }
 func (gw *Gateway) SetupCode() string { return gw.setupCode.FirstRunCode() }
 
 // NewGateway builds the gateway without starting listeners or loops. The phase helpers
-// in init.go run in order: store and configuration, shared services, the
-// protection engines, the rule repositories, the management servers, then the
-// mesh listener.
+// in init.go run in order: store and configuration, shared services, who the client of a
+// request is, what is stored, the modules, then the mesh listener.
 func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	log := opts.Log
 	if log == nil {
@@ -223,7 +218,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err := gw.prepareServices(ctx, cfg); err != nil {
 		return nil, err
 	}
-	if err := gw.buildEngines(ctx, cfg); err != nil {
+	if err := gw.makeResolver(cfg); err != nil {
 		return nil, err
 	}
 	if err := gw.openStored(ctx); err != nil {
@@ -233,7 +228,6 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 		return nil, err
 	}
 	gw.registerDefaultComponents()
-	gw.Gate.SetReady(true)
 	return gw, nil
 }
 
@@ -303,7 +297,6 @@ func (gw *Gateway) summariesDropped(s map[store.SummaryKey]int) {
 // the modules in the order of their StartSlot.
 func (gw *Gateway) Loops(ctx context.Context) {
 	gw.loopsCtx = ctx
-	gw.letGroupDecideOnTraffic()
 	set := gw.modules.Load()
 	for slot := range modules.StartSlots() {
 		if slot == modules.StartSlotEvents {

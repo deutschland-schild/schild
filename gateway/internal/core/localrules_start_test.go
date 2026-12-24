@@ -5,6 +5,7 @@ package core_test
 import (
 	"context"
 	"fmt"
+	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,7 +41,7 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 		}
 		gw, err := core.NewGateway(context.Background(), core.Options{ConfigPath: p, NoListeners: true,
 			Modules: apptest.LoadModulesWith(t,
-				map[string]modules.SchildServiceFactory{"schild.waf": new(caddymodule.WAFServiceFactory), "schild.behaviour": new(behaviour.BehaviourServiceFactory)},
+				map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory), "schild.waf": new(caddymodule.WAFServiceFactory), "schild.behaviour": new(behaviour.BehaviourServiceFactory)},
 				map[string]string{"waf": fmt.Sprintf(`{"crowdsec": {"auto_update": false}, "local": {"dir": %q}}`, rules)})})
 		if err == nil || !strings.Contains(err.Error(), "not allowed in operator rules") {
 			t.Errorf("%s: started, err = %v", rule, err)

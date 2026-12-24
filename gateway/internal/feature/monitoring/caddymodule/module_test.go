@@ -108,7 +108,7 @@ func TestWhatTheGatewayHandsOver(t *testing.T) {
 		m := h.Gateway.Monitor.(*impl.Monitor)
 		now := time.Now()
 		m.Sample(now)
-		s, limits, retention := m.Snapshot(now).Schild, h.Gateway.Gate.EvalLimits(), h.Gateway.Config().Retention
+		s, limits, retention := m.Snapshot(now).Schild, apptest.GateOf(h.Gateway).EvalLimits(), h.Gateway.Config().Retention
 		if s.EvalSlotsMax != int64(limits.MaxConcurrent) || s.EventQueueCapacity < 2 || s.StoreBytes == 0 || s.StoreMaxBytes != int64(retention.MaxSizeMB)<<20 {
 			t.Errorf("%s: %+v", when, s)
 		}

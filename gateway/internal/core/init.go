@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -17,10 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -94,42 +90,12 @@ func (gw *Gateway) prepareServices(ctx context.Context, cfg *config.Site) error 
 	return nil
 }
 
-// buildEngines wires the request path: client address resolver, memory and
-// body limits, the gate, its evaluation limits and the behaviour engine.
-func (gw *Gateway) buildEngines(ctx context.Context, cfg *config.Site) error {
-	resolver, err := gw.newGateEnv(cfg)
-	if err != nil {
-		return err
-	}
-	mem := memlimit.Apply()
-	gw.mem = mem
-	gw.log.Info("go memory limit", "limit_mib", mem.Limit>>20, "source", mem.Source, "total_mib", mem.Total>>20,
-		"rule", mem.Rule, "headroom_mib", max(mem.Total-mem.Limit, 0)>>20)
-	bodyLimits, requestLimits := gw.logBodyLimits(cfg, mem)
-	gw.Conns = gw.newConnLimiter(cfg, resolver, requestLimits)
-	gw.Gate = gate.New(gate.Settings{Mode: cfg.Mode, Limits: waf.Limits{Body: int64(cfg.WAF.RequestBodyLimitBytes), Raw: cfg.WAF.RawBodyLimitBytes, Args: waf.DefaultLimits.Args, JSONDepth: waf.DefaultLimits.JSONDepth},
-		Body: bodyLimits, Requests: requestLimits, EvalTimeout: time.Duration(cfg.WAF.EvalTimeoutMS) * time.Millisecond, Resolver: resolver})
-	if err := gw.applyEvalLimits(cfg, mem); err != nil {
-		return err
-	}
-	gw.Gate.RulesOff = func() bool { return !gw.rulesOn.Load() }
-	gw.Gate.Events = gw.Events
-	gw.Gate.Metrics = gw.Metrics
-	gw.Gate.Log = gw.log
-	gw.Gate.Counters = gw.counters
-	gw.Gate.Exceptions = gw.Released
-	gw.Gate.Summary = gw.addSummary
-	gw.Gate.Sites = gw.Sites
-	gw.Gate.SetWaitingPage(cfg.WaitingPage.On()) // FEAT-03
-	return nil
-}
-
-// newGateEnv sets up the client address resolver the gate and the connection
-// limiter share.
-func (gw *Gateway) newGateEnv(cfg *config.Site) (*clientip.Resolver, error) {
+// makeResolver sets up who the client of a request is, for the hot path, the dashboard and
+// the agent API.
+func (gw *Gateway) makeResolver(cfg *config.Site) error {
 	resolver, err := clientip.New(cfg.Ingress.TrustedProxies, cfg.Ingress.ClientIPHeaders)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if broad := resolver.TooBroad(); len(broad) > 0 {
 		// G5, FEAT-01: a too broad trusted proxy list would let anybody pick the
@@ -138,40 +104,7 @@ func (gw *Gateway) newGateEnv(cfg *config.Site) (*clientip.Resolver, error) {
 		gw.proxiesTooBroad = true
 		gw.log.Error("ingress.trusted_proxies is too broad: forwarding headers are ignored, every client counts as its TCP peer", "ranges", strings.Join(broad, ","))
 	}
-	return resolver, nil
-}
-
-// logBodyLimits resolves the body and waiting-request limits from the
-// config and the memory limit, and logs them.
-func (gw *Gateway) logBodyLimits(cfg *config.Site, mem memlimit.Result) (bodylimit.Limits, bodylimit.RequestLimits) {
-	bodyLimits := bodylimit.Limits{MaxPerClient: cfg.WAF.Body.MaxPerClient, MaxPerNetwork: cfg.WAF.Body.MaxPerNetwork,
-		MaxInFlight: bodylimit.InFlightLimit(cfg.WAF.Body.MaxInFlight, bodyMemory(mem)), MaxInFlightBytes: cfg.WAF.Body.MaxInFlightBytes,
-		MaxWaitingBytesPerClient: cfg.WAF.Body.MaxWaitingBytesPerClient, MaxWaitingBytesPerNetwork: cfg.WAF.Body.MaxWaitingBytesPerNetwork,
-		MaxWaitingBytes:  bodylimit.WaitingLimit(cfg.WAF.Body.MaxWaitingBytes, bodyMemory(mem)),
-		MaxLargeInFlight: bodylimit.LargeInFlightLimit(cfg.WAF.Body.MaxLargeInFlight, bodyMemory(mem))}
-	gw.log.Info("request body limits", "per_client", bodyLimits.MaxPerClient, "per_network", bodyLimits.MaxPerNetwork, "in_flight", bodyLimits.MaxInFlight, "large_in_flight", bodyLimits.MaxLargeInFlight,
-		"in_flight_mib", bodyLimits.MaxInFlightBytes>>20, "waiting_mib", bodyLimits.MaxWaitingBytes>>20, "raw_kib", cfg.WAF.RawBodyLimitBytes>>10)
-	requestLimits := bodylimit.RequestLimits{MaxPerClient: cfg.WAF.Requests.MaxWaitingPerClient, MaxPerNetwork: cfg.WAF.Requests.MaxWaitingPerNetwork,
-		Max: bodylimit.RequestLimit(cfg.WAF.Requests.MaxWaiting, bodyMemory(mem))}
-	gw.log.Info("waiting request limits", "per_client", requestLimits.MaxPerClient, "per_network", requestLimits.MaxPerNetwork, "gateway", requestLimits.Max)
-	return bodyLimits, requestLimits
-}
-
-// applyEvalLimits sets the evaluation slots of the gate from the config and
-// the memory limit.
-func (gw *Gateway) applyEvalLimits(cfg *config.Site, mem memlimit.Result) error {
-	evalLimits, err := evalLimits(cfg, os.Getenv, keys.Release)
-	if err != nil {
-		return err
-	}
-	if keys.Release && (os.Getenv("SCHILD_WAF_MAX_EVALS") != "" || os.Getenv("SCHILD_WAF_QUEUE_WAIT_MS") != "") {
-		gw.log.Warn("SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS are test lab switches and are ignored in release builds; set waf.max_concurrent_evals and waf.queue_wait_ms in schild.yaml")
-	}
-	evalLimits.MemBudget = memlimit.EvalBudget(mem, gate.DefaultMemBudget)
-	gw.Gate.SetEvalLimits(evalLimits)
-	lim := gw.Gate.EvalLimits()
-	gw.log.Info("waf evaluation slots", "max_concurrent", lim.MaxConcurrent, "max_heavy", lim.MaxHeavy, "per_client", lim.PerClient, "net_share", config.NetEvalShare(lim.MaxHeavy),
-		"queue_wait", lim.QueueWait, "mem_budget_mib", lim.MemBudget>>20)
+	gw.resolver = resolver
 	return nil
 }
 
@@ -219,6 +152,6 @@ func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
 // useMetrics has the parts of the gateway that are no modules count in the metrics of the
 // module. Once: it has the same ones in every config, and nothing runs yet that counts.
 func (gw *Gateway) useMetrics(m *metrics.Metrics) {
-	gw.Metrics, gw.Gate.Metrics = m, m
+	gw.Metrics = m
 	gw.Events.UseMetrics(m)
 }

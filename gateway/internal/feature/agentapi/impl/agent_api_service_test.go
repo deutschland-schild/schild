@@ -205,9 +205,9 @@ func TestAgentAPIAuthAndBoundaries(t *testing.T) {
 // gate works with, not what schild.yaml says.
 func TestAgentStatusNamesTheLimitsOfTheGate(t *testing.T) {
 	a := newAgent(t, "")
-	lim := a.h.Gateway.Gate.EvalLimits()
+	lim := apptest.GateOf(a.h.Gateway).EvalLimits()
 	lim.MaxConcurrent, lim.QueueWait = 7, 1234*time.Millisecond
-	a.h.Gateway.Gate.SetEvalLimits(lim)
+	apptest.GateOf(a.h.Gateway).SetEvalLimits(lim)
 	var st struct {
 		Settings agentapi.AgentSettings `json:"settings"`
 	}

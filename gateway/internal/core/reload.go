@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
 // liveKeys are the keys of schild.yaml a running gateway takes over at a
@@ -154,6 +155,10 @@ func (gw *Gateway) checkNothingLocked() error {
 	return fmt.Errorf("the access lock or the maintenance mode is on for %s, and schild cannot tell whether the new config still serves it that way. End it first (schild lock off WEBSITE, the maintenance mode in the dashboard), then reload", strings.Join(on, ", "))
 }
 
+// HotPath is that of the new config. The handlers of the config keep it, so it is not the
+// one that runs now.
+func (c *SiteChange) HotPath() hot_path.HotPath { return c.modules.hotPath }
+
 // Discard ends the change, applied or not.
 func (c *SiteChange) Discard() { c.resumeChanges() }
 
@@ -202,7 +207,7 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 	}
 	if c.modules != nil {
 		// The dashboard may have changed them since CheckLoad.
-		if m := c.modules.behaviour(); m != nil {
+		if m := c.modules.behaviour; m != nil {
 			if err := m.CheckSettings(); err != nil {
 				return err
 			}

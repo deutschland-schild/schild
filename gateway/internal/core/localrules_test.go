@@ -252,7 +252,7 @@ func TestReloadDropsNoRequest(t *testing.T) {
 	r := newRules(t)
 	// Eight clients at once: a slow machine must not answer 503 for a full
 	// evaluation queue, that is not what this test is about.
-	r.h.Gateway.Gate.SetEvalLimits(gate.EvalLimits{QueueWait: time.Minute})
+	apptest.GateOf(r.h.Gateway).SetEvalLimits(gate.EvalLimits{QueueWait: time.Minute})
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 	var bad, n atomic.Int64

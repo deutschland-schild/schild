@@ -52,7 +52,7 @@ Protects the gateway and backend applications from resource exhaustion (body flo
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/hot_path/impl/gate/bodyguard.go`, `gateway/internal/feature/hot_path/impl/gate/evaluate.go`, `gateway/internal/feature/hot_path/impl/admission/connlimit/`, `gateway/internal/feature/hot_path/impl/admission/waitpage/`, `gateway/internal/feature/hot_path/impl/admission/memlimit/`, `gateway/internal/host/logcheck/`
+- **Implementation:** `gateway/internal/feature/hot_path/impl/{request_limits,connection_limits,memory_watch,body_memory}.go` (the limits from the config and the memory), `gateway/internal/feature/hot_path/impl/gate/bodyguard.go`, `gateway/internal/feature/hot_path/impl/gate/evaluate.go`, `gateway/internal/feature/hot_path/impl/admission/connlimit/`, `gateway/internal/feature/hot_path/impl/admission/waitpage/`, `gateway/internal/feature/hot_path/impl/admission/memlimit/`, `gateway/internal/host/logcheck/`
 - **Contracts:** `contract/bodylimit/`, `contract/waitingpage/`
-- **Tests:** `gateway/internal/feature/hot_path/impl/gate/{bodyguard,bodywait,cost,requestwait,waiting,argslimit}_test.go`, `gateway/internal/feature/hot_path/impl/admission/connlimit/*_test.go`
+- **Tests:** `gateway/internal/feature/hot_path/impl/*_test.go`, `gateway/internal/feature/hot_path/impl/gate/{bodyguard,bodywait,cost,requestwait,waiting,argslimit}_test.go`, `gateway/internal/feature/hot_path/impl/admission/connlimit/*_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md)

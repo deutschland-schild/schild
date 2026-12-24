@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/store"
+	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 )
 
@@ -229,11 +230,14 @@ func gateOf(t *testing.T, a *App) *gate.Gate {
 		t.Fatal(err)
 	}
 	<-g.Started
-	if g.Gate == nil {
+	if g.HotPath == nil {
 		t.Fatal("no gate after the start")
 	}
-	return g.Gate
+	return g.HotPath.(*hot_path.HotPathService).Gate()
 }
+
+// gateIn is the gate of a running gateway.
+func gateIn(gw *core.Gateway) *gate.Gate { return gw.HotPath().(*hot_path.HotPathService).Gate() }
 
 // sessionOf is the running gateway behind a loaded config.
 func sessionOf(a *App) *core.Gateway { return a.st.app }
@@ -299,8 +303,8 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 		t.Fatal("dashboard listener still open after release")
 	}
 	// A request still in a handler of a cleaned up config reaches the gate.
-	if inFlight.Gate != g1 {
-		t.Fatalf("gate after Cleanup: %p, want %p", inFlight.Gate, g1)
+	if now := inFlight.HotPath.(*hot_path.HotPathService).Gate(); now != g1 {
+		t.Fatalf("gate after Cleanup: %p, want %p", now, g1)
 	}
 	waitGoroutines(t, before, 60*time.Second)
 }
@@ -338,7 +342,7 @@ func TestChangedConfigKeepsTheState(t *testing.T) {
 	}
 	defer func() { _ = caddy.Stop() }()
 	s1 := sessionOfPool(t, site.dataDir())
-	g1 := s1.Gate
+	g1 := gateIn(s1)
 	if !s1.Config().WaitingPage.On() {
 		t.Fatal("waiting page off before the change")
 	}
@@ -347,7 +351,7 @@ func TestChangedConfigKeepsTheState(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Load has ended the old config.
-	if s2 := sessionOfPool(t, site.dataDir()); s2 != s1 || s2.Gate != g1 {
+	if s2 := sessionOfPool(t, site.dataDir()); s2 != s1 || gateIn(s2) != g1 {
 		t.Fatal("a changed schild.yaml replaced the running instance")
 	}
 	if n, _ := states.References(site.dataDir()); n != 1 {
@@ -530,8 +534,8 @@ func TestStartGivesTheGateway(t *testing.T) {
 			t.Fatalf("start: %v, want failure %v", err, fail)
 		}
 		<-g.Started
-		if (g.Gate == nil) != fail || (g.Conns == nil) != fail {
-			t.Fatalf("gate %p, connections %p, want failure %v", g.Gate, g.Conns, fail)
+		if (g.HotPath == nil) != fail {
+			t.Fatalf("hot path %v, want failure %v", g.HotPath, fail)
 		}
 		if err := cleanUp(a); err != nil {
 			t.Fatal(err)

@@ -11,7 +11,8 @@ import (
 func (gw *Gateway) forMonitoring() modules.ForMonitoring {
 	return modules.ForMonitoring{
 		EvalSlots: func() (used, most int64) {
-			return gw.Gate.EvalStats().InFlight, int64(gw.Gate.EvalLimits().MaxConcurrent)
+			slots := gw.HotPath().EvaluationSlots()
+			return slots.Running, int64(slots.Most)
 		},
 		StoreCapUnreachable: gw.Retention.SizeCapUnreachable}
 }

@@ -83,10 +83,6 @@ type Modules struct {
 	Monitoring monitoring.CountsRequests
 }
 
-// UseModules puts the modules of a config in place of those of the config
-// before. A request keeps the ones it began with.
-func (g *Gate) UseModules(m Modules) { g.mods.Store(&m) }
-
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not
 // be inspected never reaches the backend (limits reject it, an eval_timeout_ms
 // overrun is answered 503 and cancelled); WAF work is bounded by a fixed
@@ -150,6 +146,13 @@ type Gate struct {
 		n      int
 	}
 }
+
+// UseModules puts the modules of a config in place of those of the config
+// before. A request keeps the ones it began with.
+func (g *Gate) UseModules(m Modules) { g.mods.Store(&m) }
+
+// Modules are those of the config that runs.
+func (g *Gate) Modules() Modules { return *g.mods.Load() }
 
 type reqInfo struct {
 	mods         *Modules
