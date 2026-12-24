@@ -410,6 +410,17 @@ func (e *Engine) waveNoteWindow(c *compiled, wn *WaveNote, now time.Time) (resp,
 	return resp, h, started, minTime(until, started.Add(maxDur)), true
 }
 
+// newWaveFromNote builds the wave this node holds for a note from another
+// node, within the bounds of the counts.
+func newWaveFromNote(c *compiled, wn *WaveNote, resp, h string, started, until time.Time, action string) *wave {
+	w := &wave{ID: wn.ID, Detector: wn.Detector, Host: h, Route: wn.Route, Response: resp, Mode: c.dist.mode[wn.Detector], Action: action,
+		Started: started, Until: until, Senders: bounded(wn.Senders), Count: bounded(wn.Count), Threshold: max(bounded(wn.Threshold), 1), WindowS: max(bounded(wn.WindowS), 1),
+		Baseline: wn.Baseline, Fingerprint: wn.Fingerprint, FPKind: wn.FPKind, UserAgents: bounded(wn.UserAgents), RequestSig: wn.RequestSig,
+		WAFRules: append([]int(nil), cut(wn.WAFRules, 32)...), clusterFPs: map[string]bool{}, strongCluster: wn.Strong, foreign: true}
+	mergeClusterFPs(w.clusterFPs, wn.ClusterFPs)
+	return w
+}
+
 // extend updates a wave this node holds: it was extended or ended
 // elsewhere.
 func (w *wave) extend(wn *WaveNote, until time.Time) {
@@ -442,17 +453,6 @@ func (e *Engine) waveAction(c *compiled, wn *WaveNote, now time.Time) string {
 		return config.DistributedRespond
 	}
 	return config.DistributedObserve
-}
-
-// newWaveFromNote builds the wave this node holds for a note from another
-// node, within the bounds of the counts.
-func newWaveFromNote(c *compiled, wn *WaveNote, resp, h string, started, until time.Time, action string) *wave {
-	w := &wave{ID: wn.ID, Detector: wn.Detector, Host: h, Route: wn.Route, Response: resp, Mode: c.dist.mode[wn.Detector], Action: action,
-		Started: started, Until: until, Senders: bounded(wn.Senders), Count: bounded(wn.Count), Threshold: max(bounded(wn.Threshold), 1), WindowS: max(bounded(wn.WindowS), 1),
-		Baseline: wn.Baseline, Fingerprint: wn.Fingerprint, FPKind: wn.FPKind, UserAgents: bounded(wn.UserAgents), RequestSig: wn.RequestSig,
-		WAFRules: append([]int(nil), cut(wn.WAFRules, 32)...), clusterFPs: map[string]bool{}, strongCluster: wn.Strong, foreign: true}
-	mergeClusterFPs(w.clusterFPs, wn.ClusterFPs)
-	return w
 }
 
 // mergeClusterFPs adds the fingerprints of a note to a wave, within its
