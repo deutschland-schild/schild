@@ -18,11 +18,11 @@
 // AccessLocks reads and changes both, for the APIs:
 //
 //	PUT /api/v0/websites/{website}/access
-//	  -> dashboard API     checks login, origin and CSRF token
-//	  -> for_dashboard_api reads the JSON, answers with a status
-//	  -> AccessLocks       checks the lock, stores it and puts it in force
+//	  -> dashboard API      checks login, origin and CSRF token
+//	  -> DashboardEndpoints reads the JSON, answers with a status
+//	  -> AccessLocks        checks the lock, stores it and puts it in force
 //
-// A portal does the same for its website through the integration API (for_integration_api),
+// A portal does the same for its website through the integration API (IntegrationEndpoints),
 // and the operator on the host with `schild lock`. The hot path asks about each request
 // (CalledFromHotPath).
 //
