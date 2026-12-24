@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -83,13 +85,25 @@ func NewGate(t testing.TB) *gate.Gate {
 		t.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
-	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: 2 * time.Second, Resolver: res})
+	g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, Resolver: res})
 	asks := gate.NoModules()
-	asks.WAF = Blocking{inst}
+	asks.Inspect = NewInspectStage(inst)
 	g.UseModules(asks)
 	g.Counters = stats.NewCounters()
 	g.SetReady(true)
 	return g
+}
+
+// NewInspectStage inspects with rules, and every repository blocks.
+func NewInspectStage(rules *engine.Instance) *for_hot_path.InspectStage {
+	stage := for_hot_path.NewInspectStage(blocking{rules})
+	stage.SetTimeout(2 * time.Second)
+	return stage
+}
+
+// InspectStageOf is the stage that NewGate gave to g.
+func InspectStageOf(g *gate.Gate) *for_hot_path.InspectStage {
+	return g.Modules().Inspect.(*for_hot_path.InspectStage)
 }
 
 // Dir is t.TempDir for tests that load Caddy with a storage folder
@@ -128,15 +142,15 @@ func WriteFile(t testing.TB, dir, name, body string) string {
 	return p
 }
 
-// Blocking is the module schild.waf with one instance and every repository in
+// blocking is the module schild.waf with one instance and every repository in
 // block.
-type Blocking struct{ Rules *engine.Instance }
+type blocking struct{ rules *engine.Instance }
 
-// Instance is the instance that was given.
-func (b Blocking) Instance() waf.Instance { return b.Rules }
+func (b blocking) Instance() waf.Instance { return b.rules }
 
-// Effect is a block for every repository.
-func (Blocking) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
+func (blocking) Released(netip.Addr, string, time.Time) bool { return false }
+
+func (blocking) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	return rules.Compute(rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()})
 }
 

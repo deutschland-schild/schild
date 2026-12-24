@@ -1,12 +1,14 @@
 package gate
 
 import (
+	"net/netip"
 	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
@@ -16,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 )
 
@@ -23,12 +26,27 @@ import (
 // block in their mode and a crowdsec rule only detects.
 type testWAF struct {
 	engine.Engine
-	repos interface { // nil: as above
+	*for_hot_path.InspectStage
+	released *released_clients.ReleasedClients
+	repos    interface { // nil: as above
 		Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule
 	}
 }
 
-var _ waf.WAF = (*testWAF)(nil)
+var _ waf.CalledFromHotPath = (*testWAF)(nil)
+
+func newTestWAF() *testWAF {
+	w := &testWAF{released: released_clients.NewReleasedClients()}
+	w.InspectStage = for_hot_path.NewInspectStage(w)
+	return w
+}
+
+// wafOf is the module schild.waf of g.
+func wafOf(g *Gate) *testWAF { return g.mods.Load().Inspect.(*testWAF) }
+
+func (w *testWAF) Released(client netip.Addr, source string, now time.Time) bool {
+	return w.released.Has(client, source, now)
+}
 
 func (w *testWAF) Instance() waf.Instance {
 	if inst := w.Current(); inst != nil {
@@ -51,13 +69,13 @@ func (w *testWAF) Effect(website string, repository rules.Repository, id int, mo
 // useEngine has g inspect with inst from the next request on.
 func useEngine(g *Gate, inst *engine.Instance) {
 	m := *g.mods.Load()
-	if w, ok := m.WAF.(*testWAF); ok {
+	if w, ok := m.Inspect.(*testWAF); ok {
 		w.Swap(inst)
 		return
 	}
-	w := &testWAF{}
+	w := newTestWAF()
 	w.Swap(inst)
-	m.WAF = w
+	m.Inspect = w
 	g.UseModules(m)
 }
 
@@ -65,7 +83,7 @@ func useEngine(g *Gate, inst *engine.Instance) {
 // allowlist, the geo lookup and the monitoring of g, unless m has its own.
 func alsoUse(g *Gate, m Modules) {
 	now := g.mods.Load()
-	m.WAF = now.WAF
+	m.Inspect = now.Inspect
 	if m.Behaviour == nil {
 		m.Behaviour = now.Behaviour
 	}
@@ -133,7 +151,7 @@ func useBehaviour(g *Gate, e *behaviour_engine.Engine) {
 // catalogue.
 func useBehaviourWithBots(g *Gate, e *behaviour_engine.Engine, catalogue bots_contract.BotMatcher) {
 	m := *g.mods.Load()
-	m.Behaviour = (&behaviour.EngineForHotPath{Engine: e, Released: g.Exceptions, Bots: catalogue}).BehaviourStage()
+	m.Behaviour = (&behaviour.EngineForHotPath{Engine: e, Released: wafOf(g).released, Bots: catalogue}).BehaviourStage()
 	g.UseModules(m)
 }
 

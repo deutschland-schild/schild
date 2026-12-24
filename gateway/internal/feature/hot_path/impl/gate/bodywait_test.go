@@ -206,7 +206,7 @@ func TestWaitingShare(t *testing.T) {
 	s.Body.MaxWaitingBytesPerClient = 4 * bodylimit.WaitingOverheadBytes
 	e.g.SetSettings(s)
 	var phases atomic.Int64
-	e.g.TestHook = func(string) { phases.Add(1) }
+	wafOf(e.g).TestHook = func(string) { phases.Add(1) }
 	const addr = "198.51.100.7"
 	var done []chan *httptest.ResponseRecorder
 	for i := range 4 {

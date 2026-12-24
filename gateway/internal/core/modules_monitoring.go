@@ -1,20 +1,10 @@
 package core
 
 import (
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // What the gateway does for the module schild.monitoring.
-
-// forMonitoring is TEMPORARY, see modules.ForMonitoring.
-func (gw *Gateway) forMonitoring() modules.ForMonitoring {
-	return modules.ForMonitoring{
-		EvalSlots: func() (used, most int64) {
-			slots := gw.HotPath().EvaluationSlots()
-			return slots.Running, int64(slots.Most)
-		}}
-}
 
 // showMonitoring gives the numbers to those that are no modules yet. Called once:
 // they are the same through every reload.

@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -67,6 +68,7 @@ type MonitoringState struct {
 type connectedModules struct {
 	bots            bots.Bots
 	operatingSystem monitoring.OperatingSystemSource // never nil
+	inspections     waf.Inspections                  // never nil
 	observers       []monitoring.RequestObserver
 }
 
@@ -177,7 +179,10 @@ func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 		used, capacity := c.Events.Queue()
 		in.EventQueueUsed, in.EventQueueCapacity = int64(used), int64(capacity)
 		in.EventsDroppedTotal = c.Events.Dropped()
-		in.EvalSlotsUsed, in.EvalSlotsMax = c.ForMonitoring.EvalSlots()
+		if connected := s.connected.Load(); connected != nil {
+			slots := connected.inspections.EvaluationSlots()
+			in.EvalSlotsUsed, in.EvalSlotsMax = slots.Running, int64(slots.Most)
+		}
 		if full {
 			s.storeBytes.Store(s.storage.Database().SizeBytes())
 		}

@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -123,7 +124,7 @@ func (l *bodyLimiter) admit(lim bodylimit.Limits, ip netip.Addr, netClass string
 	known := ip.IsValid()
 	client, network := "", ""
 	if known {
-		client, network = clientKey(ip), bodyNetKey(ip)
+		client, network = clientip.ClientKey(ip), bodyNetKey(ip)
 	}
 	large := bodylimit.Large(declared)
 	l.mu.Lock()
@@ -334,30 +335,42 @@ func (m *rateMeter) close(ms int64) {
 	m.closed = true
 }
 
-// bodyGuard is the reader between a request body and Coraza. It counts held
-// bytes and the receive rate, and remembers why reading stopped. Read runs on
-// the goroutine of the request; release may run on another one, after reading
-// ended.
+// bodyGuard is the reader between a request body and whoever inspects it. It
+// counts held bytes and the receive rate, and remembers why reading stopped.
+// Its clock runs from the first Read to finish, which the end of the body, an
+// error or Close bring: the rules also run in between, before and after. Read,
+// Close and finish run on the goroutine of the request; release may run on
+// another one, after reading ended.
 type bodyGuard struct {
 	g       *Gate
 	rc      io.ReadCloser
 	class   string
 	max     int64
+	ended   func() // gives the place of the body back
 	held    atomic.Int64
 	busy    bool
 	readErr error
-	start   time.Time
-	meter   *rateMeter // nil for a re-check: the body was read and measured
-	timer   *time.Timer
+
+	begun, finished bool
+	measured        bool // false for a re-check: the body was read and measured
+	start           time.Time
+	meter           *rateMeter // of a measured body, from the first Read on
+	timer           *time.Timer
 }
 
 func (g *Gate) newBodyGuard(r *http.Request, ri *reqInfo, set *Settings) *bodyGuard {
-	b := &bodyGuard{g: g, rc: r.Body, class: hard_limits.BodyClass(r), max: set.Body.MaxInFlightBytes, start: time.Now()}
-	if ri.admission != nil {
-		b.meter = &rateMeter{sample: g.bodySample}
+	return &bodyGuard{g: g, rc: r.Body, class: hard_limits.BodyClass(r), max: set.Body.MaxInFlightBytes, ended: ri.endRead, measured: ri.admission != nil}
+}
+
+func (b *bodyGuard) begin() {
+	if b.begun {
+		return
+	}
+	b.begun, b.start = true, time.Now()
+	if b.measured {
+		b.meter = &rateMeter{sample: b.g.bodySample}
 		b.arm()
 	}
-	return b
 }
 
 // bodySample records one complete window of a body.
@@ -385,6 +398,7 @@ func (b *bodyGuard) arm() {
 }
 
 func (b *bodyGuard) Read(p []byte) (int, error) {
+	b.begin()
 	n, err := b.rc.Read(p)
 	if n > 0 {
 		if b.meter != nil {
@@ -394,16 +408,25 @@ func (b *bodyGuard) Read(p []byte) (int, error) {
 			// Over max_in_flight_bytes: this body ends with the answer of a
 			// full gateway, and its bytes go when its transaction closes.
 			b.busy = true
+			b.finish()
 			return n, hard_limits.ErrBodyBusy
 		}
 	}
 	if err != nil && err != io.EOF {
 		b.readErr = err
 	}
+	if err != nil {
+		b.finish()
+	}
 	return n, err
 }
 
-func (b *bodyGuard) Close() error { return b.rc.Close() }
+// Close ends the read. The body itself stays open: the server closes it, and what a refused
+// client still sends is drained.
+func (b *bodyGuard) Close() error {
+	b.finish()
+	return nil
+}
 
 // hold adds to the held bytes and returns those of the gateway.
 func (b *bodyGuard) hold(n int64) int64 {
@@ -414,8 +437,14 @@ func (b *bodyGuard) hold(n int64) int64 {
 	return b.g.bodies.held.Add(n)
 }
 
-// finish ends the read: the histogram, and the end of the measurement.
+// finish ends the read: the place of the body, the histogram and the end of the
+// measurement. A nil guard (no body) has nothing to end.
 func (b *bodyGuard) finish() {
+	if b == nil || b.finished {
+		return
+	}
+	b.finished = true
+	b.ended()
 	if b.meter == nil {
 		return
 	}

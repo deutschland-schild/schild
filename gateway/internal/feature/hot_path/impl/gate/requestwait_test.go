@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -77,7 +78,7 @@ func TestRequestClientShare(t *testing.T) {
 	e, b, h := requestEnv(t, decide.ModeObserve, bodylimit.RequestLimits{MaxPerClient: 3, MaxPerNetwork: 10, Max: 100})
 	var phases atomic.Int64
 	running := hold(t, e, b, h, "198.51.100.7", 3)
-	e.g.TestHook = func(string) { phases.Add(1) }
+	wafOf(e.g).TestHook = func(string) { phases.Add(1) }
 	if got := counterOf(t, e.g.Metrics.RequestsWaiting); got != 3 {
 		t.Fatalf("gauge %v", got)
 	}
@@ -196,8 +197,8 @@ func TestRequestDefaultsFitAnOffice(t *testing.T) {
 	// eval_timeout; those 503s are not what this test is about. Every request
 	// still takes the whole path (admission, phases, slots), on rules without
 	// the CRS (a fresh engine: the shared CRS instance stays open).
-	e.g.SetEvalLimits(EvalLimits{QueueWait: time.Minute})
-	s.EvalTimeout = time.Minute
+	wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{QueueWait: time.Minute})
+	wafOf(e.g).SetTimeout(time.Minute)
 	e.g.SetSettings(s)
 	light, err := engine.Build(engine.Config{})
 	if err != nil {

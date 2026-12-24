@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/netip"
 	"reflect"
 	"sync"
 	"time"
@@ -12,12 +13,14 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
@@ -40,12 +43,16 @@ type WAFState struct {
 	// instantiated
 	Engine      *engine.Engine
 	hubExchange *for_cluster.HubExchange
+	// inspectStage keeps the slots: an inspection that ran out of its time holds one until
+	// it has stopped, also over a reload.
+	inspectStage *for_hot_path.InspectStage
 	// nil until load
 	*registry.RuleRegistry
 	Composer *registry.Composer
 
 	// state
 	usesMetrics        sync.Once
+	hasLimits          bool // of the first config, see useEvaluationLimits
 	runningConfigsLock sync.Mutex
 	runningConfigs     int
 	hubUpdates         background_loops.BackgroundLoops // from the first config that runs to the last
@@ -53,7 +60,9 @@ type WAFState struct {
 
 // NewWAFState has no rules until load.
 func NewWAFState(c modules.SchildCore) *WAFState {
-	return &WAFState{Engine: &engine.Engine{}, core: c, hubExchange: for_cluster.NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
+	s := &WAFState{Engine: &engine.Engine{}, core: c, hubExchange: for_cluster.NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
+	s.inspectStage = for_hot_path.NewInspectStage(s)
+	return s
 }
 
 // load reads the repositories and compiles the first rules. It fails when the rules of
@@ -94,6 +103,19 @@ func (s *WAFState) useMetrics(m *metrics.Metrics) {
 	s.usesMetrics.Do(func() { s.metrics = m })
 }
 
+// useEvaluationLimits is called by every config before load, one after the other. Only the
+// first one sets the limits.
+func (s *WAFState) useEvaluationLimits(memoryLimit int64) error {
+	if s.hasLimits {
+		return nil
+	}
+	if err := s.setEvaluationLimits(memoryLimit); err != nil {
+		return err
+	}
+	s.hasLimits = true
+	return nil
+}
+
 // Destruct gives the compiled rules back. Requests on their way may still use them.
 func (s *WAFState) Destruct() error {
 	if inst := s.Engine.Current(); inst != nil {
@@ -108,6 +130,19 @@ func (s *WAFState) Instance() waf.Instance {
 		return inst
 	}
 	return nil // and no interface around a nil pointer
+}
+
+// Released asks the core, which keeps the clients that the operator released.
+func (s *WAFState) Released(client netip.Addr, source string, now time.Time) bool {
+	return s.core.ForWAF.Released.Has(client, source, now)
+}
+
+// InspectStage is the same through every reload.
+func (s *WAFState) InspectStage() hot_path.InspectStage { return s.inspectStage }
+
+func (s *WAFState) EvaluationSlots() waf.EvaluationSlots {
+	limits := s.inspectStage.EvalLimits()
+	return waf.EvaluationSlots{Running: s.inspectStage.EvalStats().InFlight, Most: limits.MaxConcurrent, QueueWait: limits.QueueWait}
 }
 
 // ReloadLocal takes the files of rules.d after SIGHUP. The result is logged,
@@ -191,3 +226,5 @@ func (s *WAFState) ruleSetMark(repository rules.Repository) string {
 	}
 	return ""
 }
+
+var _ waf.CalledFromHotPath = (*WAFState)(nil)

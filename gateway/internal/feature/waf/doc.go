@@ -13,14 +13,16 @@
 //
 // # API
 //
-// The gate asks WAF for the Instance that runs, and opens a transaction of it for each
-// request. for_hot_path feeds that with ProcessHeaders and ReadBody, which refuse what is over
-// the hard_limits of the hot path. The Analysis says which rules matched. The rules themselves never block: what a
-// match leads to is the decision of the gate, which asks Effect for each repository and mode.
+// for_hot_path.InspectStage is the stage of the hot path: it runs every request through the
+// rules and hands on which ones matched and what each repository does about it. The rules
+// themselves never block. The decision is the hot path's, as is the answer when a request
+// could not be inspected.
 //
 // Others can use:
 //
 //   - Rules: which repositories and settings are in force
+//   - Inspections: how many requests are inspected at once, for the monitoring and the agent
+//     API
 //   - ruleset.RuleRepositories: the dashboard and the agent API show the repositories and
 //     their rules, and switch them
 //   - for_cluster: a group of gateways runs the same rules of the CrowdSec Hub on each one, with
@@ -36,7 +38,11 @@
 //	crs ------+
 //	crowdsec -+--> registry.RuleRegistry --> registry.Composer --> engine.Engine --> matches
 //	local ----+                                                         ^
-//	                                                                 request
+//	                                                            InspectStage <-- request
+//
+// One request can keep the rules busy for a second, so the InspectStage bounds them: an
+// inspection needs one of a few slots, and expensive ones never get all of them. Who finds no
+// slot in time, or takes too long, gets an error and no result.
 //
 // # Implementation details
 //
@@ -45,5 +51,7 @@
 //     running one stays. At the start, crowdsec rules that do not compile are left out;
 //     rules of rules.d that do not compile stop the start.
 //   - Engine: holds the engine.Instance that runs. A request keeps the one it began with.
+//   - InspectStage: an inspection that ran out of its time is cancelled, and keeps its slot
+//     and its temporary files until it has really stopped. So abandoned work never adds up.
 //   - WAFState holds all of this and outlives a reload, so the rules are not compiled again.
 package waf

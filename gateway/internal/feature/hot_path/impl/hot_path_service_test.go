@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -34,6 +35,7 @@ type (
 	blockedAddressesModule struct{ notesCalls }
 	behaviourModule        struct{ notesCalls }
 	humanCheckModule       struct{ notesCalls }
+	inspectModule          struct{ notesCalls }
 )
 
 func (m geoModule) GeoStage() hot_path.GeoStage { return m }
@@ -111,7 +113,7 @@ func TestGroupDecidesAboutTraffic(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
-			g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: time.Second, Resolver: resolver})
+			g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
 			g.RulesOff = func() bool { return true }
 			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
 			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {
@@ -127,13 +129,29 @@ func TestGroupDecidesAboutTraffic(t *testing.T) {
 	}
 }
 
+func (m inspectModule) InspectStage() hot_path.InspectStage { return m }
+func (m inspectModule) Ready() bool                         { return true }
+func (m inspectModule) Inspect(*http.Request, hot_path.InspectRequest) (hot_path.Inspection, error) {
+	m.note("inspect")
+	return nothingFound{}, nil
+}
+
+type nothingFound struct{}
+
+func (nothingFound) Findings() hot_path.InspectionFindings { return hot_path.InspectionFindings{} }
+func (nothingFound) Parameters() []string                  { return nil }
+func (nothingFound) Body() (io.Reader, error)              { return nil, nil }
+func (nothingFound) BodyBytes() int64                      { return 0 }
+func (nothingFound) Duration() time.Duration               { return 0 }
+func (nothingFound) Close() error                          { return nil }
+
 // TestBuildWithoutAStage: a build without one of the modules, or without any, passes its
 // stage as if it had nothing to say. The others are asked in the same order.
 func TestBuildWithoutAStage(t *testing.T) {
 	var calls []string
 	n := notesCalls{calls: &calls}
-	all := modules.Others{humanCheckModule{n}, behaviourModule{n}, blockedAddressesModule{n}, crawlersModule{n}, accessLockModule{n}, allowlistModule{n}, geoModule{n}}
-	order := []string{"geo", "allowlist", "accesslock", "humancheck endpoint", "crawlers", "blocked_addresses", "behaviour", "humancheck", "behaviour inspected", "website", "behaviour finished"}
+	all := modules.Others{humanCheckModule{n}, behaviourModule{n}, blockedAddressesModule{n}, crawlersModule{n}, accessLockModule{n}, allowlistModule{n}, geoModule{n}, inspectModule{n}}
+	order := []string{"geo", "allowlist", "accesslock", "humancheck endpoint", "crawlers", "blocked_addresses", "behaviour", "humancheck", "inspect", "behaviour inspected", "website", "behaviour finished"}
 	website := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { n.note("website") })
 
 	for name, tc := range map[string]struct {
@@ -148,11 +166,12 @@ func TestBuildWithoutAStage(t *testing.T) {
 		"without accesslock":        {slices.Delete(slices.Clone(all), 4, 5), []string{"accesslock"}},
 		"without allowlist":         {slices.Delete(slices.Clone(all), 5, 6), []string{"allowlist"}},
 		"without geo":               {slices.Delete(slices.Clone(all), 6, 7), []string{"geo"}},
+		"without waf":               {all[:7], []string{"inspect"}},
 		"without any":               {nil, slices.DeleteFunc(slices.Clone(order), func(call string) bool { return call == "website" })},
 	} {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
-			g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, EvalTimeout: time.Second, Resolver: resolver})
+			g := gate.New(gate.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
 			g.RulesOff = func() bool { return true }
 			s := NewHotPathService(&HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
 			if err := s.Connect(append(slices.Clone(tc.others), test_config.Storage(nil))); err != nil {

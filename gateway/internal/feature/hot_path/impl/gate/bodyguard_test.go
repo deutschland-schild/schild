@@ -26,7 +26,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	dto "github.com/prometheus/client_model/go"
@@ -117,7 +116,7 @@ func (e *tenv) incidents(t *testing.T) int {
 func TestBodyClientShare(t *testing.T) {
 	e, h := bodyEnv(t, decide.ModeObserve)
 	var phases atomic.Int64
-	e.g.TestHook = func(string) { phases.Add(1) }
+	wafOf(e.g).TestHook = func(string) { phases.Add(1) }
 	var open []*openBody
 	for range bodylimit.DefaultMaxPerClient {
 		open = append(open, startBody(h, "198.51.100.7", "text/plain"))
@@ -656,20 +655,6 @@ func TestRateMeterStall(t *testing.T) {
 	}
 	if len(rates) != 3 {
 		t.Fatalf("samples after the end: %v", rates)
-	}
-}
-
-// Text fields of a multipart form are expensive like any text, file parts are
-// not, and the text gets the budget of a text body.
-func TestMultipartTextIsHeavy(t *testing.T) {
-	l := DefaultEvalLimits()
-	text := Shape{Body: for_hot_path.BodyInfo{Bytes: 400 << 10, Args: 1, Files: true, Text: 400 << 10}}
-	file := Shape{Body: for_hot_path.BodyInfo{Bytes: 400 << 10, Args: 1, Files: true}}
-	if !l.Estimate(text).Heavy || l.Estimate(file).Heavy {
-		t.Fatalf("text heavy %v, file heavy %v", l.Estimate(text).Heavy, l.Estimate(file).Heavy)
-	}
-	if bodyBudget(l, time.Second, text) <= time.Second || bodyBudget(l, time.Second, file) != time.Second {
-		t.Fatal("budget")
 	}
 }
 

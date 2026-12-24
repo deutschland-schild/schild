@@ -11,8 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -101,21 +101,17 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 // of something else that send many requests at once, where a slow machine
 // would otherwise answer 503 as it should under load.
 func (e *tenv) patient() {
-	s := e.g.Settings()
-	s.EvalTimeout = time.Minute
-	e.g.SetSettings(s)
-	e.g.SetEvalLimits(EvalLimits{QueueWait: time.Minute})
+	wafOf(e.g).SetTimeout(time.Minute)
+	wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{QueueWait: time.Minute})
 }
 
 func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
-		s := e.g.Settings()
-		s.EvalTimeout = time.Minute // the budget is not what stops these
-		e.g.SetSettings(s)
-		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 2, QueueWait: 20 * time.Millisecond})
+		wafOf(e.g).SetTimeout(time.Minute) // the budget is not what stops these
+		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 2, QueueWait: 20 * time.Millisecond})
 		e.g.SetWaitingPage(false) // the answer before FEAT-03 (block page with incident); waiting_test.go covers it
 		h := newHolder("headers")
-		e.g.TestHook = h.hook
+		wafOf(e.g).TestHook = h.hook
 
 		var wg sync.WaitGroup
 		codes := make(chan int, 2)
@@ -125,7 +121,7 @@ func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 		}
 		<-h.entered
 		<-h.entered
-		if st := e.g.EvalStats(); st.InFlight != 2 {
+		if st := wafOf(e.g).EvalStats(); st.InFlight != 2 {
 			t.Fatalf("in flight %d, want 2", st.InFlight)
 		}
 		// Both slots taken: the next request waits the queue wait, then 503.
@@ -133,8 +129,8 @@ func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 		if code != 503 || hdr.Get("Retry-After") == "" || hdr.Get("X-Schild-Incident") == "" {
 			t.Fatalf("saturated: %d (Retry-After %q)", code, hdr.Get("Retry-After"))
 		}
-		if e.hits.Load() != 0 || e.g.EvalStats().Busy != 1 {
-			t.Fatalf("busy request reached the backend or was not counted: hits %d busy %d", e.hits.Load(), e.g.EvalStats().Busy)
+		if e.hits.Load() != 0 || wafOf(e.g).EvalStats().Busy != 1 {
+			t.Fatalf("busy request reached the backend or was not counted: hits %d busy %d", e.hits.Load(), wafOf(e.g).EvalStats().Busy)
 		}
 		close(h.release)
 		wg.Wait()
@@ -144,7 +140,7 @@ func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 				t.Fatalf("held request: %d", c)
 			}
 		}
-		if e.g.EvalStats().InFlight != 0 {
+		if wafOf(e.g).EvalStats().InFlight != 0 {
 			t.Fatal("slots not released")
 		}
 		rows := e.events(t, store.EventFilter{})
@@ -162,17 +158,17 @@ func TestEvalSaturatedAnswers503AtOnce(t *testing.T) {
 
 func TestEvalQueueWaitsForAFreeSlot(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
-		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 1, QueueWait: time.Minute})
+		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 1, QueueWait: time.Minute})
 		h := newHolder("headers")
-		e.g.TestHook = h.hook
+		wafOf(e.g).TestHook = h.hook
 		first := make(chan int, 1)
 		go func() { c, _ := e.send("GET", "/first", "", ""); first <- c }()
 		<-h.entered
 		second := make(chan int, 1)
 		go func() { c, _ := e.send("GET", "/second", "", ""); second <- c }()
 		synctest.Wait()
-		if e.g.EvalStats().Waiting != 1 {
-			t.Fatalf("waiting %d, want 1", e.g.EvalStats().Waiting)
+		if wafOf(e.g).EvalStats().Waiting != 1 {
+			t.Fatalf("waiting %d, want 1", wafOf(e.g).EvalStats().Waiting)
 		}
 		h.release <- struct{}{} // first finishes, second takes its slot
 		<-h.entered
@@ -187,12 +183,10 @@ func TestEvalQueueWaitsForAFreeSlot(t *testing.T) {
 // slot until it has really stopped: abandoned work never exceeds the slots.
 func TestEvalTimeoutCancelsAndHoldsSlotUntilStopped(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
-		s := e.g.Settings()
-		s.EvalTimeout = 20 * time.Millisecond
-		e.g.SetSettings(s)
-		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 1, QueueWait: 10 * time.Millisecond})
+		wafOf(e.g).SetTimeout(20 * time.Millisecond)
+		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 1, QueueWait: 10 * time.Millisecond})
 		h := newHolder("body")
-		e.g.TestHook = h.hook
+		wafOf(e.g).TestHook = h.hook
 
 		code, hdr := e.send("POST", "/contact", "application/x-www-form-urlencoded", "msg="+strings.Repeat("<script>alert(1)</script>", 50))
 		if code != 503 || hdr.Get("Retry-After") == "" {
@@ -200,7 +194,7 @@ func TestEvalTimeoutCancelsAndHoldsSlotUntilStopped(t *testing.T) {
 		}
 		<-h.entered
 		// The abandoned evaluation still holds the only slot.
-		if st := e.g.EvalStats(); st.InFlight != 1 {
+		if st := wafOf(e.g).EvalStats(); st.InFlight != 1 {
 			t.Fatalf("in flight %d, want 1 while the timed-out evaluation runs", st.InFlight)
 		}
 		if code, _ := e.send("GET", "/", "", ""); code != 503 {
@@ -210,7 +204,7 @@ func TestEvalTimeoutCancelsAndHoldsSlotUntilStopped(t *testing.T) {
 		// at its first rule instead of evaluating the whole body.
 		close(h.release)
 		synctest.Wait()
-		if st := e.g.EvalStats(); st.InFlight != 0 || st.Cancelled != 1 {
+		if st := wafOf(e.g).EvalStats(); st.InFlight != 0 || st.Cancelled != 1 {
 			t.Fatalf("cancelled evaluation did not stop: %+v", st)
 		}
 		if code, _ := e.send("GET", "/", "", ""); code != 200 {
@@ -229,15 +223,15 @@ func TestEvalTimeoutCancelsAndHoldsSlotUntilStopped(t *testing.T) {
 func TestEvalLargeBodyFloodKeepsOrdinaryRequestsAnswered(t *testing.T) {
 	runInProcess(t, decide.ModeObserve, func(t *testing.T, e *tenv) {
 		s := e.g.Settings()
-		s.EvalTimeout = time.Minute
+		wafOf(e.g).SetTimeout(time.Minute)
 		s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1000, 1000 // this flood is about the slots, not ADR-0003
 		e.g.SetSettings(s)
-		e.g.SetEvalLimits(EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, HeavyBody: 4 << 10, QueueWait: 20 * time.Millisecond})
+		wafOf(e.g).SetEvalLimits(for_hot_path.EvalLimits{MaxConcurrent: 4, MaxHeavy: 2, HeavyBody: 4 << 10, QueueWait: 20 * time.Millisecond})
 		h := newHolder("body")
 		// Hold the first two body evaluations (the flood requests that got the
 		// heavy slots); later ones (ordinary GETs) pass through.
 		var bodies atomic.Int64
-		e.g.TestHook = func(p string) {
+		wafOf(e.g).TestHook = func(p string) {
 			if p == "body" && bodies.Add(1) > 2 {
 				p = "passthrough"
 			}
@@ -287,7 +281,7 @@ func TestEvalLargeBodyFloodKeepsOrdinaryRequestsAnswered(t *testing.T) {
 		if e.hits.Load() != 2+5 {
 			t.Fatalf("backend hits %d, want 7", e.hits.Load())
 		}
-		if e.g.EvalStats().InFlight != 0 {
+		if wafOf(e.g).EvalStats().InFlight != 0 {
 			t.Fatal("slots not released")
 		}
 	})
@@ -298,7 +292,7 @@ func TestEvalLargeBodyFloodKeepsOrdinaryRequestsAnswered(t *testing.T) {
 func TestOverLimitBodyRejectedBeforeEvaluation(t *testing.T) {
 	e := newEnv(t, decide.ModeObserve)
 	var bodyPhase atomic.Int64
-	e.g.TestHook = func(p string) {
+	wafOf(e.g).TestHook = func(p string) {
 		if p == "body" {
 			bodyPhase.Add(1)
 		}
@@ -329,59 +323,7 @@ func TestOverLimitBodyRejectedBeforeEvaluation(t *testing.T) {
 	if bodyPhase.Load() != 0 || e.hits.Load() != 0 {
 		t.Fatalf("over-limit body was evaluated (%d) or forwarded (%d)", bodyPhase.Load(), e.hits.Load())
 	}
-	if e.g.EvalStats().InFlight != 0 {
+	if wafOf(e.g).EvalStats().InFlight != 0 {
 		t.Fatal("slot leaked")
-	}
-}
-
-func TestDefaultEvalLimits(t *testing.T) {
-	l := DefaultEvalLimits()
-	if l.MaxConcurrent < 2 || l.MaxHeavy < 1 || l.MaxHeavy > l.MaxConcurrent || l.QueueWait != DefaultQueueWait || l.HeavyBody != DefaultHeavyBody {
-		t.Fatalf("defaults: %+v", l)
-	}
-	if l := (EvalLimits{MaxConcurrent: 3, MaxHeavy: 9}).norm(); l.MaxHeavy != 1 {
-		t.Fatalf("heavy slots above the expensive cap: %+v", l)
-	}
-}
-
-// Reserved evaluation slots (ADR-0014 amendment 2026-10-29): whatever MaxHeavy
-// asks for, expensive evaluations get at most config.ExpensiveEvalSlots(n)
-// of n slots, and under a flood of expensive evaluations the reserved
-// slots still admit cheap ones.
-func TestReservedEvalSlots(t *testing.T) {
-	for n := 1; n <= 40; n++ {
-		want := min(config.ExpensiveEvalSlots(n), n)
-		for _, asked := range []int{0, 1, n / 2, n, 2 * n, 1024} {
-			l := (EvalLimits{MaxConcurrent: n, MaxHeavy: asked}).norm()
-			if l.MaxHeavy > want || asked <= 0 && l.MaxHeavy != want || asked > 0 && l.MaxHeavy != min(asked, want) {
-				t.Fatalf("n %d asked %d: heavy %d, want <= %d", n, asked, l.MaxHeavy, want)
-			}
-		}
-	}
-	for _, n := range []int{2, 3, 4, 7, 16} {
-		p := newEvalPool(EvalLimits{MaxConcurrent: n, MaxHeavy: n, PerClient: n, MemBudget: 1 << 40, QueueWait: time.Millisecond})
-		var rel []func()
-		heavy := 0
-		for {
-			r, ok := p.acquire(Cost{Heavy: true, Mem: 1})
-			if !ok {
-				break
-			}
-			rel = append(rel, r)
-			heavy++
-		}
-		if heavy != config.ExpensiveEvalSlots(n) {
-			t.Fatalf("n %d: %d expensive evaluations admitted, want %d", n, heavy, config.ExpensiveEvalSlots(n))
-		}
-		for range config.ReservedEvalSlots(n) {
-			r, ok := p.acquire(Cost{Mem: 1})
-			if !ok {
-				t.Fatalf("n %d: reserved slot not free for a cheap evaluation", n)
-			}
-			rel = append(rel, r)
-		}
-		for _, r := range rel {
-			r()
-		}
 	}
 }

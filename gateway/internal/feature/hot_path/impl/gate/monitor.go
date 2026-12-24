@@ -7,7 +7,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -31,17 +30,17 @@ func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted b
 	// A would_block of the crawler policy alone is no WAF detection (FEAT-07).
 	q.Detection = q.Class == monitoring.BlockedWAF || q.WouldBlock && !ri.crawlerOnly
 	q.Crawler = ri.crawlerOnly || ri.crawler == crawlerBlocked
-	if q.Detection && ri.analysis != nil {
-		q.Rules = ruleIDs(ri.analysis.Matches)
+	if q.Detection {
+		q.Rules = distinct(ri.found.RuleKeys)
 	}
 	// request ring (FEAT-11).
 	q.Start = ri.facts.Start
 	if emitted {
 		q.EventID = ri.facts.EventID
 	}
-	if a := ri.analysis; a != nil {
-		q.Score = a.Score
-		q.NRingRules = topRules(a.Matches, &q.RingRules)
+	q.Score, q.RingRules = ri.found.Score, ri.found.TopRules
+	for q.NRingRules < uint8(len(q.RingRules)) && q.RingRules[q.NRingRules] != "" {
+		q.NRingRules++
 	}
 	if ri.decision.Outcome == decide.WouldBlock {
 		q.WBReason = ri.decision.WouldBlockReason
@@ -101,60 +100,16 @@ func (g *Gate) RecordPanic(r *http.Request) {
 	}
 }
 
-// topRules keeps up to 3 distinct matched rule ids, highest severity
-// first (stable within a severity), for the request ring. Exceptions are
-// no findings. Allocates only for the decimal ids of CRS rules.
-func topRules(ms []waf.Match, out *[3]string) uint8 {
-	n := uint8(0)
-	for rank := 0; rank < len(severityOrder) && n < 3; rank++ {
-		for i := range ms {
-			m := &ms[i]
-			if m.Exception || severityRank(m.Severity) != rank {
-				continue
-			}
-			id := m.Key()
-			dup := false
-			for j := uint8(0); j < n; j++ {
-				dup = dup || out[j] == id
-			}
-			if dup {
-				continue
-			}
-			if len(id) > 32 {
-				id = id[:32]
-			}
-			out[n] = id
-			n++
-			if n == 3 {
-				break
-			}
-		}
-	}
-	return n
-}
-
-var severityOrder = []string{"critical", "error", "warning", "notice", ""}
-
-func severityRank(s string) int {
-	for i, x := range severityOrder {
-		if x == s {
-			return i
-		}
-	}
-	return len(severityOrder) - 1
-}
-
-// ruleIDs lists every distinct rule id of a detection (FEAT-11 counts detections
+// distinct lists every distinct rule id of a detection (FEAT-11 counts detections
 // per rule id; no cut, so the per-rule counts stay exact). A detection
 // allocates here; a clean request never gets this far.
-func ruleIDs(ms []waf.Match) []string {
-	if len(ms) == 0 {
+func distinct(ids []string) []string {
+	if len(ids) == 0 {
 		return nil
 	}
-	out := make([]string, 0, len(ms))
-	seen := make(map[string]struct{}, len(ms))
-	for _, m := range ms {
-		id := m.Key()
+	out := make([]string, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
 		if _, dup := seen[id]; dup {
 			continue
 		}

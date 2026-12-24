@@ -208,7 +208,7 @@ func TestCrawlerDefaultUnchanged(t *testing.T) {
 // sampled like an unremarkable request, so a crawler cannot fill the store.
 func TestCrawlerWouldBlockSampled(t *testing.T) {
 	e, _, _ := crawlerEnv(t, decide.ModeObserve, blockTraining())
-	e.g.SetSettings(Settings{Mode: decide.ModeObserve, Limits: e.g.Settings().Limits, EvalTimeout: time.Second, Resolver: e.g.Settings().Resolver,
+	e.g.SetSettings(Settings{Mode: decide.ModeObserve, Limits: e.g.Settings().Limits, Resolver: e.g.Settings().Resolver,
 		EventsPerSecond: -1, SampleRate: 1e-9})
 	for i := 0; i < 20; i++ {
 		crawlerReq(e, t, uaGPTBot, otherIP)
@@ -345,7 +345,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	}
 	// Without the module schild.bots nobody is verified and nobody pretends.
 	noBots := NoModules()
-	noBots.WAF, noBots.Geo, noBots.HumanCheck = e.g.mods.Load().WAF, e.g.mods.Load().Geo, humanCheckStage(t, hcg, nil)
+	noBots.Inspect, noBots.Geo, noBots.HumanCheck = e.g.mods.Load().Inspect, e.g.mods.Load().Geo, humanCheckStage(t, hcg, nil)
 	e.g.UseModules(noBots)
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": googleIP, "User-Agent": uaGooglebot, "Accept": "text/html"}); res.StatusCode != 403 {
 		t.Errorf("browser check without a bot catalogue: %d, want 403", res.StatusCode)

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/gate"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
 )
 
 func TestEvalLimitsFromEnv(t *testing.T) {
@@ -54,15 +54,15 @@ func TestEvalLimitsFromConfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		g := gate.New(gate.Settings{})
-		g.SetEvalLimits(l)
-		got := g.EvalLimits()
+		stage := for_hot_path.NewInspectStage(nil)
+		stage.SetEvalLimits(l)
+		got := stage.EvalLimits()
 		if got.MaxConcurrent < config.MinEvalSlots || got.MaxHeavy != config.ExpensiveEvalSlots(got.MaxConcurrent) ||
 			got.MaxConcurrent-got.MaxHeavy != config.ReservedEvalSlots(got.MaxConcurrent) {
 			t.Fatalf("SCHILD_WAF_MAX_EVALS=%s: %d slots, %d expensive", v, got.MaxConcurrent, got.MaxHeavy)
 		}
 	}
-	cfg.WAF.MaxConcurrentEvals = 0 // absent: derived from GOMAXPROCS by the gate
+	cfg.WAF.MaxConcurrentEvals = 0 // absent: derived from GOMAXPROCS by the stage
 	if l, _ := evalLimits(cfg, env(nil), false); l.MaxConcurrent != 0 {
 		t.Fatalf("absent key: %+v", l)
 	}
@@ -81,5 +81,17 @@ func TestEvalLimitsReleaseIgnoresEnv(t *testing.T) {
 		if err != nil || l.MaxConcurrent != 8 || l.QueueWait != 250*time.Millisecond {
 			t.Fatalf("%v: %+v %v", e, l, err)
 		}
+	}
+}
+
+func TestEvalBudget(t *testing.T) {
+	if b := evalBudget(3<<30, 1); b != 3<<29 {
+		t.Fatalf("half of the limit: %d", b)
+	}
+	if b := evalBudget(64<<20, 1); b != 64<<20 {
+		t.Fatalf("floor: %d", b)
+	}
+	if b := evalBudget(0, 7); b != 7 {
+		t.Fatalf("no limit: %d", b)
 	}
 }

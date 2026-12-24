@@ -17,7 +17,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
-	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/sites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/stats"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -25,7 +24,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -40,9 +38,8 @@ type Settings struct {
 	Body bodylimit.Limits
 	// Requests are the limits of waiting requests of ADR-0003. Unset values take the
 	// defaults, Max bodylimit.FallbackWaitingRequests.
-	Requests    bodylimit.RequestLimits
-	EvalTimeout time.Duration
-	Resolver    *clientip.Resolver
+	Requests bodylimit.RequestLimits
+	Resolver *clientip.Resolver
 	// EventsPerSecond: unremarkable requests are recorded up to this rate,
 	// above it only SampleRate of them.
 	EventsPerSecond int
@@ -64,9 +61,9 @@ type Modules struct {
 	// Group decides about the readiness, not about a request.
 	Group hot_path.GroupStage
 
-	// WAF inspects the requests (FEAT-02). nil: its module is not in the
-	// build, and requests pass only while Gate.RulesOff says so.
-	WAF waf.WAF
+	// Inspect runs the requests through the rules (FEAT-02). NoInspectStage: no
+	// module of the build does, and requests pass only while Gate.RulesOff says so.
+	Inspect hot_path.InspectStage
 	// Monitoring counts every finished request (FEAT-11). nil: its module is not
 	// in the build, or monitoring.enabled is false.
 	Monitoring monitoring.CountsRequests
@@ -83,29 +80,29 @@ func NoModules() Modules {
 		Behaviour:        hot_path.NoBehaviourStage.BehaviourStage(),
 		HumanCheck:       hot_path.NoHumanCheckStage.HumanCheckStage(),
 		Group:            hot_path.NoGroupStage.GroupStage(),
+		Inspect:          hot_path.NoInspectStage.InspectStage(),
 	}
 }
 
+// nobodyInspects: the build has no module with rules. One that has none yet is
+// there all the same.
+func (m *Modules) nobodyInspects() bool { return m.Inspect == hot_path.NoInspectStage.InspectStage() }
+
 // Gate is the request handler. Guarantees (ADR-0003): a request that could not
-// be inspected never reaches the backend (limits reject it, an eval_timeout_ms
-// overrun is answered 503 and cancelled); WAF work is bounded by a fixed
-// number of evaluation slots (EvalLimits) and no slot within a short wait is
-// a 503; storage is never in the request path; the WAF instance is read once
-// per request, so a rule swap never affects a request in flight.
+// be inspected never reaches the backend (limits reject it, an inspection that
+// failed is answered 503); storage is never in the request path; the modules are
+// read once per request, so a reload never affects a request in flight.
 type Gate struct {
 	// RulesOff reports that the operator switched every rule repository off.
-	// Only then may a request pass without Modules.WAF; nil: never.
-	RulesOff   func() bool
-	Events     *eventlog.Log
-	Counters   *stats.Counters
-	Metrics    *metrics.Metrics
-	Exceptions *released_clients.ReleasedClients
+	// Only then may a request pass without an InspectStage; nil: never.
+	RulesOff func() bool
+	Events   *eventlog.Log
+	Counters *stats.Counters
+	Metrics  *metrics.Metrics
 	// Proxies notices a proxy in front that is not trusted (FEAT-01).
 	Proxies proxyWatch
 	Log     *slog.Logger
 	Now     func() time.Time
-	// TestHook runs inside the timed WAF phases (tests only).
-	TestHook func(phase string)
 	// Summary counts every request into hourly summaries without IPs.
 	Summary func(outcome, country string, t time.Time)
 	// Sites resolves the website of an incident (v0.5, FEAT-04) and the
@@ -128,7 +125,6 @@ type Gate struct {
 	drops      ratelog.Limiter    // "incident queue full" (ADR-0011 section 5)
 	storeErrs  ratelog.Limiter    // "store incident"
 	hitErrs    ratelog.Limiter    // "store incident hits"
-	evals      atomic.Pointer[evalPool]
 	bodies     bodyLimiter
 	sessionKey []byte
 	ready      atomic.Bool
@@ -151,15 +147,14 @@ type reqInfo struct {
 	// facts are complete once start returned.
 	facts hot_path.RequestFacts
 
-	analysis  *waf.Analysis
+	found     hot_path.InspectionFindings // of the rules
+	inspected bool                        // the rules came to a result: found is one
 	wafTime   time.Duration
 	limit     *hard_limits.LimitError
 	decision  decide.Output
-	hits      []decide.Hit
 	status    int
 	incident  string
 	sampled   bool
-	params    []string
 	evaluated bool
 	// FEAT-05
 	watched   hot_path.WatchedRequest // nil: the address of the client is not known

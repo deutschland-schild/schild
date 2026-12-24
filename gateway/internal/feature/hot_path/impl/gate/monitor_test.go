@@ -13,7 +13,6 @@ import (
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -86,19 +85,19 @@ func TestMonitorCountsPanics(t *testing.T) {
 // Every rule id of a detection is counted, not only the first eight (FEAT-11
 // measurement finding 3a).
 func TestRuleIDsNotCut(t *testing.T) {
-	var ms []waf.Match
+	var matched []string
 	for i := 0; i < 23; i++ {
-		ms = append(ms, waf.Match{ID: 941100 + i})
+		matched = append(matched, fmt.Sprint(941100+i))
 	}
-	ms = append(ms, waf.Match{ID: 941100}, waf.Match{ID: 1000007})
-	ids := ruleIDs(ms)
+	matched = append(matched, "941100", "1000007")
+	ids := distinct(matched)
 	if len(ids) != 24 {
 		t.Fatalf("got %d ids: %v", len(ids), ids)
 	}
 	if ids[0] != "941100" || ids[22] != fmt.Sprint(941122) || ids[23] != "1000007" {
 		t.Fatalf("ids: %v", ids)
 	}
-	if ruleIDs(nil) != nil {
+	if distinct(nil) != nil {
 		t.Fatal("no matches, no ids")
 	}
 }
