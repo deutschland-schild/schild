@@ -9,7 +9,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist_for_hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/for_hot_path"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -53,7 +52,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 		},
 	}
 	hcg.PutInForce(st)
-	alsoUse(e.g, Modules{HumanCheck: hcg})
+	alsoUse(e.g, Modules{HumanCheck: humanCheckStage(t, hcg, eng)})
 
 	// Verified Googlebot (real Google IP + Googlebot UA) skips the interstitial.
 	res := e.do(t, "GET", "/", "", "", map[string]string{
@@ -91,14 +90,14 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	}
 }
 
-// humanCheckFunc is a module that answers /check itself and asks f for the rest.
-type humanCheckFunc func(r *http.Request, q humancheck_contract.HumanCheckRequest) *modules.GuardAnswer
+// humanCheckFunc is a stage that answers /check itself and asks f for the rest.
+type humanCheckFunc func(r *http.Request, facts hot_path.RequestFacts, overObservedLimit bool) hot_path.StageResult
 
-func (f humanCheckFunc) Endpoint(r *http.Request, _ modules.GuardRequest) *modules.GuardAnswer {
+func (f humanCheckFunc) AnswerEndpoint(r *http.Request, _ hot_path.RequestFacts) hot_path.StageResult {
 	if r.URL.Path != "/check" {
-		return nil
+		return hot_path.StageResult{}
 	}
-	return &modules.GuardAnswer{Source: "human_check:verify", Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
+	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"human_check:verify"}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
 		b, _ := io.ReadAll(r.Body)
 		w.Header().Set("X-Read", string(b))
 		w.WriteHeader(http.StatusNoContent)
@@ -106,11 +105,11 @@ func (f humanCheckFunc) Endpoint(r *http.Request, _ modules.GuardRequest) *modul
 	}}
 }
 
-func (f humanCheckFunc) Challenge(r *http.Request, q humancheck_contract.HumanCheckRequest) *modules.GuardAnswer {
-	return f(r, q)
+func (f humanCheckFunc) Answer(r *http.Request, facts hot_path.RequestFacts, overObservedLimit bool) hot_path.StageResult {
+	return f(r, facts, overObservedLimit)
 }
 
-// TestHumanCheckMoments: the endpoints of the module answer before anything but
+// TestHumanCheckMoments: the endpoints of the stage answer before anything but
 // the access lock stops the client; the check comes after all of them, with what the
 // behaviour scenarios found.
 func TestHumanCheckMoments(t *testing.T) {
@@ -125,10 +124,11 @@ func TestHumanCheckMoments(t *testing.T) {
 	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}),
 		behaviour.WebsiteBlock{ID: "wb-1", Website: "shop.example", IP: blocked})
 
-	var asked []humancheck_contract.HumanCheckRequest
-	check := humanCheckFunc(func(_ *http.Request, q humancheck_contract.HumanCheckRequest) *modules.GuardAnswer {
-		asked = append(asked, q)
-		return nil
+	var asked []hot_path.RequestFacts
+	var overLimit []bool
+	check := humanCheckFunc(func(_ *http.Request, facts hot_path.RequestFacts, overObservedLimit bool) hot_path.StageResult {
+		asked, overLimit = append(asked, facts), append(overLimit, overObservedLimit)
+		return hot_path.StageResult{}
 	})
 	alsoUse(e.g, Modules{HumanCheck: check})
 	from := func(ip string) map[string]string { return map[string]string{"X-Forwarded-For": ip} }
@@ -142,10 +142,10 @@ func TestHumanCheckMoments(t *testing.T) {
 	for range 3 {
 		e.do(t, "GET", "/rl", "", "", from(limited))
 	}
-	if len(asked) != 3 || asked[0].SharedScenarioHit || !asked[2].SharedScenarioHit {
-		t.Errorf("the rate limit hit is not told: %+v", asked)
+	if len(asked) != 3 || overLimit[0] || !overLimit[2] || asked[2].Geo.NetClass != "cgnat" {
+		t.Errorf("the rate limit hit is not told: %v, %+v", overLimit, asked)
 	}
-	if q := asked[0]; q.Website != "shop.example" || q.Client.String() != limited || q.Own || q.Time.IsZero() {
+	if q := asked[0]; q.Website != "shop.example" || q.Client.String() != limited || q.FromOwnAddress() || q.Start.IsZero() {
 		t.Errorf("the request is told as %+v", q)
 	}
 

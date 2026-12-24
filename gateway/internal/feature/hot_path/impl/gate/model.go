@@ -23,7 +23,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -58,10 +57,8 @@ type Modules struct {
 	// AccessLock comes before everything that could pass a request on (FEAT-09).
 	AccessLock hot_path.AccessLockStage
 	Crawlers   hot_path.CrawlerStage
+	HumanCheck hot_path.HumanCheckStage
 
-	// HumanCheck is browser verification and Under Attack (ADR-0017 v1_cut),
-	// nil without the module.
-	HumanCheck humancheck.HumanCheck
 	// Bots tells who a client claims to be and whether that is true. nil
 	// without its module: then nobody is verified and nobody an impersonator.
 	Bots bots.BotMatcher
@@ -83,6 +80,7 @@ func NoModules() Modules {
 		Allowlist:  hot_path.NoAllowlistStage.AllowlistStage(),
 		AccessLock: hot_path.NoAccessLockStage.AccessLockStage(),
 		Crawlers:   hot_path.NoCrawlerStage.CrawlerStage(),
+		HumanCheck: hot_path.NoHumanCheckStage.HumanCheckStage(),
 	}
 }
 

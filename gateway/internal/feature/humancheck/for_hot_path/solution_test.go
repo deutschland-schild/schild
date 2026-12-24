@@ -1,4 +1,4 @@
-package impl
+package for_hot_path
 
 import (
 	"crypto/sha256"
@@ -14,25 +14,20 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 
 func TestInterstitialAndVerifyFlow(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	g := NewHumanCheckState()
-	st := g.Current().clone()
-	st.Entries["example.org"] = &humancheck.StoredHumanCheckPolicy{
-		Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways, Difficulty: 2000, ClearanceTTLS: 1800},
-	}
-	g.PutInForce(st)
+	check := newCheckOfTest(hc.Policy{Website: "example.org", Mode: hc.ModeAlways, Difficulty: 2000, ClearanceTTLS: 1800})
+	g := newStageOfTest(check)
 
 	ip := netip.MustParseAddr("203.0.113.10")
 	req := httptest.NewRequest(http.MethodGet, "https://example.org/artikel?page=2", nil)
 	req.Header.Set("Accept", "text/html")
 	req.Header.Set("User-Agent", "Mozilla/5.0 TestBrowser")
 
-	v, ok := g.decide(req, asked(ip, now))
+	v, ok := g.decide(req, asked(ip, now), false)
 	if !ok || v.result.Answer != hc.AnswerChallenge {
 		t.Fatalf("Check = (%+v, %v), want challenge", v, ok)
 	}
@@ -81,7 +76,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 	}
 
 	// Submit valid PoW to {prefix}verify.
-	verifyPath := st.Prefix + "verify"
+	verifyPath := check.keys.Prefix + "verify"
 	if act, isEp := g.endpointAction(verifyPath); !isEp || act != "verify" {
 		t.Fatalf("IsEndpoint(%q) = (%q, %v)", verifyPath, act, isEp)
 	}
@@ -90,7 +85,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 	vReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	vReq.Header.Set("User-Agent", "Mozilla/5.0 TestBrowser")
 	vRec := httptest.NewRecorder()
-	code := g.answerEndpoint(vRec, vReq, "example.org", ip, "verify", now.Add(time.Second))
+	code := g.writeEndpoint(vRec, vReq, "example.org", ip, "verify", now.Add(time.Second))
 	if code != http.StatusSeeOther {
 		t.Fatalf("verify status = %d, want 303", code)
 	}
@@ -106,7 +101,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 	rReq := httptest.NewRequest(http.MethodPost, "https://example.org"+verifyPath, strings.NewReader(form))
 	rReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rReq.Header.Set("User-Agent", "Mozilla/5.0 TestBrowser")
-	if code := g.answerEndpoint(httptest.NewRecorder(), rReq, "example.org", ip, "verify", now.Add(2*time.Second)); code != http.StatusBadRequest {
+	if code := g.writeEndpoint(httptest.NewRecorder(), rReq, "example.org", ip, "verify", now.Add(2*time.Second)); code != http.StatusBadRequest {
 		t.Fatalf("replay status = %d, want 400", code)
 	}
 
@@ -117,7 +112,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 	nextReq.AddCookie(cookies[0])
 	nextReq.AddCookie(&http.Cookie{Name: "app_session", Value: "keep"})
 
-	v2, ok := g.decide(nextReq, asked(ip, now.Add(5*time.Second)))
+	v2, ok := g.decide(nextReq, asked(ip, now.Add(5*time.Second)), false)
 	if !ok || v2.result.Answer != hc.AnswerPass || v2.result.Reason != hc.ReasonClearanceValid {
 		t.Fatalf("second Check = (%+v, %v), want pass/clearance_valid", v2, ok)
 	}
@@ -129,7 +124,7 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 		t.Fatal("app cookie was unexpectedly modified")
 	}
 
-	counts := g.Counts()
+	counts := check.counts
 	if counts.Served != 1 || counts.Passed != 1 || counts.Invalid != 1 {
 		t.Fatalf("unexpected counts: %+v", counts)
 	}
@@ -137,27 +132,25 @@ func TestInterstitialAndVerifyFlow(t *testing.T) {
 
 func TestNoJSContinueFlow(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	g := NewHumanCheckState()
-	st := g.Current().clone()
-	st.Entries["example.org"] = &humancheck.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "example.org", Mode: hc.ModeAlways}}
-	g.PutInForce(st)
+	check := newCheckOfTest(hc.Policy{Website: "example.org", Mode: hc.ModeAlways})
+	g := newStageOfTest(check)
 
 	ip := netip.MustParseAddr("203.0.113.10")
 	req := httptest.NewRequest(http.MethodGet, "https://example.org/kontakt", nil)
 	req.Header.Set("Accept", "text/html")
 	req.Header.Set("User-Agent", "Lynx/2.9")
-	v, _ := g.decide(req, asked(ip, now))
+	v, _ := g.decide(req, asked(ip, now), false)
 	rec := httptest.NewRecorder()
 	serveInterstitial(g, rec, req, v, "example.org", now)
 	tok := extractAttr(t, rec.Body.String(), `name="token" value="([^"]+)"`)
 
 	// Premature submit (before minNoJSContinueAge) redirects back without a clearance cookie.
 	earlyForm := url.Values{"token": {tok}}.Encode()
-	earlyReq := httptest.NewRequest(http.MethodPost, "https://example.org"+st.Prefix+"continue", strings.NewReader(earlyForm))
+	earlyReq := httptest.NewRequest(http.MethodPost, "https://example.org"+check.keys.Prefix+"continue", strings.NewReader(earlyForm))
 	earlyReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	earlyReq.Header.Set("User-Agent", "Lynx/2.9")
 	earlyRec := httptest.NewRecorder()
-	if code := g.answerEndpoint(earlyRec, earlyReq, "example.org", ip, "continue", now.Add(time.Second)); code != http.StatusSeeOther {
+	if code := g.writeEndpoint(earlyRec, earlyReq, "example.org", ip, "continue", now.Add(time.Second)); code != http.StatusSeeOther {
 		t.Fatalf("early continue status = %d, want 303", code)
 	}
 	if loc := earlyRec.Header().Get("Location"); loc != "/kontakt" {
@@ -166,8 +159,8 @@ func TestNoJSContinueFlow(t *testing.T) {
 	if cookies := earlyRec.Result().Cookies(); len(cookies) != 0 {
 		t.Fatalf("early continue unexpectedly set cookies: %+v", cookies)
 	}
-	if g.Counts().NoJS != 0 || g.Counts().Invalid != 1 {
-		t.Fatalf("unexpected counts after early continue: %+v", g.Counts())
+	if check.counts.NoJS != 0 || check.counts.Invalid != 1 {
+		t.Fatalf("unexpected counts after early continue: %+v", check.counts)
 	}
 
 	// Fresh challenge submitted after minNoJSContinueAge succeeds and sets the cookie.
@@ -176,37 +169,33 @@ func TestNoJSContinueFlow(t *testing.T) {
 	tok2 := extractAttr(t, rec2.Body.String(), `name="token" value="([^"]+)"`)
 
 	form := url.Values{"token": {tok2}}.Encode()
-	cReq := httptest.NewRequest(http.MethodPost, "https://example.org"+st.Prefix+"continue", strings.NewReader(form))
+	cReq := httptest.NewRequest(http.MethodPost, "https://example.org"+check.keys.Prefix+"continue", strings.NewReader(form))
 	cReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	cReq.Header.Set("User-Agent", "Lynx/2.9")
 	cRec := httptest.NewRecorder()
-	if code := g.answerEndpoint(cRec, cReq, "example.org", ip, "continue", now.Add(minNoJSContinueAge)); code != http.StatusSeeOther {
+	if code := g.writeEndpoint(cRec, cReq, "example.org", ip, "continue", now.Add(minNoJSContinueAge)); code != http.StatusSeeOther {
 		t.Fatalf("continue status = %d, want 303", code)
 	}
 	if cookies := cRec.Result().Cookies(); len(cookies) != 1 || cookies[0].Name != hc.CookieName {
 		t.Fatalf("continue cookies = %+v, want %s", cookies, hc.CookieName)
 	}
-	if g.Counts().NoJS != 1 {
-		t.Fatalf("expected NoJS count 1, got %+v", g.Counts())
+	if check.counts.NoJS != 1 {
+		t.Fatalf("expected NoJS count 1, got %+v", check.counts)
 	}
 }
 
 func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	g := NewHumanCheckState()
-	st := g.Current().clone()
-	st.Entries["example.org"] = &humancheck.StoredHumanCheckPolicy{
-		Policy: hc.Policy{
-			Website:    "example.org",
-			Mode:       hc.ModeOff,
-			Difficulty: 2000,
-			UnderAttack: hc.UnderAttack{
-				Scope: hc.UnderAttackAll,
-				Until: now.Add(time.Hour).Format(time.RFC3339),
-			},
+	check := newCheckOfTest(hc.Policy{
+		Website:    "example.org",
+		Mode:       hc.ModeOff,
+		Difficulty: 2000,
+		UnderAttack: hc.UnderAttack{
+			Scope: hc.UnderAttackAll,
+			Until: now.Add(time.Hour).Format(time.RFC3339),
 		},
-	}
-	g.PutInForce(st)
+	})
+	g := newStageOfTest(check)
 
 	ip := netip.MustParseAddr("203.0.113.10")
 	req := httptest.NewRequest(http.MethodGet, "https://example.org/kontakt", nil)
@@ -214,10 +203,10 @@ func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 	req.Header.Set("User-Agent", "Mozilla/5.0 TestBrowser")
 
 	// Existing nojs clearance cookie does not bypass Under Attack.
-	nojsVal := hc.ClearanceValue(st.ClearanceKey, "example.org", hc.ClearanceNoJS, hc.IPPrefix(ip), "Mozilla/5.0 TestBrowser", now.Add(30*time.Minute))
+	nojsVal := hc.ClearanceValue(check.keys.ClearanceKey, "example.org", hc.ClearanceNoJS, hc.IPPrefix(ip), "Mozilla/5.0 TestBrowser", now.Add(30*time.Minute))
 	reqWithNoJS := req.Clone(req.Context())
 	reqWithNoJS.AddCookie(&http.Cookie{Name: hc.CookieName, Value: nojsVal})
-	v, ok := g.decide(reqWithNoJS, asked(ip, now))
+	v, ok := g.decide(reqWithNoJS, asked(ip, now), false)
 	if !ok || v.result.Answer != hc.AnswerChallenge || v.result.Reason != hc.ReasonUnderAttack {
 		t.Fatalf("Check with nojs cookie during Under Attack = (%+v, %v), want challenge/under_attack", v, ok)
 	}
@@ -228,7 +217,7 @@ func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 		t.Fatal("ServeInterstitial returned false")
 	}
 	body := rec.Body.String()
-	if strings.Contains(body, `id="schild-nojs"`) || strings.Contains(body, st.Prefix+"continue") {
+	if strings.Contains(body, `id="schild-nojs"`) || strings.Contains(body, check.keys.Prefix+"continue") {
 		t.Fatal("Under Attack interstitial must not include the no-JS continue form")
 	}
 	if !strings.Contains(body, "<noscript>") {
@@ -244,11 +233,11 @@ func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 	// Direct POST to {prefix}continue during Under Attack is rejected with 403.
 	tok := extractAttr(t, body, `name="token" value="([^"]+)"`)
 	form := url.Values{"token": {tok}}.Encode()
-	cReq := httptest.NewRequest(http.MethodPost, "https://example.org"+st.Prefix+"continue", strings.NewReader(form))
+	cReq := httptest.NewRequest(http.MethodPost, "https://example.org"+check.keys.Prefix+"continue", strings.NewReader(form))
 	cReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	cReq.Header.Set("User-Agent", "Mozilla/5.0 TestBrowser")
 	cRec := httptest.NewRecorder()
-	if code := g.answerEndpoint(cRec, cReq, "example.org", ip, "continue", now.Add(5*time.Second)); code != http.StatusForbidden {
+	if code := g.writeEndpoint(cRec, cReq, "example.org", ip, "continue", now.Add(5*time.Second)); code != http.StatusForbidden {
 		t.Fatalf("continue during Under Attack status = %d, want 403", code)
 	}
 	if cookies := cRec.Result().Cookies(); len(cookies) != 0 {
@@ -256,12 +245,16 @@ func TestUnderAttackDisablesNoJSContinue(t *testing.T) {
 	}
 }
 
-// asked is what the gate says of a request of ip for example.org.
-func asked(ip netip.Addr, now time.Time) humancheck.HumanCheckRequest {
-	return humancheck.HumanCheckRequest{GuardRequest: modules.GuardRequest{Website: "example.org", Client: ip, Time: now}}
+// asked is what the hot path knows of a request of ip for example.org.
+func asked(ip netip.Addr, now time.Time) hot_path.RequestFacts {
+	return hot_path.RequestFacts{Website: "example.org", Client: ip, Start: now}
 }
 
-func serveInterstitial(g *HumanCheckState, w http.ResponseWriter, r *http.Request, v humanCheckDecision, siteLabel string, now time.Time) bool {
+func newStageOfTest(check *checkOfTest) *humanCheckStage {
+	return &humanCheckStage{humanCheck: check, solutions: NewSolutionLimiter()}
+}
+
+func serveInterstitial(g *humanCheckStage, w http.ResponseWriter, r *http.Request, v humanCheckDecision, siteLabel string, now time.Time) bool {
 	page, ok := g.issueChallenge(r, v, siteLabel, now)
 	if ok {
 		writeInterstitialPage(w, r, page)

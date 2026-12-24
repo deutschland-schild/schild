@@ -325,7 +325,7 @@ func TestCrawlerSources(t *testing.T) {
 // module schild.crawlers: an impersonator is known, and a verified search
 // engine passes the browser check.
 func TestBotsWithoutMonitorAndModule(t *testing.T) {
-	e, _, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
+	e, c, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
 	withoutMonitoring(e.g)
 	alsoUse(e.g, Modules{})
 	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
@@ -341,7 +341,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	hcg, st := humancheck.NewHumanCheckState(), humancheck.NewPersistentHumanCheckState(time.Now())
 	st.Entries["shop.example"] = &humancheck_contract.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
 	hcg.PutInForce(st)
-	alsoUse(e.g, Modules{HumanCheck: hcg})
+	alsoUse(e.g, Modules{HumanCheck: humanCheckStage(t, hcg, c.BotCatalogue().(*bots.BotsService).BotDetector)})
 	for ip, want := range map[string]int{googleIP: 200, otherIP: 403} {
 		res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": ip, "User-Agent": uaGooglebot, "Accept": "text/html"})
 		if res.StatusCode != want {
@@ -350,7 +350,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	}
 	// Without the module schild.bots nobody is verified and nobody pretends.
 	noBots := NoModules()
-	noBots.WAF, noBots.Geo, noBots.HumanCheck = e.g.mods.Load().WAF, e.g.mods.Load().Geo, hcg
+	noBots.WAF, noBots.Geo, noBots.HumanCheck = e.g.mods.Load().WAF, e.g.mods.Load().Geo, humanCheckStage(t, hcg, nil)
 	e.g.UseModules(noBots)
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": googleIP, "User-Agent": uaGooglebot, "Accept": "text/html"}); res.StatusCode != 403 {
 		t.Errorf("browser check without a bot catalogue: %d, want 403", res.StatusCode)

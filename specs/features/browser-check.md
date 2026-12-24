@@ -42,14 +42,14 @@ Raises the computational cost of automated scraping and distributed attacks on H
 
 ## 5. Known Gaps & Non-Goals
 
-- The triggers `distributed_wave` and `aggressive_crawl` never fire: the gate does not tell the check about either. Whether they should is open (RFC-0153, "Older bugs").
+- The triggers `distributed_wave` and `aggressive_crawl` never fire: the hot path does not tell the check about either. Whether they should is open (RFC-0153, "Older bugs").
 - Passive stage-0 `human_score` (`TX:human_score`) is not implemented.
 - Agent API, Integration API, and declarative `schild.yaml` configuration for `human-check` are not built yet (Dashboard API only).
 - Prefix rotation CLI/UI is not exposed yet (`PrevPrefix` field exists internally).
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/humancheck/impl/` (the Caddy module `schild.humancheck`; a build without it has no browser check), `gateway/internal/feature/hot_path/impl/gate/humancheck.go`
+- **Implementation:** `gateway/internal/feature/humancheck/impl/` (the Caddy module `schild.humancheck`; a build without it has no browser check), `gateway/internal/feature/humancheck/for_hot_path/` (its stage of the hot path with the page and the endpoints)
 - **Contracts:** `contract/humancheck/`, `contracts/vectors/human-check/`
-- **Tests:** `gateway/internal/feature/humancheck/impl/*_test.go`, `gateway/internal/feature/hot_path/impl/gate/humancheck_test.go`, `gateway/internal/core/humancheck_test.go`
+- **Tests:** `gateway/internal/feature/humancheck/{for_hot_path,impl}/*_test.go`, `gateway/internal/feature/hot_path/impl/gate/humancheck_test.go`, `gateway/internal/core/humancheck_test.go`
 - **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0017`](../adr/0017-stateless-browser-check-without-third-parties.md)

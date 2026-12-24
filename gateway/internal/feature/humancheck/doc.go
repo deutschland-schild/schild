@@ -18,20 +18,21 @@
 //
 // # API
 //
-// The gate asks HumanCheck at two moments of a request: whether it brings the solution of a
-// task (Endpoint), and later whether the visitor has to solve one (Challenge).
+// The hot path asks at two moments of a request: whether it brings the solution of a task
+// (AnswerEndpoint), and later whether the visitor has to solve one (Answer). What for_hot_path
+// needs for that is CalledFromHotPath.
 //
 // HumanCheckPolicies shows and changes what a website has set. for_dashboard_api asks it.
 //
 // # Implementation idea
 //
-//	request --> Endpoint --------> other checks --> Challenge --> decide --> WAF, website
-//	               |                                               |
-//	               v                                               v
+//	request --> AnswerEndpoint --> other checks --> Answer --> decide --> WAF, website
+//	               |                                             |
+//	               v                                             v
 //	    cookie, back to the page  <-- browser solves the task <-- interstitial page
 //
-// decide looks at the policy of the website, the cookie, and what the gate found out
-// before. The page carries a signed task, so nothing is stored for a visitor who only sees
+// decide looks at the policy of the website, the cookie, and what the hot path found
+// out before. The page carries a signed task, so nothing is stored for a visitor who only sees
 // it.
 //
 // # Implementation details
