@@ -10,19 +10,19 @@ import (
 // drawIncident sets the incident number of a request blocked by the WAF or
 // a request limit (ADR-0011 aggregation). Without a client address the request
 // gets its own incident.
-func (g *Gate) drawIncident(ri *reqInfo) {
-	ck := clientip.ClientKey(ri.facts.Client)
+func (g *Gate) drawIncident(state *requestState) {
+	ck := clientip.ClientKey(state.facts.Client)
 	if ck == "" || g.Events == nil {
-		ri.incident = events.NewIncident()
+		state.incident = events.NewIncident()
 		return
 	}
 	limit := ""
 	var rules []string
-	if ri.limit != nil {
-		limit = ri.limit.Code
+	if state.limit != nil {
+		limit = state.limit.Code
 	} else {
-		rules = ri.found.BlockingRules
+		rules = state.found.BlockingRules
 	}
-	ri.incidentKey = event_log.IncidentKey{Client: ck, Rule: storage.RuleKey(rules, limit)}
-	ri.incident, ri.joined = g.Events.DrawIncident(ri.incidentKey, ri.facts.Start)
+	state.incidentKey = event_log.IncidentKey{Client: ck, Rule: storage.RuleKey(rules, limit)}
+	state.incident, state.joined = g.Events.DrawIncident(state.incidentKey, state.facts.Start)
 }

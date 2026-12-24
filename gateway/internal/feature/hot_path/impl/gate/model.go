@@ -135,7 +135,7 @@ func (g *Gate) UseModules(m Modules) { g.streams.useModules(&g.mods, &m) }
 // Modules are those of the config that runs.
 func (g *Gate) Modules() Modules { return *g.mods.Load() }
 
-type reqInfo struct {
+type requestState struct {
 	mods *Modules
 	// facts are complete once start returned.
 	facts hot_path.RequestFacts

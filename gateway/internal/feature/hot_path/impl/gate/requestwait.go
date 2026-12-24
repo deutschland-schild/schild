@@ -82,10 +82,10 @@ func (a *requestAdmission) end() {
 
 // endRequest ends the count of this request. A schild further down the chain
 // holds no admission of its own, so it never reaches this count.
-func (ri *reqInfo) endRequest() {
-	if ri.waitAdmission != nil {
-		ri.recheck.noteRequest(false)
-		ri.waitAdmission.end()
+func (state *requestState) endRequest() {
+	if state.waitAdmission != nil {
+		state.recheck.noteRequest(false)
+		state.waitAdmission.end()
 	}
 }
 
@@ -93,17 +93,17 @@ func (ri *reqInfo) endRequest() {
 // While an evaluation further up the chain holds the place, a nested one needs
 // none: one request counts once (FEAT-11, FEAT-13). An evaluation that follows the first one
 // (handle_errors) takes a new place, the first one has given it back.
-func (g *Gate) admitRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo, set *Settings) bool {
-	if ri.recheck.requestHeld() {
+func (g *Gate) admitRequest(w http.ResponseWriter, r *http.Request, state *requestState, set *Settings) bool {
+	if state.recheck.requestHeld() {
 		return true
 	}
-	adm, d := g.bodies.admitRequest(set.Requests, ri.facts.Client, ri.facts.Geo.NetClass, g.draw(), g.Metrics)
+	adm, d := g.bodies.admitRequest(set.Requests, state.facts.Client, state.facts.Geo.NetClass, g.draw(), g.Metrics)
 	if d.Admitted {
-		ri.waitAdmission = adm
-		ri.recheck.noteRequest(true)
+		state.waitAdmission = adm
+		state.recheck.noteRequest(true)
 		return true
 	}
-	g.refuse(w, r, ri, d)
+	g.refuse(w, r, state, d)
 	return false
 }
 
@@ -117,22 +117,22 @@ func (g *Gate) draw() uint32 {
 
 // refuse answers a request the admission of bodies or requests turned away: no
 // incident, its event sampled like an unremarkable request.
-func (g *Gate) refuse(w http.ResponseWriter, r *http.Request, ri *reqInfo, d bodylimit.Decision) {
-	ri.quiet = true
-	ri.limit = refusalOf(*d.Status, *d.Code)
+func (g *Gate) refuse(w http.ResponseWriter, r *http.Request, state *requestState, d bodylimit.Decision) {
+	state.quiet = true
+	state.limit = refusalOf(*d.Status, *d.Code)
 	if *d.Status != http.StatusTooManyRequests {
-		g.block(w, r, ri)
+		g.block(w, r, state)
 		return
 	}
-	g.countAbort(ri)
-	ri.status = *d.Status
-	ri.decision = decide.Output{Outcome: decide.Blocked, Status: ri.status, Sources: []string{"limit:" + ri.limit.Code}}
+	g.countAbort(state)
+	state.status = *d.Status
+	state.decision = decide.Output{Outcome: decide.Blocked, Status: state.status, Sources: []string{"limit:" + state.limit.Code}}
 	if g.Metrics != nil {
-		g.Metrics.HardLimits.WithLabelValues(ri.limit.Code).Inc()
+		g.Metrics.HardLimits.WithLabelValues(state.limit.Code).Inc()
 	}
-	g.drain(w, r, ri)
-	blockpage.WriteBodyShare(w, r, waitingpage.Document(r.Method, decisionHeaders(r.Header)), ri.limit.Code, *d.RetryAfter, ri.facts.Start)
-	g.finish(r, ri)
+	g.drain(w, r, state)
+	blockpage.WriteBodyShare(w, r, waitingpage.Document(r.Method, decisionHeaders(r.Header)), state.limit.Code, *d.RetryAfter, state.facts.Start)
+	g.finish(r, state)
 }
 
 // refusalOf is the limit of a refused admission.

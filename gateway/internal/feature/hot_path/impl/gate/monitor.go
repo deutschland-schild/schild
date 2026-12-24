@@ -14,70 +14,70 @@ import (
 // every request that reached the handler, forwarded or stopped). The
 // monitoring.Request lives on the stack; nothing here allocates for a request
 // without a detection.
-func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted bool) {
-	q := monitoring.Request{R: r, Website: ri.facts.Website, Status: ri.status, BytesIn: ri.body.n, BytesOut: ri.sw.bytes, Total: dur, UpstreamDur: ri.upstreamDur,
-		Client: ri.facts.Client, Country: ri.facts.Geo.Country, ASN: ri.facts.Geo.ASN, ASOrg: ri.facts.Geo.ASOrg, NetClass: ri.facts.Geo.NetClass}
+func (g *Gate) record(r *http.Request, state *requestState, dur time.Duration, emitted bool) {
+	q := monitoring.Request{R: r, Website: state.facts.Website, Status: state.status, BytesIn: state.body.n, BytesOut: state.sw.bytes, Total: dur, UpstreamDur: state.upstreamDur,
+		Client: state.facts.Client, Country: state.facts.Geo.Country, ASN: state.facts.Geo.ASN, ASOrg: state.facts.Geo.ASOrg, NetClass: state.facts.Geo.NetClass}
 	if q.Status == 0 {
 		q.Status = http.StatusOK
 	}
-	q.Class = classOf(ri)
-	q.WaitingPage = ri.waiting
+	q.Class = classOf(state)
+	q.WaitingPage = state.waiting
 	if q.Class == monitoring.Forwarded {
-		q.WouldBlock = ri.decision.Outcome == decide.WouldBlock
-		q.WouldRL = ri.wouldRL
-		q.Upstream = ri.sw.upstream
+		q.WouldBlock = state.decision.Outcome == decide.WouldBlock
+		q.WouldRL = state.wouldRL
+		q.Upstream = state.sw.upstream
 	}
 	// A would_block of the crawler policy alone is no WAF detection (FEAT-07).
-	q.Detection = q.Class == monitoring.BlockedWAF || q.WouldBlock && !ri.crawlerOnly
-	q.Crawler = ri.crawlerOnly || ri.crawler == crawlerBlocked
+	q.Detection = q.Class == monitoring.BlockedWAF || q.WouldBlock && !state.crawlerOnly
+	q.Crawler = state.crawlerOnly || state.crawler == crawlerBlocked
 	if q.Detection {
-		q.Rules = distinct(ri.found.RuleKeys)
+		q.Rules = distinct(state.found.RuleKeys)
 	}
 	// request ring (FEAT-11).
-	q.Start = ri.facts.Start
+	q.Start = state.facts.Start
 	if emitted {
-		q.EventID = ri.facts.EventID
+		q.EventID = state.facts.EventID
 	}
-	q.Score, q.RingRules = ri.found.Score, ri.found.TopRules
+	q.Score, q.RingRules = state.found.Score, state.found.TopRules
 	for q.NRingRules < uint8(len(q.RingRules)) && q.RingRules[q.NRingRules] != "" {
 		q.NRingRules++
 	}
-	if ri.decision.Outcome == decide.WouldBlock {
-		q.WBReason = ri.decision.WouldBlockReason
+	if state.decision.Outcome == decide.WouldBlock {
+		q.WBReason = state.decision.WouldBlockReason
 	}
 	// Pin the visitor's context: a request that drew its own incident, or
 	// an alert with an event (observe mode, false positive review).
-	q.Pin = emitted && (ri.incident != "" && !ri.joined && !ri.stopped || q.WouldBlock && !ri.crawlerOnly)
-	q.Timed = ri.timed
-	q.Rechecked = ri.rechecked
-	ri.mods.Monitoring.Record(q)
+	q.Pin = emitted && (state.incident != "" && !state.joined && !state.stopped || q.WouldBlock && !state.crawlerOnly)
+	q.Timed = state.timed
+	q.Rechecked = state.rechecked
+	state.mods.Monitoring.Record(q)
 }
 
-func classOf(ri *reqInfo) monitoring.Class {
-	if l := ri.limit; l != nil {
+func classOf(state *requestState) monitoring.Class {
+	if l := state.limit; l != nil {
 		switch l {
 		case hard_limits.ErrBusy:
 			return monitoring.FailBusy
 		case hard_limits.ErrBodyBusy, hard_limits.ErrBodyShareBusy, hard_limits.ErrBodyWaitShareBusy, hard_limits.ErrRequestBusy, hard_limits.ErrRequestShareBusy:
 			return monitoring.FailBodyBusy
 		case hard_limits.ErrTimeout:
-			if ri.notReady {
+			if state.notReady {
 				return monitoring.FailNotReady
 			}
 			return monitoring.FailTimeout
 		}
 		return monitoring.RejectedLimit
 	}
-	if ri.crawler == crawlerBlocked {
+	if state.crawler == crawlerBlocked {
 		return monitoring.BlockedCrawler
 	}
-	if ri.stopped {
+	if state.stopped {
 		src := ""
-		if len(ri.decision.Sources) > 0 {
-			src = ri.decision.Sources[0]
+		if len(state.decision.Sources) > 0 {
+			src = state.decision.Sources[0]
 		}
 		switch {
-		case ri.status == http.StatusTooManyRequests:
+		case state.status == http.StatusTooManyRequests:
 			return monitoring.RateLimited
 		case strings.HasPrefix(src, "distributed:shape"):
 			return monitoring.BlockedWAF // FEAT-06 shape_block counts with the WAF (contract)
@@ -86,7 +86,7 @@ func classOf(ri *reqInfo) monitoring.Class {
 		}
 		return monitoring.BlockedBehaviour
 	}
-	if ri.decision.Outcome == decide.Blocked && !ri.forwarded {
+	if state.decision.Outcome == decide.Blocked && !state.forwarded {
 		return monitoring.BlockedWAF
 	}
 	return monitoring.Forwarded

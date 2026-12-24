@@ -10,15 +10,15 @@ import (
 
 // countOutcome adds the request, its evaluation and its outcome to the
 // counters.
-func (g *Gate) countOutcome(ri *reqInfo, outcome string, now time.Time) {
+func (g *Gate) countOutcome(state *requestState, outcome string, now time.Time) {
 	g.Counters.Add(request_counters.Requests, 1, now)
-	if ri.evaluated {
+	if state.evaluated {
 		g.Counters.Add(request_counters.Evaluated, 1, now)
 	}
 	switch outcome {
 	case decide.Blocked:
 		g.Counters.Add(request_counters.Blocked, 1, now)
-		if !ri.stopped && !ri.waiting && !ri.quiet && !ri.joined {
+		if !state.stopped && !state.waiting && !state.quiet && !state.joined {
 			g.Counters.Add(request_counters.Incidents, 1, now)
 		}
 	case decide.WouldBlock:

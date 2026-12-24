@@ -178,32 +178,32 @@ func (a *admission) end() {
 }
 
 // endRead ends the count of this request's body.
-func (ri *reqInfo) endRead() { ri.admission.end() }
+func (state *requestState) endRead() { state.admission.end() }
 
 // admitBody takes the admission of a request with a body, or answers it and
 // returns false. A request holds one admission however often it is evaluated
 // (FEAT-11, FEAT-13).
-func (g *Gate) admitBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, set *Settings) bool {
-	if ri.recheck.bodyAdmitted() {
+func (g *Gate) admitBody(w http.ResponseWriter, r *http.Request, state *requestState, set *Settings) bool {
+	if state.recheck.bodyAdmitted() {
 		return true
 	}
-	adm, d := g.bodies.admit(set.Body, ri.facts.Client, ri.facts.Geo.NetClass, r.ContentLength, g.draw(), g.Metrics)
+	adm, d := g.bodies.admit(set.Body, state.facts.Client, state.facts.Geo.NetClass, r.ContentLength, g.draw(), g.Metrics)
 	if d.Admitted {
-		ri.admission = adm
-		ri.recheck.noteBodyAdmitted()
+		state.admission = adm
+		state.recheck.noteBodyAdmitted()
 		return true
 	}
-	g.refuse(w, r, ri, d)
+	g.refuse(w, r, state, d)
 	return false
 }
 
 // countAbort counts a body that was refused or ended early.
-func (g *Gate) countAbort(ri *reqInfo) {
+func (g *Gate) countAbort(state *requestState) {
 	if g.Metrics == nil {
 		return
 	}
 	reason := ""
-	switch ri.limit {
+	switch state.limit {
 	case hard_limits.ErrBodyTooLarge, hard_limits.ErrRawTooLarge:
 		reason = bodylimit.AbortTooLarge
 	case hard_limits.ErrBodyShare, hard_limits.ErrBodyShareBusy:
@@ -228,8 +228,8 @@ func (g *Gate) countAbort(ri *reqInfo) {
 // since 2.11.6) sets its own deadline on every read, which replaces this one.
 // So a timer ends the read at the window, and repeats until the read returns,
 // because a read that starts at that moment arms a new deadline.
-func (g *Gate) drain(w http.ResponseWriter, r *http.Request, ri *reqInfo) {
-	if r.Body == nil || r.Body == http.NoBody || ri.body.ended {
+func (g *Gate) drain(w http.ResponseWriter, r *http.Request, state *requestState) {
+	if r.Body == nil || r.Body == http.NoBody || state.body.ended {
 		return
 	}
 	// Under memory pressure the window is the problem: a flood of refused bodies
@@ -238,7 +238,7 @@ func (g *Gate) drain(w http.ResponseWriter, r *http.Request, ri *reqInfo) {
 	if g.bodies.pressure.Load() >= bodylimit.PressureBodies {
 		if r.ProtoMajor == 1 {
 			w.Header().Set("Connection", "close")
-			ri.closeNow = true
+			state.closeNow = true
 		}
 		return
 	}
@@ -270,13 +270,13 @@ func (g *Gate) drain(w http.ResponseWriter, r *http.Request, ri *reqInfo) {
 // read: no incident, no event, no body_read_error, only the counter. The status
 // goes out for a client that stalled or only closed its sending side, so that it
 // never reads a 200 for a body nobody saw.
-func (g *Gate) clientGone(w http.ResponseWriter, r *http.Request, ri *reqInfo) {
-	ri.quiet = true
-	g.countAbort(ri)
-	ri.status = ri.limit.Status
-	ri.decision = decide.Output{Outcome: decide.Blocked, Status: ri.status, Sources: []string{"limit:" + ri.limit.Code}}
-	w.WriteHeader(ri.status)
-	g.finish(r, ri)
+func (g *Gate) clientGone(w http.ResponseWriter, r *http.Request, state *requestState) {
+	state.quiet = true
+	g.countAbort(state)
+	state.status = state.limit.Status
+	state.decision = decide.Output{Outcome: decide.Blocked, Status: state.status, Sources: []string{"limit:" + state.limit.Code}}
+	w.WriteHeader(state.status)
+	g.finish(r, state)
 }
 
 // rateMeter measures a body in fixed windows from its start, the online form
@@ -358,8 +358,8 @@ type bodyGuard struct {
 	timer           *time.Timer
 }
 
-func (g *Gate) newBodyGuard(r *http.Request, ri *reqInfo, set *Settings) *bodyGuard {
-	return &bodyGuard{g: g, rc: r.Body, class: hard_limits.BodyClass(r), max: set.Body.MaxInFlightBytes, ended: ri.endRead, measured: ri.admission != nil}
+func (g *Gate) newBodyGuard(r *http.Request, state *requestState, set *Settings) *bodyGuard {
+	return &bodyGuard{g: g, rc: r.Body, class: hard_limits.BodyClass(r), max: set.Body.MaxInFlightBytes, ended: state.endRead, measured: state.admission != nil}
 }
 
 func (b *bodyGuard) begin() {

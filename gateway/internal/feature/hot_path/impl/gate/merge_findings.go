@@ -17,8 +17,8 @@ const maxCountedRules = 16
 func mergeFindings(evals []evalRec) hot_path.InspectionFindings {
 	var inspected []hot_path.InspectionFindings
 	for _, e := range evals {
-		if e.ri.inspected {
-			inspected = append(inspected, e.ri.found)
+		if e.state.inspected {
+			inspected = append(inspected, e.state.found)
 		}
 	}
 	if len(inspected) == 0 {

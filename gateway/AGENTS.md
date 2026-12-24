@@ -84,7 +84,7 @@ These are contracts, not style:
 - **Fail closed on the request path**; never fail open on a timeout.
 - **Build new → validate → swap → cleanup** for runtime changes; an in-flight
   request keeps the instance it started with.
-- One `reqInfo` per HTTP request holds what the gate knows of it.
+- One `requestState` per HTTP request holds what the gate knows of it.
 - Contract changes (config, OpenAPI, wire payloads) start in `contract/` and
   must pass `make contracts-test`.
 

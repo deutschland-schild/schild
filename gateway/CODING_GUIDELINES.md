@@ -21,7 +21,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 - **No `time.Sleep` on the hot path:** Use `context.Context` timeouts, bounded semaphores (`EvalLimits`), or tickers in background loops.
 - **No `fmt.Print*` in production packages:** Use structured `log/slog` loggers passed explicitly at construction time.
-- **Keep hot-path allocations minimal:** Reuse per-request structs (`reqInfo`) and precompiled lookup tables (`atomic.Pointer`).
+- **Keep hot-path allocations minimal:** Reuse per-request structs (`requestState`) and precompiled lookup tables (`atomic.Pointer`).
 
 ## 4. Keep files & PRs small and human-reviewable
 

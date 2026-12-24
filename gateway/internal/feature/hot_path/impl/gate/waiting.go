@@ -23,14 +23,14 @@ func (g *Gate) WaitingPage() bool { return !g.waitingOff.Load() }
 // get the waiting page (waf_busy, waf_timeout, body_busy, also for the request
 // limits of ADR-0003), "" otherwise (not_ready,
 // every other limit, a WAF block).
-func overloadReason(ri *reqInfo) string {
+func overloadReason(state *requestState) string {
 	switch {
-	case ri.limit == hard_limits.ErrBusy:
+	case state.limit == hard_limits.ErrBusy:
 		return waitingpage.ReasonWAFBusy
-	case ri.limit == hard_limits.ErrTimeout && !ri.notReady:
+	case state.limit == hard_limits.ErrTimeout && !state.notReady:
 		return waitingpage.ReasonWAFTimeout
-	case ri.limit == hard_limits.ErrBodyBusy, ri.limit == hard_limits.ErrBodyShareBusy, ri.limit == hard_limits.ErrBodyWaitShareBusy,
-		ri.limit == hard_limits.ErrRequestBusy, ri.limit == hard_limits.ErrRequestShareBusy:
+	case state.limit == hard_limits.ErrBodyBusy, state.limit == hard_limits.ErrBodyShareBusy, state.limit == hard_limits.ErrBodyWaitShareBusy,
+		state.limit == hard_limits.ErrRequestBusy, state.limit == hard_limits.ErrRequestShareBusy:
 		return waitingpage.ReasonBodyBusy
 	}
 	return ""
@@ -46,8 +46,8 @@ func overloadReason(ri *reqInfo) string {
 // no database write and no lookup: the page is pre-rendered (waitpage), the jitter comes from the
 // per-thread runtime generator (math/rand/v2, no global lock), and a waiting
 // page creates no incident.
-func (g *Gate) overload(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
-	reason := overloadReason(ri)
+func (g *Gate) overload(w http.ResponseWriter, r *http.Request, state *requestState) bool {
+	reason := overloadReason(state)
 	if reason == "" || g.waitingOff.Load() {
 		return false
 	}
@@ -57,30 +57,30 @@ func (g *Gate) overload(w http.ResponseWriter, r *http.Request, ri *reqInfo) boo
 	}
 	d := waitingpage.Decide(waitingpage.Input{
 		Reason: reason, Enabled: true, Method: r.Method, Headers: decisionHeaders(r.Header),
-		Host: r.Host, Website: ri.facts.Website, JitterDraw: draw,
+		Host: r.Host, Website: state.facts.Website, JitterDraw: draw,
 	})
 	if d.Answer == waitingpage.AnswerUnchanged {
 		return false
 	}
-	status := ri.limit.Status
-	ri.status = status
-	ri.decision = decide.Output{Outcome: decide.Blocked, Status: status, Sources: []string{"limit:" + ri.limit.Code}}
+	status := state.limit.Status
+	state.status = status
+	state.decision = decide.Output{Outcome: decide.Blocked, Status: status, Sources: []string{"limit:" + state.limit.Code}}
 	if g.Metrics != nil {
-		g.Metrics.HardLimits.WithLabelValues(ri.limit.Code).Inc()
+		g.Metrics.HardLimits.WithLabelValues(state.limit.Code).Inc()
 	}
-	g.drain(w, r, ri)
+	g.drain(w, r, state)
 	markOwn(w)
 	switch d.Answer {
 	case waitingpage.AnswerWaitingPage:
-		ri.waiting = true
-		waitpage.Write(w, d, ri.facts.Start)
+		state.waiting = true
+		waitpage.Write(w, d, state.facts.Start)
 	default: // AnswerProblem
-		if !ri.quiet {
-			g.drawIncident(ri)
+		if !state.quiet {
+			g.drawIncident(state)
 		}
-		blockpage.WriteProblem(w, ri.incident, *d.RetryAfter, *d.Body)
+		blockpage.WriteProblem(w, state.incident, *d.RetryAfter, *d.Body)
 	}
-	g.finish(r, ri)
+	g.finish(r, state)
 	return true
 }
 

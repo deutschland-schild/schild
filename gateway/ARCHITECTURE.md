@@ -212,7 +212,7 @@ the `schild` binary imports it.
 
 ## 4. Hot-path discipline
 
-- **Zero allocation where it counts.** One `reqInfo` per request,
+- **Zero allocation where it counts.** One `requestState` per request,
   reused structs, and compiled lookup tables (one byte per crawler bot id, the
   WAF instance pointer) read through `atomic.Pointer`. A policy or rule change
   is a compile-once, swap-once operation in the background, not a per-request

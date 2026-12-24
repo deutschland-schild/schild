@@ -286,12 +286,12 @@ func TestCrawlerStopNoAlloc(t *testing.T) {
 		for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 			r := httptest.NewRequest("GET", "/", nil)
 			r.Header.Set("User-Agent", ua)
-			ri := &reqInfo{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}
-			e.g.crawlerStop(nil, r, ri) // fill the caches
-			if n := testing.AllocsPerRun(200, func() { e.g.crawlerStop(nil, r, ri) }); n != 0 {
+			state := &requestState{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}
+			e.g.crawlerStop(nil, r, state) // fill the caches
+			if n := testing.AllocsPerRun(200, func() { e.g.crawlerStop(nil, r, state) }); n != 0 {
 				t.Errorf("monitor %v, %q: %.1f allocations", monitor, ua, n)
 			}
-			if hit := ri.crawler == crawlerWould; hit != (ua == uaGPTBot) {
+			if hit := state.crawler == crawlerWould; hit != (ua == uaGPTBot) {
 				t.Errorf("%q: would be blocked %v", ua, hit)
 			}
 		}
@@ -312,10 +312,10 @@ func TestCrawlerSources(t *testing.T) {
 		e, _, _ := crawlerEnv(t, decide.ModeObserve, policy)
 		r := httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", uaGooglebot)
-		ri := &reqInfo{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}
-		ri.decision.Outcome = decide.Passed
-		if e.g.crawlerStop(nil, r, ri) || !crawlerOutcome(ri) || !slices.Equal(ri.decision.Sources, []string{want}) {
-			t.Errorf("%+v, want would_block by %s", ri.decision, want)
+		state := &requestState{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}
+		state.decision.Outcome = decide.Passed
+		if e.g.crawlerStop(nil, r, state) || !crawlerOutcome(state) || !slices.Equal(state.decision.Sources, []string{want}) {
+			t.Errorf("%+v, want would_block by %s", state.decision, want)
 		}
 	}
 }

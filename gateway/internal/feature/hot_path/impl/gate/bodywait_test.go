@@ -402,8 +402,8 @@ func TestWaitShareOnSharedAddressIsBusy(t *testing.T) {
 	if hard_limits.ErrBodyWaitShareBusy.Status != http.StatusServiceUnavailable || hard_limits.ErrBodyWaitShare.Status != http.StatusTooManyRequests {
 		t.Fatal("status")
 	}
-	ri := &reqInfo{limit: hard_limits.ErrBodyWaitShareBusy}
-	if overloadReason(ri) == "" {
+	state := &requestState{limit: hard_limits.ErrBodyWaitShareBusy}
+	if overloadReason(state) == "" {
 		t.Fatal("no waiting page for a shared address")
 	}
 }

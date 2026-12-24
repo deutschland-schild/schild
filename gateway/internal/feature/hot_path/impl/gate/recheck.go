@@ -42,9 +42,9 @@ type Recheck struct {
 }
 
 type evalRec struct {
-	seq int
-	ri  *reqInfo
-	r   *http.Request // the request as this evaluation inspected it
+	seq   int
+	state *requestState
+	r     *http.Request // the request as this evaluation inspected it
 }
 
 // NewRecheck returns the state of one request.
@@ -120,23 +120,23 @@ func (st *Recheck) leaveStream() {
 }
 
 // enter starts an evaluation.
-func (st *Recheck) enter(ri *reqInfo) {
+func (st *Recheck) enter(state *requestState) {
 	st.mu.Lock()
 	st.depth++
 	st.seq++
-	ri.seq = st.seq
+	state.seq = st.seq
 	st.mu.Unlock()
 }
 
-// leave ends an evaluation (ri nil: it ended without a result, a panic or
+// leave ends an evaluation (state nil: it ended without a result, a panic or
 // a health check) and returns the evaluations to record when the request
 // is complete; register asks for the end-of-request flush.
-func (st *Recheck) leave(ri *reqInfo, r *http.Request) (evals []evalRec, register bool) {
+func (st *Recheck) leave(state *requestState, r *http.Request) (evals []evalRec, register bool) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	st.depth--
-	if ri != nil {
-		st.evals = append(st.evals, evalRec{seq: ri.seq, ri: ri, r: r})
+	if state != nil {
+		st.evals = append(st.evals, evalRec{seq: state.seq, state: state, r: r})
 	}
 	if st.depth > 0 || len(st.evals) == 0 {
 		return nil, false
@@ -184,10 +184,10 @@ func (g *Gate) ServeRouted(w http.ResponseWriter, r *http.Request, next http.Han
 
 // finishChecked hands a finished evaluation to its request's state and
 // records the request once it is complete (finish).
-func (g *Gate) finishChecked(ri *reqInfo, r *http.Request) {
-	st := ri.recheck
-	ri.left = true
-	evals, register := st.leave(ri, ri.req)
+func (g *Gate) finishChecked(state *requestState, r *http.Request) {
+	st := state.recheck
+	state.left = true
+	evals, register := st.leave(state, state.req)
 	if register {
 		context.AfterFunc(r.Context(), func() { g.completeAll(st.flush()) })
 	}
@@ -196,14 +196,14 @@ func (g *Gate) finishChecked(ri *reqInfo, r *http.Request) {
 
 // leaveUnfinished ends an evaluation that produced no result (deferred in
 // serve: a panic below it or a health check).
-func (g *Gate) leaveUnfinished(ri *reqInfo, r *http.Request) {
-	if ri.left {
+func (g *Gate) leaveUnfinished(state *requestState, r *http.Request) {
+	if state.left {
 		return
 	}
-	ri.left = true
-	evals, register := ri.recheck.leave(nil, r)
+	state.left = true
+	evals, register := state.recheck.leave(nil, r)
 	if register {
-		st := ri.recheck
+		st := state.recheck
 		context.AfterFunc(r.Context(), func() { g.completeAll(st.flush()) })
 	}
 	g.completeAll(evals)
@@ -213,16 +213,16 @@ func (g *Gate) completeAll(evals []evalRec) {
 	if len(evals) == 0 {
 		return
 	}
-	ri, r := combine(evals)
-	g.complete(r, ri)
+	state, r := combine(evals)
+	g.complete(r, state)
 }
 
 // ringOutcomeOf is the request ring outcome of one evaluation
 // (monitoring.Recheck input).
-func ringOutcomeOf(ri *reqInfo) string {
-	switch classOf(ri) {
+func ringOutcomeOf(state *requestState) string {
+	switch classOf(state) {
 	case monitoring.Forwarded:
-		if ri.decision.Outcome == decide.WouldBlock {
+		if state.decision.Outcome == decide.WouldBlock {
 			return cm.OutcomeWouldBlock
 		}
 		return cm.OutcomePassed
@@ -245,29 +245,29 @@ func ringOutcomeOf(ri *reqInfo) string {
 // the last evaluation's stop, else would_block when any evaluation was
 // would_block, else passed; matched rules merged, the highest score; the
 // event path is what the last evaluation inspected.
-func combine(evals []evalRec) (*reqInfo, *http.Request) {
+func combine(evals []evalRec) (*requestState, *http.Request) {
 	last := evals[len(evals)-1]
 	if len(evals) == 1 {
-		return last.ri, last.r
+		return last.state, last.r
 	}
 	in := make([]cm.Evaluation, len(evals))
 	for i, e := range evals {
-		in[i] = cm.Evaluation{Path: redact.Path(e.r.URL.EscapedPath()), Outcome: ringOutcomeOf(e.ri),
-			Detection: classOf(e.ri) == monitoring.BlockedWAF || e.ri.decision.Outcome == decide.WouldBlock && !e.ri.crawlerOnly}
-		in[i].Score = e.ri.found.Score
+		in[i] = cm.Evaluation{Path: redact.Path(e.r.URL.EscapedPath()), Outcome: ringOutcomeOf(e.state),
+			Detection: classOf(e.state) == monitoring.BlockedWAF || e.state.decision.Outcome == decide.WouldBlock && !e.state.crawlerOnly}
+		in[i].Score = e.state.found.Score
 	}
 	res, err := cm.Recheck(in)
 	if err != nil {
 		// Only the last evaluation can stop a request; should an earlier
 		// one have stopped it, the last one is recorded alone.
-		return last.ri, last.r
+		return last.state, last.r
 	}
-	c := *last.ri
+	c := *last.state
 	c.rechecked, c.checkedPaths = true, res.CheckedPaths
-	c.facts.Start = evals[0].ri.facts.Start
+	c.facts.Start = evals[0].state.facts.Start
 	c.wafTime = 0
 	for _, e := range evals {
-		x := e.ri
+		x := e.state
 		c.wafTime += x.wafTime
 		c.evaluated = c.evaluated || x.evaluated
 		c.body.n = max(c.body.n, x.body.n)
@@ -287,9 +287,9 @@ func combine(evals []evalRec) (*reqInfo, *http.Request) {
 		// An earlier evaluation would have blocked: the request is
 		// would_block with that evaluation's reason.
 		for i := len(evals) - 2; i >= 0; i-- {
-			if evals[i].ri.decision.Outcome == decide.WouldBlock {
-				c.decision = evals[i].ri.decision
-				c.crawlerOnly = evals[i].ri.crawlerOnly
+			if evals[i].state.decision.Outcome == decide.WouldBlock {
+				c.decision = evals[i].state.decision
+				c.crawlerOnly = evals[i].state.crawlerOnly
 				break
 			}
 		}
@@ -308,6 +308,6 @@ func inspected(r *http.Request) *http.Request {
 }
 
 // timedOf: latency counts for everything but upgrades and event streams.
-func timedOf(ri *reqInfo) bool {
-	return ri.status != http.StatusSwitchingProtocols && !strings.HasPrefix(ri.sw.Header().Get("Content-Type"), "text/event-stream")
+func timedOf(state *requestState) bool {
+	return state.status != http.StatusSwitchingProtocols && !strings.HasPrefix(state.sw.Header().Get("Content-Type"), "text/event-stream")
 }
