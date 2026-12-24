@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -187,7 +186,7 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if len(keys) > 0 {
 		return nil, &StartOnlyError{Keys: keys}
 	}
-	gw.useRuntimeRetention(next)
+	gw.modules.Load().changeSettings(next)
 	return &SiteChange{gw: gw, base: base, site: next}, nil
 }
 
@@ -212,11 +211,9 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 			}
 		}
 	}
-	gw.useRuntimeRetention(next)
+	gw.modules.Load().changeSettings(next)
 	prev := gw.Config()
 	gw.base = c.base
-	// Last, because it is about the settings of the modules too.
-	defer func() { gw.logConfigChange(ctx, time.Now().UTC(), prev.Mode, next) }()
 	if c.modules != nil {
 		// After the settings: the new modules read them, the old ones may
 		// still answer requests on their way.

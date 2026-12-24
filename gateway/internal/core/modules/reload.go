@@ -47,5 +47,14 @@ type TakesSettings interface {
 	UseSettings(ctx context.Context, s Settings)
 }
 
+// ChangesSettings is a module with settings of schild.yaml that people change while the
+// gateway runs. It keeps what they changed.
+type ChangesSettings interface {
+	// ChangeSettings puts what people changed into settings, which have the values of the
+	// config file. The core asks after Connect of the first config, for the check of each
+	// reload, and after SchildCore.UpdateSettings. Two calls never run at the same time.
+	ChangeSettings(settings *config.Site)
+}
+
 // Settings are the settings in force.
 type Settings struct{ *config.Site }

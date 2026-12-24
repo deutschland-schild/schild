@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
@@ -36,6 +35,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	monitoring "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -794,7 +794,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 		}
 	}
 	days := func(g *groupNode, events, summaries *int) {
-		if _, err := g.h.Gateway.Apply(ctx, modules.SettingsPatch{Retention: &retention.RetentionRuntimeConfig{EventsDays: events, SummariesDays: summaries}}); err != nil {
+		if err := apptest.Module[storage.Storage](g.h).ChangeRetention(ctx, retention.RetentionRuntimeConfig{EventsDays: events, SummariesDays: summaries}); err != nil {
 			t.Fatal(err)
 		}
 	}

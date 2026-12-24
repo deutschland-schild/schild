@@ -181,6 +181,7 @@ var askedOfAnyModule = map[string]string{
 	"AddsSiteBlocks":            "any module may add websites, today only dynamic_routes does",
 	"AnswersCalls":              "every module with a server of its own",
 	"ChangesCaddyConfig":        "any module may have a part in the config of Caddy",
+	"ChangesSettings":           "any module may let people change settings of schild.yaml, today only storage does",
 	"ChecksCaddyConfig":         "any module may refuse a config of Caddy",
 	"ChecksUnknownSites":        "any module may refuse a config with sites schild does not know, today only accesslock does",
 	"ConnectsToOthers":          "any module may call others",
@@ -292,7 +293,6 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 var coreStillImports = map[string][]string{
 	"internal/core":                   {"agentapi", "audit_log", "behaviour", "bots", "dashboard", "events", "hot_path", "metrics", "monitoring", "storage", "waf"},
 	"internal/core/gateway_of_config": {"cluster", "hot_path"},
-	"internal/core/modules":           {"storage"},
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer

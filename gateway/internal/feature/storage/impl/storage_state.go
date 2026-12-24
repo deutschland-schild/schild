@@ -24,12 +24,16 @@ type StorageState struct {
 	// instantiated
 	database  *store.Store
 	retention *retention.Retention
+	// changedRetention is what people changed of its settings.
+	changedRetention *retention.RuntimeConfigStore
 	// regularWork has a loop each, by name.
 	regularWork map[string]func(context.Context)
 
 	// state
 	usesAuditLog sync.Once // it is the same one in every config
 	budget       atomic.Pointer[diskbudget.Figures]
+	// settingsLogLock is held from the last entry of the log of settings to the next one.
+	settingsLogLock sync.Mutex
 	// latest is the service that was started last.
 	latest atomic.Pointer[StorageService]
 	// lifecycleLock guards the count of the configs that are started. The database closes
@@ -57,24 +61,26 @@ func OpenStorageState(core modules.SchildCore) (*StorageState, error) {
 	}
 	keep := func() retention.RetentionConfig { return retention.RetentionConfig(core.Config().Retention) }
 	s := &StorageState{core: core, database: database, retention: retention.NewRetention(database, keep, core.Log),
-		loops: background_loops.BackgroundLoops{Log: core.Log}}
+		changedRetention: retention.LoadRuntimeConfig(context.Background(), database, core.Log),
+		loops:            background_loops.BackgroundLoops{Log: core.Log}}
 	s.regularWork = map[string]func(context.Context){"retention": s.retention.Run, "storage-budget": s.checkDiskBudgetRegularly}
 	return s, nil
 }
 
 // start is called for each config that starts, stop for each that stops.
-func (s *StorageState) start(service *StorageService) {
+func (s *StorageState) start(service *StorageService) (first bool) {
 	s.latest.Store(service)
 	s.lifecycleLock.Lock()
 	defer s.lifecycleLock.Unlock()
 	if s.startedConfigs++; s.startedConfigs > 1 {
-		return
+		return false
 	}
 	var ctx context.Context
 	ctx, s.endLoops = context.WithCancel(context.Background())
 	for name, work := range s.regularWork {
 		s.loops.Start(ctx, name, work)
 	}
+	return true
 }
 
 func (s *StorageState) stop() {

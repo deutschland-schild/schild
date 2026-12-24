@@ -83,6 +83,10 @@ type SchildCore struct {
 	// Config are the settings of the config the module was made for, with the
 	// changes made in the dashboard since.
 	Config func() *config.Site
+	// UpdateSettings is for a module that ChangesSettings. It runs update, which gets the
+	// values of the config file, and puts the settings in force that the modules make of them
+	// then. No reload and no other update runs meanwhile. An error of update changes nothing.
+	UpdateSettings func(ctx context.Context, update func(file *config.Site) error) error
 	// NoListeners: a module opens none of its own (tests).
 	NoListeners bool
 	Log         *slog.Logger
@@ -98,13 +102,9 @@ type SchildCore struct {
 	// CaddyStorage is the directory where Caddy keeps its certificates.
 	CaddyStorage func() string
 	// EndProcess ends the process as SIGTERM does. It returns at once.
-	EndProcess   func()
-	ForWAF       ForWAF
-	ForBehaviour ForBehaviour
-	ForHotPath   ForHotPath
-	ForCluster   ForCluster
-	ForAgentAPI  ForAgentAPI
-	// ForDashboard is a function because the core is made for many calls, and only
-	// the build of the dashboard needs all of this.
-	ForDashboard func() ForDashboard
+	EndProcess  func()
+	ForWAF      ForWAF
+	ForHotPath  ForHotPath
+	ForCluster  ForCluster
+	ForAgentAPI ForAgentAPI
 }

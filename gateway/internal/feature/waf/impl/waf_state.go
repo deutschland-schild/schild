@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/for_hot_path"
@@ -79,9 +79,9 @@ func NewWAFState(c modules.SchildCore) *WAFState {
 // load reads the repositories and compiles the first rules. It fails when the rules of
 // rules.d do not compile: a gateway without them would let requests pass that the operator
 // blocks.
-func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database *store.Store, eventLog events.EventLog, auditLog audit_log.AuditLog, hotPath hot_path.HotPath, released released_clients.ReleasedClients) error {
+func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, stored storage.Storage, eventLog events.EventLog, auditLog audit_log.AuditLog, hotPath hot_path.HotPath, released released_clients.ReleasedClients) error {
 	s.auditLog, s.released = auditLog, released
-	c := s.core
+	c, database := s.core, stored.Database()
 	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: hard_limits.DefaultLimits.Args}
 	var err error
 	s.RuleExceptions = rule_exceptions.NewRuleExceptions(rule_exceptions.RuleExceptionsOptions{Database: database, Events: eventLog, Audit: auditLog, Websites: c.Websites, Log: c.Log, Rules: s})
@@ -91,8 +91,8 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, database
 	s.Composer = registry.NewComposer(s.Engine, base, c.Log)
 	s.Composer.UseMetrics(s.metrics)
 	start := time.Now()
-	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.Config, Audit: auditLog, SettingsChanged: c.ForWAF.SettingsChanged, Events: eventLog, Log: c.Log,
-		Now: c.ForWAF.Now, Mode: func() string { return c.Config().Mode }, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: func() []string { return c.Websites().ProtectedIDs() }})
+	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Site: c.Config, Audit: auditLog, SettingsChanged: stored.RecordSettings, Events: eventLog, Log: c.Log,
+		Mode: func() string { return c.Config().Mode }, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OnLocal: c.ForWAF.OnLocal, Websites: func() []string { return c.Websites().ProtectedIDs() }})
 	if err != nil {
 		return err
 	}

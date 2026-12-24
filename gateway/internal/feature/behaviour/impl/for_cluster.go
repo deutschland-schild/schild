@@ -43,7 +43,7 @@ func (m *BehaviourService) TakeRuntimeConfig(ctx context.Context, old, value []b
 // does not fit the config here is not stored: the gateway keeps its settings and says so.
 func (m *BehaviourService) takeShared(ctx context.Context, key string, old, value []byte, read func(next *config.BehaviourRuntimeConfig) error) error {
 	m.runtime.mu.Lock()
-	defer m.settingsChanged(ctx)
+	defer m.recordSettings(ctx)
 	defer m.runtime.mu.Unlock()
 	next := m.runtime.change.Clone()
 	if err := read(&next); err != nil {

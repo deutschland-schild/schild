@@ -31,12 +31,3 @@ func (gw *Gateway) SetInstalledAt(ctx context.Context, t time.Time) error {
 	gw.tellSettings(ctx, gw.modules.Load(), gw.Config())
 	return nil
 }
-
-// noteChangedSettings writes the log of config changes after a module changed its settings
-// itself.
-func (gw *Gateway) noteChangedSettings(ctx context.Context) {
-	gw.mu.Lock()
-	defer gw.mu.Unlock()
-	c := gw.Config()
-	gw.logConfigChange(ctx, time.Now().UTC(), c.Mode, c)
-}

@@ -188,7 +188,7 @@ func (m *BehaviourService) changeSettings(ctx context.Context, change func(next 
 	entries func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.AuditEntry) error {
 	r := &m.runtime
 	r.mu.Lock()
-	defer m.settingsChanged(ctx) // after the unlock: the core asks for the settings
+	defer m.recordSettings(ctx) // after the unlock: the storage asks for the settings
 	defer r.mu.Unlock()
 	next := r.change.Clone()
 	if err := change(&next); err != nil {
@@ -210,7 +210,7 @@ func (m *BehaviourService) changeSettings(ctx context.Context, change func(next 
 func (m *BehaviourService) SetDashboardLimits(ctx context.Context, limits []contractconfig.RateLimit) error {
 	r := &m.runtime
 	r.mu.Lock()
-	defer m.settingsChanged(ctx)
+	defer m.recordSettings(ctx)
 	defer r.mu.Unlock()
 	next, old := r.change.Clone(), r.change.RateLimits
 	next.RateLimits = slices.Clone(limits)
@@ -247,13 +247,6 @@ func (m *BehaviourService) use(next config.BehaviourRuntimeConfig, store func(wa
 	running.Engine.SetConfig(running.engineConfig())
 	m.core.Log.Info("behaviour settings changed", "rate_limits", len(settings.RateLimits), "preset_limit_modes", len(settings.PresetLimitModes))
 	return nil
-}
-
-// settingsChanged has the core note the change in its log of config changes.
-func (m *BehaviourService) settingsChanged(ctx context.Context) {
-	if m.core.ForBehaviour.SettingsChanged != nil {
-		m.core.ForBehaviour.SettingsChanged(ctx)
-	}
 }
 
 var _ behaviour.KeepsSettings = (*BehaviourService)(nil)

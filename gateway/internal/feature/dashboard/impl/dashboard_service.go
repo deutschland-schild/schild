@@ -46,8 +46,7 @@ import (
 // and the integration API ask of it (dashboard.Pages).
 type DashboardService struct {
 	// dependencies
-	core modules.SchildCore
-	modules.ForDashboard
+	core   modules.SchildCore
 	config func() *config.Site
 	log    *slog.Logger
 	// settings are those of this config; the zero value in tests of a part.
@@ -65,6 +64,7 @@ type DashboardService struct {
 	// Of other modules, from Connect. store is schild.db. monitor and requestRing are nil without a monitoring
 	// that counts, group on a gateway without one. RuleRepositories, bots, blocks, rules,
 	// wafRules and agentAPI are nil in a build without the module.
+	storage          storage.Storage
 	store            *store.Store
 	accounts         *stored_accounts.StoredAccounts
 	events           event_log.EventLog
@@ -125,7 +125,7 @@ type DashboardState struct {
 // afterwards gives it back with Discard.
 func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
 	listener := ListenerOf(settings)
-	s := &DashboardService{core: c, ForDashboard: c.ForDashboard(), config: c.Config, log: c.Log, settings: settings,
+	s := &DashboardService{core: c, config: c.Config, log: c.Log, settings: settings,
 		RuleExceptions: ruleset.NoRuleExceptions, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo
@@ -143,11 +143,11 @@ func NewDashboardState() *DashboardState {
 }
 
 func (s *DashboardService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
-	if err != nil {
+	var err error
+	if s.storage, err = modules.FindRequired[storage.Storage](others); err != nil {
 		return err
 	}
-	s.store = found.Database()
+	s.store = s.storage.Database()
 	s.accounts = stored_accounts.NewStoredAccounts(s.store)
 	errs := make([]error, 17)
 	var counting monitoring.Monitoring

@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	monitoringimpl "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )
 
 // ConfigHash is the config version the agent API shows (tests).
@@ -26,6 +27,14 @@ func (gw *Gateway) ConfigHash() string {
 		return *p
 	}
 	return ""
+}
+
+// SettingsDropped: settings stored by the dashboard were not applied at the start, and have
+// not been saved again since.
+func (gw *Gateway) SettingsDropped() bool {
+	stored, _ := modules.FindRequired[storage.Storage](gw.modules.Load().running)
+	r := gw.rules()
+	return stored.RetentionNotApplied() || r != nil && r.SettingsDropped()
 }
 
 // EventLog is the one of the config that runs.

@@ -1,8 +1,11 @@
 package test_config
 
 import (
+	"context"
+
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -15,6 +18,14 @@ func Storage(database *store.Store) modules.SchildService { return testStorage{d
 func (s testStorage) Database() *store.Store { return s.database }
 
 func (testStorage) SizeCapUnreachable() bool { return false }
+
+func (testStorage) ChangeRetention(context.Context, retention.RetentionRuntimeConfig) error {
+	return nil
+}
+
+func (testStorage) RetentionNotApplied() bool { return false }
+
+func (testStorage) RecordSettings(context.Context) {}
 
 func (testStorage) StartSlot() modules.StartSlot { return modules.StartSlotStorage }
 

@@ -75,6 +75,7 @@ var firstSync = struct{ first, last []string }{
 		contract.ClassSettings + "/behaviour_runtime_config_v1",
 		contract.ClassSettings + "/waf_runtime_config_v1",
 		contract.ClassSettings + "/rules_state_by_v1",
+		contract.ClassSettings + "/retention_runtime_config_v1",
 	},
 	last: []string{
 		contract.ClassSettings + "/rule_exceptions_v3",

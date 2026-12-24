@@ -22,12 +22,3 @@ func dashboardListeners(loaded map[string]modules.SchildServiceFactory) (listene
 func (gw *Gateway) dashboardListener() dashboard.Listener {
 	return gw.modules.Load().dashboard.Listener()
 }
-
-// forDashboard is TEMPORARY, see modules.ForDashboard.
-func (gw *Gateway) forDashboard() modules.ForDashboard {
-	return modules.ForDashboard{
-		SettingsDropped: gw.SettingsDropped,
-
-		Apply: gw.Apply,
-	}
-}

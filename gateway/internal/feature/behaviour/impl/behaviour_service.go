@@ -46,9 +46,11 @@ type BehaviourService struct {
 	cluster   cluster.Group // nil without a group
 	inGroup   bool
 	store     *store.Store
-	events    events.EventLog
-	audit     audit_log.AuditLog
-	released  released_clients.ReleasedClients
+	// recordSettings is storage.Storage.RecordSettings.
+	recordSettings func(ctx context.Context)
+	events         events.EventLog
+	audit          audit_log.AuditLog
+	released       released_clients.ReleasedClients
 
 	// instantiated
 	Engine     *behaviour_engine.Engine
@@ -122,7 +124,7 @@ func (m *BehaviourService) Connect(others modules.Others) (err error) {
 	if err != nil {
 		return err
 	}
-	m.store = found.Database()
+	m.store, m.recordSettings = found.Database(), found.RecordSettings
 	if m.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
 		return err
 	}

@@ -68,6 +68,7 @@ type moduleSet struct {
 	// loadsSiteBlocks are those that change their site blocks while the gateway runs, by ID.
 	loadsSiteBlocks    map[string]modules.LoadsSiteBlocks
 	takeSettings       []modules.TakesSettings
+	changesSettings    []modules.ChangesSettings
 	pausesChanges      []modules.PausesChangesDuringReload
 	hasWebsiteSettings []modules.HasWebsiteSettings
 	hasCommands        []host_commands.HasCommands
@@ -106,11 +107,11 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			}
 			return gw.Config()
 		},
-		ForWAF:       gw.forWAF(),
-		ForBehaviour: modules.ForBehaviour{SettingsChanged: gw.noteChangedSettings},
-		ForHotPath:   modules.ForHotPath{RulesOff: func() bool { return !gw.rulesOn.Load() }},
-		ForCluster:   gw.forCluster(),
-		ForAgentAPI:  gw.forAgentAPI(), ForDashboard: gw.forDashboard}
+		UpdateSettings: gw.updateSettings,
+		ForWAF:         gw.forWAF(),
+		ForHotPath:     modules.ForHotPath{RulesOff: func() bool { return !gw.rulesOn.Load() }},
+		ForCluster:     gw.forCluster(),
+		ForAgentAPI:    gw.forAgentAPI()}
 }
 
 // makeModules takes the modules of a config with the settings next through Build, Connect
@@ -149,8 +150,9 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if set.auditLog, err = modules.FindOrAbsent(set.running, audit_log.NoAuditLog(stored.Database())); err != nil {
 		return nil, err
 	}
-	if err := gw.useStorage(ctx, set, stored, next); err != nil {
-		return nil, err
+	gw.useStorage(set, stored)
+	if gw.modules.Load() == nil {
+		set.changeSettings(next) // the check of a reload has done it
 	}
 	if err := set.load(ctx); err != nil {
 		return nil, err
@@ -195,6 +197,7 @@ func (set *moduleSet) connect() (err error) {
 		return err
 	}
 	set.takeSettings = modules.All[modules.TakesSettings](set.running)
+	set.changesSettings = modules.All[modules.ChangesSettings](set.running)
 	set.pausesChanges = modules.All[modules.PausesChangesDuringReload](set.running)
 	set.hasWebsiteSettings = modules.All[modules.HasWebsiteSettings](set.running)
 	set.leavesTraffic = modules.All[modules.LeavesTraffic](set.running)

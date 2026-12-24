@@ -2,20 +2,28 @@ package impl
 
 import (
 	"context"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // StorageService is the storage of one config. Everything it does lies in StorageState,
 // which all configs of a gateway share.
 type StorageService struct {
-	// Of another module, from Connect.
+	// Of other modules, from Connect. behaviour and rules are nil in a build without the
+	// module.
 	monitoring monitoring.Monitoring
+	audit      audit_log.AuditLog
+	behaviour  behaviour.KeepsSettings
+	rules      waf.Rules
 
 	// state
 	*StorageState
@@ -30,12 +38,15 @@ func (s *StorageService) Connect(others modules.Others) (err error) {
 	if s.monitoring, err = modules.FindOrAbsent(others, monitoring.NoMonitoring); err != nil {
 		return err
 	}
-	audit, err := modules.FindOrAbsent(others, audit_log.NoAuditLog(s.database))
-	if err != nil {
+	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.database)); err != nil {
 		return err
 	}
-	s.usesAuditLog.Do(func() { s.retention.UseAuditLog(audit) })
-	return nil
+	s.usesAuditLog.Do(func() { s.retention.UseAuditLog(s.audit) })
+	if s.behaviour, err = modules.FindOrAbsent[behaviour.KeepsSettings](others, nil); err != nil {
+		return err
+	}
+	s.rules, err = modules.FindOrAbsent[waf.Rules](others, nil)
+	return err
 }
 
 // Database is storage.Storage.
@@ -56,7 +67,11 @@ func (*StorageService) StopSlot() modules.StopSlot { return modules.StopSlotStor
 
 func (s *StorageService) Start() {
 	s.started = true
-	s.start(s)
+	at := time.Now().UTC()
+	if s.start(s) {
+		at = s.core.Started
+	}
+	s.recordSettings(context.Background(), at)
 }
 
 func (s *StorageService) Stop() {
@@ -69,5 +84,7 @@ func (s *StorageService) Stop() {
 var (
 	_ modules.SchildService    = (*StorageService)(nil)
 	_ modules.ConnectsToOthers = (*StorageService)(nil)
+	_ modules.ChangesSettings  = (*StorageService)(nil)
 	_ storage.Storage          = (*StorageService)(nil)
+	_ cluster.HasSharedValues  = (*StorageService)(nil)
 )

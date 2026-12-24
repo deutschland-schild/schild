@@ -87,13 +87,19 @@ func (s *DashboardService) reasons(now time.Time) []string {
 	if s.hotPath.ProxyMissing(now) {
 		out = append(out, "trusted_proxies_missing")
 	}
-	if r := s.rules; s.SettingsDropped() || r != nil && r.SettingsDropped() {
+	if s.settingsDropped() {
 		out = append(out, "dashboard_settings_dropped")
 	}
 	if s.group != nil {
 		out = append(out, s.group.Reasons()...)
 	}
 	return out
+}
+
+// settingsDropped: settings people made here did not fit the config at the start and are not
+// applied, and nobody has saved them again since (FEAT-12).
+func (s *DashboardService) settingsDropped() bool {
+	return s.storage.RetentionNotApplied() || s.rules != nil && s.rules.SettingsDropped() || s.wafRules != nil && s.wafRules.SettingsDropped()
 }
 
 func (s *DashboardService) getOverview(w http.ResponseWriter, r *http.Request) {

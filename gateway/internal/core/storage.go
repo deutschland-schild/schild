@@ -1,26 +1,16 @@
 package core
 
 import (
-	"context"
-
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
 
-// useStorage takes schild.db from the storage of the first config, and reads what the core
-// itself keeps in it. site are the settings of that config: what people changed of the
-// retention goes on top of them. The modules read theirs afterwards (Load).
+// useStorage takes schild.db from the storage of the first config.
 //
-// TEMPORARY (RFC-0174): the core needs the database for the notes of its jobs and the
-// settings of the retention. Each leaves with the module that takes it over.
-func (gw *Gateway) useStorage(ctx context.Context, set *moduleSet, from storage.Storage, site *config.Site) error {
+// TEMPORARY (RFC-0174): the core shares values of modules a build lacks.
+func (gw *Gateway) useStorage(set *moduleSet, from storage.Storage) {
 	if gw.Store != nil {
-		return nil // a reload: it is the same database
+		return // a reload: it is the same database
 	}
 	gw.Store = from.Database()
 	gw.Audit = set.auditLog // the same through every reload
-	gw.retentionRuntime = retention.LoadRuntimeConfig(ctx, gw.Store, gw.log)
-	gw.useRuntimeRetention(site)
-	return nil
 }

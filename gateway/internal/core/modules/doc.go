@@ -19,6 +19,8 @@
 //     the config of Caddy, all of the factory, because a config is checked before there is a
 //     service.
 //   - PausesChangesDuringReload, HasWebsiteSettings: what a reload has to know.
+//   - ChangesSettings, TakesSettings: who changes settings of schild.yaml while the gateway
+//     runs, and who prepares them.
 //   - HasOwnListener, HasGroupJobs: what it opens, and does once for its group.
 //
 // # What a module gets

@@ -3,7 +3,6 @@ package core
 import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
@@ -17,8 +16,6 @@ var retiredSettings = map[string]bool{waf.RuleExceptionsV2Key: true, overlayKey:
 // build does not have.
 func (gw *Gateway) sharedValues() []modules.ValueForGroup {
 	return append(gw.rulesWithoutModule(), []modules.ValueForGroup{
-		{Key: retention.StoreKey, Depth: 1, Take: gw.takeRetention},
-
 		// The agent API reads this key at its first call: a node that served agents
 		// before it joined names clients its own way until its next start.
 		{Key: agentPseudonymKey, Whole: true},

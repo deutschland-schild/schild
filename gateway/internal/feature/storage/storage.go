@@ -1,8 +1,10 @@
 package storage
 
 import (
+	"context"
 	"path/filepath"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -15,6 +17,18 @@ type Storage interface {
 	// SizeCapUnreachable: schild.db stays above retention.max_size_mb although everything
 	// that may go is gone (hint store_cap_unreachable, ADR-0011).
 	SizeCapUnreachable() bool
+
+	// ChangeRetention changes how long data is kept, on top of schild.yaml: the fields that
+	// change sets. It is in force and in the audit log when the call returns, and the group
+	// gets it. An error means that nothing changed.
+	ChangeRetention(ctx context.Context, change retention.RetentionRuntimeConfig) error
+	// RetentionNotApplied: what people changed before was not valid at the start and is not
+	// applied, and nobody has saved it again since (FEAT-12).
+	RetentionNotApplied() bool
+	// RecordSettings notes for the charts that settings changed, when the ones in force are
+	// others than at the last note. A module calls it once a change of its own settings is
+	// in force. The storage does it for a new config and for its own settings.
+	RecordSettings(ctx context.Context)
 }
 
 // OpenForReading opens the schild.db of a data directory for somebody who needs a stored

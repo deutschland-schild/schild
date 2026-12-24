@@ -10,6 +10,8 @@
 //
 //   - Storage: a module finds it with modules.FindRequired in Connect, and reads what it
 //     has stored in Load. A build without this module is refused when a config loads.
+//   - Storage.ChangeRetention changes how long data is kept while the gateway runs, and
+//     Storage.RecordSettings notes for the charts that settings changed.
 //   - OpenForReading: for a factory or a command of the host, which need something
 //     before a module exists.
 //   - PreflightChecks, of the factory: before a start `schild preflight` learns whether the
@@ -37,6 +39,11 @@
 //   - retention shortens addresses, deletes what is too old, and then the oldest rows
 //     until the file is small enough. It writes what it takes from people, such as an own
 //     IP whose time is over, into the audit log.
+//   - What people change of the retention lies on top of schild.yaml (modules.ChangesSettings)
+//     and is shared with the group. retention.RuntimeConfigStore keeps it.
+//   - The log of settings has an entry for each start and each change, by a sum over the
+//     settings of schild.yaml, of schild.behaviour and of schild.waf. One that changes nothing
+//     has none.
 //   - diskbudget adds up all bounded files of the gateway and compares them with the
 //     space on the disk. The monitoring shows the result as a hint.
 //   - A config that is refused never comes to Stop. The StatePool closes the database then.

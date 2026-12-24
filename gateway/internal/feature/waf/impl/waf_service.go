@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -28,7 +27,7 @@ type WAFService struct {
 	// dependencies
 	settings config.WAFConfig
 	*WAFState
-	store   *store.Store     // of Connect
+	storage storage.Storage  // of Connect
 	events  events.EventLog  // of Connect
 	hotPath hot_path.HotPath // of Connect
 	// audit is of Connect, the same one in every config.
@@ -44,11 +43,10 @@ func NewWAFService(settings config.WAFConfig, s *WAFState) *WAFService {
 }
 
 func (s *WAFService) Connect(others modules.Others) error {
-	found, err := modules.FindRequired[storage.Storage](others)
-	if err != nil {
+	var err error
+	if s.storage, err = modules.FindRequired[storage.Storage](others); err != nil {
 		return err
 	}
-	s.store = found.Database()
 	with, err := modules.FindOrAbsent(others, metrics.NoMetrics)
 	if err != nil {
 		return err
@@ -57,7 +55,7 @@ func (s *WAFService) Connect(others modules.Others) error {
 	if s.events, err = modules.FindOrAbsent(others, events.NoEventLog); err != nil {
 		return err
 	}
-	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.store)); err != nil {
+	if s.audit, err = modules.FindOrAbsent(others, audit_log.NoAuditLog(s.storage.Database())); err != nil {
 		return err
 	}
 	if s.hotPath, err = modules.FindRequired[hot_path.HotPath](others); err != nil {
@@ -76,7 +74,7 @@ func (s *WAFService) Connect(others modules.Others) error {
 // when it is refused.
 func (s *WAFService) Load(ctx context.Context) error {
 	if s.RuleRegistry == nil {
-		return s.load(ctx, s.settings, s.store, s.events, s.audit, s.hotPath, s.released)
+		return s.load(ctx, s.settings, s.storage, s.events, s.audit, s.hotPath, s.released)
 	}
 	if changed := s.ChangedSettings(s.settings); len(changed) > 0 {
 		for i, key := range changed {

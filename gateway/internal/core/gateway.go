@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
@@ -30,7 +29,6 @@ type Options struct {
 	// empties the temp space of bodies and points this process at it. Tests
 	// leave it off, TMPDIR belongs to the whole test binary.
 	BodyTemp bool
-	Now      func() time.Time // clock of the rule repositories (tests)
 	// BotsNow is the clock of the bot engine: the age of the range
 	// snapshots (tests; nil: time.Now).
 	BotsNow func() time.Time
@@ -75,10 +73,7 @@ type Gateway struct {
 	Identity *modules.GatewayIdentity
 	// Store is schild.db, from useStorage on. The storage opened it and closes it.
 	Store *store.Store
-	// retentionRuntime is what people changed of the settings of the retention, under mu.
-	retentionRuntime *retention.RuntimeConfigStore
-	// Audit is the audit log of the modules, from useStorage on. TEMPORARY: until
-	// the settings of the retention belong to a module.
+	// Audit is the audit log of the modules, from useStorage on. TEMPORARY: for tests.
 	Audit   audit_log.AuditLog
 	Metrics *metrics.Metrics
 
@@ -114,7 +109,7 @@ type Gateway struct {
 }
 
 const (
-	// overlayKey held all settings of the dashboard before the retention and the modules
+	// overlayKey held all settings of the dashboard before the storage and the modules
 	// had keys of their own. They take over what it holds at their first start.
 	overlayKey = "settings_overlay_v1"
 )
@@ -167,7 +162,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err := gw.prepareServices(cfg); err != nil {
 		return nil, err
 	}
-	if err := gw.wireManagement(ctx, cfg); err != nil {
+	if err := gw.wireManagement(ctx); err != nil {
 		return nil, err
 	}
 	gw.registerDefaultComponents()

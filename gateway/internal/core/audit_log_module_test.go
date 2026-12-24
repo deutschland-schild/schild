@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
 
@@ -58,8 +59,8 @@ func TestAGatewayWithoutTheAuditLogTakesChanges(t *testing.T) {
 	}
 	days := 5
 	ctx := audit_log.WithOrigin(t.Context(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
-	next, err := gw.Apply(ctx, modules.SettingsPatch{Retention: &retention.RetentionRuntimeConfig{RawIPDays: &days}})
-	if err != nil || next.Retention.RawIPDays != days {
+	err = apptest.ModuleOf[storage.Storage](gw).ChangeRetention(ctx, retention.RetentionRuntimeConfig{RawIPDays: &days})
+	if err != nil || gw.Config().Retention.RawIPDays != days {
 		t.Fatalf("a change without an audit log: %v", err)
 	}
 	if n, _, err := outbox.CountWaiting(t.Context(), gw.Store); err != nil || n != 0 {

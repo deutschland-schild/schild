@@ -44,7 +44,7 @@ func (gw *Gateway) prepareServices(cfg *config.Site) error {
 }
 
 // wireManagement makes the modules and puts them to work.
-func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
+func (gw *Gateway) wireManagement(ctx context.Context) error {
 	set, err := gw.makeModules(ctx, gw.opts.Modules, nil)
 	if err != nil {
 		return err
@@ -56,7 +56,6 @@ func (gw *Gateway) wireManagement(ctx context.Context, cfg *config.Site) error {
 	if set.rules != nil {
 		localRules = set.rules.LocalText()
 	}
-	gw.logConfigChange(ctx, gw.started, "", cfg)
 	gw.recordSchildYAML(ctx)
 	gw.setConfigHash(localRules)
 	return nil

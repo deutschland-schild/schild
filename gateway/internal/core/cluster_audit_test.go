@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
 
@@ -81,7 +81,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	// entry of web-2.
 	days := 11
 	call := audit_log.WithOrigin(context.Background(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
-	if _, err := b.h.Gateway.Apply(call, modules.SettingsPatch{Retention: &retention.RetentionRuntimeConfig{EventsDays: &days}}); err != nil {
+	if err := apptest.Module[storage.Storage](b.h).ChangeRetention(call, retention.RetentionRuntimeConfig{EventsDays: &days}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range nodes {
