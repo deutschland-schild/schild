@@ -27,7 +27,7 @@ const localNotesUnreadableKey = "jobs_local_v1_unreadable"
 // schild.db, read and written whole.
 type localNotes struct {
 	// dependencies
-	store *store.Store
+	store *store.Store // from the Connect of the first config
 	log   *slog.Logger
 
 	// lock serialises the notes of all jobs: they share one value, and

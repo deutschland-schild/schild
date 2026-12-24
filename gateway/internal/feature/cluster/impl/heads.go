@@ -136,7 +136,7 @@ func (h *headsState) pullOf(peer string) *peerPull {
 
 // ownHeads is what this node says of itself right now.
 func (g *groupData) ownHeads() heads {
-	h := heads{Boot: g.heads.boot, Store: g.state.core.Store.OwnGen() + g.auditNewsCount()}
+	h := heads{Boot: g.heads.boot, Store: g.state.store.OwnGen() + g.auditNewsCount()}
 	if requests := g.requests(); requests != nil {
 		h.Requests = requests.NextNumber()
 	}

@@ -43,7 +43,7 @@ var (
 const lastStopWait = 5 * time.Second
 
 func NewJobsState(c modules.SchildCore) *JobsState {
-	return &JobsState{log: c.Log, localNotes: &localNotes{store: c.Store, log: c.Log}, loops: background_loops.BackgroundLoops{Log: c.Log}}
+	return &JobsState{log: c.Log, localNotes: &localNotes{log: c.Log}, loops: background_loops.BackgroundLoops{Log: c.Log}}
 }
 
 // Destruct has nothing to do: the last stop ended the loops.

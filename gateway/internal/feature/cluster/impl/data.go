@@ -165,7 +165,7 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		gen := g.ownHeads().Store
-		rows, next, err := s.core.Store.EventsOfSource(actx, s.core.Events.Source(), q.After, dataScan, dataBatch)
+		rows, next, err := s.store.EventsOfSource(actx, s.core.Events.Source(), q.After, dataScan, dataBatch)
 		if err != nil {
 			return nil, err
 		}
@@ -182,7 +182,7 @@ func (s *ClusterState) startGroupData(ctx context.Context) {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		gen := g.ownHeads().Store
-		rows, err := s.core.Store.IncidentsOfSource(actx, s.core.Events.Source(), q.SinceMS, dataBatch)
+		rows, err := s.store.IncidentsOfSource(actx, s.core.Events.Source(), q.SinceMS, dataBatch)
 		if err != nil {
 			return nil, err
 		}
@@ -475,7 +475,7 @@ func (g *groupData) pullIncidents(ctx context.Context, peer string) bool {
 			continue
 		}
 		ictx, cancel := context.WithTimeout(store.Foreign(ctx), 5*time.Second)
-		err := s.core.Store.MergeIncident(ictx, in)
+		err := s.store.MergeIncident(ictx, in)
 		cancel()
 		if err != nil {
 			ratelog.Warn(s.core.Log, "cluster: incident of another node not stored, asked for again", "from", s.node.PeerName(peer), "err", err)

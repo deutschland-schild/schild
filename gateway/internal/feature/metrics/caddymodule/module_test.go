@@ -79,7 +79,7 @@ func TestBuildWithoutMetrics(t *testing.T) {
 	if err := os.WriteFile(path, []byte(strings.Replace(string(yaml), `metrics: "127.0.0.1:0"`, `metrics: "`+addr+`"`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	only := map[string]modules.SchildServiceFactory{"schild.hot_path": caddyplugin.Modules()["schild.hot_path"], "schild.waf": caddyplugin.Modules()["schild.waf"]}
+	only := map[string]modules.SchildServiceFactory{"schild.hot_path": caddyplugin.Modules()["schild.hot_path"], "schild.storage": caddyplugin.Modules()["schild.storage"], "schild.waf": caddyplugin.Modules()["schild.waf"]}
 	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: path, Modules: apptest.LoadModules(t, only)})
 	if err != nil {
 		t.Fatal(err)

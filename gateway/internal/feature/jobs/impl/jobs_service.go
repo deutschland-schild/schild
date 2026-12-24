@@ -4,6 +4,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )
 
 // JobsService has the jobs of the modules of one config done:
@@ -24,7 +25,14 @@ type JobsService struct {
 
 func NewJobsService(state *JobsState) *JobsService { return &JobsService{JobsState: state} }
 
-func (s *JobsService) Connect(others modules.Others) (err error) {
+func (s *JobsService) Connect(others modules.Others) error {
+	found, err := modules.FindRequired[storage.Storage](others)
+	if err != nil {
+		return err
+	}
+	if s.localNotes.store == nil { // the same database through every reload, and a job may run
+		s.localNotes.store = found.Database()
+	}
 	s.ofConfig = map[string]jobs.GroupJob{}
 	for _, m := range modules.All[jobs.HasGroupJobs](others) {
 		for _, job := range m.GroupJobs() {
