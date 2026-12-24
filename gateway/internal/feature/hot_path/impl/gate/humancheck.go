@@ -42,7 +42,7 @@ func (g *Gate) humanCheckEndpoint(w http.ResponseWriter, r *http.Request, ri *re
 // humanCheckStop tells the module what the gate knows of the request and serves
 // the "Kurze Prüfung" interstitial when the module wants one (ADR-0017 v1_cut).
 func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInfo) bool {
-	sharedClass := ri.geo.NetClass == "cgnat" || ri.geo.NetClass == "mobile" || ri.geo.NetClass == "tor"
+	sharedClass := ri.facts.Geo.NetClass == "cgnat" || ri.facts.Geo.NetClass == "mobile" || ri.facts.Geo.NetClass == "tor"
 	a := ri.mods.HumanCheck.Challenge(r, humancheck.HumanCheckRequest{
 		GuardRequest:      g.guardRequest(r, ri),
 		GoodBot:           g.goodBot(r, ri),
@@ -61,7 +61,7 @@ func (g *Gate) humanCheckStop(w http.ResponseWriter, r *http.Request, ri *reqInf
 
 // goodBot reports whether a verified bot of a good category asks.
 func (g *Gate) goodBot(r *http.Request, ri *reqInfo) bool {
-	ip, ua := ri.client.IP.Unmap(), r.UserAgent()
+	ip, ua := ri.facts.Client.Unmap(), r.UserAgent()
 	if !ip.IsValid() || ua == "" {
 		return false
 	}

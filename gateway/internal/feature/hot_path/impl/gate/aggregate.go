@@ -170,7 +170,7 @@ func blockRuleIDs(a *waf.Analysis) (ids []string) {
 // a request limit (ADR-0011 aggregation). Without a client address the request
 // gets its own incident.
 func (g *Gate) drawIncident(ri *reqInfo) {
-	ck := clientKey(ri.client.IP)
+	ck := clientKey(ri.facts.Client)
 	if ck == "" || g.agg == nil {
 		ri.incident = events.NewIncident()
 		return
@@ -183,7 +183,7 @@ func (g *Gate) drawIncident(ri *reqInfo) {
 		rules = blockRuleIDs(ri.analysis)
 	}
 	ri.aggKey = aggKey{client: ck, rule: storage.RuleKey(rules, limit)}
-	ri.incident, ri.joined = g.agg.assign(ri.aggKey, ri.start.UnixMilli(), events.NewIncident)
+	ri.incident, ri.joined = g.agg.assign(ri.aggKey, ri.facts.Start.UnixMilli(), events.NewIncident)
 }
 
 // flushHits folds the pending hits into their rows (one transaction).

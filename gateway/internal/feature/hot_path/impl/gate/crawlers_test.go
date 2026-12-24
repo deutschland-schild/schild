@@ -19,11 +19,11 @@ import (
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -286,7 +286,7 @@ func TestCrawlerStopNoAlloc(t *testing.T) {
 		for _, ua := range []string{uaGPTBot, uaGooglebot, uaFirefox} {
 			r := httptest.NewRequest("GET", "/", nil)
 			r.Header.Set("User-Agent", ua)
-			ri := &reqInfo{mods: e.g.mods.Load(), mode: decide.ModeObserve, client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}
+			ri := &reqInfo{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}
 			e.g.crawlerStop(nil, r, ri) // fill the caches
 			if n := testing.AllocsPerRun(200, func() { e.g.crawlerStop(nil, r, ri) }); n != 0 {
 				t.Errorf("monitor %v, %q: %.1f allocations", monitor, ua, n)
@@ -312,7 +312,7 @@ func TestCrawlerSources(t *testing.T) {
 		e, _, _ := crawlerEnv(t, decide.ModeObserve, policy)
 		r := httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", uaGooglebot)
-		ri := &reqInfo{mods: e.g.mods.Load(), mode: decide.ModeObserve, client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}
+		ri := &reqInfo{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Website: "shop.example", Mode: decide.ModeObserve, Client: netip.MustParseAddr(otherIP)}}
 		ri.decision.Outcome = decide.Passed
 		if e.g.crawlerStop(nil, r, ri) || !crawlerOutcome(ri) || !slices.Equal(ri.decision.Sources, []string{want}) {
 			t.Errorf("%+v, want would_block by %s", ri.decision, want)
@@ -331,7 +331,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.Header.Set("User-Agent", uaGooglebot)
-		ri := &reqInfo{mods: e.g.mods.Load(), client: clientip.Result{IP: netip.MustParseAddr(ip)}}
+		ri := &reqInfo{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Client: netip.MustParseAddr(ip)}}
 		if got := e.g.behaviourRequest(r, ri).FalseBot; got != want {
 			t.Errorf("googlebot from %s: impersonator %v, want %v", ip, got, want)
 		}
@@ -355,7 +355,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("User-Agent", uaGooglebot)
 	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}, InstalledAt: time.Now()}))
-	if e.g.behaviourRequest(r, &reqInfo{mods: e.g.mods.Load(), client: clientip.Result{IP: netip.MustParseAddr(otherIP)}}).FalseBot {
+	if e.g.behaviourRequest(r, &reqInfo{mods: e.g.mods.Load(), facts: hot_path.RequestFacts{Client: netip.MustParseAddr(otherIP)}}).FalseBot {
 		t.Error("an impersonator without a bot catalogue")
 	}
 }

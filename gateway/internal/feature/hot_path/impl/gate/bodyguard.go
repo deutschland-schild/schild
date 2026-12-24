@@ -186,7 +186,7 @@ func (g *Gate) admitBody(w http.ResponseWriter, r *http.Request, ri *reqInfo, se
 	if ri.recheck.bodyAdmitted() {
 		return true
 	}
-	adm, d := g.bodies.admit(set.Body, ri.client.IP, ri.geo.NetClass, r.ContentLength, g.draw(), g.Metrics)
+	adm, d := g.bodies.admit(set.Body, ri.facts.Client, ri.facts.Geo.NetClass, r.ContentLength, g.draw(), g.Metrics)
 	if d.Admitted {
 		ri.admission = adm
 		ri.recheck.noteBodyAdmitted()

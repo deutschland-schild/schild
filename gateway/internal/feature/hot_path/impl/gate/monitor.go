@@ -16,7 +16,7 @@ import (
 // without a detection.
 func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted bool) {
 	q := monitoring.Request{R: r, Status: ri.status, BytesIn: ri.body.n, BytesOut: ri.sw.bytes, Total: dur, UpstreamDur: ri.upstreamDur,
-		Client: ri.client.IP, Country: ri.geo.Country, ASN: ri.geo.ASN, ASOrg: ri.geo.ASOrg, NetClass: ri.geo.NetClass}
+		Client: ri.facts.Client, Country: ri.facts.Geo.Country, ASN: ri.facts.Geo.ASN, ASOrg: ri.facts.Geo.ASOrg, NetClass: ri.facts.Geo.NetClass}
 	if q.Status == 0 {
 		q.Status = http.StatusOK
 	}
@@ -34,9 +34,9 @@ func (g *Gate) record(r *http.Request, ri *reqInfo, dur time.Duration, emitted b
 		q.Rules = ruleIDs(ri.analysis.Matches)
 	}
 	// request ring (FEAT-11).
-	q.Start = ri.start
+	q.Start = ri.facts.Start
 	if emitted {
-		q.EventID = ri.eventID
+		q.EventID = ri.facts.EventID
 	}
 	if a := ri.analysis; a != nil {
 		q.Score = a.Score

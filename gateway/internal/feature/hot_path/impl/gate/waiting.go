@@ -74,7 +74,7 @@ func (g *Gate) overload(w http.ResponseWriter, r *http.Request, ri *reqInfo) boo
 	switch d.Answer {
 	case waitingpage.AnswerWaitingPage:
 		ri.waiting = true
-		waitpage.Write(w, d, ri.start)
+		waitpage.Write(w, d, ri.facts.Start)
 	default: // AnswerProblem
 		if !ri.quiet {
 			g.drawIncident(ri)

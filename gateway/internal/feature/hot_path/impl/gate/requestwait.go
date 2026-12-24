@@ -96,7 +96,7 @@ func (g *Gate) admitRequest(w http.ResponseWriter, r *http.Request, ri *reqInfo,
 	if ri.recheck.requestHeld() {
 		return true
 	}
-	adm, d := g.bodies.admitRequest(set.Requests, ri.client.IP, ri.geo.NetClass, g.draw(), g.Metrics)
+	adm, d := g.bodies.admitRequest(set.Requests, ri.facts.Client, ri.facts.Geo.NetClass, g.draw(), g.Metrics)
 	if d.Admitted {
 		ri.waitAdmission = adm
 		ri.recheck.noteRequest(true)
@@ -130,7 +130,7 @@ func (g *Gate) refuse(w http.ResponseWriter, r *http.Request, ri *reqInfo, d bod
 		g.Metrics.HardLimits.WithLabelValues(ri.limit.Code).Inc()
 	}
 	g.drain(w, r, ri)
-	blockpage.WriteBodyShare(w, r, waitingpage.Document(r.Method, decisionHeaders(r.Header)), ri.limit.Code, *d.RetryAfter, ri.start)
+	blockpage.WriteBodyShare(w, r, waitingpage.Document(r.Method, decisionHeaders(r.Header)), ri.limit.Code, *d.RetryAfter, ri.facts.Start)
 	g.finish(r, ri)
 }
 

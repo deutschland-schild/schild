@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"net/http/httptest"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -22,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
@@ -306,10 +306,10 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 			}
 		})
 	}
-	ri := &reqInfo{analysis: &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}, start: time.Now(),
+	ri := &reqInfo{analysis: &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}, facts: hot_path.RequestFacts{Start: time.Now()},
 		mods: &Modules{WAF: &testWAF{repos: &fakeRules{in: map[rules.Repository]rules.Input{rules.RepoCRS: {State: rules.StateDetect, Origin: rules.OriginRelease}}}}}}
 	g := &Gate{Exceptions: released_clients.NewReleasedClients()}
-	g.applyRules(httptest.NewRequest("GET", "/", nil), ri, &Settings{Mode: decide.ModeAutoblock})
+	g.applyRules(ri, &Settings{Mode: decide.ModeAutoblock})
 	if got := wafRuleIDs(ri); len(got) != 0 || len(ri.hits) != 1 || ri.hits[0].Action != rules.ActionWouldBlock || ri.hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {
 		t.Fatalf("crs in detect: ids %v, hits %+v", got, ri.hits)
 	}

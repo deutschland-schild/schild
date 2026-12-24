@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 )
@@ -41,7 +42,7 @@ func analyseWith(t *testing.T, inst *engine.Instance, target, body string) *waf.
 	a := inst.Analyze(tx.MatchedRules())
 	// The gate's decision marks which matches may count (every repository
 	// blocks here).
-	(&Gate{Exceptions: released_clients.NewReleasedClients()}).applyRules(httptest.NewRequest("GET", "/", nil), &reqInfo{analysis: a, start: time.Now(), mods: &Modules{WAF: &testWAF{}}}, &Settings{Mode: "autoblock"})
+	(&Gate{Exceptions: released_clients.NewReleasedClients()}).applyRules(&reqInfo{analysis: a, facts: hot_path.RequestFacts{Start: time.Now()}, mods: &Modules{WAF: &testWAF{}}}, &Settings{Mode: "autoblock"})
 	return a
 }
 
