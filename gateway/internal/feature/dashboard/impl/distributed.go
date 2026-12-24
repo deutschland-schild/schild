@@ -69,6 +69,8 @@ type detectorThresholds struct {
 
 // detectorSetting is one detector.
 type detectorSetting struct {
+	// Fixed are the names of the values the config sets.
+	Fixed         []string           `json:"fixed"`
 	ID            string             `json:"id"`
 	Mode          string             `json:"mode"`
 	EffectiveMode string             `json:"effective_mode"`
@@ -314,7 +316,7 @@ func (s *DashboardService) distributedSettings(ctx context.Context) distributedS
 	}
 	for _, x := range in.Detectors {
 		t, d := x.Thresholds, x.Defaults
-		out.Detectors = append(out.Detectors, detectorSetting{ID: x.ID, Mode: x.Mode, EffectiveMode: x.EffectiveMode, Waves24h: x.Waves,
+		out.Detectors = append(out.Detectors, detectorSetting{ID: x.ID, Fixed: append([]string{}, c.Fixed[x.ID]...), Mode: x.Mode, EffectiveMode: x.EffectiveMode, Waves24h: x.Waves,
 			Thresholds: detectorThresholds{Count: t.Count, WindowS: t.WindowS, Factor: t.Factor},
 			Defaults:   detectorThresholds{Count: d.Count, WindowS: d.WindowS, Factor: d.Factor}})
 	}
@@ -355,7 +357,12 @@ func (s *DashboardService) updateDistributedSettings(w http.ResponseWriter, r *h
 		invalid(w, "Diese Schwelle ist nicht möglich.", errs...)
 		return
 	}
-	if err := s.rules.ChangeDetectors(r.Context(), modes, thresholds); err != nil {
+	err := s.rules.ChangeDetectors(r.Context(), modes, thresholds)
+	if errors.Is(err, behaviour.ErrSetInConfig) {
+		problem(w, http.StatusConflict, "config_limit", "Dieser Wert steht im Caddyfile (Modul behaviour) und lässt sich nur dort ändern.", nil)
+		return
+	}
+	if err != nil {
 		invalid(w, "Diese Einstellung ist nicht möglich: "+err.Error())
 		return
 	}

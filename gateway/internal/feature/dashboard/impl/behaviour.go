@@ -111,6 +111,8 @@ type scenarioThresholds struct {
 
 // scenarioSetting is one scenario in the settings.
 type scenarioSetting struct {
+	// Fixed are the names of the values the config sets.
+	Fixed         []string           `json:"fixed"`
 	ID            string             `json:"id"`
 	Mode          string             `json:"mode"`
 	EffectiveMode string             `json:"effective_mode"`

@@ -2,6 +2,7 @@ package behaviour
 
 import (
 	"context"
+	"errors"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
@@ -14,6 +15,8 @@ import (
 // force when the call returns. An error means that nothing changed.
 type KeepsSettings interface {
 	Settings() SettingsInForce
+	// A change of a value the config sets is refused with ErrSetInConfig.
+	//
 	// ChangeScenarios sets the modes and thresholds of scenarios and the modes of preset
 	// limits, each by its id. New thresholds of a scenario replace all that were set
 	// before: a zero field takes the value of the config again.
@@ -36,6 +39,9 @@ type StoredValues interface {
 
 // SettingsInForce are the settings of the config with what people changed.
 type SettingsInForce struct {
+	// Fixed are the names of the modes and thresholds the config sets, by the id of the
+	// scenario or detector. Nobody can change them in the dashboard.
+	Fixed            map[string][]string
 	Presets          []string
 	PresetLimits     string
 	PresetLimitModes map[string]string
@@ -50,3 +56,6 @@ type SettingsInForce struct {
 	AccountSlowdown config.AccountSlowdown
 	JA4Header       string
 }
+
+// ErrSetInConfig refuses a change of a value the config sets: it can only be changed there.
+var ErrSetInConfig = errors.New("set in the Caddyfile (module behaviour), and can only be changed there")

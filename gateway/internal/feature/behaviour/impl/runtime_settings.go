@@ -151,7 +151,7 @@ func (m *BehaviourService) Settings() behaviour.SettingsInForce { return inForce
 
 func inForce(s *config.BehaviourConfig) behaviour.SettingsInForce {
 	d := &s.Distributed
-	return behaviour.SettingsInForce{Presets: s.Presets, PresetLimits: s.PresetLimits, PresetLimitModes: s.PresetLimitModes, Scenarios: s.Scenarios, RateLimits: s.RateLimits,
+	return behaviour.SettingsInForce{Fixed: s.Fixed(), Presets: s.Presets, PresetLimits: s.PresetLimits, PresetLimitModes: s.PresetLimitModes, Scenarios: s.Scenarios, RateLimits: s.RateLimits,
 		LearningDays: d.LearningDays, Routes: d.Routes, Detectors: d.Detectors, RouteTighten: d.Responses.RouteTighten, AccountSlowdown: d.Responses.AccountSlowdown,
 		JA4Header: d.Fingerprint.JA4Header}
 }
@@ -170,6 +170,9 @@ func (m *BehaviourService) DashboardLimits() []contractconfig.RateLimit {
 
 func (m *BehaviourService) ChangeScenarios(ctx context.Context, modes map[string]string, thresholds map[string]contractconfig.Thresholds, presetLimitModes map[string]string) error {
 	return m.changeSettings(ctx, func(next *config.BehaviourRuntimeConfig) error {
+		if m.running().config.AsksForFixed(modes, presetLimitModes, thresholds, nil) {
+			return behaviour.ErrSetInConfig
+		}
 		return next.ChangeScenarios(modes, thresholds, presetLimitModes)
 	}, func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.AuditEntry {
 		return audit_log.One("behaviour.set", "behaviour", "", scenarioState(was), scenarioState(is))
@@ -178,6 +181,9 @@ func (m *BehaviourService) ChangeScenarios(ctx context.Context, modes map[string
 
 func (m *BehaviourService) ChangeDetectors(ctx context.Context, modes map[string]string, thresholds map[string]contractconfig.DetectorThresholds) error {
 	return m.changeSettings(ctx, func(next *config.BehaviourRuntimeConfig) error {
+		if m.running().config.AsksForFixed(modes, nil, nil, thresholds) {
+			return behaviour.ErrSetInConfig
+		}
 		return next.ChangeDetectors(modes, thresholds)
 	}, func(was, is behaviour.SettingsInForce) func(audit_log.Origin) []audit_log.AuditEntry {
 		return audit_log.One("distributed.set", "distributed", "", detectorState(was), detectorState(is))
@@ -229,13 +235,18 @@ func (m *BehaviourService) SetDashboardLimits(ctx context.Context, limits []cont
 	return err
 }
 
+// running is the module whose config is in force. Called with runtime.mu held.
+func (m *BehaviourService) running() *BehaviourService {
+	if m.runtime.inForce == nil {
+		return m
+	}
+	return m.runtime.inForce
+}
+
 // use puts next in force once it fits the config that runs and store has stored it. Called
 // with runtime.mu held.
 func (m *BehaviourService) use(next config.BehaviourRuntimeConfig, store func(was, is behaviour.SettingsInForce) error) error {
-	running := m.runtime.inForce
-	if running == nil {
-		running = m
-	}
+	running := m.running()
 	settings, err := running.config.WithChanges(next)
 	if err != nil {
 		return err

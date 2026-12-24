@@ -20,7 +20,7 @@ var distSettings = map[string]string{"behaviour": `{
 	"presets": ["wordpress"],
 	"scenarios": {"login_bruteforce": {"mode": "observe"}, "credential_stuffing": {"mode": "observe"}},
 	"distributed": {"detectors": {"route_wave": {"mode": "respond"}, "account_wave": {"mode": "respond"}, "fingerprint_cluster": {"mode": "respond"},
-		"inconsistency": {"mode": "respond"}, "shape_wave": {"mode": "observe"}}}}`}
+		"shape_wave": {"mode": "observe"}}}}`}
 
 var stuffUAs = []string{
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36",
@@ -113,8 +113,12 @@ func TestDistributedEndToEnd(t *testing.T) {
 	if st := decode[dashboard.DistributedSettings](t, b); st.GatewayObserve || st.LearningUntil == nil || st.FingerprintKind != "headers" {
 		t.Fatalf("settings: %s", b)
 	}
-	expect(t, h, "PATCH", "/distributed/settings", map[string]any{"detectors": map[string]any{"shape_wave": "respond"}}, 200, "DistributedSettings")
-	if h.BehaviourSettings().Detectors.ShapeWave.Mode != "respond" {
+	// The settings of the module set the mode of shape_wave, so it is fixed.
+	if code, b := h.API("PATCH", "/distributed/settings", map[string]any{"detectors": map[string]any{"shape_wave": "respond"}}); code != 409 || !strings.Contains(string(b), "config_limit") {
+		t.Fatalf("a fixed mode: %d %s", code, b)
+	}
+	expect(t, h, "PATCH", "/distributed/settings", map[string]any{"detectors": map[string]any{"inconsistency": "respond"}}, 200, "DistributedSettings")
+	if h.BehaviourSettings().Detectors.Inconsistency.Mode != "respond" {
 		t.Fatal("patch not applied")
 	}
 

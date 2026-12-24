@@ -19,27 +19,26 @@ func effective(t *testing.T, base BehaviourConfig, stored string, limits ...conf
 	return base.WithChanges(change)
 }
 
-// What people changed wins field by field, and what they did not change stays as the config
-// says.
-func TestChangeWinsOverConfig(t *testing.T) {
+// The config wins field by field, and a change counts for what the config leaves out.
+func TestConfigWinsOverChange(t *testing.T) {
 	base := parsed(t, `{"presets": ["wordpress"], "preset_limit_modes": {"preset-a": "off", "preset-b": "off"},
 		"scenarios": {"path_probing": {"mode": "observe", "thresholds": {"count": 7, "window_s": 60}}, "waf_repeat": {"mode": "challenge"}, "login_bruteforce": {"mode": "challenge"}},
 		"rate_limits": [{"route": "/a", "limit": 5, "per": "1m"}], "distributed": {"detectors": {"route_wave": {"thresholds": {"count": 50}}}}}`)
 	before, _ := json.Marshal(base)
-	s, err := effective(t, base, `{"preset_limit_modes": {"preset-b": "block"},
-		"scenarios": {"path_probing": {"thresholds": {"count": 9}}, "waf_repeat": {"mode": "block"}},
+	s, err := effective(t, base, `{"preset_limit_modes": {"preset-b": "block", "preset-c": "block"},
+		"scenarios": {"path_probing": {"mode": "block", "thresholds": {"count": 9, "slow_count": 40}}, "waf_repeat": {"mode": "block"}, "aggressive_crawl": {"mode": "block"}},
 		"distributed": {"detectors": {"route_wave": {"mode": "respond"}, "shape_wave": {"thresholds": {"factor": 3}}}}}`,
 		config.RateLimit{ID: "form", Route: "/form", Limit: 3, Per: "1h"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string]string{"preset-a": "off", "preset-b": "block"}; !reflect.DeepEqual(s.PresetLimitModes, want) {
+	if want := map[string]string{"preset-a": "off", "preset-b": "off", "preset-c": "block"}; !reflect.DeepEqual(s.PresetLimitModes, want) {
 		t.Errorf("preset limits: %v", s.PresetLimitModes)
 	}
-	if want := (config.Scenario{Mode: "observe", Thresholds: config.Thresholds{Count: 9, WindowS: 60}}); s.Scenarios.PathProbing != want {
+	if want := (config.Scenario{Mode: "observe", Thresholds: config.Thresholds{Count: 7, WindowS: 60, SlowCount: 40}}); s.Scenarios.PathProbing != want {
 		t.Errorf("path_probing: %+v", s.Scenarios.PathProbing)
 	}
-	if s.Scenarios.WAFRepeat.Mode != "block" || !slices.Equal(s.ObservedInsteadOfChallenge, []string{config.ScenarioLoginBruteforce}) {
+	if s.Scenarios.WAFRepeat.Mode != "observe" || s.Scenarios.AggressiveCrawl.Mode != "block" || !slices.Equal(s.ObservedInsteadOfChallenge, []string{config.ScenarioLoginBruteforce, config.ScenarioWAFRepeat}) {
 		t.Errorf("waf_repeat %s, observed instead of challenge %v", s.Scenarios.WAFRepeat.Mode, s.ObservedInsteadOfChallenge)
 	}
 	if d := s.Distributed.Detectors; d.RouteWave.Mode != "respond" || d.RouteWave.Thresholds.Count != 50 || d.ShapeWave.Mode != "observe" || d.ShapeWave.Thresholds.Factor != 3 {
@@ -50,6 +49,33 @@ func TestChangeWinsOverConfig(t *testing.T) {
 	}
 	if after, _ := json.Marshal(base); string(after) != string(before) {
 		t.Errorf("the settings of the config changed: %s", after)
+	}
+}
+
+// A request for another value than one of the config is refused, and one for the same is not.
+func TestAsksForFixed(t *testing.T) {
+	base := parsed(t, `{"preset_limit_modes": {"preset-a": "off"}, "scenarios": {"path_probing": {"mode": "observe", "thresholds": {"count": 7}}},
+		"distributed": {"detectors": {"route_wave": {"thresholds": {"factor": 4}}}}}`)
+	for name, c := range map[string]struct {
+		modes, presets map[string]string
+		scenario       config.Thresholds
+		detector       config.DetectorThresholds
+		refused        bool
+	}{
+		"nothing":                    {},
+		"another mode":               {modes: map[string]string{"path_probing": "block"}, refused: true},
+		"the same mode":              {modes: map[string]string{"path_probing": "observe"}},
+		"a mode the config leaves":   {modes: map[string]string{"waf_repeat": "off", "route_wave": "respond"}},
+		"another threshold":          {scenario: config.Thresholds{Count: 8}, refused: true},
+		"the same threshold":         {scenario: config.Thresholds{Count: 7, WindowS: 90}},
+		"another detector threshold": {detector: config.DetectorThresholds{Factor: 5}, refused: true},
+		"a free detector threshold":  {detector: config.DetectorThresholds{Count: 50}},
+		"another preset limit":       {presets: map[string]string{"preset-a": "block"}, refused: true},
+		"a free preset limit":        {presets: map[string]string{"preset-b": "block"}},
+	} {
+		if got := base.AsksForFixed(c.modes, c.presets, map[string]config.Thresholds{"path_probing": c.scenario}, map[string]config.DetectorThresholds{"route_wave": c.detector}); got != c.refused {
+			t.Errorf("%s: %v", name, got)
+		}
 	}
 }
 

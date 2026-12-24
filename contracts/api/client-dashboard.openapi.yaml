@@ -3393,11 +3393,15 @@ components:
     ScenarioSetting:
       type: object
       additionalProperties: false
-      required: [id, mode, effective_mode, recommended, thresholds, defaults, hits_24h, would_block_24h, blocks_active]
+      required: [id, mode, effective_mode, fixed, recommended, thresholds, defaults, hits_24h, would_block_24h, blocks_active]
       properties:
         id: { $ref: "#/components/schemas/ScenarioId" }
         mode: { $ref: "#/components/schemas/BehaviourMode" }
         effective_mode: { $ref: "#/components/schemas/BehaviourMode", description: "observe in the test profile, else mode." }
+        fixed:
+          type: array
+          items: { type: string, enum: [mode, count, window_s, slow_count, slow_window_s, baseline_factor] }
+          description: "The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`."
         recommended: { $ref: "#/components/schemas/BehaviourMode", description: "D92: the recommended mode, also the default when the configuration sets none. block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, observe for aggressive_crawl." }
         thresholds: { $ref: "#/components/schemas/ScenarioThresholds" }
         defaults: { $ref: "#/components/schemas/ScenarioThresholds" }
@@ -3599,11 +3603,15 @@ components:
     DetectorSetting:
       type: object
       additionalProperties: false
-      required: [id, mode, effective_mode, thresholds, defaults, waves_24h]
+      required: [id, mode, effective_mode, fixed, thresholds, defaults, waves_24h]
       properties:
         id: { $ref: "#/components/schemas/DetectorId" }
         mode: { $ref: "#/components/schemas/DistributedMode" }
         effective_mode: { $ref: "#/components/schemas/DistributedMode", description: "observe while learning or while the gateway observes." }
+        fixed:
+          type: array
+          items: { type: string, enum: [mode, count, window_s, factor] }
+          description: "The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`."
         thresholds: { $ref: "#/components/schemas/DetectorThresholds" }
         defaults: { $ref: "#/components/schemas/DetectorThresholds" }
         waves_24h: { type: integer, minimum: 0 }

@@ -2467,6 +2467,8 @@ export interface components {
             mode: components["schemas"]["BehaviourMode"];
             /** @description observe in the test profile, else mode. */
             effective_mode: components["schemas"]["BehaviourMode"];
+            /** @description The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`. */
+            fixed: ("mode" | "count" | "window_s" | "slow_count" | "slow_window_s" | "baseline_factor")[];
             /** @description D92: the recommended mode, also the default when the configuration sets none. block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, observe for aggressive_crawl. */
             recommended: components["schemas"]["BehaviourMode"];
             thresholds: components["schemas"]["ScenarioThresholds"];
@@ -2669,6 +2671,8 @@ export interface components {
             mode: components["schemas"]["DistributedMode"];
             /** @description observe while learning or while the gateway observes. */
             effective_mode: components["schemas"]["DistributedMode"];
+            /** @description The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`. */
+            fixed: ("mode" | "count" | "window_s" | "factor")[];
             thresholds: components["schemas"]["DetectorThresholds"];
             defaults: components["schemas"]["DetectorThresholds"];
             waves_24h: number;

@@ -2,11 +2,13 @@ package impl
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sort"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
@@ -15,12 +17,12 @@ func thresholdsView(t config.Thresholds) scenarioThresholds {
 }
 
 func (s *DashboardService) behaviourSettings(ctx context.Context) behaviourSettings {
-	in := s.rules.Rules()
+	in, fixed := s.rules.Rules(), s.rules.Settings().Fixed
 	out := behaviourSettings{Presets: append([]string{}, s.rules.Settings().Presets...), LearningUntil: timeTextOrNil(in.LearningUntil),
 		BlockCapS: events.MaxBlockDefaultS, BlockStepsS: append([]int{}, events.LadderDefault...),
 		HostingBlockStepsS: append([]int{}, events.LadderHosting...), HostingBlockCapS: events.MaxBlockHostingS}
 	for _, x := range in.Scenarios {
-		out.Scenarios = append(out.Scenarios, scenarioSetting{ID: x.ID, Mode: x.Mode, EffectiveMode: x.EffectiveMode, Recommended: config.ScenarioRecommended[x.ID],
+		out.Scenarios = append(out.Scenarios, scenarioSetting{ID: x.ID, Fixed: append([]string{}, fixed[x.ID]...), Mode: x.Mode, EffectiveMode: x.EffectiveMode, Recommended: config.ScenarioRecommended[x.ID],
 			Thresholds: thresholdsView(x.Thresholds), Defaults: thresholdsView(x.Defaults), Hits24h: x.Hits, WouldBlock24h: x.WouldBlock, BlocksActive: x.BlocksRunning})
 	}
 	out.InstalledAt = timeTextOrNil(s.store.InstalledAt(ctx))
@@ -82,7 +84,12 @@ func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *htt
 			return
 		}
 	}
-	if err := s.rules.ChangeScenarios(r.Context(), modes, thresholds, p.PresetLimitModes); err != nil {
+	err := s.rules.ChangeScenarios(r.Context(), modes, thresholds, p.PresetLimitModes)
+	if errors.Is(err, behaviour.ErrSetInConfig) {
+		problem(w, http.StatusConflict, "config_limit", "Dieser Wert steht im Caddyfile (Modul behaviour) und lässt sich nur dort ändern.", nil)
+		return
+	}
+	if err != nil {
 		invalid(w, "Diese Einstellung ist nicht möglich: "+err.Error())
 		return
 	}

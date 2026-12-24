@@ -11,8 +11,8 @@ import (
 )
 
 // BehaviourRuntimeConfig is what people change while the gateway runs, in the dashboard or
-// over the API. The module stores it in schild.db and a group shares it. What is not set
-// keeps the value of BehaviourConfig.
+// over the API. The module stores it in schild.db and a group shares it. A value that
+// BehaviourConfig sets is fixed: a change of it here has no effect.
 //
 // The json tags are the format in schild.db (behaviour_runtime_config_v1).
 type BehaviourRuntimeConfig struct {
@@ -190,7 +190,7 @@ func (c *BehaviourRuntimeConfig) Check() error {
 
 func zero[T int | float64](v *T) bool { return v != nil && *v == 0 }
 
-// WithChanges are the settings in force: b with change over it, checked as a whole.
+// WithChanges are the settings in force: b with change where b sets nothing, checked as a whole.
 // It changes neither. b may lack its defaults.
 func (b *BehaviourConfig) WithChanges(change BehaviourRuntimeConfig) (BehaviourConfig, error) {
 	if err := change.Check(); err != nil {
@@ -202,6 +202,7 @@ func (b *BehaviourConfig) WithChanges(change BehaviourRuntimeConfig) (BehaviourC
 	// Before the rate limits of the dashboard come in: an id that is made from the place
 	// in the list stays.
 	s.SetDefaults()
+	change = s.withoutFixed(change)
 
 	if len(change.PresetLimitModes) > 0 {
 		s.PresetLimitModes = maps.Clone(b.PresetLimitModes)

@@ -118,7 +118,10 @@ async function confirm() {
                   {{ DETECTORS[d.id].description }}
                 </p>
               </div>
-              <SegmentedControl :model-value="modeOf(d)" :options="options(d.id)" :label="`Schalter für ${DETECTORS[d.id].name}`" @update:model-value="(m: DistributedMode) => setMode(d, m)" />
+              <SegmentedControl :model-value="modeOf(d)" :options="options(d.id)" :label="`Schalter für ${DETECTORS[d.id].name}`" :disabled="d.fixed.includes('mode')" @update:model-value="(m: DistributedMode) => setMode(d, m)" />
+              <p v-if="d.fixed.includes('mode')" class="text-xs text-muted-foreground" data-testid="detector-fixed">
+                Der Schalter steht im Caddyfile und lässt sich nur dort ändern.
+              </p>
               <p v-if="effectiveNote(d, s)" class="flex items-start gap-2 text-sm" data-testid="detector-effective">
                 <Info class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span>{{ effectiveNote(d, s) }}</span>

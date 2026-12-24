@@ -38,6 +38,8 @@ type BehaviourConfig struct {
 	// ObservedInsteadOfChallenge are the scenarios set to the old mode challenge, a
 	// browser check that was never built. They observe.
 	ObservedInsteadOfChallenge []string `json:"-"`
+	// fixed is what the config sets itself, from before the defaults came in.
+	fixed FixedValues
 }
 
 // DistributedConfig is about attacks from many addresses, answered per route or account,
@@ -68,6 +70,9 @@ const modeChallenge = "challenge"
 
 // SetDefaults fills in what is not set. A second call changes nothing.
 func (b *BehaviourConfig) SetDefaults() {
+	if b.fixed == nil {
+		b.fixed = b.fixedValues()
+	}
 	if b.Presets == nil {
 		b.Presets = slices.Clone(config.BehaviourPresets)
 	}
