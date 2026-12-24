@@ -238,7 +238,7 @@ func TestResetPasswordStopped(t *testing.T) {
 	}
 
 	h2 := apptest.New(t, apptest.Options{Dir: dir})
-	if h2.Gateway.SetupCode() != "" {
+	if h2.CurrentSetupCode() != "" {
 		t.Fatal("a new setup code was generated (and logged) although a reset code is pending")
 	}
 	if !firstRun(t, h2) {

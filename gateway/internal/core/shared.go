@@ -41,6 +41,8 @@ func (c coreShares) SharedTables() []group.SharedTable {
 		// group otherwise.
 		{Class: contract.ClassAccess, Name: "allowlist"},
 		{Class: contract.ClassAccess, Name: "rule_decisions"},
+		{Class: contract.ClassLogins, Name: "users"},
+		{Class: contract.ClassLogins, Name: "sessions"},
 
 		// An exception is the same on every node by all it says.
 		{Class: contract.ClassAccess, Name: "ip_exceptions", Taken: func(ctx context.Context) {
@@ -48,12 +50,6 @@ func (c coreShares) SharedTables() []group.SharedTable {
 				gw.Released.Load(xs)
 			}
 		}},
-		{Class: contract.ClassLogins, Name: "users", Taken: func(ctx context.Context) {
-			if err := gw.setupCode.ClearWithUsers(ctx); err != nil {
-				gw.log.Warn("cluster: setup code not cleared after taking logins", "err", err)
-			}
-		}},
-		{Class: contract.ClassLogins, Name: "sessions"},
 		{Class: contract.ClassLogins, Name: "agent_tokens"},
 	}
 }

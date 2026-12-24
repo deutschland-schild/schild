@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/auditlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/config_file"
-	"github.com/deutschland-schild/schild/gateway/internal/core/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/internal/core/eventlog"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/released_clients"
@@ -104,9 +103,6 @@ type Gateway struct {
 	// counters are what the gate counted since the start.
 	counters *stats.Counters
 
-	// setupCode is there before the dashboard has a password, also in a build
-	// without it: `schild dashboard` works on it.
-	setupCode  *dashboard_access.SetupCodeState
 	mirror     *eventlog.NDJSONMirror
 	sumFlushMu sync.Mutex
 	sumRetry   map[store.SummaryKey]int
@@ -168,9 +164,6 @@ const (
 // Config returns the effective configuration.
 func (gw *Gateway) Config() *config.Site { return gw.cfg.Load() }
 
-// SetupCode returns the first-run code ("" once a password is set).
-func (gw *Gateway) SetupCode() string { return gw.setupCode.FirstRunCode() }
-
 // NewGateway builds the gateway without starting listeners or loops. The phase helpers
 // in init.go run in order: configuration, shared services, who the client of a request is,
 // the modules with what is stored, then the mesh listener.
@@ -183,7 +176,7 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), counters: stats.NewCounters(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), setupCode: new(dashboard_access.SetupCodeState), run: runState{done: make(chan struct{})}}
+	gw := &Gateway{opts: opts, membership: membershipOf(opts.Modules.Factories), log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, summaries: map[store.SummaryKey]int{}, started: time.Now().UTC(), Released: released_clients.NewReleasedClients(), counters: stats.NewCounters(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
 	gw.dataDir = config_file.DataDir(cfg, opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {

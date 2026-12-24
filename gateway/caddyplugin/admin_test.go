@@ -81,7 +81,7 @@ func TestHostCommandsOnTheAdminSocket(t *testing.T) {
 		if err := json.Unmarshal([]byte(body), &resp); code != http.StatusOK || err != nil {
 			t.Fatalf("%s: %d %v: %s", when, code, err, body)
 		}
-		if want := sessionOfPool(t, site.dataDir()).SetupCode(); !resp.OK || want == "" || resp.SetupCode != want {
+		if want := setupCodeOf(t, site); !resp.OK || want == "" || resp.SetupCode != want {
 			t.Fatalf("%s: setup code %q (%s), want %q", when, resp.SetupCode, resp.Error, want)
 		}
 	}
@@ -111,7 +111,13 @@ func TestHostCommandsRefusedOnTCP(t *testing.T) {
 	if code != http.StatusForbidden {
 		t.Fatalf("%d %s, want 403", code, body)
 	}
-	if c := sessionOfPool(t, site.dataDir()).SetupCode(); c == "" || bytes.Contains([]byte(body), []byte(c)) {
+	if c := setupCodeOf(t, site); c == "" || bytes.Contains([]byte(body), []byte(c)) {
 		t.Fatalf("the setup code %q is in the answer: %s", c, body)
 	}
+}
+
+// setupCodeOf is the code the running gateway hands out, asked without the socket.
+func setupCodeOf(t *testing.T, site *testSite) string {
+	t.Helper()
+	return sessionOfPool(t, site.dataDir()).Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "deploy"}).SetupCode
 }

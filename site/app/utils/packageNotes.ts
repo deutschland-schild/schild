@@ -72,6 +72,7 @@ export const packageNotes: Record<string, string> = {
   'feature/dashboard': 'Says what the dashboard is, and how other modules add their part to it.',
   'feature/dashboard/caddymodule': 'Registers the dashboard as a Caddy module.',
   'feature/dashboard/config': 'Holds the settings of the dashboard with their defaults and checks.',
+  'feature/dashboard/for_cluster': 'Shares the accounts of the dashboard and their sessions with the group.',
   'feature/dashboard/impl': 'Answers the browser: login and sessions, the API of the dashboard, and its pages.',
   'feature/dashboard/webui': 'Serves the dashboard embedded in the gateway binary.',
   'feature/dynamic_routes': 'Defines what others can ask the websites added at run time.',
