@@ -10,6 +10,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 )
 
@@ -21,7 +22,7 @@ func TestHintStoreCapUnreachable(t *testing.T) {
 	var unreachable atomic.Bool
 	unreachable.Store(true)
 	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
+		Sampler: HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
 		Internals: func(bool) GatewayInternals {
 			return GatewayInternals{EventQueueCapacity: 8192, EvalSlotsMax: 16, StoreBytes: 120 << 20, StoreMaxBytes: 100 << 20, StoreCapUnreachable: unreachable.Load()}
 		},

@@ -15,11 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/santhosh-tekuri/jsonschema/v6"
-
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/contract/schema"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_schema"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	monitoring_config "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
@@ -27,62 +25,11 @@ import (
 
 // ---------------------------------------------------------------- contract schemas
 
-const apiDoc = "../../../../../contracts/api/client-dashboard.openapi.yaml"
-
-var (
-	compOnce sync.Once
-	comp     *jsonschema.Compiler
-	compErr  error
-)
+var dashboardAPI = api_schema.NewDashboardAPI("../../../../../contracts/api/client-dashboard.openapi.yaml")
 
 func validate(t *testing.T, name string, body []byte) {
 	t.Helper()
-	compOnce.Do(func() {
-		c := jsonschema.NewCompiler()
-		c.DefaultDraft(jsonschema.Draft2020)
-		for rel, b := range schema.Files() {
-			doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-			if err != nil {
-				compErr = err
-				return
-			}
-			if err := c.AddResource(schema.BaseURL+rel, doc); err != nil {
-				compErr = err
-				return
-			}
-		}
-		b, err := os.ReadFile(apiDoc)
-		if err != nil {
-			compErr = err
-			return
-		}
-		j, err := config.YAMLToJSON(b)
-		if err != nil {
-			compErr = err
-			return
-		}
-		doc, _ := jsonschema.UnmarshalJSON(bytes.NewReader(j))
-		compErr = c.AddResource(schema.BaseURL+"api/client-dashboard.openapi.yaml", doc)
-		comp = c
-	})
-	if compErr != nil {
-		t.Skipf("contracts not available: %v", compErr)
-	}
-	s, err := comp.Compile(schema.BaseURL + "api/client-dashboard.openapi.yaml#/components/schemas/" + name)
-	if err != nil {
-		t.Fatalf("compile %s: %v", name, err)
-	}
-	v, err := jsonschema.UnmarshalJSON(bytes.NewReader(body))
-	if err != nil {
-		t.Fatalf("%s: not JSON: %s", name, body)
-	}
-	if err := s.Validate(v); err != nil {
-		b := string(body)
-		if len(b) > 2000 {
-			b = b[:2000]
-		}
-		t.Errorf("%s does not match the contract: %v\n%s", name, err, b)
-	}
+	dashboardAPI.Validate(t, name, body)
 }
 
 // ---------------------------------------------------------------- classification
@@ -246,7 +193,7 @@ func TestRecordDoesNotAllocate(t *testing.T) {
 func newTestMonitor(t *testing.T, now time.Time) *Monitor {
 	t.Helper()
 	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: monitoring_config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
-		Sampler: HostSamplerConfig{Root: fixtureRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
+		Sampler: HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
 		Internals: func(bool) GatewayInternals {
 			return GatewayInternals{EventQueueUsed: 3, EventQueueCapacity: 8192, EvalSlotsUsed: 1, EvalSlotsMax: 16, StoreBytes: 1 << 20, StoreMaxBytes: 500 << 20}
 		},
