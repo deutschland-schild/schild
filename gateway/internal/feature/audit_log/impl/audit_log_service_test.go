@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	audit_log_config "github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -27,13 +28,13 @@ func openTestStore(t *testing.T) *store.Store {
 }
 
 func newTestState() *AuditLogState {
-	return NewAuditLogState(modules.SchildCore{Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{NodeName: "gw-1"} }})
+	return NewAuditLogState(audit_log_config.AuditLogConfig{}, modules.SchildCore{Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{NodeName: "gw-1"} }})
 }
 
 // serviceOf is the audit log of one config on state, loaded and not started.
 func serviceOf(t *testing.T, state *AuditLogState, database *store.Store, dataDir string) *AuditLogService {
 	t.Helper()
-	s := NewAuditLogService(state, dataDir)
+	s := NewAuditLogService(audit_log_config.AuditLogConfig{}, state, dataDir)
 	if err := test_config.Load(t, s, test_config.Storage(database)); err != nil {
 		t.Fatal(err)
 	}
@@ -201,4 +202,24 @@ func TestNoAuditLogRollsTheChangeBack(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// A reload changes how long entries are kept, once the new config runs.
+func TestReloadChangesKeepDays(t *testing.T) {
+	state, database, dir := newTestState(), openTestStore(t), t.TempDir()
+	first := serviceOf(t, state, database, dir)
+	first.Start()
+	if days := state.Keeps(); days != 365 {
+		t.Errorf("%d days without a setting", days)
+	}
+	next := NewAuditLogService(audit_log_config.AuditLogConfig{KeepDays: 14.0}, state, dir)
+	if days := state.Keeps(); days != 365 {
+		t.Errorf("%d days, and the new config does not run yet", days)
+	}
+	next.Start()
+	first.Stop()
+	if days := state.Keeps(); days != 14 {
+		t.Errorf("%d days after the reload", days)
+	}
+	next.Stop()
 }

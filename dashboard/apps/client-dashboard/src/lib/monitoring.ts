@@ -158,7 +158,7 @@ export function hintView(h: HealthHint, ctx: HintContext = {}): HintView {
     case 'store_near_cap': {
       const used = ctx.storeBytes ? mb(ctx.storeBytes) : '–'
       const max = ctx.storeMaxBytes ? mb(ctx.storeMaxBytes) : '–'
-      return { ...base, text: `Der Speicher für Ereignisse ist fast voll (${used} von ${max} MB). Ältere Ereignisse werden früher gelöscht.`, next: 'Mehr Platz gibt retention.max_size_mb in schild.yaml.' }
+      return { ...base, text: `Der Speicher für Ereignisse ist fast voll (${used} von ${max} MB). Ältere Ereignisse werden früher gelöscht.`, next: 'Mehr Platz gibt storage.retention.max_size_mb im Caddyfile.' }
     }
     // v0.5 (D38, contracts/storage-bounds.md): value = used bytes, threshold = the cap in bytes.
     case 'store_cap_unreachable': {
@@ -186,7 +186,7 @@ export function hintView(h: HealthHint, ctx: HintContext = {}): HintView {
       const growth = h.count === null || h.count === undefined
         ? ''
         : ` In den letzten 30 Tagen kamen ${formatNumber(h.count)} Einträge dazu${actor ? `, die meisten ${actor}` : ''}.`
-      return { ...base, text: `Das Protokoll ist ${v === null ? 'über 1 GiB' : formatBytes(v)} groß.${growth} Wegen der Größe löscht Schild nichts.`, next: 'Mit audit.keep_days in schild.yaml behält Schild die Einträge kürzer.' }
+      return { ...base, text: `Das Protokoll ist ${v === null ? 'über 1 GiB' : formatBytes(v)} groß.${growth} Wegen der Größe löscht Schild nichts.`, next: 'Mit audit_log.keep_days im Caddyfile behält Schild die Einträge kürzer.' }
     }
     case 'traffic_spike':
       return { ...base, text: `Gerade kommen etwa ${formatDecimal(v)}-mal so viele Anfragen wie in der letzten Stunde üblich.`, to: charts('?time=1h'), action: 'Traffic ansehen' }

@@ -4910,7 +4910,7 @@ def au_keep(v):
     if len(set(ids)) != len(ids) or any(r["id"].split("-")[1] != au_letter(r["class"]) for r in v["rows"]):
         raise Reject("schema", "rows: id")
     gone = set()
-    access = 90 if v["keep_days"] is None else min(90, v["keep_days"])  # never longer than audit.keep_days
+    access = 90 if v["keep_days"] is None else min(90, v["keep_days"])  # never longer than audit_log.keep_days
     for r in v["rows"]:
         days = access if r["class"] in ("access", "refused") else v["keep_days"]
         if days is not None and v["now"] - r["t"] >= days * AU_DAY:

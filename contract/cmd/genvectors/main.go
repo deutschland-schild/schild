@@ -166,8 +166,7 @@ func main() {
 	clusterRecordLate := genClusterRecord(g)
 	// Draft (MVP-36): the audit log.
 	genAudit(g)
-	// MVP-36 as built: audit.keep_days and audit.stream.
-	genSiteConfigAudit(g)
+	g.retireAll("config/schild", 5, 5) // the settings of schild.audit_log lie with its Caddy module
 	// D108: the hints of the audit log mark only the server.
 	genWebsiteStatusAudit(g)
 	// Draft (D110, MVP-34): the website scope, appended last.

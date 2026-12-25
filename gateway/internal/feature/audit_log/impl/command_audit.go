@@ -58,7 +58,7 @@ text from outside: control characters in it are printed escaped.
 
 check names the numbers missing between two kept entries of a log this node
 wrote: an entry removed by hand, or written with a wrong clock. What
-audit.keep_days deletes is the oldest part of a log and leaves no hole.
+audit_log.keep_days deletes is the oldest part of a log and leaves no hole.
 
 Exit codes: 0 done, 1 error or check found a hole, 2 usage.
 `

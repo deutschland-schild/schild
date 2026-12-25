@@ -497,7 +497,7 @@ func TestGroupHandsOnEveryEntryOnce(t *testing.T) {
 	_ = d.l.Write(ctx, allow("al_9", "203.0.113.9"))
 	rows, _, _ = d.l.After(ctx, 0)
 	if n, _ := c.l.Import(ctx, rows); n != 0 {
-		t.Fatalf("%d entries older than audit.keep_days were taken", n)
+		t.Fatalf("%d entries older than audit_log.keep_days were taken", n)
 	}
 }
 

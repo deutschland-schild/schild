@@ -50,7 +50,7 @@ type AuditLog interface {
 
 	// Status is the state of the log for the hints of the dashboard.
 	Status(ctx context.Context) Status
-	// Retain deletes what is past audit.keep_days and returns how many entries that were.
+	// Retain deletes what is past audit_log.keep_days and returns how many entries that were.
 	Retain(ctx context.Context) (int64, error)
 }
 

@@ -4,7 +4,7 @@ Who changed what, when, through which way, and what it was before. One list for 
 
 Go: `contract/audit`. Vectors: `audit` (input [audit.schema.json](audit.schema.json)), cross-checked by `tools/crosscheck.py`. An entry: [audit-entry.schema.json](audit-entry.schema.json). The closed list of actions: [audit-actions.json](audit-actions.json).
 
-**An entry of a change is kept a year by default; `audit.keep_days` makes it shorter, longer or unlimited.** No size cap or flood removes it earlier. The addresses and names in it are kept as long (section 7).
+**An entry of a change is kept a year by default; `audit_log.keep_days` makes it shorter, longer or unlimited.** No size cap or flood removes it earlier. The addresses and names in it are kept as long (section 7).
 
 ## 1. Entry
 
@@ -12,7 +12,7 @@ Go: `contract/audit`. Vectors: `audit` (input [audit.schema.json](audit.schema.j
 | --- | --- |
 | `id` | `<log>-<letter>-<number>`. `log`: 16 hex characters, drawn when a node starts a log. Letter: `k` kept, `a` access, `r` refused. The number counts from 1 per log and letter |
 | `time`, `node` | UTC seconds; the CloudEvents source of the node's events without `schild://` ([cluster.md](cluster.md) section 9) |
-| `class` | `change`, `credential`, `privacy`: kept `audit.keep_days`. `access`: sign-in and sign-out. `refused`: calls that were refused |
+| `class` | `change`, `credential`, `privacy`: kept `audit_log.keep_days`. `access`: sign-in and sign-out. `refused`: calls that were refused |
 | `action` | one of the list, e.g. `allowlist.add` |
 | `operation` | the way and what was called there: `dashboard:addAllowlistEntry`, `agent:createAgentBlock`, `cli:token add`, `config:caddyfile`, `system:expiry` |
 | `result` | `done` or `refused`. A change that failed has no entry: nothing changed |
@@ -25,7 +25,7 @@ Go: `contract/audit`. Vectors: `audit` (input [audit.schema.json](audit.schema.j
 | `reason` | text the caller gave, at most 500 bytes, untrusted |
 | `count`, `last` | refused calls gathered in one entry (section 5) |
 
-A number missing between two kept entries of one log means that an entry was removed by hand, or that the clock was wrong when it was written; `schild audit check` names the holes. What `audit.keep_days` deletes is the oldest part of a log and leaves no hole. This is no protection against somebody with root on the host: the copy to another system is (section 8).
+A number missing between two kept entries of one log means that an entry was removed by hand, or that the clock was wrong when it was written; `schild audit check` names the holes. What `audit_log.keep_days` deletes is the oldest part of a log and leaves no hole. This is no protection against somebody with root on the host: the copy to another system is (section 8).
 
 A failed sign-in holds no user name: what was typed there may be a password.
 
@@ -75,14 +75,14 @@ Only what was authenticated or tried to sign in is gathered here. A request the 
 
 | Class | Kept |
 | --- | --- |
-| `change`, `credential`, `privacy` | `audit.keep_days`: 365 by default, 1 to 36 500, or `unlimited` |
-| `access` | 90 days, never longer than `audit.keep_days`, at most 20 000 rows |
-| `refused` | 90 days, never longer than `audit.keep_days`, at most 20 000 rows |
+| `change`, `credential`, `privacy` | `audit_log.keep_days`: 365 by default, 1 to 36 500, or `unlimited` |
+| `access` | 90 days, never longer than `audit_log.keep_days`, at most 20 000 rows |
+| `refused` | 90 days, never longer than `audit_log.keep_days`, at most 20 000 rows |
 
-The two caps are apart, so failed sign-ins push out neither changes nor the sign-ins that worked. With `audit.keep_days: 14` nothing in the log is older than 14 days.
+The two caps are apart, so failed sign-ins push out neither changes nor the sign-ins that worked. With `audit_log.keep_days` 14 nothing in the log is older than 14 days.
 
-- **When.** Daily with the retention of events, in the outbox as well, and before an entry of a member is stored: what is too old here is not taken, so it does not come back from a node that keeps longer. `audit.keep_days` is a setting of the node. The age counts from `time`, at the latest from when this node stored the entry, so a clock in the future does not make an entry last.
-- **No entry about it.** A deletion by age writes no entry. A changed `audit.keep_days` is in `config.apply`.
+- **When.** Daily with the retention of events, in the outbox as well, and before an entry of a member is stored: what is too old here is not taken, so it does not come back from a node that keeps longer. `audit_log.keep_days` is a setting of the node. The age counts from `time`, at the latest from when this node stored the entry, so a clock in the future does not make an entry last.
+- **No entry about it.** A deletion by age writes no entry. A changed `audit_log.keep_days` is in `config.apply`.
 - **What is in force keeps its own fields.** An own IP, an exception or a token older than the log shows when it was made, not who made it, unless the object itself names the token. The dashboard then says that the entry is no longer kept.
 - **Growth.** 100 changes a day are about 36 MB a year. Who can write is bounded: an agent token 600 entries an hour (`audit.TokenEntriesPerHour`, then 429 `change_budget`; blocks have their own bound of `block_writes_per_hour`), a portal per session, website and gateway (MVP-35). With `keep_days` the log stops growing at that age, with `unlimited` it does not. One token at its bound the whole time would write about 5 GB a year, so at 1 GiB the hint `audit_size` names the growth of the last 30 days and the actor with the most entries. Nothing is deleted because of its size.
 - **Not in the disk budget.** The budget of [storage-bounds.md](storage-bounds.md) adds up bounds in size, and this log has none. It must never be the reason why a gateway does not start. The reserve and the disk hints cover it.
@@ -92,8 +92,8 @@ The two caps are apart, so failed sign-ins push out neither changes nor the sign
 An entry is written once and never changed. Its age deletes it (section 6), nothing else does. No run shortens, erases or replaces anything in a stored entry (maintainer, 2026-11-27).
 
 - **The log holds addresses as long as it holds the entry.** Own IPs, released addresses and blocked clients as values, the address of a call, and what a reason or a label names. `retention.raw_ip_days` does not reach the audit log.
-- **Erasure (Art. 17 GDPR) does not reach it either.** `privacy/delete` leaves every entry as it is. An entry that names the address keeps it until `audit.keep_days`. `privacy.erase` writes its own entry: that it happened and how much, without the address. `privacy/export` carries the entries that name the address.
-- **Who needs addresses gone after N days sets `audit.keep_days: N`**, for example 14. Then who changed what ends at that age as well. Sign-ins and refused calls are never kept longer than that.
+- **Erasure (Art. 17 GDPR) does not reach it either.** `privacy/delete` leaves every entry as it is. An entry that names the address keeps it until `audit_log.keep_days`. `privacy.erase` writes its own entry: that it happened and how much, without the address. `privacy/export` carries the entries that name the address.
+- **Who needs addresses gone after N days sets `audit_log.keep_days` to N**, for example 14. Then who changed what ends at that age as well. Sign-ins and refused calls are never kept longer than that.
 - **Names of people** (dashboard user, host account, who a portal says it acts for) stay until the entry is deleted too. No command replaces them.
 - Whether this is enough for a request depends on the case; the operator decides. The docs say so.
 
@@ -110,12 +110,12 @@ An entry is written once and never changed. Its age deletes it (section 6), noth
 Reasons, labels and the name a portal gives are text from outside: `x-untrusted`, shown as text, never an instruction.
 
 - **CLI:** `schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]`, `schild audit check`.
-- **Copy:** `audit.stream: stdout` or a file path writes every entry as one JSON line when it is written. A copy that cannot be written is counted and shown; it never holds a change back. Retention does not reach the copy; the docs say so.
+- **Copy:** `audit_log.stream` with `stdout` or a file path writes every entry as one JSON line when it is written. A copy that cannot be written is counted and shown; it never holds a change back. Retention does not reach the copy; the docs say so.
 - **Dashboard:** Einstellungen > Protokoll, one list with the filters of `listAudit`. Every name in an entry leads on, both ways:
   - entry to its object (the exception, the own IP, the token, the setting) while it exists, and to every entry of that object (`subject`, `subject_id`). An object that is gone says so and keeps its history.
   - entry to its cause: the event or incident (`cause`); an event past `retention.events_days` reads as gone. From an event or incident to what was done because of it (`event`, `incident`).
   - a sign-in to everything its session did (`session`); a token to its entries and to its calls in the call log of the agent API (`listAgentCalls`, token and time); a portal key to its entries.
-  - at an object and a setting: who changed it last, with a link to that entry ("Zuletzt geändert von …"). Older than `audit.keep_days`: "Älter als die Aufbewahrung des Protokolls".
+  - at an object and a setting: who changed it last, with a link to that entry ("Zuletzt geändert von …"). Older than `audit_log.keep_days`: "Älter als die Aufbewahrung des Protokolls".
 
 ## 9. Group
 
@@ -129,7 +129,7 @@ The mesh carries the log ([cluster.md](cluster.md) section 7), with no record cl
 
 ## 10. What entered other contracts with the build
 
-- `config-schild`: `audit.keep_days` (integer 1 to 36 500 or `unlimited`; default 365), `audit.stream` (`stdout` or an absolute path; absent: no copy).
+- Settings of the module `schild.audit_log`, in the Caddyfile `schild { audit_log { … } }`: `keep_days` (1 to 36 500 or `unlimited`; default 365), `stream` (`stdout` or an absolute path; absent: no copy).
 - `gateway-agent.openapi.yaml` (served to agents): `listAgentAudit` with `AgentAuditPage`. The dashboard API serves `listAudit`.
 - Hints `audit_size` (notice) and `audit_stuck` (warning), both server only. `HealthHint` has `count` for the entries of the last 30 days.
 - [cluster.md](cluster.md): kind `audit` of Ask. The tables `audit_outbox`, `audit_state` and `audit_config` are per node.
@@ -147,11 +147,11 @@ The mesh carries the log ([cluster.md](cluster.md) section 7), with no record cl
 - **`token.expire` and `allowlist.remove` by `system:expiry` in a group.** Tokens and own IPs are shared, and every node sees the end. The node that sees it first writes the entry. Two nodes that see it at the same moment can write one each.
 - **`cluster.join`** is written by the node that enters, once per group, at its start.
 - **Refused calls.** Gathered are: a failed sign-in, a wrong setup code, a wrong current password, an attempt over the limit of attempts, a call of the agent API with an unknown token or without one, a read with a scope that does not allow it, a write the handler refused with 403, a call over the rate limit of its token and a write over the budget of section 6.
-- **The copy (`audit.stream`)** gets the entries this node wrote, when they are moved to `audit.db`, and a refused entry when its minute is over. Entries of other nodes are not copied.
-- **An agent reads recorded addresses.** `listAgentAudit` leaves out the address of a call and the names of people, as section 8 says. The values of a change stay: the client of a block, an own IP, the addresses of an access lock, and the labels and reasons a person typed. Decided by the maintainer: they stay. An agent reads the address of a client in events and requests too, there until `retention.raw_ip_days` has passed. In the audit log an agent with a read scope reads a recorded address as long as the entry is kept (`audit.keep_days`).
+- **The copy (`audit_log.stream`)** gets the entries this node wrote, when they are moved to `audit.db`, and a refused entry when its minute is over. Entries of other nodes are not copied.
+- **An agent reads recorded addresses.** `listAgentAudit` leaves out the address of a call and the names of people, as section 8 says. The values of a change stay: the client of a block, an own IP, the addresses of an access lock, and the labels and reasons a person typed. Decided by the maintainer: they stay. An agent reads the address of a client in events and requests too, there until `retention.raw_ip_days` has passed. In the audit log an agent with a read scope reads a recorded address as long as the entry is kept (`audit_log.keep_days`).
 - **A user has no subject id.** `session.start`, `session.end` and the password actions name the user with the actor alone, because every viewer sees a subject.
 - **`List` when `audit.db` cannot be written.** Entries that wait in the outbox come first, newest first, over as many pages as they need. The entries of the file follow.
 - **An erasure empties the request ring before its transaction.** The ring is a store of its own. `privacyDelete` erases the address there first, then erases in `schild.db` and writes `privacy.erase` in one transaction. When that transaction fails the call answers an error, the requests of the address are gone and there is no entry. The call can be repeated.
-- **An entry older than the node keeps is not written.** `token.expire` carries the time the token ended. When that time is past `audit.keep_days` (a gateway that was off for long), the end is not recorded, and no number is drawn for it.
+- **An entry older than the node keeps is not written.** `token.expire` carries the time the token ended. When that time is past `audit_log.keep_days` (a gateway that was off for long), the end is not recorded, and no number is drawn for it.
 - **The budget of section 6 is counted in memory, per node.** A restart starts it again, and in a group every node counts for itself.
 - **A `schild.db` from a backup next to a newer `audit.db`.** At the start the numbers go on after the highest ones the file holds, so no id is drawn twice.

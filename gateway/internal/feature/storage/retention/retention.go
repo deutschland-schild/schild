@@ -5,7 +5,7 @@
 //   - events, incidents and summaries go after their days
 //   - what ended goes too: exceptions, sessions, kept blocks, own IPs
 //   - above retention.max_size_mb the oldest rows go first (ADR-0011)
-//   - audit entries go after audit.keep_days
+//   - audit entries go after audit_log.keep_days
 //
 // How the rows are found and deleted is in package store. The request ring and the
 // numbers of the monitoring are files of their own and look after themselves.
@@ -121,7 +121,7 @@ func (r *Retention) noteSizeCap(res *store.CapResult, now time.Time) {
 	}
 }
 
-// deleteOldAuditEntries follows audit.keep_days (contracts/audit.md section 6), not
+// deleteOldAuditEntries follows audit_log.keep_days (contracts/audit.md section 6), not
 // the settings of the retention.
 func (r *Retention) deleteOldAuditEntries(ctx context.Context) {
 	n, err := r.audit.Retain(ctx)
@@ -130,7 +130,7 @@ func (r *Retention) deleteOldAuditEntries(ctx context.Context) {
 		return
 	}
 	if n > 0 {
-		r.log.Info("audit log: entries past audit.keep_days deleted", "deleted", n)
+		r.log.Info("audit log: entries past audit_log.keep_days deleted", "deleted", n)
 	}
 }
 

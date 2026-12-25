@@ -28,8 +28,6 @@ type GroupNode struct {
 	Peers      []string
 	// mode: the gateway mode of this node ("" autoblock, observe).
 	Mode string
-	// extra: more YAML of this node's schild.yaml.
-	Extra string
 	// moreSettings: settings of modules besides those of the group.
 	MoreSettings map[string]string
 	// without leaves a module out of this node (apptest.Options).
@@ -63,7 +61,7 @@ func (g *GroupNode) ClusterJSON() string {
 
 func (g *GroupNode) Start(t *testing.T) {
 	t.Helper()
-	g.H = apptest.New(t, apptest.Options{Dir: g.Dir, ModuleSettings: g.ModuleSettings(), Extra: g.Extra, Without: g.Without, Mode: g.Mode, BeforeLoops: g.BeforeLoops})
+	g.H = apptest.New(t, apptest.Options{Dir: g.Dir, ModuleSettings: g.ModuleSettings(), Without: g.Without, Mode: g.Mode, BeforeLoops: g.BeforeLoops})
 	if NodeOf(g.H) == nil {
 		t.Fatalf("%s: no cluster node", g.Name)
 	}

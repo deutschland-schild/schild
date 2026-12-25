@@ -37,7 +37,7 @@ type Outbox struct {
 	Store *store.Store
 	// NodeName is the name of this gateway in the entries.
 	NodeName string
-	KeepDays func() int64     // audit.keep_days now, 0 is unlimited; nil: 365
+	KeepDays func() int64     // audit_log.keep_days now, 0 is unlimited; nil: 365
 	Now      func() time.Time // nil: time.Now
 	// Written, when set, gets the entries after their transaction.
 	Written func(entries []audit_log.AuditEntry)
@@ -312,7 +312,7 @@ func (b *Outbox) Time() time.Time {
 	return time.Now().UTC()
 }
 
-// Keeps is audit.keep_days, 0 for unlimited.
+// Keeps is audit_log.keep_days, 0 for unlimited.
 func (b *Outbox) Keeps() int64 {
 	if b.KeepDays == nil {
 		return 365

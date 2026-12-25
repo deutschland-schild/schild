@@ -18,7 +18,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 - **Audit log (`contracts/audit.md`, `gateway/internal/feature/audit_log`):**
   - Records every mutating call and sign-in across Dashboard, Agent API, Integration API, CLI, and config/Caddyfile reloads in a dedicated `audit.db` (plus `audit_outbox` in `schild.db`).
   - Sequential per-log IDs (`<16-hex-log>-<k|a|r>-<seq>`); `schild audit check` detects manual deletions/gaps. Failed logins never log typed usernames.
-  - Kept for `audit.keep_days` (default `365`, configurable up to `unlimited`); excluded from operational disk-budget eviction (raises `audit_size` hint at `1 GiB`; optional `audit.stream` NDJSON mirror).
+  - Kept for `audit_log.keep_days` (default `365`, configurable up to `unlimited`); excluded from operational disk-budget eviction (raises `audit_size` hint at `1 GiB`; optional `audit_log.stream` NDJSON mirror).
   - The log is the Caddy module `schild.audit_log`. A build without it makes every change without an entry, and the entries of host commands stay in `audit_outbox`.
   - Closed action catalogue (`contracts/audit-actions.json`) enforced by `TestAuditActions` against all registered API routes and CLI subcommands.
 - **Read-only host server check (`contracts/host-check.md`, `gateway/internal/feature/servercheck/host_check`, `gateway/internal/feature/servercheck`):**
@@ -31,7 +31,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `audit.{keep_days,stream}`.
+- **Config (Caddyfile, `schild { audit_log { … } }`):** `keep_days` (a reload changes it), `stream` (needs a restart).
 - **Config (Caddy's JSON, `apps.schild.modules.servercheck`):** `report_dir`, `keep_reports`, `agents.*` (refused, see section 5).
 - **CLI:** `schild audit [--website] [--token] [--action] [--since] [--json]`, `schild audit check`, `schild check [...]`, `schild check install|uninstall`.
 - **APIs:** Dashboard `GET /api/v0/audit`, `/api/v0/hosts*`; Agent `GET /agent/v0/audit`; Integration `GET /integration/v0/changes`.

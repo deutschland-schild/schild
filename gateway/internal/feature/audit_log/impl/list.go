@@ -274,7 +274,7 @@ type Hole struct {
 }
 
 // Holes names the numbers missing between the kept entries of the logs
-// this node wrote. What audit.keep_days deletes is the oldest part of a log
+// this node wrote. What audit_log.keep_days deletes is the oldest part of a log
 // and leaves no hole.
 func (l *Log) Holes(ctx context.Context) ([]Hole, error) {
 	if l.db == nil {

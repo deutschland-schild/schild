@@ -5,11 +5,11 @@ import (
 	"sort"
 )
 
-// Changes, credentials and privacy entries are kept audit.keep_days and have
+// Changes, credentials and privacy entries are kept audit_log.keep_days and have
 // no cap; sign-ins and refused calls are kept AccessDays, never longer than
-// audit.keep_days, and have a cap each.
+// audit_log.keep_days, and have a cap each.
 const (
-	// DefaultKeepDays: audit.keep_days when schild.yaml does not set it.
+	// DefaultKeepDays: audit_log.keep_days when the config does not set it.
 	DefaultKeepDays = 365
 	MinKeepDays     = 1
 	MaxKeepDays     = 36500
@@ -32,7 +32,7 @@ type Row struct {
 }
 
 // Delete returns the ids to delete, oldest first. keepDays 0 is
-// audit.keep_days: unlimited. Nothing else removes or changes an entry.
+// audit_log.keep_days: unlimited. Nothing else removes or changes an entry.
 func Delete(rows []Row, now, keepDays, maxRows int64) []string {
 	accessDays := int64(AccessDays)
 	if keepDays > 0 && keepDays < accessDays {

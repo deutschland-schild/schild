@@ -236,7 +236,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** MVP-36 (D108): the audit log, newest first, with time in [from, to). Every change with who made it, through which way, and what it was before (contracts/audit.md). In a group the entries of every node this gateway holds. `actor` is a token or portal key id. `subject` with `subject_id` and limit 1 answers who changed a thing last. An entry reads as it was written, with its addresses, until `audit.keep_days` deletes it. Index ranges, no scan of the log. */
+        /** MVP-36 (D108): the audit log, newest first, with time in [from, to). Every change with who made it, through which way, and what it was before (contracts/audit.md). In a group the entries of every node this gateway holds. `actor` is a token or portal key id. `subject` with `subject_id` and limit 1 answers who changed a thing last. An entry reads as it was written, with its addresses, until `audit_log.keep_days` deletes it. Index ranges, no scan of the log. */
         get: operations["listAudit"];
         put?: never;
         post?: never;
@@ -1990,7 +1990,7 @@ export interface components {
             events: components["schemas"]["events.schema"][];
             /** @description The requests of this address in the ring, pinned context included, newest first, at most 10000. */
             requests?: components["schemas"]["RequestRecord"][];
-            /** @description MVP-36: the audit entries that name this address, newest first: the address a call came from, a recorded value (an own IP, a released or blocked client) or an item of a recorded list. A network that holds the address is no match. privacy/delete does not remove them; they stay until audit.keep_days (contracts/audit.md section 7). */
+            /** @description MVP-36: the audit entries that name this address, newest first: the address a call came from, a recorded value (an own IP, a released or blocked client) or an item of a recorded list. A network that holds the address is no match. privacy/delete does not remove them; they stay until audit_log.keep_days (contracts/audit.md section 7). */
             audit?: components["schemas"]["audit-entry.schema"][];
             /** @description true: more than 500 entries name the address, audit holds the newest 500. listAudit has all of them. */
             audit_truncated?: boolean;
@@ -4201,7 +4201,7 @@ export interface components {
         };
         /**
          * Audit entry (draft, MVP-36)
-         * @description One entry of the audit log (audit.md). Stored on the gateway and, in a group, on every node; never sent to a lab or relay. Holds no password, token, key or other secret. Written once and never changed until audit.keep_days deletes it; the addresses in it stay that long.
+         * @description One entry of the audit log (audit.md). Stored on the gateway and, in a group, on every node; never sent to a lab or relay. Holds no password, token, key or other secret. Written once and never changed until audit_log.keep_days deletes it; the addresses in it stay that long.
          */
         "audit-entry.schema": {
             /** @constant */

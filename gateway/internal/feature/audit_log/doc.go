@@ -25,7 +25,7 @@
 // The entry has to be in one transaction with the change, which lies in schild.db, and it has
 // to be kept in a file of its own, audit.db. So it goes there in two steps:
 //
-//	change + entry --> outbox in schild.db --> Move --> audit.db --> audit.stream
+//	change + entry --> outbox in schild.db --> Move --> audit.db --> audit_log.stream
 //	                   (one transaction)                (a copy, one line of JSON each)
 //
 // Reading looks at both, so an entry is on the first page at once. The id of an entry makes a

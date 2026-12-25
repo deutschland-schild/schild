@@ -19,7 +19,7 @@ export const REQUESTS_COPY = {
   scanCapped: 'Schild hat für diese Seite 100.000 Anfragen gelesen und dort angehalten. „Mehr laden“ liest weiter.',
   ringOnly: 'Einzelne Anfragen bewahrt Schild so lange auf wie IP-Adressen, normalerweise 14 Tage. Ältere Zeiträume zeigen nur Summen.',
   ringClamped: 'Bots und KI-Crawler gibt es nur, so weit Schild einzelne Anfragen aufbewahrt. Darum zeigt dieser Bereich einen kürzeren Zeitraum.',
-  privacy: 'Gespeichert werden IP-Adresse, User-Agent, Seite, Herkunftsdomain, Land und Antwortzeit, so lange wie IP-Adressen (normalerweise 14 Tage, retention.raw_ip_days in schild.yaml) und nur auf deinem Server. Keine Cookies, kein Skript im Browser.',
+  privacy: 'Gespeichert werden IP-Adresse, User-Agent, Seite, Herkunftsdomain, Land und Antwortzeit, so lange wie IP-Adressen (normalerweise 14 Tage, storage.retention.raw_ip_days im Caddyfile) und nur auf deinem Server. Keine Cookies, kein Skript im Browser.',
   uaScope: 'Alle gespeicherten Anfragen an diese Website mit diesem Text im User-Agent, so weit Schild sie aufbewahrt. Den User-Agent kann jeder frei wählen: Ob ein Bot echt ist, zeigt die Prüfung.',
   ipScope: 'Alle gespeicherten Anfragen dieser Adresse auf allen Websites dieses Servers, so weit Schild sie aufbewahrt.',
   filterNotInList: (labels: string) => `Nicht in der Liste anwendbar: ${labels}.`,

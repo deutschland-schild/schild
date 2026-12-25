@@ -40,7 +40,7 @@ type privacyExport struct {
 	Events     []json.RawMessage `json:"events"`
 	Requests   []cr.Record       `json:"requests,omitempty"`
 	// Audit are the audit entries that name the address (FEAT-16): they
-	// stay in the log until audit.keep_days.
+	// stay in the log until audit_log.keep_days.
 	Audit []map[string]any `json:"audit,omitempty"`
 	// AuditTruncated: more than the 500 newest entries name the address.
 	AuditTruncated bool `json:"audit_truncated,omitempty"`
@@ -158,7 +158,7 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 	// entry of the erasure, written with the erasure of schild.db, names
 	// how much went there too. The entry holds numbers and no address
 	// (privacy.erase); the audit entries that name the address stay as
-	// they are until audit.keep_days (contracts/audit.md section 7).
+	// they are until audit_log.keep_days (contracts/audit.md section 7).
 	var err error
 	erased := 0
 	if s.requestRing != nil {

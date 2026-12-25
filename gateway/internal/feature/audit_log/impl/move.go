@@ -139,7 +139,7 @@ func (l *Log) move(ctx context.Context) error {
 	}
 }
 
-// copyOut writes entries to the copy (audit.stream), one JSON line each. A
+// copyOut writes entries to the copy (audit_log.stream), one JSON line each. A
 // line that cannot be written is counted; it never holds a change back.
 func (l *Log) copyOut(lines [][]byte) {
 	if l.stream == nil || len(lines) == 0 {

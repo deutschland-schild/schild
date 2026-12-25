@@ -27,7 +27,6 @@ import (
 // listen.proxy and upstream are the config of Caddy, which the reload
 // replaces.
 var liveKeys = []string{
-	"audit.keep_days",
 	"listen.proxy",
 	"upstream.timeout_ms",
 	"upstream.url",

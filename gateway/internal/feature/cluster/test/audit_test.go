@@ -29,11 +29,11 @@ func auditOf(t *testing.T, g *group_of_gateways.GroupNode, f audit_log.Filter) i
 // The audit log of a group (contracts/audit.md section 9): an entry is once
 // on every node; a node that joins later has the entries of a node that is
 // gone from a third; after a cut every entry is once on every node; and
-// what is too old for a node's audit.keep_days is not taken there.
+// what is too old for a node's audit_log.keep_days is not taken there.
 func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	nodes := group_of_gateways.NewGroup(t, "web-1", "web-2", "web-3")
 	a, b, c := nodes[0], nodes[1], nodes[2]
-	c.Extra = "audit: {keep_days: 1}\n"
+	c.MoreSettings = map[string]string{"audit_log": `{"keep_days": 1}`}
 	a.Start(t)
 	a.H.WaitFor("the mesh of web-1 listens", func() bool { return group_of_gateways.NodeOf(a.H).Addr() != "" })
 	b.Start(t)
@@ -78,7 +78,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 		})
 	}
 	// Every node was asked by every node now. What is older than
-	// audit.keep_days of web-3 was offered to it with the rest and is not
+	// audit_log.keep_days of web-3 was offered to it with the rest and is not
 	// there; nothing arrived twice anywhere.
 	time.Sleep(1500 * time.Millisecond)
 	for _, g := range nodes {

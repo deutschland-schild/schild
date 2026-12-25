@@ -170,7 +170,7 @@ func genAudit(g *gen) {
 		}
 		return M{"op": "keep", "now": t0, "keep_days": days, "max_rows": max, "rows": l}
 	}
-	ok("keep-unlimited", "audit.keep_days unlimited: changes, credentials and privacy entries of ten years stay.", keep(nil, 10, row("k", "change", 1, 3650*day), row("k", "credential", 2, 3650*day), row("k", "privacy", 3, 3650*day), row("a", "access", 1, 3650*day)))
+	ok("keep-unlimited", "audit_log.keep_days unlimited: changes, credentials and privacy entries of ten years stay.", keep(nil, 10, row("k", "change", 1, 3650*day), row("k", "credential", 2, 3650*day), row("k", "privacy", 3, 3650*day), row("a", "access", 1, 3650*day)))
 	ok("keep-year", "The default, 365 days: from this age on they go.", keep(audit.DefaultKeepDays, 10, row("k", "change", 1, 365*day), row("k", "change", 2, 365*day-1), row("k", "privacy", 3, 366*day)))
 	ok("keep-access-90-days", "Sign-ins and refused calls: 90 days, also when keep_days is longer.", keep(3650, 10, row("a", "access", 1, 90*day), row("a", "access", 2, 90*day-1), row("r", "refused", 1, 91*day)))
 	ok("keep-flood", "A flood of refused calls pushes out refused calls only.", keep(nil, 2, row("k", "change", 1, 50*day), row("a", "access", 1, 40*day), row("r", "refused", 1, 30), row("r", "refused", 2, 20), row("r", "refused", 3, 10), row("r", "refused", 4, 0)))
@@ -197,9 +197,9 @@ func genAudit(g *gen) {
 	ok("view-website-unknown-action", "Nothing this build does not know.", view(site("shop.example"), entry("action", "portal.add", "operation", "cli:portal add", "actor", M{"kind": "cli"}, "subject", M{"kind": "portal"}, "change", nil)))
 	bad("view-website-without-id", "A website's viewer names the website.", view(M{"kind": "website"}, portal))
 
-	// Short retention (2026-11-27): who needs addresses gone sets audit.keep_days.
-	ok("keep-14-days", "audit.keep_days 14: from this age on a change goes, with every address it holds.", keep(14, 10, row("k", "change", 1, 14*day), row("k", "change", 2, 14*day-1), row("k", "privacy", 3, 15*day), row("k", "credential", 4, 13*day)))
-	ok("keep-access-not-longer", "Sign-ins and refused calls are never kept longer than audit.keep_days.", keep(14, 10, row("a", "access", 1, 14*day), row("a", "access", 2, 14*day-1), row("r", "refused", 1, 89*day), row("r", "refused", 2, 13*day)))
+	// Short retention (2026-11-27): who needs addresses gone sets audit_log.keep_days.
+	ok("keep-14-days", "audit_log.keep_days 14: from this age on a change goes, with every address it holds.", keep(14, 10, row("k", "change", 1, 14*day), row("k", "change", 2, 14*day-1), row("k", "privacy", 3, 15*day), row("k", "credential", 4, 13*day)))
+	ok("keep-access-not-longer", "Sign-ins and refused calls are never kept longer than audit_log.keep_days.", keep(14, 10, row("a", "access", 1, 14*day), row("a", "access", 2, 14*day-1), row("r", "refused", 1, 89*day), row("r", "refused", 2, 13*day)))
 	ok("keep-one-day", "The lower bound is one day.", keep(1, 10, row("k", "change", 1, day), row("k", "change", 2, day-1), row("a", "access", 1, day)))
 	ok("view-dashboard-old", "An entry older than retention.raw_ip_days reads as it was written, with its addresses.", view(M{"kind": "dashboard"}, own("time", "2026-01-05T12:00:00Z")))
 }

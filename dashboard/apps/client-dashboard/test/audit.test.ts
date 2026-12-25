@@ -107,7 +107,7 @@ describe('wording of the audit log', () => {
 
   it('says what the log keeps and for how long, in the required wording', () => {
     expect(AUDIT_COPY.keep).toContain('ein Jahr')
-    expect(AUDIT_COPY.keep).toContain('audit.keep_days')
+    expect(AUDIT_COPY.keep).toContain('audit_log.keep_days')
     expect(AUDIT_COPY.keep).toContain('90 Tage')
     expect(AUDIT_COPY.addresses).toContain('IP-Adressen')
     expect(AUDIT_COPY.older).toBe('Älter als die Aufbewahrung des Protokolls')

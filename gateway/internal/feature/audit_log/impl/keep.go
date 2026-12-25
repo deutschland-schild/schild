@@ -11,8 +11,8 @@ const dayMS = int64(24 * 3600 * 1000)
 
 // Retain deletes what is past its age (contracts/audit.md section 6), in
 // audit.db and in the outbox. It is audit.Delete in SQL: changes,
-// credentials and privacy entries by audit.keep_days alone; sign-ins and
-// refused calls after AccessDays or audit.keep_days if that is shorter, and
+// credentials and privacy entries by audit_log.keep_days alone; sign-ins and
+// refused calls after AccessDays or audit_log.keep_days if that is shorter, and
 // the oldest beyond MaxAccessRows of each. Nothing else removes an entry.
 // It returns how many entries it deleted.
 func (l *Log) Retain(ctx context.Context) (int64, error) {

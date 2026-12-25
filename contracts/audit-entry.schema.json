@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/audit-entry.schema.json",
   "title": "Audit entry (draft, MVP-36)",
-  "description": "One entry of the audit log (audit.md). Stored on the gateway and, in a group, on every node; never sent to a lab or relay. Holds no password, token, key or other secret. Written once and never changed until audit.keep_days deletes it; the addresses in it stay that long.",
+  "description": "One entry of the audit log (audit.md). Stored on the gateway and, in a group, on every node; never sent to a lab or relay. Holds no password, token, key or other secret. Written once and never changed until audit_log.keep_days deletes it; the addresses in it stay that long.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "id", "time", "node", "class", "action", "operation", "result", "actor", "subject"],

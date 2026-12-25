@@ -166,7 +166,7 @@ describe('storage hints (D38) and server-only hints', () => {
     expect(hintView({ code: 'audit_stuck', level: 'warning', since, value: 1 }).text).toMatch(/^Ein Eintrag des Protokolls wartet in schild\.db/)
     const size = hintView({ code: 'audit_size', level: 'notice', since, value: 1_610_612_736, threshold: 1_073_741_824, count: 412_000, object: 'tok_0123456789ab' })
     expect(size.text).toBe('Das Protokoll ist 1,6 GB groß. In den letzten 30 Tagen kamen 412.000 Einträge dazu, die meisten vom Agent-Token tok_0123456789ab. Wegen der Größe löscht Schild nichts.')
-    expect(size.next).toBe('Mit audit.keep_days in schild.yaml behält Schild die Einträge kürzer.')
+    expect(size.next).toBe('Mit audit_log.keep_days im Caddyfile behält Schild die Einträge kürzer.')
     expect(hintView({ code: 'audit_size', level: 'notice', since, value: 1_610_612_736, count: 9000, object: 'dashboard' }).text).toContain('kamen 9.000 Einträge dazu, die meisten aus dem Dashboard.')
     // Without the count the hint still names the size and that nothing is deleted.
     expect(hintView({ code: 'audit_size', level: 'notice', since, value: 1_610_612_736 }).text).toBe('Das Protokoll ist 1,6 GB groß. Wegen der Größe löscht Schild nichts.')

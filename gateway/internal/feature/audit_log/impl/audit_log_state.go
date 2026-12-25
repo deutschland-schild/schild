@@ -7,10 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
@@ -22,11 +24,12 @@ type AuditLogState struct {
 	*Log
 
 	// instantiated
-	streamFile io.Closer // audit.stream when it is a file, else nil
+	streamFile io.Closer // of the setting stream, nil when it is no file
 
 	// state
-	connected sync.Once // the storage is the same in every config
-	opened    bool      // audit.db; only Load touches it, one config after the other
+	keepDays  atomic.Int64 // of the config that started last, 0 is unlimited
+	connected sync.Once    // the storage is the same in every config
+	opened    bool         // audit.db; only Load touches it, one config after the other
 	// lifecycleLock guards the count of the configs that are started. The file closes with the
 	// last one: a config that follows starts before the one before it stops.
 	lifecycleLock  sync.Mutex
@@ -39,19 +42,21 @@ type AuditLogState struct {
 // that do not stay in schild.db until the next start.
 const lastStopWait = 6 * time.Second
 
-func NewAuditLogState(c modules.SchildCore) *AuditLogState {
-	target := c.Config().Audit.Stream
-	stream, err := openStream(target)
+// NewAuditLogState takes the settings of the first config. A reload changes none of them but how
+// long entries are kept.
+func NewAuditLogState(settings config.AuditLogConfig, c modules.SchildCore) *AuditLogState {
+	stream, err := openStream(settings.Stream)
 	if err != nil {
 		// The copy never holds the gateway back: said once, and the log
 		// itself is written.
-		c.Log.Error("audit.stream cannot be opened: the audit log is written, the copy is not", "stream", target, "err", err)
+		c.Log.Error("audit_log.stream cannot be opened: the audit log is written, the copy is not", "stream", settings.Stream, "err", err)
 	}
 	s := &AuditLogState{loops: background_loops.BackgroundLoops{Log: c.Log}}
+	s.keepDays.Store(settings.Days())
 	if file, ok := stream.(*os.File); ok && file != os.Stdout {
 		s.streamFile = file
 	}
-	s.Log = newLog(logOptions{Node: c.Config().NodeName, KeepDays: func() int64 { return c.Config().Audit.Days() }, Stream: stream, Log: c.Log})
+	s.Log = newLog(logOptions{Node: c.Config().NodeName, KeepDays: s.keepDays.Load, Stream: stream, Log: c.Log})
 	return s
 }
 
@@ -61,7 +66,7 @@ func openStream(target string) (io.Writer, error) {
 	switch target {
 	case "":
 		return nil, nil
-	case "stdout":
+	case config.StreamStdout:
 		return os.Stdout, nil
 	}
 	file, err := os.OpenFile(target, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
@@ -93,7 +98,8 @@ func (s *AuditLogState) load(ctx context.Context, dataDir string) error {
 }
 
 // start is called for each config that starts, stop for each that stops.
-func (s *AuditLogState) start() {
+func (s *AuditLogState) start(settings config.AuditLogConfig) {
+	s.keepDays.Store(settings.Days())
 	s.lifecycleLock.Lock()
 	defer s.lifecycleLock.Unlock()
 	if s.startedConfigs++; s.startedConfigs > 1 {

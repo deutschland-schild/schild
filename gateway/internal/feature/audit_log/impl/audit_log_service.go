@@ -5,24 +5,26 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )
 
-// AuditLogService is the audit log of one config. It has nothing of its own: everything lies
-// in AuditLogState, which all configs of a gateway share.
+// AuditLogService is the audit log of one config. It has only the settings of its own: everything
+// else lies in AuditLogState, which all configs of a gateway share.
 type AuditLogService struct {
 	*AuditLogState
 
 	// dependencies
-	dataDir string
+	settings config.AuditLogConfig
+	dataDir  string
 
 	// state
 	started bool
 }
 
-func NewAuditLogService(state *AuditLogState, dataDir string) *AuditLogService {
-	return &AuditLogService{AuditLogState: state, dataDir: dataDir}
+func NewAuditLogService(settings config.AuditLogConfig, state *AuditLogState, dataDir string) *AuditLogService {
+	return &AuditLogService{AuditLogState: state, settings: settings, dataDir: dataDir}
 }
 
 func (s *AuditLogService) Connect(builtModules modules.BuiltModules) error {
@@ -46,7 +48,7 @@ func (*AuditLogService) StopSlot() modules.StopSlot { return modules.StopSlotAud
 
 func (s *AuditLogService) Start() {
 	s.started = true
-	s.start()
+	s.start(s.settings)
 }
 
 // Stop also comes for a config that never started: it must not count that one.
