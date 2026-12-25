@@ -220,6 +220,7 @@ There is no protection mode and no approval of single updates (D89; this replace
 
 ## 9. Known limits
 
+- `tests/testlab/measure/crowdsec-compare` compares the rules in schild with a real CrowdSec engine, request by request. It is run by hand.
 - The hub signs nothing. HTTPS, the digests in the index (same channel), the bounds, the measured cost check, the converter that passes no raw text, `shrink` and settling are the protection. Whether that is enough is open in the spec.
 - `catch_all` is a heuristic, as in the subset: a broad hub rule can pass it, and a sharp one can fail it. A hub rule that matches too much in `block` is what settling and disabling are for.
 - `raw_body_partial`: see section 3.
