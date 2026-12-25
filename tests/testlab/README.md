@@ -39,7 +39,7 @@ testlab/
     config/t0, config/t1     Caddyfile / lab.yaml per node (validated by compose/config_test.go)
     testkeys/                generated, gitignored: TEST ONLY keys, test CA + TLS, geo fixture
   dockerfiles/testlab.Dockerfile
-  measure/                   harnesses run by hand: group, group-lab, cluster-cloud, crowdsec-compare
+  measure/                   harnesses run by hand: group, group-lab, cluster-cloud, crowdsec-compare, load
   scripts/                   preflight.sh, gen-secrets.sh, up.sh, smoke.sh, browser-check.mjs
   traffic/              MVP-06 (see below)
 ```

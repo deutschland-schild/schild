@@ -1,0 +1,11 @@
+# TEST ONLY: the application behind both proxies, one page of about 10 KiB for every request.
+{
+	auto_https off
+	admin off
+}
+
+http://:8080 {
+	header Content-Type "text/html; charset=utf-8"
+	templates
+	respond `<!doctype html><title>Shop</title>{{repeat 200 "<p>Ein Absatz mit Text fuer die Seite des Shops.</p>"}}`
+}

@@ -1,0 +1,29 @@
+# TEST ONLY: caddy.Caddyfile with schild. The visitors are in X-Forwarded-For, k6 is a trusted proxy.
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+	schild {
+		node_name load
+		data_dir /var/lib/schild
+		waf {
+			crs {
+				state block
+			}
+			crowdsec {
+				state block
+				auto_update off
+			}
+		}
+		bots {
+			ranges_fetch off
+		}
+	}
+}
+
+http://:8080 {
+	header X-Config 0
+	schild
+	reverse_proxy backend:8080
+}
