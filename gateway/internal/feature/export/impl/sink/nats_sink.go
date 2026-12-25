@@ -49,6 +49,9 @@ func NewNATSSink(cfg config.NATSConfig, gatewayNodeID string, log *slog.Logger) 
 	connectOptions := []nats.Option{
 		nats.Timeout(cfg.Timeout()),
 		nats.MaxReconnects(-1),
+		// While the connection is down a message fails and counts as dropped. With the buffer
+		// of nats.go it would arrive later and count as dropped all the same.
+		nats.ReconnectBufSize(-1),
 		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
 			if err != nil {
 				ratelog.Warn(log, "nats export disconnected", "err", err)

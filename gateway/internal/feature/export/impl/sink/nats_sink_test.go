@@ -3,6 +3,8 @@ package sink
 import (
 	"testing"
 
+	"github.com/nats-io/nats.go"
+
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 )
 
@@ -34,4 +36,21 @@ func TestNATSSinkStartsWhenBrokerDown(t *testing.T) {
 		t.Fatalf("NewNATSSink should not fail startup when broker is down: %v", err)
 	}
 	_ = s.Close()
+}
+
+// TestNATSKeepsNothingWhileDisconnected: a record that counts as dropped does not arrive later.
+func TestNATSKeepsNothingWhileDisconnected(t *testing.T) {
+	s, err := NewNATSSink(config.NATSConfig{URLs: []string{"nats://127.0.0.1:1"}}, "gw-1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var options nats.Options
+	for _, set := range s.connectOptions {
+		if err := set(&options); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if options.ReconnectBufSize != -1 {
+		t.Errorf("buffer of %d bytes, want none (-1)", options.ReconnectBufSize)
+	}
 }
