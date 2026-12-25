@@ -51,7 +51,6 @@ func PrintCaddyfileFindings(w io.Writer, caddyfile string, ing *Ingress, err err
 		for _, warn := range ing.Check.Warnings {
 			fmt.Fprintf(w, "  warning   %s\n", warn)
 		}
-		printLogrotate(w, ing.Check.RollDisabled)
 	}
 	if err != nil {
 		// One line per check error (e.g. ingress.Message of each
@@ -65,20 +64,6 @@ func PrintCaddyfileFindings(w io.Writer, caddyfile string, ing *Ingress, err err
 			fmt.Fprintf(w, "  REFUSE    %v\n", err)
 		}
 		fmt.Fprintln(w, "result: REFUSE (Caddyfile); schild does not start")
-	}
-}
-
-// printLogrotate prints the suggested logrotate rule (copytruncate) for
-// every log file the Caddyfile writes with roll_disabled (ADR-0011). A
-// suggestion next to the log_roll_disabled warning; it never changes the
-// result.
-func printLogrotate(w io.Writer, paths []string) {
-	for _, p := range paths {
-		fix := LogrotateSuggestion(p)
-		fmt.Fprintf(w, "  suggest   logrotate rule for %s (file %s):\n", p, fix.Path)
-		for _, l := range strings.Split(strings.TrimRight(fix.Content, "\n"), "\n") {
-			fmt.Fprintf(w, "            %s\n", l)
-		}
 	}
 }
 

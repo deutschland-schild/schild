@@ -117,6 +117,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 
 ### Operation
 
+- `schild ingress validate` no longer prints a logrotate rule for a log with `roll_disabled`. It still warns, and `schild check` proposes the rule (`logs.logrotate_config`).
 - `schild reload` takes changes of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
 - A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health_listen`, the modules `cluster`, `monitoring` and `waf`, the limits of `hot_path`, `audit_log.stream`, and `raw_ip_days` and `events_days` of `storage.retention`. Which modules run is fixed too.
 - Live streams of the dashboard and the agent API end with a reload, and their clients connect again.

@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
+	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/caddymodule"
 )
 
 func TestIngressValidate(t *testing.T) {
@@ -62,7 +63,7 @@ func TestDeployExample(t *testing.T) {
 	if _, err := caddy_config.LoadSettings(example); err != nil {
 		t.Fatal(err)
 	}
-	ing, err := caddy_config.CheckCaddyfile(example, t.TempDir(), nil)
+	ing, err := caddy_config.CheckCaddyfile(example, t.TempDir(), map[string]modules.SchildServiceFactory{"schild.servercheck": new(servercheck.ServerCheckServiceFactory)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,8 +93,7 @@ func TestTestlabCaddyfiles(t *testing.T) {
 }
 
 // TestIngressValidateLogRollDisabled (ADR-0011 section 6): roll_disabled is a
-// warning with the contract message and a copytruncate logrotate rule,
-// never an error (the result and the exit code stay PASS).
+// warning with the contract message, never an error (the result and the exit code stay PASS).
 func TestIngressValidateLogRollDisabled(t *testing.T) {
 	cfg := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_disabled\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:9\n}\n")
 	var err error
@@ -103,9 +103,6 @@ func TestIngressValidateLogRollDisabled(t *testing.T) {
 	}
 	for _, want := range []string{
 		"  warning   log_roll_disabled: output file /var/log/caddy/access.log uses roll_disabled; the embedded Caddy does not reopen it, so the logrotate rule needs copytruncate (schild check: logs.logrotate_config)\n",
-		"  suggest   logrotate rule for /var/log/caddy/access.log (file /etc/logrotate.d/schild-caddy-access):\n",
-		"            /var/log/caddy/access.log {\n",
-		"              copytruncate\n",
 		"result: PASS (Caddyfile)\n",
 	} {
 		if !strings.Contains(out, want) {

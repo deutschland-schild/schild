@@ -33,10 +33,6 @@ type CaddyfileCheck struct {
 	HostsOfModules []HostsOfModule `json:"hosts_of_modules,omitempty"`
 	Errors         []string        `json:"errors,omitempty"`
 	Warnings       []string        `json:"warnings,omitempty"`
-	// RollDisabled are the log files written with roll_disabled (one
-	// log_roll_disabled warning each, ADR-0011); the CLI prints a logrotate rule
-	// for them.
-	RollDisabled []string `json:"-"`
 }
 
 // ReadCaddyfile reads and adapts a Caddyfile with Caddy's stock Caddyfile
@@ -80,10 +76,7 @@ func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
 	if err != nil {
 		return nil, err
 	}
-	ing := &Ingress{Check: CaddyfileCheck{Warnings: warnings, RollDisabled: LogRollDisabled(raw)}}
-	for _, p := range ing.Check.RollDisabled {
-		ing.Check.Warnings = append(ing.Check.Warnings, LogRollWarning(p))
-	}
+	ing := &Ingress{Check: CaddyfileCheck{Warnings: warnings}}
 	if ing.Check.Sites, err = site_routes.Read(raw); err != nil {
 		return nil, err
 	}

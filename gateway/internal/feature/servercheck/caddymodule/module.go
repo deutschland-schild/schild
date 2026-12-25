@@ -59,6 +59,11 @@ func (m *ServerCheckServiceFactory) Validate() error {
 	return nil
 }
 
+// CheckCaddyConfig warns about log files that Caddy does not rotate itself.
+func (*ServerCheckServiceFactory) CheckCaddyConfig(next, running []byte, _ modules.CaddyConfigFor) ([]string, error) {
+	return impl.CheckCaddyConfig(next, running), nil
+}
+
 func (m *ServerCheckServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	state := serverCheckStates.Take(c, func() *impl.ServerCheckState {
 		return impl.NewServerCheckState(impl.DefaultLimits)
@@ -68,6 +73,7 @@ func (m *ServerCheckServiceFactory) Build(_ context.Context, c modules.SchildCor
 
 var (
 	_ modules.SchildServiceFactory = (*ServerCheckServiceFactory)(nil)
+	_ modules.ChecksCaddyConfig    = (*ServerCheckServiceFactory)(nil)
 	_ caddy.Provisioner            = (*ServerCheckServiceFactory)(nil)
 	_ caddy.Validator              = (*ServerCheckServiceFactory)(nil)
 )

@@ -20,6 +20,7 @@
 //   - in a group the gateways get the reports of each other, and share the accepted findings
 //   - `schild check` runs the check on the host, and `schild check install` sets it up as a
 //     daily one
+//   - a Caddyfile with a log file that Caddy does not rotate itself gets a warning
 //
 // # Implementation idea
 //
