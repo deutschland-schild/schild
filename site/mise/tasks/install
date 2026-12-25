@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Packages of the website"
+#MISE hide=true
+#MISE sources=["package-lock.json"]
+#MISE outputs=["node_modules/.package-lock.json"]
+set -euo pipefail
+
+npm ci --no-audit --no-fund

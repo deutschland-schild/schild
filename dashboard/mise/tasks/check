@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Types, linter, tests and build"
+#MISE depends=[':install']
+set -euo pipefail
+
+pnpm check
