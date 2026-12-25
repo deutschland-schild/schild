@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="golangci-lint on every Go module"
+# Built with the Go of mise.toml: a released binary refuses a newer Go than its own.
+#MISE tools={"go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint"="2.16.0"}
+set -euo pipefail
+
+failed=
+for module in contract gateway lab relay tests/testlab tests/adversaries; do
+  echo "== $module"
+  (cd "$module" && golangci-lint run ./...) || failed="$failed $module"
+done
+if [ -n "$failed" ]; then echo "lint: findings in$failed" >&2; exit 1; fi

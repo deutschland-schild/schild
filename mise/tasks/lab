@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Test lab in one go: build, start, check, stop"
+#USAGE arg "[profile]" default="t0" help="t0: one site. t1: two sites and the agents" {
+#USAGE   choices "t0" "t1"
+#USAGE }
+#USAGE flag "--keep" help="Leave the stack running"
+set -euo pipefail
+
+mise run //tests/testlab:up "$usage_profile"
+if ! mise run //tests/testlab:smoke "$usage_profile"; then
+  echo "lab: a check failed. The stack still runs, so you can look at it." >&2
+  echo "lab: stop it with: mise run //tests/testlab:down $usage_profile" >&2
+  exit 1
+fi
+if ${usage_keep:-false}; then exit 0; fi
+mise run //tests/testlab:down "$usage_profile"

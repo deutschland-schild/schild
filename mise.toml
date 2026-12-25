@@ -1,0 +1,30 @@
+# The commands and the tool versions of this repository. `mise tasks` lists the commands of the
+# folder you are in, `mise tasks --all` every one, `mise run TASK --help` explains one.
+# Each command is a script in <folder>/mise/tasks/, the file name is its name.
+min_version = "2026.12.6"
+monorepo_root = true
+
+[monorepo]
+config_roots = [
+  "contract",
+  "gateway",
+  "lab",
+  "relay",
+  "dashboard",
+  "site",
+  "tests/testlab",
+  "tests/adversaries",
+]
+
+[task_config]
+includes = ["mise/tasks"]
+
+[tools]
+go = "1.27.5"       # go.work and the golang images name the same one
+node = "26.13.0"    # gateway/Dockerfile names the same one
+"npm:pnpm" = "12.16.1" # dashboard/package.json names the same one. From npm: the signature of the GitHub release does not verify
+python = "3.13"     # the cross-check of the contracts, scripts/
+jq = "1.8.2"
+
+[env]
+CGO_ENABLED = "0"
