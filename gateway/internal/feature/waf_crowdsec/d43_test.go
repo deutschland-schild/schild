@@ -36,7 +36,7 @@ func ruleNames(n int) []string {
 }
 
 // bigAlternation is one regex of the hostile shape of the FEAT-02 measurement
-// (testlab/measure/crowdsec-hub/hub/mkindex.py): about 960 characters, far below the program
+// (tests/testlab/measure/crowdsec-hub/hub/mkindex.py in commit bdc82b81): about 960 characters, far below the program
 // bound of one regex.
 func bigAlternation(rng *rand.Rand, i int) string {
 	var parts []string

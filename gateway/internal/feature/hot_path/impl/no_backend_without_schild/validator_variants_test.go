@@ -22,7 +22,7 @@ import (
 // Measurement 3 (results/ADR-0014-messung/messung-3) adds M01-M26, the
 // re-measurement's normal configs O01-O18 (O06, O14, O16, O18 refused since
 // fix round 2) and their one-line fixes A-*. The evening measurement of
-// 2026-10-29 (testlab/measure/ingress-load/variants) adds P01-P24. Since the ADR-0014
+// 2026-10-29 (tests/testlab/measure/ingress-load/variants in commit bdc82b81) adds P01-P24. Since the ADR-0014
 // amendment (contracts/ingress-order.md, rule rewrite_before_schild) a
 // rewrite, uri or method before schild is refused: M18, M24, M25 and P01-P04,
 // P07, P09, P12-P15, P17-P23. P05, P06, P08, P10, P11, P16 and P24 keep the

@@ -925,7 +925,6 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - A block without a host that gets its own `name` is a website of its own, so the locks of the two websites that share the host do not cover its port. `docs/gateway/02-betrieb.md` says so.
   - Left for later steps:
     - ADR-0014 still names `ingress.unprotected_sites`.
-    - Old measuring scripts under `tests/testlab/measure/monitoring` still use `unprotected_sites` and `core/sites`.
     - Of the German user docs only `docs/gateway/02-betrieb.md` is changed.
   - The whole suite ran at the end, see the state of the tests. The test lab, `pnpm check` of the dashboards and the build of the website did not run; in the client dashboard, descriptions in the generated API schema and one text were changed by hand. `TestMonitorPerWebsite` failed once, with one estimate of the visitors off, and passed in every run after that; the cause is not known. Worth a look: the old and the new config side by side during a reload with named routes, and the numbers per website after a reload.
 - [x] Dynamic routes as a table in `schild.db`; several modules may add site blocks

@@ -57,6 +57,5 @@ __pycache__/
 /gateway/schild-agent
 
 # Built measuring tools
-tests/testlab/measure/monitoring/measure
 tests/testlab/measure/**/hostile/hostile
 tests/testlab/measure/**/tool/tool
