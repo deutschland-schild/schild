@@ -103,7 +103,7 @@ func (e *Engine) ReleaseIncidents(ip netip.Addr) (int, []string) {
 	e.reportEnded(now, incidents...)
 	e.clients.delete(key)
 	for _, l := range e.cfg.Load().limits {
-		e.buckets.delete(bucketKey{key, l.idx})
+		e.buckets.delete(bucketKey{key, l.count})
 	}
 	e.released.with(key, true, func(t *int64) { *t = now })
 	var named []string

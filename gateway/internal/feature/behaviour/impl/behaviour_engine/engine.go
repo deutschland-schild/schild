@@ -61,15 +61,17 @@ type EngineState struct {
 	KnownHost func(host string) bool
 
 	// state
-	clients  *table[Key, clientState]
-	buckets  *table[bucketKey, bucket]
-	blocks   *table[Key, blockState]
-	released *table[Key, int64]
-	long     longBlocks
-	sitesMu  sync.Mutex
-	sites    map[string]*siteState
-	stats    *statsRing
-	d        *dist
+	clients *table[Key, clientState]
+	buckets *table[bucketKey, bucket]
+	// countNumbers keeps the counts of a limit with it when the list of limits changes.
+	countNumbers countNumbers
+	blocks       *table[Key, blockState]
+	released     *table[Key, int64]
+	long         longBlocks
+	sitesMu      sync.Mutex
+	sites        map[string]*siteState
+	stats        *statsRing
+	d            *dist
 	// share notes what the engine counts for the other nodes of a group
 	// (shared.go); nil on a single gateway.
 	share atomic.Pointer[sharer]
@@ -243,7 +245,6 @@ func (e *Engine) SetConfig(cfg Config) {
 		if l.compile() != nil || len(c.limits) >= 1<<16-1 {
 			return
 		}
-		l.idx = uint16(len(c.limits))
 		c.limits = append(c.limits, l)
 	}
 	for _, p := range limitsOfPresets(presets) {
@@ -265,6 +266,7 @@ func (e *Engine) SetConfig(cfg Config) {
 		}
 		add(&Limit{RateLimit: r, Source: src})
 	}
+	e.countNumbers.number(c.limits)
 	e.cfg.Store(c)
 }
 

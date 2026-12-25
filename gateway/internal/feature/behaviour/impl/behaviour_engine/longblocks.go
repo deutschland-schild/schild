@@ -300,7 +300,7 @@ func (e *Engine) Forget(ip netip.Addr) int {
 	}
 	e.clients.delete(key)
 	for _, l := range e.cfg.Load().limits {
-		e.buckets.delete(bucketKey{key, l.idx})
+		e.buckets.delete(bucketKey{key, l.count})
 	}
 	e.released.delete(key)
 	return ended

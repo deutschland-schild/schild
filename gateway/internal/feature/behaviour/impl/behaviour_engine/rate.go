@@ -31,7 +31,8 @@ type Limit struct {
 	statMatched string // stats name of the requests that fall under the limit
 	method      map[string]bool
 	site        string
-	idx         uint16
+	// count is the number its counts lie under (countNumbers).
+	count uint32
 }
 
 // matches reports whether a request falls under the limit; canon is
@@ -155,7 +156,7 @@ func (l *Limit) DryRun(reqs func(yield func(t time.Time, ip netip.Addr, method, 
 
 type bucketKey struct {
 	key   Key
-	limit uint16
+	limit uint32 // Limit.count
 }
 
 type bucket struct {
@@ -189,7 +190,7 @@ type limitTake struct {
 // once-a-minute event.
 func (e *Engine) takeLimit(l *Limit, key Key, now int64) limitTake {
 	var t limitTake
-	e.buckets.with(bucketKey{key, l.idx}, true, func(b *bucket) {
+	e.buckets.with(bucketKey{key, l.count}, true, func(b *bucket) {
 		if b.last == 0 {
 			b.tokens, b.last = float64(l.Burst), now
 		}

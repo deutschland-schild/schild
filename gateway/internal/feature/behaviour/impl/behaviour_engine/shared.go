@@ -248,7 +248,7 @@ func (e *Engine) applyLimitCount(byID map[string]*Limit, lc LimitCount, now int6
 		return
 	}
 	n := float64(bounded(lc.N))
-	e.buckets.with(bucketKey{key, l.idx}, true, func(b *bucket) {
+	e.buckets.with(bucketKey{key, l.count}, true, func(b *bucket) {
 		if b.last == 0 {
 			b.tokens, b.last = float64(l.Burst), now
 		}

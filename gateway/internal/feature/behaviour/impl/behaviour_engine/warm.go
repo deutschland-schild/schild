@@ -182,7 +182,7 @@ func (e *Engine) WarmPage(cursor int) (page *Warm, next int) {
 		return page, -1
 	}
 	cfg := e.cfg.Load()
-	p := &warmPage{e: e, cfg: cfg, now: e.now().UnixNano(), sec: int64(time.Second), limits: cfg.limitByIndex()}
+	p := &warmPage{e: e, cfg: cfg, now: e.now().UnixNano(), sec: int64(time.Second), limits: cfg.limitByCount()}
 	for ; cursor < warmEnd && page.entries() < warmPageEntries; cursor++ {
 		p.collect(page, cursor)
 	}
@@ -199,14 +199,14 @@ type warmPage struct {
 	cfg    *compiled
 	now    int64
 	sec    int64
-	limits map[uint16]*Limit
+	limits map[uint32]*Limit
 }
 
-// limitByIndex maps the index of every compiled limit to the limit.
-func (c *compiled) limitByIndex() map[uint16]*Limit {
-	limits := make(map[uint16]*Limit, len(c.limits))
+// limitByCount maps the count number of every compiled limit to the limit.
+func (c *compiled) limitByCount() map[uint32]*Limit {
+	limits := make(map[uint32]*Limit, len(c.limits))
 	for _, l := range c.limits {
-		limits[l.idx] = l
+		limits[l.count] = l
 	}
 	return limits
 }

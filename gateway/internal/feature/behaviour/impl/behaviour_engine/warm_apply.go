@@ -78,7 +78,7 @@ func (a *warmApply) applyLimits(ws []WarmLimit) {
 		// Never more than two bursts, as a count never brings a bucket
 		// further below zero than one.
 		used := min(wl.Used, 2*float64(l.Burst))
-		a.e.buckets.with(bucketKey{k, l.idx}, true, func(b *bucket) {
+		a.e.buckets.with(bucketKey{k, l.count}, true, func(b *bucket) {
 			if b.last == 0 {
 				b.tokens, b.last = float64(l.Burst), a.now
 			}
