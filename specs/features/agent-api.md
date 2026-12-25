@@ -30,7 +30,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddy's JSON, `apps.schild.modules.agentapi`, not `schild.yaml`):** `enabled`, `listen`, `requests_per_minute`, `max_concurrent`, `log_days`, `block_writes_per_hour`, `max_agent_blocks`. A config whose `listen` is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
+- **Config (Caddyfile, `schild { agentapi { … } }`):** `enabled`, `listen`, `requests_per_minute`, `max_concurrent`, `log_days`, `block_writes_per_hour`, `max_agent_blocks`. A config whose `listen` is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
 - **CLI:** `schild token add --scope SCOPE --expires 90d [--label TEXT]`, `schild token list`, `schild token revoke ID`, `schild token log [ID] [-n 50]`.
 - **API & Contract:** [`contracts/api/gateway-agent.openapi.yaml`](../../contracts/api/gateway-agent.openapi.yaml) (bundled at `contract/agentapi/openapi.json`).
 
@@ -49,7 +49,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.agentapi`: `gateway/internal/feature/agentapi/` (endpoints of other modules in `endpoint.go`, code in `impl/`, registration in `caddymodule/`), `gateway/internal/feature/agentapi/impl/agent_status.go` (the config version it names: a hash of `schild.yaml` and `rules.d` as loaded), `gateway/internal/feature/agentapi/impl/command_token.go`, `gateway/internal/feature/{crawlers,integrationapi}/impl/for_agent_api.go` (the endpoints for crawlers and portal keys)
+- **Implementation:** the module `schild.agentapi`: `gateway/internal/feature/agentapi/` (endpoints of other modules in `endpoint.go`, code in `impl/`, registration in `caddymodule/`), `gateway/internal/feature/agentapi/impl/agent_status.go` (the config version it names: a hash of the settings of the gateway and its modules and of `rules.d`, as loaded; comments and the websites are not in it), `gateway/internal/feature/agentapi/impl/command_token.go`, `gateway/internal/feature/{crawlers,integrationapi}/impl/for_agent_api.go` (the endpoints for crawlers and portal keys)
 - **Contracts:** `contract/agentapi/`, `contracts/api/gateway-agent.openapi.yaml`
 - **Tests:** `gateway/internal/feature/agentapi/impl/*_test.go`, `gateway/internal/feature/agentapi/test/agentapi_module_test.go`, `gateway/internal/feature/agentapi/test/agentswitch_test.go`, `contract/agentapi/*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

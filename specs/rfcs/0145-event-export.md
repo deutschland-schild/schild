@@ -7,7 +7,7 @@ area: gateway
 issue: ""
 pr: "#145"
 updated: 2026-12-21
-summary: Adds opt-in, non-blocking, cluster-safe export of local gateway security events and optional request records to OTLP/HTTP log receivers and NATS (Core & JetStream), configured under export in schild.yaml.
+summary: Adds opt-in, non-blocking, cluster-safe export of local gateway security events and optional request records to OTLP/HTTP log receivers and NATS (Core & JetStream), configured in the block export of the global option schild.
 ---
 
 # RFC-0145: Non-Blocking OTLP/HTTP and NATS Event & Request Export
@@ -35,7 +35,7 @@ This RFC adds an optional, **off-by-default** `export:` subsystem (`gateway/inte
 
 - **Affected Feature Spec(s):** `specs/features/monitoring-and-request-ring.md` (`FEAT-11`)
 - **Contracts / Schemas / OpenAPI:** `contracts/config/schild.schema.json`, `contract/config/export.go`
-- **CLI / Config / UI:** `schild.yaml` `export:` section (`ip_mode`, `queue_size`, `batch_size`, `flush_interval_ms`, `streams.{events,requests}`, `otlp.*`, `nats.*`); operator documentation in `docs/gateway/02-betrieb.md` and `docs/gateway/03-cluster.md`.
+- **CLI / Config / UI:** Caddyfile, block `export` of the global option `schild` (`ip_mode`, `queue_size`, `batch_size`, `flush_interval_ms`, `streams.{events,requests}`, `otlp.*`, `nats.*`); operator documentation in `docs/gateway/02-betrieb.md` and `docs/gateway/03-cluster.md`.
 
 ## 4. Acceptance Criteria
 

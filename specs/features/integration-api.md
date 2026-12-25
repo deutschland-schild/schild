@@ -29,7 +29,7 @@ Enables hosters and agencies to embed per-website traffic reports, blocked event
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddy's JSON, `apps.schild.modules.integrationapi`, not `schild.yaml`):** `enabled`, `listen`, `allowed_hosts`, `tls`, `requests_per_minute`, `max_concurrent`, `max_concurrent_total`, `sessions_per_minute`, `writes_per_hour`, `gateway_writes_per_hour`. A config whose `listen` is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
+- **Config (Caddyfile, `schild { integrationapi { … } }`):** `enabled`, `listen`, `allowed_hosts`, `tls`, `requests_per_minute`, `max_concurrent`, `max_concurrent_total`, `sessions_per_minute`, `writes_per_hour`, `gateway_writes_per_hour`. A config whose `listen` is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
 - **CLI:** `schild portal add|list|revoke|website|prune|data-from`.
 - **API & Contract:** [`contracts/api/integration.openapi.yaml`](../../contracts/api/integration.openapi.yaml) (`GET /integration/v0/openapi.json`, `contract/integration/`).
 

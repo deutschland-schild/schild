@@ -9,8 +9,8 @@
 #   The container runs as 65532:65532; the dir is root:65532, mode 2750
 #   (schild-host-check.tmpfiles.conf), the reports 0640.
 # - With agents.enabled of the module servercheck, schild listens for agent reports (TLS) on
-#   agents.listen, which has no default (apps.schild.modules.servercheck in
-#   Caddy's JSON, not schild.yaml): set the gateway's address
+#   agents.listen, which has no default (the block servercheck in
+#   the global option schild of the Caddyfile): set the gateway's address
 #   in the app VMs' private network (e.g. 192.0.2.10:8790), never 0.0.0.0 on a
 #   public host. network_mode is host (section 9.3), so that address is the
 #   host's: still let only the app VMs reach it (firewall).

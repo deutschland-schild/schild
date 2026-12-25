@@ -45,7 +45,7 @@ Ohne Cluster arbeitet jedes Gateway für sich. Eine Sperre gilt dann nur auf ein
 
 Ein paar Dinge beschreiben einen einzelnen Server. Deshalb teilt der Cluster sie nicht:
 
-- Deine Konfiguration (`schild.yaml` oder das JSON von Caddy), `rules.d` und dein Caddyfile bleiben Dateien deines Deployments. Du verteilst sie wie bisher auf jeden Server.
+- Dein Caddyfile mit den Einstellungen von Schild und `rules.d` bleiben Dateien deines Deployments. Du verteilst sie wie bisher auf jeden Server.
 - Jeder Server prüft sich im Server-Check selbst, verteilt seinen neuesten Bericht aber an die anderen Gateways. Im Dashboard siehst du deshalb alle Cluster-Gateways im Umschalter als eigene Server sowie alle offenen Befunde gebündelt unter **Cluster › Server-Checks**. Nimmst du einen Befund auf einem beliebigen Dashboard hin oder öffnest ihn wieder, gilt die Entscheidung im ganzen Cluster – auch dann, wenn der betroffene Server gerade nicht erreichbar ist. Host-Agenten bleiben an dem Gateway, an dem sie angemeldet sind.
 - Das Protokoll der Agent-Aufrufe zeigt nur die Aufrufe, die dieser Server bedient hat. Dasselbe gilt für die Angabe, wann ein Token zuletzt benutzt wurde. Was ein Agent geändert hat, steht als Ereignis auf jedem Server.
 - Die Grenze für fehlgeschlagene Anmeldungen am Dashboard zählt pro Server.
@@ -90,15 +90,15 @@ Ein Cluster entsteht allein aus der Konfiguration. Dein Deployment schreibt dies
 
    Ebenso geht `schild:schild` mit Modus 0600. Im Container läuft Schild als Benutzer 65532. Gib der Datei auf dem Host dann die Gruppe 65532 (`chown root:65532`, Modus 0640). Binde sie schreibgeschützt ein.
 
-3. Der Cluster ist ein Modul. Seine Einstellungen stehen im JSON von Caddy, nicht in `schild.yaml`. Erzeuge auf jedem Server `/etc/schild/caddy.json` und stell den Start darauf um, wie unter [Einstellungen der Module](02-betrieb.md#einstellungen-der-module) beschrieben. Trag dort das Modul `cluster` ein:
+3. Trag auf jedem Server in `/etc/schild/Caddyfile` den Block `cluster` in `schild { … }` ein ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
 
-   ```json
-   "cluster": {
-     "enabled": true,
-     "listen": "10.0.0.2:8790",
-     "secret_file": "/etc/schild/cluster.secret",
-     "peers": ["10.0.0.1:8790", "10.0.0.2:8790", "10.0.0.3:8790"],
-     "name_from_host": true
+   ```caddyfile
+   cluster {
+   	enabled on
+   	listen 10.0.0.2:8790
+   	secret_file /etc/schild/cluster.secret
+   	peers 10.0.0.1:8790 10.0.0.2:8790 10.0.0.3:8790
+   	name_from_host on
    }
    ```
 
@@ -108,13 +108,13 @@ Ein Cluster entsteht allein aus der Konfiguration. Dein Deployment schreibt dies
 
 Jeder Server nimmt sich beim Start selbst in den Cluster auf und findet die anderen. Die Reihenfolge ist egal.
 
-**Namen der Server.** Mit `name_from_host` auf `true` heißt jeder Server im Cluster nach seinem Hostnamen (der Teil vor dem ersten Punkt). So unterscheidest du die Server im Dashboard, auch wenn `node_name` in der Datei überall gleich ist. Ohne diese Angabe heißt ein Server wie sein `node_name`. Dann muss dein Deployment jedem Server einen eigenen `node_name` geben. Einen festen Namen setzt du mit `cluster.name`.
+**Namen der Server.** Mit `name_from_host` auf `on` heißt jeder Server im Cluster nach seinem Hostnamen (der Teil vor dem ersten Punkt). So unterscheidest du die Server im Dashboard, auch wenn `node_name` in der Datei überall gleich ist. Ohne diese Angabe heißt ein Server wie sein `node_name`. Dann muss dein Deployment jedem Server einen eigenen `node_name` geben. Einen festen Namen setzt du mit `cluster.name`.
 
 Änderst du `cluster.name`, `name_from_host` oder `node_name`, gilt der neue Name ab dem nächsten Start des Servers. Du musst den Server dafür nicht aus dem Cluster nehmen.
 
 **Das Secret.** Das Secret erlaubt einem Server den Beitritt zum Cluster und hat darüber hinaus keine Funktion. Wer das Secret kennt, kann allerdings einen eigenen Server in den Cluster aufnehmen. Behandle es deshalb wie ein Passwort.
 
-**Kommt der Cluster nicht zustande, startet Schild nicht.** Mit `cluster.enabled` auf `true` startet ein Server nur, wenn er sich in seinen Cluster aufnehmen kann. In diesen Fällen bricht der Start ab:
+**Kommt der Cluster nicht zustande, startet Schild nicht.** Mit `cluster.enabled` auf `on` startet ein Server nur, wenn er sich in seinen Cluster aufnehmen kann. In diesen Fällen bricht der Start ab:
 
 - Die Datei mit dem Secret fehlt.
 - Das Secret ist zu kurz.
@@ -137,11 +137,14 @@ Nur wenn beide Seiten denselben Eintrag haben, gilt der Wert des Clusters. Ein B
 
 Erreicht ein Server zehn Sekunden lang keinen anderen Server, bedient er mit dem Stand, den er hat. Das gilt nur für einen Server, der schon einmal im Cluster abgeglichen war. Ein neuer Server, der den Cluster noch nie erreicht hat, bleibt auf 503. Das ändert sich erst, wenn er einen Server erreicht, der den Stand des Clusters hat. Ein ganz neuer Cluster wird erst bereit, wenn jeder Server aus `cluster.peers` einmal gestartet ist. Starte beim ersten Mal also alle Server.
 
-**Eigener Port für die Prüfung.** Mit `listen.health` in `schild.yaml` beantwortet Schild die Prüfung auf einem eigenen Port, über HTTP und ohne den Namen einer Website:
+**Eigener Port für die Prüfung.** Mit `health_listen` beantwortet Schild die Prüfung auf einem eigenen Port, über HTTP und ohne den Namen einer Website:
 
-```yaml
-listen:
-  health: "10.0.0.2:8081"     # die private Adresse dieses Servers (eigener Port, nicht 8789 der Agent-API)
+```caddyfile
+{
+	schild {
+		health_listen 10.0.0.2:8081   # die private Adresse dieses Servers (eigener Port, nicht 8789 der Agent-API)
+	}
+}
 ```
 
 `GET /readyz` und `GET /health` antworten mit 200, wenn der Server bereit ist, sonst mit 503. `GET /healthz` antwortet mit 200, solange der Prozess läuft. Jeder andere Pfad antwortet mit 404. Der Port prüft nicht, ob der Server schon ein Zertifikat hat. Lege ihn in das private Netz. Mit ihm kannst du auch für Port 80 einer TLS-Website die Bereitschaft prüfen.
@@ -291,7 +294,7 @@ Auf der Seite „Cluster“ steht bei jedem Server unter „Stand“, ob er glei
 
 Bleibt eine Abweichung 30 Sekunden stehen, erscheint ein Hinweis. Der Server gleicht dann von selbst neu ab: Er fragt den anderen Server noch einmal nach allem und wendet den Stand des Clusters erneut an. Das geschieht höchstens einmal pro Minute. Bleibt der Hinweis stehen, nennt das Server-Log den Grund. Ein Beispiel ist eine Einstellung, die nicht zur Konfiguration dieses Servers passt.
 
-**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst, was in `schild.yaml` steht, die Einstellungen des Moduls `cluster` und `rules.d`. Ausgenommen sind die Schlüssel, die sich von Server zu Server unterscheiden dürfen: `node_name`, `listen.metrics`, `listen.health`, `storage.path`, `cluster.name`, `cluster.name_from_host`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen`. Die Einstellungen der übrigen Module und das Caddyfile gehen in die Prüfsumme noch nicht ein. Halte sie mit deinem Deployment selbst gleich. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
+**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }` und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health_listen`, `metrics.listen`, `bots.robots_upstream`, `cluster.name`, `cluster.name_from_host`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agentapi`, `audit_log`, `dashboard`, `export`, `integrationapi` und `servercheck`. Deine Websites und die Optionen von Caddy gehen in die Prüfsumme nicht ein. Halte sie mit deinem Deployment selbst gleich. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
 
 **Uhren.** Jedes Gateway nennt den anderen alle fünf Sekunden seine Uhrzeit. Auf der Seite „Cluster“ steht bei jedem Server, wie weit seine Uhr von der Uhr dieses Servers abweicht. Ab fünf Sekunden Abstand nennt `schild cluster status` den Server. Stellt ein Server einen Eintrag wegen der Uhr zurück, schreibt er das in sein Log. Ab zehn Sekunden erscheint ein Hinweis. Einen Eintrag, dessen Uhrzeit mehr als 60 Sekunden voraus liegt, nimmt kein Server an.
 
@@ -342,7 +345,7 @@ Ereignisse und Vorfälle der anderen folgen in den Sekunden nach dem Start. Die 
 Der Cluster verteilt das Caddyfile nicht. Verteil die neue Datei mit deinem Deployment und lade sie auf einem Server nach dem anderen:
 
 ```bash
-schild ingress validate --config /etc/schild/caddy.json && sudo systemctl reload schild
+schild ingress validate && sudo systemctl reload schild
 ```
 
 Erzeugt ein Programm das Caddyfile, schreibt es die Datei auf jedem Server und ruft dort dieselben Befehle auf.
@@ -405,7 +408,7 @@ Läuft der entfernte Server noch, erfährt er davon und schreibt es in sein Log.
 
 1. Halte ihn an.
 2. Lösche sein Cluster-Verzeichnis. Das ist `cluster` im Datenverzeichnis, meist `/var/lib/schild/cluster`, im Container im Volume des Datenverzeichnisses.
-3. Starte ihn mit `cluster.enabled` auf `true` und dem Secret.
+3. Starte ihn mit `cluster.enabled` auf `on` und dem Secret.
 
 Er legt einen neuen Schlüssel an und kommt wie ein neuer Server in den Cluster.
 
@@ -485,12 +488,12 @@ Jeder Server speichert damit, was der ganze Cluster aufzeichnet. Das lässt sich
 
 ## Befehle
 
-Die Befehle lesen die Einstellungen des Clusters aus der Konfiguration. Setz dafür in deiner Shell `SCHILD_CONFIG=/etc/schild/caddy.json`, oder häng `--config /etc/schild/caddy.json` an. Mit `schild.yaml` allein kennt der Befehl den Cluster nicht. `schild cluster secret` braucht keine Konfiguration.
+Die Befehle lesen die Einstellungen des Clusters aus `/etc/schild/Caddyfile`. Liegt deine Datei woanders, setz `SCHILD_CONFIG` oder häng `--config DATEI` an. `schild cluster secret` braucht keine Konfiguration.
 
 | Befehl | Was er tut |
 | --- | --- |
 | `schild cluster secret` | Gibt ein neues Cluster-Secret aus. |
 | `schild cluster status` | Zeigt Mitglieder, letzten Kontakt und den geteilten Stand. |
 | `schild cluster drain` | Nimmt diesen Server aus dem Traffic und hält ihn an. |
-| `schild reload --config /etc/schild/caddy.json --adapter schild` | Lädt das Caddyfile und die Konfiguration dieses Servers neu, wie `systemctl reload schild`. |
+| `schild reload` | Lädt das Caddyfile dieses Servers neu, wie `systemctl reload schild`. |
 | `schild cluster remove NODE` | Beendet die Mitgliedschaft eines Servers, genannt mit Name oder Kennung. |

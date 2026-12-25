@@ -73,10 +73,10 @@ Für Weg 1 und 2 braucht niemand unsere Erlaubnis. Wir betreiben die Referenz, n
 
 Formate, Feldnamen, Header und Code sind englisch. Deutsch ist nur, was Menschen auf Websites und im Dashboard lesen.
 
-**Konfiguration im Gateway:** Quellen wie `sources.list` bei apt, als **Grundregeln** (stabile Basis, z. B. OWASP CRS) und **Bewertungen** (laufende Empfehlungen der Labs, selbst gewichtet). Die Namen im Beispiel sind keine Zusagen.
+**Konfiguration im Gateway:** Quellen wie `sources.list` bei apt, als **Grundregeln** (stabile Basis, z. B. OWASP CRS) und **Bewertungen** (laufende Empfehlungen der Labs, selbst gewichtet). Die Namen im Beispiel sind keine Zusagen, auch die Schreibweise nicht: Das Gateway liest seine Einstellungen heute aus dem [Caddyfile](../gateway/02-betrieb.md#konfiguration-ändern).
 
 ```yaml
-# /etc/schild/schild.yaml
+# sketch of the settings, not built
 # no gateway-wide mode since D89: every source has its own switch
 human:                    # browser check, details: concept 24 §10, MVP-12
   challenge:
@@ -188,10 +188,10 @@ Also eine Installation, ein Update-Kanal, eine Signatur, reproduzierbar gebaut. 
 
 ### Mehrere Websites und Alias-Domains (ENTWURF)
 
-Ein Gateway schützt oft mehr als eine Website: die Agentur mit einem Dutzend Kundenseiten auf einem Server, der Verein mit `www`, `.com` und einer alten Domain (Initiator, 28.10.2026). Jede Website hat in der `schild.yaml` eine Hauptdomain, beliebig viele Alias-Domains und ein eigenes Ziel. Modus, Freigaben, Presets, Ausnahmen und Passwortschutz lassen sich pro Website einstellen; Labs, Relays und der Signal-Schlüssel gelten für das ganze Gateway.
+Ein Gateway schützt oft mehr als eine Website: die Agentur mit einem Dutzend Kundenseiten auf einem Server, der Verein mit `www`, `.com` und einer alten Domain (Initiator, 28.10.2026). Jede Website hat in der Konfiguration eine Hauptdomain, beliebig viele Alias-Domains und ein eigenes Ziel. Modus, Freigaben, Presets, Ausnahmen und Passwortschutz lassen sich pro Website einstellen; Labs, Relays und der Signal-Schlüssel gelten für das ganze Gateway.
 
 ```yaml
-# schild.yaml – several websites behind one gateway (draft, MVP-16)
+# several websites behind one gateway (draft, MVP-16)
 unknown_host: reject             # reject (421) | default_site
 redirect_aliases: false          # true: aliases answer 308 to the primary domain
 sites:
@@ -360,15 +360,22 @@ admin:
 
 ## Eigene IPs freischalten (ENTWURF)
 
-Per Klick, CLI oder im JSON von Caddy unter `apps.schild.modules` ([Einstellungen der Module](../gateway/02-betrieb.md#einstellungen-der-module)):
+Per Klick, CLI oder im Caddyfile ([Einstellungen der Module](../gateway/02-betrieb.md#einstellungen-der-module)):
 
-```json
-"allowlist": {
-  "entries": [
-    { "ip": "203.0.113.42", "label": "Office", "level": "no_block", "expires": "never" },
-    { "cidr": "198.51.100.0/24", "label": "Agency", "level": "no_block", "expires": "2027-03-31T00:00:00Z" },
-    { "host": "home.example.net", "label": "Home office", "level": "no_block", "expires": "never" }
-  ]
+```caddyfile
+allowlist {
+	entries {
+		ip 203.0.113.42
+		label Office
+		level no_block
+		expires never
+	}
+	entries {
+		host home.example.net
+		label "Home office"
+		level no_block
+		expires never
+	}
 }
 ```
 
@@ -413,7 +420,7 @@ Presets kennen das System, nicht *deine* Anwendung. Ein offener Skill ([`skills/
 | Schritt | Wer | Was |
 | --- | --- | --- |
 | Fakten | fest | `schild facts --json`, Framework-Befehle (Laravel `route:list --json`, Symfony `debug:router`, WordPress-Hooks, OpenAPI), Lock-Dateien |
-| Entwurf | Agent | Was ist normal (Editor-Felder, Uploads, Webhooks, eigene Plugins)? Änderungen nur an erlaubten Schlüsseln der `schild.yaml`, so eng wie möglich, mit `reason` |
+| Entwurf | Agent | Was ist normal (Editor-Felder, Uploads, Webhooks, eigene Plugins)? Änderungen nur an erlaubten Einstellungen im Caddyfile, so eng wie möglich, mit `reason` |
 | Prüfen | fest | `schild validate` (Schema, SecLang-Teilmenge, Grundregeln des Skills), `schild dry-run` gegen echten Traffic |
 | Abnahme | Mensch | Pull Request: Änderung · Beleg im Code · Regel-IDs · Effekt im Probelauf |
 

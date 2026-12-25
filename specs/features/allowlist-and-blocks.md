@@ -16,7 +16,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 ## 2. Behavior & Rules
 
 - **Own IPs / Allowlist (`gateway/internal/feature/allowlist`):**
-  - Operator-scoped entries (config at `apps.schild.modules.allowlist` in Caddy's JSON, not in `schild.yaml`; CLI `schild allow`, dashboard): IPs, CIDRs, or DynDNS hostnames with TTL (`24h`, `7d`, `30d`, `never`) and level `no_block` (inspects/logs, never blocks) or `bypass_waf` (skips all checks). Operator own IPs always win over every block, including cluster-replicated blocks.
+  - Operator-scoped entries (Caddyfile, block `allowlist`; CLI `schild allow`, dashboard): IPs, CIDRs, or DynDNS hostnames with TTL (`24h`, `7d`, `30d`, `never`) and level `no_block` (inspects/logs, never blocks) or `bypass_waf` (skips all checks). Operator own IPs always win over every block, including cluster-replicated blocks.
   - Website-scoped entries (`website_allowlist_v1`, via Integration API, max 50/website, capped at `no_block`): beat website manual blocks and automatic scenarios/rate limits, but do **not** bypass operator/agent manual blocks ([`FEAT-04`](websites-and-scope.md)).
 - **Manual & Agent blocks:**
   - Dashboard manual blocks (source `dashboard`) and Agent API blocks (source `agent:<token id>`, scope `blocks:write`, budgets `block_writes_per_hour` = 600, `max_agent_blocks` = 2,000) share the same active block table and incident model (`XXXX-XXXX`), capped at 24 h (7 days for hosting IPs).
@@ -30,7 +30,7 @@ Prevents operators from ever locking themselves out, provides one unified list o
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddy's JSON, `apps.schild.modules.allowlist`):** `entries`, at most 1,024, each with one of `ip`, `cidr`, `host`, and with `label`, `level` and `expires`. Wrong entries are refused at start and reload.
+- **Config (Caddyfile, `schild { allowlist { … } }`):** `entries`, at most 1,024, each with one of `ip`, `cidr`, `host`, and with `label`, `level` and `expires`. Wrong entries are refused at start and reload.
 - **CLI:** `schild allow IP|CIDR|HOST|--mine [--ttl ..] [--level ..]`, `schild allow list|rm ID`, `schild firewall run|status|off`.
 - **APIs:** Dashboard `/api/v0/allowlist*`, `/api/v0/blocks*`; Agent `POST /agent/v0/blocks`, `POST /agent/v0/incidents/{incident}/lift`, `POST /agent/v0/firewall/sync`; Integration `/integration/v0/allowlist*`, `/integration/v0/blocks*`.
 - **Contracts:** [`contracts/agent-block.schema.json`](../../contracts/agent-block.schema.json), `contract/firewall/`, `contract/agentapi/`.

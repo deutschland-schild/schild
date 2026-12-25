@@ -41,7 +41,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 - On the port of a site block with neither a host nor a name an exact host beats a wildcard. With the websites `*.example` and `a.example` on different ports, a lock on `*.example` does not hold for `a.example` there: it counts for the website `a.example`. Read in the code, not tested.
 - Personal named user accounts, invite links, and a dedicated access-login history UI are not built (only shared password + Prometheus counter `schild_access_logins_total`).
-- Declarative `protect[]` / `access_rules` in `schild.yaml` and Agent API access-lock endpoints are not built.
+- Declarative `protect[]` / `access_rules` in the Caddyfile and Agent API access-lock endpoints are not built.
 
 ## 6. Code & Verification Map
 

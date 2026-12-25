@@ -153,7 +153,7 @@ const components = [
 const flows = [
   { name: 'Blocks', description: 'When a peer blocks an incident or lifts a block, it shares the signed record. Other peers verify it and update their local state.', spec: 'allowlist-and-blocks' },
   { name: 'Counters', description: 'Peers exchange rate-limit and behaviour counters every second. Each gateway checks requests against its local state without waiting for a peer.', spec: 'behaviour-and-rate-limits' },
-  { name: 'Routes', description: 'Peers share website routes created through the dashboard API. Each gateway keeps its own Caddyfile and schild.yaml.', spec: 'websites-and-scope' },
+  { name: 'Routes', description: 'Peers share website routes created through the dashboard API. Each gateway keeps its own Caddyfile.', spec: 'websites-and-scope' },
   { name: 'Metrics', description: 'Peers share metric buckets and server reports. Operators can inspect cluster traffic from any gateway dashboard.', spec: 'monitoring-and-request-ring' },
   { name: 'Settings', description: 'Peers share rule exceptions and crawler policies. Files deployed by operators, including rules.d, stay on each server.', spec: 'waf-and-rules' },
 ]

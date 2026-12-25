@@ -32,7 +32,7 @@ Residential-proxy botnets rotate IP addresses and User-Agents on every request, 
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddy JSON, `apps.schild.modules.behaviour`):** `distributed.*` (`routes`, `fingerprint.ja4_header`, per-detector modes/thresholds, `max_minutes`, `max_s`).
+- **Config (Caddyfile, `schild { behaviour { … } }`):** `distributed.*` (`routes`, `fingerprint.ja4_header`, per-detector modes/thresholds, `max_minutes`, `max_s`).
 - **APIs:** Dashboard wave list & end endpoints (`/api/v0/behaviour/waves*`); events `schild.distributed.detected.v1`, `schild.distributed.ended.v1` (carry no IP, username, or account key).
 - **Contracts:** [`contracts/events.schema.json`](../../contracts/events.schema.json).
 

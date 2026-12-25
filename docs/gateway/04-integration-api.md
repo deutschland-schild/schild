@@ -34,26 +34,26 @@ Dein Portal entscheidet, welche Person welche Website sehen darf. Das Gateway ke
 
 ## 1. API einschalten
 
-Die API ist ein Modul. Du schaltest sie im JSON von Caddy ein, beim Modul `integrationapi` ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
+Die API ist ein Modul. Du schaltest sie im Caddyfile ein, im Block `integrationapi` ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
 
-```json
-"integrationapi": {
-  "enabled": true,
-  "listen": "127.0.0.1:8790"
+```caddyfile
+integrationapi {
+	enabled on
+	listen 127.0.0.1:8790
 }
 ```
 
 Die Änderung gilt nach einem Reload. Läuft dein Portal-Backend auf einem anderen Server, nimmst du eine private Adresse und ein Zertifikat:
 
-```json
-"integrationapi": {
-  "enabled": true,
-  "listen": "10.0.0.5:8790",
-  "allowed_hosts": ["schild.intern.example"],
-  "tls": {
-    "cert_file": "/etc/schild/integration.crt",
-    "key_file": "/etc/schild/integration.key"
-  }
+```caddyfile
+integrationapi {
+	enabled on
+	listen 10.0.0.5:8790
+	allowed_hosts schild.intern.example
+	tls {
+		cert_file /etc/schild/integration.crt
+		key_file /etc/schild/integration.key
+	}
 }
 ```
 
@@ -251,7 +251,7 @@ Sonst endet sie mit ihrer Zeit. Antwortet ein Aufruf mit `401`, öffnest du eine
 
 Ein Ereignis zeigt den Client ab Werk als Netz (`203.0.113.0/24`, bei IPv6 ein /48) und als Pseudonym. Das Pseudonym ist pro Website verschieden: Zwei Websites können ihre Besucher:innen darüber nicht abgleichen.
 
-Volle Adressen bekommt eine Sitzung nur, wenn der Schlüssel `addresses:full` für die Website erlaubt und die Sitzung mit `"addresses":"full"` geöffnet wird. Kläre vorher, ob du sie deinen Kund:innen zeigen darfst. Das Gateway liefert eine Adresse nur, solange es sie speichert (`retention.raw_ip_days`).
+Volle Adressen bekommt eine Sitzung nur, wenn der Schlüssel `addresses:full` für die Website erlaubt und die Sitzung mit `"addresses":"full"` geöffnet wird. Kläre vorher, ob du sie deinen Kund:innen zeigen darfst. Das Gateway liefert eine Adresse nur, solange es sie speichert (`storage.retention.raw_ip_days`).
 
 ## Wenn eine Website den Besitzer wechselt
 

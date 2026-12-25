@@ -137,7 +137,7 @@ contracts/             schemas, docs, golden vectors, test keys, OpenAPI
   envelope.md auth.md signal.md seclang-subset.md stream.md cosign.md
   *.schema.json        envelope, signal, feedback, ack, submission, checkpoint,
                        rule-bundle, withdrawal, stream, events, results
-  config/              schild.yaml and lab.yaml schemas + examples
+  config/              settings of the gateway with their scope; lab.yaml schema + example
   api/                 client-dashboard and lab-dashboard OpenAPI 3.1 + fixtures
   vectors/             >= 5 valid and >= 10 invalid vectors per contract
   testkeys/            TEST ONLY keys (refused by release builds)

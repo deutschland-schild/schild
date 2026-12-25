@@ -38,7 +38,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 ## 3. Interfaces & Configuration
 
 - **Caddyfile:** `schild`, `schild { name <website> }`, `schild { rules { <repo> off|detect|block } }`, `schild off`.
-- **Config (`schild.yaml`):** `upstream.site_hosts`. In Caddy's JSON: `apps.schild.modules.monitoring`, key `websites.max_tracked` (default `32`, max `4096`).
+- **Config (Caddyfile):** the site blocks, and `schild { monitoring { websites { max_tracked N } } }` (default `32`, max `4096`).
 - **APIs:** Dashboard `GET /api/v0/websites`, `GET/PUT/DELETE /api/v0/routes`; Agent `GET /agent/v0/websites`; Integration `GET /integration/v0/website`.
 - **Contracts:** [`contracts/website-scope.md`](../../contracts/website-scope.md), [`contracts/cluster.md`](../../contracts/cluster.md) (§4a, §5 `routes`), `contract/websites/`, `contract/routes/`.
 
@@ -52,7 +52,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 ## 5. Known Gaps & Non-Goals
 
-- Declarative `sites[]` list in `schild.yaml` (`unknown_host: reject`, `redirect_aliases: 308`) is not built; websites come from the Caddyfile.
+- A declarative list of websites (`sites[]`, `unknown_host: reject`, `redirect_aliases: 308`) is not built; websites come from the Caddyfile.
 - General per-website settings (`behaviour.block_scope`, per-website scenario thresholds, per-website `rate_limits` by website ID instead of single `Host`, per-website `privacy` erasure) and v2 cluster records are not built yet.
 - Dashboard UI does not yet expose CRUD for website-scoped own IPs or website-scoped manual blocks (Integration API only).
 

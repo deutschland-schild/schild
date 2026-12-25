@@ -23,7 +23,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
   - Closed action catalogue (`contracts/audit-actions.json`) enforced by `TestAuditActions` against all registered API routes and CLI subcommands.
 - **Read-only host server check (`contracts/host-check.md`, `gateway/internal/feature/servercheck/host_check`, `gateway/internal/feature/servercheck`):**
   - `schild check` inspects distribution EOL, kernel, pending security updates (`apt`/`dnf` read-only cache as `nobody`), open ports, IPv4/IPv6 firewall, SSH config/failures, TLS cert expiry, runtime/CMS versions (`WordPress`, `TYPO3`, `Laravel`, `Nextcloud`), and log hygiene (Docker/journald/logrotate). Never modifies host state outside its report directory (`keep_reports`, default 30).
-  - The gateway shows the reports without an entry in the config: the module `schild.servercheck` runs in every build that has it. Its settings lie in Caddy's JSON at `apps.schild.modules.servercheck`, not in `schild.yaml`.
+  - The gateway shows the reports without an entry in the config: the module `schild.servercheck` runs in every build that has it. Its settings are the block `servercheck` of the global option `schild`.
   - `schild check install` installs systemd service/timer/path units (`"Jetzt prüfen"` trigger via `SCHILD_HOST_CHECK_TRIGGER`).
   - Operators accept findings (`POST /api/v0/hosts/{id}/findings/accept`); in a cluster, gateway reports and `host_accepted` entries sync across all nodes (`Cluster › Server-Checks`).
 - **Release packaging (`.github/workflows/release.yml`, `gateway/deploy/release/`):**
@@ -32,7 +32,7 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 ## 3. Interfaces & Configuration
 
 - **Config (Caddyfile, `schild { audit_log { … } }`):** `keep_days` (a reload changes it), `stream` (needs a restart).
-- **Config (Caddy's JSON, `apps.schild.modules.servercheck`):** `report_dir`, `keep_reports`, `agents.*` (refused, see section 5).
+- **Config (Caddyfile, `schild { servercheck { … } }`):** `report_dir`, `keep_reports`, `agents.*` (refused, see section 5).
 - **CLI:** `schild audit [--website] [--token] [--action] [--since] [--json]`, `schild audit check`, `schild check [...]`, `schild check install|uninstall`.
 - **APIs:** Dashboard `GET /api/v0/audit`, `/api/v0/hosts*`; Agent `GET /agent/v0/audit`; Integration `GET /integration/v0/changes`.
 - **Contracts:** [`contracts/audit.md`](../../contracts/audit.md), [`contracts/audit-actions.json`](../../contracts/audit-actions.json), [`contracts/host-check.md`](../../contracts/host-check.md).
@@ -45,7 +45,6 @@ Combines operational accountability (tamper-checked audit log), proactive host h
 
 ## 5. Known Gaps & Non-Goals
 
-- `config.apply` covers `schild.yaml` and the Caddyfile. A change of the settings of a module in Caddy's JSON leaves no entry yet.
 - **`schild-agent` (remote app-VM host checks)** is built only with `--build-arg AGENT=1` and refused by release gateways: the module checks `servercheck.agents` for every config, at a start, a reload and in `schild preflight`, also while the server check is off.
 - Several non-SQLite writes (manual/agent blocks, distributed wave end, host-check ops, request-ring erasure) record audit entries immediately after the state mutation rather than inside one SQLite transaction (`contracts/audit.md` §11); rule-exception `cause` links and per-website audit timelines are not built yet.
 - Apt `Release` file does not yet include a `Valid-Until` header; `dnf`/RPM packages are not built yet.

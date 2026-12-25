@@ -27,7 +27,7 @@ Gives website operators visibility and deterministic per-website control over se
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddy's JSON, `apps.schild.modules.bots`, not `schild.yaml`):** `ranges_fetch` (default `true`), `verify.ranges` (default `true`), `verify.fcrdns` (default `false`). A change needs a reload.
+- **Config (Caddyfile, `schild { bots { … } }`):** `ranges_fetch` (default `true`), `verify.ranges` (default `true`), `verify.fcrdns` (default `false`), `robots_upstream` (where the `robots.txt` of the websites is read when it is not the backend Schild finds in the Caddyfile). A change needs a reload.
 - **APIs:** Dashboard `GET/PUT /api/v0/websites/{website}/crawlers`, bot overview endpoints; Agent `GET/POST /agent/v0/crawlers` (`crawlers:write`), `GET /agent/v0/bots`.
 - **Contracts:** [`contracts/bot-catalogue.schema.json`](../../contracts/bot-catalogue.schema.json), [`contracts/bot-match.schema.json`](../../contracts/bot-match.schema.json), [`contracts/crawler-policy.schema.json`](../../contracts/crawler-policy.schema.json).
 

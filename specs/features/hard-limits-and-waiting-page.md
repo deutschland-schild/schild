@@ -25,7 +25,7 @@ Protects the gateway and backend applications from resource exhaustion (body flo
   - Expensive phases (>64 args, >4 KiB target+Host, >32 KiB text body) use at most half the slots and 2 per client (4× for CGNAT/mobile), plus a memory budget (~96 KiB/arg, half of `GOMEMLIMIT`).
   - Timeout (`waf.eval_timeout_ms`, default `1000 ms`, plus 4 ms/KiB text body up to 10 s) cancels Coraza between rules and returns `503` — never passes uninspected.
 - **Body, waiting-request & connection budgets (`contract/bodylimit`):**
-  - Bodies >128 KiB spool to `<storage.path>/tmp`; stalled bodies below minimum rate abort with `400`.
+  - Bodies >128 KiB spool to `<data_dir>/tmp`; stalled bodies below minimum rate abort with `400`.
   - Memory-derived defaults: `hot_path.requests.max_waiting` = quarter of memory at 128 KiB (`4096` at 2 GiB); `hot_path.connections.max_open` = quarter of memory at 64 KiB (`8192` at 2 GiB).
   - Pre-TLS connection limits (`gateway/internal/feature/hot_path/impl/admission/connlimit`): evicts oldest idle (>5 s) connection before closing new connections.
   - `GOMEMLIMIT` auto-set at startup to `min(80% total, total - 256 MiB)` (half below 512 MiB) unless explicitly set in env.

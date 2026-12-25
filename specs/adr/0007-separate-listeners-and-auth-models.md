@@ -20,12 +20,12 @@ Every operational surface uses its own listener, URL prefix, bind policy, and au
 
 | Surface | Default / Config | Auth model | Bind policy |
 | --- | --- | --- | --- |
-| Public traffic | `:80`/`:443` (ingress) or `listen.proxy` (`:8080`) | Public visitor traffic | Public |
+| Public traffic | `:80`/`:443` (ingress) or a site on `:8080` behind a web server | Public visitor traffic | Public |
 | Dashboard API | `dashboard.listen` (`127.0.0.1:8788`, `/api/v0`) | Argon2id password, `schild_session` cookie + `X-CSRF-Token` + Origin/Host check | Loopback by default; non-loopback requires TLS 1.3 (`dashboard.tls`); wildcard plain HTTP refused without `SCHILD_DASHBOARD_ANY_INTERFACE=1` |
 | Agent API | `listen` of the module `agentapi` (`127.0.0.1:8789`, `/agent/v0`) | Host-created bearer tokens (`sat1_`, SHA-256 stored, single scope) | Loopback by default (`0.0.0.0` in container or with `SCHILD_AGENT_API_ANY_INTERFACE=1`) |
 | Integration API | `listen` of the module `integrationapi` (`127.0.0.1:8790`, `/integration/v0`, off by default) | Portal key (`spk1_`) → short website-scoped session (`sst1_`) | Loopback or private IP with mandatory TLS; refuses browser `Origin` |
 | Metrics | `metrics.listen` (`127.0.0.1:9101`) | Read-only `/metrics`, `/healthz`, `/readyz` | Loopback / internal |
-| Readiness | `listen.health` (optional, e.g. `:8081`) | Unauthenticated `/readyz`, `/health`, `/healthz` + PROXY protocol v1/v2 | Private network (load balancers) |
+| Readiness | `health_listen` (optional, e.g. `:8081`) | Unauthenticated `/readyz`, `/health`, `/healthz` + PROXY protocol v1/v2 | Private network (load balancers) |
 | Cluster mesh | `cluster.listen` (private IP) | Mutual TLS 1.3 with Ed25519 node keys + group secret admission | Private network only |
 
 ## Consequences

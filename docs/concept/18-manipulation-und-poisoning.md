@@ -286,7 +286,7 @@ feedback_policy: narrow_only     # narrow_only | auto_downgrade (heuristic/behav
 expires: 2027-01-24T00:00Z
 ```
 
-Der **Validator im Gateway** (Ergänzung zu 15-K7) lehnt Fernregeln ab, die `REMOTE_ADDR`, `@ipMatch*`, `@geoLookup` oder `SERVER_NAME`/`REQUEST_HEADERS:Host` enthalten, denen `class` fehlt oder deren `max_action` die Belegstufe übersteigt. Dazu kommt in `schild.yaml` (13):
+Der **Validator im Gateway** (Ergänzung zu 15-K7) lehnt Fernregeln ab, die `REMOTE_ADDR`, `@ipMatch*`, `@geoLookup` oder `SERVER_NAME`/`REQUEST_HEADERS:Host` enthalten, denen `class` fehlt oder deren `max_action` die Belegstufe übersteigt. Dazu kommt in der Konfiguration (13, Skizze):
 
 ```yaml
 ingress:

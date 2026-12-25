@@ -27,10 +27,10 @@ Quellcode und Releases liegen auf GitHub: [github.com/deutschland-schild/schild]
 
 | Weg | Für wen | Was du bekommst |
 | --- | --- | --- |
-| **Docker** | Server mit Docker, der Standardweg; auch für Kamal | das Image `ghcr.io/deutschland-schild/schild:0.1.0-alpha.17` für amd64 und arm64 und die Start-Konfiguration `schild.yaml` |
+| **Docker** | Server mit Docker, der Standardweg; auch für Kamal | das Image `ghcr.io/deutschland-schild/schild:0.1.0-alpha.17` für amd64 und arm64 und ein Caddyfile als Start-Konfiguration |
 | **Paket (apt)** | Debian 12 und 13, Ubuntu 22.04 und 24.04, ohne Docker | das Paket `schild` aus dem Repository `pkg.deutschland-schild.de`: dasselbe Binary, die systemd-Units und die Geodaten. Updates kommen über apt |
 | **Binary mit systemd** | andere Linux-Server ohne Docker | ein Archiv mit dem Binary `schild`, den systemd-Units `schild.service` und `schild-firewall.service`, den Geodaten für die Länderanzeige (`geo/`), einer kurzen `README.txt` und den Lizenztexten (`LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES`) |
-| **Docker Compose** | Entwicklungsrechner und Setups, die schon mit Compose laufen | zwei Dateien aus `gateway/deploy/quickstart/`: `compose.yaml` und `schild.yaml`. Die Fassung für den Wechsel von Caddy liegt in `gateway/deploy/quickstart/caddy/` |
+| **Docker Compose** | Entwicklungsrechner und Setups, die schon mit Compose laufen | zwei Dateien aus `gateway/deploy/quickstart/`: `compose.yaml` und `Caddyfile`. Die Fassung für den Wechsel von Caddy liegt in `gateway/deploy/quickstart/caddy/` |
 
 Das Image ist mit cosign signiert und bringt eine Stückliste (SBOM) mit. Für die Archive und Pakete hängen die Prüfsummen am Release (`checksums.txt`, SHA-256), mit cosign signiert (`checksums.txt.sigstore.json`). Das apt-Repository ist signiert, apt prüft das bei jedem Abruf. Zu Image, Archiven und Paketen gibt es einen signierten Herkunftsnachweis, den `gh attestation verify` prüft. Wie du Signatur und Nachweis prüfst, steht in den Hinweisen zum [Release](https://github.com/deutschland-schild/schild/releases).
 
@@ -83,17 +83,19 @@ Dein laufender Caddy übernimmt die Änderung erst bei einem Reload oder Neustar
 
 ### Mit Docker
 
-Das ist der Standardweg. Geh in den Ordner, in dem dein Caddyfile liegt, und lade die Start-Konfiguration. Ändern musst du daran nichts:
+Das ist der Standardweg. Geh in den Ordner, in dem dein Caddyfile liegt, und lade die Start-Konfiguration von Schild. Sie heißt hier `schild.Caddyfile`, enthält die Einstellungen von Schild und bindet dein Caddyfile ein:
 
 ```bash
-curl -fsSLo schild.yaml https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/caddy/schild.yaml
+curl -fsSLo schild.Caddyfile https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/caddy/Caddyfile
 ```
+
+Ändern musst du daran nur etwas, wenn dein Caddyfile mit globalen Optionen beginnt, einem Block `{ … }` ohne Namen davor. Caddy erlaubt davon nur einen. Setz dann den Block `schild { … }` aus `schild.Caddyfile` in deinen und lösch die globalen Optionen in `schild.Caddyfile`.
 
 Lass Schild dein Caddyfile prüfen. Mit `--adapt-only` sieht der Befehl nur das Caddyfile an. Die Ausgabe zählt deine Websites auf und nennt die Zeilen, die noch fehlen. Trag sie ein und wiederhole den Befehl, bis die Ausgabe `result: PASS (Caddyfile)` meldet:
 
 ```bash
 docker run --rm \
-  -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" \
+  -v "$PWD/schild.Caddyfile:/etc/schild/Caddyfile:ro" \
   -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   ghcr.io/deutschland-schild/schild:0.1.0-alpha.17 ingress validate --adapt-only
 ```
@@ -104,7 +106,7 @@ Kopiere Caddys Zertifikate in ein eigenes Volume für Schild. `caddy_data` ist d
 docker run --rm -v caddy_data:/from:ro -v schild-data:/to caddy:2 sh -c \
   'mkdir -p /to/caddy && cp -a /from/caddy/. /to/caddy/ && chmod 700 /to/caddy && chown -R 65532:65532 /to'
 docker run --rm --read-only --cap-drop ALL \
-  -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" \
+  -v "$PWD/schild.Caddyfile:/etc/schild/Caddyfile:ro" \
   -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
   ghcr.io/deutschland-schild/schild:0.1.0-alpha.17 ingress validate
@@ -119,7 +121,7 @@ docker run -d --name schild --restart unless-stopped \
   --add-host host.docker.internal:host-gateway \
   -p 80:80 -p 443:443 -p 127.0.0.1:8788:8788 -p 127.0.0.1:8789:8789 \
   -e SCHILD_DASHBOARD_ANY_INTERFACE=1 \
-  -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" \
+  -v "$PWD/schild.Caddyfile:/etc/schild/Caddyfile:ro" \
   -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
   ghcr.io/deutschland-schild/schild:0.1.0-alpha.17
@@ -209,7 +211,7 @@ sudo systemctl daemon-reload
 
 Die Geodaten braucht Schild für die Länderanzeige. Ohne sie läuft Schild auch, zeigt keine Länder und meldet im Dashboard, dass die Geodaten fehlen.
 
-`schild init --caddyfile` liest dein Caddyfile, schreibt `/etc/schild/schild.yaml` und nennt dir die Zeilen, die im Caddyfile noch fehlen, und die Befehle für die nächsten Schritte. Trag die Zeilen ein:
+`schild init --caddyfile` liest dein Caddyfile und schreibt `/etc/schild/Caddyfile`. Darin stehen die Einstellungen von Schild, und es bindet dein Caddyfile ein. Der Befehl nennt dir die Zeilen, die in deinem Caddyfile noch fehlen, und die nächsten Schritte. Hat dein Caddyfile schon globale Optionen, sagt er dir, dass der Block `schild { … }` dorthin gehört. Trag die Zeilen ein:
 
 ```bash
 sudo /usr/local/bin/schild init --caddyfile /etc/caddy/Caddyfile
@@ -251,10 +253,12 @@ Für Setups, in denen dein Caddy als Container läuft. Die Compose-Datei beschre
 ```bash
 mkdir schild && cd schild
 curl -fsSLO https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/caddy/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/caddy/schild.yaml
+curl -fsSLO https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/caddy/Caddyfile
 ```
 
-Trag in einer Datei `.env` ein, wo dein Caddyfile liegt und wie das Volume heißt, das dein Caddy unter `/data` einbindet (`docker volume ls` zeigt es):
+Das geladene `Caddyfile` enthält die Einstellungen von Schild und bindet deines ein. Beginnt deines mit globalen Optionen, einem Block `{ … }` ohne Namen davor, setzt du den Block `schild { … }` dort hinein und löschst die globalen Optionen im geladenen `Caddyfile`.
+
+Trag in einer Datei `.env` ein, wo dein eigenes Caddyfile liegt und wie das Volume heißt, das dein Caddy unter `/data` einbindet (`docker volume ls` zeigt es):
 
 ```bash
 cat > .env <<'EOF'
@@ -292,7 +296,7 @@ Zertifikate, die bald ablaufen, erneuert jetzt Schild, in seinem eigenen Speiche
 
 ### Zurück zu Caddy
 
-1. Setz im Caddyfile im Snippet `(schild)` ein `#` vor die Zeile `schild`. Caddy kennt sie nicht und startet sonst nicht. Die Zeilen `import schild` können bleiben, das Snippet ist dann leer. Stehen noch andere `schild`-Zeilen in der Datei, etwa `schild off`, kommt auch vor sie ein `#`.
+1. Setz im Caddyfile im Snippet `(schild)` ein `#` vor die Zeile `schild`. Caddy kennt sie nicht und startet sonst nicht. Die Zeilen `import schild` können bleiben, das Snippet ist dann leer. Stehen noch andere `schild`-Zeilen in der Datei, etwa `schild off` oder der Block `schild { … }` in den globalen Optionen, kommt auch vor sie ein `#`.
 2. Hast du für Schild einen Log-Ordner umgestellt, gib ihn wieder Caddy: `sudo chown -R caddy /var/log/caddy`.
 3. Wechsle zurück zu deinem bisherigen Caddy: `sudo systemctl disable --now schild && sudo systemctl enable --now caddy`, `docker rm -f schild && docker start caddy` oder `docker compose down && docker start caddy`.
 4. Sieh nach, ob Caddy läuft: `systemctl is-active caddy` oder `docker ps --filter name=caddy`. `docker start` meldet auch dann keinen Fehler, wenn Caddy sich gleich wieder beendet, weil das `#` fehlt. `docker logs caddy` zeigt in dem Fall den Grund.
@@ -308,10 +312,10 @@ Schild läuft als Proxy auf Port 8080 und reicht an deine Anwendung weiter. Sola
 Lade die Start-Konfiguration:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/schild.yaml
+curl -fsSLO https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/Caddyfile
 ```
 
-Trag in `schild.yaml` unter `upstream.url` die Adresse deiner Anwendung ein. Läuft sie direkt auf dem Server, erreicht der Container sie unter `http://host.docker.internal:<port>`. Läuft sie in einem Container im selben Docker-Netz, nimmst du deren Namen, zum Beispiel `http://app:3000`.
+Trag im `Caddyfile` ganz unten bei `reverse_proxy` die Adresse deiner Anwendung ein. Läuft sie direkt auf dem Server, erreicht der Container sie unter `host.docker.internal:<port>`. Läuft sie in einem Container im selben Docker-Netz, nimmst du deren Namen, zum Beispiel `app:3000`.
 
 ```bash
 docker run -d --name schild --restart unless-stopped \
@@ -319,7 +323,7 @@ docker run -d --name schild --restart unless-stopped \
   --add-host host.docker.internal:host-gateway \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8788:8788 -p 127.0.0.1:8789:8789 \
   -e SCHILD_DASHBOARD_ANY_INTERFACE=1 \
-  -v "$PWD/schild.yaml:/etc/schild/schild.yaml:ro" \
+  -v "$PWD/Caddyfile:/etc/schild/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
   ghcr.io/deutschland-schild/schild:0.1.0-alpha.17
 docker exec schild schild dashboard setup-code
@@ -358,10 +362,10 @@ Es ist derselbe Container mit denselben Einstellungen, beschrieben in einer `com
 ```bash
 mkdir schild && cd schild
 curl -fsSLO https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/schild.yaml
+curl -fsSLO https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/Caddyfile
 ```
 
-Trag wie beim Weg mit Docker in `schild.yaml` die Adresse deiner Anwendung ein, dann:
+Trag wie beim Weg mit Docker im `Caddyfile` die Adresse deiner Anwendung ein, dann:
 
 ```bash
 docker compose up -d
