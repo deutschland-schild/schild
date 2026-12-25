@@ -1123,17 +1123,17 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
 - [ ] Independent review (tier 3)
 - **State of the tests** (2026-12-24)
   - Everything ran on macOS, and the Go tests ran in short mode.
-  - On `a6d169f4`, the last commit before this note, the whole suite ran without a result from the test cache: the build of the gateway, `mise run //contract:test:vectors`, `contract` with and without the tag `release`, `mise run //gateway:test` (with `internal/core`, `caddyplugin` and the architecture tests), `mise run //lab:test`, `mise run //relay:test`, `mise run //tests/adversaries:test`, the unit tests of `tests/testlab` and `check-specs.py`. All of it passed except one test. `mise run //gateway:test:race` passed on the same commit, and the race detector found nothing.
+  - On `105782f1`, the last commit before this note, the whole suite ran without a result from the test cache: the build of the gateway, `mise run //contract:test:vectors`, `contract` with and without the tag `release`, `mise run //gateway:test` (with `internal/core`, `caddyplugin` and the architecture tests), `mise run //lab:test`, `mise run //relay:test`, `mise run //tests/adversaries:test`, the unit tests of `tests/testlab` and `check-specs.py`. All of it passed except one test. `mise run //gateway:test:race` passed on the same commit, and the race detector found nothing.
   - The one red test is `TestModeIsGone` in `contract/config`, with the tag `release` only. It was red before the rebuild too. A release build refuses the profile `test` with another text than the test expects.
   - Fixed on the way:
-    - On `782fd4d0`, `mise run //gateway:test` stopped before its first test, because two files that need the test harness had no build tag for a release build. This is fixed in `2cf86784` and `fd4a5896`, and `mise run //gateway:test` passed on `fd4a5896`. `mise run //gateway:test:race` had passed on `782fd4d0`.
-    - `TestFirewallBlocksLeaveOutOwnAndCapByPriority` ended before it checked a block, because its stand-in for the hot path was too small. This is fixed in `b35484b6`.
-    - The last run on `a6d169f4` needed no fix.
+    - On `e4eeae97`, `mise run //gateway:test` stopped before its first test, because two files that need the test harness had no build tag for a release build. This is fixed in `0c299180` and `e00f05b3`, and `mise run //gateway:test` passed on `e00f05b3`. `mise run //gateway:test:race` had passed on `e4eeae97`.
+    - `TestFirewallBlocksLeaveOutOwnAndCapByPriority` ended before it checked a block, because its stand-in for the hot path was too small. This is fixed in `916cdf9e`.
+    - The last run on `105782f1` needed no fix.
   - Tests that failed now and then: `TestMonitorPerWebsite` (3 of 1500 runs), `TestNoAttackPassesAReload` (once, on a busy machine) and `TestAccessSiteLock` (once, while its temporary folder was removed). None of them failed in the last two runs. The causes of the first and the third are not known.
   - Skipped in the last two runs:
     - Five tests of `internal/core` that need a variable in the environment: `TestTransferRateOfRequests` and `TestIdleCostOfAGroup`, which measure, and the three `TestMixedVersion…`, which need the test binary of an older build (`scripts/mixed-version-test.sh`). So a group of gateways of different versions is not tested.
     - The tests that short mode leaves out, among them `TestAStopEndsWithAnOpenWebSocket`, the limits of size and memory in `storage/store`, `monitoring` and `behaviour`. `TestFanout10k` of the relay ran with 1000 clients instead of 10000.
   - Not run:
     - `pnpm check` of the dashboards and the build of the website, because `node_modules` is missing in this environment.
-    - The test lab as a stack. One try on `fd4a5896` did not get it to start, because the environment refused a `chmod` on the test keys. So it says nothing about the gateway.
+    - The test lab as a stack. One try on `e00f05b3` did not get it to start, because the environment refused a `chmod` on the test keys. So it says nothing about the gateway.
     - Anything on Linux, with the tests that run there only.
