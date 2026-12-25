@@ -324,7 +324,7 @@ gateway/
     - **The browser check never reacts to an attack wave or to aggressive crawling.** `contracts/human-check.md` and FEAT-08 name both as triggers, and `contract/humancheck` decides by them. The gate never fills the two values (`HumanCheckRequest.DistributedWave` and `AggressiveCrawlHit`), so neither trigger ever fires. The third one, a rate limit that is exceeded in a shared network, works.
       - Before anyone fills them: a wave triggers the check on a website whose browser check is `off` as well, and `off` is the default. Visitors would see the check on websites where nobody switched it on.
       - To decide: does a wave trigger it everywhere, only where the check is on, or not at all? And does aggressive crawling trigger it, as the mode `findings` says? What is dropped leaves the contract, the vectors and FEAT-08 too.
-    - **The counts of a rate limit can move to another limit.** They lie under the client and the position of the limit in the list (`bucketKey` in `feature/behaviour/impl/behaviour_engine/rate.go`), not under its id. After a limit is added in front of others or removed, a client goes on under another limit with the count of the one that had the position before: it is refused too early or too late, until the count has refilled.
+    - **The counts of a rate limit could move to another limit.** *Fixed on 2026-12-25: they lie under the id, and for a limit without one under what it says.* They lay under the client and the position of the limit in the list (`bucketKey` in `feature/behaviour/impl/behaviour_engine/rate.go`), not under its id. After a limit is added in front of others or removed, a client goes on under another limit with the count of the one that had the position before: it is refused too early or too late, until the count has refilled.
       - Agreed in principle, after the moves: count under the id of the limit. The count lies in memory only, so nothing has to be migrated.
       - The id alone is not enough: a limit in the config without an `id` gets one from its position (`config-1`, `config-2`, in `feature/behaviour/config`). Such a limit needs a key made of what it says (route, methods, limit), or the `id` becomes mandatory.
 
@@ -332,7 +332,7 @@ gateway/
     - It also reads the file from disk: after a change in `rules.d` the hash can be that of a `schild.yaml` that was edited and never loaded.
     - Set it when a config takes effect (`SiteChange.Apply`), from the text that was loaded, and keep that text for `rules.d`. With a test that reloads a changed file.
   - *`monitoring`, to simplify later:* `MonitoringState.Destruct` leaves the files open when a config was started, because Caddy could clean up the module before the gateway. The core now always stops the gateway first, so `Destruct` can close them in every case.
-  - *Findings in `export` (LATER, each fix a commit of its own):* from the review of the model feature. B1 to B6 were there before the features became modules, N1 and C1 came with the moves.
+  - *Findings in `export` (all fixed on 2026-12-25, each in a commit of its own):* from the review of the model feature. B1 to B6 were there before the features became modules, N1 and C1 came with the moves.
     - **B1: blocked events go to OTLP as INFO.** `otlpSeverity` looks for outcomes that start with `blocked_`, as requests have them. Events say `blocked`. Treat that as WARN, and test with an event the gate writes: the test today uses an outcome no event has.
     - **B2: NATS counts records as dropped that arrive later.** While the connection is down, nats.go keeps messages in a buffer of 8 MB and sends them after the reconnect. `nats.ReconnectBufSize(-1)` makes the number right, and fewer records arrive after a short outage.
     - **B3: Stop does not interrupt a NATS server that does not answer.** `Connect` and the plain `Send` ignore the context, so Stop takes its full five seconds and the last count is lost. `Connect(ctx) error`, and a flush that ends with the context.
@@ -477,13 +477,14 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [ ] `waf`: the rule exceptions out of `internal/app`; `waf_crs`, `waf_crowdsec` and `waf_local` as modules
 - [x] `behaviour` with `blocks`: `schild.behaviour`
 - [ ] `behaviour`: its routes out of the dashboard (`behaviour.Rules`), and its settings out of `internal/app`
-- [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
+- [x] The counts of a rate limit stay with it (list "TODO", "Older bugs")
+- [ ] TO DISCUSS: the browser check never reacts to an attack wave or to aggressive crawling (list "TODO", "Older bugs")
 - [x] `config_sha256` after a reload: the config version is made from the settings that are loaded
 - [x] The settings of every module lie in Caddy's JSON (`apps.schild.modules.<name>`), no longer in `schild.yaml`
 - [x] A reload with another `data_dir` is refused by name. In a Caddy with the plugin it started a second, empty gateway
 - [x] A change of the settings of a module leaves an entry in the audit log, and they lie in the Caddyfile that `schild reload` reads
 - [x] Phase 5: the Caddyfile is the only configuration, `schild.yaml` is gone
-- [ ] LATER: B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
+- [x] B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
 - [x] `monitoring`: `schild.monitoring`. Without it the gateway counts nothing
 - [x] `agentapi` and `dashboard`: `schild.agentapi`, `schild.dashboard`.
 - [ ] `agentapi` and `dashboard`: `SchildCore.ForAgentAPI` and `ForDashboard` go; whether the pages the agent API and the integration API share with the dashboard stay in it
