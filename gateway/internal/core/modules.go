@@ -44,7 +44,6 @@ type moduleSet struct {
 	// loadsSiteBlocks are those that change their site blocks while the gateway runs, by ID.
 	loadsSiteBlocks       map[string]modules.LoadsSiteBlocks
 	usesSettings          []modules.UsesSettings
-	changesSettings       []modules.ChangesSettings
 	checksChangedSettings []modules.ChecksChangedSettings
 	reloadsOnSignal       []modules.ReloadsOnSignal
 	pausesChanges         []modules.PausesChangesDuringReload
@@ -81,8 +80,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 			}
 			return gw.Config()
 		},
-		UpdateSettings: gw.updateSettings,
-		SchildYAML:     gw.schildYAML,
+		SchildYAML: gw.schildYAML,
 	}
 }
 
@@ -114,9 +112,6 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 	if err := set.connect(); err != nil {
 		return nil, err
 	}
-	if gw.modules.Load() == nil {
-		set.changeSettings(next) // the check of a reload has done it
-	}
 	if err := set.load(ctx); err != nil {
 		return nil, err
 	}
@@ -136,7 +131,6 @@ func (set *moduleSet) connect() (err error) {
 		return err
 	}
 	set.usesSettings = set.running.FindAll[modules.UsesSettings]()
-	set.changesSettings = set.running.FindAll[modules.ChangesSettings]()
 	set.checksChangedSettings = set.running.FindAll[modules.ChecksChangedSettings]()
 	set.reloadsOnSignal = set.running.FindAll[modules.ReloadsOnSignal]()
 	set.pausesChanges = set.running.FindAll[modules.PausesChangesDuringReload]()

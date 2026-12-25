@@ -10,6 +10,7 @@ import (
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -49,7 +50,8 @@ func (s *StorageService) sumOfSettings() string {
 	settings := struct {
 		*contractconfig.Site
 		Behaviour *behaviour.SettingsInForce `json:"behaviour"` // null without the module
-	}{Site: s.core.Config()}
+		Retention retention.RetentionInForce `json:"retention"`
+	}{Site: s.core.Config(), Retention: s.Retention()}
 	if s.behaviour != nil {
 		in := s.behaviour.Settings()
 		settings.Behaviour = &in

@@ -86,10 +86,6 @@ type SchildCore struct {
 	// SchildYAML is the text of schild.yaml, as the start or the last reload loaded it. Nobody
 	// changes it.
 	SchildYAML func() []byte
-	// UpdateSettings is for a module that ChangesSettings. It runs update, which gets the
-	// values of the config file, and puts the settings in force that the modules make of them
-	// then. No reload and no other update runs meanwhile. An error of update changes nothing.
-	UpdateSettings func(ctx context.Context, update func(file *config.Site) error) error
 	// NoListeners: a module opens none of its own (tests).
 	NoListeners bool
 	Log         *slog.Logger

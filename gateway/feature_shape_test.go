@@ -174,7 +174,6 @@ var askedOfAnyModule = map[string]string{
 	"SchildServiceFactory":      "every module is one",
 	"SchildService":             "every module builds one",
 	"ChangesCaddyConfig":        "any module may have a part in the config of Caddy",
-	"ChangesSettings":           "any module may let people change settings of schild.yaml, today only storage does",
 	"ChecksCaddyConfig":         "any module may refuse a config of Caddy",
 	"ChecksChangedSettings":     "any module may let people change its settings while the gateway runs, today only behaviour does",
 	"ChecksOwnListener":         "any module may refuse the listener it would open, today only dashboard does",

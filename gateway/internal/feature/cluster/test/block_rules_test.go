@@ -28,6 +28,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -1313,7 +1314,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		}
 	}
 	// An old incident that retention shortened, with no block: nobody is released.
-	old := time.Now().Add(-time.Duration(h.Gateway.Config().Retention.RawIPDays+1) * 24 * time.Hour)
+	old := time.Now().Add(-time.Duration(h.Module[storage.Storage]().Retention().RawIPDays+1) * 24 * time.Hour)
 	const short = "198.51.101.0"
 	if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: "K7QM-AAA2", Time: old, IP: short, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
 		t.Fatal(err)

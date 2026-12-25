@@ -321,6 +321,6 @@ var errShortened = errors.New("the address of the incident is shortened")
 // its /48. An old one that still reads as a whole address was not
 // shortened yet.
 func (s *DashboardService) shortened(in *stored_events.Incident, ip netip.Addr, now time.Time) bool {
-	days := s.config().Retention.RawIPDays
+	days := s.storage.Retention().RawIPDays
 	return in.Time.Before(now.Add(-time.Duration(days)*24*time.Hour)) && clientip.Truncate(ip) == ip.Unmap()
 }

@@ -65,6 +65,7 @@ type AgentAPIService struct {
 	// monitoring that counts; of the others each but geo is nil in a build without the
 	// module. The blocks are in Blocks.
 	store              *store.Store
+	storage            storage.Storage
 	eventLog           events.EventLog
 	auditLog           audit_log.AuditLog
 	monitor            monitoring.Monitor
@@ -110,7 +111,7 @@ func (s *AgentAPIService) Connect(builtModules modules.BuiltModules) error {
 	if err != nil {
 		return err
 	}
-	s.store = found.Database()
+	s.store, s.storage = found.Database(), found
 	errs := make([]error, 15)
 	var counting monitoring.Monitoring
 	counting, errs[0] = builtModules.FindOrAbsent(monitoring.NoMonitoring)

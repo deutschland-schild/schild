@@ -86,7 +86,7 @@ func (s *DashboardService) privacySearch(w http.ResponseWriter, r *http.Request)
 	out := privacySummary{IP: ip.String(), Events: sum.Events, Sessions: sum.Sessions, Incidents: sum.Incidents,
 		FirstSeen: timeTextOrNil(sum.FirstSeen), LastSeen: timeTextOrNil(sum.LastSeen), Allowlisted: s.allowlisted(ip)}
 	if !sum.Untruncated.IsZero() {
-		days := s.config().Retention.RawIPDays
+		days := s.storage.Retention().RawIPDays
 		out.IPTruncatedAfter = timeTextOrNil(sum.Untruncated.Add(time.Duration(days) * 24 * time.Hour))
 	}
 	writeJSON(w, 200, out)

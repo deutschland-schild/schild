@@ -27,7 +27,7 @@ func TestSiteExampleT0(t *testing.T) {
 	if s.Profile != "test" || s.Mode != "observe" {
 		t.Fatal("test profile")
 	}
-	if s.Retention.RawIPDays != 7 || s.Listen.Proxy != "0.0.0.0:8080" {
+	if s.Listen.Proxy != "0.0.0.0:8080" {
 		t.Fatal("values")
 	}
 }
@@ -191,13 +191,10 @@ func TestSchemaErrors(t *testing.T) {
 
 // v0.4 (MVP-21): monitoring is on by default; the ring order is checked in
 // code too. v0.4 addendum: WAF evaluation keys default as documented.
-func TestRetentionAndEvalDefaults(t *testing.T) {
+func TestEvalDefaults(t *testing.T) {
 	s, err := LoadSite(examples + "schild.production.yaml")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if s.Retention.RawIPDays != 14 || s.Retention.EventsDays != 14 { // D51
-		t.Fatalf("retention defaults: %+v", s.Retention)
 	}
 	if s.WAF.QueueWaitMS != 100 || s.WAF.MaxConcurrentEvals != 0 {
 		t.Fatalf("waf eval defaults: %+v", s.WAF)

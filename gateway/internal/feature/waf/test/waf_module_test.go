@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -155,8 +156,8 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		}
 		h = apptest.New(t, apptest.Options{Dir: h.Dir})
 		w := h.Module[*impl.WAFService]()
-		if s := w.State(rules.RepoCRS); s != want || apptest.SettingsDropped(h.Gateway) || h.Gateway.Config().Retention.EventsDays != 9 {
-			t.Fatalf("state %q, want %q; dropped %v, retention %+v", s, want, apptest.SettingsDropped(h.Gateway), h.Gateway.Config().Retention)
+		if s := w.State(rules.RepoCRS); s != want || apptest.SettingsDropped(h.Gateway) || h.Module[storage.Storage]().Retention().EventsDays != 9 {
+			t.Fatalf("state %q, want %q; dropped %v, retention %+v", s, want, apptest.SettingsDropped(h.Gateway), h.Module[storage.Storage]().Retention())
 		}
 		if old, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), apptest.OverlayKey); err != nil || string(old) != overlay {
 			t.Fatalf("the overlay is another one: %s %v", old, err)

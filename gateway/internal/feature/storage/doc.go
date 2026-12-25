@@ -39,8 +39,7 @@
 //   - retention shortens addresses, deletes what is too old, and then the oldest rows
 //     until the file is small enough. It writes what it takes from people, such as an own
 //     IP whose time is over, into the audit log.
-//   - What people change of the retention lies on top of schild.yaml (modules.ChangesSettings)
-//     and is shared with the group. retention.RuntimeConfigStore keeps it.
+//   - What people change of the retention counts where the config says nothing, and is shared with the group. retention.RuntimeConfigStore keeps it.
 //   - The log of settings has an entry for each start and each change, by a sum over the
 //     settings of schild.yaml, of schild.behaviour and of schild.waf. One that changes nothing
 //     has none.

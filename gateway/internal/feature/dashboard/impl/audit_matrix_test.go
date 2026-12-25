@@ -677,7 +677,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("updateSettings", func(t *testing.T) {
-		was := h.Gateway.Config().Retention.RawIPDays
+		was := h.Module[*storage.StorageService]().Retention().RawIPDays
 		body := map[string]any{"retention": map[string]any{"raw_ip_days": 3}}
 		m.call(t, "PATCH", "/settings", body, 200)
 		m.entries(t, "updateSettings", want{Action: "settings.set", Subject: "*", Fields: map[string]field{

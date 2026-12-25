@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -42,7 +43,7 @@ func works(database *store.Store) bool {
 // stops, and not before.
 func TestDatabaseClosesWithTheLastConfig(t *testing.T) {
 	state := openState(t, testCore(t))
-	before, after := NewStorageService(state), NewStorageService(state)
+	before, after := NewStorageService(storage_config.StorageConfig{}, state), NewStorageService(storage_config.StorageConfig{}, state)
 	if before.Database() != after.Database() {
 		t.Fatal("a reload opens the database again")
 	}
@@ -64,7 +65,7 @@ func TestDatabaseClosesWithTheLastConfig(t *testing.T) {
 // A config that is refused never starts. Its database closes all the same.
 func TestDatabaseOfARefusedConfigCloses(t *testing.T) {
 	state := openState(t, testCore(t))
-	service := NewStorageService(state)
+	service := NewStorageService(storage_config.StorageConfig{}, state)
 	service.Stop()
 	if !works(service.Database()) {
 		t.Fatal("a service that never started closed the database")
@@ -88,7 +89,7 @@ func TestOpenForReading(t *testing.T) {
 		t.Fatalf("it created %v", files)
 	}
 	state := openState(t, core)
-	service := NewStorageService(state)
+	service := NewStorageService(storage_config.StorageConfig{}, state)
 	service.Start()
 	if err := service.Database().Put(t.Context(), "test", []byte("stored")); err != nil {
 		t.Fatal(err)
@@ -141,7 +142,7 @@ func (n *testNumbers) SetStorageBudget(b monitoring.StorageBudget) { n.got = app
 // The monitoring shows the space on the disk as a hint, and gets every check.
 func TestMonitoringGetsTheDiskBudget(t *testing.T) {
 	state := openState(t, testCore(t))
-	service := NewStorageService(state)
+	service := NewStorageService(storage_config.StorageConfig{}, state)
 	service.monitoring = testMonitoring{Monitoring: monitoring.NoMonitoring, numbers: new(testNumbers)}
 	service.Start()
 	defer service.Stop()

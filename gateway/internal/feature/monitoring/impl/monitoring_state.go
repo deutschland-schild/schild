@@ -155,7 +155,7 @@ func (s *MonitoringState) load(c modules.SchildCore, from storage.Storage) {
 	s.storeBytes.Store(from.Database().SizeBytes())
 	if s.ring != nil {
 		// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
-		retention := c.Config().Retention
+		retention := from.Retention()
 		s.ring.SetKeepHours(min(s.settings.Requests.KeepHours, retention.RawIPDays*24), min(retention.EventsDays, retention.RawIPDays)*24)
 	}
 }
@@ -178,7 +178,6 @@ func (s *MonitoringState) OperatingSystem(ctx context.Context) (monitoring.Opera
 // after load.
 func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 	return func(full bool) GatewayInternals {
-		c := s.core.Load()
 		var in GatewayInternals
 		eventLog := s.connected.Load().events
 		used, capacity := eventLog.Queue()
@@ -192,7 +191,7 @@ func (s *MonitoringState) internals() func(full bool) GatewayInternals {
 			s.storeBytes.Store(s.storage.Database().SizeBytes())
 		}
 		in.StoreBytes = s.storeBytes.Load()
-		in.StoreMaxBytes = int64(c.Config().Retention.MaxSizeMB) << 20
+		in.StoreMaxBytes = int64(s.storage.Retention().MaxSizeMB) << 20
 		in.StoreCapUnreachable = s.storage.SizeCapUnreachable()
 		return in
 	}

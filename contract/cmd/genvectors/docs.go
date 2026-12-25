@@ -126,7 +126,6 @@ func genSiteConfig(g *gen) {
 	m["ingress"] = map[string]any{"trusted_proxies": []string{"127.0.0.1/32", "::1/128"}, "client_ip_headers": []string{"X-Forwarded-For"}}
 	m["waf"] = map[string]any{"request_body_limit_bytes": 13107200, "eval_timeout_ms": 1000}
 	m["storage"] = map[string]any{"path": "/var/lib/schild"}
-	m["retention"] = map[string]any{"raw_ip_days": 7, "events_days": 14, "max_size_mb": 100, "summaries_days": 90}
 	add(true, "", "full", "Every section set explicitly.", m)
 	m = siteConfig()
 	m["profile"] = "test"

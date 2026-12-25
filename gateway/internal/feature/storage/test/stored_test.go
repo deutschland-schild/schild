@@ -69,7 +69,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 		t.Fatal(err)
 	}
 	notes := preflight.DroppedSettings(ctx, apptest.DatabaseOf(h.Gateway), caddymodule.Modules(), filepath.Join(dir, "schild.yaml"))
-	if len(notes) != 1 || !strings.Contains(notes[0], "NOT applied") || !strings.Contains(notes[0], "schild.yaml") {
+	if len(notes) != 1 || !strings.Contains(notes[0], "NOT applied") || !strings.Contains(notes[0], "Caddyfile") {
 		t.Fatalf("notes: %v", notes)
 	}
 	if err := h.Stop(); err != nil {

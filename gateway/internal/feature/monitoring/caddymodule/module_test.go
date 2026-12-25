@@ -28,6 +28,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -107,7 +109,7 @@ func TestWhatTheGatewayHandsOver(t *testing.T) {
 		m := apptest.NumbersOf(h.Gateway).(*impl.Monitor)
 		now := time.Now()
 		m.Sample(now)
-		s, limits, retention := m.Snapshot(now).Schild, apptest.InspectorOf(h.Gateway).EvalLimits(), h.Gateway.Config().Retention
+		s, limits, retention := m.Snapshot(now).Schild, apptest.InspectorOf(h.Gateway).EvalLimits(), h.Module[storage.Storage]().Retention()
 		if s.EvalSlotsMax != int64(limits.MaxConcurrent) || s.EventQueueCapacity < 2 || s.StoreBytes == 0 || s.StoreMaxBytes != int64(retention.MaxSizeMB)<<20 {
 			t.Errorf("%s: %+v", when, s)
 		}
@@ -231,8 +233,7 @@ func TestRefusedConfigs(t *testing.T) {
 // TestRetentionBoundsTheRequests: what people changed of the retention lies in schild.db, so
 // it is known from Load on. Build deletes nothing that it still keeps.
 func TestRetentionBoundsTheRequests(t *testing.T) {
-	gateway, storage := core(t)
-	gateway.Config = func() *config.Site { return &config.Site{Retention: config.Retention{RawIPDays: 1, EventsDays: 1}} }
+	gateway, stored := core(t)
 	c, end := test_config.New(t, gateway)
 	defer end()
 	m := new(caddymodule.MonitoringServiceFactory)
@@ -247,7 +248,7 @@ func TestRetentionBoundsTheRequests(t *testing.T) {
 	if keep() != m.Requests.KeepHours || keep() <= 24 {
 		t.Fatalf("%d hours after Build, want the %d of the settings", keep(), m.Requests.KeepHours)
 	}
-	if err := test_config.Load(t, service, storage); err != nil {
+	if err := test_config.Load(t, service, test_config.StorageThatKeeps(stored.(storage.Storage).Database(), retention.RetentionInForce{RawIPDays: 1, EventsDays: 1})); err != nil {
 		t.Fatal(err)
 	}
 	if keep() != 24 {

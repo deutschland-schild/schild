@@ -155,10 +155,10 @@ asks lies in the folder of that feature, also when the hot path asks it.
   it out. The core does not look for what is stored and would need the missing module, such as an
   access lock. Settings of a module that the build lacks are refused by Caddy, which names the
   module.
-- *Settings people change while the gateway runs* belong to the module they are for. One that
-  changes settings of `schild.yaml` implements `modules.ChangesSettings`, and puts a change in
-  force with `SchildCore.UpdateSettings`. Afterwards it calls `RecordSettings` of the storage,
-  which keeps the log of settings behind the charts.
+- *Settings people change while the gateway runs* belong to the module they are for: it stores
+  the changes and applies them where the config says nothing. A value of the config is fixed, and
+  the module refuses a change of it (`ErrSetInConfig`). After a change it calls `RecordSettings` of
+  the storage, which keeps the log of settings behind the charts.
 
 ### State
 
@@ -262,9 +262,8 @@ column one module that has it.
 | `modules.HasStartOnlySettings` | factory | Names the settings a reload must not change. At a reload, before `Build` | `cluster` |
 | `modules.ConnectsToOthers` | service | Finds the modules it needs. This is the step `Connect`, once for each config | `export` |
 | `modules.LoadsStoredState` | service | Reads what it has stored. This is the step `Load`, once for each config, in the order of `StartSlot` | `allowlist` |
-| `modules.ChangesSettings` | service | Puts what people changed on top of the settings of `schild.yaml`. After `Connect` of the first config, at the check of each reload, and after `SchildCore.UpdateSettings` | `storage` |
 | `modules.ChecksChangedSettings` | service | Refuses the new config when what people changed does not fit it. At a reload, after `Load`, right before the new modules take over | `behaviour` |
-| `modules.UsesSettings` | service | Prepares the settings in force. Between `Load` and `Start`, and after each change | `behaviour` |
+| `modules.UsesSettings` | service | Prepares the settings in force. Between `Load` and `Start` | `behaviour` |
 | `modules.TakesRequests` | service | Takes the requests of the websites. `TakeOver` between `Load` and `Start`, `Ready` whenever somebody asks `/readyz` | `hot_path` |
 | `modules.ProvidesMetricsHandler` | service | Answers on `listen.metrics`. Once, after the first `Start`, when the core opens the port | `metrics` |
 | `modules.RecordsAppliedConfig` | service | Notes which config came into force. After a start and after each reload | `audit_log` |

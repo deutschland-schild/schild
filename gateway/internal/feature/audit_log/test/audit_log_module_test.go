@@ -63,7 +63,7 @@ func TestAGatewayWithoutTheAuditLogTakesChanges(t *testing.T) {
 	days := 5
 	ctx := audit_log.WithOrigin(t.Context(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})
 	err = apptest.ModuleOf[storage.Storage](gw).ChangeRetention(ctx, retention.RetentionRuntimeConfig{RawIPDays: &days})
-	if err != nil || gw.Config().Retention.RawIPDays != days {
+	if err != nil || apptest.ModuleOf[storage.Storage](gw).Retention().RawIPDays != days {
 		t.Fatalf("a change without an audit log: %v", err)
 	}
 	if n, _, err := outbox.CountWaiting(t.Context(), apptest.DatabaseOf(gw)); err != nil || n != 0 {

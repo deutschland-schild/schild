@@ -14,7 +14,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-var file = retention.RetentionConfig{RawIPDays: 14, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}
+var (
+	file     = retention.RetentionConfig{MaxSizeMB: 100}
+	defaults = retention.RetentionInForce{RawIPDays: 14, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}
+)
 
 func openStore(t *testing.T, stored map[string]string) *store.Store {
 	t.Helper()
@@ -46,18 +49,18 @@ func TestLoadTakesOverWhatAnOlderVersionStored(t *testing.T) {
 	const overlay = `{"retention":{"raw_ip_days":3,"summaries_days":200},"rules":{"crs":{"state":"off"}}}`
 	for name, c := range map[string]struct {
 		stored     map[string]string
-		want       retention.RetentionConfig
+		want       retention.RetentionInForce
 		wantStored string
 		notApplied bool
 	}{
-		"nothing stored": {nil, file, "", false},
+		"nothing stored": {nil, defaults, "", false},
 		"the first start": {map[string]string{retention.SharedOverlayKey: overlay},
-			retention.RetentionConfig{RawIPDays: 3, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 200}, `{"raw_ip_days":3,"summaries_days":200}`, false},
+			retention.RetentionInForce{RawIPDays: 3, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 200}, `{"raw_ip_days":3,"summaries_days":200}`, false},
 		"a later start": {map[string]string{retention.SharedOverlayKey: overlay, retention.StoreKey: `{"events_days":30}`},
-			retention.RetentionConfig{RawIPDays: 14, EventsDays: 30, MaxSizeMB: 100, SummariesDays: 90}, `{"events_days":30}`, false},
-		"no part of the retention": {map[string]string{retention.SharedOverlayKey: `{"rules":{"crs":{"state":"off"}}}`}, file, "", false},
-		"an old value not valid":   {map[string]string{retention.SharedOverlayKey: `{"retention":{"raw_ip_days":999}}`}, file, "", true},
-		"a value not valid":        {map[string]string{retention.StoreKey: `{"raw_ip_days":999}`}, file, `{"raw_ip_days":999}`, true},
+			retention.RetentionInForce{RawIPDays: 14, EventsDays: 30, MaxSizeMB: 100, SummariesDays: 90}, `{"events_days":30}`, false},
+		"no part of the retention": {map[string]string{retention.SharedOverlayKey: `{"rules":{"crs":{"state":"off"}}}`}, defaults, "", false},
+		"an old value not valid":   {map[string]string{retention.SharedOverlayKey: `{"retention":{"raw_ip_days":999}}`}, defaults, "", true},
+		"a value not valid":        {map[string]string{retention.StoreKey: `{"raw_ip_days":999}`}, defaults, `{"raw_ip_days":999}`, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			st := openStore(t, c.stored)

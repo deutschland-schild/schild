@@ -29,8 +29,6 @@ import (
 var liveKeys = []string{
 	"audit.keep_days",
 	"listen.proxy",
-	"retention.max_size_mb",
-	"retention.summaries_days",
 	"upstream.timeout_ms",
 	"upstream.url",
 	"waiting_page",
@@ -185,7 +183,6 @@ func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
 	if len(keys) > 0 {
 		return nil, &StartOnlyError{Keys: keys}
 	}
-	gw.modules.Load().changeSettings(next)
 	return &SiteChange{gw: gw, base: base, site: next}, nil
 }
 
@@ -210,7 +207,6 @@ func (c *SiteChange) Apply(ctx context.Context) error {
 			}
 		}
 	}
-	gw.modules.Load().changeSettings(next)
 	prev := gw.Config()
 	gw.base = c.base
 	if !c.routes { // the file may have changes nobody loaded yet

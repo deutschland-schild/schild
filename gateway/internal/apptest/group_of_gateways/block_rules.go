@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -95,7 +96,7 @@ func (g *GroupNode) EndExceptions(t *testing.T, ip string) {
 func (g *GroupNode) AgedIncident(t *testing.T, incident, short, source string) {
 	t.Helper()
 	ctx := context.Background()
-	old := time.Now().Add(-time.Duration(g.H.Gateway.Config().Retention.RawIPDays+1) * 24 * time.Hour)
+	old := time.Now().Add(-time.Duration(g.H.Module[storage.Storage]().Retention().RawIPDays+1) * 24 * time.Hour)
 	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: old, IP: short, Status: "blocked", Sources: []string{source}}); err != nil {
 		t.Fatal(err)
 	}

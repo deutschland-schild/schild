@@ -81,7 +81,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	days(a, n(11), nil)
 	days(b, nil, n(200))
 	onBoth(t, nodes, retention.StoreKey, "two settings changed at the same moment are not both on both gateways", func(g *group_of_gateways.GroupNode) bool {
-		r := g.H.Gateway.Config().Retention
+		r := g.H.Module[storage.Storage]().Retention()
 		return r.EventsDays == 11 && r.SummariesDays == 200
 	})
 	sameStored(t, nodes, retention.StoreKey, "at the end")

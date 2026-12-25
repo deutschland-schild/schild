@@ -1,13 +1,13 @@
 {
   "contract": "website-scope",
-  "description": "Retention.",
+  "description": "The data directory.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"op\":\"scope\",\"path\":\"retention.raw_ip_days\"}",
+  "input_raw": "{\"op\":\"scope\",\"path\":\"storage.path\"}",
   "input_decoded": {
     "op": "scope",
-    "path": "retention.raw_ip_days"
+    "path": "storage.path"
   },
   "expect": {
     "valid": true,

@@ -18,8 +18,13 @@ type Storage interface {
 	// that may go is gone (hint store_cap_unreachable, ADR-0011).
 	SizeCapUnreachable() bool
 
-	// ChangeRetention changes how long data is kept, on top of schild.yaml: the fields that
-	// change sets. It is in force and in the audit log when the call returns, and the group
+	// Retention is how long data is kept: the config, and where it says nothing, what people
+	// changed in the dashboard.
+	Retention() retention.RetentionInForce
+	// FixedRetention are the names of the values the config sets. Nobody can change them.
+	FixedRetention() []string
+	// ChangeRetention changes the values that change sets. retention.ErrSetInConfig: one of
+	// them is fixed. It is in force and in the audit log when the call returns, and the group
 	// gets it. An error means that nothing changed.
 	ChangeRetention(ctx context.Context, change retention.RetentionRuntimeConfig) error
 	// RetentionNotApplied: what people changed before was not valid at the start and is not

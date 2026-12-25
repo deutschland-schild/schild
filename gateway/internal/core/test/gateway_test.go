@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -98,7 +99,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 		t.Fatal(err)
 	}
 	h2 := apptest.New(t, apptest.Options{Dir: dir})
-	if d := h2.Gateway.Config().Retention.RawIPDays; d != 3 {
+	if d := h2.Module[storage.Storage]().Retention().RawIPDays; d != 3 {
 		t.Fatalf("retention after restart: %d", d)
 	}
 }

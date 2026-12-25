@@ -1,12 +1,12 @@
 package impl
 
 import (
-	"context"
 	"testing"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
 
@@ -14,20 +14,11 @@ import (
 // changes nothing has none.
 func TestLogOfSettings(t *testing.T) {
 	core := testCore(t)
-	site := config.Site{Mode: "observe", Retention: config.Retention{RawIPDays: 7, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}}
+	site := config.Site{Mode: "observe"}
 	core.Started = time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
 	core.Config = func() *config.Site { return &site }
 	state := openState(t, core)
 	defer func() { _ = state.Destruct() }()
-	state.core.UpdateSettings = func(_ context.Context, update func(*config.Site) error) error {
-		file := config.Site{Mode: "observe", Retention: config.Retention{RawIPDays: 7, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}}
-		if err := update(&file); err != nil {
-			return err
-		}
-		state.ChangeSettings(&file)
-		site = file
-		return nil
-	}
 	entries := func() int {
 		t.Helper()
 		changes, err := state.database.ConfigChanges(t.Context(), time.Time{}, time.Now().Add(time.Hour), 100)
@@ -37,7 +28,7 @@ func TestLogOfSettings(t *testing.T) {
 		return len(changes)
 	}
 	state.RecordSettings(t.Context()) // before the first config runs there is nothing to note
-	service := NewStorageService(state)
+	service := NewStorageService(storage_config.StorageConfig{Retention: retention.RetentionConfig{MaxSizeMB: 100}}, state)
 	if err := test_config.Load(t, service); err != nil {
 		t.Fatal(err)
 	}
@@ -55,11 +46,11 @@ func TestLogOfSettings(t *testing.T) {
 	if err := service.ChangeRetention(t.Context(), retention.RetentionRuntimeConfig{RawIPDays: &days}); err != nil {
 		t.Fatal(err)
 	}
-	if n := entries(); n != 2 || site.Retention.RawIPDays != days {
-		t.Errorf("%d entries, addresses are kept %d days", n, site.Retention.RawIPDays)
+	if n := entries(); n != 2 || service.Retention().RawIPDays != days {
+		t.Errorf("%d entries, addresses are kept %d days", n, service.Retention().RawIPDays)
 	}
 	days = 999
-	if err := service.ChangeRetention(t.Context(), retention.RetentionRuntimeConfig{RawIPDays: &days}); err == nil || entries() != 2 || site.Retention.RawIPDays != 3 {
-		t.Errorf("a value that is not allowed: %v, %d entries, %+v", err, entries(), site.Retention)
+	if err := service.ChangeRetention(t.Context(), retention.RetentionRuntimeConfig{RawIPDays: &days}); err == nil || entries() != 2 || service.Retention().RawIPDays != 3 {
+		t.Errorf("a value that is not allowed: %v, %d entries, %+v", err, entries(), service.Retention())
 	}
 }

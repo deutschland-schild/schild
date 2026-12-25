@@ -714,7 +714,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g.H.WaitFor(g.Name+" allows the addresses of both sides", func() bool { return allowed(g, "203.0.113.53") && allowed(g, "203.0.113.54") })
 		g.H.WaitFor(g.Name+" holds the settings of both sides", func() bool {
-			r := g.H.Gateway.Config().Retention
+			r := g.H.Module[storage.Storage]().Retention()
 			return r.EventsDays == 11 && r.SummariesDays == 200
 		})
 	}

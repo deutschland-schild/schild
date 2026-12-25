@@ -9,31 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// updateSettings is SchildCore.UpdateSettings.
-func (gw *Gateway) updateSettings(ctx context.Context, update func(file *config.Site) error) error {
-	gw.mu.Lock()
-	defer gw.mu.Unlock()
-	next, err := siteOf(gw.base)
-	if err != nil {
-		return err
-	}
-	if err := update(next); err != nil {
-		return err
-	}
-	gw.modules.Load().changeSettings(next)
-	gw.cfg.Store(next)
-	gw.tellSettings(ctx, gw.modules.Load(), next)
-	return nil
-}
-
-// changeSettings puts what people changed on top of site, which has the values of the config
-// file. The caller holds gw.mu, or nothing else runs yet.
-func (set *moduleSet) changeSettings(site *config.Site) {
-	for _, m := range set.changesSettings {
-		m.ChangeSettings(site)
-	}
-}
-
 // tellSettings hands the settings to the modules of set that prepare them.
 // Called with gw.mu held, or before anything else runs.
 func (gw *Gateway) tellSettings(ctx context.Context, set *moduleSet, c *config.Site) {

@@ -1947,6 +1947,8 @@ export interface components {
             profile: "production" | "test";
             retention: {
                 raw_ip_days: number;
+                /** @description The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`. */
+                fixed: ("raw_ip_days" | "events_days" | "summaries_days")[];
                 events_days: number;
                 max_size_mb: number;
                 summaries_days: number;

@@ -28,7 +28,7 @@ type Retention struct {
 	audit audit_log.AuditLog // nil until UseAuditLog
 	// settings are the effective ones. They are asked for at every pass, so a change in the dashboard or a
 	// reload needs no restart.
-	settings func() RetentionConfig
+	settings func() RetentionInForce
 	log      *slog.Logger
 
 	// state
@@ -37,7 +37,7 @@ type Retention struct {
 	sizeCapWarnedAt time.Time
 }
 
-func NewRetention(st *store.Store, settings func() RetentionConfig, log *slog.Logger) *Retention {
+func NewRetention(st *store.Store, settings func() RetentionInForce, log *slog.Logger) *Retention {
 	return &Retention{store: st, settings: settings, log: log}
 }
 

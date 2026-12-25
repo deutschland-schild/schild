@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -28,11 +29,14 @@ type StorageService struct {
 
 	// state
 	*StorageState
+	config  storage_config.StorageConfig
 	started bool
 }
 
-func NewStorageService(state *StorageState) *StorageService {
-	return &StorageService{StorageState: state}
+func NewStorageService(config storage_config.StorageConfig, state *StorageState) *StorageService {
+	s := &StorageService{StorageState: state, config: config}
+	state.latest.CompareAndSwap(nil, s) // a clean-up before the first start has settings too
+	return s
 }
 
 func (s *StorageService) Connect(builtModules modules.BuiltModules) (err error) {
@@ -85,7 +89,6 @@ func (s *StorageService) Stop() {
 var (
 	_ modules.SchildService          = (*StorageService)(nil)
 	_ modules.ConnectsToOthers       = (*StorageService)(nil)
-	_ modules.ChangesSettings        = (*StorageService)(nil)
 	_ storage.Storage                = (*StorageService)(nil)
 	_ hot_path.RulesSwitch           = (*StorageService)(nil)
 	_ cluster.ProvidesSharedValues   = (*StorageService)(nil)

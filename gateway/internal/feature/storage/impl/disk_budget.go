@@ -27,8 +27,9 @@ func (s *StorageState) checkDiskBudgetRegularly(ctx context.Context) {
 // hint storage_budget to the monitoring. `schild run` refused to start before when the
 // budget exceeds the file system; a verdict change is logged once.
 func (s *StorageState) checkDiskBudget() {
-	counting, log := s.latest.Load().monitoring, s.core.Log
-	f, err := diskbudget.Check(s.core.Config(), counting.StorageBounds(), s.core.DataDir, len(s.core.Websites().Websites))
+	running, log := s.latest.Load(), s.core.Log
+	counting := running.monitoring
+	f, err := diskbudget.Check(s.core.Config(), running.Retention().MaxSizeMB, counting.StorageBounds(), s.core.DataDir, len(s.core.Websites().Websites))
 	if err != nil {
 		log.Warn("storage budget not checked", "err", err)
 		return

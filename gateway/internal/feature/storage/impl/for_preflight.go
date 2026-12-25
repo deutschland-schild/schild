@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
+	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
@@ -42,7 +43,15 @@ func checkDiskBudgetBeforeStart(out io.Writer, path string, cfg *config.Site, da
 	if err != nil {
 		return fmt.Errorf("preflight: %w", err)
 	}
-	f, err := budgetCheck(cfg, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
+	var own storage_config.StorageConfig
+	if err := caddy_config.ModuleSettings(path, "storage", &own); err != nil {
+		return fmt.Errorf("preflight: %w", err)
+	}
+	own.SetDefaults()
+	if err := own.Check(); err != nil {
+		return fmt.Errorf("preflight: %w", err)
+	}
+	f, err := budgetCheck(cfg, own.Retention.MaxSizeMB, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
 	if err != nil {
 		fmt.Fprintf(out, "  note      storage budget not checked: %v\n", err)
 		return nil

@@ -14,6 +14,3 @@ ingress:
 waf:
   request_body_limit_bytes: 13107200
   eval_timeout_ms: 1000
-retention:
-  raw_ip_days: 7
-  events_days: 14

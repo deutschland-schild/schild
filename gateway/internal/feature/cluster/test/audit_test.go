@@ -74,7 +74,7 @@ func TestGroupAuditLogIsOnceOnEveryNode(t *testing.T) {
 	}
 	for _, g := range nodes {
 		g.H.WaitFor(g.Name+" holds the setting of web-2 and its entry", func() bool {
-			return g.H.Gateway.Config().Retention.EventsDays == days && auditOf(t, g, audit_log.Filter{Action: "settings.set"}) == 1
+			return g.H.Module[storage.Storage]().Retention().EventsDays == days && auditOf(t, g, audit_log.Filter{Action: "settings.set"}) == 1
 		})
 	}
 	// Every node was asked by every node now. What is older than

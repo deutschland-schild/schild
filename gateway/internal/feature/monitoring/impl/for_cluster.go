@@ -25,7 +25,7 @@ func (m *MonitoringService) SharedRequests() cluster.SharedRequests {
 		return nil
 	}
 	return NewRequestExchange(m.state.ring, func() time.Duration {
-		return time.Duration(min(m.state.settings.Requests.KeepHours, m.core.Config().Retention.RawIPDays*24)) * time.Hour
+		return time.Duration(min(m.state.settings.Requests.KeepHours, m.storage.Retention().RawIPDays*24)) * time.Hour
 	})
 }
 

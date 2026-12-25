@@ -40,11 +40,10 @@ type Figures struct {
 	storage.BudgetResult
 }
 
-// Input returns the budget input of cfg without the file system figures:
-// what the monitoring may store of that many websites (metrics.db and the
+// Input returns the budget input without the file system figures: maxSizeMB for schild.db, what the monitoring may store of that many websites (metrics.db and the
 // request ring, 0 for what is off) and the temp space of bodies (ADR-0003).
-func Input(cfg *config.Site, bounds monitoring.StorageBounds, websites int) storage.BudgetInput {
-	return storage.BudgetInput{MaxSizeMB: int64(cfg.Retention.MaxSizeMB), BodySpoolBytes: cfg.WAF.Body.MaxInFlightBytes,
+func Input(cfg *config.Site, maxSizeMB int, bounds monitoring.StorageBounds, websites int) storage.BudgetInput {
+	return storage.BudgetInput{MaxSizeMB: int64(maxSizeMB), BodySpoolBytes: cfg.WAF.Body.MaxInFlightBytes,
 		MetricsBoundBytes: bounds.MetricsBoundBytes(int64(websites)), RequestsMaxSizeMB: int64(bounds.RequestsMaxSizeMB)}
 }
 
@@ -61,12 +60,12 @@ func usedBytes(dir string) int64 {
 
 // Check measures the file system of dataDir (or, before the first start,
 // its nearest existing parent) and decides the budget.
-func Check(cfg *config.Site, bounds monitoring.StorageBounds, dataDir string, websites int) (Figures, error) {
+func Check(cfg *config.Site, maxSizeMB int, bounds monitoring.StorageBounds, dataDir string, websites int) (Figures, error) {
 	total, avail, err := fsOf(dataDir)
 	if err != nil {
 		return Figures{Path: dataDir}, err
 	}
-	in := Input(cfg, bounds, websites)
+	in := Input(cfg, maxSizeMB, bounds, websites)
 	in.FSTotalBytes, in.FSAvailBytes = total, avail
 	in.SchildUsedBytes = usedBytes(dataDir)
 	return Figures{Path: dataDir, TotalBytes: total, AvailBytes: avail, UsedBytes: in.SchildUsedBytes,

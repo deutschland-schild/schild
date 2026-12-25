@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -21,17 +22,18 @@ const StoreKey = "retention_runtime_config_v1"
 const sharedOverlayKey = "settings_overlay_v1"
 
 // notAppliedMsg goes to the log, to `schild status` and to `schild preflight`.
-const notAppliedMsg = "how long data is kept was changed in the dashboard, but the stored value is not valid and is NOT applied: schild.yaml counts. " +
+const notAppliedMsg = "how long data is kept was changed in the dashboard, but the stored value is not valid and is NOT applied: the Caddyfile and the defaults count. " +
 	"Check the settings in the dashboard and save them again"
 
 // RuntimeConfigStore holds the RetentionRuntimeConfig: in schild.db, with a copy in
-// memory. Only one caller at a time may use it, except for NotApplied.
+// memory.
 type RuntimeConfigStore struct {
 	// dependencies
 	store *store.Store
 
 	// state
-	current    RetentionRuntimeConfig
+	changing   sync.Mutex // one change at a time
+	current    atomic.Pointer[RetentionRuntimeConfig]
 	notApplied atomic.Bool
 }
 
@@ -39,13 +41,14 @@ type RuntimeConfigStore struct {
 // gateway from starting: it is not applied, and NotApplied says so.
 func LoadRuntimeConfig(ctx context.Context, st *store.Store, log *slog.Logger) *RuntimeConfigStore {
 	s := &RuntimeConfigStore{store: st}
+	s.current.Store(&RetentionRuntimeConfig{})
 	config, fromOverlay, err := readStored(ctx, st)
 	if err != nil {
 		log.Warn(notAppliedMsg, "err", err)
 		s.notApplied.Store(true)
 		return s
 	}
-	s.current = config
+	s.current.Store(&config)
 	if fromOverlay {
 		raw, err := json.Marshal(config)
 		if err == nil {
@@ -106,15 +109,22 @@ func CheckStored(ctx context.Context, rows storedRows) error {
 // next change.
 func (s *RuntimeConfigStore) NotApplied() bool { return s.notApplied.Load() }
 
-// EffectiveConfig is what counts for a gateway with this config file.
-func (s *RuntimeConfigStore) EffectiveConfig(file RetentionConfig) RetentionConfig {
-	return file.with(s.current)
+// EffectiveConfig is what counts for a gateway with this config.
+func (s *RuntimeConfigStore) EffectiveConfig(file RetentionConfig) RetentionInForce {
+	return file.with(*s.current.Load())
 }
 
 // Change stores the fields that change sets, with the entry of the audit log in the
-// same transaction. After an error everything is as before.
+// same transaction. After an error everything is as before. ErrSetInConfig: file sets
+// another value for one of them.
 func (s *RuntimeConfigStore) Change(ctx context.Context, audit audit_log.RecordsChanges, file RetentionConfig, change RetentionRuntimeConfig) error {
-	next := s.current.with(change)
+	if err := file.checkRequest(change); err != nil {
+		return err
+	}
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	current := *s.current.Load()
+	next := current.with(change)
 	if err := next.Check(); err != nil {
 		return err
 	}
@@ -123,7 +133,7 @@ func (s *RuntimeConfigStore) Change(ctx context.Context, audit audit_log.Records
 		return err
 	}
 	entry := audit_log.One("settings.set", "retention", "",
-		map[string]any{"retention": file.with(s.current)}, map[string]any{"retention": file.with(next)})
+		map[string]any{"retention": file.with(current)}, map[string]any{"retention": file.with(next)})
 	if err := audit.Change(ctx, entry, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
 		return err
 	}
@@ -141,6 +151,8 @@ func (s *RuntimeConfigStore) TakeFromGroup(ctx context.Context, old, value []byt
 			return err
 		}
 	}
+	s.changing.Lock()
+	defer s.changing.Unlock()
 	if err := s.store.Swap(ctx, StoreKey, old, value); err != nil {
 		return err
 	}
@@ -149,6 +161,6 @@ func (s *RuntimeConfigStore) TakeFromGroup(ctx context.Context, old, value []byt
 }
 
 func (s *RuntimeConfigStore) use(config RetentionRuntimeConfig) {
-	s.current = config
+	s.current.Store(&config)
 	s.notApplied.Store(false)
 }

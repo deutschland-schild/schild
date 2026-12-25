@@ -68,7 +68,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 // TestMonitoringLearnsOfTheStorage: the storage checks the limit of schild.db, and the
 // monitoring shows it as a hint.
 func TestMonitoringLearnsOfTheStorage(t *testing.T) {
-	apptest.New(t, apptest.Options{Extra: "retention: {max_size_mb: 10}\n", BeforeLoops: func(gw *core.Gateway) {
+	apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"storage": `{"retention": {"max_size_mb": 10}}`}, BeforeLoops: func(gw *core.Gateway) {
 		m := apptest.MonitorOf(gw)
 		kept, err := gw.RunningModules().FindRequired[*storage.StorageService]()
 		if err != nil {

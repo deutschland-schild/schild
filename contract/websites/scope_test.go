@@ -52,7 +52,7 @@ func TestAKeyWithoutAScopeIsFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	props := doc["properties"].(map[string]any)
-	delete(props["retention"].(map[string]any), "x-scope")
+	delete(props["storage"].(map[string]any), "x-scope")
 	props["new_section"] = map[string]any{"type": "object", "properties": map[string]any{"key": map[string]any{"type": "string"}}}
 	var without []string
 	for _, s := range settingsIn(doc) {
@@ -60,7 +60,7 @@ func TestAKeyWithoutAScopeIsFound(t *testing.T) {
 			without = append(without, s.Path)
 		}
 	}
-	want := []string{"new_section", "new_section.key", "retention", "retention.events_days", "retention.max_size_mb", "retention.raw_ip_days", "retention.summaries_days"}
+	want := []string{"new_section", "new_section.key", "storage", "storage.path"}
 	if !slices.Equal(without, want) {
 		t.Errorf("keys without a scope:\n got %v\nwant %v", without, want)
 	}

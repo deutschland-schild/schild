@@ -20,6 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -82,7 +83,7 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 		if s.Scenarios.PathProbing.Mode != mode || s.Scenarios.PathProbing.Thresholds.Count != 33 || s.PresetLimitModes["preset-wordpress-login"] != "observe" || s.Detectors.RouteWave.Mode != "respond" {
 			t.Errorf("settings: %+v", s)
 		}
-		if h.Gateway.Config().Retention.RawIPDays != 3 || apptest.SettingsDropped(h.Gateway) || h.Module[behaviour.Rules]().SettingsDropped() {
+		if h.Module[storage.Storage]().Retention().RawIPDays != 3 || apptest.SettingsDropped(h.Gateway) || h.Module[behaviour.Rules]().SettingsDropped() {
 			t.Error("the other settings of the overlay are not in force")
 		}
 		if raw, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), apptest.OverlayKey); err != nil || string(raw) != old {

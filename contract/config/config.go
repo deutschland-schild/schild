@@ -42,7 +42,6 @@ type Site struct {
 	Ingress     Ingress     `json:"ingress"`
 	WAF         WAF         `json:"waf"`
 	Storage     Storage     `json:"storage"`
-	Retention   Retention   `json:"retention"`
 	WaitingPage WaitingPage `json:"waiting_page"` // v0.5 (D37, MVP-23 step 1)
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
@@ -236,13 +235,6 @@ type Storage struct {
 	Path string `json:"path"`
 }
 
-type Retention struct {
-	RawIPDays     int `json:"raw_ip_days"`
-	EventsDays    int `json:"events_days"`
-	MaxSizeMB     int `json:"max_size_mb"`
-	SummariesDays int `json:"summaries_days"`
-}
-
 func boolp(b bool) *bool      { return &b }
 func intp(i int) *int         { return &i }
 func f64p(f float64) *float64 { return &f }
@@ -290,10 +282,6 @@ func (s *Site) defaults() {
 		s.WAF.RawBodyLimitBytes = bodylimit.DefaultRawLimitBytes
 	}
 	orStr(&s.Storage.Path, "/var/lib/schild")
-	orInt(&s.Retention.RawIPDays, 14)
-	orInt(&s.Retention.EventsDays, 14)
-	orInt(&s.Retention.MaxSizeMB, 100)
-	orInt(&s.Retention.SummariesDays, 90)
 	if s.WaitingPage.Enabled == nil {
 		s.WaitingPage.Enabled = boolp(true) // D37: default on (decided by the initiator 2026-10-29)
 	}

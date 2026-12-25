@@ -4,7 +4,7 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"config_version\":0,\"node_name\":\"web-1\",\"upstream\":{\"url\":\"http://app:80\"},\"websites\":{\"shop.example\":{\"retention\":{\"events_days\":7}}}}",
+  "input_raw": "{\"config_version\":0,\"node_name\":\"web-1\",\"upstream\":{\"url\":\"http://app:80\"},\"websites\":{\"shop.example\":{\"storage\":{\"path\":\"/srv\"}}}}",
   "input_decoded": {
     "config_version": 0,
     "node_name": "web-1",
@@ -13,8 +13,8 @@
     },
     "websites": {
       "shop.example": {
-        "retention": {
-          "events_days": 7
+        "storage": {
+          "path": "/srv"
         }
       }
     }

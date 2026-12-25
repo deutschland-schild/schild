@@ -36,7 +36,7 @@ type StorageState struct {
 	settingsLogLock sync.Mutex
 	// rulesSwitchedOn: the group switched a rule repository on, in a build without schild.waf.
 	rulesSwitchedOn atomic.Bool
-	// latest is the service that was started last.
+	// latest is the service that was started last, before the first start the first one built.
 	latest atomic.Pointer[StorageService]
 	// lifecycleLock guards the count of the configs that are started. The database closes
 	// with the last one: a config that follows starts before the one before it stops.
@@ -61,10 +61,10 @@ func OpenStorageState(core modules.SchildCore) (*StorageState, error) {
 			core.Log.Warn("storage: the time of the first start was not noted, the next start tries again", "err", err)
 		}
 	}
-	keep := func() retention.RetentionConfig { return retention.RetentionConfig(core.Config().Retention) }
-	s := &StorageState{core: core, database: database, retention: retention.NewRetention(database, keep, core.Log),
+	s := &StorageState{core: core, database: database,
 		changedRetention: retention.LoadRuntimeConfig(context.Background(), database, core.Log),
 		loops:            background_loops.BackgroundLoops{Log: core.Log}}
+	s.retention = retention.NewRetention(database, func() retention.RetentionInForce { return s.latest.Load().Retention() }, core.Log)
 	s.regularWork = map[string]func(context.Context){"retention": s.retention.Run, "storage-budget": s.checkDiskBudgetRegularly}
 	return s, nil
 }

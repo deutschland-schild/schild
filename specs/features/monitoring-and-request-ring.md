@@ -36,7 +36,8 @@ Provides real-time and historical traffic/server visibility without external APM
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `retention.*`, `listen.metrics`.
+- **Config (Caddyfile, `schild { storage { retention { … } } }`):** `raw_ip_days`, `events_days`, `summaries_days`, `max_size_mb`. A number of days set there is fixed: the dashboard shows it (`fixed`) and answers 409 `config_limit` to a change. What is left out, or set to `dashboard`, can be changed there. `raw_ip_days` and `events_days` need a restart.
+- **Config (`schild.yaml`):** `listen.metrics`.
 - **Config (Caddy's JSON, `apps.schild.modules.monitoring`, not `schild.yaml`; named `monitoring.*` here and in messages):** `enabled`, `host`, `mounts`, `interfaces`, `keep.*`, `websites.*`, `requests.*`. A change needs a restart: a reload with other settings is refused and names the keys. A build without the module counts nothing.
 - **Config (Caddy's JSON, `apps.schild.modules.geo`):** `db_path`, `provider`, `token_file`, `database`, `refresh_hours`.
 - **Config (Caddy's JSON, `apps.schild.modules.export`):** `streams.*`, `ip_mode`, `queue_size`, `batch_size`, `flush_interval_ms`, `otlp.*`, `nats.*`.
