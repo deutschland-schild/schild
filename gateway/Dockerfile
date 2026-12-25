@@ -9,8 +9,8 @@
 #
 #   docker build -f gateway/Dockerfile --build-arg VERSION=0.1.0-alpha.1 -t schild:local .
 #
-# Development and test lab images are asked for on purpose (make gateway-image
-# and make images do that). They accept test keys and the test profile, say so
+# Development and test lab images are asked for on purpose (mise run //gateway:image:build
+# and mise run images do that). They accept test keys and the test profile, say so
 # in `schild version` and in the label de.deutschland-schild.build, and are
 # never published:
 #
@@ -50,7 +50,7 @@
 # All base images are pinned by digest; bump the digests on purpose.
 
 ARG GO_IMAGE=golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1
-ARG NODE_IMAGE=node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+ARG NODE_IMAGE=node:26.13.0-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
 ARG RUN_IMAGE=gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
 
 # The gateway dashboard (dashboard/apps/client-dashboard). Built here, so the
@@ -65,10 +65,8 @@ COPY dashboard/apps/client-dashboard/package.json apps/client-dashboard/
 COPY dashboard/apps/lab-dashboard/package.json apps/lab-dashboard/
 COPY dashboard/packages/app-kit/package.json packages/app-kit/
 COPY dashboard/packages/ui/package.json packages/ui/
-# pnpm in the version package.json names (packageManager), fetched by corepack, which checks the npm registry
-# signature.
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable pnpm \
+# pnpm in the version package.json names (packageManager). Node 26 has no corepack any more.
+RUN npm install -g "$(node -p 'require("./package.json").packageManager')" \
  && pnpm install --frozen-lockfile --filter '@schild/client-dashboard...'
 COPY dashboard/ ./
 RUN pnpm --filter @schild/client-dashboard build \
@@ -131,7 +129,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # Geo data: DB-IP Lite country + ASN (CC BY 4.0), pinned to one month and
 # checked against the sha256 of the unpacked files, so the image is
 # reproducible and a changed download stops the build. A new month is a change
-# to GEO_MONTH and both checksums (make gateway-geo-pin GEO_MONTH=YYYY-MM
+# to GEO_MONTH and both checksums (mise run //gateway:geo:pin YYYY-MM
 # prints them). GEO=fixture writes the TEST ONLY documentation-range database
 # instead (no download).
 FROM ${GO_IMAGE} AS geo

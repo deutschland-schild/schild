@@ -21,15 +21,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          go-version-file: go.work
-          cache-dependency-path: go.work.sum
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+          version: 2026.12.6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          python-version: "3.13"
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
+          restore-keys: ${{ github.job }}-${{ runner.os }}-
       # -short: load and performance tests skip themselves (they need a dedicated machine, not a shared runner).
-      - run: make test GO_TEST_FLAGS=-short
+      - run: mise run test
 
   go-fuzz:
     name: go-fuzz
@@ -39,10 +42,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          go-version-file: go.work
-          cache-dependency-path: go.work.sum
+          version: 2026.12.6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
+          restore-keys: ${{ github.job }}-${{ runner.os }}-
       - name: Fuzz smoke, 60 s per target (SecLang subset, bot catalogue, Caddy host matching)
         run: |
           (cd contract && go test -run '^$' -fuzz '^FuzzValidate$' -fuzztime 60s ./seclang)
@@ -58,18 +67,24 @@ jobs:
     runs-on: ubuntu-24.04
     # The tests of the group of gateways start several gateways per test, so this job takes longer than
     # on main (11 minutes in its last run). One run did not end within 45 minutes and left no log; the
-    # limit is short enough to show that again soon. The limit per package is in gateway/component.mk.
+    # limit is short enough to show that again soon. The limit per package is in gateway/mise/lib/go-test.sh.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          go-version-file: go.work
-          cache-dependency-path: go.work.sum
+          version: 2026.12.6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
+          restore-keys: ${{ github.job }}-${{ runner.os }}-
       # The gateway under the race detector (needs cgo), short mode as in the go job.
-      - run: make gateway-race GO_TEST_FLAGS=-short
+      - run: mise run //gateway:test:race
 
   image:
     name: image
@@ -100,46 +115,29 @@ jobs:
     name: dashboards
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: dashboard
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          package_json_file: dashboard/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-          cache: pnpm
-          cache-dependency-path: dashboard/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+          version: 2026.12.6
+      - run: mise run //dashboard:check
       # The e2e tests of the gateway dashboard, against its mock mode. Without this step they went stale unseen.
-      - run: pnpm --filter @schild/client-dashboard exec playwright install --with-deps chromium
-      - run: pnpm --filter @schild/client-dashboard test:e2e
+      - run: mise run //dashboard:test:e2e
 
   website:
     name: website
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: site
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          node-version-file: site/.nvmrc
-          cache: npm
-          cache-dependency-path: site/package-lock.json
-      - run: python3 ../scripts/check-specs.py
-      - run: npm ci
-      - run: npm run generate
+          version: 2026.12.6
+      - run: mise run //site:build # checks the specs first
 
   dco:
     name: dco

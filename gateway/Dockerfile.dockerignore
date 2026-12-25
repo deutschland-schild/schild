@@ -9,7 +9,7 @@
 !dashboard/
 !docs/ops/systemd/schild.service
 !docs/ops/systemd/schild-firewall.service
-# The dashboard is built in the ui stage; a local build copy (make ui) never
+# The dashboard is built in the ui stage; a local build copy (mise run //dashboard:build) never
 # enters the image. .gitkeep stays so the embed directory exists.
 gateway/internal/feature/dashboard/webui/dist/*
 !gateway/internal/feature/dashboard/webui/dist/.gitkeep
