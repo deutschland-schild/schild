@@ -115,6 +115,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/mise
+        with:
+          # No cache in the workflow that publishes.
+          cache: "false"
       - run: mise run //contract:test:vectors && mise run //gateway:test
 
   build:

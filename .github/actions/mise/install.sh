@@ -13,9 +13,12 @@ case "$(uname -m)" in
   *) echo "no mise for $(uname -m)" >&2; exit 1 ;;
 esac
 
-bin="$RUNNER_TEMP/mise-bin"
+# action.yml caches this folder. The checksum is checked in both cases.
+bin="$HOME/.local/share/mise-bin"
 mkdir -p "$bin"
-curl -fsSL --retry 3 -o "$bin/mise" "https://github.com/jdx/mise/releases/download/v$version/mise-v$version-linux-$arch"
+if [[ ! -f "$bin/mise" ]]; then
+  curl -fsSL --retry 3 -o "$bin/mise" "https://github.com/jdx/mise/releases/download/v$version/mise-v$version-linux-$arch"
+fi
 echo "$sha  $bin/mise" | sha256sum --check --quiet
 chmod +x "$bin/mise"
 
