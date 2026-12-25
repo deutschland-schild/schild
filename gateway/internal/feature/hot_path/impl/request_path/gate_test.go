@@ -19,6 +19,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -385,7 +386,7 @@ func TestExceptionAfterUnblock(t *testing.T) {
 	if r := e.do(t, "GET", sqli, "", "", nil); r.StatusCode != 403 {
 		t.Fatal(r.StatusCode)
 	}
-	wafOf(e.g).released.Add(netip.MustParseAddr("127.0.0.1"), []string{"crs"}, time.Now().Add(time.Hour))
+	wafOf(e.g).released.Add(netip.MustParseAddr("127.0.0.1"), []decisions.Source{decisions.CRS}, time.Now().Add(time.Hour))
 	if r := e.do(t, "GET", sqli, "", "", nil); r.StatusCode != 200 {
 		t.Fatalf("excepted: %d", r.StatusCode)
 	}

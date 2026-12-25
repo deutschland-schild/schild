@@ -3,10 +3,10 @@ package group_blocks
 import (
 	"encoding/base64"
 	"net/netip"
-	"strings"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -31,12 +31,12 @@ func parseClientKey(s string, bits int) (Key, bool) {
 // isExcepted reports whether an operator exception covers the block source for
 // key at now. A manual dashboard block decided by this node itself runs even
 // under an exception.
-func isExcepted(key Key, scenario string, own bool, hasException func(addr netip.Addr, source string, now time.Time) bool, now time.Time) bool {
-	if hasException == nil || (own && scenario == behaviour.BlockByHand) {
+func isExcepted(key Key, source decisions.Source, own bool, hasException func(addr netip.Addr, source decisions.Source, now time.Time) bool, now time.Time) bool {
+	if hasException == nil || (own && source == decisions.Dashboard) {
 		return false
 	}
 	addr := key.Addr()
-	return hasException(addr, "behaviour", now) || hasException(addr, behaviour.BlockSource(scenario), now)
+	return hasException(addr, decisions.AnyBehaviour, now) || hasException(addr, source, now)
 }
 
 // decodeBlockRecord decodes an incident_blocks cluster record into a Block.
@@ -58,7 +58,7 @@ func decodeBlockRecord(rec *contract.Record, selfOrigin string) (*Block, bool) {
 	return &Block{
 		Key:      key,
 		Bits:     b.Bits,
-		Scenario: strings.TrimPrefix(b.Source, "behaviour:"),
+		Source:   b.Source,
 		Since:    since,
 		Until:    until,
 		Level:    b.Level,

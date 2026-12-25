@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
@@ -32,7 +33,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	sess := p.Session(key, "a.example", "u-hoster-a", contract.CapBlocksRelease)
 
 	ctx, now := context.Background(), time.Now().UTC()
-	block := func(n int, incident, ip, by, reason string, sources ...string) {
+	block := func(n int, incident, ip string, by decisions.Source, reason string, sources ...decisions.Source) {
 		t.Helper()
 		event := fmt.Sprintf("11111111-2222-4333-8444-%012d", n)
 		if err := stored_events.InsertEvents(ctx, apptest.DatabaseOf(h.Gateway), []*stored_events.EventRow{{ID: event, Time: now, Type: "request.blocked", IP: ip, Host: "a.example", Path: "/",
@@ -72,9 +73,9 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 		return strings.Join(out, "\n")
 	}
 
-	block(1, "K7QM-2D41", "203.0.113.41", behaviour.BlockByHand, "dashboard: scanner", behaviour.BlockByHand)
-	block(2, "K7QM-2D42", "203.0.113.42", behaviour.BlockByAgent+"tok1", "agent night-watch: scanner", behaviour.BlockByAgent+"tok1")
-	block(3, "K7QM-2D43", "203.0.113.43", "scan", "scan", "behaviour:scan")
+	block(1, "K7QM-2D41", "203.0.113.41", decisions.Dashboard, "dashboard: scanner", decisions.Dashboard)
+	block(2, "K7QM-2D42", "203.0.113.42", decisions.Agent("tok1"), "agent night-watch: scanner", decisions.Agent("tok1"))
+	block(3, "K7QM-2D43", "203.0.113.43", decisions.Behaviour("scan"), "scan", decisions.Behaviour("scan"))
 
 	for _, manual := range []string{"K7QM-2D41", "K7QM-2D42"} {
 		if release(manual) {

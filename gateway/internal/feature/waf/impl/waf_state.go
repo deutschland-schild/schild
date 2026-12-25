@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -161,7 +162,7 @@ func (s *WAFState) OwnStates(website string) rules.WebsiteStates {
 }
 
 // Released says whether the operator released client from source.
-func (s *WAFState) Released(client netip.Addr, source string, now time.Time) bool {
+func (s *WAFState) Released(client netip.Addr, source decisions.Source, now time.Time) bool {
 	return s.released.Has(client, source, now)
 }
 

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -207,7 +208,7 @@ func TestBlockLongCount(t *testing.T) {
 	for i, lv := range []int{1, 3} {
 		since := now.Add(-time.Duration(i+1) * time.Minute)
 		if err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(context.Background(), events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", 70+i), KeyBits: 32, NetClass: "hosting",
-			Source: "behaviour:login_bruteforce", Level: lv, DurationS: 86400 * 2, Since: since.Format(time.RFC3339),
+			Source: decisions.Behaviour("login_bruteforce"), Level: lv, DurationS: 86400 * 2, Since: since.Format(time.RFC3339),
 			Until: since.Add(48 * time.Hour).Format(time.RFC3339), Incident: fmt.Sprintf("K7QM-4XB%d", 2+i)}); err != nil {
 			t.Fatal(err)
 		}

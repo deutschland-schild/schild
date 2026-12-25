@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -198,7 +198,7 @@ func incidentBlock(e *stored_events.EventRow, incident string) *behaviourBlock {
 	if d.Action != "block" || d.Level < 1 || d.Until == "" || d.Scenario == "" {
 		return nil
 	}
-	b := &behaviourBlock{Source: "behaviour:" + d.Scenario, Until: d.Until, Level: d.Level, Incident: incident,
+	b := &behaviourBlock{Source: decisions.Behaviour(d.Scenario), Until: d.Until, Level: d.Level, Incident: incident,
 		Persisted: d.DurationS > events.PersistOverS}
 	if d.Client != nil {
 		b.NetClass = d.Client.Geo.NetClass
@@ -223,10 +223,10 @@ func agentBlock(e *stored_events.EventRow, incident string) *behaviourBlock {
 		return nil
 	}
 	if d.Actor == "dashboard" {
-		return &behaviourBlock{Source: behaviour.BlockByHand, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
+		return &behaviourBlock{Source: decisions.Dashboard, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
 			Persisted: d.Persisted}
 	}
-	return &behaviourBlock{Source: behaviour.BlockByAgent + d.TokenID, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
+	return &behaviourBlock{Source: decisions.Agent(d.TokenID), Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
 		Persisted: d.Persisted, SetBy: &blockSetBy{TokenID: d.TokenID, TokenLabel: d.TokenLabel}, AgentReason: d.Reason}
 }
 

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission"
@@ -61,7 +62,7 @@ func (s *requestState) enterDecision(decision decide.Output) {
 // enterLimit: the hard limit of the request stops it.
 func (s *requestState) enterLimit() {
 	s.LimitCode = s.limit.Code
-	s.enterDecision(decide.Output{Outcome: decide.Blocked, Status: s.limit.Status, Sources: []string{"limit:" + s.limit.Code}})
+	s.enterDecision(decide.Output{Outcome: decide.Blocked, Status: s.limit.Status, Sources: []decisions.Source{decisions.Limit(s.limit.Code)}})
 }
 
 // refusedByLimit is enterLimit for a request that the gateway refuses.

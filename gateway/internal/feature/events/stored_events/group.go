@@ -87,7 +87,7 @@ func IncidentsOfSource(ctx context.Context, db *store.Store, source string, sinc
 		if err := rs.Scan(&in.Incident, &in.EventID, &t, &in.IP, &in.Status, &in.Reason, &sources, &unblocked, &in.Site, &in.Count, &first, &last); err != nil {
 			return nil, err
 		}
-		in.Time, in.Sources, in.FirstSeen, in.LastSeen = store.FromMillis(t), store.SplitList(sources), store.FromMillis(first), store.FromMillis(last)
+		in.Time, in.Sources, in.FirstSeen, in.LastSeen = store.FromMillis(t), store.SplitSources(sources), store.FromMillis(first), store.FromMillis(last)
 		in.UnblockedAt = store.FromMillis(unblocked)
 		out = append(out, &in)
 	}
@@ -112,7 +112,7 @@ func MergeIncident(ctx context.Context, db *store.Store, in *Incident) error {
 		sources = CASE WHEN ? != '' THEN ? ELSE sources END,
 		time_ms = ?, first_ms = min(first_ms, ?)
 		WHERE incident = ? AND reason = '' AND site = '' AND ? != ''`,
-		in.Reason, in.Site, in.EventID, store.JoinList(in.Sources), store.JoinList(in.Sources), store.Millis(in.Time), store.Millis(in.Time), in.Incident, in.Reason+in.Site); err != nil {
+		in.Reason, in.Site, in.EventID, store.JoinSources(in.Sources), store.JoinSources(in.Sources), store.Millis(in.Time), store.Millis(in.Time), in.Incident, in.Reason+in.Site); err != nil {
 		return err
 	}
 	_, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET count = max(count, ?), last_ms = max(last_ms, ?),

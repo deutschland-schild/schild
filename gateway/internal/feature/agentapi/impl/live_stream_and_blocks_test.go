@@ -271,7 +271,7 @@ func TestListAgentBlocksAndBudgetHeaders(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
 	}
-	if list.Total != 1 || len(list.Items) != 1 || !strings.HasPrefix(list.Items[0].Source, "agent:") || list.Items[0].NetClass != "hosting" || list.Budget.Running != 1 {
+	if list.Total != 1 || len(list.Items) != 1 || !list.Items[0].Source.IsAgent() || list.Items[0].NetClass != "hosting" || list.Budget.Running != 1 {
 		t.Fatalf("unexpected block list: %+v", list)
 	}
 

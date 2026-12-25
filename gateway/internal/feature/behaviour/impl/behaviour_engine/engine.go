@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
@@ -128,7 +129,7 @@ type Incident struct {
 	Time              time.Time
 	IP, Host          string
 	Reason            string
-	Source            string
+	Source            decisions.Source
 }
 
 // Capacities of the in-memory tables (entries). With every sub-state in use

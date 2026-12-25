@@ -37,5 +37,5 @@ func (e *EventRow) bytes() int64 {
 }
 
 func (in *Incident) bytes() int64 {
-	return int64(2*len(in.Incident)+len(in.EventID)+2*len(in.IP)+len(in.Status)+len(in.Reason)+len(store.JoinList(in.Sources))+2*len(in.Site)) + incidentOverhead
+	return int64(2*len(in.Incident)+len(in.EventID)+2*len(in.IP)+len(in.Status)+len(in.Reason)+len(store.JoinSources(in.Sources))+2*len(in.Site)) + incidentOverhead
 }

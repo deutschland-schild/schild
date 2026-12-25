@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
@@ -27,7 +28,7 @@ type humanCheckDecision struct {
 }
 
 const (
-	sourcePrefix       = "human_check:"
+	sourceKind         = "human_check"
 	minNoJSContinueAge = 2 * time.Second
 )
 
@@ -40,7 +41,7 @@ func (s *HumanCheckService) AnswerEndpoint(r *http.Request, facts hot_path.Reque
 	}
 	// With facts in the closure, every request would allocate them.
 	website, client, start := facts.Website, facts.Client, facts.Start
-	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{sourcePrefix + action}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
+	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []decisions.Source{decisions.NewSource(sourceKind, action)}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
 		return s.writeEndpoint(w, r, website, client, action, start)
 	}}
 }
@@ -65,7 +66,7 @@ func (s *HumanCheckService) Answer(r *http.Request, facts hot_path.RequestFacts,
 		return hot_path.StageResult{}
 	}
 	status := decision.result.Status
-	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{sourcePrefix + decision.result.Reason}, Write: func(w http.ResponseWriter, r *http.Request) int {
+	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []decisions.Source{decisions.NewSource(sourceKind, decision.result.Reason)}, Write: func(w http.ResponseWriter, r *http.Request) int {
 		interstitial_page.WriteInterstitialPage(w, r, page)
 		return status
 	}}

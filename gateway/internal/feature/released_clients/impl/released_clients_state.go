@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -21,7 +22,7 @@ type ReleasedClientsState struct {
 }
 
 type exception struct {
-	sources []string
+	sources []decisions.Source
 	until   time.Time
 }
 
@@ -42,7 +43,7 @@ func NewReleasedClientsState() *ReleasedClientsState {
 }
 
 // Add stores an exception.
-func (e *ReleasedClientsState) Add(ip netip.Addr, sources []string, until time.Time) {
+func (e *ReleasedClientsState) Add(ip netip.Addr, sources []decisions.Source, until time.Time) {
 	k := clientKey(ip)
 	e.mu.Lock()
 	e.m[k] = append(e.m[k], exception{sources: sources, until: until})
@@ -87,7 +88,7 @@ func (e *ReleasedClientsState) Any() bool {
 }
 
 // Has reports whether source is excepted for ip at now.
-func (e *ReleasedClientsState) Has(ip netip.Addr, source string, now time.Time) bool {
+func (e *ReleasedClientsState) Has(ip netip.Addr, source decisions.Source, now time.Time) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	for _, x := range e.m[clientKey(ip)] {

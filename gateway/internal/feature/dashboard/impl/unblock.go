@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
-	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -114,7 +114,7 @@ func (s *DashboardService) newUnblockPlan(in *stored_events.Incident, req unbloc
 	ip, ipErr, shortened := s.resolveUnblockClient(in, now)
 	p := unblockPlan{
 		in: in, req: req, now: now, live: live,
-		lift:    live || slices.ContainsFunc(in.Sources, isBlockSource),
+		lift:    live || slices.ContainsFunc(in.Sources, decisions.Source.SetsBlocks),
 		website: auditWebsite(in.Site),
 		ip:      ip, shortened: shortened,
 	}
@@ -151,10 +151,10 @@ func (s *DashboardService) resolveUnblockClient(in *stored_events.Incident, now 
 
 // unblockSources are the sources that blocked the incident, without the
 // limits: an exception is for the rules, not for a rate limit.
-func unblockSources(in *stored_events.Incident) []string {
-	var srcs []string
+func unblockSources(in *stored_events.Incident) []decisions.Source {
+	var srcs []decisions.Source
 	for _, src := range in.Sources {
-		if !strings.HasPrefix(src, "limit") {
+		if !src.IsLimit() {
 			srcs = append(srcs, src)
 		}
 	}
@@ -163,7 +163,7 @@ func unblockSources(in *stored_events.Incident) []string {
 
 // unblockException is the exception for this client: it passes the sources
 // that blocked it, for 24 h.
-func unblockException(in *stored_events.Incident, srcs []string, ip netip.Addr, ipErr error, now time.Time) *store.Exception {
+func unblockException(in *stored_events.Incident, srcs []decisions.Source, ip netip.Addr, ipErr error, now time.Time) *store.Exception {
 	if ipErr != nil || len(srcs) == 0 {
 		return nil
 	}

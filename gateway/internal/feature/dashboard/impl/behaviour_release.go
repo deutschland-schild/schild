@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -25,11 +26,11 @@ type releaseRequest struct {
 
 // releaseResult is what a release did.
 type releaseResult struct {
-	IP               string   `json:"ip"`
-	BlocksEnded      int      `json:"blocks_ended"`
-	ExceptionUntil   *string  `json:"exception_until,omitempty"`
-	ExceptionSources []string `json:"exception_sources,omitempty"`
-	AllowlistEntry   *string  `json:"allowlist_entry"`
+	IP               string             `json:"ip"`
+	BlocksEnded      int                `json:"blocks_ended"`
+	ExceptionUntil   *string            `json:"exception_until,omitempty"`
+	ExceptionSources []decisions.Source `json:"exception_sources,omitempty"`
+	AllowlistEntry   *string            `json:"allowlist_entry"`
 }
 
 // releasePlan is what a release sets next to the end of the blocks: an
@@ -97,12 +98,12 @@ func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req releaseReque
 // exception is the exception of a release: for the scenario or the
 // limit it names, for every behaviour source without one.
 func (r releaseRequest) exception(ip netip.Addr, now time.Time) *store.Exception {
-	srcs := []string{"behaviour", "ratelimit"}
+	srcs := []decisions.Source{decisions.AnyBehaviour, decisions.AnyRateLimit}
 	switch {
 	case r.Scenario != "":
-		srcs = []string{"behaviour:" + r.Scenario}
+		srcs = []decisions.Source{decisions.Behaviour(r.Scenario)}
 	case r.LimitID != "":
-		srcs = []string{"ratelimit:" + r.LimitID}
+		srcs = []decisions.Source{decisions.RateLimit(r.LimitID)}
 	}
 	days := map[string]time.Duration{"24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour, "30d": 30 * 24 * time.Hour}[r.TTL]
 	return &store.Exception{IP: ip.String(), Sources: srcs, Expires: now.Add(days)}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -37,7 +38,7 @@ func TestAnswerCrawler(t *testing.T) {
 		if got.Outcome != tc.want || got.Reason != tc.reason || blocked != tc.blocked || wouldBlock != tc.wouldBlock {
 			t.Errorf("%s: %+v, counted %d blocked, %d would have been", tc.name, got, blocked, wouldBlock)
 		}
-		if tc.want != hot_path.GoesOn && !slices.Equal(got.Sources, []string{"crawler:bot"}) {
+		if tc.want != hot_path.GoesOn && !slices.Equal(got.Sources, []decisions.Source{decisions.NewSource("crawler", "bot")}) {
 			t.Errorf("%s: sources %v", tc.name, got.Sources)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
@@ -35,7 +36,7 @@ func NewBehaviourState(core modules.SchildCore) *BehaviourState {
 		},
 		Incident: func(in behaviour_engine.Incident) {
 			s.eventLog.QueueIncident(&stored_events.Incident{Incident: in.Incident, EventID: in.EventID, Time: in.Time, IP: in.IP, Host: in.Host,
-				Status: "blocked", Reason: in.Reason, Sources: []string{in.Source}})
+				Status: "blocked", Reason: in.Reason, Sources: []decisions.Source{in.Source}})
 		},
 	}
 	s.kept.from(&s.engine.Sink)

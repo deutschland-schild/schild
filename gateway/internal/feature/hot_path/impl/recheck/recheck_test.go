@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -29,7 +30,7 @@ func checkedAfter(wait time.Duration, path string, request hot_path.FinishedRequ
 // Two checks of one request are one record: the reason of the check that would have blocked,
 // the time of both, the rules of both, and the path of the last one.
 func TestChecksBecomeOneRecord(t *testing.T) {
-	first := checkedAfter(0, "/shop/a", hot_path.FinishedRequest{Outcome: decide.WouldBlock, Sources: []string{"crs"}, WouldBlockReason: decide.ReasonGatewayObserve,
+	first := checkedAfter(0, "/shop/a", hot_path.FinishedRequest{Outcome: decide.WouldBlock, Sources: []decisions.Source{decisions.CRS}, WouldBlockReason: decide.ReasonGatewayObserve,
 		Forwarded: true, WAFInspected: true, WAFDuration: 2 * time.Millisecond, WAFScore: 60, BytesIn: 9, UpstreamFailure: hot_path.UpstreamTooSlow, BehaviourOverObservedLimit: true,
 		WAFFindings: []events.MatchedRule{{ID: 942100, Severity: "critical"}}, WAFRuleKeys: []string{"942100"}, WAFTopRules: [3]string{"942100"}, WAFCountedRules: []int{942100}})
 	last := checkedAfter(5*time.Millisecond, "/a", hot_path.FinishedRequest{Outcome: decide.Logged, Status: 200, Forwarded: true, WAFDuration: time.Millisecond, WAFScore: 10, BytesOut: 7,
@@ -46,7 +47,7 @@ func TestChecksBecomeOneRecord(t *testing.T) {
 		t.Fatalf("%d records for the last check, want 1", len(got))
 	}
 	one := got[0]
-	if one.Outcome != decide.WouldBlock || one.WouldBlockReason != decide.ReasonGatewayObserve || !slices.Equal(one.Sources, []string{"crs"}) || one.Status != 200 {
+	if one.Outcome != decide.WouldBlock || one.WouldBlockReason != decide.ReasonGatewayObserve || !slices.Equal(one.Sources, []decisions.Source{decisions.CRS}) || one.Status != 200 {
 		t.Errorf("outcome %s by %v because of %s, status %d", one.Outcome, one.Sources, one.WouldBlockReason, one.Status)
 	}
 	if !one.Rechecked || !slices.Equal(one.CheckedPaths, []string{"/shop/a", "/a"}) || one.Request.URL.Path != "/a" {

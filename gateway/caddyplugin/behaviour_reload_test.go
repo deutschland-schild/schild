@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
@@ -91,7 +92,7 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 	}
 	http.DefaultClient.CloseIdleConnections()
 
-	if _, created := behaviourOf(t, s).Set(behaviour.NewBlock{Client: netip.MustParseAddr(blocked), By: behaviour.BlockByHand, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}); !created {
+	if _, created := behaviourOf(t, s).Set(behaviour.NewBlock{Client: netip.MustParseAddr(blocked), By: decisions.Dashboard, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}); !created {
 		t.Fatal("the client is blocked already")
 	}
 	for i := range 4 {
@@ -178,7 +179,7 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 	if want := first.Engine.Thresholds(config.ScenarioLoginBruteforce).Count; logins != want {
 		t.Errorf("a block after %d failed logins, two of them before the reloads; want %d", logins, want)
 	}
-	if b, ok := behaviourOf(t, s).RunningFor(netip.MustParseAddr(guessing)); !ok || b.Scenario != config.ScenarioLoginBruteforce {
+	if b, ok := behaviourOf(t, s).RunningFor(netip.MustParseAddr(guessing)); !ok || b.Source.Scenario() != config.ScenarioLoginBruteforce {
 		t.Errorf("the block for the failed logins: %+v %v", b, ok)
 	}
 }

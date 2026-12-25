@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/access_page"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -90,13 +91,13 @@ func (l *AccessLockState) decide(r *http.Request, facts hot_path.RequestFacts) (
 // request would allocate them.
 func (l *AccessLockState) answerWithLogin(facts hot_path.RequestFacts) hot_path.StageResult {
 	// The login reads its small form itself (at most 4 KiB).
-	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"access:login"}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
+	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []decisions.Source{decisions.NewSource("access", "login")}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
 		return l.answerLogin(w, r, facts)
 	}}
 }
 
 func answerWithPage(decision access_page.AccessDecision, now time.Time) hot_path.StageResult {
-	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"access:" + decision.Answer}, Write: func(w http.ResponseWriter, r *http.Request) int {
+	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []decisions.Source{decisions.NewSource("access", decision.Answer)}, Write: func(w http.ResponseWriter, r *http.Request) int {
 		access_page.WriteAccessPage(w, r, decision, "", now)
 		return decision.Status
 	}}

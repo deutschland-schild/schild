@@ -9,6 +9,7 @@ import (
 
 	"github.com/corazawaf/coraza/v3/types"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -36,7 +37,7 @@ type rulesInForce interface {
 	waf.WAF
 	// Released: the operator released this client from the rules of source ("crs", "local",
 	// "crowdsec:<base id>") for a time.
-	Released(client netip.Addr, source string, now time.Time) bool
+	Released(client netip.Addr, source decisions.Source, now time.Time) bool
 }
 
 const defaultTimeout = time.Second

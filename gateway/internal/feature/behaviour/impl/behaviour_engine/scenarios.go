@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
@@ -419,7 +419,7 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 	switch {
 	case r.Allowlisted || r.WebsiteAllowlisted || r.TrustedProxy:
 		exempt = reasonAllowlisted
-	case excepted(r, "behaviour") || excepted(r, "behaviour:"+t.scenario):
+	case excepted(r, decisions.AnyBehaviour) || excepted(r, decisions.Behaviour(t.scenario)):
 		exempt = reasonReleased
 	}
 	action, would, reason := decide(mode, r.Client.Geo.NetClass, exempt)
@@ -483,7 +483,7 @@ func (e *Engine) blockHit(r *Request, key Key, bits int, t trigger, id string, d
 		}
 		dur = blockDuration(nc, level)
 		until = r.Time.Truncate(time.Second).Add(dur)
-		*b = blockState{until: until.UnixNano(), lastUntil: until.UnixNano(), level: level, scenario: t.scenario, incident: incident, eventID: id, started: now,
+		*b = blockState{until: until.UnixNano(), lastUntil: until.UnixNano(), level: level, source: decisions.Behaviour(t.scenario), incident: incident, eventID: id, started: now,
 			netClass: nc, persisted: dur > persistOver}
 		created = true
 	})
@@ -493,13 +493,13 @@ func (e *Engine) blockHit(r *Request, key Key, bits int, t trigger, id string, d
 	d.Level, d.Until, d.Incident = level, until.UTC().Format("2006-01-02T15:04:05Z"), incident
 	d.DurationS = int(dur / time.Second)
 	if dur > persistOver {
-		ab := events.ActiveBlock{ClientKey: key.Addr().String(), KeyBits: bits, NetClass: nc, Source: "behaviour:" + t.scenario, Level: level,
+		ab := events.ActiveBlock{ClientKey: key.Addr().String(), KeyBits: bits, NetClass: nc, Source: decisions.Behaviour(t.scenario), Level: level,
 			DurationS: d.DurationS, Since: r.Time.UTC().Truncate(time.Second).Format(time.RFC3339), Until: d.Until, Incident: incident}
 		e.keepLong(key, ab, id, false)
 	}
 	if e.Sink.Incident != nil {
 		e.Sink.Incident(Incident{Incident: incident, EventID: id, Time: r.Time.UTC(), IP: r.Client.IP, Host: r.Host,
-			Reason: fmt.Sprintf("behaviour %s: %d in %d s (step %d, %s)", t.scenario, t.count, t.window, level, durationText(dur)), Source: behaviour.BlockSource(t.scenario)})
+			Reason: fmt.Sprintf("behaviour %s: %d in %d s (step %d, %s)", t.scenario, t.count, t.window, level, durationText(dur)), Source: decisions.Behaviour(t.scenario)})
 	}
 	return true
 }

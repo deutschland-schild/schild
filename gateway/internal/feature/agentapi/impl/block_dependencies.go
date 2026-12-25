@@ -3,7 +3,6 @@ package impl
 import (
 	"context"
 	"net/netip"
-	"strings"
 	"sync"
 	"time"
 
@@ -83,7 +82,7 @@ func (d *blockDependencies) budget(tokenID string, perHour, maxBlocks int, now t
 func (d *blockDependencies) agentBlocks() int {
 	n := 0
 	for _, b := range d.blocks.Running() {
-		if strings.HasPrefix(b.Scenario, behaviour.BlockByAgent) {
+		if b.Source.IsAgent() {
 			n++
 		}
 	}

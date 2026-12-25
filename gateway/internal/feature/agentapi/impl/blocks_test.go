@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
@@ -93,7 +94,7 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 	// The block event and the mark for the dashboard.
 	a.h.Flush()
 	inc, err := stored_events.GetIncident(t.Context(), apptest.DatabaseOf(a.h.Gateway), res.Incident)
-	if err != nil || len(inc.Sources) != 1 || inc.Sources[0] != "agent:"+contractapi.TokenID(tok) {
+	if err != nil || len(inc.Sources) != 1 || inc.Sources[0] != decisions.Agent(contractapi.TokenID(tok)) {
 		t.Fatalf("incident %+v %v", inc, err)
 	}
 	b := a.do("GET", "/agent/v0/incidents/"+res.Incident, tok, "", "")
@@ -106,16 +107,16 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 // The list names who set a block: a person in the dashboard is no scenario.
 func TestAgentBlockListNamesTheSource(t *testing.T) {
 	a := blockAgent(t, "autoblock")
-	set := func(ip, by string) {
+	set := func(ip string, by decisions.Source) {
 		t.Helper()
 		if _, created := apptest.BehaviourOf(a.h.Gateway).Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}); !created {
 			t.Fatalf("no block of %s", ip)
 		}
 	}
-	set("203.0.113.57", behaviour.BlockByHand)
-	set("203.0.113.58", behaviour.BlockByAgent+"tok_1")
+	set("203.0.113.57", decisions.Dashboard)
+	set("203.0.113.58", decisions.Agent("tok_1"))
 	tok := a.token(contractapi.ScopeAgentRead, "Wachdienst")
-	for filter, want := range map[string]string{"dashboard": "dashboard", "agent": "agent:tok_1"} {
+	for filter, want := range map[string]decisions.Source{"dashboard": decisions.Dashboard, "agent": decisions.Agent("tok_1")} {
 		w := a.do("GET", blocksPath+"?source="+filter, tok, "", "")
 		validate(t, "gateway-agent.openapi.yaml", "AgentBlockList", w.Body.Bytes())
 		var list contractapi.BlockList
@@ -194,7 +195,7 @@ func TestAgentBlockOwnAndReleased(t *testing.T) {
 	a := blockAgent(t, "autoblock")
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	_, ev := incidentOf(t, a, attacker)
-	apptest.ReleasedClientsOf(a.h.Gateway).Add(mustAddr(attacker), []string{"behaviour"}, time.Now().Add(time.Hour))
+	apptest.ReleasedClientsOf(a.h.Gateway).Add(mustAddr(attacker), []decisions.Source{decisions.AnyBehaviour}, time.Now().Add(time.Hour))
 	w := a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600))
 	if w.Code != 409 || !strings.Contains(w.Body.String(), contractapi.CodeReleased) {
 		t.Fatalf("released: %d %s", w.Code, w.Body)
@@ -376,7 +377,7 @@ func TestAgentBlockKept(t *testing.T) {
 	}
 	a.h.Module[*behaviourimpl.BehaviourService]().FlushBlocks()
 	rows, err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(a.h.Gateway)).List(t.Context())
-	if err != nil || len(rows) != 1 || rows[0].Source != "agent:"+contractapi.TokenID(tok) || rows[0].DurationS != 200000 {
+	if err != nil || len(rows) != 1 || rows[0].Source != decisions.Agent(contractapi.TokenID(tok)) || rows[0].DurationS != 200000 {
 		t.Fatalf("%v %+v", err, rows)
 	}
 }

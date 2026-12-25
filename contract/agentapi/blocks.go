@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/schema"
@@ -331,14 +332,14 @@ type BlockSetBy struct {
 
 // IncidentBlock is BehaviourBlock of the client dashboard API for agents.
 type IncidentBlock struct {
-	Source      string      `json:"source"`
-	Until       string      `json:"until"`
-	Level       int         `json:"level"`
-	NetClass    string      `json:"net_class,omitempty"`
-	DurationS   int         `json:"duration_s,omitempty"`
-	Persisted   bool        `json:"persisted,omitempty"`
-	EndedAt     string      `json:"ended_at,omitempty"`
-	Incident    string      `json:"incident,omitempty"`
-	SetBy       *BlockSetBy `json:"set_by,omitempty"`
-	AgentReason string      `json:"agent_reason,omitempty"` // untrusted
+	Source      decisions.Source `json:"source"`
+	Until       string           `json:"until"`
+	Level       int              `json:"level"`
+	NetClass    string           `json:"net_class,omitempty"`
+	DurationS   int              `json:"duration_s,omitempty"`
+	Persisted   bool             `json:"persisted,omitempty"`
+	EndedAt     string           `json:"ended_at,omitempty"`
+	Incident    string           `json:"incident,omitempty"`
+	SetBy       *BlockSetBy      `json:"set_by,omitempty"`
+	AgentReason string           `json:"agent_reason,omitempty"` // untrusted
 }

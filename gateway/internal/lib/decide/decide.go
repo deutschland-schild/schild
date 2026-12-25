@@ -13,8 +13,9 @@
 package decide
 
 import (
-	"sort"
+	"slices"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 )
 
@@ -73,8 +74,7 @@ const (
 // Hit is one repository or rule that matched, with its action on this
 // request (rules.Apply). A hit with action none is not handed in.
 type Hit struct {
-	// Source is the decision source: crs, local or crowdsec:<base id>.
-	Source           string
+	Source           decisions.Source
 	Action           string // rules.Action*
 	WouldBlockReason string
 }
@@ -90,9 +90,9 @@ type Input struct {
 // Output of one decision.
 type Output struct {
 	Outcome  string
-	Status   int      // HTTP status when Outcome is blocked
-	Sources  []string // blocking (or would-block) sources: crs, local, crowdsec:<base id>, limit
-	Excepted []string // sources that would have blocked but are excepted
+	Status   int                // HTTP status when Outcome is blocked
+	Sources  []decisions.Source // that block, or would block
+	Excepted []decisions.Source // sources that would have blocked but are excepted
 	// WouldBlockReason: why a would_block request was passed (only with
 	// outcome would_block), the first of the hits by precedence.
 	WouldBlockReason string
@@ -104,9 +104,10 @@ func Decide(in Input) Output {
 		return Output{Outcome: Passed}
 	}
 	if in.HardStatus > 0 {
-		return Output{Outcome: Blocked, Status: in.HardStatus, Sources: []string{"limit"}}
+		return Output{Outcome: Blocked, Status: in.HardStatus, Sources: []decisions.Source{decisions.AnyLimit}}
 	}
-	var block, would, excepted, reasons []string
+	var block, would, excepted []decisions.Source
+	var reasons []string
 	for _, h := range in.Hits {
 		switch h.Action {
 		case rules.ActionBlock:
@@ -118,8 +119,8 @@ func Decide(in Input) Output {
 			excepted = append(excepted, h.Source)
 		}
 	}
-	sort.Strings(block)
-	sort.Strings(would)
+	slices.SortFunc(block, decisions.Source.Compare)
+	slices.SortFunc(would, decisions.Source.Compare)
 	out := Output{Excepted: excepted}
 	switch {
 	case len(block) > 0:

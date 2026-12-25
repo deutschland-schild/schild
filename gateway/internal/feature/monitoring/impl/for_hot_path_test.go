@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -22,12 +23,12 @@ func TestClassOfRequest(t *testing.T) {
 	}{
 		"forwarded":             {hot_path.FinishedRequest{Outcome: decide.Passed, Forwarded: true, Status: 200}, classForwarded},
 		"forwarded and alerted": {hot_path.FinishedRequest{Outcome: decide.WouldBlock, Forwarded: true, Status: 200}, classForwarded},
-		"blocked by a rule":     {blocked(403, hot_path.FinishedRequest{Sources: []string{"crs"}}), classBlockedWAF},
-		"shape block":           {blocked(403, hot_path.FinishedRequest{Answered: true, Sources: []string{"distributed:shape"}}), classBlockedWAF},
-		"behaviour block":       {blocked(403, hot_path.FinishedRequest{Answered: true, Sources: []string{"behaviour:scan"}}), classBlockedBehaviour},
-		"rate limit":            {blocked(429, hot_path.FinishedRequest{Answered: true, Sources: []string{"ratelimit:login"}}), classRateLimited},
-		"browser check":         {blocked(403, hot_path.FinishedRequest{Answered: true, HumanCheckAnswered: true, Sources: []string{"human_check:show"}}), classChallenged},
-		"crawler":               {blocked(403, hot_path.FinishedRequest{Answered: true, CrawlersDecided: true, Sources: []string{"crawler:bot"}}), classBlockedCrawler},
+		"blocked by a rule":     {blocked(403, hot_path.FinishedRequest{Sources: []decisions.Source{decisions.CRS}}), classBlockedWAF},
+		"shape block":           {blocked(403, hot_path.FinishedRequest{Answered: true, Sources: []decisions.Source{decisions.DistributedShape}}), classBlockedWAF},
+		"behaviour block":       {blocked(403, hot_path.FinishedRequest{Answered: true, Sources: []decisions.Source{decisions.Behaviour("scan")}}), classBlockedBehaviour},
+		"rate limit":            {blocked(429, hot_path.FinishedRequest{Answered: true, Sources: []decisions.Source{decisions.RateLimit("login")}}), classRateLimited},
+		"browser check":         {blocked(403, hot_path.FinishedRequest{Answered: true, HumanCheckAnswered: true, Sources: []decisions.Source{decisions.NewSource("human_check", "show")}}), classChallenged},
+		"crawler":               {blocked(403, hot_path.FinishedRequest{Answered: true, CrawlersDecided: true, Sources: []decisions.Source{decisions.NewSource("crawler", "bot")}}), classBlockedCrawler},
 		"too large":             {blocked(413, hot_path.FinishedRequest{LimitCode: "body_too_large"}), classRejectedLimit},
 		"over its share":        {blocked(429, hot_path.FinishedRequest{LimitCode: "body_client_share"}), classRejectedLimit},
 		"share of an address":   {blocked(503, hot_path.FinishedRequest{LimitCode: "body_client_share"}), classFailBodyBusy},

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
@@ -22,7 +23,7 @@ func TestConfigsShareTheReleasedClients(t *testing.T) {
 	}
 	defer database.Close()
 	stored, added, now := netip.MustParseAddr("203.0.113.7"), netip.MustParseAddr("203.0.113.8"), time.Now()
-	if err := database.AddException(t.Context(), store.Exception{IP: stored.String(), Sources: []string{"crs"}, Expires: now.Add(time.Hour)}); err != nil {
+	if err := database.AddException(t.Context(), store.Exception{IP: stored.String(), Sources: []decisions.Source{decisions.CRS}, Expires: now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
 	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.DiscardHandler)}
@@ -39,19 +40,19 @@ func TestConfigsShareTheReleasedClients(t *testing.T) {
 		return service.(released_clients.EditsReleasedClients), end
 	}
 	before, endBefore := newConfig()
-	if !before.Has(stored, "crs", now) || before.Has(stored, "behaviour", now) || !before.Running(stored, now) {
+	if !before.Has(stored, decisions.CRS, now) || before.Has(stored, decisions.AnyBehaviour, now) || !before.Running(stored, now) {
 		t.Error("the stored exception is not the one in force")
 	}
 	after, endAfter := newConfig()
-	before.Add(added, []string{"crs"}, now.Add(time.Hour))
-	if !after.Has(added, "crs", now) {
+	before.Add(added, []decisions.Source{decisions.CRS}, now.Add(time.Hour))
+	if !after.Has(added, decisions.CRS, now) {
 		t.Error("the new config does not know whom the one before released")
 	}
 	endBefore()
 	if err := after.Reload(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if after.Has(added, "crs", now) || !after.Has(stored, "crs", now) {
+	if after.Has(added, decisions.CRS, now) || !after.Has(stored, decisions.CRS, now) {
 		t.Error("Reload does not take what is stored in place of all others")
 	}
 	endAfter()

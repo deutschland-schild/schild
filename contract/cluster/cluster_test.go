@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/routes"
 )
 
@@ -51,7 +52,7 @@ func blockRecord(t *testing.T, group string, signer ed25519.PrivateKey, seq, hlc
 	t.Helper()
 	until := TimeText(t0.Add(time.Hour))
 	r := &Record{V: Version, Group: group, Class: ClassIncidentBlocks, ID: "K7QF-2M9X", Origin: NodeID(signer.Public().(ed25519.PublicKey)), Seq: seq, HLC: hlc, Expires: until}
-	b := IncidentBlock{Client: client, Bits: 32, Scope: ScopeGateway, Source: "behaviour:path_probing", Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600, NetClass: "hosting", Node: "web-1"}
+	b := IncidentBlock{Client: client, Bits: 32, Scope: ScopeGateway, Source: decisions.Behaviour("path_probing"), Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600, NetClass: "hosting", Node: "web-1"}
 	if err := r.Sign(signer, b); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +117,7 @@ func TestRosterRefuses(t *testing.T) {
 		{"id is not an incident number", func() *Record {
 			r := good()
 			r.ID = "203.0.113.7"
-			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: "dashboard", Level: 1, Since: TimeText(t0), Until: r.Expires, DurationS: 3600})
+			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: decisions.Dashboard, Level: 1, Since: TimeText(t0), Until: r.Expires, DurationS: 3600})
 			return r
 		}, ErrSchema},
 		{"class blocks of 0.1.0-alpha.6", func() *Record {
@@ -130,7 +131,7 @@ func TestRosterRefuses(t *testing.T) {
 			r := good()
 			until := TimeText(t0.Add(30 * 24 * time.Hour))
 			r.Expires = until
-			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: "dashboard", Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600})
+			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: decisions.Dashboard, Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600})
 			return r
 		}, ErrSchema},
 		{"unknown field", func() *Record {

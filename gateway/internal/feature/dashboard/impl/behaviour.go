@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -61,13 +62,13 @@ type behaviourHitPage struct {
 // FEAT-05 amendment: the duration comes from the ladder of NetClass; Persisted
 // blocks (over 24 h) survive a restart.
 type behaviourBlock struct {
-	Source    string `json:"source"`
-	Until     string `json:"until"`
-	Level     int    `json:"level"`
-	Incident  string `json:"incident,omitempty"`
-	NetClass  string `json:"net_class,omitempty"`
-	DurationS int    `json:"duration_s,omitempty"`
-	Persisted bool   `json:"persisted,omitempty"`
+	Source    decisions.Source `json:"source"`
+	Until     string           `json:"until"`
+	Level     int              `json:"level"`
+	Incident  string           `json:"incident,omitempty"`
+	NetClass  string           `json:"net_class,omitempty"`
+	DurationS int              `json:"duration_s,omitempty"`
+	Persisted bool             `json:"persisted,omitempty"`
 	// EndedAt (contracts v0.5): set once the block is no longer in force
 	// (ran out, lifted, or ended by a restart); absent while it runs.
 	EndedAt string `json:"ended_at,omitempty"`
@@ -85,7 +86,7 @@ type blockSetBy struct {
 }
 
 func blockView(b behaviour.Block) behaviourBlock {
-	out := behaviourBlock{Source: b.Source(), Until: timeText(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
+	out := behaviourBlock{Source: b.Source, Until: timeText(b.Until), Level: b.Level, Incident: b.Incident, NetClass: b.NetClass, Persisted: b.Persisted}
 	if d := int(b.Duration / time.Second); d >= 1 {
 		out.DurationS = min(d, events.MaxBlockHostingS)
 	}
@@ -349,7 +350,7 @@ func (s *DashboardService) hitClient(h *behaviourHit, client *events.Client, eve
 		}
 	}
 	h.Released = rules.ReleasedSince(ip, when)
-	if !h.Released && h.Scenario != "" && s.releasedClients.Has(ip, "behaviour:"+h.Scenario, now) {
+	if !h.Released && h.Scenario != "" && s.releasedClients.Has(ip, decisions.Behaviour(h.Scenario), now) {
 		h.Released = true
 		h.Active = false
 	}

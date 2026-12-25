@@ -5,6 +5,7 @@ package impl_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/http"
 	"net/http/httptest"
@@ -69,7 +70,7 @@ func TestBlocksListAndFirewallSync(t *testing.T) {
 	}
 	now := time.Now()
 	for _, ip := range []string{"203.0.113.7", "2001:db8:1:2::9"} {
-		if _, ok := engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByAgent + "tok_000000000001", NetClass: "hosting", Duration: time.Hour, Time: now}, "AAAA-BBBB"); !ok {
+		if _, ok := engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok_000000000001"), NetClass: "hosting", Duration: time.Hour, Time: now}, "AAAA-BBBB"); !ok {
 			t.Fatalf("%s not blocked", ip)
 		}
 	}
@@ -268,7 +269,7 @@ func TestBlockByHand(t *testing.T) {
 	}
 	// The incident page knows it, and the unblock frees it at once.
 	inc := decode[dashboard.Incident](t, expect(t, h, "GET", "/incidents/"+b.Incident, nil, 200, "Incident"))
-	if inc.Block == nil || inc.Block.Source != "dashboard" {
+	if inc.Block == nil || inc.Block.Source != decisions.Dashboard {
 		t.Fatalf("incident: %+v", inc.Block)
 	}
 	expect(t, h, "POST", "/incidents/"+b.Incident+"/unblock", map[string]any{"false_positive": false}, 200, "Incident")

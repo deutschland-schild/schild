@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
@@ -107,9 +108,9 @@ func req(c *clock, ip, netClass, method, path string) *Request {
 
 // failLogin posts a failed WordPress login (form shown again, 200).
 // released are the sources every client is released from.
-type released []string
+type released []decisions.Source
 
-func (x released) Has(_ netip.Addr, source string, _ time.Time) bool {
+func (x released) Has(_ netip.Addr, source decisions.Source, _ time.Time) bool {
 	return slices.Contains(x, source)
 }
 func (x released) Any() bool { return len(x) > 0 }
@@ -235,7 +236,7 @@ func TestLoginBruteforceBlockExpiryAndEscalation(t *testing.T) {
 				}
 				failLogin(e, c, ip, nc) // 5th failure in a minute
 				v := check(e, req(c, ip, nc, "GET", "/"))
-				if !v.blocked || v.Scenario != config.ScenarioLoginBruteforce || v.Incident == "" {
+				if !v.blocked || v.Source.Scenario() != config.ScenarioLoginBruteforce || v.Incident == "" {
 					t.Fatalf("step %d: not blocked: %+v", step, v)
 				}
 				if got := v.Until.Sub(c.t.Truncate(time.Second)); got != dur {
@@ -272,11 +273,11 @@ func TestLoginBruteforceBlockExpiryAndEscalation(t *testing.T) {
 				t.Fatalf("persisted %d blocks, want %d: %+v", len(kept), wantKept, kept)
 			}
 			for _, ab := range kept {
-				if ab.ClientKey != ip || ab.KeyBits != 32 || ab.NetClass != "hosting" || ab.DurationS != 604800 || ab.Level != 4 || ab.Source != "behaviour:login_bruteforce" {
+				if ab.ClientKey != ip || ab.KeyBits != 32 || ab.NetClass != "hosting" || ab.DurationS != 604800 || ab.Level != 4 || ab.Source != decisions.Behaviour("login_bruteforce") {
 					t.Fatalf("kept block %+v", ab)
 				}
 			}
-			if len(r.incidents) != len(want) || r.incidents[0].Source != "behaviour:login_bruteforce" {
+			if len(r.incidents) != len(want) || r.incidents[0].Source != decisions.Behaviour("login_bruteforce") {
 				t.Fatalf("incidents: %+v", r.incidents)
 			}
 			// The ladder starts again a day after the last block.
@@ -478,7 +479,7 @@ func TestAllowlistedAndReleasedExempt(t *testing.T) {
 		}
 	}
 	// An exception for this scenario (released in the dashboard).
-	exc := released{"behaviour:login_bruteforce", "ratelimit:login"}
+	exc := released{decisions.Behaviour("login_bruteforce"), decisions.RateLimit("login")}
 	for i := 0; i < 20; i++ {
 		rq := req(c, "198.51.100.20", "residential", "POST", "/wp-login.php")
 		rq.Released = exc

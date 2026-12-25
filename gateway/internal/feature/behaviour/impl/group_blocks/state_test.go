@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -23,7 +24,7 @@ func mustKey(t *testing.T, ip string) Key {
 	return k
 }
 
-func makeBlockRecord(t *testing.T, origin, incident, ip string, bits int, source string, since, until time.Time, node string) *contract.Record {
+func makeBlockRecord(t *testing.T, origin, incident, ip string, bits int, source decisions.Source, since, until time.Time, node string) *contract.Record {
 	t.Helper()
 	payload, err := json.Marshal(&contract.IncidentBlock{
 		Client:    ip,
@@ -94,46 +95,36 @@ func TestKeyOfAndParseClientKey(t *testing.T) {
 	}
 }
 
-func TestBlockSourceAndIsExcepted(t *testing.T) {
+func TestIsExcepted(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	key := mustKey(t, "203.0.113.20")
 
-	if got := behaviour.BlockSource("scan"); got != "behaviour:scan" {
-		t.Errorf("BlockSource(scan) = %q, want behaviour:scan", got)
-	}
-	if got := behaviour.BlockSource("agent:tok1"); got != "agent:tok1" {
-		t.Errorf("BlockSource(agent:tok1) = %q, want agent:tok1", got)
-	}
-	if got := behaviour.BlockSource(behaviour.BlockByHand); got != behaviour.BlockByHand {
-		t.Errorf("BlockSource(dashboard) = %q, want dashboard", got)
-	}
-
 	// Broad "behaviour" exception covers scenario, agent, and foreign dashboard,
 	// but NOT this node's own manual dashboard block.
-	broad := func(_ netip.Addr, src string, _ time.Time) bool { return src == "behaviour" }
-	if !isExcepted(key, "scan", true, broad, now) {
+	broad := func(_ netip.Addr, src decisions.Source, _ time.Time) bool { return src == decisions.AnyBehaviour }
+	if !isExcepted(key, decisions.Behaviour("scan"), true, broad, now) {
 		t.Error("expected own scenario block to be excepted by broad behaviour exception")
 	}
-	if !isExcepted(key, "agent:tok1", true, broad, now) {
+	if !isExcepted(key, decisions.Agent("tok1"), true, broad, now) {
 		t.Error("expected own agent block to be excepted by broad behaviour exception")
 	}
-	if !isExcepted(key, behaviour.BlockByHand, false, broad, now) {
+	if !isExcepted(key, decisions.Dashboard, false, broad, now) {
 		t.Error("expected foreign dashboard block to be excepted by broad behaviour exception")
 	}
-	if isExcepted(key, behaviour.BlockByHand, true, broad, now) {
+	if isExcepted(key, decisions.Dashboard, true, broad, now) {
 		t.Error("expected own dashboard block NOT to be excepted")
 	}
 
 	// Specific source exception matches only its source.
-	onlyScan := func(_ netip.Addr, src string, _ time.Time) bool { return src == "behaviour:scan" }
-	if !isExcepted(key, "scan", false, onlyScan, now) {
+	onlyScan := func(_ netip.Addr, src decisions.Source, _ time.Time) bool { return src == decisions.Behaviour("scan") }
+	if !isExcepted(key, decisions.Behaviour("scan"), false, onlyScan, now) {
 		t.Error("expected scan to match behaviour:scan exception")
 	}
-	if isExcepted(key, "brute", false, onlyScan, now) {
+	if isExcepted(key, decisions.Behaviour("brute"), false, onlyScan, now) {
 		t.Error("expected brute NOT to match behaviour:scan exception")
 	}
-	if isExcepted(key, "scan", false, nil, now) {
+	if isExcepted(key, decisions.Behaviour("scan"), false, nil, now) {
 		t.Error("expected nil hasException to return false")
 	}
 }
@@ -141,13 +132,13 @@ func TestBlockSourceAndIsExcepted(t *testing.T) {
 func TestDecodeBlockRecordValidLiftIDAndHashedBlocks(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	rec := makeBlockRecord(t, "node-a", "AAAA-AAA2", "203.0.113.30", 32, "behaviour:scan", now, now.Add(15*time.Minute), "web-1")
+	rec := makeBlockRecord(t, "node-a", "AAAA-AAA2", "203.0.113.30", 32, decisions.Behaviour("scan"), now, now.Add(15*time.Minute), "web-1")
 
 	b, ok := decodeBlockRecord(rec, "node-a")
 	if !ok {
 		t.Fatal("DecodeBlockRecord failed on valid record")
 	}
-	if !b.Self || b.Scenario != "scan" || b.Incident != "AAAA-AAA2" || b.Duration != 15*time.Minute || b.Node != "web-1" {
+	if !b.Self || b.Source != decisions.Behaviour("scan") || b.Incident != "AAAA-AAA2" || b.Duration != 15*time.Minute || b.Node != "web-1" {
 		t.Fatalf("unexpected decoded block: %+v", b)
 	}
 
@@ -183,8 +174,8 @@ func TestDecodeBlockRecordValidLiftIDAndHashedBlocks(t *testing.T) {
 	}
 
 	// HashedBlocks filters expired records and returns earliest live expiry.
-	recExpired := makeBlockRecord(t, "node-a", "AAAA-AAA3", "203.0.113.31", 32, "dashboard", now.Add(-10*time.Minute), now, "web-1")
-	recLater := makeBlockRecord(t, "node-b", "AAAA-AAA4", "203.0.113.32", 32, "dashboard", now, now.Add(30*time.Minute), "web-2")
+	recExpired := makeBlockRecord(t, "node-a", "AAAA-AAA3", "203.0.113.31", 32, decisions.Dashboard, now.Add(-10*time.Minute), now, "web-1")
+	recLater := makeBlockRecord(t, "node-b", "AAAA-AAA4", "203.0.113.32", 32, decisions.Dashboard, now, now.Add(30*time.Minute), "web-2")
 	ids, ends := HashedBlocks([]*contract.Record{recExpired, recLater, rec}, "node-a", now)
 	slices.Sort(ids)
 	if !slices.Equal(ids, []string{"AAAA-AAA2", "AAAA-AAA4"}) {
@@ -205,13 +196,13 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 	key := mustKey(t, ip)
 
 	// 1. Expired record -> HoldIgnore.
-	expired := makeBlockRecord(t, otherOrigin, "BBBB-AAA2", ip, 32, "dashboard", now.Add(-5*time.Minute), now, "web-2")
+	expired := makeBlockRecord(t, otherOrigin, "BBBB-AAA2", ip, 32, decisions.Dashboard, now.Add(-5*time.Minute), now, "web-2")
 	if dec := s.Hold(expired, selfOrigin, HoldOptions{}); dec.Action != HoldIgnore {
 		t.Fatalf("expired record action = %v, want HoldIgnore", dec.Action)
 	}
 
 	// 2. Normal foreign record -> HoldStored, NewForeign=true.
-	fresh := makeBlockRecord(t, otherOrigin, "BBBB-AAA3", ip, 32, "dashboard", now, now.Add(15*time.Minute), "web-2")
+	fresh := makeBlockRecord(t, otherOrigin, "BBBB-AAA3", ip, 32, decisions.Dashboard, now, now.Add(15*time.Minute), "web-2")
 	dec := s.Hold(fresh, selfOrigin, HoldOptions{})
 	if dec.Action != HoldStored || !dec.NewForeign || s.HeldCount() != 1 || !s.IncidentKnown("BBBB-AAA3") {
 		t.Fatalf("fresh foreign record: dec=%+v held=%d known=%v", dec, s.HeldCount(), s.IncidentKnown("BBBB-AAA3"))
@@ -264,7 +255,7 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 	}
 
 	// 7. Foreign record started in the same second as release is NOT covered -> HoldStored.
-	sameSec := makeBlockRecord(t, otherOrigin, "BBBB-AAA4", ip, 32, "dashboard", releaseTime, releaseTime.Add(15*time.Minute), "web-2")
+	sameSec := makeBlockRecord(t, otherOrigin, "BBBB-AAA4", ip, 32, decisions.Dashboard, releaseTime, releaseTime.Add(15*time.Minute), "web-2")
 	calledTry = false
 	dec = s.Hold(sameSec, selfOrigin, HoldOptions{
 		TryLiftReleased: func(*Block) bool { calledTry = true; return true },
@@ -284,7 +275,7 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 	}
 
 	// 9. Block strictly after erasure + MaxClockAhead stands.
-	afterErase := makeBlockRecord(t, otherOrigin, "BBBB-AAA5", ip, 32, "dashboard", now.Add(contract.MaxClockAhead+2*time.Second), now.Add(30*time.Minute), "web-2")
+	afterErase := makeBlockRecord(t, otherOrigin, "BBBB-AAA5", ip, 32, decisions.Dashboard, now.Add(contract.MaxClockAhead+2*time.Second), now.Add(30*time.Minute), "web-2")
 	if s.ShouldRefuse(afterErase, selfOrigin, nil) {
 		t.Error("ShouldRefuse must return false for block strictly after erasure+MaxClockAhead")
 	}
@@ -300,10 +291,10 @@ func TestSelectToStartWinnerAndTieBreak(t *testing.T) {
 	s := newState(func() time.Time { return now })
 	key := mustKey(t, "203.0.113.50")
 
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA9", Scenario: "scan", Until: now.Add(20 * time.Minute)})
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA2", Scenario: "scan", Until: now.Add(20 * time.Minute)})
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA1", Scenario: "scan", Until: now.Add(10 * time.Minute)})
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA0", Scenario: "scan", Until: now.Add(-1 * time.Minute)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA9", Source: decisions.Behaviour("scan"), Until: now.Add(20 * time.Minute)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA2", Source: decisions.Behaviour("scan"), Until: now.Add(20 * time.Minute)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA1", Source: decisions.Behaviour("scan"), Until: now.Add(10 * time.Minute)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA0", Source: decisions.Behaviour("scan"), Until: now.Add(-1 * time.Minute)})
 
 	// Latest Until wins (20m), tie-broken by smallest incident ID (CCCC-AAA2 < CCCC-AAA9).
 	got := s.SelectToStart(key, StartOptions{})
@@ -320,9 +311,9 @@ func TestSelectToStartWinnerAndTieBreak(t *testing.T) {
 	}
 
 	// Exception skips scenario blocks, but allows own dashboard block.
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-DASH", Scenario: behaviour.BlockByHand, Until: now.Add(5 * time.Minute), Self: true})
+	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-DASH", Source: decisions.Dashboard, Until: now.Add(5 * time.Minute), Self: true})
 	got = s.SelectToStart(key, StartOptions{
-		HasException: func(_ netip.Addr, src string, _ time.Time) bool { return src == "behaviour" },
+		HasException: func(_ netip.Addr, src decisions.Source, _ time.Time) bool { return src == decisions.AnyBehaviour },
 	})
 	if got == nil || got.Incident != "CCCC-DASH" {
 		t.Fatalf("SelectToStart under exception = %+v, want own dashboard block CCCC-DASH", got)
@@ -479,32 +470,32 @@ func TestReconcileRuleMatrix(t *testing.T) {
 
 	s.NoteErased(kErased, now, now.Add(time.Hour))
 	s.NoteLift("RECN-LIFT", now.Add(time.Hour))
-	s.Put(&Block{Key: kExcepted, Bits: 32, Incident: "RECN-EXCP", Scenario: "scan", Until: now.Add(15 * time.Minute)})
-	s.Put(&Block{Key: kOwnDash, Bits: 32, Incident: "RECN-DASH", Scenario: behaviour.BlockByHand, Until: now.Add(15 * time.Minute), Self: true})
-	s.Put(&Block{Key: kTakenHeld, Bits: 32, Incident: "RECN-HOLD", Scenario: "scan", Until: now.Add(15 * time.Minute)})
-	s.Put(&Block{Key: kStartMe, Bits: 32, Incident: "RECN-STRT", Scenario: "scan", Until: now.Add(15 * time.Minute)})
+	s.Put(&Block{Key: kExcepted, Bits: 32, Incident: "RECN-EXCP", Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
+	s.Put(&Block{Key: kOwnDash, Bits: 32, Incident: "RECN-DASH", Source: decisions.Dashboard, Until: now.Add(15 * time.Minute), Self: true})
+	s.Put(&Block{Key: kTakenHeld, Bits: 32, Incident: "RECN-HOLD", Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
+	s.Put(&Block{Key: kStartMe, Bits: 32, Incident: "RECN-STRT", Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
 	// Expired held block should be pruned before computing StartClients.
-	s.Put(&Block{Key: mustKey(t, "203.0.113.110"), Bits: 32, Incident: "RECN-EXPD", Scenario: "scan", Until: now.Add(-time.Second)})
+	s.Put(&Block{Key: mustKey(t, "203.0.113.110"), Bits: 32, Incident: "RECN-EXPD", Source: decisions.Behaviour("scan"), Until: now.Add(-time.Second)})
 
 	plan := s.Reconcile(ReconcileOptions{
 		NodeName:         "web-1",
 		LiftsWaiting:     true,
 		LiftNoted:        func(id string) bool { return id == "RECN-NOTE" },
 		HasAnyExceptions: true,
-		HasException: func(addr netip.Addr, src string, _ time.Time) bool {
-			return (addr == kExcepted.Addr() || addr == kOwnDash.Addr()) && src == "behaviour"
+		HasException: func(addr netip.Addr, src decisions.Source, _ time.Time) bool {
+			return (addr == kExcepted.Addr() || addr == kOwnDash.Addr()) && src == decisions.AnyBehaviour
 		},
 		Running: []behaviour.Block{
-			{Key: kErased, Incident: "RECN-ERAS", Scenario: "scan", Since: now.Add(-time.Second), Until: now.Add(15 * time.Minute)},
-			{Key: kLifted, Incident: "RECN-LIFT", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute)},
-			{Key: kNoted, Incident: "RECN-NOTE", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute)},
-			{Key: kExcepted, Incident: "RECN-EXCP", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute), Taken: true},
-			{Key: kOwnDash, Incident: "RECN-DASH", Scenario: behaviour.BlockByHand, Since: now, Until: now.Add(15 * time.Minute), Taken: false},
-			{Key: kTakenOrphan, Incident: "RECN-ORPH", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute), Taken: true},
-			{Key: kTakenHeld, Incident: "RECN-HOLD", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute), Taken: true},
-			{Key: kOwnNew, Incident: "RECN-NEW1", Scenario: "scan", Since: now, Until: now.Add(15 * time.Minute), Level: 2, Duration: 15 * time.Minute, NetClass: "hosting"},
+			{Key: kErased, Incident: "RECN-ERAS", Source: decisions.Behaviour("scan"), Since: now.Add(-time.Second), Until: now.Add(15 * time.Minute)},
+			{Key: kLifted, Incident: "RECN-LIFT", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute)},
+			{Key: kNoted, Incident: "RECN-NOTE", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute)},
+			{Key: kExcepted, Incident: "RECN-EXCP", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
+			{Key: kOwnDash, Incident: "RECN-DASH", Source: decisions.Dashboard, Since: now, Until: now.Add(15 * time.Minute), Taken: false},
+			{Key: kTakenOrphan, Incident: "RECN-ORPH", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
+			{Key: kTakenHeld, Incident: "RECN-HOLD", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
+			{Key: kOwnNew, Incident: "RECN-NEW1", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Level: 2, Duration: 15 * time.Minute, NetClass: "hosting"},
 			// Own block whose truncated Until <= now is skipped.
-			{Key: mustKey(t, "203.0.113.111"), Incident: "RECN-TINY", Scenario: "scan", Since: now, Until: now.Add(200 * time.Millisecond)},
+			{Key: mustKey(t, "203.0.113.111"), Incident: "RECN-TINY", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(200 * time.Millisecond)},
 		},
 	})
 
@@ -520,7 +511,7 @@ func TestReconcileRuleMatrix(t *testing.T) {
 	if len(plan.Publish) != 1 || plan.Publish[0].Block.Incident != "RECN-NEW1" {
 		t.Fatalf("Publish = %+v, want [RECN-NEW1]", plan.Publish)
 	}
-	if got := plan.Publish[0].Record.Source; got != "behaviour:scan" {
+	if got := plan.Publish[0].Record.Source; got != decisions.Behaviour("scan") {
 		t.Errorf("Publish record source = %q, want behaviour:scan", got)
 	}
 	// kStartMe and kExcepted (dropped from running, still held) are StartClients;
@@ -550,7 +541,7 @@ func TestReconcilePublishRateAndMaxCap(t *testing.T) {
 		running[i] = behaviour.Block{
 			Key:      mustKey(t, fmt.Sprintf("198.18.1.%d", i+1)),
 			Incident: fmt.Sprintf("RATE-%04d", i+1),
-			Scenario: "scan",
+			Source:   decisions.Behaviour("scan"),
 			Since:    now,
 			Until:    now.Add(15 * time.Minute),
 			Duration: 15 * time.Minute,
@@ -584,7 +575,7 @@ func TestConcurrentIncidentKnownAndErasures(t *testing.T) {
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	s := newState(func() time.Time { return now })
 	key := mustKey(t, "203.0.113.200")
-	rec := makeBlockRecord(t, "other", "RACE-AAA2", "203.0.113.200", 32, "dashboard", now, now.Add(15*time.Minute), "web-2")
+	rec := makeBlockRecord(t, "other", "RACE-AAA2", "203.0.113.200", 32, decisions.Dashboard, now, now.Add(15*time.Minute), "web-2")
 
 	var wg sync.WaitGroup
 	wg.Add(3)

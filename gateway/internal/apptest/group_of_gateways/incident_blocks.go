@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -27,14 +28,14 @@ func (g *GroupNode) Release(t *testing.T, ip string) {
 // are set in the engine and have none, so the node gets one here.
 func (g *GroupNode) Unblock(t *testing.T, incident, ip string) {
 	t.Helper()
-	g.UnblockOf(t, incident, ip, "dashboard")
+	g.UnblockOf(t, incident, ip, decisions.Dashboard)
 }
 
 // unblockOf is unblock for an incident of a block of the source.
-func (g *GroupNode) UnblockOf(t *testing.T, incident, ip, source string) {
+func (g *GroupNode) UnblockOf(t *testing.T, incident, ip string, source decisions.Source) {
 	t.Helper()
 	ctx := context.Background()
-	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []string{source}}); err != nil {
+	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []decisions.Source{source}}); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := g.H.API("POST", "/incidents/"+incident+"/unblock", map[string]any{}); code != 200 {
@@ -47,7 +48,7 @@ func (g *GroupNode) UnblockOf(t *testing.T, incident, ip, source string) {
 func (g *GroupNode) AgentLift(t *testing.T, incident, ip string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
+	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 		t.Fatal(err)
 	}
 	if w := g.AgentCall(t, "POST", "/agent/v0/incidents/"+incident+"/lift", `{"reason":"false alarm"}`); w.Code != 200 {

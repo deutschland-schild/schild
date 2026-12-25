@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
@@ -51,11 +52,11 @@ const (
 
 // ruleSources name the rules in the sources of a decision. The slices are fixed, so a hit
 // does not allocate.
-var ruleSources = [...][]string{
+var ruleSources = [...][]decisions.Source{
 	ruleNone:         nil,
-	ruleBot:          {"crawler:bot"},
-	ruleCategory:     {"crawler:category"},
-	ruleImpersonator: {"crawler:impersonator"},
+	ruleBot:          {decisions.NewSource("crawler", "bot")},
+	ruleCategory:     {decisions.NewSource("crawler", "category")},
+	ruleImpersonator: {decisions.NewSource("crawler", "impersonator")},
 }
 
 // compilePolicy returns nil when the policy blocks nothing.
@@ -90,7 +91,7 @@ func newOutcomeCounts(numBots int) *outcomeCounts {
 
 // match names the rule that blocks the crawler, as the sources of a decision have it
 // ("crawler:bot"); nil when it may pass.
-func (p *CompiledPolicy) match(bot uint16, client netip.Addr) (sources []string) {
+func (p *CompiledPolicy) match(bot uint16, client netip.Addr) (sources []decisions.Source) {
 	return ruleSources[p.BlockingRule(bot, client)]
 }
 

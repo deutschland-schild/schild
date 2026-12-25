@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
@@ -90,18 +91,14 @@ func (s *AgentAPIService) getIncident(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *AgentAPIService) incident(ctx context.Context, in *stored_events.Incident) contractapi.Incident {
-	out := contractapi.Incident{Incident: in.Incident, Status: in.Status, Time: formatTime(in.Time), EventID: in.EventID, Sources: []string{}}
+	out := contractapi.Incident{Incident: in.Incident, Status: in.Status, Time: formatTime(in.Time), EventID: in.EventID, Sources: []decisions.Source{}}
 	if out.Status != "unblocked" {
 		out.Status = "blocked"
 	}
 	out.ClientPseudonym, out.ClientNet = s.pseudonymAndNetwork(in.IP)
 	out.IP = address(in.IP)
 	out.Reason = contractapi.Sanitize(in.Reason, contractapi.MaxReason)
-	for _, src := range in.Sources {
-		if len(out.Sources) < 32 {
-			out.Sources = append(out.Sources, trimTo(src, 64))
-		}
-	}
+	out.Sources = append(out.Sources, in.Sources[:min(len(in.Sources), 32)]...)
 	if !in.UnblockedAt.IsZero() {
 		u := formatTime(in.UnblockedAt)
 		out.UnblockedAt = &u

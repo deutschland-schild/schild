@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -25,7 +26,7 @@ func TestStageAnswers(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	var body string
 	answer := func(status int, endpoint bool) hot_path.StageResult {
-		return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"test:answer"}, Endpoint: endpoint, Write: func(w http.ResponseWriter, r *http.Request) int {
+		return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []decisions.Source{decisions.NewSource("test", "answer")}, Endpoint: endpoint, Write: func(w http.ResponseWriter, r *http.Request) int {
 			b, _ := io.ReadAll(r.Body)
 			body = string(b)
 			w.WriteHeader(status)

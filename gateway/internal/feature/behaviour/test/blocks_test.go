@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
@@ -32,7 +33,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	row := func(ip string, until time.Time) events.ActiveBlock {
-		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: "hosting", Source: "behaviour:login_bruteforce", Level: 4, DurationS: 604800,
+		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: "hosting", Source: decisions.Behaviour("login_bruteforce"), Level: 4, DurationS: 604800,
 			Since: until.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: until.Format(time.RFC3339), Incident: "inc-" + ip}
 	}
 	// A residential row of 7 days does not fit its ladder: refused at start.
@@ -137,14 +138,14 @@ func TestBlockEndAfterRestartAndRelease(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := stored_events.InsertIncident(ctx, st, &stored_events.Incident{Incident: incident, EventID: id, Time: now.Add(-5 * time.Minute), IP: ip, Status: "blocked",
-			Sources: []string{"behaviour:login_bruteforce"}}); err != nil {
+			Sources: []decisions.Source{decisions.Behaviour("login_bruteforce")}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	hit("hit-short", "198.51.100.61", "residential", "K7QM-4XA2", 1, 900, now.Add(10*time.Minute))
 	long := now.Add(6 * 24 * time.Hour)
 	hit("hit-long", "203.0.113.62", "hosting", "K7QM-4XA3", 4, 604800, long)
-	if err := stored_blocks.NewStoredBlocks(st).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.62", KeyBits: 32, NetClass: "hosting", Source: "behaviour:login_bruteforce",
+	if err := stored_blocks.NewStoredBlocks(st).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.62", KeyBits: 32, NetClass: "hosting", Source: decisions.Behaviour("login_bruteforce"),
 		Level: 4, DurationS: 604800, Since: long.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: long.Format(time.RFC3339), Incident: "K7QM-4XA3"}); err != nil {
 		t.Fatal(err)
 	}

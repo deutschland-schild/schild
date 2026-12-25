@@ -3,6 +3,8 @@ package hot_path
 import (
 	"io"
 	"net/http"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // A stage is one place in the order of the checks, and one feature is asked there. The hot path
@@ -22,7 +24,7 @@ type StageResult struct {
 	Outcome StageOutcome
 	// Sources name who decided, as the event of the request has them, such as
 	// "crawler:bot". The stage may hand out the same slice again: nobody changes it.
-	Sources []string
+	Sources []decisions.Source
 
 	// Reason is why a request that WouldHaveBlocked goes on (events.WouldBlockReasons).
 	Reason string

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -175,7 +176,7 @@ func TestKeptBlockOverAReload(t *testing.T) {
 	block := func(ip string) {
 		t.Helper()
 		m, _ := h.Gateway.RunningModules().FindRequired[behaviour.Blocks]()
-		if _, ok := m.Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: 48 * time.Hour, Time: time.Now()}); !ok {
+		if _, ok := m.Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: 48 * time.Hour, Time: time.Now()}); !ok {
 			t.Fatalf("%s is not blocked", ip)
 		}
 	}

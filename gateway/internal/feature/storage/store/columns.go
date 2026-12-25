@@ -3,6 +3,8 @@ package store
 import (
 	"strings"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // How the tables of schild.db hold a time and a list of names, for everybody who reads or
@@ -34,6 +36,25 @@ func SplitList(s string) []string {
 		return []string{}
 	}
 	return strings.Split(s, ",")
+}
+
+// JoinSources is the column of a list of sources, as JoinList writes it.
+func JoinSources(sources []decisions.Source) string {
+	texts := make([]string, len(sources))
+	for i, source := range sources {
+		texts[i] = source.String()
+	}
+	return JoinList(texts)
+}
+
+// SplitSources is the list of sources of a column.
+func SplitSources(column string) []decisions.Source {
+	texts := SplitList(column)
+	sources := make([]decisions.Source, len(texts))
+	for i, text := range texts {
+		sources[i] = decisions.ParseSource(text)
+	}
+	return sources
 }
 
 // EscapeLike is a text as LIKE ... ESCAPE '\' takes it literally.

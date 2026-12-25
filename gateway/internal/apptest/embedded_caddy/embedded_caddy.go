@@ -14,6 +14,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
@@ -147,7 +148,7 @@ type blocking struct{ rules *engine.Instance }
 
 func (b blocking) Instance() waf.Instance { return b.rules }
 
-func (blocking) Released(netip.Addr, string, time.Time) bool { return false }
+func (blocking) Released(netip.Addr, decisions.Source, time.Time) bool { return false }
 
 func (blocking) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	return rules.Compute(rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()})

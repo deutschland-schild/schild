@@ -1,7 +1,6 @@
 package impl
 
 import (
-	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
@@ -33,9 +32,3 @@ const (
 
 // behaviourMaxBlock is the longest block of a data-centre address.
 const behaviourMaxBlock = time.Duration(events.MaxBlockHostingS) * time.Second
-
-// isBlockSource reports whether a decision source names a block (scenario,
-// agent or by hand) rather than a single refused request.
-func isBlockSource(source string) bool {
-	return strings.HasPrefix(source, "behaviour:") || behaviour.BlockIsManual(source)
-}

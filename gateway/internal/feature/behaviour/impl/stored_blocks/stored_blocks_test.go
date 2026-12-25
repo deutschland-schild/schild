@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -18,7 +19,7 @@ func TestKeptBlocks(t *testing.T) {
 	defer s.Close()
 	blocks := NewStoredBlocks(s)
 	ctx := context.Background()
-	b4 := events.ActiveBlock{ClientKey: "198.51.100.7", KeyBits: 32, NetClass: "hosting", Source: "behaviour:login_bruteforce", Level: 4, DurationS: 604800,
+	b4 := events.ActiveBlock{ClientKey: "198.51.100.7", KeyBits: 32, NetClass: "hosting", Source: decisions.Behaviour("login_bruteforce"), Level: 4, DurationS: 604800,
 		Since: "2026-10-29T10:00:00Z", Until: "2026-11-05T10:00:00Z", Incident: "inc-1"}
 	b6 := b4
 	b6.ClientKey, b6.KeyBits, b6.Until = "2001:db8:1:2::", 64, "2026-11-05T11:00:00Z"

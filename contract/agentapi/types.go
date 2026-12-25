@@ -1,5 +1,7 @@
 package agentapi
 
+import "github.com/deutschland-schild/schild/contract/decisions"
+
 // Wire types of gateway-agent.openapi.yaml. No field carries a full IP
 // address: clients are ClientPseudonym pseudonyms and ClientNet networks.
 // Untrusted fields are Sanitize'd and capped by the gateway.
@@ -70,15 +72,15 @@ type EventPage struct {
 
 // Incident is an incident for agents.
 type Incident struct {
-	Incident        string   `json:"incident"`
-	Status          string   `json:"status"` // blocked | unblocked
-	Time            string   `json:"time"`
-	EventID         string   `json:"event_id"`
-	ClientPseudonym string   `json:"client_pseudonym,omitempty"`
-	ClientNet       string   `json:"client_net,omitempty"`
-	IP              string   `json:"ip,omitempty"`
-	Reason          string   `json:"reason,omitempty"` // untrusted
-	Sources         []string `json:"sources"`
+	Incident        string             `json:"incident"`
+	Status          string             `json:"status"` // blocked | unblocked
+	Time            string             `json:"time"`
+	EventID         string             `json:"event_id"`
+	ClientPseudonym string             `json:"client_pseudonym,omitempty"`
+	ClientNet       string             `json:"client_net,omitempty"`
+	IP              string             `json:"ip,omitempty"`
+	Reason          string             `json:"reason,omitempty"` // untrusted
+	Sources         []decisions.Source `json:"sources"`
 	// v0.5 (D36): the website of the blocked request and the websites the
 	// client touched (blocks themselves are gateway-wide).
 	Site          string         `json:"site,omitempty"`
@@ -203,17 +205,17 @@ type BlockBudgetStatus struct {
 
 // ActiveBlock is one running address block for agents (OpenAPI AgentActiveBlock).
 type ActiveBlock struct {
-	ClientPseudonym string `json:"client_pseudonym"`
-	ClientNet       string `json:"client_net"`
-	NetClass        string `json:"net_class"`
-	Source          string `json:"source"`
-	Incident        string `json:"incident,omitempty"`
-	EventID         string `json:"event_id,omitempty"`
-	Since           string `json:"since"`
-	Until           string `json:"until"`
-	DurationS       int    `json:"duration_s"`
-	Level           int    `json:"level"`
-	Persisted       bool   `json:"persisted"`
+	ClientPseudonym string           `json:"client_pseudonym"`
+	ClientNet       string           `json:"client_net"`
+	NetClass        string           `json:"net_class"`
+	Source          decisions.Source `json:"source"`
+	Incident        string           `json:"incident,omitempty"`
+	EventID         string           `json:"event_id,omitempty"`
+	Since           string           `json:"since"`
+	Until           string           `json:"until"`
+	DurationS       int              `json:"duration_s"`
+	Level           int              `json:"level"`
+	Persisted       bool             `json:"persisted"`
 }
 
 // BlockList is the answer of listAgentBlocks (OpenAPI AgentBlockList).

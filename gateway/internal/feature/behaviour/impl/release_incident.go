@@ -5,11 +5,10 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
-	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -41,7 +40,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 	sources := inc.Sources
 	if key, ok := m.Engine.IncidentKey(incident); ok {
 		if run, ok := m.Engine.ActiveBlock(key.Addr()); ok && run.Incident == incident {
-			sources = append(slices.Clone(sources), run.Source())
+			sources = append(slices.Clone(sources), run.Source)
 		}
 	}
 	if !automaticBlock(sources) {
@@ -62,13 +61,13 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 // automaticBlock reports whether the decision sources of an incident name a
 // block of a scenario and no block a person or an agent set. The sources
 // decide, not the reason: the reason is text for a reader.
-func automaticBlock(sources []string) bool {
+func automaticBlock(sources []decisions.Source) bool {
 	automatic := false
 	for _, s := range sources {
-		if behaviour.BlockIsManual(s) {
+		if s.IsManual() {
 			return false
 		}
-		automatic = automatic || strings.HasPrefix(s, "behaviour:")
+		automatic = automatic || s.IsBehaviour()
 	}
 	return automatic
 }

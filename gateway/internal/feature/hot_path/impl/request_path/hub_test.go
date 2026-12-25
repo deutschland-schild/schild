@@ -14,6 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -149,7 +150,7 @@ func TestHubEffectTable(t *testing.T) {
 				e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: "never"}})
 			}
 			if c.except {
-				wafOf(e.g).released.Add(netip.MustParseAddr(ip), []string{request_inspection.CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))
+				wafOf(e.g).released.Add(netip.MustParseAddr(ip), []decisions.Source{request_inspection.CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))
 			}
 			if got := e.sendFrom(ip, "GET", hubAttack, "", "", nil); got != c.status {
 				t.Fatalf("status %d, want %d", got, c.status)
@@ -193,7 +194,7 @@ func TestHubBlockMakesAnIncidentWithItsSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "crowdsec:" + strconv.Itoa(crowdsec.BaseID(hubRuleName))
+	want := decisions.CrowdSec(strconv.Itoa(crowdsec.BaseID(hubRuleName)))
 	if len(in.Sources) != 1 || in.Sources[0] != want {
 		t.Fatalf("incident %+v", in)
 	}
@@ -216,7 +217,7 @@ func TestHubDetectIsNoCauseOfAnotherBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(in.Sources) != 1 || in.Sources[0] != "crs" || strings.Contains(in.Reason, strconv.Itoa(crowdsec.BaseID(hubRuleName))) {
+	if len(in.Sources) != 1 || in.Sources[0] != decisions.CRS || strings.Contains(in.Reason, strconv.Itoa(crowdsec.BaseID(hubRuleName))) {
 		t.Fatalf("incident %+v", in)
 	}
 }

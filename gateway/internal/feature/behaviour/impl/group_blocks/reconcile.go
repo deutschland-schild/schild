@@ -56,7 +56,7 @@ func (s *State) reconcileRunning(plan *ReconcilePlan, runs map[Key]bool, budget 
 		return
 	}
 	held := s.held[rb.Incident]
-	if held != nil && held.Key == rb.Key && opts.HasAnyExceptions && isExcepted(rb.Key, rb.Scenario, !rb.Taken, opts.HasException, now) {
+	if held != nil && held.Key == rb.Key && opts.HasAnyExceptions && isExcepted(rb.Key, rb.Source, !rb.Taken, opts.HasException, now) {
 		plan.DropIncidents = append(plan.DropIncidents, rb.Incident)
 		return
 	}
@@ -92,7 +92,7 @@ func publishCandidate(rb behaviour.Block, nodeName string, until time.Time) Publ
 	b := &Block{
 		Key:      rb.Key,
 		Bits:     bits,
-		Scenario: rb.Scenario,
+		Source:   rb.Source,
 		Since:    rb.Since,
 		Until:    until,
 		Level:    rb.Level,
@@ -107,7 +107,7 @@ func publishCandidate(rb behaviour.Block, nodeName string, until time.Time) Publ
 		Client:    rb.Key.Addr().String(),
 		Bits:      bits,
 		Scope:     contract.ScopeGateway,
-		Source:    rb.Source(),
+		Source:    rb.Source,
 		Level:     rb.Level,
 		Since:     contract.TimeText(rb.Since),
 		Until:     contract.TimeText(until),

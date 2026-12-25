@@ -9,6 +9,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
@@ -40,7 +41,7 @@ type groupBlocks struct {
 func blockOf(b *group_blocks.Block) behaviour.Block {
 	return behaviour.Block{
 		Key:      b.Key,
-		Scenario: b.Scenario,
+		Source:   b.Source,
 		Since:    b.Since,
 		Until:    b.Until,
 		Level:    b.Level,
@@ -210,7 +211,7 @@ func (m *BehaviourService) noteGroupIncident(b *group_blocks.Block) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	in := &stored_events.Incident{Incident: b.Incident, EventID: b.EventID, Time: b.Since, IP: b.Key.Addr().String(), Status: "blocked",
-		Sources: []string{behaviour.BlockSource(b.Scenario)}}
+		Sources: []decisions.Source{b.Source}}
 	// Another node's incident: no news of this node (store.OwnGen).
 	if err := stored_events.InsertIncident(store.Foreign(ctx), m.store, in); err != nil {
 		ratelog.Warn(m.core.Log, "cluster: incident of a block of another node not stored; it follows with that node's events", "err", err)

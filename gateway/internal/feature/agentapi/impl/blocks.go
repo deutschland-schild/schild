@@ -12,11 +12,11 @@ import (
 	"net/netip"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
 	"unicode/utf8"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -59,11 +59,11 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	sourceFilter := q.Get("source")
-	if sourceFilter != "" && !blockSourcePattern.MatchString(sourceFilter) {
+	if source := q.Get("source"); source != "" && !blockSourcePattern.MatchString(source) {
 		writeInvalidParameter(w, "source", "source name or prefix")
 		return
 	}
+	sourceFilter := decisions.ParseSource(q.Get("source"))
 	ncFilter := q.Get("net_class")
 	if ncFilter != "" && !netClasses[ncFilter] {
 		writeInvalidParameter(w, "net_class", "known net class")
@@ -80,8 +80,7 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 	items := make([]contractapi.ActiveBlock, 0, min(len(running), limit))
 	total := 0
 	for _, block := range running {
-		source := blockSourceOf(block.Scenario)
-		if !matchesBlockSource(source, sourceFilter) {
+		if !sourceFilter.IsZero() && !sourceFilter.Covers(block.Source) {
 			continue
 		}
 		netClass := netClassOf(block.NetClass)
@@ -98,7 +97,7 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 			ClientPseudonym: pseudonym,
 			ClientNet:       network,
 			NetClass:        netClass,
-			Source:          source,
+			Source:          block.Source,
 			Since:           formatTime(block.Since),
 			Until:           formatTime(block.Until),
 			DurationS:       durS,
@@ -181,7 +180,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	data := events.AgentBlockSet{Effect: *verdict.Effect, Client: evidence.client, KeyBits: keyBits(evidence.ip), DurationS: req.DurationS, TargetKind: evidence.kind, EvidenceEventID: evidence.eventID,
 		TokenID: token.ID, TokenLabel: token.Label, Reason: reason}
 	if verdict.Changed {
-		running, created := d.blocks.Set(behaviour.NewBlock{Client: evidence.ip, By: behaviour.BlockByAgent + token.ID, NetClass: result.NetClass, Duration: dur, EventID: id, Time: now})
+		running, created := d.blocks.Set(behaviour.NewBlock{Client: evidence.ip, By: decisions.Agent(token.ID), NetClass: result.NetClass, Duration: dur, EventID: id, Time: now})
 		if !created { // a scenario was faster
 			setBlockBudgetHeaders(w, budget)
 			result.Changed, result.Persisted = false, false
@@ -205,7 +204,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 		// The block runs: its incident is stored whether the entry can be
 		// written or not, or the block could not be found and released.
 		d.Incident(&stored_events.Incident{Incident: result.Incident, EventID: id, Time: now, IP: evidence.ip.String(), Status: "blocked", Reason: "agent " + token.Label + ": " + reason,
-			Sources: []string{behaviour.BlockByAgent + token.ID}})
+			Sources: []decisions.Source{decisions.Agent(token.ID)}})
 		if !s.auditWritten(w, s.auditLog.Write(r.Context(), entry)) {
 			return
 		}
@@ -305,7 +304,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	if lifted {
 		d.spend(token.ID, now)
-		source := ""
+		var source decisions.Source
 		if len(incident.Sources) > 0 {
 			source = incident.Sources[0]
 		}
@@ -509,23 +508,6 @@ func oneTarget(n contractapi.BlockTargetName) bool {
 }
 
 var blockSourcePattern = regexp.MustCompile(`^[a-z0-9:_-]{1,64}$`)
-
-func blockSourceOf(scenario string) string {
-	if scenario == "" {
-		return "unknown"
-	}
-	if behaviour.BlockIsManual(scenario) || strings.Contains(scenario, ":") {
-		return scenario
-	}
-	return "behaviour:" + scenario
-}
-
-func matchesBlockSource(src, filter string) bool {
-	if filter == "" {
-		return true
-	}
-	return src == filter || strings.HasPrefix(src, filter+":")
-}
 
 func budgetStatus(b contractapi.BlockBudget) contractapi.BlockBudgetStatus {
 	rem := max(b.WritesPerHour-b.WritesUsed, 0)

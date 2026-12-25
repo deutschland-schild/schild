@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
@@ -178,11 +179,11 @@ type AgentBlockSet struct {
 // AgentBlockLifted is the data of schild.block.lifted.v1 (D42): an agent ended
 // a running block. No exception, no allowlist entry.
 type AgentBlockLifted struct {
-	Incident   string `json:"incident"`
-	Source     string `json:"source"` // of the block
-	TokenID    string `json:"token_id"`
-	TokenLabel string `json:"token_label"`
-	Reason     string `json:"reason"`
+	Incident   string           `json:"incident"`
+	Source     decisions.Source `json:"source"` // of the block
+	TokenID    string           `json:"token_id"`
+	TokenLabel string           `json:"token_label"`
+	Reason     string           `json:"reason"`
 }
 
 // RuleDisabledChange is the data of schild.rule.disabled.v1 and

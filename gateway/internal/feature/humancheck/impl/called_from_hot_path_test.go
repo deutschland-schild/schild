@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -52,7 +53,7 @@ func TestPageOfTheCheck(t *testing.T) {
 		return r
 	}
 	a := g.Answer(view(), asked(ip, now), false)
-	if a.Outcome != hot_path.Answered || !slices.Equal(a.Sources, []string{"human_check:" + hc.ReasonAlways}) || a.Endpoint {
+	if a.Outcome != hot_path.Answered || !slices.Equal(a.Sources, []decisions.Source{decisions.NewSource("human_check", hc.ReasonAlways)}) || a.Endpoint {
 		t.Fatalf("a visitor who did not pass: %+v", a)
 	}
 	w := httptest.NewRecorder()
@@ -102,8 +103,8 @@ func TestOverObservedLimit(t *testing.T) {
 
 func TestEndpoint(t *testing.T) {
 	g, facts := checkOfTest(), asked(netip.MustParseAddr("203.0.113.10"), time.Now())
-	for path, want := range map[string]string{"/": "", g.Current().Prefix: "", g.Current().Prefix + "verify": "human_check:verify", g.Current().Prefix + "continue": "human_check:continue"} {
-		got := ""
+	for path, want := range map[string]decisions.Source{"/": {}, g.Current().Prefix: {}, g.Current().Prefix + "verify": decisions.NewSource("human_check", "verify"), g.Current().Prefix + "continue": decisions.NewSource("human_check", "continue")} {
+		var got decisions.Source
 		if a := g.AnswerEndpoint(httptest.NewRequest("POST", path, nil), facts); a.Outcome == hot_path.Answered {
 			got = a.Sources[0]
 			if !a.Endpoint {

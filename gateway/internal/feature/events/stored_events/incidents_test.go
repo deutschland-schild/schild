@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 func TestIncidentAggregateHits(t *testing.T) {
@@ -51,11 +53,11 @@ func TestMergeIncidentFillsARowMadeFromABlock(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
 	t0 := time.Date(2026, 11, 22, 12, 0, 10, 0, time.UTC)
-	if err := InsertIncident(ctx, s, &Incident{Incident: "K7QM-4XWD", Time: t0, IP: "203.0.113.42", Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
+	if err := InsertIncident(ctx, s, &Incident{Incident: "K7QM-4XWD", Time: t0, IP: "203.0.113.42", Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 		t.Fatal(err)
 	}
 	full := &Incident{Incident: "K7QM-4XWD", EventID: "00000000-0000-4000-8000-000000000001", Time: t0.Add(-time.Second), IP: "203.0.113.42", Status: "blocked",
-		Reason: "Manuell gesperrt", Sources: []string{"dashboard"}, Site: "shop"}
+		Reason: "Manuell gesperrt", Sources: []decisions.Source{decisions.Dashboard}, Site: "shop"}
 	if err := MergeIncident(ctx, s, full); err != nil {
 		t.Fatal(err)
 	}

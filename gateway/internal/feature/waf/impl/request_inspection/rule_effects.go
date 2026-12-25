@@ -3,6 +3,7 @@ package request_inspection
 import (
 	"strconv"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -11,8 +12,8 @@ import (
 
 // CrowdsecSource is the decision source of a crowdsec rule (incidents,
 // exceptions).
-func CrowdsecSource(baseID int) string {
-	return rules.RepoCrowdsec.String() + ":" + strconv.Itoa(baseID)
+func CrowdsecSource(baseID int) decisions.Source {
+	return decisions.CrowdSec(strconv.Itoa(baseID))
 }
 
 // applyRules says what every matched repository does on this request
@@ -23,7 +24,7 @@ func CrowdsecSource(baseID int) string {
 // blocks, also not indirectly. The CRS score was computed before and stays.
 func (s *Inspector) applyRules(a *waf.Analysis, facts hot_path.RequestFacts) (hits []decide.Hit) {
 	q := rules.Request{Allow: facts.Allowlist.Level}
-	act := func(src string, r rules.Rule) rules.Action {
+	act := func(src decisions.Source, r rules.Rule) rules.Action {
 		q.Excepted = s.rules.Released(facts.Client, src, facts.Start)
 		x := rules.Apply(r, q)
 		if x.Action != rules.ActionNone {
@@ -41,10 +42,10 @@ func (s *Inspector) applyRules(a *waf.Analysis, facts hot_path.RequestFacts) (hi
 	// loaded the rules of the repository: no match, no points, no score.
 	a.Without(crs.Effect == rules.EffectOff, local.Effect == rules.EffectOff)
 	if a.CRSBlock {
-		act("crs", crs)
+		act(decisions.CRS, crs)
 	}
 	if a.LocalBlock {
-		act("local", local)
+		act(decisions.Local, local)
 	}
 	feeds := func(r rules.Rule) bool { return r.Effect == rules.EffectBlock || r.Effect == rules.EffectWouldBlock }
 	kept := a.Matches[:0]

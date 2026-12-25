@@ -1,9 +1,9 @@
 package behaviour_engine
 
 import (
-	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
@@ -12,9 +12,6 @@ import (
 // blocks of the scenarios, so every request meets them in Check, but they stand
 // outside the ladder: an agent chooses the duration, and neither setting nor
 // lifting one moves the counters or the ladder of a client.
-
-// Such a block keeps its source in the scenario field of its state
-// (behaviour.BlockIsManual).
 
 // SetAgentBlock starts the block before it returns. created is false when a
 // block of this client key runs already: that one stands, its end does not
@@ -31,7 +28,7 @@ func (e *EngineState) SetAgentBlock(a behaviour.NewBlock, incident string) (info
 		if b.until > now {
 			return
 		}
-		*b = blockState{until: until.UnixNano(), lastUntil: b.lastUntil, level: 1, ladder: b.ladderLevel(), scenario: a.By, incident: incident,
+		*b = blockState{until: until.UnixNano(), lastUntil: b.lastUntil, level: 1, ladder: b.ladderLevel(), source: a.By, incident: incident,
 			eventID: a.EventID, started: now, netClass: a.NetClass, persisted: persist}
 		created = true
 	})
@@ -44,14 +41,14 @@ func (e *EngineState) SetAgentBlock(a behaviour.NewBlock, incident string) (info
 			DurationS: int(a.Duration / time.Second), Since: a.Time.UTC().Truncate(time.Second).Format(time.RFC3339), Until: until.UTC().Format("2006-01-02T15:04:05Z"),
 			Incident: incident}, a.EventID, false)
 	}
-	return behaviour.Block{Key: key, Scenario: a.By, Since: a.Time.UTC(), Until: until.UTC(), Level: 1, Incident: incident, EventID: a.EventID, NetClass: a.NetClass,
+	return behaviour.Block{Key: key, Source: a.By, Since: a.Time.UTC(), Until: until.UTC(), Level: 1, Incident: incident, EventID: a.EventID, NetClass: a.NetClass,
 		Duration: a.Duration, Persisted: persist}, true
 }
 
 // ladderLevel is the step of the ladder this client stands on: an agent block
 // and a block by hand (FEAT-10) show level 1 and keep the step they replaced.
 func (b *blockState) ladderLevel() int {
-	if behaviour.BlockIsManual(b.scenario) {
+	if b.source.IsManual() {
 		return b.ladder
 	}
 	return b.level
@@ -136,10 +133,10 @@ func (e *EngineState) IncidentKey(incident string) (Key, bool) {
 // step of the ladder, for an agent block anything up to the cap of the net
 // class, for a block by hand (FEAT-10) up to 7 days, at level 1.
 func validKept(ab events.ActiveBlock) bool {
-	if ab.Source == behaviour.BlockByHand {
+	if ab.Source == decisions.Dashboard {
 		return ab.Level == 1 && ab.DurationS <= events.MaxBlockHostingS
 	}
-	if strings.HasPrefix(ab.Source, behaviour.BlockByAgent) {
+	if ab.Source.IsAgent() {
 		limit := events.MaxBlockDefaultS
 		if ab.NetClass == "hosting" {
 			limit = events.MaxBlockHostingS

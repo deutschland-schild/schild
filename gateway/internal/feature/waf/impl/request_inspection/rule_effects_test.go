@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
@@ -16,7 +17,7 @@ type rulesInDetect struct{}
 
 func (rulesInDetect) Instance() waf.Instance { return nil }
 
-func (rulesInDetect) Released(netip.Addr, string, time.Time) bool { return false }
+func (rulesInDetect) Released(netip.Addr, decisions.Source, time.Time) bool { return false }
 
 func (rulesInDetect) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	return rules.Compute(rules.Input{Mode: mode, State: rules.StateDetect, Origin: rules.OriginRelease, Now: now.Unix()})

@@ -3,9 +3,9 @@ package behaviour
 import (
 	"context"
 	"net/netip"
-	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
@@ -13,9 +13,8 @@ import (
 type Block struct {
 	// Key is the client: an IPv4 address or an IPv6 /64.
 	Key netip.Prefix
-	// Scenario is the scenario that set it, or BlockByAgent with the id of the
-	// token, or BlockByHand.
-	Scenario     string
+	// Source is who set it: a scenario, an agent or a person at the dashboard.
+	Source       decisions.Source
 	Since, Until time.Time
 	// Level is the step of the ladder, NetClass the kind of network whose ladder
 	// it is, Duration the length of the whole block.
@@ -32,28 +31,6 @@ type Block struct {
 	// without a group; OnThisNode: it is this one. Blocks.Running fills them.
 	Node       string
 	OnThisNode bool
-}
-
-// The Scenario of a block no scenario set.
-const (
-	BlockByAgent = "agent:" // and the id of its token
-	BlockByHand  = "dashboard"
-)
-
-// Source is the block as a source of a decision.
-func (b Block) Source() string { return BlockSource(b.Scenario) }
-
-// BlockSource is Block.Source for the scenario of a block.
-func BlockSource(scenario string) string {
-	if BlockIsManual(scenario) {
-		return scenario
-	}
-	return "behaviour:" + scenario
-}
-
-// BlockIsManual: a person or an agent set the block, not a scenario.
-func BlockIsManual(scenario string) bool {
-	return strings.HasPrefix(scenario, BlockByAgent) || scenario == BlockByHand
 }
 
 // Blocks are the blocks of clients as the dashboard and the agent API see and
@@ -102,8 +79,8 @@ type EndsBlocks interface {
 // NewBlock is a block a person or an agent sets.
 type NewBlock struct {
 	Client netip.Addr
-	// By is BlockByHand or BlockByAgent with the id of the token.
-	By       string
+	// By is decisions.Dashboard or decisions.Agent.
+	By       decisions.Source
 	NetClass string
 	Duration time.Duration
 	EventID  string

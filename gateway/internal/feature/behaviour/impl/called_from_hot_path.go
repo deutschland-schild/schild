@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -132,7 +133,7 @@ func (w *watchedRequest) Finished(request hot_path.FinishedRequest) {
 }
 
 // blocked refuses this request, paused every request of the client until the block ends.
-func (w *watchedRequest) blocked(source, incident string) hot_path.StageResult {
+func (w *watchedRequest) blocked(source decisions.Source, incident string) hot_path.StageResult {
 	return refused(source, incident, func(rw http.ResponseWriter, r *http.Request) int {
 		blockpage.Write(rw, r, http.StatusForbidden, incident, w.Received)
 		return http.StatusForbidden
@@ -141,7 +142,7 @@ func (w *watchedRequest) blocked(source, incident string) hot_path.StageResult {
 
 func (w *watchedRequest) paused(block behaviour.Block) hot_path.StageResult {
 	incident, until := block.Incident, block.Until
-	return refused(block.Source(), incident, func(rw http.ResponseWriter, r *http.Request) int {
+	return refused(block.Source, incident, func(rw http.ResponseWriter, r *http.Request) int {
 		blockpage.WritePaused(rw, r, incident, until, w.Received)
 		return http.StatusForbidden
 	})
@@ -150,14 +151,14 @@ func (w *watchedRequest) paused(block behaviour.Block) hot_path.StageResult {
 // tooMany answers with Retry-After; an API client gets problem details.
 func (w *watchedRequest) tooMany(hit behaviour_engine.RateLimitHit) hot_path.StageResult {
 	seconds := behaviour_engine.RetryAfterSeconds(hit.RetryAfter)
-	return refused("ratelimit:"+hit.LimitID, "", func(rw http.ResponseWriter, r *http.Request) int {
+	return refused(decisions.RateLimit(hit.LimitID), "", func(rw http.ResponseWriter, r *http.Request) int {
 		blockpage.WriteRateLimited(rw, r, seconds, w.Received)
 		return http.StatusTooManyRequests
 	})
 }
 
-func refused(source, incident string, write func(http.ResponseWriter, *http.Request) int) hot_path.StageResult {
-	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{source}, Incident: incident, Write: write}
+func refused(source decisions.Source, incident string, write func(http.ResponseWriter, *http.Request) int) hot_path.StageResult {
+	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []decisions.Source{source}, Incident: incident, Write: write}
 }
 
 func sortedUnique(x []int) []int {

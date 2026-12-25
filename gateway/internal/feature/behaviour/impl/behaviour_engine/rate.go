@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
@@ -220,7 +221,7 @@ func (e *Engine) limitExempt(r *Request, id string) string {
 	switch {
 	case r.Allowlisted || r.TrustedProxy:
 		return reasonAllowlisted
-	case excepted(r, "ratelimit") || excepted(r, "ratelimit:"+id):
+	case excepted(r, decisions.AnyRateLimit) || excepted(r, decisions.RateLimit(id)):
 		return reasonReleased
 	case sharedNetClass(r.Client.Geo.NetClass):
 		return reasonNetClass

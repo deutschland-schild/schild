@@ -3,10 +3,10 @@ package behaviour_engine
 import (
 	"net/netip"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -19,7 +19,7 @@ type blockState struct {
 	// ladder: the step an agent block replaced (FEAT-13); it stays for the next
 	// scenario block, which is on the ladder.
 	ladder    int
-	scenario  string
+	source    decisions.Source
 	incident  string
 	eventID   string
 	started   int64
@@ -40,15 +40,15 @@ func (e *Engine) Check(r *Request) (b behaviour.Block, blocked bool, hit RateLim
 		return b, false, e.observeLimits(r, key, bits, false)
 	}
 	now := r.Time.UnixNano()
-	stops := func(scenario string) bool {
-		if r.WebsiteAllowlisted && !behaviour.BlockIsManual(scenario) {
+	stops := func(source decisions.Source) bool {
+		if r.WebsiteAllowlisted && !source.IsManual() {
 			return false
 		}
-		return !excepted(r, "behaviour") && !excepted(r, behaviour.BlockSource(scenario))
+		return !excepted(r, decisions.AnyBehaviour) && !excepted(r, source)
 	}
 	e.blocks.with(key, false, func(s *blockState) {
-		if s != nil && s.until > now && stops(s.scenario) {
-			b, blocked = behaviour.Block{Key: key, Scenario: s.scenario, Until: time.Unix(0, s.until), Incident: s.incident}, true
+		if s != nil && s.until > now && stops(s.source) {
+			b, blocked = behaviour.Block{Key: key, Source: s.source, Until: time.Unix(0, s.until), Incident: s.incident}, true
 		}
 	})
 	if blocked {
@@ -56,8 +56,8 @@ func (e *Engine) Check(r *Request) (b behaviour.Block, blocked bool, hit RateLim
 	}
 	// A kept block over 24 h whose table entry was evicted.
 	if lb, ok := e.longCheck(key, now); ok {
-		if sc := strings.TrimPrefix(lb.ab.Source, "behaviour:"); stops(sc) {
-			return behaviour.Block{Key: key, Scenario: sc, Until: time.Unix(0, lb.until), Incident: lb.ab.Incident}, true, hit
+		if stops(lb.ab.Source) {
+			return behaviour.Block{Key: key, Source: lb.ab.Source, Until: time.Unix(0, lb.until), Incident: lb.ab.Incident}, true, hit
 		}
 	}
 	if r.WebsiteAllowlisted {
@@ -118,14 +118,14 @@ func (e *Engine) ReleaseIncidents(ip netip.Addr) (int, []string) {
 // block is the running block of key that s holds.
 func (s *blockState) block(key Key) behaviour.Block {
 	since, until := time.Unix(0, s.started).UTC(), time.Unix(0, s.until).UTC()
-	return behaviour.Block{Key: key, Scenario: s.scenario, Since: since, Until: until, Level: s.level, Incident: s.incident, EventID: s.eventID,
+	return behaviour.Block{Key: key, Source: s.source, Since: since, Until: until, Level: s.level, Incident: s.incident, EventID: s.eventID,
 		NetClass: s.netClass, Duration: until.Sub(since.Truncate(time.Second)), Persisted: s.persisted, Taken: s.taken}
 }
 
 // block is the running block of key that is kept.
 func (lb longBlock) block(key Key) behaviour.Block {
 	since, _ := time.Parse(time.RFC3339, lb.ab.Since)
-	return behaviour.Block{Key: key, Scenario: strings.TrimPrefix(lb.ab.Source, "behaviour:"), Since: since, Until: time.Unix(0, lb.until).UTC(), Level: lb.ab.Level,
+	return behaviour.Block{Key: key, Source: lb.ab.Source, Since: since, Until: time.Unix(0, lb.until).UTC(), Level: lb.ab.Level,
 		Incident: lb.ab.Incident, EventID: lb.eventID, NetClass: lb.ab.NetClass, Duration: time.Duration(lb.ab.DurationS) * time.Second, Persisted: true, Taken: lb.taken}
 }
 
@@ -164,13 +164,13 @@ func (e *Engine) ReleasedSince(ip netip.Addr, t time.Time) bool {
 	return at != 0 && at >= t.UnixNano()
 }
 
-// ActiveBlocks counts running blocks per scenario.
-func (e *Engine) ActiveBlocks() map[string]int {
+// ActiveBlocks counts running blocks per source.
+func (e *Engine) ActiveBlocks() map[decisions.Source]int {
 	now := e.now().UnixNano()
-	out := map[string]int{}
+	out := map[decisions.Source]int{}
 	e.blocks.sweep(func(_ Key, b *blockState) bool {
 		if b.until > now {
-			out[b.scenario]++
+			out[b.source]++
 		}
 		return false
 	})

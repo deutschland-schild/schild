@@ -124,7 +124,7 @@ func (s *State) SelectToStart(key Key, opts StartOptions) *Block {
 	var next *Block
 	for incident := range s.clients[key] {
 		b := s.held[incident]
-		if !b.Until.After(now) || (opts.LiftNoted != nil && opts.LiftNoted(incident)) || isExcepted(key, b.Scenario, b.Self, opts.HasException, now) {
+		if !b.Until.After(now) || (opts.LiftNoted != nil && opts.LiftNoted(incident)) || isExcepted(key, b.Source, b.Self, opts.HasException, now) {
 			continue
 		}
 		if next == nil || b.Until.After(next.Until) || (b.Until.Equal(next.Until) && incident < next.Incident) {

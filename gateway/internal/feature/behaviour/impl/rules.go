@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 )
@@ -15,7 +16,7 @@ func (m *BehaviourService) Rules() behaviour.RulesInForce {
 	running := e.ActiveBlocks()
 	for _, id := range config.ScenarioIDs {
 		s := behaviour.ScenarioInForce{ID: id, Mode: e.Mode(id), EffectiveMode: e.EffectiveMode(id),
-			Thresholds: e.Thresholds(id), Defaults: behaviour_engine.Defaults[id], BlocksRunning: running[id]}
+			Thresholds: e.Thresholds(id), Defaults: behaviour_engine.Defaults[id], BlocksRunning: running[decisions.Behaviour(id)]}
 		s.Hits, s.WouldBlock = e.Counts24h(id)
 		out.Scenarios = append(out.Scenarios, s)
 	}

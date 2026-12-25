@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
@@ -26,7 +27,7 @@ type blocksInForce struct {
 type compiledBlock struct {
 	blocked_addresses.BlockedAddress
 	prefix  netip.Prefix
-	sources []string // built once, not for every request it refuses
+	sources []decisions.Source // built once, not for every request it refuses
 }
 
 // NewBlockedAddressesState has no block until BlockedAddressesService.Load.
@@ -50,7 +51,7 @@ func (l *BlockedAddressesState) PutInForce(blocks []blocked_addresses.BlockedAdd
 		if err != nil {
 			continue
 		}
-		compiled := &compiledBlock{BlockedAddress: b, prefix: p, sources: []string{"website_block:" + b.ID}}
+		compiled := &compiledBlock{BlockedAddress: b, prefix: p, sources: []decisions.Source{decisions.NewSource("website_block", b.ID)}}
 		byWebsite[b.Website] = append(byWebsite[b.Website], compiled)
 	}
 	l.inForce.Store(&blocksInForce{stored: blocks, byWebsite: byWebsite})

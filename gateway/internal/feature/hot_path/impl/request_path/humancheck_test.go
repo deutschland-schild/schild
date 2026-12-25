@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -97,7 +98,7 @@ func (f humanCheckFunc) AnswerEndpoint(r *http.Request, _ hot_path.RequestFacts)
 	if r.URL.Path != "/check" {
 		return hot_path.StageResult{}
 	}
-	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []string{"human_check:verify"}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
+	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []decisions.Source{decisions.NewSource("human_check", "verify")}, Endpoint: true, Write: func(w http.ResponseWriter, r *http.Request) int {
 		b, _ := io.ReadAll(r.Body)
 		w.Header().Set("X-Read", string(b))
 		w.WriteHeader(http.StatusNoContent)
@@ -201,8 +202,8 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 
 	// Operator manual blocks on both opIP and siteIP.
 	now := time.Now()
-	beh.SetAgentBlock(behaviour.NewBlock{Client: opIP, By: behaviour.BlockByHand, Duration: time.Hour, Time: now}, "OP11-OP11")
-	beh.SetAgentBlock(behaviour.NewBlock{Client: siteIP, By: behaviour.BlockByHand, Duration: time.Hour, Time: now}, "ST22-ST22")
+	beh.SetAgentBlock(behaviour.NewBlock{Client: opIP, By: decisions.Dashboard, Duration: time.Hour, Time: now}, "OP11-OP11")
+	beh.SetAgentBlock(behaviour.NewBlock{Client: siteIP, By: decisions.Dashboard, Duration: time.Hour, Time: now}, "ST22-ST22")
 
 	// 1. Operator own IP beats operator manual block.
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": opIP.String()}); res.StatusCode != http.StatusOK {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -40,7 +41,7 @@ type Key = netip.Prefix
 type Block struct {
 	Key      Key
 	Bits     int
-	Scenario string
+	Source   decisions.Source
 	Since    time.Time
 	Until    time.Time
 	Level    int
@@ -102,7 +103,7 @@ type HoldDecision struct {
 // block to start for a client.
 type StartOptions struct {
 	LiftNoted    func(incident string) bool
-	HasException func(addr netip.Addr, source string, now time.Time) bool
+	HasException func(addr netip.Addr, source decisions.Source, now time.Time) bool
 }
 
 // ReconcileOptions provides the inputs for one reconciliation round.
@@ -112,7 +113,7 @@ type ReconcileOptions struct {
 	LiftsWaiting     bool
 	LiftNoted        func(incident string) bool
 	HasAnyExceptions bool
-	HasException     func(addr netip.Addr, source string, now time.Time) bool
+	HasException     func(addr netip.Addr, source decisions.Source, now time.Time) bool
 	Running          []behaviour.Block
 }
 

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -280,15 +281,15 @@ func TestGroupSharesAgentTokensAndReleasedSenders(t *testing.T) {
 	until := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
 	release := func(g *group_of_gateways.GroupNode, ip string) {
 		t.Helper()
-		if err := apptest.DatabaseOf(g.H.Gateway).AddException(ctx, store.Exception{IP: ip, Sources: []string{"dashboard"}, Expires: until}); err != nil {
+		if err := apptest.DatabaseOf(g.H.Gateway).AddException(ctx, store.Exception{IP: ip, Sources: []decisions.Source{decisions.Dashboard}, Expires: until}); err != nil {
 			t.Fatal(err)
 		}
-		apptest.ReleasedClientsOf(g.H.Gateway).Add(netip.MustParseAddr(ip), []string{"dashboard"}, until)
+		apptest.ReleasedClientsOf(g.H.Gateway).Add(netip.MustParseAddr(ip), []decisions.Source{decisions.Dashboard}, until)
 	}
 	released := func(ips ...string) func(g *group_of_gateways.GroupNode) bool {
 		return func(g *group_of_gateways.GroupNode) bool {
 			for _, ip := range ips {
-				if !apptest.ReleasedClientsOf(g.H.Gateway).Has(netip.MustParseAddr(ip), "dashboard", time.Now()) {
+				if !apptest.ReleasedClientsOf(g.H.Gateway).Has(netip.MustParseAddr(ip), decisions.Dashboard, time.Now()) {
 					return false
 				}
 			}

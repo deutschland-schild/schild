@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
@@ -23,7 +24,7 @@ type FinishedRequest struct {
 	// Outcome is one of lib/decide: passed, logged, blocked or would_block.
 	Outcome string
 	// Sources name who decided, such as "crs" or "crawler:bot".
-	Sources []string
+	Sources []decisions.Source
 	// WouldBlockReason is why a request of the outcome would_block has passed.
 	WouldBlockReason string
 	// LimitCode names the hard limit that refused the request ("too_many_args"), "" when

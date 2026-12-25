@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
@@ -14,7 +15,7 @@ const (
 )
 
 // ShapeSource is the source of a decision against the shape of a request.
-const ShapeSource = "distributed:shape"
+var ShapeSource = decisions.DistributedShape
 
 // Request is a request as the module judges it. It has nothing of the body.
 type Request struct {
@@ -63,7 +64,7 @@ type Request struct {
 
 // ReleasedClients says which clients the operator released.
 type ReleasedClients interface {
-	Has(client netip.Addr, source string, now time.Time) bool
+	Has(client netip.Addr, source decisions.Source, now time.Time) bool
 }
 
 // Outcome is what happened after the request.
@@ -124,7 +125,7 @@ func RetryAfterSeconds(d time.Duration) int {
 }
 
 // excepted: the operator released the client of r from src.
-func excepted(r *Request, src string) bool {
+func excepted(r *Request, src decisions.Source) bool {
 	if r.Released == nil {
 		return false
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -54,7 +55,7 @@ func releasedOf(g *Gate) *released_clients.ReleasedClientsState {
 	return released_clients.NewReleasedClientsState()
 }
 
-func (w *testWAF) Released(client netip.Addr, source string, now time.Time) bool {
+func (w *testWAF) Released(client netip.Addr, source decisions.Source, now time.Time) bool {
 	return w.released.Has(client, source, now)
 }
 

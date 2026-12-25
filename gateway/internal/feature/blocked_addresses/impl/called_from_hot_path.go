@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
@@ -23,7 +24,7 @@ func (l *BlockedAddressesState) AnswerBlockedAddress(_ *http.Request, facts hot_
 
 // match names the first block of website that covers client at that time, as the sources of a
 // decision have it ("website_block:<id>"); nil for none.
-func (l *BlockedAddressesState) match(website string, client netip.Addr, at time.Time) (sources []string) {
+func (l *BlockedAddressesState) match(website string, client netip.Addr, at time.Time) (sources []decisions.Source) {
 	list := l.inForce.Load().byWebsite[website]
 	if len(list) == 0 || !client.IsValid() {
 		return nil

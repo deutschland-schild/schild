@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -26,7 +27,7 @@ func blockedRequest() hot_path.FinishedRequest {
 		Facts: hot_path.RequestFacts{Start: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC), EventID: "3f1c0c5e-1111-4000-8000-000000000001", RequestID: "abcdef0123456789",
 			Website: "shop.example", Mode: decide.ModeAutoblock, Client: netip.MustParseAddr("198.51.100.7"), ClientPort: 4444, ClientAttribution: clientip.TCPPeer,
 			Geo: geo.GeoInfo{Country: "DE", ASN: 64500, ASOrg: "Example", NetClass: "residential"}},
-		Request: r, Outcome: decide.Blocked, Sources: []string{"crs"}, Incident: "K7QM-4XWD", Logged: true, Status: 403, Duration: 12345678 * time.Nanosecond,
+		Request: r, Outcome: decide.Blocked, Sources: []decisions.Source{decisions.CRS}, Incident: "K7QM-4XWD", Logged: true, Status: 403, Duration: 12345678 * time.Nanosecond,
 		WAFInspected: true, WAFDuration: 2 * time.Millisecond, WAFScore: 60, WAFTopMessage: "SQL Injection", WAFRuleKeys: []string{"942100"}, WAFBlockingRules: []string{"942100"},
 		WAFFindings: []events.MatchedRule{{ID: 942100, Repository: "crs", Msg: "SQL Injection", Severity: "critical"}},
 	}

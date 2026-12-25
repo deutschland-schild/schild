@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
@@ -75,7 +76,7 @@ func (g *GroupNode) PutKept(t *testing.T, mark int, rows ...events.ActiveBlock) 
 
 // blockAgent sets a block as an agent does, in the engine of the node.
 func (g *GroupNode) BlockAgent(ip, incident string) {
-	apptest.BehaviourOf(g.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByAgent + "tok", NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, incident)
+	apptest.BehaviourOf(g.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok"), NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, incident)
 }
 
 // endExceptions lets the exceptions of an address run out: over in the
@@ -93,11 +94,11 @@ func (g *GroupNode) EndExceptions(t *testing.T, ip string) {
 
 // agedIncident stores an incident on a node as retention leaves it after
 // retention.raw_ip_days: old, and with the address it was shortened to.
-func (g *GroupNode) AgedIncident(t *testing.T, incident, short, source string) {
+func (g *GroupNode) AgedIncident(t *testing.T, incident, short string, source decisions.Source) {
 	t.Helper()
 	ctx := context.Background()
 	old := time.Now().Add(-time.Duration(g.H.Module[storage.Storage]().Retention().RawIPDays+1) * 24 * time.Hour)
-	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: old, IP: short, Status: "blocked", Sources: []string{source}}); err != nil {
+	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: old, IP: short, Status: "blocked", Sources: []decisions.Source{source}}); err != nil {
 		t.Fatal(err)
 	}
 	// An incident the node holds already (it took it with the record).

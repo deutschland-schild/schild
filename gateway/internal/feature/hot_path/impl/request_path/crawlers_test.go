@@ -10,6 +10,7 @@ import (
 	"time"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
@@ -307,10 +308,10 @@ func TestCrawlerStopNoAlloc(t *testing.T) {
 // The decision of a request that would have been blocked names the rule the
 // policy matched.
 func TestCrawlerSources(t *testing.T) {
-	for want, policy := range map[string]*cc.Policy{
-		"crawler:bot":          {Bots: map[string]string{"googlebot": cc.Block}},
-		"crawler:category":     {Categories: map[string]string{"search_engine": cc.Block}},
-		"crawler:impersonator": {Impersonators: cc.Block},
+	for want, policy := range map[decisions.Source]*cc.Policy{
+		decisions.NewSource("crawler", "bot"):          {Bots: map[string]string{"googlebot": cc.Block}},
+		decisions.NewSource("crawler", "category"):     {Categories: map[string]string{"search_engine": cc.Block}},
+		decisions.NewSource("crawler", "impersonator"): {Impersonators: cc.Block},
 	} {
 		e, _, _ := crawlerEnv(t, decide.ModeObserve, policy)
 		r := httptest.NewRequest("GET", "/", nil)
@@ -319,7 +320,7 @@ func TestCrawlerSources(t *testing.T) {
 		state.Outcome = decide.Passed
 		stopped := e.g.crawlerStop(nil, r, state)
 		state.enterCrawlers()
-		if stopped || !state.CrawlersDecided || !slices.Equal(state.Sources, []string{want}) {
+		if stopped || !state.CrawlersDecided || !slices.Equal(state.Sources, []decisions.Source{want}) {
 			t.Errorf("%s of %v, want would_block by %s", state.Outcome, state.Sources, want)
 		}
 	}

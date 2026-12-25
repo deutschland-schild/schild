@@ -18,6 +18,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -87,7 +88,7 @@ func TestHeldBlockStartsWhenAnErasureEndsTheOneThatRan(t *testing.T) {
 	apptest.BehaviourOf(b.H.Gateway).SetGroupBlocksMax(0) // the block of web-2 stays its own
 	b.Block(ip, x, 15*time.Minute)
 	// Set three minutes after the erasure to come.
-	apptest.BehaviourOf(a.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(3 * time.Minute)}, y)
+	apptest.BehaviourOf(a.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(3 * time.Minute)}, y)
 	b.H.WaitFor("web-2 holds the later block and runs its own", func() bool { return holds(t, b, contract.ClassIncidentBlocks, y) && b.Blocked(ip) == x })
 	stop := watchBlocked(t, ip, b)
 	// The erasure, as a record of web-1: no dashboard, so no lift.
@@ -635,7 +636,7 @@ func TestSingleGatewayOwnsItsKeptBlocksWhenItJoinsAGroup(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	row := func(ip, incident string) events.ActiveBlock {
-		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: "hosting", Source: "dashboard", Level: 1, DurationS: 172800,
+		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: "hosting", Source: decisions.Dashboard, Level: 1, DurationS: 172800,
 			Since: now.Format(time.RFC3339), Until: now.Add(48 * time.Hour).Format(time.RFC3339), Incident: incident}
 	}
 	g.PutKept(t, group_of_gateways.KeptUnmarked, row(ip, incident))
@@ -714,7 +715,7 @@ func TestAgentLiftsOnlyAnIncidentThatHasABlock(t *testing.T) {
 	apptest.BehaviourOf(a.H.Gateway).SetGroupBlocksMax(0) // web-1 has not written the record
 	a.Block(ip, x, 15*time.Minute)
 	// The incident travelled with the events of web-1.
-	if err := stored_events.InsertIncident(store.Foreign(context.Background()), apptest.DatabaseOf(b.H.Gateway), &stored_events.Incident{Incident: x, Time: time.Now(), IP: ip, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
+	if err := stored_events.InsertIncident(store.Foreign(context.Background()), apptest.DatabaseOf(b.H.Gateway), &stored_events.Incident{Incident: x, Time: time.Now(), IP: ip, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 		t.Fatal(err)
 	}
 	lift := func(incident string) *httptest.ResponseRecorder {
@@ -804,7 +805,7 @@ func TestBlockOfADetectorIsReleasedOnAnotherNode(t *testing.T) {
 		}
 		return &contract.Record{}
 	}())
-	if err != nil || blk.Source != "behaviour:login_bruteforce" || blk.Node != "web-1" || blk.Client != attacker {
+	if err != nil || blk.Source != decisions.Behaviour("login_bruteforce") || blk.Node != "web-1" || blk.Client != attacker {
 		t.Fatalf("the record of the block on web-2: %+v (%v)", blk, err)
 	}
 	if code, body := b.H.API("POST", "/incidents/"+incident+"/unblock", map[string]any{}); code != 200 {
@@ -865,7 +866,7 @@ func TestFreigebenLiftsEveryBlockOfTheClient(t *testing.T) {
 		// The node holds the incident of the other block too (it wrote it,
 		// or took it with the record).
 		for _, incident := range []string{tc.x, tc.y} {
-			if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(tc.on.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: tc.ip, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
+			if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(tc.on.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: tc.ip, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -992,7 +993,7 @@ func TestBlockThatArrivesAfterARelease(t *testing.T) {
 }
 
 // agentSource is the source of the blocks blockAgent sets.
-const agentSource = "agent:tok"
+var agentSource = decisions.Agent("tok")
 
 // "Freigeben" finds the client by the block of the incident, not by the
 // address stored with the incident: retention shortens that one to its /24,
@@ -1015,7 +1016,7 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 		})
 	}
 	// The incident as retention left it.
-	a.AgedIncident(t, x, short, "dashboard")
+	a.AgedIncident(t, x, short, decisions.Dashboard)
 	a.Unblock(t, x, short)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
@@ -1024,7 +1025,7 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 	// An incident with a shortened address and no block this node knows:
 	// the clicked incident alone.
 	const gone = "SHRT-AAA5"
-	a.AgedIncident(t, gone, short, "dashboard")
+	a.AgedIncident(t, gone, short, decisions.Dashboard)
 	a.Unblock(t, gone, short)
 	// The lift of the clicked incident has to arrive on both nodes first:
 	// on a busy CI machine it took longer than the second below, which is
@@ -1098,7 +1099,7 @@ func TestLiftMarksTheIncidentWhereTheBlockEndedBefore(t *testing.T) {
 	const ip, x = "203.0.113.78", "LFTM-AAA2"
 	a.BlockAgent(ip, x)
 	// web-1 decided the block and wrote its incident.
-	if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(a.H.Gateway), &stored_events.Incident{Incident: x, Time: time.Now(), IP: ip, Status: "blocked", Sources: []string{agentSource}}); err != nil {
+	if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(a.H.Gateway), &stored_events.Incident{Incident: x, Time: time.Now(), IP: ip, Status: "blocked", Sources: []decisions.Source{agentSource}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range nodes {
@@ -1153,12 +1154,12 @@ func TestBlockSetByHandUnderAnExceptionRunsOnItsNode(t *testing.T) {
 	group_of_gateways.InService(t, a, b)
 	const ip = "198.51.100.77"
 	until := time.Now().Add(24 * time.Hour)
-	if err := apptest.DatabaseOf(a.H.Gateway).AddException(ctx, store.Exception{IP: ip, Sources: []string{"dashboard"}, Expires: until}); err != nil {
+	if err := apptest.DatabaseOf(a.H.Gateway).AddException(ctx, store.Exception{IP: ip, Sources: []decisions.Source{decisions.Dashboard}, Expires: until}); err != nil {
 		t.Fatal(err)
 	}
-	apptest.ReleasedClientsOf(a.H.Gateway).Add(netip.MustParseAddr(ip), []string{"dashboard"}, until)
+	apptest.ReleasedClientsOf(a.H.Gateway).Add(netip.MustParseAddr(ip), []decisions.Source{decisions.Dashboard}, until)
 	b.H.WaitFor("web-2 took the exception", func() bool {
-		return apptest.ReleasedClientsOf(b.H.Gateway).Has(netip.MustParseAddr(ip), "dashboard", time.Now())
+		return apptest.ReleasedClientsOf(b.H.Gateway).Has(netip.MustParseAddr(ip), decisions.Dashboard, time.Now())
 	})
 	code, body := a.H.API("POST", "/blocks", map[string]any{"address": ip, "duration_s": 3600, "reason": "test"})
 	if code != 200 {
@@ -1238,7 +1239,7 @@ func TestFreigebenOfAShortenedIncidentFindsTheHeldAndTheRunningBlock(t *testing.
 	c.H.WaitFor("web-3 holds the three blocks and runs none", func() bool {
 		return holds(t, c, contract.ClassIncidentBlocks, x1, y1, z) && apptest.BehaviourOf(c.H.Gateway).BlockHeld(x1) && apptest.BehaviourOf(c.H.Gateway).BlockHeld(y1) && c.Blocked(ip1) == ""
 	})
-	c.AgedIncident(t, x1, short, "dashboard")
+	c.AgedIncident(t, x1, short, decisions.Dashboard)
 	c.Unblock(t, x1, short)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
@@ -1252,7 +1253,7 @@ func TestFreigebenOfAShortenedIncidentFindsTheHeldAndTheRunningBlock(t *testing.
 	a.H.WaitFor("web-1 holds the twin of web-2 and runs its own block", func() bool {
 		return slices.Contains(recordIDs(t, a, contract.ClassIncidentBlocks), y2) && apptest.BehaviourOf(a.H.Gateway).BlockHeld(y2) && a.Blocked(ip2) == x2
 	})
-	a.AgedIncident(t, x2, short, "dashboard")
+	a.AgedIncident(t, x2, short, decisions.Dashboard)
 	a.Unblock(t, x2, short)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
@@ -1316,7 +1317,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 	// An old incident that retention shortened, with no block: nobody is released.
 	old := time.Now().Add(-time.Duration(h.Module[storage.Storage]().Retention().RawIPDays+1) * 24 * time.Hour)
 	const short = "198.51.101.0"
-	if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: "K7QM-AAA2", Time: old, IP: short, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
+	if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: "K7QM-AAA2", Time: old, IP: short, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 		t.Fatal(err)
 	}
 	if entry := unblock("K7QM-AAA2"); (entry != nil && *entry != "") || allowed(short) || released(short) {
@@ -1332,8 +1333,8 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		{"198.51.102.77", "198.51.102.0", "K7QM-AAA3", true},
 		{"2001:db8:88:1::5", "2001:db8:88::", "K7QM-AAA4", false},
 	} {
-		apptest.BehaviourOf(h.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(tc.client), By: behaviour.BlockByHand, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, tc.incident)
-		if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: tc.incident, Time: old, IP: tc.short, Status: "blocked", Sources: []string{"dashboard"}}); err != nil {
+		apptest.BehaviourOf(h.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(tc.client), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, tc.incident)
+		if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: tc.incident, Time: old, IP: tc.short, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 			t.Fatal(err)
 		}
 		entry := unblock(tc.incident)

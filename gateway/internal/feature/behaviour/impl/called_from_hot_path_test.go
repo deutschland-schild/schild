@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -63,14 +64,14 @@ func TestAnswerBeforeTheInspection(t *testing.T) {
 	for name, tc := range map[string]struct {
 		answers  setAnswers
 		outcome  hot_path.StageOutcome
-		source   string
+		source   decisions.Source
 		incident string
 		status   int
 	}{
 		"nothing to say": {},
-		"blocked client": {setAnswers{blocked: true, block: behaviour.Block{Scenario: "login_bruteforce", Incident: "ABCD-EFGH"}}, hot_path.Answered, "behaviour:login_bruteforce", "ABCD-EFGH", 403},
-		"rate limit":     {setAnswers{hit: behaviour_engine.RateLimitHit{LimitID: "contact", RetryAfter: time.Minute}}, hot_path.Answered, "ratelimit:contact", "", 429},
-		"observed limit": {setAnswers{hit: behaviour_engine.RateLimitHit{Observed: true}}, hot_path.WouldHaveBlocked, "", "", 0},
+		"blocked client": {setAnswers{blocked: true, block: behaviour.Block{Source: decisions.Behaviour("login_bruteforce"), Incident: "ABCD-EFGH"}}, hot_path.Answered, decisions.Behaviour("login_bruteforce"), "ABCD-EFGH", 403},
+		"rate limit":     {setAnswers{hit: behaviour_engine.RateLimitHit{LimitID: "contact", RetryAfter: time.Minute}}, hot_path.Answered, decisions.RateLimit("contact"), "", 429},
+		"observed limit": {setAnswers{hit: behaviour_engine.RateLimitHit{Observed: true}}, hot_path.WouldHaveBlocked, decisions.Source{}, "", 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r, facts := loginRequest()
@@ -80,7 +81,7 @@ func TestAnswerBeforeTheInspection(t *testing.T) {
 			}
 			if tc.status != 0 {
 				w := httptest.NewRecorder()
-				if status := got.Write(w, r); status != tc.status || w.Code != tc.status || !slices.Equal(got.Sources, []string{tc.source}) {
+				if status := got.Write(w, r); status != tc.status || w.Code != tc.status || !slices.Equal(got.Sources, []decisions.Source{tc.source}) {
 					t.Errorf("status %d, written %d, sources %v", status, w.Code, got.Sources)
 				}
 			}
@@ -106,11 +107,11 @@ func TestAnswerAfterTheInspection(t *testing.T) {
 
 	r, facts := loginRequest()
 	watched, _ := answerWatched(&setAnswers{shape: "WAVE-0001"}, r, facts)
-	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.Answered || got.Incident != "WAVE-0001" || !slices.Equal(got.Sources, []string{behaviour_engine.ShapeSource}) {
+	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.Answered || got.Incident != "WAVE-0001" || !slices.Equal(got.Sources, []decisions.Source{behaviour_engine.ShapeSource}) {
 		t.Errorf("a wave of this shape: %+v", got)
 	}
 	watched, _ = answerWatched(&setAnswers{wait: behaviour_engine.RateLimitHit{LimitID: "distributed", RetryAfter: time.Second}}, r, facts)
-	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.Answered || !slices.Equal(got.Sources, []string{"ratelimit:distributed"}) {
+	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.Answered || !slices.Equal(got.Sources, []decisions.Source{decisions.RateLimit("distributed")}) {
 		t.Errorf("an account under attack: %+v", got)
 	}
 

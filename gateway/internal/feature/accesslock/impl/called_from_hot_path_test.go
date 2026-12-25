@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/access_page"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -46,10 +47,10 @@ func TestMaintenanceBeforeLogin(t *testing.T) {
 		Entries: map[string]*accesslock.StoredAccessProtection{
 			site: {Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}},
 	})
-	for own, want := range map[string]string{"": "access:" + access.AnswerMaintenance, decide.AllowNoBlock: "access:login"} {
+	for own, want := range map[string]decisions.Source{"": decisions.NewSource("access", access.AnswerMaintenance), decide.AllowNoBlock: decisions.NewSource("access", "login")} {
 		facts := hot_path.RequestFacts{Website: site, Allowlist: allowlist.OwnAddress{Level: own}, Start: time.Now()}
 		a := l.AnswerLockedWebsite(httptest.NewRequest("POST", access_page.LoginPath, nil), facts)
-		if a.Outcome != hot_path.Answered || !slices.Equal(a.Sources, []string{want}) {
+		if a.Outcome != hot_path.Answered || !slices.Equal(a.Sources, []decisions.Source{want}) {
 			t.Errorf("own network %q: %+v, want %s", own, a, want)
 		}
 	}

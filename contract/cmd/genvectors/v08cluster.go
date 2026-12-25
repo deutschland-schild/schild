@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
@@ -72,7 +73,7 @@ func genClusterRecord(g *gen) func() {
 	until := cluster.TimeText(Now.Add(time.Hour))
 	const incident = "K7QF-2M9X"
 	ibData := func(client string, bits int, scope string) cluster.IncidentBlock {
-		return cluster.IncidentBlock{Client: client, Bits: bits, Scope: scope, Source: "behaviour:path_probing", Level: 1, Since: cluster.TimeText(Now.Add(-time.Minute)), Until: until,
+		return cluster.IncidentBlock{Client: client, Bits: bits, Scope: scope, Source: decisions.Behaviour("path_probing"), Level: 1, Since: cluster.TimeText(Now.Add(-time.Minute)), Until: until,
 			DurationS: 3660, NetClass: "hosting", Node: "web-2"}
 	}
 	blockData := func(client string, bits int) cluster.IncidentBlock { return ibData(client, bits, cluster.ScopeGateway) }

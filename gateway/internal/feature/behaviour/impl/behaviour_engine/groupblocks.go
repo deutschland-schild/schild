@@ -23,14 +23,14 @@ func (e *EngineState) ApplyBlock(bi behaviour.Block) bool {
 	if !key.IsValid() || until <= now || bi.Level < 1 {
 		return false
 	}
-	offLadder := behaviour.BlockIsManual(bi.Scenario)
+	offLadder := bi.Source.IsManual()
 	persist := bi.Duration > persistOver
 	created := false
 	e.blocks.with(key, true, func(b *blockState) {
 		if b.until > now {
 			return
 		}
-		next := blockState{until: until, lastUntil: until, level: bi.Level, scenario: bi.Scenario, incident: bi.Incident, eventID: bi.EventID,
+		next := blockState{until: until, lastUntil: until, level: bi.Level, source: bi.Source, incident: bi.Incident, eventID: bi.EventID,
 			started: bi.Since.UnixNano(), netClass: bi.NetClass, persisted: persist, taken: bi.Taken}
 		if offLadder {
 			// As SetAgentBlock: the ladder of the client stays where it was.
@@ -40,7 +40,7 @@ func (e *EngineState) ApplyBlock(bi behaviour.Block) bool {
 		created = true
 	})
 	if created && persist {
-		e.keepLong(key, events.ActiveBlock{ClientKey: key.Addr().String(), KeyBits: key.Bits(), NetClass: bi.NetClass, Source: bi.Source(), Level: bi.Level,
+		e.keepLong(key, events.ActiveBlock{ClientKey: key.Addr().String(), KeyBits: key.Bits(), NetClass: bi.NetClass, Source: bi.Source, Level: bi.Level,
 			DurationS: int(bi.Duration / time.Second), Since: bi.Since.UTC().Truncate(time.Second).Format(time.RFC3339), Until: bi.Until.UTC().Format("2006-01-02T15:04:05Z"),
 			Incident: bi.Incident}, bi.EventID, bi.Taken)
 	}

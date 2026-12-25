@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
@@ -51,7 +52,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 			g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 			eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: bm.set, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 			if bm.blocked {
-				eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: behaviour.BlockByHand, Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")
+				eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")
 			}
 			alsoUse(g, Modules{Allowlist: allowlist.NewAllowlistState()})
 			useBehaviour(g, eng)

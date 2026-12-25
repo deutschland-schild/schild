@@ -2,8 +2,8 @@ package impl
 
 import (
 	"net/http"
-	"strings"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -102,7 +102,7 @@ func classOfAnswer(request *hot_path.FinishedRequest) requestClass {
 		return classBlockedCrawler
 	case request.Status == http.StatusTooManyRequests:
 		return classRateLimited
-	case len(request.Sources) > 0 && strings.HasPrefix(request.Sources[0], "distributed:shape"):
+	case len(request.Sources) > 0 && request.Sources[0] == decisions.DistributedShape:
 		return classBlockedWAF // FEAT-06 shape_block counts with the WAF (contract)
 	case request.HumanCheckAnswered:
 		return classChallenged

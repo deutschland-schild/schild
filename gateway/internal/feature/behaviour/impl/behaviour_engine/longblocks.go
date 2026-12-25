@@ -3,7 +3,6 @@ package behaviour_engine
 import (
 	"net/netip"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -178,9 +177,8 @@ func (e *EngineState) RestoreBlocks(rows []events.ActiveBlock, skip func(netip.A
 			drop = append(drop, ab.ClientKey)
 			continue
 		}
-		scenario := strings.TrimPrefix(ab.Source, "behaviour:")
 		e.blocks.with(key, true, func(b *blockState) {
-			*b = blockState{until: until.UnixNano(), lastUntil: until.UnixNano(), level: ab.Level, scenario: scenario, incident: ab.Incident,
+			*b = blockState{until: until.UnixNano(), lastUntil: until.UnixNano(), level: ab.Level, source: ab.Source, incident: ab.Incident,
 				started: since.UnixNano(), netClass: ab.NetClass, persisted: true}
 		})
 		e.putLong(key, longBlock{ab: ab, until: until.UnixNano()})

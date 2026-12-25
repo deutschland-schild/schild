@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"strings"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // RoleGateway is the role of a member; this version has no other.
@@ -80,13 +82,13 @@ type IncidentBlock struct {
 	Scope string `json:"scope"`
 	// Source as the gateway names it: behaviour:<scenario>, agent:<token id>
 	// or dashboard.
-	Source    string `json:"source"`
-	Level     int    `json:"level"`
-	Since     string `json:"since"`
-	Until     string `json:"until"`
-	DurationS int    `json:"duration_s"`
-	EventID   string `json:"event_id,omitempty"`
-	NetClass  string `json:"net_class"`
+	Source    decisions.Source `json:"source"`
+	Level     int              `json:"level"`
+	Since     string           `json:"since"`
+	Until     string           `json:"until"`
+	DurationS int              `json:"duration_s"`
+	EventID   string           `json:"event_id,omitempty"`
+	NetClass  string           `json:"net_class"`
 	// Node is the name of the node that decided the block.
 	Node string `json:"node"`
 }
@@ -126,7 +128,7 @@ func (b *IncidentBlock) valid() bool {
 	if err1 != nil || err2 != nil || !until.After(since) || until.Sub(since) > MaxBlockS*time.Second+time.Minute {
 		return false
 	}
-	if b.Source == "" || len(b.Source) > 96 || b.Level < 1 || b.Level > 16 || b.DurationS < 1 || b.DurationS > MaxBlockS {
+	if b.Source.IsZero() || len(b.Source.String()) > 96 || b.Level < 1 || b.Level > 16 || b.DurationS < 1 || b.DurationS > MaxBlockS {
 		return false
 	}
 	return len(b.EventID) <= 64 && len(b.NetClass) <= 32 && len(b.Node) <= 63

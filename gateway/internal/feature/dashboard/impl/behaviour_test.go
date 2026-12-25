@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
@@ -149,13 +150,13 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	}
 	b = expect(t, h, "GET", "/behaviour/hits/"+block.ID, nil, 200, "BehaviourHitDetail")
 	d := decode[dashboard.BehaviourHitDetail](t, b)
-	if len(d.Blocks) != 1 || d.Blocks[0].Source != "behaviour:login_bruteforce" || len(d.Requests) == 0 {
+	if len(d.Blocks) != 1 || d.Blocks[0].Source != decisions.Behaviour("login_bruteforce") || len(d.Requests) == 0 {
 		t.Fatalf("detail: %s", b)
 	}
 	// The incident is the block page's number: the existing unblock path works.
 	// It carries the block (FEAT-04 amendment): how long and why.
 	inc := decode[dashboard.Incident](t, expect(t, h, "GET", "/incidents/"+incident, nil, 200, "Incident"))
-	if b := inc.Block; b == nil || b.Source != "behaviour:login_bruteforce" || b.Level != 1 || b.DurationS != 900 || b.Persisted ||
+	if b := inc.Block; b == nil || b.Source != decisions.Behaviour("login_bruteforce") || b.Level != 1 || b.DurationS != 900 || b.Persisted ||
 		b.Incident != incident || b.Until == "" || b.EndedAt != "" {
 		t.Fatalf("incident block: %+v", inc.Block)
 	}
@@ -242,7 +243,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	// Release with a narrow exception: the visitor passes again.
 	b = expect(t, h, "POST", "/behaviour/release", map[string]any{"ip": attacker, "allow": "exception", "scenario": "login_bruteforce", "ttl": "24h"}, 200, "ReleaseResult")
 	rel := decode[dashboard.ReleaseResult](t, b)
-	if rel.BlocksEnded != 1 || len(rel.ExceptionSources) != 1 || rel.ExceptionSources[0] != "behaviour:login_bruteforce" {
+	if rel.BlocksEnded != 1 || len(rel.ExceptionSources) != 1 || rel.ExceptionSources[0] != decisions.Behaviour("login_bruteforce") {
 		t.Fatalf("release: %s", b)
 	}
 	if r := h.Visit("GET", "/", attacker, "", ""); r.StatusCode != 200 {
