@@ -83,11 +83,10 @@ func IncidentsOfSource(ctx context.Context, db *store.Store, source string, sinc
 	for rs.Next() {
 		var in Incident
 		var t, unblocked, first, last int64
-		var sources string
-		if err := rs.Scan(&in.Incident, &in.EventID, &t, &in.IP, &in.Status, &in.Reason, &sources, &unblocked, &in.Site, &in.Count, &first, &last); err != nil {
+		if err := rs.Scan(&in.Incident, &in.EventID, &t, &in.IP, &in.Status, &in.Reason, &in.Sources, &unblocked, &in.Site, &in.Count, &first, &last); err != nil {
 			return nil, err
 		}
-		in.Time, in.Sources, in.FirstSeen, in.LastSeen = store.FromMillis(t), store.SplitSources(sources), store.FromMillis(first), store.FromMillis(last)
+		in.Time, in.FirstSeen, in.LastSeen = store.FromMillis(t), store.FromMillis(first), store.FromMillis(last)
 		in.UnblockedAt = store.FromMillis(unblocked)
 		out = append(out, &in)
 	}
@@ -109,10 +108,10 @@ func MergeIncident(ctx context.Context, db *store.Store, in *Incident) error {
 	// address and the source) takes what the incident says.
 	if _, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET reason = ?, site = ?,
 		event_id = CASE WHEN event_id = '' THEN ? ELSE event_id END,
-		sources = CASE WHEN ? != '' THEN ? ELSE sources END,
+		sources = CASE WHEN ? != '[]' THEN ? ELSE sources END,
 		time_ms = ?, first_ms = min(first_ms, ?)
 		WHERE incident = ? AND reason = '' AND site = '' AND ? != ''`,
-		in.Reason, in.Site, in.EventID, store.JoinSources(in.Sources), store.JoinSources(in.Sources), store.Millis(in.Time), store.Millis(in.Time), in.Incident, in.Reason+in.Site); err != nil {
+		in.Reason, in.Site, in.EventID, in.Sources, in.Sources, store.Millis(in.Time), store.Millis(in.Time), in.Incident, in.Reason+in.Site); err != nil {
 		return err
 	}
 	_, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET count = max(count, ?), last_ms = max(last_ms, ?),

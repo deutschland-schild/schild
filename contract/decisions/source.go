@@ -3,6 +3,7 @@ package decisions
 
 import (
 	"database/sql/driver"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -114,6 +115,29 @@ func (s Source) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
 func (s *Source) UnmarshalText(text []byte) error {
 	*s = ParseSource(string(text))
 	return nil
+}
+
+// Sources are the ones that decided together. The database keeps them as a JSON array of texts.
+type Sources []Source
+
+func (s Sources) Value() (driver.Value, error) {
+	if len(s) == 0 {
+		return "[]", nil
+	}
+	column, err := json.Marshal(s)
+	return string(column), err
+}
+
+func (s *Sources) Scan(column any) error {
+	text, ok := column.(string)
+	if !ok {
+		return fmt.Errorf("a list of sources is text, not %T", column)
+	}
+	*s = Sources{}
+	if text == "" { // the default of the column
+		return nil
+	}
+	return json.Unmarshal([]byte(text), s)
 }
 
 func (s Source) Value() (driver.Value, error) { return s.String(), nil }

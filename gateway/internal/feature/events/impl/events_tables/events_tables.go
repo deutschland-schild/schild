@@ -107,3 +107,9 @@ CREATE TABLE summaries (
   PRIMARY KEY (hour, outcome, country)
 );
 `
+
+// SourcesAsJSONMigration writes the sources of an incident as a JSON array in place of
+// ",a,b,". It is version 5 of schild.db, so it never changes.
+const SourcesAsJSONMigration = `UPDATE incidents SET sources = CASE WHEN trim(sources, ',') = '' THEN '[]' ELSE
+  '["' || replace(replace(replace(trim(sources, ','), '\', '\\'), '"', '\"'), ',', '","') || '"]' END;
+`

@@ -22,7 +22,7 @@ type Exception struct {
 
 // AddException stores an exception.
 func (s *Store) AddException(ctx context.Context, e Exception) error {
-	_, err := s.q(ctx).ExecContext(ctx, "INSERT INTO exceptions(ip, sources, expires_ms, incident) VALUES(?,?,?,?)", e.IP, JoinSources(e.Sources), Millis(e.Expires), e.Incident)
+	_, err := s.q(ctx).ExecContext(ctx, "INSERT INTO exceptions(ip, sources, expires_ms, incident) VALUES(?,?,?,?)", e.IP, joinSources(e.Sources), Millis(e.Expires), e.Incident)
 	return err
 }
 
@@ -41,7 +41,7 @@ func (s *Store) ActiveExceptions(ctx context.Context, now time.Time) ([]Exceptio
 		if err := rows.Scan(&e.IP, &src, &exp, &e.Incident); err != nil {
 			return nil, err
 		}
-		e.Sources, e.Expires = SplitSources(src), FromMillis(exp)
+		e.Sources, e.Expires = splitSources(src), FromMillis(exp)
 		out = append(out, e)
 	}
 	return out, rows.Err()

@@ -18,7 +18,7 @@ type Incident struct {
 	IP             string
 	Status         string // blocked | unblocked
 	Reason         string
-	Sources        []decisions.Source
+	Sources        decisions.Sources
 	UnblockedAt    time.Time
 	AllowlistEntry string
 	// Site is the website of the incident's request (v0.5, FEAT-04); Host is
@@ -39,12 +39,11 @@ const incidentCols = `incident, event_id, time_ms, ip, status, reason, sources, 
 func scanIncident(sc interface{ Scan(...any) error }) (*Incident, error) {
 	var in Incident
 	var t, u, first, last int64
-	var src string
-	if err := sc.Scan(&in.Incident, &in.EventID, &t, &in.IP, &in.Status, &in.Reason, &src, &u, &in.AllowlistEntry, &in.Site,
+	if err := sc.Scan(&in.Incident, &in.EventID, &t, &in.IP, &in.Status, &in.Reason, &in.Sources, &u, &in.AllowlistEntry, &in.Site,
 		&in.Count, &first, &last); err != nil {
 		return nil, err
 	}
-	in.Time, in.UnblockedAt, in.Sources = store.FromMillis(t), store.FromMillis(u), store.SplitSources(src)
+	in.Time, in.UnblockedAt = store.FromMillis(t), store.FromMillis(u)
 	in.FirstSeen, in.LastSeen = store.FromMillis(first), store.FromMillis(last)
 	return &in, nil
 }
@@ -62,7 +61,7 @@ func InsertIncident(ctx context.Context, db *store.Store, in *Incident) error {
 		last = in.Time
 	}
 	_, err := db.Querier(ctx).ExecContext(ctx, `INSERT OR IGNORE INTO incidents(incident, event_id, time_ms, ip, status, reason, sources, site, count, first_ms, last_ms)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?)`, in.Incident, in.EventID, store.Millis(in.Time), in.IP, in.Status, in.Reason, store.JoinSources(in.Sources), in.Site,
+		VALUES(?,?,?,?,?,?,?,?,?,?,?)`, in.Incident, in.EventID, store.Millis(in.Time), in.IP, in.Status, in.Reason, in.Sources, in.Site,
 		n, store.Millis(first), store.Millis(last))
 	if err == nil {
 		db.NoteWritten(ctx, in.bytes())

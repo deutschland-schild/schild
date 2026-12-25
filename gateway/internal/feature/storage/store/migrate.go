@@ -13,6 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl/audit_log_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_tables"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
 )
 
 // Schema versions of schild.db (ADR-0011).
@@ -41,6 +42,7 @@ var migrations = []migration{
 	{version: 2, name: "cluster_outbox", sql: outboxMigration + behaviour_tables.WhoDecidedMigration},
 	{version: 3, name: "audit_log", sql: audit_log_tables.Tables},
 	{version: 4, name: "dynamic_routes", sql: dynamicRoutesMigration},
+	{version: 5, name: "incident_sources_json", sql: events_tables.SourcesAsJSONMigration},
 }
 
 const migrationsSchema = `
