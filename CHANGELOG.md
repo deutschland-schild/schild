@@ -144,6 +144,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 - Export over OTLP: the event of a blocked request, client or rate limit has the severity WARN. It had INFO.
 - Export over NATS: a record that counts as dropped while the connection is down no longer arrives later. After a short outage fewer records arrive, and the numbers are right.
 - Export: a NATS server that takes the connection and does not answer no longer keeps the last records from being counted as dropped when the gateway stops or reloads.
+- Export over OTLP: records the server rejects in an answer with status 200 (`partialSuccess`) count as dropped. They counted as sent.
 
 ### Upgrade
 

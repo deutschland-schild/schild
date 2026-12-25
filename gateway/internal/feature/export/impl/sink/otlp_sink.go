@@ -260,7 +260,29 @@ func (s *OTLPSink) Send(ctx context.Context, batch []export_record.ExportRecord)
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
 		return 0, fmt.Errorf("otlp HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(snippet)))
 	}
-	return len(batch), nil
+	return acceptedRecords(resp.Body, len(batch))
+}
+
+// acceptedRecords reads the answer of a server that took the request: it may still have rejected
+// some of the records (partialSuccess).
+func acceptedRecords(body io.Reader, sent int) (accepted int, err error) {
+	var answer struct {
+		PartialSuccess struct {
+			RejectedLogRecords json.RawMessage `json:"rejectedLogRecords"` // "3", some servers send 3
+			ErrorMessage       string          `json:"errorMessage"`
+		} `json:"partialSuccess"`
+	}
+	// Many servers answer with nothing, or with something else than OTLP: all has arrived then.
+	if json.NewDecoder(io.LimitReader(body, 64<<10)).Decode(&answer) != nil {
+		return sent, nil
+	}
+	rejected, err := strconv.Atoi(strings.Trim(string(answer.PartialSuccess.RejectedLogRecords), `"`))
+	if err != nil || rejected <= 0 {
+		return sent, nil
+	}
+	rejected = min(rejected, sent)
+	message := []rune(answer.PartialSuccess.ErrorMessage)
+	return sent - rejected, fmt.Errorf("otlp: the server rejected %d of %d records: %s", rejected, sent, string(message[:min(len(message), 256)]))
 }
 
 func (s *OTLPSink) Close() error {

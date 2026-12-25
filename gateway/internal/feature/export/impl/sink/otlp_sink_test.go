@@ -63,3 +63,30 @@ func TestOTLPSeverity(t *testing.T) {
 		}
 	}
 }
+
+// TestOTLPCountsRejectedRecords: a server can answer 200 and still reject records.
+func TestOTLPCountsRejectedRecords(t *testing.T) {
+	for answer, want := range map[string]struct {
+		sent int
+		err  bool
+	}{
+		`{"partialSuccess": {"rejectedLogRecords": "2", "errorMessage": "too old"}}`: {1, true},
+		`{"partialSuccess": {"rejectedLogRecords": 2}}`:                              {1, true},
+		`{"partialSuccess": {"rejectedLogRecords": "9"}}`:                            {0, true},
+		`{"partialSuccess": {"errorMessage": "only a warning"}}`:                     {3, false},
+		`{}`: {3, false},
+		``:   {3, false},
+		`ok`: {3, false},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(answer)) }))
+		s, err := NewOTLPSink(config.OTLPConfig{Endpoint: server.URL, TimeoutMS: 2000}, "gw-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		sent, err := s.Send(t.Context(), make([]export_record.ExportRecord, 3))
+		if sent != want.sent || (err != nil) != want.err {
+			t.Errorf("%s: %d sent, %v", answer, sent, err)
+		}
+		server.Close()
+	}
+}
