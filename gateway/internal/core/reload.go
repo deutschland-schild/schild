@@ -125,9 +125,6 @@ func (c *ConfigChange) resumeChanges() {
 // Apply puts the change in force. Settings made in the dashboard stay.
 func (c *ConfigChange) Apply(ctx context.Context) error {
 	defer c.resumeChanges()
-	if c.next != nil {
-		c.applyCaddyfile()
-	}
 	gw := c.gw
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
@@ -136,6 +133,10 @@ func (c *ConfigChange) Apply(ctx context.Context) error {
 		if err := m.CheckChangedSettings(); err != nil {
 			return err
 		}
+	}
+	// Nothing fails from here on, so the Caddyfile and the modules change together.
+	if c.next != nil {
+		c.applyCaddyfile()
 	}
 	gw.replaceModules(ctx, c.modules)
 	if !c.routes { // the call that adds a route records it

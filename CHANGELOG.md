@@ -134,6 +134,10 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 - The docs write the flags of all commands with two dashes. The host commands still take one.
 - `schild_export_dropped_total` no longer counts records that JetStream had confirmed before the rest of their batch failed. They are in `schild_export_sent_total`.
 
+### Fixed
+
+- A reload that a module refuses at the last moment keeps the Caddyfile that runs. Before, the gateway took over the websites of the refused one.
+
 ### Upgrade
 
 - From `0.1.0-alpha.17`: with the package or the image and no start command of your own, update as usual. With the binary, install the new `schild.service` together with it: the old unit starts schild with a call that this version refuses.
