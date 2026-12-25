@@ -8,7 +8,7 @@ import (
 )
 
 // Every golden vector must give the expected verdict in Go. The Go/Python
-// comparison runs in `make contracts-test`.
+// comparison runs in `mise run //contract:test:vectors`.
 func TestGoldenVectors(t *testing.T) {
 	r, err := NewRunner("../../contracts/testkeys/keys.json")
 	if err != nil {

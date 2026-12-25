@@ -4,9 +4,9 @@
 tests/testlab/measure/crowdsec-compare/run.sh
 ```
 
-Do the rules of the CrowdSec Hub match in schild what they match in CrowdSec? schild translates them ([contracts/crowdsec-hub.md](../../../../contracts/crowdsec-hub.md)), so this sends the same requests to a real CrowdSec engine and to schild and compares the rules each of them reports. Run it after a change of the translation, of the WAF engine (Coraza) or of the rule snapshot (`make crowdsec-snapshot`).
+Do the rules of the CrowdSec Hub match in schild what they match in CrowdSec? schild translates them ([contracts/crowdsec-hub.md](../../../../contracts/crowdsec-hub.md)), so this sends the same requests to a real CrowdSec engine and to schild and compares the rules each of them reports. Run it after a change of the translation, of the WAF engine (Coraza) or of the rule snapshot (`mise run //gateway:snapshot:crowdsec`).
 
-It takes about 15 seconds. It needs Go, Docker and Python 3 with PyYAML (`make py-deps` puts it into `.venv`). Exit code 1: a difference that nothing explains, a request without an answer, or an engine that reported too few rules.
+It takes about 15 seconds. It needs Go, Docker and Python 3 with PyYAML (`mise run //contract:python` puts it into `.venv`). Exit code 1: a difference that nothing explains, a request without an answer, or an engine that reported too few rules.
 
 ## How it works
 

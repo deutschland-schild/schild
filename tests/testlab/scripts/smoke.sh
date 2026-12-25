@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end smoke test of a running test lab (make smoke PROFILE=t0|t1).
+# End-to-end smoke test of a running test lab (mise run //tests/testlab:smoke t0|t1).
 # Reads the one-time setup codes of the gateway dashboards from the schild logs
 # (first run only), runs the smoke driver inside the stack (inet + federation),
 # the evaluator on the gateways' NDJSON event exports and the browser check of every

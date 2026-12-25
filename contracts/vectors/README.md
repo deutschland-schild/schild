@@ -1,6 +1,6 @@
 # Golden vectors (contracts v0.6)
 
-Generated, deterministic test vectors for every contract: `make contracts-vectors` (Go, `contract/cmd/genvectors`; fixed clock `2026-10-26T12:00:00Z`, fixed test keys, deterministic Ed25519). `make contracts-test` runs all of them with the Go reference implementation and with the independent Python implementation (`contracts/tools/crosscheck.py`) and fails if either disagrees with the expectation or with the other (MVP-01 kill criterion).
+Generated, deterministic test vectors for every contract: `mise run //contract:vectors` (Go, `contract/cmd/genvectors`; fixed clock `2026-10-26T12:00:00Z`, fixed test keys, deterministic Ed25519). `mise run //contract:test:vectors` runs all of them with the Go reference implementation and with the independent Python implementation (`contracts/tools/crosscheck.py`) and fails if either disagrees with the expectation or with the other (MVP-01 kill criterion).
 
 ## Layout
 
@@ -106,8 +106,8 @@ v0.5 ([FEAT-07](../../specs/features/bots-and-crawlers.md), [ADRs](../../specs/a
 
 ## Differential fuzzing
 
-`make contracts-fuzz [SEED=42] [FUZZ_N=100000] [FUZZ_VECTORS=2000]` generates a SecLang corpus (`tools/seclang_fuzz.py`) and mutated, re-signed signed-message vectors (`tools/vector_fuzz.py`) into `contracts/.check/` and fails on any Go/Python disagreement. Expectations are not checked there, only agreement.
+`mise run //contract:fuzz [--seed 42] [--rules 100000] [--vectors 2000]` generates a SecLang corpus (`tools/seclang_fuzz.py`) and mutated, re-signed signed-message vectors (`tools/vector_fuzz.py`) into `contracts/.check/` and fails on any Go/Python disagreement. Expectations are not checked there, only agreement.
 
 ## Adding vectors
 
-Add cases in `contract/cmd/genvectors` (or `contract/seclang/cases.go` for SecLang), run `make contracts-vectors`, then `make contracts-test`. Never hand-edit generated files. A vector that the two implementations judge differently is a finding: fix the contract text first, then the code.
+Add cases in `contract/cmd/genvectors` (or `contract/seclang/cases.go` for SecLang), run `mise run //contract:vectors`, then `mise run //contract:test:vectors`. Never hand-edit generated files. A vector that the two implementations judge differently is a finding: fix the contract text first, then the code.

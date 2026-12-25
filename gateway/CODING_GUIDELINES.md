@@ -1,6 +1,6 @@
 # Gateway Coding Guidelines
 
-Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules in sections 1 to 3, except the one on names, are enforced automatically by [arch_test.go](arch_test.go), and parts of sections 6 to 9 by [feature_shape_test.go](feature_shape_test.go), during `go test ./...` / `make gateway-test`.
+Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules in sections 1 to 3, except the one on names, are enforced automatically by [arch_test.go](arch_test.go), and parts of sections 6 to 9 by [feature_shape_test.go](feature_shape_test.go), during `go test ./...` / `mise run //gateway:test`.
 
 ## 1. Package boundaries
 
@@ -28,7 +28,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 ## 4. Keep files & PRs small and human-reviewable
 
 - **One responsibility per file:** Do not append unrelated helpers to `gateway.go`.
-- **Contracts first:** Any change to config, OpenAPI, or wire payloads starts in `contracts/` and passes `make contracts-test`.
+- **Contracts first:** Any change to config, OpenAPI, or wire payloads starts in `contracts/` and passes `mise run //contract:test:vectors`.
 - **Tests live next to the code:** Every new module ships with focused unit tests in the same package.
 - **Changing a test keeps what it checks:** Compare the assertions before and after. When the behaviour changes on purpose, say so in the commit message.
 - **Commits a person can review:** One commit for each functional change; notation, renames, moves and pure documentation get their own. Every commit builds.

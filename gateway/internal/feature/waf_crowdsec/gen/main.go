@@ -5,7 +5,7 @@
 // text, the commit and the rules that did not convert. The hub is data here
 // too: nothing of it is executed.
 //
-//	make crowdsec-snapshot            (from the repository root)
+//	mise run //gateway:snapshot:crowdsec            (from the repository root)
 //	go run ./internal/feature/waf_crowdsec/gen         (from gateway)
 package main
 

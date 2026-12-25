@@ -29,7 +29,7 @@
 //     one process for the 112 parallel tests of internal/core held 11 GiB
 //     under the race detector, on a runner with 16.
 //
-// With -only the tool runs one of the two kinds. The Makefile uses it: the
+// With -only the tool runs one of the two kinds. mise/lib/go-test.sh uses it: the
 // parallel tests run next to the other packages of the module, the
 // sequential ones when those ended. Among the sequential tests are the ones
 // that measure (a count in a window of real time, an upper bound for a

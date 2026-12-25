@@ -7,10 +7,10 @@
 # here as planned parts for their own tests. Since D72 the schild gateway has
 # no network features: it sits on `sites` only and never talks to them.
 #
-#   make testlab-secrets            # TEST ONLY keys, test CA, geo fixture (once)
-#   make testlab-up PROFILE=t0      # users, then the stack (waits for health)
-#   make smoke PROFILE=t0           # end-to-end proof, report in results/runs/
-#   make testlab-down PROFILE=t0
+#   mise run //tests/testlab:test-keys            # TEST ONLY keys, test CA, geo fixture (once)
+#   mise run //tests/testlab:up t0      # users, then the stack (waits for health)
+#   mise run //tests/testlab:smoke t0           # end-to-end proof, report in results/runs/
+#   mise run //tests/testlab:down t0
 #
 # All networks are internal (no route out) except mgmt, which only the gateway
 # joins to publish the dashboards on 127.0.0.1. Subnets are fixed inside

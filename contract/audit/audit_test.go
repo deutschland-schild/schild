@@ -18,7 +18,7 @@ func TestCatalogueInSync(t *testing.T) {
 		t.Skip("contracts/ not present")
 	}
 	if err != nil || string(b) != string(actionsJSON) {
-		t.Errorf("actions.json differs from contracts/audit-actions.json (run make contracts-sync): %v", err)
+		t.Errorf("actions.json differs from contracts/audit-actions.json (mise run //contract:sync): %v", err)
 	}
 }
 

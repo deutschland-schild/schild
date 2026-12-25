@@ -25,7 +25,7 @@ const { data: contracts } = await useAsyncData('contracts-index', () =>
 
     <h1 class="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Contract Specifications</h1>
     <p class="mt-4 max-w-[70ch] leading-relaxed text-slate">
-      Rendered directly from <code class="code">contracts/*.md</code>. Every contract is backed by JSON Schemas and golden test vectors verified identically by Go (<code class="code">contract/</code>) and an independent Python implementation (<code class="code">make contracts-test</code>).
+      Rendered directly from <code class="code">contracts/*.md</code>. Every contract is backed by JSON Schemas and golden test vectors verified identically by Go (<code class="code">contract/</code>) and an independent Python implementation (<code class="code">mise run //contract:test:vectors</code>).
     </p>
 
     <div class="mt-6 flex flex-wrap gap-3">

@@ -5,7 +5,7 @@
 // the address ranges the operators publish (internal/feature/bots/impl/published_ranges Sources).
 // The result is checked with contract/bots.Parse before it is written.
 //
-//	make bot-snapshot            (from the repository root)
+//	mise run //gateway:snapshot:bots            (from the repository root)
 //	go run ./internal/feature/bots/gen   (from gateway)
 //
 // A range source that cannot be fetched keeps its previous snapshot from

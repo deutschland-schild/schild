@@ -8,7 +8,7 @@ Each agent writes only in its own directories. Requests for changes elsewhere go
 
 | Path | Owner | Spec |
 | --- | --- | --- |
-| `Makefile`, `go.work`, `DEVELOPMENT.md` | contracts agent | MVP-01 |
+| `mise.toml`, `go.work`, `DEVELOPMENT.md` | contracts agent | MVP-01 |
 | `contracts/`, `contract/` (Go module) | contracts agent | MVP-01 |
 | `specs/` | contributors & maintainers (`features/`, `adr/`, `rfcs/`) | all |
 | `gateway/` | gateway agent (`schild run`, gateway dashboard API) | MVP-02, MVP-09 (server side) |
@@ -18,7 +18,7 @@ Each agent writes only in its own directories. Requests for changes elsewhere go
 | `tests/testlab/traffic/` | traffic agent | MVP-06 |
 | `tests/adversaries/` | adversaries / red team agent | MVP-07 |
 | `dashboard/` | UI agent (both dashboards, pnpm workspace) | MVP-09, MVP-10 (frontend) |
-| `tests/results/` | written only by evaluators and `make eval` | all |
+| `tests/results/` | written only by evaluators and `mise run //tests/testlab:eval` | all |
 
 Builders never write the measurement they are judged by: MVP-05/06/07 are built by other agents than MVP-02/03/04.
 
@@ -132,34 +132,30 @@ Every measurement writes `tests/results/<spec>.json` in the format of [results.s
 ## 9. Dashboards: UI build and embedding
 
 - Frontends live in `dashboard/` (pnpm workspace): `dashboard/apps/client-dashboard` and `dashboard/apps/lab-dashboard` (Vue 3, TypeScript, Vite, Tailwind v4, shadcn-vue). They talk only to the APIs in [api/](api/).
-- `make ui` runs `pnpm install --frozen-lockfile && pnpm -r build` in `dashboard/` and copies
+- `mise run //dashboard:build` runs `pnpm install --frozen-lockfile && pnpm -r build` in `dashboard/` and copies
   - `dashboard/apps/client-dashboard/dist` -> `gateway/internal/feature/dashboard/webui/dist`
   - `dashboard/apps/lab-dashboard/dist` -> `lab/internal/webui/dist`
 
-  It is for local builds (`go run`, `make gateway-run`, `make build`) and the `schild-lab` image. The `schild` image does not use it: `gateway/Dockerfile` builds the gateway dashboard in a Node stage and stops without `index.html`, and its `.dockerignore` keeps the local `dist` out. `make build TAGS=release` refuses to build without a dashboard build.
-- The Go side embeds with `//go:embed all:dist` and keeps a committed `dist/.gitkeep`, so it always compiles. When `dist/index.html` is missing it serves an embedded `placeholder.html` ("Dashboard noch nicht gebaut: make ui"). Unknown non-API paths fall back to `index.html` (SPA routing). API under `/api/v0/`, SSE under `/api/v0/.../stream` (client `GET /api/v0/events/stream` with local events, lab `GET /api/v0/events/stream` with topic-named live events, v0.1).
+  It is for local builds (`go run`, `mise run //gateway:dev`, `mise run build`) and the `schild-lab` image. The `schild` image does not use it: `gateway/Dockerfile` builds the gateway dashboard in a Node stage and stops without `index.html`, and its `.dockerignore` keeps the local `dist` out. `mise run build --release` refuses to build without a dashboard build.
+- The Go side embeds with `//go:embed all:dist` and keeps a committed `dist/.gitkeep`, so it always compiles. When `dist/index.html` is missing it serves an embedded `placeholder.html` ("Dashboard noch nicht gebaut: mise run //dashboard:build"). Unknown non-API paths fall back to `index.html` (SPA routing). API under `/api/v0/`, SSE under `/api/v0/.../stream` (client `GET /api/v0/events/stream` with local events, lab `GET /api/v0/events/stream` with topic-named live events, v0.1).
 - No inline scripts and no inline styles: `index.html` loads `theme-init.js` as a file, components set styles only through CSSOM (Vue `:style`), never through `style` attributes in markup or injected `<style>` elements. Both servers send `script-src 'self'; style-src 'self'`.
 - Fixtures: `contracts/api/fixtures/<client|lab|agent>/<operationId>[.variant].json` (v0.1), validated against the operation's success response; the app-kit mock serves `<app>/<operationId>.json` for that operation.
 - Security headers on every dashboard response: strict CSP (`default-src 'self'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`. Session cookie `HttpOnly`, `SameSite=Strict` and `Secure` whenever the browser came over HTTPS (gateway: D76); the gateway dashboard also checks the `Host` header (`dashboard.allowed_hosts`, D76); state-changing requests need the `X-CSRF-Token` header from the session.
 - UI copy is German, du-form, calm (docs/brand/01-marke.md#sprache): "Grundschutz aktiv", never "geschützt"/"sicher"; "pseudonym", never "anonym"; "Anfrage", "Ereignis", "Signal", "Regel"/"Empfehlung", "Lab".
 
-## 10. Makefile
+## 10. Tasks (mise)
 
-The root `Makefile` includes `*/component.mk` and `tests/*/component.mk`. A component file may define targets prefixed with its directory name (`gateway-...`, `lab-...`, `testlab-...`) and register them through these variables (append with `+=`, set the single-target hooks with `:=`):
+Every command of this repository is a [mise](https://mise.jdx.dev) task, and `mise.toml` pins the version of every tool. `mise tasks --all` lists the tasks. Each folder with a `mise.toml` of its own (`config_roots` in the root one) has its tasks in `mise/tasks/`, one script per task. `mise run //gateway:test` runs one from anywhere, and in `gateway/` it is `mise run test`.
 
-| Variable | Root target that runs it |
+| Root task | What it runs |
 | --- | --- |
-| `TEST_TARGETS` | `make test` (short mode, `GO_TEST_FLAGS ?= -short`) and `make test-full` (with the load and performance tests) |
-| `BUILD_TARGETS` | `make build` |
-| `IMAGE_TARGETS` | `make images` (for images without the default `<dir>/Dockerfile` mapping) |
-| `UI_TARGETS` | `make ui` |
-| `EVAL_TARGETS` (`eval-MVP-0x`) | `make eval SPEC=MVP-0x` |
-| `SELFTEST_TARGETS` | `make selftest` / `make testlab-selftest` |
-| `TESTLAB_UP_TARGET`, `TESTLAB_DOWN_TARGET` | `make testlab-up` / `testlab-down` (`PROFILE=t0|t1`) |
-| `TRAFFIC_TARGET` | `make traffic SCENARIO=... SEED=...` |
-| `SMOKE_TARGET` | `make smoke PROFILE=t0\|t1` (end-to-end proof against the running test lab) |
+| `mise run test` | the task `test` of every Go folder in short mode, `--full` with the load and performance tests |
+| `mise run build` | the task `build` of every folder with programs, into `bin/` |
+| `mise run images` | every Docker image |
+| `mise run lab t0\|t1` | the test lab in one go: build, start, check, stop |
+| `mise run check` | linter, specs, shell scripts, leaks |
 
-Never redefine root targets. `make contracts-test` is the MVP-01 gate and must stay green; `make contracts-fuzz` is the differential fuzz of the contract checkers; `make contracts-vectors` regenerates vectors after a contract change (initiator only after the freeze).
+A new folder with a task `test` or `build` is added to `depends` of the root task. What a task needs is written in its `depends`, not in its description. `mise run //contract:test:vectors` is the MVP-01 gate and must stay green; `mise run //contract:fuzz` is the differential fuzz of the contract checkers; `mise run //contract:vectors` regenerates vectors after a contract change (initiator only after the freeze).
 
 ## 11. Language
 

@@ -11,7 +11,7 @@ This directory is the single engineering source of truth for Schild, written in 
 | **ADRs** *(Architecture Decisions)* | [`specs/adr/`](adr/README.md) | **Why did we choose this lasting technical constraint?** | Immutable: 1 file per decision (`accepted` → `superseded` when replaced) |
 | **RFCs** *(Change Proposals)* | [`specs/rfcs/`](rfcs/README.md) | **What are we building next and how?** | Temporary: `draft` → `accepted` (PR 1) → `implemented` (PR 2 merges outcome into Feature Spec) |
 
-Executable wire/API/config contracts live in [`contracts/`](../contracts/README.md) (`make contracts-test`). Shipped German user documentation lives in [`docs/gateway/`](../docs/gateway/README.md) (`/doku`).
+Executable wire/API/config contracts live in [`contracts/`](../contracts/README.md) (`mise run //contract:test:vectors`). Shipped German user documentation lives in [`docs/gateway/`](../docs/gateway/README.md) (`/doku`).
 
 ## Standard Operating Procedure (Humans + AI)
 
@@ -21,7 +21,7 @@ Executable wire/API/config contracts live in [`contracts/`](../contracts/README.
 ### Tier 2 — New features, API/config/CLI changes, UI workflows (2 PRs)
 1. **PR 1 (RFC):** Open a PR adding `specs/rfcs/NNNN-<slug>.md` (`status: draft`) with concrete acceptance criteria (`AC-1`, `AC-2`, …) and non-goals. Review design, UX, and edge cases on GitHub + Netlify Deploy Preview before writing code. Merge with `status: accepted`.
 2. **PR 2 (Implementation):**
-   - Update `contracts/` + golden vectors first (`make contracts-sync && make contracts-test`).
+   - Update `contracts/` + golden vectors first (`mise run //contract:sync && mise run //contract:test:vectors`).
    - Implement code + automated tests covering every `AC-*` from the RFC.
    - Update the affected living spec in `specs/features/` and German user docs in `docs/gateway/` (if user-visible) **in the same PR**.
    - Mark the RFC `status: implemented` (+ PR link).

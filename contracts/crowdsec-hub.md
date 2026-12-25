@@ -174,7 +174,7 @@ Every generated group passes [seclang-subset.md](seclang-subset.md) with `max_ac
 4. Of two valid sets **the newer runs**, whatever `auto_update` says.
 5. With no valid set: none. **A start never fails because of this source.** Without outgoing network the image snapshot runs and `update_state` says `unreachable`, calmly.
 
-"Newer" compares `Set.Time()`, never a file time: `hub_commit_at` when the set has it (`make crowdsec-snapshot` always sets it, from the commit it fetched); else `fetched_at` for a set of the master branch, because that index was the head at that moment, so a master fetch and a commit date order correctly against each other; else no date, because a pinned set whose commit time is unknown may be old however recently it came.
+"Newer" compares `Set.Time()`, never a file time: `hub_commit_at` when the set has it (`mise run //gateway:snapshot:crowdsec` always sets it, from the commit it fetched); else `fetched_at` for a set of the master branch, because that index was the head at that moment, so a master fetch and a commit date order correctly against each other; else no date, because a pinned set whose commit time is unknown may be old however recently it came.
 
 | Case | Result |
 | --- | --- |

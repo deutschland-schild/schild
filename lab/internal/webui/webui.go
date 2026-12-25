@@ -1,5 +1,5 @@
 // Package webui embeds the lab dashboard (ui/apps/lab-dashboard, copied
-// to dist/ by `make ui`). Without a build it serves a placeholder page.
+// to dist/ by `mise run //dashboard:build`). Without a build it serves a placeholder page.
 // Unknown non-API paths fall back to index.html (SPA routing).
 package webui
 

@@ -8,7 +8,7 @@
 #   run.sh run       up, test, delete; with --keep the cluster stays up
 #
 # The only input is the API token of the project: HCLOUD_TOKEN, or it is asked for. Everything else has a
-# default in vars.yml. Never part of `make test` or of a CI workflow.
+# default in vars.yml. Never part of `mise run test` or of a CI workflow.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

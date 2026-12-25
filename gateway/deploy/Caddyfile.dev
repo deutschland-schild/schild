@@ -1,4 +1,4 @@
-# Local development config for `make gateway-run` (TEST ONLY: test profile,
+# Local development config for `mise run //gateway:dev` (TEST ONLY: test profile,
 # nothing is blocked). schild protects with CRS, CrowdSec Hub and local rules.
 {
 	auto_https off

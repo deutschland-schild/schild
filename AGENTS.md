@@ -12,7 +12,7 @@ Rules for AI coding agents and human contributors working in this repository. Fo
 | `gateway/` | Schild Gateway: Go module of `schild` (and `schild-agent`) |
 | `lab/` | Schild Lab: `schild-lab` (planned part, runs in the test lab only) |
 | `relay/` | Relay: `schild-relay` (planned part, runs in the test lab only) |
-| `dashboard/` | Gateway and lab dashboards (Vue, pnpm workspace), embedded into the binaries by `make ui` |
+| `dashboard/` | Gateway and lab dashboards (Vue, pnpm workspace), embedded into the binaries by `mise run //dashboard:build` |
 | `contract/`, `contracts/` | Go library of the contracts; schemas, golden vectors, OpenAPI |
 | `tests/` | System-level tests: `testlab/`, `adversaries/`, `results/` (local gitignored run outputs). Unit tests stay next to the code |
 | `skills/` | Agent skills (e.g. `schild-rules`, `humanizer` for German copy) |
@@ -33,13 +33,13 @@ Rules for AI coding agents and human contributors working in this repository. Fo
 ## Commands
 
 ```bash
-python3 scripts/check-specs.py  # validate specs/{features,adr,rfcs}/*.md frontmatter & structure
-make contracts-test             # Go and Python agree on every contract vector
-make test                       # all Go modules and contract tests
-cd dashboard && pnpm check      # dashboards: typecheck, lint, tests, build
+mise run check:specs              # validate specs/{features,adr,rfcs}/*.md frontmatter & structure
+mise run //contract:test:vectors  # Go and Python agree on every contract vector
+mise run test                     # all Go modules and contract tests
+mise run //dashboard:check        # dashboards: typecheck, lint, tests, build
 ```
 
-More in [DEVELOPMENT.md](DEVELOPMENT.md). Website: `cd site && npm run dev`.
+`mise tasks --all` lists every command, and in a folder its tasks go by their short name: `cd gateway && mise run test:unit`. More in [DEVELOPMENT.md](DEVELOPMENT.md). Website: `mise run //site:dev`.
 
 ## Commits
 

@@ -23,7 +23,7 @@ case $profile in t0) labs="lab-a lab-b lab-c";; t1) labs="lab-a lab-b lab-c lab-
 
 bash "$root/tests/testlab/scripts/preflight.sh" "$docker"
 for img in schild-testlab:dev schild:dev schild-lab:dev schild-relay:dev; do
-  "$docker" image inspect "$img" >/dev/null 2>&1 || { echo "testlab-up: image $img missing (make images)"; exit 1; }
+  "$docker" image inspect "$img" >/dev/null 2>&1 || { echo "testlab-up: image $img missing (mise run images)"; exit 1; }
 done
 "$root/tests/testlab/scripts/gen-secrets.sh"
 if [ "$profile" = t1 ] && [ "${SCHILD_AGENTS:-1}" = 1 ] && ! "$docker" image inspect schild-testlab-app-vm:dev >/dev/null 2>&1; then

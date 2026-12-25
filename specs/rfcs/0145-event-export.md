@@ -55,7 +55,7 @@ This RFC adds an optional, **off-by-default** `export:` subsystem (`gateway/inte
 ## 6. Verification & Documentation Plan
 
 - **Test levels:**
-  - [x] Contract golden vectors (`make contracts-test`)
+  - [x] Contract golden vectors (`mise run //contract:test:vectors`)
   - [x] Go unit + race tests (`go test -race -short ./contract/config/... ./gateway/internal/exporter/...`)
   - [ ] Full gateway CI suite (`go`, `go-race`, `go-vulnerabilities`)
 - **Living Feature Spec(s) to update:** `specs/features/monitoring-and-request-ring.md` (`FEAT-11`)

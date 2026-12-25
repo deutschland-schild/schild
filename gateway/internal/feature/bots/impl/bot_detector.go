@@ -68,7 +68,7 @@ var (
 	categoryLikelyBrowser   = indexOf(cm.BotCategories, cm.CategoryLikelyBrowser)
 )
 
-// shippedCatalogueJSON is written by `make bot-snapshot` (internal/feature/bots/gen) and
+// shippedCatalogueJSON is written by `mise run //gateway:snapshot:bots` (internal/feature/bots/gen) and
 // checked in.
 //
 //go:embed catalogue.json

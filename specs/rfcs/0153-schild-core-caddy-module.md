@@ -419,8 +419,8 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 ## 6. Verification & Documentation Plan
 
 - **Test levels:**
-  - [ ] Contract golden vectors (`make contracts-test` for `ingress-order` and the configuration schema)
-  - [ ] Go architecture, unit, lifecycle & race tests (`make gateway-test`, `make gateway-race`)
+  - [ ] Contract golden vectors (`mise run //contract:test:vectors` for `ingress-order` and the configuration schema)
+  - [ ] Go architecture, unit, lifecycle & race tests (`mise run //gateway:test`, `mise run //gateway:test:race`)
   - [ ] Every module alone: a build of the core, the module and what it needs, with the module's tests (AC-7)
   - [ ] `xcaddy` integration build test (the core alone and `caddyplugin/standard`, each alongside a third-party `caddy-dns` module in CI)
   - [ ] Standalone CLI & reload regression tests (`schild run`, `reload`, `validate`, `--adapter schild`, host subcommands)
@@ -500,7 +500,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 **Around it**
 
 - [x] systemd unit, container image and quickstart read the Caddyfile; the quickstart has run with Docker
-- [ ] The packages and the install scripts are adapted, but `make gateway-pkgtest` has not run since the Caddyfile became the only config
+- [ ] The packages and the install scripts are adapted, but `mise run //gateway:package:test` has not run since the Caddyfile became the only config
 - [x] The test lab and the measurement harnesses write a Caddyfile; the group harness has run
 - [ ] The stacks of the test lab (smoke of t0 and t1) once more with the Caddyfile. They last ran before phase 5
 - [x] User docs, changelog. The old and the new keys stand side by side there; nothing translates an old file

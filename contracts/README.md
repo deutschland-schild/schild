@@ -2,7 +2,7 @@
 
 Everything that flows between Schild components — schemas, OpenAPI 3.1 documents, golden test vectors, and cross-language verification rules ([ADR-0001](../specs/adr/0001-contracts-first-dual-crosscheck.md), [VERSION](VERSION)).
 
-Gate: `make contracts-test` (from the repository root) validates every golden vector with the Go reference implementation (`contract/`) and with an independent Python implementation (`tools/crosscheck.py`) and fails on any difference.
+Gate: `mise run //contract:test:vectors` (from the repository root) validates every golden vector with the Go reference implementation (`contract/`) and with an independent Python implementation (`tools/crosscheck.py`) and fails on any difference.
 
 | Contract | Schema | Docs & Specs | Go |
 | --- | --- | --- | --- |
@@ -64,4 +64,4 @@ if err != nil { log(contract.CodeOf(err)) }      // stable error code
 bundle := res.Value.(*msg.Bundle)
 ```
 
-Regenerate vectors after changing a schema or a check: `make contracts-sync contracts-vectors contracts-test`.
+Regenerate vectors after changing a schema or a check: `mise run //contract:sync && mise run //contract:vectors && mise run //contract:test:vectors`.

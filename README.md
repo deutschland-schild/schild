@@ -69,15 +69,15 @@ Updates, Backup, Monitoring und Rückbau: [Betrieb](docs/gateway/02-betrieb.md).
 
 ## Entwickeln
 
-Du brauchst Go (Version in `go.work`) und GNU make, für das Image Docker:
+Du brauchst [mise](https://mise.jdx.dev), das alle Werkzeuge in der passenden Version installiert (`mise trust && mise install`), und für das Image Docker:
 
 ```bash
-make gateway-test     # go vet und Tests des Gateways
-make gateway-run      # lokal mit Testschlüsseln: Proxy 127.0.0.1:8080 vor einer App auf 127.0.0.1:8081
-make gateway-image    # Image schild:dev mit Geo-Testdaten, ohne Download
+mise run //gateway:test         # go vet und Tests des Gateways
+mise run //gateway:dev          # lokal mit Testschlüsseln: Proxy 127.0.0.1:8080 vor einer App auf 127.0.0.1:8081
+mise run //gateway:image:build  # Image schild:dev mit Geo-Testdaten, ohne Download
 ```
 
-Die Website startest du mit `cd site && npm install && npm run dev`. Alle Make-Ziele, das Testlabor und die Regeln für Agenten: [`DEVELOPMENT.md`](DEVELOPMENT.md). Technische Referenz des Gateways: [`gateway/README.md`](gateway/README.md).
+Die Website startest du mit `mise run //site:dev`, alle Befehle zeigt `mise tasks --all`. Mehr zu den Befehlen, das Testlabor und die Regeln für Agenten: [`DEVELOPMENT.md`](DEVELOPMENT.md). Technische Referenz des Gateways: [`gateway/README.md`](gateway/README.md).
 
 ## Was in diesem Repository liegt
 

@@ -2,7 +2,7 @@
 # T12 / M1 "the site stays reachable when the client crashes, and nothing
 # passes uninspected when it hangs", measured live on the t0 test lab.
 #
-#   make testlab-up PROFILE=t0 && make testlab-t12      (or testlab/scripts/t12.sh)
+#   mise run //tests/testlab:up t0 && mise run //tests/testlab:t12      (or testlab/scripts/t12.sh)
 #
 # Brings up the compose profile t12 (front-api = `schild front`, schild-t12 in
 # the front's network namespace, stripper-t12), then drives constant load at the
@@ -19,7 +19,7 @@
 # both and waits for the last line where it needs the exact number: after C
 # (bypasses of B and C together) and after F (D, E and F together).
 # Report: tests/results/runs/t12/t12.json. The t12 services are left running
-# (make testlab-down PROFILE=t0 removes them with the rest of the stack).
+# (mise run //tests/testlab:down t0 removes them with the rest of the stack).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)  # repository root
 docker=${DOCKER:-docker}
@@ -32,7 +32,7 @@ out="$root/tests/results/runs/t12"
 mkdir -p "$out"
 command -v jq >/dev/null || { echo "t12: needs jq" >&2; exit 1; }
 
-"${compose[@]}" ps --status running --services 2>/dev/null | grep -qx site-api || { echo "t12: t0 is not up (make testlab-up PROFILE=t0)" >&2; exit 1; }
+"${compose[@]}" ps --status running --services 2>/dev/null | grep -qx site-api || { echo "t12: t0 is not up (mise run //tests/testlab:up t0)" >&2; exit 1; }
 "${compose[@]}" up -d --wait --wait-timeout 120 stripper-t12 front-api schild-t12 >/dev/null
 cid=$("${compose[@]}" ps -q schild-t12)
 fid=$("${compose[@]}" ps -q front-api)

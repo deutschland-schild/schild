@@ -3,7 +3,7 @@
 // the agent delivery payload, the enrolment request, the gateway ack and the
 // checks for content a report must never carry (secrets, environment dumps,
 // file bodies). The Python cross-check (contracts/tools/crosscheck.py)
-// implements the same rules; `make contracts-test` compares both.
+// implements the same rules; `mise run //contract:test:vectors` compares both.
 package hostcheck
 
 import (

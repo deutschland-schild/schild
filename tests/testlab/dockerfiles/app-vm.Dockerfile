@@ -3,7 +3,7 @@
 # Debian application server behind the gateway schild.
 #
 #   docker build -f testlab/dockerfiles/app-vm.Dockerfile -t schild-testlab-app-vm:dev testlab/dockerfiles/app-vm
-#   (make testlab-app-vm-image)
+#   (mise run //tests/testlab:image:build)
 #
 # What it plants for the server check (and the smoke expects, see
 # cmd/smoke/agents.go checkPlanted):

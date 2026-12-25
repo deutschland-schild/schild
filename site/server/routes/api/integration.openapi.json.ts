@@ -1,7 +1,7 @@
 import spec from '../../../../contract/integration/openapi.json'
 
 // The portal integration API of the gateway (contracts/api/integration.openapi.yaml), bundled into one file by
-// `make contracts-sync` and prerendered as a static file for /api?spec=integration.
+// `mise run //contract:sync` and prerendered as a static file for /api?spec=integration.
 const INTEGRATION_API_SERVER = 'http://127.0.0.1:8790/integration/v0'
 
 export default defineEventHandler(() => {

@@ -1,7 +1,7 @@
 # MVP-11 agent lab: overlay for profile t1 (server check and agents).
 #
 #   docker compose -p schild-testlab-t1 -f docker-compose.t1.yaml -f docker-compose.t1.agents.yaml ...
-#   (make testlab-up PROFILE=t1, on by default; scripts/agent-smoke.sh)
+#   (mise run //tests/testlab:up t1, on by default; scripts/agent-smoke.sh)
 #
 # The gateway is schild-api (site "api", node_name site-api). This overlay
 #   - switches its config to config/t1/api-agents/Caddyfile (the server check with the agent
@@ -20,7 +20,7 @@
 # The app VMs run the schild-agent binary and gw-host-check the schild binary,
 # both from the schild:dev image (image volume), so the test lab never builds
 # them. schild-agent is not part of the first gateway version (D60b): build
-# that image with `make gateway-image AGENT=1` for this scenario. Canary values: internal/hostcanary
+# that image with `mise run //gateway:image:build --agent` for this scenario. Canary values: internal/hostcanary
 # (compose/agents_test.go keeps this file in sync).
 
 x-ca: &ca "./testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"

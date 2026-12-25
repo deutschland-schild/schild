@@ -539,8 +539,8 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 ## 6. Verification & Documentation Plan
 
 - **Test levels:**
-  - [ ] Contract golden vectors (`make contracts-test`): events unchanged; the configuration schema without `ingress.unprotected_sites`
-  - [ ] Go architecture, unit and race tests (`make test`, `make gateway-race`)
+  - [ ] Contract golden vectors (`mise run //contract:test:vectors`): events unchanged; the configuration schema without `ingress.unprotected_sites`
+  - [ ] Go architecture, unit and race tests (`mise run test`, `mise run //gateway:test:race`)
   - [ ] Dashboard checks (`cd dashboard && pnpm check`): the dashboard API is unchanged
   - [ ] System / load test (`tests/testlab/`): reload under load, WebSockets over a reload
 - **Living Feature Spec(s) to update:** `specs/features/ingress-and-proxy.md` (`FEAT-01`), and the code location notes of every spec whose code moves
@@ -841,7 +841,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - Deviation: the test of the login form in `behaviour/for_hot_path` used the hash of the engine, which lies in an `impl`. It has a hash of its own now that ignores case and spaces in the same way. Its cases are unchanged.
   - Deviation: AC-2 and section 3.6 describe the next box already, without folders `for_hot_path`. The tests here check the state before it.
   - Left for the next box: it replaces both import tests, `hotPathAsks` and what `gateway/ARCHITECTURE.md` and `gateway/CODING_GUIDELINES.md` say about them. The tests of the two builds can stay.
-  - Left for a later step: `make gateway-unit` does not run the tests of the package `gateway` itself, so it does not see a broken rule about imports or shape. `go test .` in `gateway/` does.
+  - Left for a later step: `mise run //gateway:test:unit` does not run the tests of the package `gateway` itself, so it does not see a broken rule about imports or shape. `go test .` in `gateway/` does.
   - The whole suite ran at the end, see the state of the tests. The test lab and `pnpm check` did not run, and nothing was tried on Linux. `contracts/` and `contract/` did not change. That every other stage is asked, and in which order, is tested with stand-ins only (`TestBuildWithoutAStage`). The tests of the two builds open real ports, the one of the group among them, and are worth a look when they fail under load.
 - [x] The `for_hot_path` folders fold into `impl`, and the hot path calls `CalledFromHotPath` directly (section 3.6)
   - Decided on 2026-12-24, after the stages above were built: the stage of `geo` was a wrapper that only changed a type. The boxes above stand as they were built. This step takes the stage interfaces out of `hot_path` again and replaces the import tests of the box before.
@@ -1040,7 +1040,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
     - Setting a route while another one is held for its port is probably refused (`FEAT-01`).
     - A lock may not hold on the port of a site block with neither host nor name when two websites share the host (`FEAT-09`). Closed since: such a config is refused, see the box about the websites.
   - Open: `contracts/api/integration.openapi.yaml` promises the automatic blocks in `GET /blocks`, and the gateway does not list them. `FEAT-14` names the gap; the API document is unchanged.
-  - Left for a later step: ADR-0001 speaks of 2,520 vectors, and `make contracts-test` counts 2341. A step that moves or renames a file after this one has to check the code location notes again.
+  - Left for a later step: ADR-0001 speaks of 2,520 vectors, and `mise run //contract:test:vectors` counts 2341. A step that moves or renames a file after this one has to check the code location notes again.
   - `gateway/ARCHITECTURE.md` describes the core as mechanism only, the kinds of features, the four steps, the slots, how a module finds others, and what each test enforces. What described the wiring root and the components of the core is gone.
   - `gateway/CODING_GUIDELINES.md` has new hints: how an interface is named, helpers are methods, a file `impl/for_<host>.go` is there exactly when a guard names the host, a new interface gets a row in the overview. `feature/export` stays the model, with its new files `for_events.go` and `for_monitoring.go`.
   - `gateway/AGENTS.md`, `gateway/README.md` and `DEVELOPMENT.md` name the features, libraries and files of today. `DEVELOPMENT.md` marks the rewritten documents as open for human review.
@@ -1114,16 +1114,16 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The tests of the core in a whole gateway are in `core/test`. In `internal/core` lie only tests of its private parts.
   - `core/for_tests.go` (tag `!release`) gives the tests outside of the core what they need of a `Gateway`.
   - `TestModuleImports` lets everything below `internal/apptest` import any `impl`, and refuses an import of `internal/apptest` in code that is no test.
-  - `make gateway-test` runs `splittest` for each of these packages. `make gateway-unit` leaves them out.
+  - `mise run //gateway:test` runs `splittest` for each of these packages. `mise run //gateway:test:unit` leaves them out.
   - Left: `SchildCore.BotsNow` is a clock for the tests of one feature.
 - [ ] ADR for the lasting rules, with the acceptance of this RFC
 - [ ] Independent review (tier 3)
 - **State of the tests** (2026-12-24)
   - Everything ran on macOS, and the Go tests ran in short mode.
-  - On `a6d169f4`, the last commit before this note, the whole suite ran without a result from the test cache: the build of the gateway, `make contracts-test`, `contract` with and without the tag `release`, `make gateway-test` (with `internal/core`, `caddyplugin` and the architecture tests), `make lab-test`, `make relay-test`, `make adversaries-test`, the unit tests of `tests/testlab` and `check-specs.py`. All of it passed except one test. `make gateway-race` passed on the same commit, and the race detector found nothing.
+  - On `a6d169f4`, the last commit before this note, the whole suite ran without a result from the test cache: the build of the gateway, `mise run //contract:test:vectors`, `contract` with and without the tag `release`, `mise run //gateway:test` (with `internal/core`, `caddyplugin` and the architecture tests), `mise run //lab:test`, `mise run //relay:test`, `mise run //tests/adversaries:test`, the unit tests of `tests/testlab` and `check-specs.py`. All of it passed except one test. `mise run //gateway:test:race` passed on the same commit, and the race detector found nothing.
   - The one red test is `TestModeIsGone` in `contract/config`, with the tag `release` only. It was red before the rebuild too. A release build refuses the profile `test` with another text than the test expects.
   - Fixed on the way:
-    - On `782fd4d0`, `make gateway-test` stopped before its first test, because two files that need the test harness had no build tag for a release build. This is fixed in `2cf86784` and `fd4a5896`, and `make gateway-test` passed on `fd4a5896`. `make gateway-race` had passed on `782fd4d0`.
+    - On `782fd4d0`, `mise run //gateway:test` stopped before its first test, because two files that need the test harness had no build tag for a release build. This is fixed in `2cf86784` and `fd4a5896`, and `mise run //gateway:test` passed on `fd4a5896`. `mise run //gateway:test:race` had passed on `782fd4d0`.
     - `TestFirewallBlocksLeaveOutOwnAndCapByPriority` ended before it checked a block, because its stand-in for the hot path was too small. This is fixed in `b35484b6`.
     - The last run on `a6d169f4` needed no fix.
   - Tests that failed now and then: `TestMonitorPerWebsite` (3 of 1500 runs), `TestNoAttackPassesAReload` (once, on a busy machine) and `TestAccessSiteLock` (once, while its temporary folder was removed). None of them failed in the last two runs. The causes of the first and the third are not known.

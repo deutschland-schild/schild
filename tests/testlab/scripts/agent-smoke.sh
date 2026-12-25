@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MVP-11 agent smoke on a running t1 stack (part of make smoke PROFILE=t1,
+# MVP-11 agent smoke on a running t1 stack (part of mise run //tests/testlab:smoke t1,
 # or directly after the main smoke). Brings up the agents overlay
 # (compose/docker-compose.t1.agents.yaml), then proves step by step:
 #
@@ -71,7 +71,7 @@ all_steps=(
 
 # ---- images and stack ---------------------------------------------------------
 if ! "$docker" image inspect schild-testlab-app-vm:dev >/dev/null 2>&1; then
-  echo "agent-smoke: building schild-testlab-app-vm:dev (make testlab-app-vm-image)"
+  echo "agent-smoke: building schild-testlab-app-vm:dev (mise run //tests/testlab:image:build)"
   "$docker" build -f "$root/tests/testlab/dockerfiles/app-vm.Dockerfile" -t schild-testlab-app-vm:dev "$root/tests/testlab/dockerfiles/app-vm"
 fi
 "$root/tests/testlab/scripts/gen-agent-secrets.sh"

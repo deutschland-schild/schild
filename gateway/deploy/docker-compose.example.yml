@@ -3,7 +3,7 @@
 # deploy/quickstart (compose.yaml + Caddyfile, the published image). This
 # file shows the advanced setup in which `schild front` keeps a site reachable
 # when schild itself is down. It uses the local dev image schild:dev
-# (make gateway-image); replace it with the published image
+# (mise run //gateway:image:build); replace it with the published image
 # ghcr.io/deutschland-schild/schild:<version> on a server.
 # Networks use the client's development subnet 10.66.32.0/24 (conventions.md §6).
 # Container logs are bounded (D38, storage-bounds.md section 5): at most

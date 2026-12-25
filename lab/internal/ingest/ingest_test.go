@@ -419,7 +419,7 @@ func TestBurstAckLatency(t *testing.T) {
 	if testing.Short() {
 		// Its bounds are latencies and accept rates under load; on a shared CI
 		// runner they failed without a change in the code (2026-11-20). It runs
-		// with make test-full, or in short mode when SCHILD_BENCH_CLIENTS is set.
+		// with mise run test --full, or in short mode when SCHILD_BENCH_CLIENTS is set.
 		if os.Getenv("SCHILD_BENCH_CLIENTS") == "" {
 			t.Skip("load test: skipped in short mode")
 		}
@@ -490,12 +490,12 @@ func TestBurstAckLatency(t *testing.T) {
 				// every goroutine. Then the run is reported as skipped,
 				// with both numbers, never as passed.
 				//
-				// Short mode (make test, CI) never judges it: on a shared
+				// Short mode (mise run test, CI) never judges it: on a shared
 				// runner the same commit measured above and below 50 ms
-				// with a scheduler lateness under the limit. make test-full
+				// with a scheduler lateness under the limit. mise run test --full
 				// on a quiet machine judges the bound.
 				if testing.Short() {
-					t.Skipf("lab ack p99 %.1f ms > 50 ms not judged in short mode (scheduler lateness p99 %s); judge it with make test-full on a quiet machine",
+					t.Skipf("lab ack p99 %.1f ms > 50 ms not judged in short mode (scheduler lateness p99 %s); judge it with mise run test --full on a quiet machine",
 						srv.P99, late.Round(time.Microsecond))
 				}
 				if late > overloadedLateness {

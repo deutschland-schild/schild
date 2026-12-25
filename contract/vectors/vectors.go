@@ -1,7 +1,7 @@
 // Package vectors loads and runs the golden test vectors of contracts/vectors
 // with the Go reference implementation. The Python cross-check
 // (contracts/tools/crosscheck.py) runs the same files independently;
-// `make contracts-test` fails when the two disagree.
+// `mise run //contract:test:vectors` fails when the two disagree.
 package vectors
 
 import (

@@ -26,7 +26,7 @@ When a website faces automated scraping or HTTP floods, operators need a lightwe
 
 - **Positive:** Zero third-party data transfer, zero per-visitor server state, zero tracking identifier in the cookie, seamless cluster failover, and verified good-bot preservation.
 - **Trade-offs:** Proof-of-Work raises attacker CPU cost rather than proving human identity against sophisticated headless browser farms; operators rely on layered behaviour/wave detection (`FEAT-05`, `FEAT-06`) alongside it.
-- **Enforcement:** Verified by `contract/humancheck` + `contracts/vectors/human-check/` (`make contracts-test`) and `gateway/internal/gate/humancheck_test.go`.
+- **Enforcement:** Verified by `contract/humancheck` + `contracts/vectors/human-check/` (`mise run //contract:test:vectors`) and `gateway/internal/gate/humancheck_test.go`.
 
 ## Alternatives Considered
 

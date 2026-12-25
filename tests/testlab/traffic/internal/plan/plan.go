@@ -1,5 +1,5 @@
 // Package plan assembles a deterministic, ordered traffic plan for a scenario.
-// A plan is pure data: generating it touches no network, so make traffic can
+// A plan is pure data: generating it touches no network, so mise run //tests/testlab:traffic:plan can
 // print and compare labelled request counts (the MVP-06 kill criterion: two
 // runs with the same seed must produce the same labelled counts) before any
 // request is sent.

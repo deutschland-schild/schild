@@ -1,6 +1,6 @@
 # Cluster on cloud servers (MVP-39)
 
-Builds a cluster of Schild Gateways behind a Hetzner load balancer in a Hetzner Cloud project of its own, shows its facts and removes everything again. The spec is [MVP-39](../../../specs/MVP-39-cluster-cloud-lab.yaml). TEST ONLY. It never runs in `make test`, `pnpm check` or a CI workflow.
+Builds a cluster of Schild Gateways behind a Hetzner load balancer in a Hetzner Cloud project of its own, shows its facts and removes everything again. The spec is [MVP-39](../../../specs/MVP-39-cluster-cloud-lab.yaml). TEST ONLY. It never runs in `mise run test`, `pnpm check` or a CI workflow.
 
 The lab harness next to it ([../group-lab](../group-lab/README.md)) runs on one host with Linux VMs. This one uses real servers, a real network and the load balancer of a hoster.
 

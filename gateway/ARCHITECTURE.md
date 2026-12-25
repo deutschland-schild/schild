@@ -385,7 +385,7 @@ without a prefix.
 ## 6. What the tests enforce
 
 `go test .` in `gateway/` runs the root test files against the source tree;
-`make gateway-test` runs them together with the rest of the module.
+`mise run //gateway:test` runs them together with the rest of the module.
 
 [arch_test.go](arch_test.go) parses every non-test Go file under
 `internal/` and enforces:
@@ -455,16 +455,15 @@ cyclomatic complexity, internal fan-out) and ratchets it:
 ## 7. Developer feedback loops
 
 ```sh
-make help             # every target, with a one-line description
-make gateway-unit     # fast unit tests: go test -short on all internal/..., without whole gateways (< 15 s)
-make gateway-test     # vet (dev and release tags) + the full suite, tests of whole gateways split across processes
-make test             # contracts + every Go module + component tests (short mode)
+mise tasks --all              # every task, with a one-line description
+mise run //gateway:test:unit  # fast unit tests: go test -short on all internal/..., without whole gateways (< 15 s)
+mise run //gateway:test       # vet (dev and release tags) + the full suite, tests of whole gateways split across processes
+mise run test                 # contracts + every Go module + component tests (short mode)
 ```
 
-`gateway-unit` skips the folders `test` of the core and the features on purpose: those tests start real
-gateways and measure time windows, so they run in `gateway-test` as
-`APP_TEST_PROCS` processes (see [component.mk](component.mk)). Use
-`gateway-unit` while editing, `gateway-test` before a commit.
+`test:unit` skips the folders `test` of the core and the features on purpose: those tests start real
+gateways and measure time windows, so `test` runs them as several
+processes (see [mise/lib/go-test.sh](mise/lib/go-test.sh)). Use `test:unit` while editing, `test` before a commit.
 
 ## 8. Where to look first
 

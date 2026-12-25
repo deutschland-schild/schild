@@ -25,7 +25,7 @@ Small and medium German operators need a single-command web firewall that termin
 
 - **Positive:** One-command TLS + firewall deployment, zero-downtime config reloads (`schild ingress reload` / `load`), identical protection in ingress and proxy modes, and guaranteed inspection before any URL rewrite.
 - **Trade-offs:** Larger gateway binary size due to embedded Caddy modules, and Caddyfile validation must reject pre-`schild` rewrites explicitly.
-- **Enforcement:** Verified by `contract/ingress` + `contracts/vectors/ingress-order/` (`make contracts-test`) and `gateway/internal/hotpath/caddymod/*_test.go`.
+- **Enforcement:** Verified by `contract/ingress` + `contracts/vectors/ingress-order/` (`mise run //contract:test:vectors`) and `gateway/internal/hotpath/caddymod/*_test.go`.
 
 ## Alternatives Considered
 

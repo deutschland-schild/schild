@@ -1,5 +1,5 @@
 // Package webui serves the embedded client dashboard (dashboard/apps/client-dashboard
-// built by `make ui` and copied into dist/). When dist/index.html is missing
+// built by `mise run //dashboard:build` and copied into dist/). When dist/index.html is missing
 // it serves a placeholder page. Unknown non-API paths fall back to
 // index.html (SPA routing).
 package webui

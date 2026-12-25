@@ -28,8 +28,8 @@ summary: Implements the prototype Lab Core (schild-lab), Lab Dashboard, and Rela
 
 ## 4. Invariants & Acceptance Criteria
 
-- **AC-1:** `make contracts-test` validates all signal, feedback, ack, submission, bundle, withdrawal, checkpoint, stream, peer-request, and log-tree golden vectors identically in Go and Python.
-- **AC-2:** `make adversaries-test` passes all malicious-lab, Sybil, poisoned-rule, and SecLang-fuzz checks.
+- **AC-1:** `mise run //contract:test:vectors` validates all signal, feedback, ack, submission, bundle, withdrawal, checkpoint, stream, peer-request, and log-tree golden vectors identically in Go and Python.
+- **AC-2:** `mise run //tests/adversaries:test` passes all malicious-lab, Sybil, poisoned-rule, and SecLang-fuzz checks.
 - **AC-3:** Released `schild` gateway binaries never send signals or connect to labs/relays.
 
 ## 5. Known Gaps & Non-Goals
@@ -40,5 +40,5 @@ summary: Implements the prototype Lab Core (schild-lab), Lab Dashboard, and Rela
 
 - **Implementation:** `lab/`, `relay/`, `dashboard/apps/lab-dashboard/`, `tests/testlab/`, `tests/adversaries/`
 - **Contracts:** `contract/{dsse,msg,verify,transport,auth,stream,peerauth,logtree}/`
-- **Tests:** `make test`, `make adversaries-test`, `make testlab-up PROFILE=t1 && make smoke PROFILE=t1`
+- **Tests:** `mise run test`, `mise run //tests/adversaries:test`, `mise run //tests/testlab:up t1 && mise run //tests/testlab:smoke t1`
 - **Related ADRs:** [`ADR-0001`](../adr/0001-contracts-first-dual-crosscheck.md), [`ADR-0005`](../adr/0005-seclang-allowlist-subset.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md), [`ADR-0016`](../adr/0016-federated-trust-chain-and-untrusted-relays.md)

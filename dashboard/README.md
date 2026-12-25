@@ -40,7 +40,7 @@ node scripts/ux-shots.mjs OUT [sections|flows|perf]   # screenshots 1440x900 / 3
 scripts/dev-backends.sh down    # or reset (also deletes the data dir in $TMPDIR/schild-ui-dev)
 ```
 
-Gateway dashboard `http://127.0.0.1:41788` (admin), lab-a/b/c `:41789`, `:42789`, `:43789` (carol, alice, bob); TEST ONLY password `schild-dev-passwort`. Run `make ui` first so the binaries embed the current build. Findings of the last review: `tests/results/ux-review.md`.
+Gateway dashboard `http://127.0.0.1:41788` (admin), lab-a/b/c `:41789`, `:42789`, `:43789` (carol, alice, bob); TEST ONLY password `schild-dev-passwort`. Run `mise run //dashboard:build` first so the binaries embed the current build. Findings of the last review: `tests/results/ux-review.md`.
 
 ## Build output and go:embed
 
@@ -59,7 +59,7 @@ Each app has its own MSW mock in `apps/<app>/src/mock/`: handlers per operation 
 
 ## Content Security Policy
 
-Both dashboards run under `script-src 'self'; style-src 'self'` (no `unsafe-inline`). Rules: no inline `<script>` in `index.html` (the colour scheme is applied by `packages/ui/src/theme-init.js`, which the shared Vite config adds to both dashboards as a file), no `style="..."` in markup and no injected `<style>` elements (Vue `:style` bindings are fine, they use CSSOM; `useTheme()` turns off VueUse's transition-suppressing style tag). The browser check of the test lab (`make smoke` + Playwright, see `DEVELOPMENT.md`) fails on any CSP violation.
+Both dashboards run under `script-src 'self'; style-src 'self'` (no `unsafe-inline`). Rules: no inline `<script>` in `index.html` (the colour scheme is applied by `packages/ui/src/theme-init.js`, which the shared Vite config adds to both dashboards as a file), no `style="..."` in markup and no injected `<style>` elements (Vue `:style` bindings are fine, they use CSSOM; `useTheme()` turns off VueUse's transition-suppressing style tag). The browser check of the test lab (`mise run //tests/testlab:smoke` + Playwright, see `DEVELOPMENT.md`) fails on any CSP violation.
 
 ## Design system rules
 

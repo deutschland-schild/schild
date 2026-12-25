@@ -9,7 +9,7 @@
 #
 # Heavier third-party sites (WordPress, DVWA, Juice Shop and their schild
 # clients) are under the compose profile `full` and pull third-party images;
-# lab-mal (MVP-07) is under `adversary`. Neither is started by make testlab-up.
+# lab-mal (MVP-07) is under `adversary`. Neither is started by mise run //tests/testlab:up.
 #
 # Subnets: t1 column of conventions.md §6. Fixed addresses: strippers in
 # 10.66.17.0/28, load generators in 10.66.20.0/28; dynamic ones from the upper

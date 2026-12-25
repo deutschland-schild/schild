@@ -14,7 +14,7 @@ func TestServes(t *testing.T) {
 		if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), "text/html") {
 			t.Fatalf("%s: %d", p, w.Code)
 		}
-		if !isBuilt() && !strings.Contains(w.Body.String(), "make ui") {
+		if !isBuilt() && !strings.Contains(w.Body.String(), "mise run //dashboard:build") {
 			t.Fatal("placeholder without hint")
 		}
 	}
