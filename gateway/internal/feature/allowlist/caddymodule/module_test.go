@@ -97,7 +97,7 @@ func TestCountConfigEntries(t *testing.T) {
 	if n, err := count("caddy.json", inCaddy(office+", "+office)); err != nil || n != 2 {
 		t.Errorf("%d, %v, want 2", n, err)
 	}
-	if n, err := count("schild.yaml", "node_name: gw-1\n"); err != nil || n != 0 {
+	if n, err := count("schild.yaml", "config_version: 0\nnode_name: gw-1\nupstream: {url: \"http://127.0.0.1:9\"}\n"); err != nil || n != 0 {
 		t.Errorf("schild.yaml: %d, %v, want 0", n, err)
 	}
 	if _, err := count("caddy.json", inCaddy(`{"ip": "203.0.113.42"}`)); err == nil || !strings.Contains(err.Error(), "allowlist.entries[0].label") {

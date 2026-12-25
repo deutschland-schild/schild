@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +12,6 @@ import (
 // `schild check` writes where the module of the gateway reads.
 func TestGatewaySettings(t *testing.T) {
 	t.Parallel()
-	const site = `{"config_version": 0, "node_name": "gw-1", "ingress": {"caddyfile": "/etc/caddy/Caddyfile"}}`
 	write := func(name, text string) string {
 		p := filepath.Join(t.TempDir(), name)
 		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
@@ -19,17 +19,19 @@ func TestGatewaySettings(t *testing.T) {
 		}
 		return p
 	}
+	caddyfile := write("Caddyfile", "shop.example {\n\trespond ok\n}\n")
+	site := fmt.Sprintf(`{"config_version": 0, "node_name": "gw-1", "ingress": {"caddyfile": %q}}`, caddyfile)
 	caddyJSON := func(settings string) string {
 		return write("caddy.json", `{"apps": {"schild": {"site": `+site+`, "modules": {"servercheck": `+settings+`}}}}`)
 	}
-	defaults := host_cli.GatewaySettings{ReportDir: "/var/lib/schild/host-check", KeepReports: 30, Caddyfile: "/etc/caddy/Caddyfile"}
+	defaults := host_cli.GatewaySettings{ReportDir: "/var/lib/schild/host-check", KeepReports: 30, Caddyfile: caddyfile}
 	for name, c := range map[string]struct {
 		path string
 		want host_cli.GatewaySettings
 	}{
 		"schild.yaml": {write("schild.yaml", site), defaults},
 		"no settings": {caddyJSON(`{}`), defaults},
-		"settings":    {caddyJSON(`{"report_dir": "/srv/reports", "keep_reports": 5}`), host_cli.GatewaySettings{ReportDir: "/srv/reports", KeepReports: 5, Caddyfile: "/etc/caddy/Caddyfile"}},
+		"settings":    {caddyJSON(`{"report_dir": "/srv/reports", "keep_reports": 5}`), host_cli.GatewaySettings{ReportDir: "/srv/reports", KeepReports: 5, Caddyfile: caddyfile}},
 	} {
 		if got, err := gatewaySettings(c.path); err != nil || got != c.want {
 			t.Errorf("%s: %+v %v, want %+v", name, got, err, c.want)
