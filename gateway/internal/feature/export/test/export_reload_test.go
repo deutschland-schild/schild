@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -75,6 +76,16 @@ func (l *logTarget) count(id string) int {
 	return l.got[id]
 }
 
+// waitFor waits until all ids have arrived, for 5 seconds at most: a target gets what is queued
+// for it after the reload has returned.
+func (l *logTarget) waitFor(ids ...string) {
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if !slices.ContainsFunc(ids, func(id string) bool { return l.count(id) == 0 }) {
+			return
+		}
+	}
+}
+
 func exportTo(l *logTarget) string {
 	// The interval is longer than the test: a record arrives because the queue
 	// is sent at the end of its instance.
@@ -134,6 +145,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 	apptest.EventsOf(h.Gateway).Flush(t.Context())
 	visit("/after")
 
+	first.waitFor(before, "/before")
 	for _, id := range []string{before, "/before"} {
 		if first.count(id) != 1 {
 			t.Errorf("%s did not reach the target of its time once: %d", id, first.count(id))
@@ -141,10 +153,7 @@ func TestReloadSwapsTheExport(t *testing.T) {
 	}
 	// Off, and nothing goes out. The target before gets what it has queued.
 	reload(`{"otlp": {"enabled": false}}`)
-	// It sends that after the reload has returned.
-	for end := time.Now().Add(5 * time.Second); second.count(after)*second.count("/after") == 0 && time.Now().Before(end); {
-		time.Sleep(5 * time.Millisecond)
-	}
+	second.waitFor(after, "/after")
 	for _, id := range []string{after, "/after"} {
 		if first.count(id) != 0 || second.count(id) != 1 {
 			t.Errorf("%s after the reload: %d and %d times, want 0 and 1", id, first.count(id), second.count(id))
