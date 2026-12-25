@@ -69,11 +69,10 @@ func (u Upstream) IsZero() bool {
 // operator's Caddyfile. With Caddyfile set, listen.proxy and upstream are
 // absent (schema) and the Caddyfile decides listeners and backends.
 type Ingress struct {
-	Caddyfile           string   `json:"caddyfile,omitempty"`
-	CaddyStorage        string   `json:"storage,omitempty"`
-	TrustedProxies      []string `json:"trusted_proxies"`
-	ClientIPHeaders     []string `json:"client_ip_headers"`
-	ExposeServerHeaders bool     `json:"expose_server_headers"`
+	Caddyfile       string   `json:"caddyfile,omitempty"`
+	CaddyStorage    string   `json:"storage,omitempty"`
+	TrustedProxies  []string `json:"trusted_proxies"`
+	ClientIPHeaders []string `json:"client_ip_headers"`
 }
 
 type Storage struct {

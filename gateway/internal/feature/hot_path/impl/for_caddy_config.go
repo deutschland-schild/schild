@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/hardened_servers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/no_backend_without_schild"
 )
@@ -17,20 +18,20 @@ const gracePeriod = 30 * time.Second
 
 // ChangeCaddyConfig hardens every server, keeps open WebSockets over a reload and makes every
 // stop end. The answers of a website behind upstream.url keep Server and Via. The factory
-// calls it, because no service exists while a config is made.
-func ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) {
-	hardened_servers.HardenServers(next, hidesServerHeaders(of))
+// calls it with its settings, because no service exists while a config is made.
+func ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor, settings config.HotPathConfig) {
+	hardened_servers.HardenServers(next, hidesServerHeaders(of, settings))
 	keepStreams(next)
 	boundStop(next)
 }
 
-func hidesServerHeaders(of modules.CaddyConfigFor) bool {
-	return of.Site.CaddyIngress() && !of.Site.Ingress.ExposeServerHeaders
+func hidesServerHeaders(of modules.CaddyConfigFor, settings config.HotPathConfig) bool {
+	return of.Site.CaddyIngress() && !settings.ExposeServerHeaders
 }
 
 // CheckCaddyConfig refuses a config that lets a request reach a backend without schild.
-func CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) ([]string, error) {
-	if err := hardened_servers.CheckHardenedServers(next, hidesServerHeaders(of)); err != nil {
+func CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor, settings config.HotPathConfig) ([]string, error) {
+	if err := hardened_servers.CheckHardenedServers(next, hidesServerHeaders(of, settings)); err != nil {
 		return nil, err
 	}
 	if !of.Site.CaddyIngress() {

@@ -30,7 +30,7 @@
         }
       }
     },
-    "hot_path": {"x-scope": "gateway", "properties": {"waiting_page": {}, "request_body_limit_bytes": {}, "body": {"properties": {"max_per_client": {}, "max_per_network": {}, "max_in_flight": {}, "max_in_flight_bytes": {}, "max_waiting_bytes_per_client": {}, "max_waiting_bytes_per_network": {}, "max_waiting_bytes": {}, "max_large_in_flight": {}}}, "requests": {"properties": {"max_waiting_per_client": {}, "max_waiting_per_network": {}, "max_waiting": {}}}, "connections": {"properties": {"max_per_client": {}, "max_per_network": {}, "max_open": {}}}, "raw_body_limit_bytes": {}}},
+    "hot_path": {"x-scope": "gateway", "properties": {"waiting_page": {}, "expose_server_headers": {}, "request_body_limit_bytes": {}, "body": {"properties": {"max_per_client": {}, "max_per_network": {}, "max_in_flight": {}, "max_in_flight_bytes": {}, "max_waiting_bytes_per_client": {}, "max_waiting_bytes_per_network": {}, "max_waiting_bytes": {}, "max_large_in_flight": {}}}, "requests": {"properties": {"max_waiting_per_client": {}, "max_waiting_per_network": {}, "max_waiting": {}}}, "connections": {"properties": {"max_per_client": {}, "max_per_network": {}, "max_open": {}}}, "raw_body_limit_bytes": {}}},
     "waf": {"x-scope": "gateway", "properties": {"eval_timeout_ms": {}, "max_concurrent_evals": {}, "queue_wait_ms": {}}}
   },
   "required": ["config_version", "node_name"],
@@ -84,8 +84,7 @@
         "caddyfile": { "description": "v0.4 (MVP-19): absolute path of the operator's Caddyfile, adapted with the stock Caddyfile adapter of the embedded Caddy version.", "$ref": "#/$defs/path" },
         "storage": { "description": "v0.4 (MVP-19): Caddy storage root for certificates and ACME state; may point at an existing Caddy data directory so certificates are reused. Default: Caddy's default storage below storage.path.", "$ref": "#/$defs/path" },
         "trusted_proxies": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/cidr" }, "default": ["127.0.0.1/32", "::1/128"] },
-        "client_ip_headers": { "type": "array", "maxItems": 4, "items": { "type": "string", "enum": ["X-Forwarded-For", "X-Real-IP", "Forwarded", "CF-Connecting-IP"] } },
-        "expose_server_headers": { "description": "v0.5 (D47): keep the response headers Server and Via. Default false: both are removed on every server of the Caddyfile, the backend's Server included.", "type": "boolean", "default": false }
+        "client_ip_headers": { "type": "array", "maxItems": 4, "items": { "type": "string", "enum": ["X-Forwarded-For", "X-Real-IP", "Forwarded", "CF-Connecting-IP"] } }
       }
     },
     "storage": {

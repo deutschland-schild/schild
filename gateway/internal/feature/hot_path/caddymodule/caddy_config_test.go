@@ -19,7 +19,11 @@ func checkedCaddyfile(caddyfile, dataDir string) (*caddy_config.Ingress, error) 
 }
 
 func checkedConfig(ingress config.Ingress, dataDir string) (*caddy_config.Ingress, error) {
-	n, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: ingress}, DataDir: dataDir, Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
+	return configOf(new(HotPathServiceFactory), ingress, dataDir)
+}
+
+func configOf(hotPath *HotPathServiceFactory, ingress config.Ingress, dataDir string) (*caddy_config.Ingress, error) {
+	n, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: ingress}, DataDir: dataDir, Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": hotPath}}.CheckCaddyfile(nil, nil)
 	return n.Ingress, err
 }
 
@@ -70,7 +74,9 @@ func TestExposeServerHeaders(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	cf := embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://app.example.test {\n\tschild\n\trespond ok\n}\n")
 	for expose, want := range map[bool]bool{false: true, true: false} {
-		ing, err := checkedConfig(config.Ingress{Caddyfile: cf, ExposeServerHeaders: expose}, dir)
+		hotPath := new(HotPathServiceFactory)
+		hotPath.ExposeServerHeaders = expose
+		ing, err := configOf(hotPath, config.Ingress{Caddyfile: cf}, dir)
 		if err != nil {
 			t.Fatal(err)
 		}

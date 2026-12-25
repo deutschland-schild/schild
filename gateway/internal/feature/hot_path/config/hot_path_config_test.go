@@ -59,8 +59,10 @@ func TestLimitsThatAreRefused(t *testing.T) {
 func TestChangedLimits(t *testing.T) {
 	t.Parallel()
 	running := withDefaults(nil)
-	if got := running.ChangedLimits(withDefaults(func(c *HotPathConfig) { c.WaitingPage, c.Body.MaxPerClient = new(false), 8 })); got != nil {
-		t.Errorf("the waiting page and a default written out: %v", got)
+	if got := running.ChangedLimits(withDefaults(func(c *HotPathConfig) {
+		c.WaitingPage, c.ExposeServerHeaders, c.Body.MaxPerClient = new(false), true, 8
+	})); got != nil {
+		t.Errorf("the waiting page, the headers and a default written out: %v", got)
 	}
 	next := withDefaults(func(c *HotPathConfig) { c.RawBodyLimitBytes, c.Connections.MaxOpen = 65536, 10000 })
 	if got := running.ChangedLimits(next); !slices.Equal(got, []string{"hot_path.connections.max_open", "hot_path.raw_body_limit_bytes"}) {

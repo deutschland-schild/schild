@@ -67,13 +67,13 @@ func (m *HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (
 	return impl.NewHotPathService(m.HotPathConfig, state), nil
 }
 
-func (*HotPathServiceFactory) ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) error {
-	impl.ChangeCaddyConfig(next, of)
+func (m *HotPathServiceFactory) ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) error {
+	impl.ChangeCaddyConfig(next, of, m.HotPathConfig)
 	return nil
 }
 
-func (*HotPathServiceFactory) CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) ([]string, error) {
-	return impl.CheckCaddyConfig(next, running, of)
+func (m *HotPathServiceFactory) CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) ([]string, error) {
+	return impl.CheckCaddyConfig(next, running, of, m.HotPathConfig)
 }
 
 // serviceOf is the hot path of the gateway g, nil when its start failed. Ask it after

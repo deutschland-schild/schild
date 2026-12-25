@@ -19,10 +19,13 @@ import (
 //	apps.schild.modules.hot_path
 //
 // The limits work from the start of the gateway to its end: the requests that run are
-// counted against them. Only the waiting page can change in a reload.
+// counted against them. The waiting page and the headers can change in a reload.
 type HotPathConfig struct {
 	// WaitingPage: a visitor gets a page that tries again, in place of an error (FEAT-03).
 	WaitingPage *bool `json:"waiting_page"` // default true
+	// ExposeServerHeaders keeps Server and Via in the answers. Without it they are removed from
+	// every website, the Server of the backend included.
+	ExposeServerHeaders bool `json:"expose_server_headers"`
 	// RequestBodyLimitBytes is the largest body of a request.
 	RequestBodyLimitBytes int64 `json:"request_body_limit_bytes"`
 	// RawBodyLimitBytes is the largest body that is neither text nor a form with files: the
@@ -160,8 +163,8 @@ func (c *HotPathConfig) ChangedLimits(next *HotPathConfig) (keys []string) {
 // flatten puts every limit into flat, by its key.
 func (c *HotPathConfig) flatten(name string, flat map[string]string) {
 	limits := *c
-	limits.WaitingPage = nil       // no limit, and a reload may change it
-	raw, _ := json.Marshal(limits) // of numbers
+	limits.WaitingPage, limits.ExposeServerHeaders = nil, false // no limits, and a reload may change them
+	raw, _ := json.Marshal(limits)                              // of numbers
 	var add func(key string, value json.RawMessage)
 	add = func(key string, value json.RawMessage) {
 		var section map[string]json.RawMessage
