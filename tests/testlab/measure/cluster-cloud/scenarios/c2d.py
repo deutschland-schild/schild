@@ -4,7 +4,7 @@ the others hold, and after how long is it ready? TEST ONLY.
 
 Blocks are set at 20 a second, in turn on the seven gateways that stay up, for 30 s. After 8 s the schild
 process of one gateway is killed with SIGKILL; systemd starts it again as the unit of the package says (1.02 of c1
-names the setting). load-1 asks listen.health of that gateway every 50 ms. At the first 200 it asks the gateway,
+names the setting). load-1 asks health_listen of that gateway every 50 ms. At the first 200 it asks the gateway,
 as a visitor, for every address whose block call was answered at least one second before.
 """
 import http.client

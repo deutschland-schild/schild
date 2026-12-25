@@ -16,7 +16,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from caddy_json import old_schild_yaml, with_modules  # noqa: E402
+from gateway_config import old_schild_yaml, schild_option  # noqa: E402
 
 PASSWORD = "measure-27-pass-x"
 OWN_ONLY = "203.0.113.250"
@@ -176,7 +176,7 @@ class Node:
     DRAIN_S = (4, 5)  # cluster.drain: delay_s and grace_s when a node names none
 
     def __init__(self, lab, name, idx, cluster=None, modules=None):
-        """modules: settings of modules (apps.schild.modules) on top of those every node of the harness gets."""
+        """modules: settings of modules on top of those every node of the harness gets."""
         self.lab, self.name, self.binary = lab, name, lab.bin
         base = lab.port0 + idx * 10
         self.proxy, self.dash, self.metrics, self.agent, self.mesh = base, base + 1, base + 2, base + 3, base + 4
@@ -187,20 +187,15 @@ class Node:
         self.cluster, self.more, self.proc = cluster, modules or {}, None
         os.makedirs(self.dir, exist_ok=True)
 
-    def site(self):
-        """What belongs into schild.yaml."""
-        return {
-            "config_version": 0,
-            "node_name": self.name,
-            "upstream": {"url": "http://127.0.0.1:%d" % self.lab.backend_port},
-            "listen": {"proxy": "127.0.0.1:%d" % self.proxy, "metrics": "127.0.0.1:%d" % self.metrics},
-            "storage": {"path": self.data},
-        }
+    def gateway(self):
+        """The settings of the gateway itself."""
+        return {"node_name": self.name, "data_dir": self.data}
 
     def modules(self):
-        """The settings of the modules, by the names of apps.schild.modules."""
+        """The settings of the modules, by their names in the Caddyfile."""
         m = {
             "dashboard": {"listen": "127.0.0.1:%d" % self.dash},
+            "metrics": {"listen": "127.0.0.1:%d" % self.metrics},
             "geo": {"db_path": self.lab.geo},
             "agentapi": {"enabled": True, "listen": "127.0.0.1:%d" % self.agent},
             # no call leaves the machine (docs/gateway/02-betrieb.md, "Welche Daten wo bleiben")
@@ -219,20 +214,22 @@ class Node:
 
     def write_config(self):
         """Writes the config for self.binary, names it in self.cfg and answers the arguments that start schild with it."""
-        self.cfg = os.path.join(self.dir, "schild.yaml")
-        if self.binary != self.lab.bin:  # an older commit (OLD_REV) may read every setting from schild.yaml
+        backend = "http://127.0.0.1:%d" % self.lab.backend_port
+        if self.binary != self.lab.bin:  # an older release (OLD_REV) reads schild.yaml
             p = subprocess.run([self.binary, "run", "--help"], capture_output=True, text=True, timeout=30)
             if "--adapter" not in p.stdout + p.stderr:
+                self.cfg = os.path.join(self.dir, "schild.yaml")
+                site = {"upstream": {"url": backend}, "listen": {"proxy": "127.0.0.1:%d" % self.proxy}}
                 with open(self.cfg, "w") as f:
-                    f.write(old_schild_yaml(self.site(), self.modules()))
+                    f.write(old_schild_yaml(self.gateway(), self.modules(), site))
                 return ["run", "-config", self.cfg]
+        self.cfg = os.path.join(self.dir, "Caddyfile")
+        lines = ["{", "\tauto_https off", "\tservers {", "\t\ttrusted_proxies static 127.0.0.1/32 ::1/128", "\t}",
+                 *schild_option(self.gateway(), self.modules()), "}", "",
+                 "http://:%d {" % self.proxy, "\tbind 127.0.0.1", "\tschild", "\treverse_proxy %s" % backend, "}"]
         with open(self.cfg, "w") as f:
-            json.dump(self.site(), f, indent=2)  # JSON is YAML too
-        adapted = subprocess.run([self.binary, "adapt", "--config", self.cfg], cwd=self.dir, check=True, capture_output=True).stdout
-        self.cfg = os.path.join(self.dir, "caddy.json")
-        with open(self.cfg, "w") as f:
-            f.write(with_modules(adapted, self.modules()))
-        return ["run", "--config", self.cfg, "--adapter", "schild"]
+            f.write("\n".join(lines) + "\n")
+        return ["run", "--config", self.cfg]
 
     def start(self):
         args = self.write_config()

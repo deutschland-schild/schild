@@ -5,7 +5,7 @@
 
 The blocks are those that earlier scenarios (c12 to c15) left: blocks that schild set itself, of 15 minutes or
 1 hour. A block of that length is not written to the gateway's own database; it comes back from the cluster.
-The schild process gets SIGKILL, systemd starts it again. load-1 asks listen.health every 50 ms. At the first 200
+The schild process gets SIGKILL, systemd starts it again. load-1 asks health_listen every 50 ms. At the first 200
 it asks the gateway, as a visitor, for every client that was blocked before the kill.
 """
 import calendar

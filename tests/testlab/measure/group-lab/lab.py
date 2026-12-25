@@ -13,7 +13,7 @@ import threading
 import time
 import urllib.parse
 
-from caddy_json import old_schild_yaml, with_modules  # ../caddy_json.py, run.sh puts it next to this file
+from gateway_config import old_schild_yaml, schild_option  # ../gateway_config.py, run.sh puts it next to this file
 
 CTL_PORT = 9927
 PASSWORD = "measure-27-lab-pass"
@@ -574,9 +574,9 @@ class Dash:
 class Node(VM):
     """One gateway VM: schild as the web server (ingress mode) with the files an operator deploys."""
 
-    YAML = "/etc/schild/schild.yaml"
-    JSON = "/etc/schild/caddy.json"           # schild.yaml plus the settings of the modules
-    OLD_YAML = "/etc/schild/schild-old.yaml"  # all of it, for an earlier build
+    CADDYFILE = "/etc/schild/Caddyfile"
+    OLD_YAML = "/etc/schild/schild-old.yaml"      # for a release that reads its settings there, with
+    OLD_CADDYFILE = "/etc/schild/Caddyfile-old"   # the websites in this file
     LOG = "/var/log/schild/log"
     DATA = "/var/lib/schild"
     PROC = "'schild(-old)?'"      # the process of the current build or of the earlier one (run.sh, OLD_REV), for pgrep and pkill -x
@@ -586,18 +586,18 @@ class Node(VM):
         self.lab = lab
         self.started_at = None
         self.binary = "schild"
-        self.site, self.modules, self.configs = {}, {}, {}
+        self.gateway, self.modules, self.caddyfile, self.configs = {}, {}, None, {}
 
     def write_files(self, peers, balancers, node_name=None, cluster=True, drain=None, modules=None, caddy_global="", site_extra="",
                     site_addr=None, name_from_host=False):
-        """The deployment: schild.yaml, the Caddyfile and the group secret, as docs/gateway/03-cluster.md says. The
-        settings of the modules (modules: more of them) come to schild.yaml in config().
+        """The deployment: the Caddyfile and the group secret, as docs/gateway/03-cluster.md says. modules: more
+        settings of modules.
 
         Only cluster.listen differs from node to node (and node_name, when one is given). name_from_host: the line
         `name_from_host: true` of the guide, with which one node_name for all nodes still gives every node its own name."""
-        self.site = {"config_version": 0, "ingress": {"caddyfile": "/etc/schild/Caddyfile"}, "storage": {"path": self.DATA}}
+        self.gateway = {"data_dir": self.DATA}
         if node_name:
-            self.site["node_name"] = node_name
+            self.gateway["node_name"] = node_name
         self.modules = {
             "dashboard": {"listen": "0.0.0.0:%d" % DASH_PORT},   # test network only; the driver calls the documented API here
             "geo": {"db_path": "/opt/geo.mmdb"},                 # TEST ONLY geo fixture of the documentation ranges
@@ -616,17 +616,16 @@ class Node(VM):
                 c["drain"] = {"delay_s": drain[0], "grace_s": drain[1]}
             self.modules["cluster"] = c
         self.modules.update(modules or {})
-        self.put(self.YAML, json.dumps(self.site, indent=2) + "\n")   # JSON is YAML too
         self.configs = {}
-        caddy = [
+        more = CADDY_MORE   # as it is now, a scenario clears it later
+        self.caddyfile = lambda settings: "\n".join(l for l in [
             "{",
+            *settings,
             caddy_global or "\tauto_https off",
             "\tservers {",
             "\t\tlistener_wrappers {",
             "\t\t\tproxy_protocol {",
-        ]
-        caddy += ["\t\t\t\tallow %s/32" % b for b in balancers]
-        caddy += [
+            *["\t\t\t\tallow %s/32" % b for b in balancers],
             "\t\t\t}",
             "\t\t\ttls",
             "\t\t}",
@@ -643,8 +642,8 @@ class Node(VM):
             site_extra,
             "\treverse_proxy %s:8080" % self.lab["app"].ip,
             "}",
-        ]
-        self.put("/etc/schild/Caddyfile", "\n".join(l for l in caddy if l != "") + "\n" + CADDY_MORE)
+        ] if l != "") + "\n" + more
+        self.put(self.CADDYFILE, self.caddyfile(schild_option(self.gateway, self.modules)))
         if cluster:
             self.put("/etc/schild/cluster.secret", self.lab["secret"] + "\n", "600")
 
@@ -661,17 +660,16 @@ class Node(VM):
         return self.configs[self.binary]
 
     def make_config(self):
-        # an earlier build (run.sh, OLD_REV) may read every setting from schild.yaml, and know `run -config` only
+        # a release up to 0.1.0-alpha.17 (run.sh, OLD_REV) reads schild.yaml, and knows `run -config` only
         if self.binary != "schild" and "--adapter" not in self.run("%s run --help 2>&1" % self.binary)[1]:
-            self.put(self.OLD_YAML, old_schild_yaml(self.site, self.modules))
+            self.put(self.OLD_CADDYFILE, self.caddyfile([]))
+            self.put(self.OLD_YAML, old_schild_yaml(self.gateway, self.modules, {"ingress": {"caddyfile": self.OLD_CADDYFILE}}))
             return self.OLD_YAML
-        adapted = self.sh("%s adapt --config %s 2>/tmp/adapt.err || { cat /tmp/adapt.err; exit 1; }" % (self.binary, self.YAML))
-        self.put(self.JSON, with_modules(adapted, self.modules))
-        return self.JSON
+        return self.CADDYFILE
 
     def start(self):
         cfg = self.config()
-        run = "run -config %s" % cfg if cfg == self.OLD_YAML else "run --config %s --adapter schild" % cfg
+        run = "run -config %s" % cfg if cfg == self.OLD_YAML else "run --config %s" % cfg
         self.started_at = now()
         # The dashboard listens on every interface of the VM without TLS: the
         # driver in the client VM calls it over the host-only test network.
@@ -754,7 +752,7 @@ class Node(VM):
         return self.run("hostname")[1].strip().split(".")[0].lower()
 
     def disk(self):
-        """KiB below storage.path: all of it, the stores of the other nodes' metrics, the node's own metrics.db."""
+        """KiB below the data directory: all of it, the stores of the other nodes' metrics, the node's own metrics.db."""
         rc, out = self.run("du -sk %s 2>/dev/null | cut -f1; du -sk %s/metrics-nodes 2>/dev/null | cut -f1 || echo 0; "
                            "ls %s/metrics-nodes 2>/dev/null | grep -c '\\.db$'; du -sk %s/metrics.db 2>/dev/null | cut -f1"
                            % (self.DATA, self.DATA, self.DATA, self.DATA))

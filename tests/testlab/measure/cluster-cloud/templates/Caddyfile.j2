@@ -13,6 +13,23 @@
 			tls
 		}
 	}
+	schild {
+		node_name {{ schild_node_name }}
+		data_dir /var/lib/schild
+{% if schild_health_listen %}
+		health_listen {{ schild_health_listen }}
+{% endif %}
+		dashboard {
+			listen {{ schild_dashboard_listen }}
+		}
+		cluster {
+			enabled on
+			listen {{ schild_cluster_listen }}
+			secret_file /etc/schild/cluster.secret
+			peers {{ schild_cluster_peers | join(' ') }}
+			name_from_host on
+		}
+	}
 }
 
 (schild) {
