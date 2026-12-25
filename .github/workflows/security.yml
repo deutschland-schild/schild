@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: pipx run "zizmor==${ZIZMOR_VERSION}" --offline .github/workflows
+      - run: pipx run "zizmor==${ZIZMOR_VERSION}" --offline .github/workflows .github/actions
 
   go-vulnerabilities:
     name: go-vulnerabilities
@@ -54,9 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          version: 2026.12.6
+      - uses: $/.github/actions/mise
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -87,9 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          version: 2026.12.6
+      - uses: $/.github/actions/mise
       - run: pnpm audit --prod --audit-level=high
 
   dependency-review:
