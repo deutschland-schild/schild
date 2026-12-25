@@ -137,6 +137,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 ### Fixed
 
 - A reload that a module refuses at the last moment keeps the Caddyfile that runs. Before, the gateway took over the websites of the refused one.
+- The agent API names a block a person set in the dashboard `dashboard`. It named it `behaviour:dashboard`, and `?source=dashboard` found nothing.
 
 ### Upgrade
 

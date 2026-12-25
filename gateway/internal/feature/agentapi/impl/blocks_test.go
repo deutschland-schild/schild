@@ -13,6 +13,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
@@ -99,6 +100,28 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 	var got contractapi.Incident
 	if err := json.Unmarshal(b.Body.Bytes(), &got); err != nil || got.Block == nil || got.Block.SetBy == nil || got.Block.SetBy.TokenLabel != "Wachdienst" || got.Block.AgentReason == "" {
 		t.Fatalf("incident view: %v %s", err, b.Body)
+	}
+}
+
+// The list names who set a block: a person in the dashboard is no scenario.
+func TestAgentBlockListNamesTheSource(t *testing.T) {
+	a := blockAgent(t, "autoblock")
+	set := func(ip, by string) {
+		t.Helper()
+		if _, created := apptest.BehaviourOf(a.h.Gateway).Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}); !created {
+			t.Fatalf("no block of %s", ip)
+		}
+	}
+	set("203.0.113.57", behaviour.BlockByHand)
+	set("203.0.113.58", behaviour.BlockByAgent+"tok_1")
+	tok := a.token(contractapi.ScopeAgentRead, "Wachdienst")
+	for filter, want := range map[string]string{"dashboard": "dashboard", "agent": "agent:tok_1"} {
+		w := a.do("GET", blocksPath+"?source="+filter, tok, "", "")
+		validate(t, "gateway-agent.openapi.yaml", "AgentBlockList", w.Body.Bytes())
+		var list contractapi.BlockList
+		if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil || len(list.Items) != 1 || list.Items[0].Source != want {
+			t.Errorf("source=%s: %v %s", filter, err, w.Body)
+		}
 	}
 }
 

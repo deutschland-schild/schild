@@ -514,7 +514,7 @@ func blockSourceOf(scenario string) string {
 	if scenario == "" {
 		return "unknown"
 	}
-	if scenario == "manual" || strings.Contains(scenario, ":") {
+	if behaviour.BlockIsManual(scenario) || strings.Contains(scenario, ":") {
 		return scenario
 	}
 	return "behaviour:" + scenario
