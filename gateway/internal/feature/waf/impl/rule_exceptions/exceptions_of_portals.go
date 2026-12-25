@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -14,7 +15,7 @@ import (
 // exception holds such a rule (portalException); everyone else reads those
 // of the oldest rule.
 func (e *RuleExceptions) exceptionFor(by ruleset.Actor, x contractapi.RuleException) contractapi.RuleException {
-	if by.Kind == contractapi.SetByIntegration {
+	if by.Kind == author.Integration {
 		return e.portalException(x)
 	}
 	return x
@@ -27,7 +28,7 @@ func (e *RuleExceptions) exceptionFor(by ruleset.Actor, x contractapi.RuleExcept
 func (e *RuleExceptions) portalException(x contractapi.RuleException) contractapi.RuleException {
 	var own []contractapi.ExceptionGrant
 	for _, g := range e.grants {
-		if g.Key == x.Key && g.SetBy == contractapi.SetByIntegration {
+		if g.Key == x.Key && g.SetBy == author.Integration {
 			own = append(own, g)
 		}
 	}
@@ -54,7 +55,7 @@ func (e *RuleExceptions) RemoveExceptionOfPortal(ctx context.Context, website, k
 	if !ok || x.Website != website {
 		return false, false, nil
 	}
-	ok, err = e.removeGrantsLocked(ctx, x, func(g contractapi.ExceptionGrant) bool { return g.SetBy == contractapi.SetByIntegration },
+	ok, err = e.removeGrantsLocked(ctx, x, func(g contractapi.ExceptionGrant) bool { return g.SetBy == author.Integration },
 		reason, by)
 	return true, ok, err
 }

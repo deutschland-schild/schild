@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -94,14 +94,14 @@ func (s *BlockedAddressesService) Block(ctx context.Context, b blocked_addresses
 			continue
 		}
 		kept = append(kept, x)
-		if x.Website == b.Website && x.SetBy == contractapi.SetByIntegration {
+		if x.Website == b.Website && x.SetBy == author.Integration {
 			count++
 		}
 	}
 	if count >= contract.MaxBlocksPerWebsite {
 		return blocked_addresses.BlockedAddress{}, blocked_addresses.ErrTooManyBlocks
 	}
-	b.ID, b.SetBy, b.Since, b.Until = "wb_"+msg.NewID()[:12], contractapi.SetByIntegration, now, now.Add(d)
+	b.ID, b.SetBy, b.Since, b.Until = "wb_"+msg.NewID()[:12], author.Integration, now, now.Add(d)
 	kept = append(kept, b)
 	err = s.storeAndPutInForce(ctx, kept, audit_log.One("block.set", b.ID, b.Website, nil, map[string]any{
 		"client":     clientOf(b),
@@ -130,7 +130,7 @@ func (s *BlockedAddressesService) Unblock(ctx context.Context, website, id strin
 		return false, false, nil
 	}
 	old := list[i]
-	if old.SetBy != contractapi.SetByIntegration {
+	if old.SetBy != author.Integration {
 		return true, false, nil
 	}
 	return true, true, s.storeAndPutInForce(ctx, slices.Delete(list, i, i+1), audit_log.One("block.lift", old.ID, website,

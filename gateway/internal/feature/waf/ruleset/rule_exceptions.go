@@ -11,7 +11,7 @@ import (
 
 // RuleExceptions are the exceptions from rules (ADR-0006), for the dashboard and the APIs. An
 // exception takes one named value of one path of a website off some rules. The kind of an
-// Actor is contractapi.SetByAgent, SetByDashboard or SetByIntegration here.
+// Actor is that of an agent, the dashboard or a portal here.
 //
 // A change that is refused returns an *ErrExceptionRefused.
 type RuleExceptions interface {

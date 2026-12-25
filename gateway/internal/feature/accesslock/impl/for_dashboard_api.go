@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
@@ -20,23 +21,23 @@ type WebsiteAccess struct {
 
 // AccessProtection is the access lock of a website in the API (FEAT-09).
 type AccessProtection struct {
-	Scope       string   `json:"scope"`
-	Paths       []string `json:"paths,omitempty"`
-	Except      []string `json:"except,omitempty"`
-	Password    bool     `json:"password"`
-	Addresses   []string `json:"addresses,omitempty"`
-	OwnNetworks bool     `json:"own_networks"`
-	Message     string   `json:"message"`
-	UpdatedAt   string   `json:"updated_at"`
-	Actor       string   `json:"actor"`
+	Scope       string      `json:"scope"`
+	Paths       []string    `json:"paths,omitempty"`
+	Except      []string    `json:"except,omitempty"`
+	Password    bool        `json:"password"`
+	Addresses   []string    `json:"addresses,omitempty"`
+	OwnNetworks bool        `json:"own_networks"`
+	Message     string      `json:"message"`
+	UpdatedAt   string      `json:"updated_at"`
+	Actor       author.Kind `json:"actor"`
 }
 
 // MaintenanceMode is the maintenance mode of a website in the API (FEAT-09).
 type MaintenanceMode struct {
-	On        bool   `json:"on"`
-	Message   string `json:"message"`
-	UpdatedAt string `json:"updated_at,omitempty"`
-	Actor     string `json:"actor,omitempty"`
+	On        bool        `json:"on"`
+	Message   string      `json:"message"`
+	UpdatedAt string      `json:"updated_at,omitempty"`
+	Actor     author.Kind `json:"actor,omitzero"`
 }
 
 // accessProtectionInput is the body of setAccessProtection.
@@ -56,9 +57,6 @@ type maintenanceInput struct {
 	On      bool   `json:"on"`
 	Message string `json:"message,omitempty"`
 }
-
-// setByDashboard is who made a change there, as the lock and the events name it.
-const setByDashboard = "dashboard"
 
 // DashboardEndpoints log the errors that are not the caller's.
 func (a *AccessLockService) DashboardEndpoints() []dashboard.Endpoint {
@@ -81,7 +79,7 @@ func (a *AccessLockService) setAccessForDashboard(w http.ResponseWriter, r *http
 	}
 	stored, err := a.SetAccess(r.Context(), c.Website.ID, accesslock.AccessLockChange{Protection: access.Protection{Scope: in.Scope, Paths: in.Paths, Except: in.Except,
 		Addresses: in.Addresses, OwnNetworks: in.OwnNetworks, Message: in.Message},
-		Password: in.Password, RemovePassword: in.RemovePassword, Actor: setByDashboard, User: c.User})
+		Password: in.Password, RemovePassword: in.RemovePassword, Actor: author.Dashboard, User: c.User})
 	if err != nil {
 		a.refuseForDashboard(w, err, "Nicht jede Anfrage dieser Website läuft durch Schild. Der Passwortschutz würde nicht überall greifen.")
 		return
@@ -90,7 +88,7 @@ func (a *AccessLockService) setAccessForDashboard(w http.ResponseWriter, r *http
 }
 
 func (a *AccessLockService) removeAccessForDashboard(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
-	if _, err := a.RemoveAccess(r.Context(), c.Website.ID, setByDashboard, c.User); err != nil {
+	if _, err := a.RemoveAccess(r.Context(), c.Website.ID, author.Dashboard, c.User); err != nil {
 		dashboard.Internal(w, a.core.Log, err)
 		return
 	}
@@ -102,7 +100,7 @@ func (a *AccessLockService) setMaintenanceForDashboard(w http.ResponseWriter, r 
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
-	if _, err := a.SetMaintenance(r.Context(), c.Website.ID, in.On, in.Message, setByDashboard, c.User); err != nil {
+	if _, err := a.SetMaintenance(r.Context(), c.Website.ID, in.On, in.Message, author.Dashboard, c.User); err != nil {
 		a.refuseForDashboard(w, err, "Nicht jede Anfrage dieser Website läuft durch Schild. Der Wartungsmodus würde nicht überall greifen.")
 		return
 	}

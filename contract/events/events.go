@@ -7,6 +7,7 @@ package events
 import (
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
@@ -143,14 +144,14 @@ type CrowdsecRuleRef struct {
 // the change history of the state of a repository. The event keeps the token
 // name after the token is revoked.
 type RepositorySwitched struct {
-	Repository  string `json:"repository"`
-	From        string `json:"from"`
-	To          string `json:"to"`
-	Actor       string `json:"actor"` // dashboard | agent
-	StateSource string `json:"state_source"`
-	Reset       bool   `json:"reset,omitempty"`
-	TokenID     string `json:"token_id,omitempty"`
-	TokenLabel  string `json:"token_label,omitempty"`
+	Repository  string      `json:"repository"`
+	From        string      `json:"from"`
+	To          string      `json:"to"`
+	Actor       author.Kind `json:"actor"` // dashboard | agent
+	StateSource author.Kind `json:"state_source"`
+	Reset       bool        `json:"reset,omitempty"`
+	TokenID     string      `json:"token_id,omitempty"`
+	TokenLabel  string      `json:"token_label,omitempty"`
 }
 
 // AgentBlockSet is the data of schild.block.set.v1 (D42): an agent set a block,
@@ -160,8 +161,8 @@ type RepositorySwitched struct {
 // the token name after the token is revoked. D88: or the operator in the
 // dashboard (Actor dashboard, TargetKind address, no token, no evidence).
 type AgentBlockSet struct {
-	Actor      string             `json:"actor,omitempty"` // dashboard | agent; empty: agent
-	Effect     rules.Effect       `json:"effect"`          // block | would_block
+	Actor      author.Kind        `json:"actor,omitzero"` // dashboard | agent; empty: agent
+	Effect     rules.Effect       `json:"effect"`         // block | would_block
 	Client     Client             `json:"client"`
 	KeyBits    int                `json:"key_bits"` // 32 or 64
 	DurationS  int                `json:"duration_s"`
@@ -189,26 +190,26 @@ type AgentBlockLifted struct {
 // RuleDisabledChange is the data of schild.rule.disabled.v1 and
 // schild.rule.enabled.v1 (D73).
 type RuleDisabledChange struct {
-	Repository string `json:"repository"`
-	Rule       string `json:"rule"`
-	Name       string `json:"name,omitempty"`
-	Actor      string `json:"actor"` // dashboard | agent
-	TokenID    string `json:"token_id,omitempty"`
-	TokenLabel string `json:"token_label,omitempty"`
-	Note       string `json:"note,omitempty"`
+	Repository string      `json:"repository"`
+	Rule       string      `json:"rule"`
+	Name       string      `json:"name,omitempty"`
+	Actor      author.Kind `json:"actor"` // dashboard | agent
+	TokenID    string      `json:"token_id,omitempty"`
+	TokenLabel string      `json:"token_label,omitempty"`
+	Note       string      `json:"note,omitempty"`
 }
 
 // RuleApprovalChange is the data of schild.rule.approved.v1 and
 // schild.rule.rejected.v1 (D73).
 type RuleApprovalChange struct {
-	Repository string `json:"repository"`
-	Rule       string `json:"rule"`
-	Name       string `json:"name,omitempty"`
-	Version    string `json:"version"`
-	Actor      string `json:"actor"` // dashboard | agent
-	TokenID    string `json:"token_id,omitempty"`
-	TokenLabel string `json:"token_label,omitempty"`
-	Note       string `json:"note,omitempty"`
+	Repository string      `json:"repository"`
+	Rule       string      `json:"rule"`
+	Name       string      `json:"name,omitempty"`
+	Version    string      `json:"version"`
+	Actor      author.Kind `json:"actor"` // dashboard | agent
+	TokenID    string      `json:"token_id,omitempty"`
+	TokenLabel string      `json:"token_label,omitempty"`
+	Note       string      `json:"note,omitempty"`
 }
 
 // RuleExceptionChange is the data of schild.rule.exception_set.v1 and
@@ -219,32 +220,32 @@ type RuleApprovalChange struct {
 // gateway of a group. ID is the SecRule id of the rule the gateway that wrote the event
 // generated for it; each gateway numbers on its own.
 type RuleExceptionChange struct {
-	ID         int      `json:"id"`
-	Key        string   `json:"exception_id,omitempty"`
-	Website    string   `json:"website"`
-	Path       string   `json:"path"`
-	Target     string   `json:"target"`
-	Repository string   `json:"repository"` // crs | crowdsec
-	Rules      []string `json:"rules"`
-	Actor      string   `json:"actor,omitempty"`
-	TokenID    string   `json:"token_id,omitempty"`
-	TokenLabel string   `json:"token_label,omitempty"`
-	Reason     string   `json:"reason"`
+	ID         int         `json:"id"`
+	Key        string      `json:"exception_id,omitempty"`
+	Website    string      `json:"website"`
+	Path       string      `json:"path"`
+	Target     string      `json:"target"`
+	Repository string      `json:"repository"` // crs | crowdsec
+	Rules      []string    `json:"rules"`
+	Actor      author.Kind `json:"actor,omitzero"`
+	TokenID    string      `json:"token_id,omitempty"`
+	TokenLabel string      `json:"token_label,omitempty"`
+	Reason     string      `json:"reason"`
 }
 
 // AccessProtectionChange is the data of schild.access.protection_set.v1
 // (D56). Addresses are counted, never listed.
 type AccessProtectionChange struct {
-	Website     string   `json:"website"`
-	Scope       string   `json:"scope"`
-	Paths       []string `json:"paths,omitempty"`
-	Except      []string `json:"except,omitempty"`
-	Password    bool     `json:"password"`
-	Addresses   int      `json:"addresses"`
-	OwnNetworks bool     `json:"own_networks"`
-	Until       string   `json:"until,omitempty"`
-	Actor       string   `json:"actor"` // dashboard | cli
-	User        string   `json:"user,omitempty"`
+	Website     string      `json:"website"`
+	Scope       string      `json:"scope"`
+	Paths       []string    `json:"paths,omitempty"`
+	Except      []string    `json:"except,omitempty"`
+	Password    bool        `json:"password"`
+	Addresses   int         `json:"addresses"`
+	OwnNetworks bool        `json:"own_networks"`
+	Until       string      `json:"until,omitempty"`
+	Actor       author.Kind `json:"actor"` // dashboard | cli
+	User        string      `json:"user,omitempty"`
 }
 
 // CrawlerPolicyChange is the data of schild.crawler.policy_set.v1 (D57):
@@ -255,23 +256,23 @@ type CrawlerPolicyChange struct {
 	Categories map[string]string `json:"categories"`
 	Bots       map[string]string `json:"bots"`
 	// Impersonators is allow or block.
-	Impersonators string `json:"impersonators"`
-	Preset        string `json:"preset,omitempty"`
-	Actor         string `json:"actor"` // dashboard | agent
-	User          string `json:"user,omitempty"`
-	TokenID       string `json:"token_id,omitempty"`
-	TokenLabel    string `json:"token_label,omitempty"`
-	Reason        string `json:"reason,omitempty"`
+	Impersonators string      `json:"impersonators"`
+	Preset        string      `json:"preset,omitempty"`
+	Actor         author.Kind `json:"actor"` // dashboard | agent
+	User          string      `json:"user,omitempty"`
+	TokenID       string      `json:"token_id,omitempty"`
+	TokenLabel    string      `json:"token_label,omitempty"`
+	Reason        string      `json:"reason,omitempty"`
 }
 
 // AccessProtectionEnded is the data of schild.access.protection_removed.v1
 // (D56).
 type AccessProtectionEnded struct {
-	Website string `json:"website"`
-	Scope   string `json:"scope"`
-	Actor   string `json:"actor"` // dashboard | cli | system
-	User    string `json:"user,omitempty"`
-	Reason  string `json:"reason"` // removed | expired
+	Website string      `json:"website"`
+	Scope   string      `json:"scope"`
+	Actor   author.Kind `json:"actor"` // dashboard | cli | system
+	User    string      `json:"user,omitempty"`
+	Reason  string      `json:"reason"` // removed | expired
 }
 
 // AccessLoginData is the data of schild.access.login.v1 (D56).

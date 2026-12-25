@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
@@ -64,7 +65,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		t.Errorf("a second change after the reload: %d %s, want 429", code, b)
 	}
 	// A request that began before the reload still holds the old instance.
-	if _, err := before.SetMaintenance(t.Context(), "b.example", true, "", "cli", ""); err != nil {
+	if _, err := before.SetMaintenance(t.Context(), "b.example", true, "", author.CLI, ""); err != nil {
 		t.Fatal(err)
 	}
 	if after.MaintenanceOf("b.example") == nil {

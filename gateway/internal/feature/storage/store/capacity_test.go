@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
@@ -317,7 +318,7 @@ func TestRetentionPrunesBoundedTables(t *testing.T) {
 		}
 	}
 	for i, exp := range []allow.Expiry{allow.Never, allow.ExpiresAt(now.Add(-time.Second)), allow.ExpiresAt(now.Add(time.Hour))} {
-		if err := s.AddAllow(ctx, &store.AllowEntry{ID: fmt.Sprintf("al-%d", i), IP: fmt.Sprintf("192.0.2.%d", i), Label: "x", Level: allow.NoBlock, Expires: exp, CreatedAt: now, Source: "dashboard"}); err != nil {
+		if err := s.AddAllow(ctx, &store.AllowEntry{ID: fmt.Sprintf("al-%d", i), IP: fmt.Sprintf("192.0.2.%d", i), Label: "x", Level: allow.NoBlock, Expires: exp, CreatedAt: now, Source: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 	}

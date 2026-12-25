@@ -9,6 +9,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -121,7 +122,7 @@ func portalEntryOf(e allowlist.WebsiteAllowlistEntry) PortalAllowlistEntry {
 		SetBy:   "operator",
 		Created: e.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
 	}
-	if e.SetBy == contractapi.SetByIntegration {
+	if e.SetBy == author.Integration {
 		view.SetBy, view.Removable = "portal", true
 	}
 	return view

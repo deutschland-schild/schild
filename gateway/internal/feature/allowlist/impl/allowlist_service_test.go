@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -70,7 +71,7 @@ func listed(l allowlist.Allowlist, ip, website string) bool {
 
 func addStored(t *testing.T, st *store.Store, ip string) {
 	t.Helper()
-	e := &store.AllowEntry{IP: ip, Label: "test", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
+	e := &store.AllowEntry{IP: ip, Label: "test", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: author.Dashboard}
 	if err := st.AddAllow(t.Context(), e); err != nil {
 		t.Fatal(err)
 	}

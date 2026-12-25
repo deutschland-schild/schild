@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -176,7 +177,7 @@ func TestFiltersAndCursor(t *testing.T) {
 	}{
 		{audit_log.Filter{}, 26},
 		{audit_log.Filter{Website: "shop.example"}, 5},
-		{audit_log.Filter{Way: audit_log.WayAgent}, 5},
+		{audit_log.Filter{Way: author.Agent}, 5},
 		{audit_log.Filter{Actor: "tok_0123456789ab"}, 5},
 		{audit_log.Filter{Session: "0a1b2c3d"}, 20},
 		{audit_log.Filter{Subject: "allowlist_entry", SubjectID: "al_3"}, 1},
@@ -371,7 +372,7 @@ func TestKeepDays14LeavesNothingOlder(t *testing.T) {
 	if err := e.l.Write(ctx, allow("al_1", "203.0.113.7")); err != nil {
 		t.Fatal(err)
 	}
-	e.l.Refused(audit_log.RefusedCall{Action: "session.start", Operation: "dashboard:login", Actor: audit_log.Actor{Kind: audit_log.WayDashboard}, Address: "198.51.100.66"})
+	e.l.Refused(audit_log.RefusedCall{Action: "session.start", Operation: "dashboard:login", Actor: audit_log.Actor{Kind: author.Dashboard}, Address: "198.51.100.66"})
 	e.l.flushRefused(ctx, true)
 	// One more waits in the outbox when the days are over.
 	cli := outbox.ForStore(ctx, e.st, "gw-1")
@@ -394,13 +395,13 @@ func TestKeepDays14LeavesNothingOlder(t *testing.T) {
 func TestRefusedCallsAreGathered(t *testing.T) {
 	e := open(t, t.TempDir())
 	ctx := context.Background()
-	call := audit_log.RefusedCall{Action: "session.start", Operation: "dashboard:login", Actor: audit_log.Actor{Kind: audit_log.WayDashboard}, Address: "198.51.100.66"}
+	call := audit_log.RefusedCall{Action: "session.start", Operation: "dashboard:login", Actor: audit_log.Actor{Kind: author.Dashboard}, Address: "198.51.100.66"}
 	for i := 0; i < 12; i++ {
 		e.l.Refused(call)
 		e.clock.add(time.Second)
 	}
-	e.l.Refused(audit_log.RefusedCall{Action: "agent_api.call", Operation: "agent:any", Actor: audit_log.Actor{Kind: audit_log.WayAgent}, Address: "2001:db8::1"})
-	e.l.Refused(audit_log.RefusedCall{Action: "agent_api.call", Operation: "agent:any", Actor: audit_log.Actor{Kind: audit_log.WayAgent}, Address: "2001:db8::2"})
+	e.l.Refused(audit_log.RefusedCall{Action: "agent_api.call", Operation: "agent:any", Actor: audit_log.Actor{Kind: author.Agent}, Address: "2001:db8::1"})
+	e.l.Refused(audit_log.RefusedCall{Action: "agent_api.call", Operation: "agent:any", Actor: audit_log.Actor{Kind: author.Agent}, Address: "2001:db8::2"})
 	e.l.flushRefused(ctx, false)
 	items := list(t, e.l, audit_log.Filter{Class: audit.ClassRefused})
 	if len(items) != 2 {
@@ -435,7 +436,7 @@ func TestRefusedCallsAreGathered(t *testing.T) {
 	}
 	// A flood of clients: beyond the bound a call counts without address.
 	for i := 0; i < audit.MaxOpenRefused+50; i++ {
-		e.l.Refused(audit_log.RefusedCall{Action: "agent_api.call", Operation: "agent:any", Actor: audit_log.Actor{Kind: audit_log.WayAgent}, Address: fmt.Sprintf("10.%d.%d.%d", i>>16, i>>8&255, i&255)})
+		e.l.Refused(audit_log.RefusedCall{Action: "agent_api.call", Operation: "agent:any", Actor: audit_log.Actor{Kind: author.Agent}, Address: fmt.Sprintf("10.%d.%d.%d", i>>16, i>>8&255, i&255)})
 	}
 	e.l.flushRefused(ctx, true)
 	var with, without int

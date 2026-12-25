@@ -7,7 +7,11 @@
 // rule-effect vectors keep both in step.
 package rules
 
-import "github.com/deutschland-schild/schild/contract/allow"
+import (
+	"github.com/deutschland-schild/schild/contract/allow"
+
+	"github.com/deutschland-schild/schild/contract/author"
+)
 
 // DefaultState is the state of a repository that neither the config nor the
 // settings overlay set: crs and local block, crowdsec detects.
@@ -26,21 +30,13 @@ const (
 	ModeAutoblock = "autoblock"
 )
 
-// Who disabled a rule or set a repository state.
-const (
-	ByConfig    = "config"
-	ByDashboard = "dashboard"
-	ByAgent     = "agent"
-	ByDefault   = "default" // state_source only
-)
-
 // Input is one rule of one repository at one moment.
 type Input struct {
 	Mode       string // observe (test profile) | autoblock
 	State      State  // of the repository
 	Origin     Origin
 	Disabled   bool
-	DisabledBy string // config | dashboard | agent, with Disabled
+	DisabledBy author.Kind // config | dashboard | agent, with Disabled
 	// SettlingUntil is the unix second an update has settled (0: none).
 	SettlingUntil int64
 	Now           int64
@@ -48,10 +44,10 @@ type Input struct {
 
 // Rule is what a rule does right now: the same for every request.
 type Rule struct {
-	Status     Status `json:"status"`
-	Effect     Effect `json:"effect"`
-	LimitedBy  Limit  `json:"limited_by,omitzero"`
-	DisabledBy string `json:"disabled_by,omitempty"`
+	Status     Status      `json:"status"`
+	Effect     Effect      `json:"effect"`
+	LimitedBy  Limit       `json:"limited_by,omitzero"`
+	DisabledBy author.Kind `json:"disabled_by,omitzero"`
 }
 
 // Compute is the one function of status and effect. The repository state
@@ -63,8 +59,8 @@ func Compute(in Input) Rule {
 	switch {
 	case in.Disabled:
 		r.Status, r.DisabledBy = StatusDisabled, in.DisabledBy
-		if r.DisabledBy == "" {
-			r.DisabledBy = ByDashboard
+		if r.DisabledBy.IsZero() {
+			r.DisabledBy = author.Dashboard
 		}
 	case in.Origin == OriginUpdate && in.Mode != ModeObserve && in.Now < in.SettlingUntil:
 		r.Status = StatusSettling
@@ -170,40 +166,40 @@ func effectOf(state State) Effect {
 
 // Switch is one evaluation of a repository's state.
 type Switch struct {
-	State   State  `json:"state"`
-	Source  string `json:"source"`  // default | config | dashboard | agent
-	Changed bool   `json:"changed"` // the effective state changed: write the change history
-	Rebuild bool   `json:"rebuild"` // off against the others: the WAF is built again
-	Differs bool   `json:"differs"` // the state in force is another one than without the overlay
-	Refused bool   `json:"refused"` // the config has a state, so nobody can set another one
+	State   State       `json:"state"`
+	Source  author.Kind `json:"source"`  // default | config | dashboard | agent
+	Changed bool        `json:"changed"` // the effective state changed: write the change history
+	Rebuild bool        `json:"rebuild"` // off against the others: the WAF is built again
+	Differs bool        `json:"differs"` // the state in force is another one than without the overlay
+	Refused bool        `json:"refused"` // the config has a state, so nobody can set another one
 }
 
 // EffectiveState resolves the state of a repository. A state in the config is fixed: what
 // was set in the dashboard or by an agent (the overlay) counts only without one. overlayBy
-// is ByDashboard or ByAgent; "" counts as the dashboard.
-func EffectiveState(repository Repository, config, overlay State, overlayBy string) (State, string) {
+// is author.Dashboard or author.Agent; "" counts as the dashboard.
+func EffectiveState(repository Repository, config, overlay State, overlayBy author.Kind) (State, author.Kind) {
 	switch {
 	case !config.IsZero():
-		return config, ByConfig
-	case !overlay.IsZero() && overlayBy == ByAgent:
-		return overlay, ByAgent
+		return config, author.Config
+	case !overlay.IsZero() && overlayBy == author.Agent:
+		return overlay, author.Agent
 	case !overlay.IsZero():
-		return overlay, ByDashboard
+		return overlay, author.Dashboard
 	}
-	return DefaultState(repository), ByDefault
+	return DefaultState(repository), author.Default
 }
 
-// ApplySwitch computes the state after a change by actor (ByDashboard or
-// ByAgent; "" counts as the dashboard). A request against a state in the config is refused and
+// ApplySwitch computes the state after a change by actor (author.Dashboard or
+// author.Agent; "" counts as the dashboard). A request against a state in the config is refused and
 // changes nothing. Without a requested state the overlay stays and who
 // set it, reset drops both. No password on any transition. A rebuild is
 // needed only when the rules load or unload (off against the others): detect
 // and block run the same instance.
-func ApplySwitch(repository Repository, config, overlay State, overlayBy string, requested State, actor string, reset bool) Switch {
+func ApplySwitch(repository Repository, config, overlay State, overlayBy author.Kind, requested State, actor author.Kind, reset bool) Switch {
 	before, _ := EffectiveState(repository, config, overlay, overlayBy)
 	refused := !reset && !requested.IsZero() && !config.IsZero()
 	if reset {
-		overlay, overlayBy = State{}, ""
+		overlay, overlayBy = State{}, author.Kind{}
 	} else if !requested.IsZero() && !refused {
 		overlay, overlayBy = requested, actor
 	}

@@ -18,6 +18,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -287,18 +288,18 @@ func orDash(s string) string {
 func auditColumns(e map[string]any) []string {
 	actor, subject := auditObj(e, "actor"), auditObj(e, "subject")
 	who := ""
-	switch auditStr(actor, "kind") {
-	case audit_log.WayDashboard:
+	switch kind, _ := author.ParseKind(auditStr(actor, "kind")); kind {
+	case author.Dashboard:
 		who = auditStr(actor, "user")
 		if s := auditStr(actor, "session"); s != "" {
 			who = strings.TrimSpace(who + " (session " + s + ")")
 		}
-	case audit_log.WayAgent, audit_log.WayIntegration:
+	case author.Agent, author.Integration:
 		who = strings.TrimSpace(auditStr(actor, "id") + " " + auditStr(actor, "label"))
 		if b := auditStr(actor, "on_behalf_of"); b != "" {
 			who += " for " + b
 		}
-	case audit_log.WayCLI:
+	case author.CLI:
 		who = auditStr(actor, "account")
 	default:
 		who = auditStr(actor, "kind")

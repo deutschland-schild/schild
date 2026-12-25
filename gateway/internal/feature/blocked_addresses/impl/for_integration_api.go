@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
@@ -136,7 +137,7 @@ func blockEntryOf(c integrationapi.Call, b blocked_addresses.BlockedAddress) Blo
 		}
 	}
 	setBy, removable := "operator", false
-	if b.SetBy == contractapi.SetByIntegration {
+	if b.SetBy == author.Integration {
 		setBy, removable = "portal", true
 	}
 	return BlockEntry{

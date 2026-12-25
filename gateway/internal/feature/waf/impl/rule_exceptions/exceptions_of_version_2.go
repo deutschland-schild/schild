@@ -7,22 +7,23 @@ import (
 	"slices"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 )
 
 // exceptionV2 is one exception as rule_exceptions_v2 holds it.
 type exceptionV2 struct {
-	ID         int      `json:"id"`
-	Website    string   `json:"website"`
-	Hosts      []string `json:"hosts"`
-	Path       string   `json:"path"`
-	Target     string   `json:"target"`
-	Repository string   `json:"repository"`
-	Rules      []string `json:"rules"`
-	Reason     string   `json:"reason"`
-	SetBy      string   `json:"set_by"`
-	TokenID    string   `json:"token_id"`
-	TokenLabel string   `json:"token_label"`
-	Created    string   `json:"created"`
+	ID         int         `json:"id"`
+	Website    string      `json:"website"`
+	Hosts      []string    `json:"hosts"`
+	Path       string      `json:"path"`
+	Target     string      `json:"target"`
+	Repository string      `json:"repository"`
+	Rules      []string    `json:"rules"`
+	Reason     string      `json:"reason"`
+	SetBy      author.Kind `json:"set_by"`
+	TokenID    string      `json:"token_id"`
+	TokenLabel string      `json:"token_label"`
+	Created    string      `json:"created"`
 }
 
 // takeExceptionsV2 puts the exceptions of rule_exceptions_v2 into the
@@ -61,8 +62,8 @@ func takeExceptionsV2(raw []byte, grants []contractapi.ExceptionGrant, nums exce
 	skipped := 0
 	for _, x := range old {
 		key := contractapi.ExceptionKey(x.Website, x.Path, x.Target, x.Repository)
-		if x.SetBy == "" {
-			x.SetBy = contractapi.SetByAgent // stored before ADR-0006: only agents set exceptions
+		if x.SetBy.IsZero() {
+			x.SetBy = author.Agent // stored before ADR-0006: only agents set exceptions
 		}
 		for _, rule := range x.Rules {
 			g := contractapi.ExceptionGrant{Key: key, Rule: rule, Website: x.Website, Hosts: x.Hosts, Path: x.Path, Target: x.Target, Repository: x.Repository,

@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
@@ -25,7 +26,7 @@ func (a *AccessLockService) lockOn(ctx context.Context, req host_commands.Reques
 	}
 	requested := req.Access
 	change := accesslock.AccessLockChange{Protection: access.Protection{Scope: requested.Scope, Paths: requested.Paths, Except: requested.Except, Addresses: requested.Addresses,
-		OwnNetworks: requested.OwnNetworks, Message: requested.Message}, Actor: setByCLI, User: req.HostUser}
+		OwnNetworks: requested.OwnNetworks, Message: requested.Message}, Actor: author.CLI, User: req.HostUser}
 	if requested.Password != "" {
 		change.Password = &requested.Password
 	}
@@ -39,14 +40,14 @@ func (a *AccessLockService) lockOff(ctx context.Context, req host_commands.Reque
 	if _, ok := a.core.Websites().Website(req.Website); !ok && a.Lookup(req.Website) == nil && a.MaintenanceOf(req.Website) == nil {
 		return host_commands.Response{Error: errUnknownWebsite.Error()}
 	}
-	removed, err := a.RemoveAccess(ctx, req.Website, setByCLI, req.HostUser)
+	removed, err := a.RemoveAccess(ctx, req.Website, author.CLI, req.HostUser)
 	if err != nil {
 		return host_commands.Response{Error: err.Error()}
 	}
 	// The way back in from the host ends the maintenance mode too (FEAT-09):
 	// whoever is locked out must not need to know which of the two it was.
 	if a.MaintenanceOf(req.Website) != nil {
-		if _, err := a.SetMaintenance(ctx, req.Website, false, "", setByCLI, req.HostUser); err != nil {
+		if _, err := a.SetMaintenance(ctx, req.Website, false, "", author.CLI, req.HostUser); err != nil {
 			return host_commands.Response{Error: err.Error()}
 		}
 		removed = true

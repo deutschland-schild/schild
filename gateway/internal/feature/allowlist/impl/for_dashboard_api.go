@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -26,7 +27,7 @@ type AllowlistEntry struct {
 	Expires   allow.Expiry `json:"expires"`
 	Expired   bool         `json:"expired"`
 	CreatedAt string       `json:"created_at"`
-	Source    string       `json:"source"`
+	Source    author.Kind  `json:"source"`
 }
 
 type AllowlistPage struct {
@@ -158,7 +159,7 @@ func (s *AllowlistService) storeForDashboard(w http.ResponseWriter, r *http.Requ
 		dashboard.Invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)
 		return
 	}
-	entry.Source = "dashboard"
+	entry.Source = author.Dashboard
 	if err := s.AddEntry(r.Context(), entry); err != nil {
 		dashboard.Internal(w, s.core.Log, err)
 		return

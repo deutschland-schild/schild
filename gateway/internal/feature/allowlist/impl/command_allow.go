@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -142,7 +143,7 @@ func addToAllowlist(ctx context.Context, st *store.Store, al audit_log.RecordsCh
 		}
 		return errors.New("allow: invalid input")
 	}
-	e.Source = "cli"
+	e.Source = author.CLI
 	if err := al.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := st.AddAllow(ctx, e); err != nil {
 			return err

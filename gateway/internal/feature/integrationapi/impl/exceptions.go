@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -191,7 +192,7 @@ func toException(x contractapi.RuleException) Exception {
 	if out.Rules == nil {
 		out.Rules = []string{}
 	}
-	if x.SetBy == contractapi.SetByIntegration {
+	if x.SetBy == author.Integration {
 		out.SetBy, out.Removable, out.Reason = "portal", true, sanitize(x.Reason, contractapi.MaxReason)
 	}
 	return out

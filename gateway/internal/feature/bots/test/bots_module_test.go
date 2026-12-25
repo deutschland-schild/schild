@@ -13,6 +13,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	cr "github.com/deutschland-schild/schild/contract/requests"
@@ -51,7 +52,7 @@ func TestReloadOfBots(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": on}})
 	h.Login()
 	website := h.Gateway.Websites().Websites[0].ID
-	if _, err := apptest.CrawlersOf(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := apptest.CrawlersOf(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A client that says it is Googlebot: an impersonator by the address ranges,

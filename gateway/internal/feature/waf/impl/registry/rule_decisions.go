@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
@@ -24,7 +25,7 @@ type ruleDecision struct {
 	Rule       string
 	Kind       string
 	Version    string
-	By         string // dashboard or agent
+	By         author.Kind // dashboard or agent
 	TokenID    string
 	TokenLabel string
 	Note       string

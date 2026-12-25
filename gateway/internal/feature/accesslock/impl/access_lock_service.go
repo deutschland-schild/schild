@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -38,9 +39,6 @@ type AccessLockService struct {
 	events event_log.EventLog // of Connect
 	audit  audit_log.AuditLog // of Connect
 }
-
-// setByCLI is who set a lock with `schild lock`.
-const setByCLI = "cli"
 
 var errUnknownWebsite = errors.New("unknown website")
 
@@ -167,13 +165,13 @@ func (a *AccessLockService) SetAccess(ctx context.Context, website string, chang
 	return stored, nil
 }
 
-func (a *AccessLockService) RemoveAccess(ctx context.Context, website, actor, user string) (bool, error) {
+func (a *AccessLockService) RemoveAccess(ctx context.Context, website string, actor author.Kind, user string) (bool, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
 	return a.removeAccess(ctx, website, actor, user, "removed")
 }
 
-func (a *AccessLockService) removeAccess(ctx context.Context, website, actor, user, reason string) (bool, error) {
+func (a *AccessLockService) removeAccess(ctx context.Context, website string, actor author.Kind, user, reason string) (bool, error) {
 	current := a.AccessLockState.Current()
 	old := current.Entries[website]
 	if old == nil {
@@ -190,7 +188,7 @@ func (a *AccessLockService) removeAccess(ctx context.Context, website, actor, us
 	return true, nil
 }
 
-func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, on bool, message, actor, user string) (*accesslock.StoredMaintenance, error) {
+func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, on bool, message string, actor author.Kind, user string) (*accesslock.StoredMaintenance, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
 	current := a.AccessLockState.Current()

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
@@ -28,15 +29,15 @@ func TestChangesOfALockWaitWhilePaused(t *testing.T) {
 	}{
 		{"set an access lock", func() error {
 			_, err := locks.SetAccess(t.Context(), website, accesslock.AccessLockChange{
-				Protection: access.Protection{Scope: access.ScopeSite}, Password: &password, Actor: "cli"})
+				Protection: access.Protection{Scope: access.ScopeSite}, Password: &password, Actor: author.CLI})
 			return err
 		}, http.StatusOK, http.StatusServiceUnavailable},
 		{"remove it", func() error {
-			_, err := locks.RemoveAccess(t.Context(), website, "cli", "")
+			_, err := locks.RemoveAccess(t.Context(), website, author.CLI, "")
 			return err
 		}, http.StatusServiceUnavailable, http.StatusOK},
 		{"maintenance mode on", func() error {
-			_, err := locks.SetMaintenance(t.Context(), website, true, "", "cli", "")
+			_, err := locks.SetMaintenance(t.Context(), website, true, "", author.CLI, "")
 			return err
 		}, http.StatusOK, http.StatusServiceUnavailable},
 		{"the group has no lock", func() error {

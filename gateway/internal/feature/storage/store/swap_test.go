@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 )
 
 // The group's sync reads a value, builds the next from it and stores it. A
@@ -56,7 +57,7 @@ func TestSwapSharedKeepsARowWrittenSinceTheDump(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
 	at := time.UnixMilli(1_700_000_000_000)
-	if err := s.AddAllow(ctx, &AllowEntry{ID: "al_1", IP: "192.0.2.1", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: at, Source: "dashboard"}); err != nil {
+	if err := s.AddAllow(ctx, &AllowEntry{ID: "al_1", IP: "192.0.2.1", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: at, Source: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	read, err := s.DumpShared(ctx, "allowlist")
@@ -70,7 +71,7 @@ func TestSwapSharedKeepsARowWrittenSinceTheDump(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A row written here since the dump was read.
-	if err := s.AddAllow(ctx, &AllowEntry{ID: "al_2", IP: "192.0.2.2", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: at, Source: "cli"}); err != nil {
+	if err := s.AddAllow(ctx, &AllowEntry{ID: "al_2", IP: "192.0.2.2", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: at, Source: author.CLI}); err != nil {
 		t.Fatal(err)
 	}
 	version := s.AllowVersion(ctx)

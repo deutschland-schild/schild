@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
@@ -109,7 +110,7 @@ func (b *tlsBench) lock(id string) {
 	b.T.Helper()
 	pw := "korrekt-pferd-batterie"
 	if _, err := apptest.AccessLockOf(b.T, b.Gateway).SetAccess(context.Background(), id, accesslock.AccessLockChange{
-		Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
+		Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: author.CLI}); err != nil {
 		b.T.Fatal(err)
 	}
 }

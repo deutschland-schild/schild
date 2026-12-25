@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -36,7 +37,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	base := a.H.Module[*impl.WAFService]().State(rules.RepoCRS)
 	state := func(g *group_of_gateways.GroupNode, s rules.State, reset bool) {
 		t.Helper()
-		if _, err := g.H.Module[*impl.WAFService]().SetState(ctx, rules.RepoCRS, s, reset, ruleset.Actor{Kind: "dashboard"}); err != nil {
+		if _, err := g.H.Module[*impl.WAFService]().SetState(ctx, rules.RepoCRS, s, reset, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -90,7 +91,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 		t.Error("the setting that was set back is set again")
 	}
 	for repository, g := range map[rules.Repository]*group_of_gateways.GroupNode{rules.RepoCrowdsec: a, rules.RepoLocal: b} {
-		if _, err := g.H.Module[*impl.WAFService]().SetState(ctx, repository, rules.StateOff, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+		if _, err := g.H.Module[*impl.WAFService]().SetState(ctx, repository, rules.StateOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 	}

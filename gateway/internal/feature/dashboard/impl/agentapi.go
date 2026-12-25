@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -23,7 +24,7 @@ func (s *DashboardService) agentAPIState(ctx context.Context) agentapi.Switch {
 	if m := s.agentAPI; m != nil {
 		return m.AgentAPISwitch(ctx)
 	}
-	return agentapi.Switch{Source: "config", Listen: contractapi.DefaultListen}
+	return agentapi.Switch{Source: author.Config, Listen: contractapi.DefaultListen}
 }
 
 // firewallState is the last report of `schild firewall run`; ok is false while

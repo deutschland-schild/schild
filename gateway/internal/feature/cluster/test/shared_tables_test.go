@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -196,7 +197,7 @@ func TestGroupSharesRuleDecisions(t *testing.T) {
 	off := func(rule string, want bool, note string) func(g *group_of_gateways.GroupNode) bool {
 		return func(g *group_of_gateways.GroupNode) bool {
 			d, err := g.H.Module[*impl.WAFService]().Rule(rules.RepoCRS, rule)
-			if err != nil || (d.DisabledBy != "") != want {
+			if err != nil || (d.DisabledBy != (author.Kind{})) != want {
 				return false
 			}
 			if !want {

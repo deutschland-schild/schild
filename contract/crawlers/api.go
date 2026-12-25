@@ -1,16 +1,14 @@
 package crawlers
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/deutschland-schild/schild/contract/author"
+)
 
 // Wire types of crawler control (client dashboard tag websites, agent API
 // tag crawlers). Field names and optionality follow the OpenAPI schemas of
 // the same name.
-
-// Actors of a change.
-const (
-	ActorDashboard = "dashboard"
-	ActorAgent     = "agent"
-)
 
 // ActionInherit (agent writes only) drops the rule of a bot, so its
 // category decides again.
@@ -56,7 +54,7 @@ type WebsiteCrawlerPolicy struct {
 	Website          string           `json:"website"`
 	Policy           WirePolicy       `json:"policy"`
 	UpdatedAt        *string          `json:"updated_at"`
-	Actor            *string          `json:"actor"`
+	Actor            *author.Kind     `json:"actor"`
 	CatalogueVersion string           `json:"catalogue_version"`
 	Crawlers         []CatalogueEntry `json:"crawlers"`
 	Presets          []string         `json:"presets"`
@@ -179,11 +177,11 @@ type BotCount struct {
 // AgentPolicy is OpenAPI AgentCrawlerPolicy: the policy of one website and
 // the counts of the crawlers it names or that a rule hit.
 type AgentPolicy struct {
-	Website   string     `json:"website"`
-	Policy    WirePolicy `json:"policy"`
-	UpdatedAt *string    `json:"updated_at"`
-	Actor     *string    `json:"actor"`
-	Crawlers  []BotCount `json:"crawlers"`
+	Website   string       `json:"website"`
+	Policy    WirePolicy   `json:"policy"`
+	UpdatedAt *string      `json:"updated_at"`
+	Actor     *author.Kind `json:"actor"`
+	Crawlers  []BotCount   `json:"crawlers"`
 }
 
 // AgentList is OpenAPI AgentCrawlerList (getAgentCrawlers).

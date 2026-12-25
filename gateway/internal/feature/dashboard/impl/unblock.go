@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -184,7 +185,7 @@ func (s *DashboardService) unblockAllowEntry(in *stored_events.Incident, req unb
 	if !ok {
 		return nil
 	}
-	e.Source = "dashboard"
+	e.Source = author.Dashboard
 	e.ID = store.NewID("al_")
 	return e
 }

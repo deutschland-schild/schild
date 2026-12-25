@@ -3,6 +3,7 @@ package websites
 import (
 	"strconv"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -112,11 +113,11 @@ type Annotation struct {
 	ModeTo       string `json:"mode_to,omitempty"`
 	ConfigSHA256 string `json:"config_sha256,omitempty"`
 	// D73: kind rule_repository_changed.
-	Repository string `json:"repository,omitempty"`
-	StateFrom  string `json:"state_from,omitempty"`
-	StateTo    string `json:"state_to,omitempty"`
-	Actor      string `json:"actor,omitempty"`
-	TokenLabel string `json:"token_label,omitempty"`
+	Repository string      `json:"repository,omitempty"`
+	StateFrom  string      `json:"state_from,omitempty"`
+	StateTo    string      `json:"state_to,omitempty"`
+	Actor      author.Kind `json:"actor,omitzero"`
+	TokenLabel string      `json:"token_label,omitempty"`
 	// Effect (D42): block or would_block on agent_block_set.
 	Effect rules.Effect `json:"effect,omitzero"`
 }

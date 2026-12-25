@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -49,7 +50,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 		}
 	}
 	// An address allowed while the gateway was down.
-	if err := st.AddAllow(context.Background(), &store.AllowEntry{IP: "203.0.113.54", Label: "Büro", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: now, Source: "cli"}); err != nil {
+	if err := st.AddAllow(context.Background(), &store.AllowEntry{IP: "203.0.113.54", Label: "Büro", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: now, Source: author.CLI}); err != nil {
 		t.Fatal(err)
 	}
 	// The behaviour hit that started the 7-day block (incident inc-...50).

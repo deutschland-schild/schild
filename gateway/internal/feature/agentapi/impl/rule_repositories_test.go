@@ -13,6 +13,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -151,7 +152,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 	validate(t, "client-dashboard.openapi.yaml", "RuleRepository", w.Body.Bytes())
 	var v ruleset.RepositoryView
 	_ = json.Unmarshal(w.Body.Bytes(), &v)
-	if v.State != rules.StateBlock || v.StateSource != rules.ByAgent || v.StateSetBy == nil || v.StateSetBy.TokenID != id ||
+	if v.State != rules.StateBlock || v.StateSource != author.Agent || v.StateSetBy == nil || v.StateSetBy.TokenID != id ||
 		v.StateSetBy.Label != "Local agent" || v.StateSetAt == nil || !v.Differs || v.Effect != rules.EffectBlock {
 		t.Fatalf("%+v", v)
 	}
@@ -164,7 +165,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		Data events.RepositorySwitched `json:"data"`
 	}
 	_ = json.Unmarshal(rows[0].Body, &body)
-	if d := body.Data; d.Repository != "crowdsec" || d.Actor != "agent" || d.TokenID != id || d.TokenLabel != "Local agent" || d.From != "detect" || d.To != "block" {
+	if d := body.Data; d.Repository != "crowdsec" || d.Actor != author.Agent || d.TokenID != id || d.TokenLabel != "Local agent" || d.From != "detect" || d.To != "block" {
 		t.Fatalf("%+v", d)
 	}
 	// The same value again: no history, but the call is logged.
@@ -243,7 +244,7 @@ func TestAgentDisableRule(t *testing.T) {
 	validate(t, "client-dashboard.openapi.yaml", "RuleDetail", w.Body.Bytes())
 	var d ruleset.RuleDetail
 	_ = json.Unmarshal(w.Body.Bytes(), &d)
-	if d.Status != rules.StatusDisabled || d.DisabledBy != rules.ByAgent || len(d.Decisions) != 1 || d.Decisions[0].Token == nil || d.Decisions[0].Note != "test" {
+	if d.Status != rules.StatusDisabled || d.DisabledBy != author.Agent || len(d.Decisions) != 1 || d.Decisions[0].Token == nil || d.Decisions[0].Note != "test" {
 		t.Fatalf("%+v", d)
 	}
 	if matches(941100) {

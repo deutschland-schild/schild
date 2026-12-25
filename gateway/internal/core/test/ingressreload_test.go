@@ -22,6 +22,7 @@ import (
 
 	_ "github.com/caddy-dns/hetzner/v2"
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -264,7 +265,7 @@ func TestIngressReloadKeepsAccessLock(t *testing.T) {
 	b := newReloadBench(t, block("intern.example", "www.intern.example")+block("shop.example"))
 	pw := "korrekt-pferd-batterie"
 	if _, err := apptest.AccessLockOf(t, b.Gateway).SetAccess(context.Background(), "intern.example", accesslock.AccessLockChange{
-		Protection: access.Protection{Website: "intern.example", Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
+		Protection: access.Protection{Website: "intern.example", Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: author.CLI}); err != nil {
 		t.Fatal(err)
 	}
 	closed := func(when string) {
@@ -291,7 +292,7 @@ func TestIngressReloadKeepsAccessLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	closed("after a reload")
-	if ok, err := apptest.AccessLockOf(t, b.Gateway).RemoveAccess(context.Background(), "intern.example", "cli", ""); err != nil || !ok {
+	if ok, err := apptest.AccessLockOf(t, b.Gateway).RemoveAccess(context.Background(), "intern.example", author.CLI, ""); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	if _, err := b.ReloadCaddyfile(block("shop.example")); err != nil {
@@ -315,7 +316,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 		t.Helper()
 		pw := "korrekt-pferd-batterie"
 		if _, err := apptest.AccessLockOf(t, b.Gateway).SetAccess(context.Background(), id, accesslock.AccessLockChange{
-			Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: "cli"}); err != nil {
+			Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: author.CLI}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -556,7 +557,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 	})
 	t.Run("maintenance mode", func(t *testing.T) {
 		b := newReloadBench(t, block("*.intern.example")+block("shop.example"))
-		if _, err := apptest.AccessLockOf(t, b.Gateway).SetMaintenance(context.Background(), "_.intern.example", true, "", "cli", ""); err != nil {
+		if _, err := apptest.AccessLockOf(t, b.Gateway).SetMaintenance(context.Background(), "_.intern.example", true, "", author.CLI, ""); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := b.ReloadCaddyfile(block("*.intern.example") + block("shop.example") + block("a.intern.example")); err == nil || !strings.Contains(err.Error(), "maintenance mode") {

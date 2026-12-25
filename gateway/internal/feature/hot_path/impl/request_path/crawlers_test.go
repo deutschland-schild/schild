@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
@@ -64,7 +65,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	c := crawlers.NewCrawlersState(&bots.BotsService{BotDetector: eng}, time.Now())
 	if p != nil {
 		st := crawlers.NewPersistentCrawlersState()
-		st.Entries["shop.example"] = &crawlers_contract.StoredPolicy{Policy: *p, Actor: cc.ActorDashboard}
+		st.Entries["shop.example"] = &crawlers_contract.StoredPolicy{Policy: *p, Actor: author.Dashboard}
 		if unk := c.ReplacePolicies(st); len(unk) > 0 {
 			t.Fatalf("unknown bots %v", unk)
 		}

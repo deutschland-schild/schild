@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
@@ -22,7 +23,7 @@ type Filter struct {
 	// Classes narrows to several classes (the view of an agent).
 	Classes   []string
 	Action    string
-	Way       string
+	Way       author.Kind
 	Actor     string // token or portal key id
 	Subject   string
 	SubjectID string

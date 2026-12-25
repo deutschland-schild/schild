@@ -11,6 +11,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -76,14 +77,14 @@ func (s *AllowlistService) AddToWebsite(ctx context.Context, e allowlist.Website
 	list = slices.DeleteFunc(list, func(old allowlist.WebsiteAllowlistEntry) bool { return old.Expires.Passed(now) })
 	count := 0
 	for _, old := range list {
-		if old.Website == e.Website && old.SetBy == contractapi.SetByIntegration {
+		if old.Website == e.Website && old.SetBy == author.Integration {
 			count++
 		}
 	}
 	if count >= contract.MaxAllowlistPerWebsite {
 		return allowlist.WebsiteAllowlistEntry{}, allowlist.ErrWebsiteAllowlistFull
 	}
-	e.ID, e.Level, e.CreatedAt, e.SetBy = "wa_"+msg.NewID()[:12], allow.NoBlock, now, contractapi.SetByIntegration
+	e.ID, e.Level, e.CreatedAt, e.SetBy = "wa_"+msg.NewID()[:12], allow.NoBlock, now, author.Integration
 	added := allowEntryOf(&e)
 	if err := s.storeWebsiteEntries(ctx, append(list, e), audit_log.One("allowlist.add", e.ID, e.Website, nil, added.AuditState())); err != nil {
 		return allowlist.WebsiteAllowlistEntry{}, err
@@ -102,7 +103,7 @@ func (s *AllowlistService) RemoveFromWebsite(ctx context.Context, website, id st
 	if index < 0 {
 		return false, false, nil
 	}
-	if list[index].SetBy != contractapi.SetByIntegration {
+	if list[index].SetBy != author.Integration {
 		return true, false, nil
 	}
 	old := allowEntryOf(&list[index])

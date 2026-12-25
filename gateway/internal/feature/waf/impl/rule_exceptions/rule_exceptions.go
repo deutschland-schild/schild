@@ -29,6 +29,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/integration"
@@ -333,7 +334,7 @@ func (e *RuleExceptions) SetException(ctx context.Context, req contractapi.Excep
 	if len(add) == 0 {
 		return e.exceptionFor(by, held), nil
 	}
-	if by.Kind == contractapi.SetByIntegration {
+	if by.Kind == author.Integration {
 		// The exceptions of the website this API set a rule of.
 		own := map[string]bool{}
 		for _, g := range e.grants {

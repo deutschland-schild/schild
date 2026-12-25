@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -188,12 +189,12 @@ func (r *RuleRegistry) decision(repository rules.Repository, rule, kind string) 
 }
 
 // disabledBy says whether a person or an agent disabled the rule.
-func (r *RuleRegistry) disabledBy(repository rules.Repository, rule string) (string, bool) {
+func (r *RuleRegistry) disabledBy(repository rules.Repository, rule string) (author.Kind, bool) {
 	d, ok := r.decision(repository, rule, ruleset.DecisionDisabled)
 	return d.By, ok
 }
 
-func (c crowdsecDecisions) Disabled(rule string) (string, bool) {
+func (c crowdsecDecisions) Disabled(rule string) (author.Kind, bool) {
 	return c.registry.disabledBy(rules.RepoCrowdsec, rule)
 }
 
@@ -259,7 +260,7 @@ func (r *RuleRegistry) facts(repository rules.Repository, e RepositoryRule) rule
 	}
 	switch by, ok := r.disabledBy(repository, e.ID); {
 	case r.configDisabled(repository)[e.ID]:
-		in.Disabled, in.DisabledBy = true, rules.ByConfig
+		in.Disabled, in.DisabledBy = true, author.Config
 	case ok:
 		in.Disabled, in.DisabledBy = true, by
 	}
@@ -349,7 +350,7 @@ func (r *RuleRegistry) repositoryHeader(id rules.Repository, mode string) (rules
 		at := owner.At
 		v.StateSetAt = &at
 	}
-	if src == rules.ByAgent {
+	if src == author.Agent {
 		v.StateSetBy = &ruleset.TokenRef{TokenID: owner.TokenID, Label: owner.Label}
 	}
 	e := rules.EffectOfRepository(st, mode)
@@ -474,11 +475,11 @@ func (r *RuleRegistry) Rule(repository rules.Repository, id string) (ruleset.Rul
 	hits, total := r.hits(now)
 	d := ruleset.RuleDetail{Rule: r.rule(repository, e, r.options.Mode(), now, hits, total), SecLang: e.SecLang, File: e.File}
 	if r.decisionByConfig(repository, id, e.Name) {
-		d.Decisions = append(d.Decisions, ruleset.Decision{Kind: ruleset.DecisionDisabled, By: rules.ByConfig})
+		d.Decisions = append(d.Decisions, ruleset.Decision{Kind: ruleset.DecisionDisabled, By: author.Config})
 	}
 	if x, ok := r.decision(repository, id, ruleset.DecisionDisabled); ok {
 		dec := ruleset.Decision{Kind: ruleset.DecisionDisabled, Version: x.Version, By: x.By, Note: x.Note, At: msg.FormatTime(x.At)}
-		if x.By == rules.ByAgent {
+		if x.By == author.Agent {
 			dec.Token = &ruleset.TokenRef{TokenID: x.TokenID, Label: x.TokenLabel}
 		}
 		if len(d.Decisions) == 0 { // the config decides

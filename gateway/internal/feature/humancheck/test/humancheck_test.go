@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -108,7 +109,7 @@ func TestReloadKeepsTheBrowserCheck(t *testing.T) {
 	}
 
 	// A call that began before the reload still holds the old instance.
-	if _, err := before.SetPolicy(t.Context(), "b.example", hc.Policy{Mode: hc.ModeAlways}, "dashboard", ""); err != nil {
+	if _, err := before.SetPolicy(t.Context(), "b.example", hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, ""); err != nil {
 		t.Fatal(err)
 	}
 	if resp, _ = visit("GET", "b.example", "/", "", nil); resp.StatusCode != hc.StatusChallenge {
@@ -121,7 +122,7 @@ func TestReloadKeepsTheBrowserCheck(t *testing.T) {
 func TestGatewayWithoutBrowserCheck(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	website := h.Gateway.Websites().Websites[0].ID
-	if _, err := apptest.HumanCheckOf(t, h.Gateway).SetPolicy(t.Context(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", ""); err != nil {
+	if _, err := apptest.HumanCheckOf(t, h.Gateway).SetPolicy(t.Context(), website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, ""); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), humancheck.StoreKey)

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
@@ -117,7 +118,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 		t.Errorf("switched off, and the new listener answers %d", code)
 	}
 	reload()
-	if st := agentState(t, h, "GET", nil, 200); st.Enabled || st.Listening || st.Source != "dashboard" {
+	if st := agentState(t, h, "GET", nil, 200); st.Enabled || st.Listening || st.Source != author.Dashboard {
 		t.Errorf("after a reload with the switch off: %+v", st)
 	}
 	if code := agentStatus(addr); code != 0 {

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
@@ -25,7 +25,7 @@ type portalCaller struct {
 
 // asActor is who a rule exception names as its author.
 func (c *portalCaller) asActor() ruleset.Actor {
-	return ruleset.Actor{Kind: contractapi.SetByIntegration, TokenID: c.key.ID, Label: c.key.Label}
+	return ruleset.Actor{Kind: author.Integration, TokenID: c.key.ID, Label: c.key.Label}
 }
 
 type callerContextKey struct{}
@@ -134,12 +134,12 @@ func hasAnyCapability(have, want []string) bool {
 
 // noteRefusedCall notes a call the API turned away in the audit log.
 func (s *IntegrationAPIService) noteRefusedCall(r *http.Request, caller *portalCaller) {
-	call := audit_log.RefusedCall{Action: "integration_api.call", Operation: audit_log.WayIntegration + ":any", Actor: audit_log.Actor{Kind: audit_log.WayIntegration}, Address: callerAddress(r)}
+	call := audit_log.RefusedCall{Action: "integration_api.call", Operation: audit_log.OperationThrough(author.Integration, "any"), Actor: audit_log.Actor{Kind: author.Integration}, Address: callerAddress(r)}
 	if caller != nil && caller.key != nil {
 		call.Actor = audit_log.Integration(caller.key.ID, caller.key.Label, "", "")
 		if caller.op.write {
 			if a := cmp.Or(caller.op.change, auditActionOfWrite[caller.op.id]); a != "" {
-				call.Action, call.Operation = a, audit_log.WayIntegration+":"+caller.op.id
+				call.Action, call.Operation = a, audit_log.OperationThrough(author.Integration, caller.op.id)
 			}
 		}
 	}

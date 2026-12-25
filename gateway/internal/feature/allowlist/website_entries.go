@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 )
 
 // WebsiteEntries are the own addresses of single websites. A portal sets them for the
@@ -34,7 +35,7 @@ type WebsiteAllowlistEntry struct {
 	Level      allow.Level  `json:"level"` // always NoBlock
 	Expires    allow.Expiry `json:"expires"`
 	CreatedAt  time.Time    `json:"created_at"`
-	SetBy      string       `json:"set_by"` // integration | dashboard
+	SetBy      author.Kind  `json:"set_by"` // integration | dashboard
 	TokenID    string       `json:"token_id,omitempty"`
 	TokenLabel string       `json:"token_label,omitempty"`
 	Actor      string       `json:"actor,omitempty"`

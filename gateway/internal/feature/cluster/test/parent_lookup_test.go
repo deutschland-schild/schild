@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -29,7 +30,7 @@ func TestRemovalOfTheLastPolicyWaitsForTheRecordOfTheMap(t *testing.T) {
 	ctx := context.Background()
 	const entries = `["entries"]`
 	website := a.H.Gateway.Websites().Websites[0].ID
-	if _, err := apptest.HumanCheckOf(t, a.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	if _, err := apptest.HumanCheckOf(t, a.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, humancheck.StoreKey, "the policy is not on both gateways", func(g *group_of_gateways.GroupNode) bool {

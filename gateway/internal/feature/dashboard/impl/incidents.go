@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	cr "github.com/deutschland-schild/schild/contract/requests"
@@ -222,7 +223,7 @@ func agentBlock(e *stored_events.EventRow, incident decisions.Incident) *behavio
 	if d.Effect != rules.EffectBlock || d.Until == "" {
 		return nil
 	}
-	if d.Actor == "dashboard" {
+	if d.Actor == author.Dashboard {
 		return &behaviourBlock{Source: decisions.Dashboard, Until: d.Until, Level: 1, Incident: incident, NetClass: d.Client.Geo.NetClass, DurationS: d.DurationS,
 			Persisted: d.Persisted}
 	}

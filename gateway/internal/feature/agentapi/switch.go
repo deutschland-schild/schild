@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/firewall"
 )
 
@@ -26,10 +27,10 @@ type AgentAPI interface {
 type Switch struct {
 	// Enabled is what holds: off when the config says so, else the value of
 	// the dashboard, else on.
-	Enabled       bool   `json:"enabled"`
-	ConfigEnabled bool   `json:"config_enabled"`
-	Source        string `json:"source"`
-	Listen        string `json:"listen"`
+	Enabled       bool        `json:"enabled"`
+	ConfigEnabled bool        `json:"config_enabled"`
+	Source        author.Kind `json:"source"`
+	Listen        string      `json:"listen"`
 	// Listening: the listener is open. Error says why not while Enabled.
 	Listening      bool    `json:"listening"`
 	Error          string  `json:"error,omitempty"`

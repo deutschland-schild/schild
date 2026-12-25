@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -122,7 +123,7 @@ func CrawlersOf(t testing.TB, gw *core.Gateway) *crawlers.CrawlersService {
 
 func BlockTraining(t *testing.T, s *crawlers.CrawlersService, website string) {
 	t.Helper()
-	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 }

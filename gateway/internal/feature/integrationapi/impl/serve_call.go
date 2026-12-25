@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
@@ -149,7 +150,7 @@ func (s *IntegrationAPIService) dispatch(w http.ResponseWriter, r *http.Request,
 		defer cancel()
 	}
 	if op.write {
-		ctx = audit_log.WithOrigin(ctx, audit_log.Origin{Operation: audit_log.WayIntegration + ":" + op.id,
+		ctx = audit_log.WithOrigin(ctx, audit_log.Origin{Operation: audit_log.OperationThrough(author.Integration, op.id),
 			Actor: audit_log.Integration(caller.key.ID, caller.key.Label, contract.ShortSession(caller.session.ID), caller.session.Actor), Address: callerAddress(r)})
 	}
 	answer := &bufferedAnswer{header: http.Header{}, status: 200}

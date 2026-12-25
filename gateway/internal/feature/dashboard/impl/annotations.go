@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -178,7 +179,7 @@ func (s *DashboardService) agentBlockAnnotations(ctx context.Context, from, to t
 			continue
 		}
 		d := body.Data
-		a := websites.Annotation{T: timeText(e.Time), Kind: websites.AnnAgentBlockSet, Ref: d.Incident.String(), Actor: rules.ByAgent, TokenLabel: d.TokenLabel, Effect: d.Effect}
+		a := websites.Annotation{T: timeText(e.Time), Kind: websites.AnnAgentBlockSet, Ref: d.Incident.String(), Actor: author.Agent, TokenLabel: d.TokenLabel, Effect: d.Effect}
 		if e.Type == events.BlockLifted {
 			a.Kind = websites.AnnAgentBlockLifted
 		}

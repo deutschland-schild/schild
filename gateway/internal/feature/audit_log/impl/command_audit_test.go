@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contractaudit "github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
@@ -38,7 +39,7 @@ func TestAuditReloadOfTheCaddyfile(t *testing.T) {
 		if n := len(test_commands.AuditEntries(t, data)); n != 0 {
 			t.Fatalf("a reload left %d entries of a command", n)
 		}
-		for _, e := range test_commands.AuditEntriesOfWay(t, data, audit_log.WayConfig) {
+		for _, e := range test_commands.AuditEntriesOfWay(t, data, author.Config) {
 			if e.Operation == "config:caddyfile" {
 				out = append(out, e)
 			}

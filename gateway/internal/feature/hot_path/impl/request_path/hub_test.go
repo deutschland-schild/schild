@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/decisions"
@@ -137,7 +138,7 @@ func TestHubEffectTable(t *testing.T) {
 		{name: "a settled update blocks", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.StateBlock, Origin: rules.OriginUpdate}, status: 403, outcome: decide.Blocked},
 		{name: "block in observe", mode: decide.ModeObserve, hit: hubHit(rules.StateBlock), status: 200, outcome: decide.WouldBlock, reason: decide.ReasonGatewayObserve},
 		{name: "settling", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.StateBlock, Origin: rules.OriginUpdate, SettlingUntil: time.Now().Unix() + 86400}, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonSettling},
-		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.StateBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: rules.ByDashboard}, status: 200, outcome: decide.Passed},
+		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.StateBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: author.Dashboard}, status: 200, outcome: decide.Passed},
 		{name: "state off", mode: decide.ModeAutoblock, hit: hubHit(rules.StateOff), status: 200, outcome: decide.Passed},
 		{name: "excepted", mode: decide.ModeAutoblock, hit: hubHit(rules.StateBlock), except: true, status: 200, outcome: decide.Logged},
 		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(rules.StateBlock), allow: allow.NoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},

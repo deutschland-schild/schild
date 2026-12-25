@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -44,13 +45,13 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 
 	set := func(g *group_of_gateways.GroupNode, website string) {
 		t.Helper()
-		if _, err := apptest.CrawlersOf(t, g.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+		if _, err := apptest.CrawlersOf(t, g.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := apptest.AccessLockOf(t, g.H.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+		if _, err := apptest.AccessLockOf(t, g.H.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := apptest.HumanCheckOf(t, g.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+		if _, err := apptest.HumanCheckOf(t, g.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, "admin"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -58,7 +59,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 	// a crawler policy has no removal.
 	remove := func(g *group_of_gateways.GroupNode, website string) {
 		t.Helper()
-		if ok, err := apptest.AccessLockOf(t, g.H.Gateway).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
+		if ok, err := apptest.AccessLockOf(t, g.H.Gateway).RemoveAccess(ctx, website, author.Dashboard, "admin"); err != nil || !ok {
 			t.Fatalf("remove the protection of %s: %v %v", website, ok, err)
 		}
 		if err := apptest.HumanCheckOf(t, g.H.Gateway).RemovePolicy(ctx, website); err != nil {
@@ -139,10 +140,10 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	ctx := context.Background()
 	website := a.H.Gateway.Websites().Websites[0].ID
 	pw := "korrekt-pferd-batterie"
-	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := apptest.CrawlersOf(t, a.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+	if _, err := apptest.CrawlersOf(t, a.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A key of the store nobody registered, cut into its fields; the fields
@@ -168,7 +169,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 
 	// Each gateway changes another entry of each value and so writes the
 	// value anew, and each takes the change of the other.
-	if _, err := apptest.AccessLockOf(t, b.H.Gateway).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
+	if _, err := apptest.AccessLockOf(t, b.H.Gateway).SetMaintenance(ctx, website, true, "back at noon", author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	if err := apptest.DatabaseOf(b.H.Gateway).Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"23:00"}}`)); err != nil {
@@ -178,7 +179,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 		m := apptest.AccessLockOf(t, g.H.Gateway).MaintenanceOf(website)
 		return m != nil && m.Message == "back at noon"
 	})
-	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
+	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetMaintenance(ctx, website, true, "back at one", author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	if err := apptest.DatabaseOf(a.H.Gateway).Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"21:00"}}`)); err != nil {

@@ -8,6 +8,7 @@ import (
 	"regexp"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
@@ -23,7 +24,7 @@ func (s *DashboardService) auditActor(r *http.Request) audit_log.Actor {
 	if se := sessionOf(r); se != nil {
 		return audit_log.Dashboard(se.User, audit_log.SessionID(se.TokenHash))
 	}
-	return audit_log.Actor{Kind: audit_log.WayDashboard}
+	return audit_log.Actor{Kind: author.Dashboard}
 }
 
 // callerAddress is the address of an audit entry, "" when it is not known.
@@ -47,15 +48,15 @@ func (s *DashboardService) caller(r *http.Request) (netip.Addr, string) {
 
 // newAuditEntry starts the entry of an operation of the dashboard API.
 func (s *DashboardService) newAuditEntry(r *http.Request, action, operation string) audit_log.AuditEntry {
-	return audit_log.AuditEntry{Action: action, Operation: audit_log.WayDashboard + ":" + operation, Actor: s.auditActor(r), Address: s.callerAddress(r), Time: s.now()}
+	return audit_log.AuditEntry{Action: action, Operation: audit_log.OperationThrough(author.Dashboard, operation), Actor: s.auditActor(r), Address: s.callerAddress(r), Time: s.now()}
 }
 
 // countRefusedCall counts a call that was refused: a failed sign-in, a wrong setup
 // code or current password, too many attempts. It names no user: what was
 // typed there may be a password.
 func (s *DashboardService) countRefusedCall(r *http.Request, action, operation string) {
-	s.audit.Refused(audit_log.RefusedCall{Action: action, Operation: audit_log.WayDashboard + ":" + operation,
-		Actor: audit_log.Actor{Kind: audit_log.WayDashboard}, Address: s.callerAddress(r)})
+	s.audit.Refused(audit_log.RefusedCall{Action: action, Operation: audit_log.OperationThrough(author.Dashboard, operation),
+		Actor: audit_log.Actor{Kind: author.Dashboard}, Address: s.callerAddress(r)})
 }
 
 // auditEntryWritten answers when err says that the entry of a change is missing
@@ -87,7 +88,7 @@ func (s *DashboardService) listAudit(w http.ResponseWriter, r *http.Request) {
 		Website:   q.str("website", 253, auditWebsitePattern),
 		Class:     q.enum("class", audit.ClassChange, audit.ClassCredential, audit.ClassPrivacy, audit.ClassAccess, audit.ClassRefused),
 		Action:    q.str("action", 64, auditActionPattern),
-		Way:       q.enum("way", audit_log.WayDashboard, audit_log.WayAgent, audit_log.WayIntegration, audit_log.WayCLI, audit_log.WayConfig, audit_log.WaySystem),
+		Way:       enumOf(q, "way", audit_log.Ways),
 		Actor:     q.str("actor", 16, auditActorPattern),
 		Subject:   q.str("subject", 32, auditSubjectPattern),
 		SubjectID: q.str("subject_id", 253, nil),
@@ -146,7 +147,7 @@ func (s *DashboardService) withAuditOrigin(r *http.Request, operation string) co
 }
 
 func (s *DashboardService) auditOrigin(r *http.Request, operation string) audit_log.Origin {
-	return audit_log.Origin{Operation: audit_log.WayDashboard + ":" + operation, Actor: s.auditActor(r), Address: s.callerAddress(r)}
+	return audit_log.Origin{Operation: audit_log.OperationThrough(author.Dashboard, operation), Actor: s.auditActor(r), Address: s.callerAddress(r)}
 }
 
 // auditWebsite is the website of an entry: the site of an event or

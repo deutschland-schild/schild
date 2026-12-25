@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -24,7 +25,7 @@ func (s *DashboardService) reposOff(w http.ResponseWriter) bool {
 }
 
 func (s *DashboardService) ruleChangeActor() ruleset.Actor {
-	return ruleset.Actor{Kind: rules.ByDashboard}
+	return ruleset.Actor{Kind: author.Dashboard}
 }
 
 // ruleProblem answers an error of the rule service.

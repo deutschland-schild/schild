@@ -23,6 +23,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/keys"
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
@@ -115,10 +116,10 @@ func (c *countingBuilder) PrepareHub(h []waf.HubRule) (*engine.Instance, uint64,
 // decisions are the decisions of people and agents in a test.
 type decisions struct {
 	mu       sync.Mutex
-	disabled map[string]string
+	disabled map[string]author.Kind
 }
 
-func (d *decisions) Disabled(rule string) (string, bool) {
+func (d *decisions) Disabled(rule string) (author.Kind, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	by, ok := d.disabled[rule]
@@ -184,7 +185,7 @@ func newEnv(t *testing.T, o setup) *env {
 	e.engine = &engine.Engine{}
 	e.mgr = registry.NewComposer(e.engine, engine.Config{}, quiet)
 	e.b = &countingBuilder{Builder: e.mgr.HubBuilder()}
-	e.dec = &decisions{disabled: map[string]string{}}
+	e.dec = &decisions{disabled: map[string]author.Kind{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	e.cancel = cancel
 	e.ev = events_impl.NewLog(e.st, "test", nil, quiet)
@@ -607,7 +608,7 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 		e.engine = &engine.Engine{}
 		e.mgr = registry.NewComposer(e.engine, engine.Config{}, quiet)
 		e.b = &countingBuilder{Builder: e.mgr.HubBuilder()}
-		e.dec = &decisions{disabled: map[string]string{}}
+		e.dec = &decisions{disabled: map[string]author.Kind{}}
 		ctx, cancel := context.WithCancel(context.Background())
 		e.cancel = cancel
 		e.ev = events_impl.NewLog(e.st, "test", nil, quiet)
@@ -788,13 +789,13 @@ func TestDisableOneRule(t *testing.T) {
 	e := newEnv(t, setup{auto: false, disabled: []string{cfgRule, "crowdsecurity/vpatch-gone"}})
 	id := crowdsec.BaseID("crowdsecurity/vpatch-one")
 	e.dec.mu.Lock()
-	e.dec.disabled[strconv.Itoa(id)] = rules.ByAgent
+	e.dec.disabled[strconv.Itoa(id)] = author.Agent
 	e.dec.mu.Unlock()
 	e.src.Refresh()
-	if h := e.src.Lookup(id); !h.Disabled || h.DisabledBy != rules.ByAgent {
+	if h := e.src.Lookup(id); !h.Disabled || h.DisabledBy != author.Agent {
 		t.Fatalf("not disabled: %+v", h)
 	}
-	if h := e.src.Lookup(crowdsec.BaseID(cfgRule)); !h.Disabled || h.DisabledBy != rules.ByConfig {
+	if h := e.src.Lookup(crowdsec.BaseID(cfgRule)); !h.Disabled || h.DisabledBy != author.Config {
 		t.Fatalf("config: %+v", h)
 	}
 	if st := e.status2(); st.RulesDisabled != 2 {

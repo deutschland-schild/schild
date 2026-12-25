@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/rules"
 )
 
@@ -52,17 +53,17 @@ type SyncResult struct {
 
 // Actor is who writes: the dashboard or an agent with its token.
 type Actor struct {
-	Kind    string // rules.ByDashboard | rules.ByAgent
+	Kind    author.Kind // author.Dashboard or author.Agent
 	TokenID string
 	Label   string
 }
 
 // Owner is who set the overlay value of a repository's state.
 type Owner struct {
-	By      string `json:"by"`
-	At      string `json:"at"`
-	TokenID string `json:"token_id,omitempty"`
-	Label   string `json:"label,omitempty"`
+	By      author.Kind `json:"by"`
+	At      string      `json:"at"`
+	TokenID string      `json:"token_id,omitempty"`
+	Label   string      `json:"label,omitempty"`
 }
 
 // TokenRef names an agent token in the APIs.
@@ -85,7 +86,7 @@ type RepositoryView struct {
 	Name         string           `json:"name"`
 	State        rules.State      `json:"state"`
 	ConfigState  rules.State      `json:"config_state"`
-	StateSource  string           `json:"state_source"`
+	StateSource  author.Kind      `json:"state_source"`
 	StateSetAt   *string          `json:"state_set_at,omitempty"`
 	StateSetBy   *TokenRef        `json:"state_set_by,omitempty"`
 	Differs      bool             `json:"differs"`
@@ -222,7 +223,7 @@ type Rule struct {
 	Status        rules.Status     `json:"status"`
 	Effect        rules.Effect     `json:"effect"`
 	LimitedBy     rules.Limit      `json:"limited_by,omitzero"`
-	DisabledBy    string           `json:"disabled_by,omitempty"`
+	DisabledBy    author.Kind      `json:"disabled_by,omitzero"`
 	Hits24h       int64            `json:"hits_24h"`
 	MatchShare24h *float64         `json:"match_share_24h,omitempty"`
 	ParanoiaLevel int              `json:"paranoia_level,omitempty"`
@@ -248,12 +249,12 @@ func RuleDecisionKey(repository, rule, kind string) string {
 
 // Decision is a decision on a rule in the APIs.
 type Decision struct {
-	Kind    string    `json:"kind"`
-	Version string    `json:"version,omitempty"`
-	By      string    `json:"by"`
-	Token   *TokenRef `json:"token,omitempty"`
-	Note    string    `json:"note,omitempty"`
-	At      string    `json:"at,omitempty"`
+	Kind    string      `json:"kind"`
+	Version string      `json:"version,omitempty"`
+	By      author.Kind `json:"by"`
+	Token   *TokenRef   `json:"token,omitempty"`
+	Note    string      `json:"note,omitempty"`
+	At      string      `json:"at,omitempty"`
 }
 
 // RulePage is one page of listRules.

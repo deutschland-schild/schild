@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
@@ -71,11 +72,11 @@ func (e AuditEntry) Field(pointer string) string {
 // config.apply); they are no part of what a command left.
 func AuditEntries(t testing.TB, data string) []AuditEntry {
 	t.Helper()
-	return AuditEntriesOfWay(t, data, audit_log.WayCLI)
+	return AuditEntriesOfWay(t, data, author.CLI)
 }
 
 // AuditEntriesOfWay is AuditEntries for the entries of another way.
-func AuditEntriesOfWay(t testing.TB, data, way string) []AuditEntry {
+func AuditEntriesOfWay(t testing.TB, data string, way author.Kind) []AuditEntry {
 	t.Helper()
 	st, err := store.Open(filepath.Join(data, "schild.db"))
 	if err != nil {

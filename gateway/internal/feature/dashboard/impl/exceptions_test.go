@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -43,8 +44,8 @@ func TestRuleExceptionsList(t *testing.T) {
 	}
 	one := agentapi.RuleException{Key: agentapi.ExceptionKey("verein.example", "/livewire/update", "ARGS:json.components.*.updates.body", "crs"), RuleNumber: agentapi.ExceptionIDMin, Website: "verein.example", Hosts: []string{"verein.example"}, Path: "/livewire/update",
 		Target: "ARGS:json.components.*.updates.body", Repository: "crs", Rules: []string{"932235"}, Reason: "code samples in a text field",
-		SetBy: agentapi.SetByAgent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z",
-		Grants: []agentapi.RuleGrant{{Rule: "932235", Reason: "code samples in a text field", SetBy: agentapi.SetByAgent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z"}}}
+		SetBy: author.Agent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z",
+		Grants: []agentapi.RuleGrant{{Rule: "932235", Reason: "code samples in a text field", SetBy: author.Agent, TokenID: "tok_000000000001", TokenLabel: "maintenance-agent", Created: "2026-10-28T08:40:00Z"}}}
 	dashboardOf(h).RuleExceptions = oneRuleException{RuleExceptions: ruleset.NoRuleExceptions, one: one}
 	l = decode[agentapi.ExceptionList](t, expect(t, h, "GET", "/rule-exceptions", nil, 200, "RuleExceptionList"))
 	if len(l.Items) != 1 || l.Items[0].Key != one.Key || l.Items[0].RuleNumber != one.RuleNumber || l.Items[0].Rules[0] != "932235" {
@@ -74,7 +75,7 @@ func TestRuleExceptionSetAndRemovedInTheDashboard(t *testing.T) {
 	req := agentapi.ExceptionRequest{Website: "shop.example", Path: "/kontakt", Target: "ARGS:message", Repository: "crs", Rules: []string{"942100"},
 		Reason: "SQL examples in the contact form"}
 	x := decode[agentapi.RuleException](t, expect(t, h, "POST", "/rule-exceptions", req, 200, "RuleException"))
-	if x.Key != agentapi.ExceptionKey("shop.example", "/kontakt", "ARGS:message", "crs") || x.RuleNumber < agentapi.ExceptionIDMin || x.RuleNumber > agentapi.ExceptionIDMax || x.SetBy != agentapi.SetByDashboard || x.TokenID != "" || x.TokenLabel != "" || x.Reason != req.Reason {
+	if x.Key != agentapi.ExceptionKey("shop.example", "/kontakt", "ARGS:message", "crs") || x.RuleNumber < agentapi.ExceptionIDMin || x.RuleNumber > agentapi.ExceptionIDMax || x.SetBy != author.Dashboard || x.TokenID != "" || x.TokenLabel != "" || x.Reason != req.Reason {
 		t.Fatalf("created: %+v", x)
 	}
 	if got := contact(h, "message"); got != 200 {

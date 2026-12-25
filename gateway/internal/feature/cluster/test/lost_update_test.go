@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -57,7 +58,7 @@ func TestARowWrittenWhileTheSyncReplacesATableIsKept(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	add := func(g *group_of_gateways.GroupNode, id, ip string) {
-		e := &store.AllowEntry{ID: id, IP: ip, Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
+		e := &store.AllowEntry{ID: id, IP: ip, Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: author.Dashboard}
 		if err := apptest.DatabaseOf(g.H.Gateway).AddAllow(ctx, e); err != nil {
 			t.Error(err)
 		}

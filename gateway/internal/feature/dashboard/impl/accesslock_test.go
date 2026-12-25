@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 )
@@ -57,7 +58,7 @@ func TestAccessProtectionDashboard(t *testing.T) {
 	validate(t, "WebsiteAccess", body)
 	var st accesslock.WebsiteAccess
 	_ = json.Unmarshal(body, &st)
-	if st.Protection == nil || !st.Protection.Password || st.Protection.Actor != "dashboard" {
+	if st.Protection == nil || !st.Protection.Password || st.Protection.Actor != author.Dashboard {
 		t.Fatalf("state: %s", body)
 	}
 	if strings.Contains(string(body), "korrekt-pferd") || strings.Contains(string(body), "argon2") {
@@ -163,7 +164,7 @@ func TestMaintenanceMode(t *testing.T) {
 		return st
 	}
 	code, body := h.API("PUT", path, map[string]any{"on": true, "message": "Wir ziehen gerade um."})
-	if st := state(body); code != 200 || !st.Maintenance.On || st.Maintenance.Message != "Wir ziehen gerade um." || st.Maintenance.Actor != "dashboard" ||
+	if st := state(body); code != 200 || !st.Maintenance.On || st.Maintenance.Message != "Wir ziehen gerade um." || st.Maintenance.Actor != author.Dashboard ||
 		st.Protection == nil || st.Protection.Scope != "paths" || !st.Protection.Password {
 		t.Fatalf("on: %d %s", code, body)
 	}

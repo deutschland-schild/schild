@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -25,7 +26,7 @@ func (s *CrawlersService) setCrawlerPolicy(w http.ResponseWriter, r *http.Reques
 	if !dashboard.Decode(w, r, &input) {
 		return
 	}
-	_, err := s.SetPolicy(r.Context(), call.Website.ID, input.Next, crawlers.PolicyChange{Preset: input.Preset, Actor: cc.ActorDashboard, User: call.User})
+	_, err := s.SetPolicy(r.Context(), call.Website.ID, input.Next, crawlers.PolicyChange{Preset: input.Preset, Actor: author.Dashboard, User: call.User})
 	var fieldError *cc.FieldError
 	switch {
 	case errors.As(err, &fieldError) && fieldError.Field == "website":

@@ -5,6 +5,7 @@ package test
 import (
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -24,7 +25,7 @@ func TestGroupRetriesRuleActivation(t *testing.T) {
 	if _, err := db.Exec("ALTER TABLE rule_decisions RENAME TO unavailable_decisions"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.H.Module[*impl.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.StateOff, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := a.H.Module[*impl.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.StateOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	b.H.WaitFor("settings arrived", func() bool { return b.H.Module[*impl.WAFService]().State(rules.RepoCRS) == rules.StateOff })

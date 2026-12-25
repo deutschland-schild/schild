@@ -7,23 +7,22 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
-// Ways an entry is made through.
-const (
-	WayDashboard   = "dashboard"
-	WayAgent       = "agent"
-	WayIntegration = "integration"
-	WayCLI         = "cli"
-	WayConfig      = "config"
-	WaySystem      = "system"
-)
+// Ways are the ways an entry is made through.
+var Ways = []author.Kind{author.Dashboard, author.Agent, author.Integration, author.CLI, author.Config, author.System}
+
+// OperationThrough names the operation of an API, or the subcommand, that made an entry.
+func OperationThrough(way author.Kind, operation string) string {
+	return way.String() + ":" + operation
+}
 
 // Actor of an entry: who made the change.
 type Actor struct {
-	Kind string
+	Kind author.Kind
 	// User and Session of the dashboard; Session is the short id, never
 	// the token.
 	User, Session string
@@ -38,48 +37,48 @@ type Actor struct {
 
 // Dashboard is the actor of a dashboard session.
 func Dashboard(user, session string) Actor {
-	return Actor{Kind: WayDashboard, User: user, Session: session}
+	return Actor{Kind: author.Dashboard, User: user, Session: session}
 }
 
 // Agent is the actor of an agent token.
-func Agent(id, label string) Actor { return Actor{Kind: WayAgent, ID: id, Label: label} }
+func Agent(id, label string) Actor { return Actor{Kind: author.Agent, ID: id, Label: label} }
 
 // Integration is the actor of a session of the integration API: the portal
 // key, the short id of the session and who the portal says it acts for.
 func Integration(id, label, session, onBehalfOf string) Actor {
-	return Actor{Kind: WayIntegration, ID: id, Label: label, Session: session, OnBehalfOf: onBehalfOf}
+	return Actor{Kind: author.Integration, ID: id, Label: label, Session: session, OnBehalfOf: onBehalfOf}
 }
 
 // CLI is the actor of a command on the host.
-func CLI(account string) Actor { return Actor{Kind: WayCLI, Account: account} }
+func CLI(account string) Actor { return Actor{Kind: author.CLI, Account: account} }
 
 // Config is the actor of an applied configuration.
-func Config() Actor { return Actor{Kind: WayConfig} }
+func Config() Actor { return Actor{Kind: author.Config} }
 
 // System is the actor of what schild does itself.
-func System() Actor { return Actor{Kind: WaySystem} }
+func System() Actor { return Actor{Kind: author.System} }
 
 // Object is the actor as an entry has it.
 func (a Actor) Object() map[string]any {
-	m := map[string]any{"kind": a.Kind}
+	m := map[string]any{"kind": a.Kind.String()}
 	put := func(k, v string, n int) {
 		if v = audit.Text(v, n); v != "" {
 			m[k] = v
 		}
 	}
 	switch a.Kind {
-	case WayDashboard:
+	case author.Dashboard:
 		put("user", a.User, 128)
 		put("session", a.Session, 8)
-	case WayAgent:
+	case author.Agent:
 		put("id", a.ID, 64)
 		put("label", a.Label, 64)
-	case WayIntegration:
+	case author.Integration:
 		put("id", a.ID, 64)
 		put("label", a.Label, 64)
 		put("session", a.Session, 8)
 		put("on_behalf_of", a.OnBehalfOf, 128)
-	case WayCLI:
+	case author.CLI:
 		put("account", a.Account, 128)
 	}
 	return m
@@ -172,7 +171,7 @@ func OriginOf(ctx context.Context) (Origin, bool) {
 		return o, true
 	}
 	if caller, ok := host_commands.CallerOf(ctx); ok {
-		return Origin{Operation: "cli:" + caller.Operation, Actor: CLI(caller.HostUser)}, true
+		return Origin{Operation: OperationThrough(author.CLI, caller.Operation), Actor: CLI(caller.HostUser)}, true
 	}
 	return Origin{}, false
 }

@@ -38,7 +38,7 @@ func where(f audit_log.Filter) (string, []any) {
 	eq("website", f.Website)
 	eq("class", f.Class)
 	eq("action", f.Action)
-	eq("way", f.Way)
+	eq("way", f.Way.String())
 	eq("actor", f.Actor)
 	eq("subject", f.Subject)
 	eq("subject_id", f.SubjectID)
@@ -73,7 +73,7 @@ func matches(f audit_log.Filter, c cols) bool {
 			return false
 		}
 	}
-	return ok(f.Website, c.website) && ok(f.Class, c.class) && ok(f.Action, c.action) && ok(f.Way, c.way) && ok(f.Actor, c.actor) &&
+	return ok(f.Website, c.website) && ok(f.Class, c.class) && ok(f.Action, c.action) && ok(f.Way.String(), c.way) && ok(f.Actor, c.actor) &&
 		ok(f.Subject, c.subject) && ok(f.SubjectID, c.subjectID) && ok(f.Session, c.session) && ok(f.Event, c.event) && ok(f.Incident.String(), c.incident)
 }
 

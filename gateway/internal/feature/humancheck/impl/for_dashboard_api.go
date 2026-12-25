@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
@@ -26,7 +27,7 @@ type HumanCheckPolicyView struct {
 	ClearanceTTLS     int            `json:"clearance_ttl_s"`
 	Difficulty        int            `json:"difficulty"`
 	UpdatedAt         string         `json:"updated_at,omitempty"`
-	Actor             string         `json:"actor,omitempty"`
+	Actor             author.Kind    `json:"actor,omitzero"`
 }
 
 // humanCheckInput is the request body of PUT /websites/{website}/human-check.
@@ -37,9 +38,6 @@ type humanCheckInput struct {
 	ClearanceTTLS int            `json:"clearance_ttl_s,omitempty"`
 	Difficulty    int            `json:"difficulty,omitempty"`
 }
-
-// setByDashboard is who sets a policy here, as it is stored.
-const setByDashboard = "dashboard"
 
 func (s *HumanCheckService) DashboardEndpoints() []dashboard.Endpoint {
 	return []dashboard.Endpoint{
@@ -59,7 +57,7 @@ func (s *HumanCheckService) setHumanCheck(w http.ResponseWriter, r *http.Request
 		return
 	}
 	_, err := s.SetPolicy(r.Context(), c.Website.ID, hc.Policy{Mode: in.Mode, UnderAttack: in.UnderAttack, Except: in.Except,
-		ClearanceTTLS: in.ClearanceTTLS, Difficulty: in.Difficulty}, setByDashboard, c.User)
+		ClearanceTTLS: in.ClearanceTTLS, Difficulty: in.Difficulty}, author.Dashboard, c.User)
 	var fieldError *hc.FieldError
 	switch {
 	case errors.As(err, &fieldError):

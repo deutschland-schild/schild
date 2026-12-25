@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/author"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
@@ -265,7 +266,7 @@ func (l *Log) spend(entries []audit_log.AuditEntry) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, e := range entries {
-		if e.Actor.Kind != audit_log.WayAgent || e.Actor.ID == "" {
+		if e.Actor.Kind != author.Agent || e.Actor.ID == "" {
 			continue
 		}
 		if b.tokens == nil {

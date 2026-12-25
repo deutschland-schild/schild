@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -65,7 +66,7 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 	if got := sqlIn(h, "message"); got != 403 {
 		t.Fatalf("with an exception for another rule: %d", got)
 	}
-	y, err := apptest.CreateRuleExceptionAs(ctx, h.Gateway, shopReq("ARGS:message", "942100", "941100"), contractapi.SetByAgent, "tok_000000000001", "agent")
+	y, err := apptest.CreateRuleExceptionAs(ctx, h.Gateway, shopReq("ARGS:message", "942100", "941100"), author.Agent, "tok_000000000001", "agent")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 	// Reason, author and time are those of the oldest rule; of two rules
 	// of the same second, those of the lower rule, which the first request
 	// set.
-	if y.SetBy != contractapi.SetByDashboard || y.Created != x.Created || y.TokenID != "" {
+	if y.SetBy != author.Dashboard || y.Created != x.Created || y.TokenID != "" {
 		t.Fatalf("the exception names %s %s %s, want the first request", y.SetBy, y.TokenID, y.Created)
 	}
 	if got := sqlIn(h, "message"); got != 200 {
@@ -188,7 +189,7 @@ func TestTheTakeoverStoresAGrantItReplaced(t *testing.T) {
 	}
 	key := contractapi.ExceptionKey("shop.example", "/kontakt", "ARGS:message", "crs")
 	later := []contractapi.ExceptionGrant{{Key: key, Rule: "942100", Website: "shop.example", Hosts: []string{"shop.example"}, Path: "/kontakt", Target: "ARGS:message",
-		Repository: "crs", Reason: "later", SetBy: contractapi.SetByDashboard, Created: "2026-12-03T10:00:00Z"}}
+		Repository: "crs", Reason: "later", SetBy: author.Dashboard, Created: "2026-12-03T10:00:00Z"}}
 	before := []map[string]any{{"id": 1900000, "website": "shop.example", "hosts": []string{"shop.example"}, "path": "/kontakt", "target": "ARGS:message",
 		"repository": "crs", "rules": []string{"942100"}, "reason": "from before", "set_by": "agent", "token_id": "tok_000000000001", "token_label": "agent", "created": "2026-12-01T10:00:00Z"}}
 	for k, v := range map[string]any{apptest.RuleExceptionsKey: later, apptest.RuleExceptionsV2Key: before} {
@@ -249,14 +250,14 @@ func TestAPortalRemovesTheRulesItSet(t *testing.T) {
 	}
 	req := shopReq("ARGS:message", "942100")
 	req.Reason = "asked by the shop"
-	p, err := apptest.CreateRuleExceptionAs(ctx, h.Gateway, req, contractapi.SetByIntegration, "pk_000000000001", "portal")
+	p, err := apptest.CreateRuleExceptionAs(ctx, h.Gateway, req, author.Integration, "pk_000000000001", "portal")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Key != x.Key || p.SetBy != contractapi.SetByIntegration || p.Reason != "asked by the shop" || strings.Join(p.Rules, ",") != "941100,942100" {
+	if p.Key != x.Key || p.SetBy != author.Integration || p.Reason != "asked by the shop" || strings.Join(p.Rules, ",") != "941100,942100" {
 		t.Fatalf("the portal reads %+v", p)
 	}
-	if got := apptest.RuleExceptionsOf(h.Gateway).AllExceptions()[0]; got.SetBy != contractapi.SetByDashboard || got.Reason != x.Reason {
+	if got := apptest.RuleExceptionsOf(h.Gateway).AllExceptions()[0]; got.SetBy != author.Dashboard || got.Reason != x.Reason {
 		t.Fatalf("the operator reads %+v", got)
 	}
 	if found, own, _ := apptest.RemovePortalException(ctx, h.Gateway, "other.example", x.Key); found || own {
@@ -266,7 +267,7 @@ func TestAPortalRemovesTheRulesItSet(t *testing.T) {
 		t.Fatalf("the portal removes its rule: %v %v %v", found, own, err)
 	}
 	list := apptest.PortalExceptions(ctx, h.Gateway, "shop.example")
-	if len(list) != 1 || list[0].SetBy != contractapi.SetByDashboard || strings.Join(list[0].Rules, ",") != "941100" {
+	if len(list) != 1 || list[0].SetBy != author.Dashboard || strings.Join(list[0].Rules, ",") != "941100" {
 		t.Fatalf("after the portal removed its rule it reads %+v", list)
 	}
 }
@@ -304,7 +305,7 @@ func TestSingleGatewayTakesOverTheExceptionsOfTheEarlierBuild(t *testing.T) {
 	numbers := map[string]int{}
 	for _, x := range apptest.RuleExceptionsOf(h.Gateway).AllExceptions() {
 		numbers[x.Target] = x.RuleNumber
-		if x.Key != contractapi.ExceptionKey("shop.example", "/kontakt", x.Target, "crs") || x.Reason != "from before" || x.SetBy != contractapi.SetByAgent || x.TokenID != "tok_000000000001" {
+		if x.Key != contractapi.ExceptionKey("shop.example", "/kontakt", x.Target, "crs") || x.Reason != "from before" || x.SetBy != author.Agent || x.TokenID != "tok_000000000001" {
 			t.Fatalf("took over %+v", x)
 		}
 	}

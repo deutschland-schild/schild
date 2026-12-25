@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -75,11 +76,11 @@ func (p *persistentSwitchState) on(s *AgentAPIService) bool {
 	return s.apiConfig.On() && (p.overlay == nil || p.overlay.Enabled)
 }
 
-func (p *persistentSwitchState) source(s *AgentAPIService) string {
+func (p *persistentSwitchState) source(s *AgentAPIService) author.Kind {
 	if p.overlay != nil && s.apiConfig.On() {
-		return "dashboard"
+		return author.Dashboard
 	}
-	return "config"
+	return author.Config
 }
 
 // follower is the instance whose listener follows a change made through s: a
@@ -134,13 +135,13 @@ func (s *AgentAPIService) SetAgentAPI(ctx context.Context, enabled *bool, user s
 	defer s.agentSwitch.mu.Unlock()
 	follower := s.follower()
 	before, beforeSource := s.agentSwitch.on(follower), s.agentSwitch.source(follower)
-	next, source := follower.apiConfig.On(), "config"
+	next, source := follower.apiConfig.On(), author.Config
 	if enabled != nil && *enabled && !next {
 		return follower.switchNow(ctx), agentapi.ErrOffInConfig
 	}
 	var overlay *switchOverlay
 	if enabled != nil {
-		next, source = next && *enabled, "dashboard"
+		next, source = next && *enabled, author.Dashboard
 		overlay = &switchOverlay{Enabled: next, UpdatedAt: time.Now().UTC().Truncate(time.Second), User: user}
 	}
 	if next && s.agentSwitch.serving != nil {

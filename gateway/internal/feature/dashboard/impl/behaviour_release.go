@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -89,7 +90,7 @@ func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req releaseReque
 			invalid(w, "Diese Adresse lässt sich nicht dauerhaft erlauben.")
 			return nil, false
 		}
-		entry.Source = "dashboard"
+		entry.Source = author.Dashboard
 		entry.ID = store.NewID("al_")
 		p.allow = entry
 	}

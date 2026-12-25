@@ -4,11 +4,13 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -69,7 +71,7 @@ func callerAddress(r *http.Request) string {
 
 // originOf is the origin of a change a token asks for.
 func originOf(r *http.Request, token *store.AgentToken, op string) audit_log.Origin {
-	return audit_log.Origin{Operation: audit_log.WayAgent + ":" + op, Actor: audit_log.Agent(token.ID, token.Label), Address: callerAddress(r)}
+	return audit_log.Origin{Operation: audit_log.OperationThrough(author.Agent, op), Actor: audit_log.Agent(token.ID, token.Label), Address: callerAddress(r)}
 }
 
 // entryOf starts the entry of the call of r from its origin.
@@ -82,12 +84,12 @@ func entryOf(r *http.Request, action string) audit_log.AuditEntry {
 // it is a write, as a call of the API otherwise. token is nil for one
 // that is unknown.
 func (s *AgentAPIService) refusedCall(r *http.Request, token *store.AgentToken, op string) {
-	refused := audit_log.RefusedCall{Action: "agent_api.call", Operation: audit_log.WayAgent + ":any", Actor: audit_log.Actor{Kind: audit_log.WayAgent}, Address: callerAddress(r)}
+	refused := audit_log.RefusedCall{Action: "agent_api.call", Operation: audit_log.OperationThrough(author.Agent, "any"), Actor: audit_log.Actor{Kind: author.Agent}, Address: callerAddress(r)}
 	if token != nil {
 		refused.Actor = audit_log.Agent(token.ID, token.Label)
 	}
-	if action := auditActionOf[audit_log.WayAgent+":"+op]; action != "" && op != "" {
-		refused.Action, refused.Operation = action, audit_log.WayAgent+":"+op
+	if action := auditActionOf[audit_log.OperationThrough(author.Agent, op)]; action != "" && op != "" {
+		refused.Action, refused.Operation = action, audit_log.OperationThrough(author.Agent, op)
 	}
 	s.auditLog.Refused(refused)
 }
@@ -146,12 +148,8 @@ func (s *AgentAPIService) listAudit(w http.ResponseWriter, r *http.Request) {
 	default:
 		bad = true
 	}
-	switch way := query.Get("way"); way {
-	case "", audit_log.WayDashboard, audit_log.WayAgent, audit_log.WayIntegration, audit_log.WayCLI, audit_log.WayConfig, audit_log.WaySystem:
-		filter.Way = way
-	default:
-		bad = true
-	}
+	filter.Way, _ = author.ParseKind(query.Get("way")) // none: every one
+	bad = bad || query.Get("way") != "" && !slices.Contains(audit_log.Ways, filter.Way)
 	limit := 50
 	if v := query.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)

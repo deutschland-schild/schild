@@ -6,6 +6,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -81,7 +82,7 @@ func (a *AccessLockService) setAccessForPortal(w http.ResponseWriter, r *http.Re
 		Message:     req.Message,
 	}
 	stored, err := a.SetAccess(ctx, c.Website, accesslock.AccessLockChange{Protection: protection, Password: req.Password, RemovePassword: req.RemovePassword,
-		Actor: contractapi.SetByIntegration, User: c.Actor})
+		Actor: author.Integration, User: c.Actor})
 	if err != nil {
 		var fieldError *access.FieldError
 		if errors.As(err, &fieldError) {
@@ -98,7 +99,7 @@ func (a *AccessLockService) removeAccessForPortal(w http.ResponseWriter, r *http
 	if !c.CountChange() {
 		return
 	}
-	if _, err := a.RemoveAccess(r.Context(), c.Website, contractapi.SetByIntegration, c.Actor); err != nil {
+	if _, err := a.RemoveAccess(r.Context(), c.Website, author.Integration, c.Actor); err != nil {
 		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not remove access protection.")
 		return
 	}
@@ -122,7 +123,7 @@ func (a *AccessLockService) setMaintenanceForPortal(w http.ResponseWriter, r *ht
 		return
 	}
 	ctx := integrationapi.WithReason(r.Context(), req.Reason)
-	maintenance, err := a.SetMaintenance(ctx, c.Website, req.Enabled, req.Message, contractapi.SetByIntegration, c.Actor)
+	maintenance, err := a.SetMaintenance(ctx, c.Website, req.Enabled, req.Message, author.Integration, c.Actor)
 	if err != nil {
 		var fieldError *access.FieldError
 		if errors.As(err, &fieldError) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -67,7 +68,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 				t.Fatal("the test gateway has no website")
 			}
 			website := sites[0].ID
-			if _, err := apptest.HumanCheckOf(t, solo.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+			if _, err := apptest.HumanCheckOf(t, solo.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, "admin"); err != nil {
 				t.Fatal(err)
 			}
 			if err := solo.Stop(); err != nil {
@@ -146,7 +147,7 @@ func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
 		return true
 	})
 	website := a.H.Gateway.Websites().Websites[0].ID
-	if _, err := apptest.HumanCheckOf(t, a.H.Gateway).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	if _, err := apptest.HumanCheckOf(t, a.H.Gateway).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	both := func() bool {
@@ -209,7 +210,7 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 			t.Fatalf("%s, and it did not stay so:\n%s\n%s", what, humanCheckOf(t, a, website), humanCheckOf(t, b, website))
 		}
 	}
-	if _, err := apptest.HumanCheckOf(t, a.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	if _, err := apptest.HumanCheckOf(t, a.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	settle("the policy did not reach both nodes", held(true))
@@ -226,7 +227,7 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 	}
 
 	// The other node sets a policy after that.
-	if _, err := apptest.HumanCheckOf(t, b.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	if _, err := apptest.HumanCheckOf(t, b.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	settle("a policy set after the removal did not reach both nodes", held(true))

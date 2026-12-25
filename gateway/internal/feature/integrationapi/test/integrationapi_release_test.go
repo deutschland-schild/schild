@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -60,7 +61,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	}
 	lifts := func() string {
 		t.Helper()
-		items, _, err := apptest.AuditLogOf(h.Gateway).List(ctx, audit_log.Filter{Way: "integration"}, "", 50)
+		items, _, err := apptest.AuditLogOf(h.Gateway).List(ctx, audit_log.Filter{Way: author.Integration}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}

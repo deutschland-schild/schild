@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -127,7 +128,7 @@ func (e *renv) effect(name string) rules.Rule {
 	return e.reg.Effect("", rules.RepoCrowdsec, crowdsec.BaseID("crowdsecurity/vpatch-"+name), e.mode, *e.now.Load())
 }
 
-var dashboardActor = ruleset.Actor{Kind: rules.ByDashboard}
+var dashboardActor = ruleset.Actor{Kind: author.Dashboard}
 
 // ADR-0004: no approvals. A rule of the image blocks; an update only detects while
 // it settles, is counted and listed as settling, and then blocks on its own.
@@ -177,8 +178,8 @@ func TestDisableCRSAndLocal(t *testing.T) {
 	if !matches(t, engine(), xss, 941100) {
 		t.Fatal("941100 does not match")
 	}
-	d, err := e.reg.SetDisabled(ctx, rules.RepoCRS, "941100", true, "note", ruleset.Actor{Kind: rules.ByAgent, TokenID: "tok_000000000001", Label: "x"})
-	if err != nil || d.Status != rules.StatusDisabled || d.DisabledBy != rules.ByAgent {
+	d, err := e.reg.SetDisabled(ctx, rules.RepoCRS, "941100", true, "note", ruleset.Actor{Kind: author.Agent, TokenID: "tok_000000000001", Label: "x"})
+	if err != nil || d.Status != rules.StatusDisabled || d.DisabledBy != author.Agent {
 		t.Fatalf("%v %+v", err, d)
 	}
 	if matches(t, engine(), xss, 941100) {
@@ -190,7 +191,7 @@ func TestDisableCRSAndLocal(t *testing.T) {
 	if _, err := e.reg.SetDisabled(ctx, rules.RepoCRS, "942100", false, "", dashboardActor); !errors.Is(err, ruleset.ErrConfigLimit) {
 		t.Fatalf("a rule disabled in the configuration: %v", err)
 	}
-	if d, _ := e.reg.Rule(rules.RepoCRS, "942100"); d.DisabledBy != rules.ByConfig || len(d.Decisions) != 1 || d.Decisions[0].By != rules.ByConfig {
+	if d, _ := e.reg.Rule(rules.RepoCRS, "942100"); d.DisabledBy != author.Config || len(d.Decisions) != 1 || d.Decisions[0].By != author.Config {
 		t.Fatalf("%+v", d)
 	}
 	if _, err := e.reg.SetDisabled(ctx, rules.RepoCRS, "1", true, "", dashboardActor); !errors.Is(err, ruleset.ErrNotFound) {
@@ -241,7 +242,7 @@ func TestDisableCRSAndLocal(t *testing.T) {
 	if _, err := e.reg.SetState(ctx, rules.RepoCRS, rules.StateOff, false, dashboardActor); err != nil || engine().Config.CRS {
 		t.Fatalf("crs off: %v", err)
 	}
-	if v, _ := e.reg.Repository(rules.RepoCRS); v.State != rules.StateOff || v.StateSource != rules.ByDashboard || v.Effect != rules.EffectOff {
+	if v, _ := e.reg.Repository(rules.RepoCRS); v.State != rules.StateOff || v.StateSource != author.Dashboard || v.Effect != rules.EffectOff {
 		t.Fatalf("%+v", v)
 	}
 }

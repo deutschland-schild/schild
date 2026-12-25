@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -101,7 +102,7 @@ func TestCrowdsecDefaultAndSwitch(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	v := repo(t, h, "crowdsec")
-	if v.State != rules.StateDetect || v.StateSource != rules.ByDefault || v.Crowdsec.SetSource != crowdsec.SetImage || v.Counts.Rules < 150 || v.Differs {
+	if v.State != rules.StateDetect || v.StateSource != author.Default || v.Crowdsec.SetSource != crowdsec.SetImage || v.Counts.Rules < 150 || v.Differs {
 		t.Fatalf("default: %+v", v)
 	}
 	// detect in autoblock: the request passes, the event names the rule.
@@ -120,7 +121,7 @@ func TestCrowdsecDefaultAndSwitch(t *testing.T) {
 		t.Fatalf("confirm accepted: %d", code)
 	}
 	v = setState(t, h, "crowdsec", map[string]any{"state": "block"})
-	if v.State != rules.StateBlock || v.StateSource != rules.ByDashboard || !v.Differs || v.ConfigState != rules.StateDetect ||
+	if v.State != rules.StateBlock || v.StateSource != author.Dashboard || !v.Differs || v.ConfigState != rules.StateDetect ||
 		v.StateSetAt == nil || v.StateSetBy != nil || v.Effect != rules.EffectBlock {
 		t.Fatalf("block: %+v", v)
 	}
@@ -135,7 +136,7 @@ func TestCrowdsecDefaultAndSwitch(t *testing.T) {
 		t.Fatalf("%d hub ids in the WAF after off", n)
 	}
 	v = setState(t, h, "crowdsec", map[string]any{"reset_state": true})
-	if v.State != rules.StateDetect || v.StateSource != rules.ByDefault || v.Differs || v.Counts.Rules == 0 {
+	if v.State != rules.StateDetect || v.StateSource != author.Default || v.Differs || v.Counts.Rules == 0 {
 		t.Fatalf("reset: %+v", v)
 	}
 	if n := len(h.Module[*impl.WAFService]().Engine.Current().Hub); n == 0 {
@@ -196,7 +197,7 @@ func TestCrowdsecRulesAndDisabling(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	d := ruleOf(t, h, "PATCH", "/rules/crowdsec/"+id, map[string]any{"disabled": true, "note": "false positive"}, 200)
-	if d.Status != rules.StatusDisabled || d.DisabledBy != rules.ByDashboard || len(d.Decisions) != 1 || d.Decisions[0].Note != "false positive" {
+	if d.Status != rules.StatusDisabled || d.DisabledBy != author.Dashboard || len(d.Decisions) != 1 || d.Decisions[0].Note != "false positive" {
 		t.Fatalf("%+v", d)
 	}
 	// The same again changes nothing; enabling needs no body but disabled.
@@ -265,7 +266,7 @@ func TestCrowdsecBlockIncidentAndOverlaySurvivesARestart(t *testing.T) {
 	if got := r.Module[*impl.WAFService]().State(rules.RepoCrowdsec); got != rules.StateBlock {
 		t.Fatalf("overlay lost: %s", got)
 	}
-	if v, _ := r.Module[*impl.WAFService]().Repository(rules.RepoCrowdsec); v.StateSource != rules.ByDashboard || !v.Differs {
+	if v, _ := r.Module[*impl.WAFService]().Repository(rules.RepoCrowdsec); v.StateSource != author.Dashboard || !v.Differs {
 		t.Fatalf("%+v", v)
 	}
 }
@@ -456,7 +457,7 @@ func TestCRSSettings(t *testing.T) {
 func TestValuesOfTheConfigAreFixed(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Rules: "  crs: {state: block, paranoia_level: 1}\n"})
 	h.Login()
-	if c := repo(t, h, "crs"); c.StateSource != rules.ByConfig || !slices.Equal(c.CRS.Fixed, []string{"paranoia_level"}) {
+	if c := repo(t, h, "crs"); c.StateSource != author.Config || !slices.Equal(c.CRS.Fixed, []string{"paranoia_level"}) {
 		t.Fatalf("%+v %+v", c, c.CRS)
 	}
 	for path, body := range map[string]map[string]any{
@@ -474,7 +475,7 @@ func TestValuesOfTheConfigAreFixed(t *testing.T) {
 	if c := repo(t, h, "crs"); c.CRS.InboundAnomalyThreshold != 7 {
 		t.Fatalf("%+v", c.CRS)
 	}
-	if v := setState(t, h, "local", map[string]any{"state": "detect"}); v.State != rules.StateDetect || v.StateSource != rules.ByDashboard {
+	if v := setState(t, h, "local", map[string]any{"state": "detect"}); v.State != rules.StateDetect || v.StateSource != author.Dashboard {
 		t.Fatalf("%+v", v)
 	}
 }

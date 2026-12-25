@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 )
 
 // The numbers of the generated rules: a key keeps its number, a new key
@@ -41,14 +42,14 @@ func TestExceptionNumbers(t *testing.T) {
 
 func testGrant(path, rule, created string) contractapi.ExceptionGrant {
 	return contractapi.ExceptionGrant{Key: contractapi.ExceptionKey("shop.example", path, "ARGS:q", "crs"), Rule: rule, Website: "shop.example", Hosts: []string{"shop.example"},
-		Path: path, Target: "ARGS:q", Repository: "crs", Reason: "r", SetBy: contractapi.SetByDashboard, Created: created}
+		Path: path, Target: "ARGS:q", Repository: "crs", Reason: "r", SetBy: author.Dashboard, Created: created}
 }
 
 // Two gateways that held the same list of the earlier build, in any order,
 // make the same grants of it.
 func TestTakeExceptionsV2IsTheSameOnEveryGateway(t *testing.T) {
 	list := []exceptionV2{
-		{ID: 1900003, Website: "shop.example", Hosts: []string{"shop.example"}, Path: "/a", Target: "ARGS:q", Repository: "crs", Rules: []string{"941100", "942100"}, Reason: "late", SetBy: "dashboard", Created: "2026-12-02T10:00:00Z"},
+		{ID: 1900003, Website: "shop.example", Hosts: []string{"shop.example"}, Path: "/a", Target: "ARGS:q", Repository: "crs", Rules: []string{"941100", "942100"}, Reason: "late", SetBy: author.Dashboard, Created: "2026-12-02T10:00:00Z"},
 		{ID: 1900001, Website: "shop.example", Hosts: []string{"shop.example"}, Path: "/a", Target: "ARGS:q", Repository: "crs", Rules: []string{"941100"}, Reason: "early", Created: "2026-12-01T10:00:00Z", TokenID: "tok_000000000001", TokenLabel: "agent"},
 		{ID: 1900002, Website: "shop.example", Hosts: []string{"shop.example"}, Path: "/b", Target: "ARGS:q", Repository: "local", Rules: []string{"941100"}, Created: "2026-12-01T10:00:00Z"},
 	}
@@ -74,7 +75,7 @@ func TestTakeExceptionsV2IsTheSameOnEveryGateway(t *testing.T) {
 	var grants []contractapi.ExceptionGrant
 	_ = json.Unmarshal([]byte(g1), &grants)
 	// The rule both held keeps the older one, set by an agent before ADR-0006.
-	if len(grants) != 2 || grants[0].Rule != "941100" || grants[0].Reason != "early" || grants[0].SetBy != contractapi.SetByAgent || grants[1].Reason != "late" {
+	if len(grants) != 2 || grants[0].Rule != "941100" || grants[0].Reason != "early" || grants[0].SetBy != author.Agent || grants[1].Reason != "late" {
 		t.Fatalf("the grants are %s", g1)
 	}
 	if !n1.TookV2 || n1.Numbers[grants[0].Key] != 1900001 || n1.Next != 1900004 {

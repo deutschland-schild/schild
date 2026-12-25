@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
@@ -47,13 +48,13 @@ func RuleExceptionsOf(gw *core.Gateway) ruleset.RuleExceptions {
 
 // CreateRuleException is createRuleException of the dashboard.
 func CreateRuleException(ctx context.Context, gw *core.Gateway, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
-	return RuleExceptionsOf(gw).SetException(ctx, req, ruleset.Actor{Kind: contractapi.SetByDashboard})
+	return RuleExceptionsOf(gw).SetException(ctx, req, ruleset.Actor{Kind: author.Dashboard})
 }
 
 // RemoveRuleException is removeRuleException of the dashboard; with rules
 // it takes only those out (removeRuleExceptionRule).
 func RemoveRuleException(ctx context.Context, gw *core.Gateway, key string, rules []string) (bool, error) {
-	return RuleExceptionsOf(gw).RemoveException(ctx, key, rules, "test", ruleset.Actor{Kind: contractapi.SetByDashboard})
+	return RuleExceptionsOf(gw).RemoveException(ctx, key, rules, "test", ruleset.Actor{Kind: author.Dashboard})
 }
 
 // AddWebsiteBlock is createBlock of the integration API.
@@ -75,13 +76,13 @@ const (
 
 // CreateRuleExceptionAs is createRuleException of an actor: an agent with
 // its token, or a portal (integration) with its key.
-func CreateRuleExceptionAs(ctx context.Context, gw *core.Gateway, req contractapi.ExceptionRequest, actor, tokenID, label string) (contractapi.RuleException, error) {
+func CreateRuleExceptionAs(ctx context.Context, gw *core.Gateway, req contractapi.ExceptionRequest, actor author.Kind, tokenID, label string) (contractapi.RuleException, error) {
 	return RuleExceptionsOf(gw).SetException(ctx, req, ruleset.Actor{Kind: actor, TokenID: tokenID, Label: label})
 }
 
 // RemovePortalException is removeException of the integration API.
 func RemovePortalException(ctx context.Context, gw *core.Gateway, website, key string) (found, own bool, err error) {
-	return RuleExceptionsOf(gw).RemoveExceptionOfPortal(ctx, website, key, "test", ruleset.Actor{Kind: contractapi.SetByIntegration, TokenID: "pk_test", Label: "portal"})
+	return RuleExceptionsOf(gw).RemoveExceptionOfPortal(ctx, website, key, "test", ruleset.Actor{Kind: author.Integration, TokenID: "pk_test", Label: "portal"})
 }
 
 // PortalExceptions is listExceptions of the integration API.

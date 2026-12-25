@@ -16,6 +16,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
@@ -195,7 +196,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	if ch := p.Ok(integrationapi.OpListChanges, 200, "GET", "/changes", sb, nil); strings.Contains(ch, "u-anna") || strings.Contains(ch, "a.example") {
 		t.Errorf("listChanges of B holds a change of A: %s", ch)
 	}
-	items, _, err := apptest.AuditLogOf(h.Gateway).List(context.Background(), audit_log.Filter{Way: "integration"}, "", 50)
+	items, _, err := apptest.AuditLogOf(h.Gateway).List(context.Background(), audit_log.Filter{Way: author.Integration}, "", 50)
 	if err != nil || len(items) == 0 {
 		t.Fatalf("audit entries of the integration API: %v %v", err, items)
 	}

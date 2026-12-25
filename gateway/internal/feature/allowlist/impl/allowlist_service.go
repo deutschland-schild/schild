@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
@@ -137,7 +138,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	var entries []store.AllowEntry
 	for i, e := range s.entriesOfConfig {
 		entries = append(entries, store.AllowEntry{ID: fmt.Sprintf("%s%d", configEntryPrefix, i+1), IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
-			Level: e.Level, Expires: e.Expires, CreatedAt: s.core.Started, Source: "config"})
+			Level: e.Level, Expires: e.Expires, CreatedAt: s.core.Started, Source: author.Config})
 	}
 	stored, err := s.store.ListAllow(ctx)
 	if err != nil {

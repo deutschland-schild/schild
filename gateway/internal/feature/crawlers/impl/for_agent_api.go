@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -74,7 +75,7 @@ func (s *CrawlersService) setAgentCrawlers(w http.ResponseWriter, r *http.Reques
 	// The agent API put the token that calls into the origin of the change.
 	origin, _ := audit_log.OriginOf(r.Context())
 	_, err := s.SetPolicy(r.Context(), req.Website, func(cur cc.Policy) (cc.Policy, error) { return req.Apply(cur, s.IsKnownBot) },
-		crawlers.PolicyChange{Preset: req.Preset, Actor: cc.ActorAgent, TokenID: origin.Actor.ID, TokenLabel: origin.Actor.Label, Reason: req.Reason})
+		crawlers.PolicyChange{Preset: req.Preset, Actor: author.Agent, TokenID: origin.Actor.ID, TokenLabel: origin.Actor.Label, Reason: req.Reason})
 	var fieldError *cc.FieldError
 	switch {
 	case errors.Is(err, crawlers.ErrUnknownWebsite):

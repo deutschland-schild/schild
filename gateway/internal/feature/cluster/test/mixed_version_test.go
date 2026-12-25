@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -251,7 +252,7 @@ func TestMixedVersionFirstPolicyHoldsAfterTheLastUpgrade(t *testing.T) {
 	a.Start(t)
 	group_of_gateways.InService(t, a)
 	website := a.H.Gateway.Websites().Websites[0].ID
-	if _, err := apptest.HumanCheckOf(t, a.H.Gateway).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, "dashboard", "admin"); err != nil {
+	if _, err := apptest.HumanCheckOf(t, a.H.Gateway).SetPolicy(context.Background(), website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	p.tell("policy")

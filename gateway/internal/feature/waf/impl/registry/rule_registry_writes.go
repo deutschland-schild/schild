@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -23,7 +24,7 @@ func (r *RuleRegistry) emitSwitched(id rules.Repository, before rules.State, sw 
 	}
 	r.log().Info("rule repository state changed", "repository", id, "from", before, "to", sw.State, "actor", a.Kind, "token", a.TokenID)
 	ev := events.RepositorySwitched{Repository: id.String(), From: before.String(), To: sw.State.String(), Actor: a.Kind, StateSource: sw.Source, Reset: reset}
-	if a.Kind == rules.ByAgent {
+	if a.Kind == author.Agent {
 		ev.TokenID, ev.TokenLabel = a.TokenID, a.Label
 	}
 	if r.options.Events != nil {
@@ -223,7 +224,7 @@ func (r *RuleRegistry) SetDisabled(ctx context.Context, repository rules.Reposit
 	switch {
 	case disabled == in.Disabled:
 		return r.Rule(repository, id)
-	case !disabled && in.DisabledBy == rules.ByConfig:
+	case !disabled && in.DisabledBy == author.Config:
 		return ruleset.RuleDetail{}, ruleset.ErrConfigLimit
 	}
 	d := ruleDecision{Repository: repository.String(), Rule: id, Kind: ruleset.DecisionDisabled, By: a.Kind, TokenID: a.TokenID, TokenLabel: a.Label, Note: note, At: now}
@@ -288,7 +289,7 @@ func (r *RuleRegistry) emitDisabled(repository rules.Repository, id, name string
 		typ, verb = events.RuleDisabled, "disabled"
 	}
 	ev := events.RuleDisabledChange{Repository: repository.String(), Rule: id, Name: name, Actor: a.Kind, Note: note}
-	if a.Kind == rules.ByAgent {
+	if a.Kind == author.Agent {
 		ev.TokenID, ev.TokenLabel = a.TokenID, a.Label
 	}
 	r.log().Info("rule "+verb, "repository", repository, "rule", id, "actor", a.Kind, "token", a.TokenID)

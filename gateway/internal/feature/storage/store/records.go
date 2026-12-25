@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
@@ -63,7 +64,7 @@ type AllowEntry struct {
 	Level     allow.Level
 	Expires   allow.Expiry
 	CreatedAt time.Time
-	Source    string // config | dashboard | cli | integration
+	Source    author.Kind // config | dashboard | cli | integration
 }
 
 // AuditState is an own IP as the audit log records it (allowlist.add,

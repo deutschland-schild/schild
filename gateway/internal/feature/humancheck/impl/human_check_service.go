@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -132,7 +133,7 @@ func (s *HumanCheckService) HasSettings(website string) bool { return s.Lookup(w
 
 // SetPolicy is in force before it returns. A policy that is not valid is a *FieldError of
 // contract/humancheck.
-func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor, user string) (*humancheck.StoredHumanCheckPolicy, error) {
+func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor author.Kind, user string) (*humancheck.StoredHumanCheckPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
 	if _, ok := s.core.Websites().Website(website); !ok {

@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
@@ -69,7 +70,7 @@ type Options struct {
 // a string.
 type Decisions interface {
 	// Disabled says whether a person or an agent disabled the rule, and who.
-	Disabled(rule string) (by string, ok bool)
+	Disabled(rule string) (by author.Kind, ok bool)
 }
 
 // The types the APIs and the group know lie in the contract.
@@ -331,7 +332,7 @@ func (s *Source) Rules() []Rule {
 		in := rules.Input{Origin: s.origin(r.Name, r.Version)}
 		switch by, ok := s.decided(id); {
 		case conf[r.Name]:
-			in.Disabled, in.DisabledBy = true, rules.ByConfig
+			in.Disabled, in.DisabledBy = true, author.Config
 		case ok:
 			in.Disabled, in.DisabledBy = true, by
 		}
@@ -348,9 +349,9 @@ func (s *Source) Rules() []Rule {
 	return out
 }
 
-func (s *Source) decided(id string) (string, bool) {
+func (s *Source) decided(id string) (author.Kind, bool) {
 	if s.o.Decisions == nil {
-		return "", false
+		return author.Kind{}, false
 	}
 	return s.o.Decisions.Disabled(id)
 }

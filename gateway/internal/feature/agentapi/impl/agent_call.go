@@ -11,7 +11,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
@@ -27,7 +27,7 @@ type agentCall struct {
 
 // asActor is who the rules and their exceptions name as the author of a change.
 func (c *agentCall) asActor() ruleset.Actor {
-	return ruleset.Actor{Kind: rules.ByAgent, TokenID: c.token.ID, Label: c.token.Label}
+	return ruleset.Actor{Kind: author.Agent, TokenID: c.token.ID, Label: c.token.Label}
 }
 
 type agentCallKey struct{}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -55,7 +56,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	pw := "korrekt-pferd-batterie"
 	set := func(g *group_of_gateways.GroupNode, p access.Protection) {
 		t.Helper()
-		if _, err := apptest.AccessLockOf(t, g.H.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: p, Password: &pw, Actor: "dashboard", User: "admin"}); err != nil {
+		if _, err := apptest.AccessLockOf(t, g.H.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: p, Password: &pw, Actor: author.Dashboard, User: "admin"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,7 +73,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	// A change, and at the same moment the maintenance mode on the other
 	// gateway: two entries of one value, both stay.
 	set(a, access.Protection{Scope: access.ScopePaths, Paths: []string{"/intern"}})
-	if _, err := apptest.AccessLockOf(t, b.H.Gateway).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
+	if _, err := apptest.AccessLockOf(t, b.H.Gateway).SetMaintenance(ctx, website, true, "back at noon", author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the change of the protection did not reach both gateways", scope(access.ScopePaths))
@@ -80,7 +81,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	sameStored(t, nodes, key, "after a change on each")
 
 	// The last protection is removed; the maintenance mode stays.
-	if ok, err := apptest.AccessLockOf(t, a.H.Gateway).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
+	if ok, err := apptest.AccessLockOf(t, a.H.Gateway).RemoveAccess(ctx, website, author.Dashboard, "admin"); err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
 	onBoth(t, nodes, key, "the removal of the last protection did not reach both gateways", scope(""))
@@ -96,16 +97,16 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 
 	// The maintenance mode: its text changed on the other gateway, then off
 	// (the last one), then on again from the first.
-	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetMaintenance(ctx, website, true, "back at one", "dashboard", "admin"); err != nil {
+	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetMaintenance(ctx, website, true, "back at one", author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the new text of the maintenance mode did not reach both gateways", maintenance("back at one"))
-	if _, err := apptest.AccessLockOf(t, b.H.Gateway).SetMaintenance(ctx, website, false, "", "dashboard", "admin"); err != nil {
+	if _, err := apptest.AccessLockOf(t, b.H.Gateway).SetMaintenance(ctx, website, false, "", author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "the end of the maintenance mode did not reach both gateways", maintenance(""))
 	sameStored(t, nodes, key, "after the end of the last maintenance mode")
-	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetMaintenance(ctx, website, true, "again", "dashboard", "admin"); err != nil {
+	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetMaintenance(ctx, website, true, "again", author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	onBoth(t, nodes, key, "a maintenance mode set after the last one ended did not reach both gateways", maintenance("again"))
@@ -129,7 +130,7 @@ func TestGroupSharesCrawlerPolicies(t *testing.T) {
 	const key = crawlers.StoreKey
 	set := func(g *group_of_gateways.GroupNode, categories map[string]string) {
 		t.Helper()
-		if _, err := apptest.CrawlersOf(t, g.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: categories}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard, User: "admin"}); err != nil {
+		if _, err := apptest.CrawlersOf(t, g.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: categories}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard, User: "admin"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -181,7 +182,7 @@ func TestGroupSharesChangesOfTheBrowserCheck(t *testing.T) {
 	}
 	set := func(g *group_of_gateways.GroupNode, m string) {
 		t.Helper()
-		if _, err := apptest.HumanCheckOf(t, g.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: m}, "dashboard", "admin"); err != nil {
+		if _, err := apptest.HumanCheckOf(t, g.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: m}, author.Dashboard, "admin"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -219,13 +220,13 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	fill := func(h *apptest.Harness) string {
 		t.Helper()
 		website := h.Gateway.Websites().Websites[0].ID
-		if _, err := apptest.CrawlersOf(t, h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: cc.ActorDashboard}); err != nil {
+		if _, err := apptest.CrawlersOf(t, h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := apptest.AccessLockOf(t, h.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: "dashboard"}); err != nil {
+		if _, err := apptest.AccessLockOf(t, h.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := apptest.AccessLockOf(t, h.Gateway).SetMaintenance(ctx, website, true, "back at noon", "dashboard", "admin"); err != nil {
+		if _, err := apptest.AccessLockOf(t, h.Gateway).SetMaintenance(ctx, website, true, "back at noon", author.Dashboard, "admin"); err != nil {
 			t.Fatal(err)
 		}
 		return website
@@ -237,10 +238,10 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	}
 	solo = apptest.New(t, apptest.Options{Dir: emptied.Dir})
 	fill(solo)
-	if ok, err := apptest.AccessLockOf(t, solo.Gateway).RemoveAccess(ctx, website, "dashboard", "admin"); err != nil || !ok {
+	if ok, err := apptest.AccessLockOf(t, solo.Gateway).RemoveAccess(ctx, website, author.Dashboard, "admin"); err != nil || !ok {
 		t.Fatalf("remove: %v %v", ok, err)
 	}
-	if _, err := apptest.AccessLockOf(t, solo.Gateway).SetMaintenance(ctx, website, false, "", "dashboard", "admin"); err != nil {
+	if _, err := apptest.AccessLockOf(t, solo.Gateway).SetMaintenance(ctx, website, false, "", author.Dashboard, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	if err := solo.Stop(); err != nil {

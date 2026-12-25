@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
@@ -54,7 +55,7 @@ func TestAgentAPISwitch(t *testing.T) {
 		t.Fatalf("default: agent API without a token answers %d, want 401", code)
 	}
 	st := agentState(t, h, "GET", nil, 200)
-	if !st.Enabled || !st.ConfigEnabled || st.Source != "config" || !st.Listening || st.Listen != h.AgentAddr || st.UpdatedAt != nil {
+	if !st.Enabled || !st.ConfigEnabled || st.Source != author.Config || !st.Listening || st.Listen != h.AgentAddr || st.UpdatedAt != nil {
 		t.Fatalf("default state: %+v", st)
 	}
 	for _, bad := range []any{map[string]any{}, map[string]any{"enabled": true, "reset": true}, map[string]any{"reset": false}} {
@@ -62,7 +63,7 @@ func TestAgentAPISwitch(t *testing.T) {
 	}
 
 	st = agentState(t, h, "PUT", map[string]any{"enabled": false}, 200)
-	if st.Enabled || !st.ConfigEnabled || st.Source != "dashboard" || st.Listening || st.UpdatedAt == nil {
+	if st.Enabled || !st.ConfigEnabled || st.Source != author.Dashboard || st.Listening || st.UpdatedAt == nil {
 		t.Fatalf("off: %+v", st)
 	}
 	if code := agentStatus(h.AgentAddr); code != 0 {
@@ -81,7 +82,7 @@ func TestAgentAPISwitch(t *testing.T) {
 	ln.Close()
 
 	st = agentState(t, h, "PUT", map[string]any{"enabled": true}, 200)
-	if !st.Enabled || st.Source != "dashboard" || !st.Listening || st.Error != "" {
+	if !st.Enabled || st.Source != author.Dashboard || !st.Listening || st.Error != "" {
 		t.Fatalf("on: %+v", st)
 	}
 	if code := agentStatus(h.AgentAddr); code != 401 {
@@ -89,7 +90,7 @@ func TestAgentAPISwitch(t *testing.T) {
 	}
 
 	st = agentState(t, h, "PUT", map[string]any{"reset": true}, 200)
-	if !st.Enabled || st.Source != "config" || st.UpdatedAt != nil || !st.Listening {
+	if !st.Enabled || st.Source != author.Config || st.UpdatedAt != nil || !st.Listening {
 		t.Fatalf("reset: %+v", st)
 	}
 }
@@ -105,7 +106,7 @@ func TestAgentAPIOffInConfigIsFinal(t *testing.T) {
 		t.Fatalf("switching on against the settings: %d %s", code, b)
 	}
 	st := agentState(t, h, "PUT", map[string]any{"reset": true}, 200)
-	if st.Enabled || st.ConfigEnabled || st.Source != "config" || st.Listening {
+	if st.Enabled || st.ConfigEnabled || st.Source != author.Config || st.Listening {
 		t.Fatalf("state: %+v", st)
 	}
 	if code := agentStatus(addr); code != 0 {
@@ -130,7 +131,7 @@ func TestAgentAPIOffSurvivesRestart(t *testing.T) {
 		t.Fatalf("after a restart the listener answers %d", code)
 	}
 	h.Login()
-	if st := agentState(t, h, "GET", nil, 200); st.Enabled || st.Source != "dashboard" || !st.ConfigEnabled {
+	if st := agentState(t, h, "GET", nil, 200); st.Enabled || st.Source != author.Dashboard || !st.ConfigEnabled {
 		t.Fatalf("after a restart: %+v", st)
 	}
 }
@@ -199,7 +200,7 @@ func TestAgentAPISwitchHoldsOnEveryNodeOfAGroup(t *testing.T) {
 	b.H.WaitFor("the agent API is off on web-2, with every field of the switch of web-1", func() bool {
 		st := agentState(t, b.H, "GET", nil, 200)
 		want := stored(a)
-		return !st.Enabled && st.Source == "dashboard" && want != nil && reflect.DeepEqual(stored(b), want)
+		return !st.Enabled && st.Source == author.Dashboard && want != nil && reflect.DeepEqual(stored(b), want)
 	})
 	on := true
 	agentState(t, b.H, "PUT", map[string]any{"enabled": on}, 200)
@@ -237,12 +238,12 @@ func TestPartOfTheAgentAPISwitchChangesNothing(t *testing.T) {
 	b.H.WaitFor("web-2 holds the two fields", func() bool {
 		return strings.Contains(stored(), "updated_at") && strings.Contains(stored(), "user")
 	})
-	if st := agentState(t, b.H, "GET", nil, 200); !st.Enabled || st.Source != "config" {
+	if st := agentState(t, b.H, "GET", nil, 200); !st.Enabled || st.Source != author.Config {
 		t.Fatalf("web-2 holds a part of the switch without \"enabled\" and says %+v, want what the configuration says: enabled, source config", st)
 	}
 	hand("enabled", "false")
 	b.H.WaitFor("web-2 follows once it holds \"enabled\"", func() bool {
 		st := agentState(t, b.H, "GET", nil, 200)
-		return !st.Enabled && st.Source == "dashboard"
+		return !st.Enabled && st.Source == author.Dashboard
 	})
 }

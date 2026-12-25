@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -104,7 +105,7 @@ func TestReloadOfWAFSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	crs, err := h.Module[*impl.WAFService]().Repository(rules.RepoCRS)
-	if err != nil || crs.State != rules.StateBlock || crs.StateSource != "config" {
+	if err != nil || crs.State != rules.StateBlock || crs.StateSource != author.Config {
 		t.Errorf("%+v %v, want the state of the new config", crs, err)
 	}
 }
@@ -130,7 +131,7 @@ func TestInvalidStoredRules(t *testing.T) {
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)
 	}
-	if _, err := again.Module[*impl.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := again.Module[*impl.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	if n := notes(); apptest.SettingsDropped(again.Gateway) || len(n) != 0 {
@@ -170,7 +171,7 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		t.Errorf("stored: %s %v", raw, err)
 	}
 	// Taken back, it does not come again from the overlay.
-	if _, err := w.SetState(t.Context(), rules.RepoCRS, rules.State{}, true, ruleset.Actor{Kind: "dashboard"}); err != nil {
+	if _, err := w.SetState(t.Context(), rules.RepoCRS, rules.State{}, true, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.SetCRSSettings(t.Context(), rules.RepoCRS, ruleset.CRSSettings{}); err != nil {

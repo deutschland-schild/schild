@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -87,7 +88,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	e.Source = "cli"
+	e.Source = author.CLI
 	if err := cli.AddAllow(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
