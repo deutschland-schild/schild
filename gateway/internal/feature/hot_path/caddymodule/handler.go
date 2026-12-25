@@ -13,6 +13,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
@@ -59,6 +60,11 @@ type Handler struct {
 	// website from the Host.
 	Website string `json:"website,omitempty"`
 
+	// Rules are the states of the rule repositories on this website, from `rules` of the
+	// directive. The core reads them for the whole website (WebsitesOfConfig.Rules): a
+	// handler that names none is no exception.
+	Rules rules.WebsiteStates `json:"rules,omitzero"`
+
 	// Config is the schild.yaml of an external Caddy built with
 	// gateway/caddyplugin, from the `config` option of the directive:
 	//
@@ -88,6 +94,9 @@ func (h *Handler) Provision(ctx caddy.Context) (err error) {
 	}
 	if h.Website != "" && h.gateway.OwnSites {
 		return fmt.Errorf("schild: the website %q: `name` is for a Caddyfile that schild loads (ingress.caddyfile). In a Caddy built with gateway/caddyplugin all sites are one website", h.Website)
+	}
+	if !h.Rules.IsZero() && h.gateway.OwnSites {
+		return errors.New("schild: `rules` in a site block is for a Caddyfile that schild loads (ingress.caddyfile). In a Caddy built with gateway/caddyplugin all sites are one website: set the rules in the global option")
 	}
 	return nil
 }

@@ -18,7 +18,6 @@ var websiteKeys = []string{
 	"rules.crs.state",
 	"rules.local.disabled_rules",
 	"rules.local.state",
-	"websites",
 }
 
 func TestEveryKeyOfTheConfigurationHasAScope(t *testing.T) {

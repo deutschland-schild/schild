@@ -2,10 +2,8 @@ package core
 
 import (
 	"context"
-	"strings"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
 
@@ -35,9 +33,6 @@ func (gw *Gateway) prepareServices(cfg *config.Site) error {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
 	gw.UseWebsites(gw.firstWebsites(cfg))
-	if left := caddy_config.WebsiteSettingsLeft(cfg, gw.Websites()); len(left) > 0 {
-		gw.log.Warn("schild.yaml has settings under websites for an id that no website has; they apply to no website. A website is named by the first host of its block", "ids", strings.Join(left, ", "))
-	}
 	return nil
 }
 

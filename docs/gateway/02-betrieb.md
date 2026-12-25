@@ -253,7 +253,6 @@ Fehlt in einem Block mit Backend beides, `schild` und `schild off`, lehnt Schild
 
 - Zugriffsschutz und Wartungsmodus,
 - Browser-Prüfung und Crawler-Regeln,
-- die Einträge unter `websites` in `schild.yaml`,
 - die Rechte von Portal-Schlüsseln der [Integration-API](04-integration-api.md) und die Adressen, die ein Portal nur für diese Website gesperrt oder freigegeben hat,
 - die Zahlen im Dashboard.
 
@@ -477,7 +476,7 @@ Diese Blöcke und Schlüssel kennt `schild.yaml` nicht mehr. Steht einer davon i
 | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local` |
 | `mode` | entfällt, siehe [Was sperrt](#was-sperrt) |
 
-Die Schlüssel in den Blöcken heißen wie bisher. `websites.<name>.rules` und der Block `waf` mit den Grenzen für Anfragen bleiben in `schild.yaml`.
+Die Schlüssel in den Blöcken heißen wie bisher.
 
 So gehst du vor dem Update vor:
 
@@ -725,25 +724,27 @@ Den Schalter eines Repositorys und einzelne Regeln kannst du auch im Dashboard u
 
 ### Ein Repository für eine einzelne Website einstellen
 
-Wenn mehrere Websites über ein Gateway laufen, kannst du den Modus eines Regel-Repositorys für einzelne Websites getrennt festlegen, etwa um eine neue Website erst im Erkennungsmodus zu beobachten, während alle anderen schon sperren. Die Einstellung gehört in `schild.yaml` unter `websites`:
+Wenn mehrere Websites über ein Gateway laufen, kannst du den Modus eines Regel-Repositorys für einzelne Websites getrennt festlegen, etwa um eine neue Website erst im Erkennungsmodus zu beobachten, während alle anderen schon sperren. Die Einstellung steht im Caddyfile, im Block der Website:
 
-```yaml
-websites:
-  shop.example:                   # Name der Website, wie ihn das Dashboard zeigt
-    rules:
-      crs:
-        state: detect             # off, detect oder block
-      crowdsec:
-        state: "off"
+```caddyfile
+shop.example, www.shop.example {
+	schild {
+		rules {
+			crs detect        # off, detect oder block
+			crowdsec off
+		}
+	}
+	reverse_proxy 127.0.0.1:3000
+}
 ```
 
-- Eine Website heißt wie der erste Host ihres Blocks im Caddyfile, oder so, wie es dort in `schild { name … }` steht ([Websites im Caddyfile](#websites-im-caddyfile)). Die Einstellung gilt für alle Hosts dieser Website.
-- Websites ohne eigenen Eintrag übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
+- Die Einstellung gilt für alle Hosts der Website. Hat eine Website mehrere Blöcke, reicht sie in einem davon. Stehen in zwei Blöcken verschiedene Werte, lehnt Schild das Caddyfile ab.
+- Websites ohne `rules` übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
 - Steht ein Repository für das gesamte Gateway auf `off`, bleibt es auf jeder Website aus, weil Schild dessen Regeln dann gar nicht lädt.
-- Ein eigener Wert in `schild.yaml` hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
-- Enthält `websites` einen Namen, der im Caddyfile nicht vorkommt (oder dort nur `schild off` hat), startet Schild trotzdem und gibt eine Warnung im Log aus.
+- Ein eigener Wert im Caddyfile hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
+- Eine Änderung gilt nach `schild reload`.
 
-In dieser Version lässt sich pro Website nur `state` festlegen, und ausschließlich in `schild.yaml`. Im Dashboard zeigt „Regeln“ bei jedem Repository, welche Websites einen eigenen Zustand haben; der Schalter dort gilt für alle übrigen Websites. Steht das Core Rule Set für eine Website auf `off` oder `detect`, erscheint sie mit dem Status „bitte ansehen“ samt Begründung, und die Startseite listet sie unter der Zeile zum Grundschutz auf. Die Zeile selbst und die Metrik `schild_baseline_protection_active` beziehen sich weiter auf das gesamte Gateway. Auch der Regeltest der Agent-API wertet Anfragen mit dem Zustand der jeweils angegebenen Website aus.
+In dieser Version lässt sich pro Website nur dieser Zustand festlegen, und ausschließlich im Caddyfile. Im Dashboard zeigt „Regeln“ bei jedem Repository, welche Websites einen eigenen Zustand haben; der Schalter dort gilt für alle übrigen Websites. Steht das Core Rule Set für eine Website auf `off` oder `detect`, erscheint sie mit dem Status „bitte ansehen“ samt Begründung, und die Startseite listet sie unter der Zeile zum Grundschutz auf. Die Zeile selbst und die Metrik `schild_baseline_protection_active` beziehen sich weiter auf das gesamte Gateway. Auch der Regeltest der Agent-API wertet Anfragen mit dem Zustand der jeweils angegebenen Website aus.
 
 ## Sperren in der Firewall
 

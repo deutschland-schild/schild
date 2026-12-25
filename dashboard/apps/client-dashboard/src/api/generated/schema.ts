@@ -1659,7 +1659,7 @@ export interface components {
             last_change_at?: components["schemas"]["NullableTimestamp"];
             /** @description crs: Apache-2.0. crowdsec: MIT, the NOTICE ships with the rules. Absent for local. */
             licence?: string;
-            /** @description D110 (MVP-34, website-scope.md section 3): the websites that have a state of their own for this repository in schild.yaml (websites.<id>.rules.<repository>.state), by website id. state, config_state and effect above are those of the gateway and hold on every other website. Absent when no website has one. A website with schild off only and an id that no website has are not listed. */
+            /** @description D110 (MVP-34, website-scope.md section 3): the websites that have a state of their own for this repository in the Caddyfile (`rules` in the site block), by website id. state, config_state and effect above are those of the gateway and hold on every other website. Absent when no website has one. */
             websites?: components["schemas"]["RuleRepositoryWebsite"][];
             crs?: components["schemas"]["RuleRepositoryCRS"];
             crowdsec?: components["schemas"]["RuleRepositoryCrowdsec"];
@@ -1668,7 +1668,7 @@ export interface components {
         /** @description The state one website sets for a rule repository (D110). */
         RuleRepositoryWebsite: {
             website: components["schemas"]["WebsiteId"];
-            /** @description The value of schild.yaml for this website. */
+            /** @description The value of the Caddyfile for this website. */
             state: components["schemas"]["RuleRepositoryState"];
             /** @description What the repository does on this website: the state after the test profile, and off while the gateway has the repository off, whatever the website sets. */
             effect: components["schemas"]["RuleEffect"];
@@ -3753,7 +3753,7 @@ export interface components {
          * @enum {string}
          */
         WebsiteStatus: "ok" | "attention" | "disrupted" | "unknown";
-        /** @description Why a website has its status, deciding reasons first. code: not_ready, baseline_off, unreachable (a gateway it runs on is down; all down: disrupted, some: attention), fail_closed (>= 5 % answered 503 by schild), upstream_unreachable (>= 20 % of forwarded requests without an answer or timed out), errors_5xx (>= 20 % 5xx), each over 5 minutes with at least 10 requests (disrupted); crs_off, crs_detect (D110: the website has the CRS off or on detect for itself in schild.yaml), site_hint, baseline_degraded, server_hint (attention); unprotected, no_server, monitoring_off, untracked, no_data (unknown). node names the gateway, hint the HealthHintCode, object its mount, device or interface. server_hint is never store_near_cap, store_cap_unreachable, storage_budget, audit_stuck or audit_size: those mark only the server (ServerHealth.status attention), not its websites. */
+        /** @description Why a website has its status, deciding reasons first. code: not_ready, baseline_off, unreachable (a gateway it runs on is down; all down: disrupted, some: attention), fail_closed (>= 5 % answered 503 by schild), upstream_unreachable (>= 20 % of forwarded requests without an answer or timed out), errors_5xx (>= 20 % 5xx), each over 5 minutes with at least 10 requests (disrupted); crs_off, crs_detect (D110: the website has the CRS off or on detect for itself in the Caddyfile), site_hint, baseline_degraded, server_hint (attention); unprotected, no_server, monitoring_off, untracked, no_data (unknown). node names the gateway, hint the HealthHintCode, object its mount, device or interface. server_hint is never store_near_cap, store_cap_unreachable, storage_budget, audit_stuck or audit_size: those mark only the server (ServerHealth.status attention), not its websites. */
         WebsiteStatusReason: {
             /** @enum {string} */
             code: "unprotected" | "no_server" | "not_ready" | "baseline_off" | "unreachable" | "fail_closed" | "upstream_unreachable" | "errors_5xx" | "crs_off" | "crs_detect" | "site_hint" | "baseline_degraded" | "server_hint" | "monitoring_off" | "untracked" | "no_data";

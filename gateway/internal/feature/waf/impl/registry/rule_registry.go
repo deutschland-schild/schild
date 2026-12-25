@@ -4,16 +4,18 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -51,9 +53,7 @@ type RuleRegistryOptions struct {
 	Store    *store.Store
 	Composer *Composer
 	Config   config.WAFConfig // with its defaults
-	// Site is the content of schild.yaml, with the states single websites set.
-	Site  func() *contractconfig.Site
-	Audit audit_log.RecordsChanges
+	Audit    audit_log.RecordsChanges
 	// SettingsChanged is called after people here or in the group changed a setting.
 	SettingsChanged func(ctx context.Context)
 	Events          events.EventLog
@@ -65,9 +65,9 @@ type RuleRegistryOptions struct {
 	// of that window.
 	Hits       func(now time.Time) (map[string]int64, int64)
 	CRSVersion string
-	// Websites are the ids of the websites schild serves, for the states a
-	// website sets of its own (FEAT-02, FEAT-04); nil: none is listed.
-	Websites func() []string
+	// Websites are the websites of the config that runs, with the states a website sets of
+	// its own (FEAT-02, FEAT-04).
+	Websites func() *modules.WebsitesOfConfig
 	// Hub are the options of the crowdsec source; Store, Settings, Events,
 	// Log, Now, Builder and Decisions are set here.
 	Hub waf_crowdsec.Options
@@ -84,9 +84,6 @@ func NewRuleRegistry(ctx context.Context, o RuleRegistryOptions) (*RuleRegistry,
 	}
 	if o.Log == nil {
 		o.Log = slog.Default()
-	}
-	if o.Mode == nil {
-		o.Mode = func() string { return o.Site().Mode }
 	}
 	settings, err := loadRuleSettings(ctx, o)
 	if err != nil {
@@ -278,7 +275,7 @@ func (r *RuleRegistry) facts(repository rules.Repository, e RepositoryRule) rule
 // the base id. An atomic read and a pure function, nothing else.
 //
 // website is the website of the request, "" without one: the state of the
-// repository is the one the website sets in schild.yaml, else the one of the
+// repository is the one the website sets in the Caddyfile, else the one of the
 // gateway (FEAT-02, FEAT-04, contracts/website-scope.md sections 3 and 4).
 func (r *RuleRegistry) Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule {
 	var in rules.Input
@@ -292,7 +289,7 @@ func (r *RuleRegistry) Effect(website string, repository rules.Repository, id in
 	default:
 		return rules.Rule{Status: rules.StatusActive, Effect: rules.EffectDetect}
 	}
-	in.Mode, in.State, in.Now = mode, r.options.Site().RuleState(website, repository, r.State(repository)), now.Unix()
+	in.Mode, in.State, in.Now = mode, r.options.Websites().Rules[website].InForce(repository, r.State(repository)), now.Unix()
 	return rules.Compute(in)
 }
 
@@ -372,29 +369,17 @@ func countStatus(c *ruleset.Counts, status string) {
 }
 
 // websiteStates lists the websites that set a state of their own for a
-// repository in schild.yaml, in the order of their ids, with what the
+// repository in their site block, in the order of their ids, with what the
 // repository does there: off while the gateway has it off.
 func (r *RuleRegistry) websiteStates(repository rules.Repository, mode string) []ruleset.WebsiteState {
-	if r.options.Websites == nil {
-		return nil
-	}
-	cfg := r.options.Site()
-	if len(cfg.Websites) == 0 {
-		return nil
-	}
-	ids := r.options.Websites()
-	sort.Strings(ids)
+	websites := r.options.Websites()
 	var out []ruleset.WebsiteState
-	for _, id := range ids {
-		w, ok := cfg.Websites[id]
-		if !ok {
-			continue
-		}
-		own := w.Rules.State(repository)
+	for _, id := range slices.Sorted(maps.Keys(websites.Rules)) {
+		own := websites.Rules[id].State(repository)
 		if own.IsZero() {
 			continue
 		}
-		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(cfg.RuleState(id, repository, r.State(repository)), mode).Effect})
+		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(websites.Rules[id].InForce(repository, r.State(repository)), mode).Effect})
 	}
 	return out
 }

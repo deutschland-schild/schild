@@ -65,7 +65,7 @@ export interface MockRepository {
   state_set_at?: number
   state_set_by?: Token
   last_change_at: number | null
-  /** D110: states that websites set in schild.yaml; the view adds what they do. */
+  /** D110: states that websites set in the Caddyfile; the view adds what they do. */
   websites?: { website: string, state: RuleRepositoryState }[]
   crs?: NonNullable<RuleRepository['crs']>
   crowdsec?: NonNullable<RuleRepository['crowdsec']>

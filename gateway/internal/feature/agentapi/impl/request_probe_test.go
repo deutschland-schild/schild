@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -136,8 +137,10 @@ func TestAgentRequestTestRefusals(t *testing.T) {
 // detects with the CRS passes the sample; a website with the state of the
 // gateway is blocked.
 func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
-	a := blockAgent(t, "autoblock", "websites:\n  shop.example:\n    rules:\n      crs: { state: detect }\n")
-	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a := blockAgent(t, "autoblock", "")
+	shop := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
+	shop.Rules = map[string]rules.WebsiteStates{"shop.example": {CRS: rules.StateDetect}}
+	a.h.Gateway.UseWebsites(shop)
 	read := a.token(contractapi.ScopeAgentRead, "")
 	if res := testSample(t, a, read); res.WouldBlock || res.Anomaly == 0 {
 		t.Errorf("shop.example detects with the CRS: would_block %v, anomaly %d; want false and the points of the sample", res.WouldBlock, res.Anomaly)
@@ -150,8 +153,10 @@ func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 // FEAT-02, FEAT-04: a website that has a repository off reads a sample as if those rules
 // were not loaded: no anomaly points, no matches and no exception suggestions.
 func TestAgentTestDropsMatchesOfAnOffRepository(t *testing.T) {
-	a := blockAgent(t, "autoblock", "websites:\n  shop.example:\n    rules:\n      crs: { state: off }\n")
-	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
+	a := blockAgent(t, "autoblock", "")
+	shop := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
+	shop.Rules = map[string]rules.WebsiteStates{"shop.example": {CRS: rules.StateOff}}
+	a.h.Gateway.UseWebsites(shop)
 	read := a.token(contractapi.ScopeAgentRead, "")
 	res := testSample(t, a, read)
 	if res.WouldBlock || res.Anomaly != 0 || len(res.Matches) != 0 || len(res.Suggestions) != 0 {

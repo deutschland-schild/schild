@@ -96,12 +96,12 @@ export function effectText(r: Pick<RuleRepository, 'id' | 'state' | 'effect' | '
 
 /**
  * The websites that have a state of their own for this repository (D110), one line each. The value
- * comes from schild.yaml, so the line names the file and offers no switch. A website cannot bring back
+ * comes from the Caddyfile, so the line names the file and offers no switch. A website cannot bring back
  * a repository the gateway has off: the line says so in place of a state that does nothing.
  */
 export function websiteStateLines(r: Pick<RuleRepository, 'state' | 'websites'>): { website: string, text: string }[] {
   return (r.websites ?? []).map((w) => {
-    if (w.state !== 'off' && r.state === 'off') return { website: w.website, text: `„${REPOSITORY_STATES[w.state].label}“ in schild.yaml, wirkt aber nicht, solange der Schalter hier auf „${REPOSITORY_STATES.off.label}“ steht` }
+    if (w.state !== 'off' && r.state === 'off') return { website: w.website, text: `„${REPOSITORY_STATES[w.state].label}“ im Caddyfile, wirkt aber nicht, solange der Schalter hier auf „${REPOSITORY_STATES.off.label}“ steht` }
     if (w.state === 'block' && w.effect === 'would_block') return { website: w.website, text: `„${REPOSITORY_STATES.block.label}“, im Testprofil wird nichts gesperrt` }
     return { website: w.website, text: `„${REPOSITORY_STATES[w.state].label}“` }
   })

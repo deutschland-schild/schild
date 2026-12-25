@@ -30,7 +30,7 @@ Inspects HTTP request phases 1 and 2 in-process via Coraza (`v3.8.1`) with atomi
 
 ## 3. Interfaces & Configuration
 
-- **Config:** `websites.<id>.rules.<repo>.state` in `schild.yaml`; `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms` next to the repositories in the module `waf`.
+- **Config:** `schild { rules { <repo> <state> } }` in the site block of a website; `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms` next to the repositories in the module `waf`.
 - **Config (Caddy's JSON, `apps.schild.modules.waf`):** `crs.*`, `crowdsec.*`, `local.*`.
 - **CLI:** `schild rules sync local|crowdsec`, `schild rules reset crowdsec`.
 - **APIs:** Dashboard `/api/v0/rule-repositories*`, `/api/v0/rules*`, `/api/v0/rule-exceptions*`; Agent `/agent/v0/rules*`, `/agent/v0/rules/test`, `/agent/v0/exceptions*`; Integration `/integration/v0/exceptions*`.

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract/config"
@@ -105,9 +104,6 @@ func configFromCaddyfile(cfg *config.Site, dataDir string, loaded map[string]mod
 	}
 	if n.Websites.Err != nil {
 		warnings = append(warnings, "a Caddyfile block is no website (dropped), the other websites stay: "+n.Websites.Err.Error())
-	}
-	if left := WebsiteSettingsLeft(cfg, n.Websites); len(left) > 0 {
-		warnings = append(warnings, "schild.yaml has settings under websites for "+strings.Join(left, ", ")+", and no website has that id, so they apply to no website. A website is named by the first host of its block: keep that host first, or change the id in schild.yaml")
 	}
 	var m map[string]any
 	err = json.Unmarshal(n.Ingress.JSON, &m)

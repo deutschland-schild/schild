@@ -2,7 +2,6 @@ package caddy_config
 
 import (
 	"os"
-	"sort"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -52,20 +51,4 @@ func NotDerived(w *modules.WebsitesOfConfig) bool {
 // changes nothing of it.
 func WebsiteCount(cfg *config.Site, dataDir string) int {
 	return len(DeriveWebsites(cfg, dataDir, nil).Websites)
-}
-
-// WebsiteSettingsLeft lists the ids under websites of schild.yaml that no
-// website of the config has, sorted (FEAT-02, FEAT-04, contracts/website-scope.md section
-// 3: a warning at the start and at every load, never an error). A website
-// that says `schild off` in all its site blocks counts as none: schild sees no
-// request of it.
-func WebsiteSettingsLeft(cfg *config.Site, of *modules.WebsitesOfConfig) []string {
-	var left []string
-	for id := range cfg.Websites {
-		if w, ok := of.Website(id); !ok || w.Protection == websites.Unprotected {
-			left = append(left, id)
-		}
-	}
-	sort.Strings(left)
-	return left
 }

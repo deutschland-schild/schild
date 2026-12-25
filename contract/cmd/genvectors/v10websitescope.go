@@ -176,7 +176,6 @@ func genWebsiteScopeSettings(g *gen) {
 		}
 		g.addResult(c, name, true, "", desc, ctx, mustJSON(m), m, res)
 	}
-	scope("scope-websites", "The block websites of schild.yaml holds the values of single websites.", M{"op": "scope", "path": "websites"})
 	scope("set-below-websites", "A website value is named by its path in the settings of the gateway, never by a path below websites.", M{"op": "set", "path": "websites.shop.rules.crs.state", "locked": []any{}})
 	if _, err := websites.RunScopeVector(mustJSON(M{"op": "scope", "path": "websites.shop.rules.crs.state"})); contract.CodeOf(err) != contract.CodeSchema {
 		panic(fmt.Sprintf("scope-below-websites: %v", err))

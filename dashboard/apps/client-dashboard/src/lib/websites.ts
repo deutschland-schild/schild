@@ -163,7 +163,7 @@ export function reasonText(r: WebsiteStatusReason): string {
     case 'not_ready': return `${r.node ?? 'Schild'} ist noch nicht bereit`
     case 'baseline_off': return `Grundschutz auf ${r.node ?? 'dem Server'} aus`
     case 'baseline_degraded': return 'Grundschutz eingeschränkt'
-    case 'crs_off': return 'Grundschutz für diese Website aus: OWASP CRS steht in schild.yaml auf „Aus“'
+    case 'crs_off': return 'Grundschutz für diese Website aus: OWASP CRS steht im Caddyfile auf „Aus“'
     case 'crs_detect': return 'Grundschutz für diese Website eingeschränkt: OWASP CRS erkennt hier nur'
     case 'unreachable': return `${r.node ?? 'Ein Server'} ist nicht erreichbar`
     case 'unprotected': return 'Schild prüft diese Website nicht'

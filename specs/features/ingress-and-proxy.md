@@ -41,7 +41,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 ## 3. Interfaces & Configuration
 
 - **Config (`schild.yaml`):** `ingress.caddyfile`, `ingress.storage`, `ingress.trusted_proxies`, `ingress.client_ip_headers`, `ingress.expose_server_headers`, `listen.proxy`, `listen.health`, `upstream.url`, `upstream.site_hosts`.
-- **Caddyfile:** `schild`, `schild { name <website> }`, `schild off`.
+- **Caddyfile:** `schild`, `schild { name <website> }`, `schild { rules { … } }` ([`FEAT-04`](websites-and-scope.md)), `schild off`.
 - **CLI:** `schild init --caddyfile|--upstream`, `schild run`, `schild preflight`, `schild ingress validate [--adapt-only]`, `schild reload [--force]`, `schild front`, `schild health`.
 - **Caddy plugin:** `gateway/caddyplugin/` (app module `schild`, `README.md`), built with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. `gateway/caddyplugin` alone is the core without the modules. It refuses to start without the modules `schild.hot_path` and `schild.storage`; with these two alone it starts, and nothing inspects the requests. Settings of a module that the build lacks are refused, and the module is named.
 - **Contracts:** [`contracts/ingress-order.md`](../../contracts/ingress-order.md), [`contracts/config/schild.schema.json`](../../contracts/config/schild.schema.json).

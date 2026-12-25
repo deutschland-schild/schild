@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 )
 
@@ -18,6 +19,9 @@ type WebsitesOfConfig struct {
 	// Err says why a block is no website, or why the one website "default" stands for all:
 	// the gateway serves and counts all the same.
 	Err error
+	// Rules are the states the websites set themselves for the rule repositories, by their
+	// id (contracts/website-scope.md section 3).
+	Rules map[string]rules.WebsiteStates
 }
 
 // NewWebsitesOfConfig are the websites of in. A block that is an error on its own is left

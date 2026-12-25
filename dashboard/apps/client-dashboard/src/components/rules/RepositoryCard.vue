@@ -125,7 +125,7 @@ async function doReset() {
 
       <div v-if="websites.length" class="space-y-1.5 rounded-xl border bg-muted p-3" role="status" data-testid="repository-websites">
         <p>
-          {{ websites.length === 1 ? 'Für eine Website gilt ein eigener Wert aus schild.yaml.' : `Für ${websites.length} Websites gilt ein eigener Wert aus schild.yaml.` }}
+          {{ websites.length === 1 ? 'Für eine Website gilt ein eigener Wert aus dem Caddyfile.' : `Für ${websites.length} Websites gilt ein eigener Wert aus dem Caddyfile.` }}
           Der Schalter oben gilt für alle anderen.
         </p>
         <ul class="space-y-0.5">

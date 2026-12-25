@@ -51,7 +51,6 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 		"another profile":        "node_name: web-1\nprofile: test\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 		"another peers":          "node_name: web-1\nprofile: production\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\"]\n",
 		"another proxy listener": "node_name: web-1\nprofile: production\nlisten: {proxy: \":8081\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"another website state":  "node_name: web-1\nprofile: production\nwebsites: {a.example: {rules: {crs: {state: detect}}}}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
 	} {
 		if clusterimpl.GroupConfigVersion([]byte(other), "rules") == v {
 			t.Errorf("%s: same config version", name)

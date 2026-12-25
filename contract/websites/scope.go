@@ -29,10 +29,6 @@ const (
 	KindItems  = "items"  // a list whose items name their website themselves
 )
 
-// SettingsBlock is the key of schild.yaml that holds the settings of single
-// websites, by website id.
-const SettingsBlock = "websites"
-
 // Setting is the scope and the kind of one key of schild.yaml.
 type Setting struct {
 	Path  string `json:"-"`
@@ -125,11 +121,6 @@ func kindOf(doc, node map[string]any, path string) string {
 }
 
 func settingIn(doc map[string]any, path string) (Setting, bool) {
-	// The block websites holds the values of single websites. A key below it
-	// is named by its path in the settings of the gateway.
-	if strings.HasPrefix(path, SettingsBlock+".") {
-		return Setting{}, false
-	}
 	node, scope := doc, scopeOf(doc, "")
 	for _, key := range strings.Split(path, ".") {
 		next := below(node, key)
@@ -174,9 +165,6 @@ func settingsIn(doc map[string]any) []Setting {
 			n := deref(doc, p)
 			s = scopeOf(n, s)
 			out = append(out, Setting{Path: path, Scope: s, Kind: kindOf(doc, n, path)})
-			if path == SettingsBlock {
-				continue
-			}
 			walk(n, path, s)
 		}
 	}

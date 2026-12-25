@@ -164,7 +164,7 @@ func baselineOf(codes []string, withoutCRS bool) string {
 	return gs
 }
 
-// ownCRSState is the state a website sets itself for the CRS in schild.yaml,
+// ownCRSState is the state a website sets itself for the CRS in the Caddyfile,
 // when it is in force (FEAT-02, FEAT-04, contracts/website-scope.md section 4): none
 // without one, and none while the gateway has the CRS off, which no website brings
 // back.
@@ -172,7 +172,7 @@ func (s *DashboardService) ownCRSState(website string) rules.State {
 	if state, _ := waf.CRSInForce(s.wafRules); state == rules.StateOff {
 		return rules.State{}
 	}
-	return s.config().Websites[website].Rules.CRS.State
+	return s.runningWebsites().Rules[website].CRS
 }
 
 func (s *DashboardService) summary(source string, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {

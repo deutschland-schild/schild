@@ -1,0 +1,55 @@
+package caddy_config
+
+import (
+	"maps"
+	"strings"
+	"testing"
+
+	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
+)
+
+// contracts/website-scope.md section 3: the states in the site blocks are those of the
+// website, whatever schild handler of it names them.
+func TestRulesOfWebsites(t *testing.T) {
+	const proxy = "\treverse_proxy 127.0.0.1:9\n"
+	set := func(line string) string { return "\tschild {\n\t\trules {\n\t\t\t" + line + "\n\t\t}\n\t}\n" }
+	named := func(name, line string) string { return strings.Replace(set(line), "{\n", "{\n\t\tname "+name+"\n", 1) }
+	detect := rules.WebsiteStates{CRS: rules.StateDetect}
+	for _, c := range []struct {
+		name, caddyfile string
+		want            map[string]rules.WebsiteStates
+		refused         string
+	}{
+		{name: "none", caddyfile: "http://a.example.org {\n\tschild\n" + proxy + "}\n"},
+		{name: "one website", caddyfile: "http://a.example.org, http://www.example.org {\n" + set("crs detect") + proxy + "}\nhttp://b.example.org {\n\tschild\n" + proxy + "}\n",
+			want: map[string]rules.WebsiteStates{"a.example.org": detect}},
+		{name: "a schild that names none agrees", caddyfile: "http://a.example.org {\n" + set("crs detect") + proxy + "\thandle_errors {\n\t\tschild\n\t\trespond 500\n\t}\n}\n",
+			want: map[string]rules.WebsiteStates{"a.example.org": detect}},
+		{name: "two site blocks with the same", caddyfile: "http://a.example.org {\n" + named("intranet", "crs detect") + proxy + "}\nhttp://b.example.org {\n" + named("intranet", "crs detect") + proxy + "}\n",
+			want: map[string]rules.WebsiteStates{"intranet": detect}},
+		{name: "two site blocks that differ", caddyfile: "http://a.example.org {\n" + named("intranet", "crs detect") + proxy + "}\nhttp://b.example.org {\n" + named("intranet", "crs off") + proxy + "}\n",
+			refused: "the website intranet has two different"},
+		{name: "a site block without a host", caddyfile: ":8080 {\n" + set("crs detect") + proxy + "}\n", refused: "no website of its own"},
+		{name: "a named route", caddyfile: "&(app) {\n" + set("crs detect") + proxy + "}\nhttp://a.example.org {\n\tinvoke app\n}\n", refused: "several of them can use this named route"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			site := &config.Site{Ingress: config.Ingress{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", c.caddyfile)}}
+			n, err := ConfigFor{Site: site, DataDir: dir}.CheckCaddyfile(nil, nil)
+			if c.refused != "" {
+				if err == nil || !strings.Contains(err.Error(), c.refused) {
+					t.Fatalf("got %v, want an error with %q", err, c.refused)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !maps.Equal(n.Websites.Rules, c.want) {
+				t.Errorf("rules %v, want %v", n.Websites.Rules, c.want)
+			}
+		})
+	}
+}

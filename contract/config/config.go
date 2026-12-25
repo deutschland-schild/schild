@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
-	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/verify"
 )
 
@@ -39,8 +38,6 @@ type Site struct {
 	Upstream Upstream   `json:"upstream"`
 	Ingress  Ingress    `json:"ingress"`
 	Storage  Storage    `json:"storage"`
-	// Websites (D110, MVP-34): settings of single websites by website id.
-	Websites map[string]Website `json:"websites,omitempty"`
 }
 
 // Defaults of the CRS, also what the agent API and the dashboard show without the module
@@ -49,54 +46,6 @@ const (
 	DefaultParanoiaLevel           = 1
 	DefaultInboundAnomalyThreshold = 5
 )
-
-// Website is what schild.yaml sets for one website (D110, MVP-34,
-// contracts/website-scope.md section 3). A key it leaves open is the one of
-// the gateway.
-type Website struct {
-	Rules WebsiteRules `json:"rules"`
-}
-
-// WebsiteRules are the rule repositories of one website.
-type WebsiteRules struct {
-	CRS      WebsiteRuleRepository `json:"crs"`
-	Crowdsec WebsiteRuleRepository `json:"crowdsec"`
-	Local    WebsiteRuleRepository `json:"local"`
-}
-
-// WebsiteRuleRepository is one rule repository on one website.
-type WebsiteRuleRepository struct {
-	State rules.State `json:"state,omitzero"`
-}
-
-// State returns the state the website sets for a repository, none without one.
-func (r *WebsiteRules) State(repository rules.Repository) rules.State {
-	switch repository {
-	case rules.RepoCRS:
-		return r.CRS.State
-	case rules.RepoCrowdsec:
-		return r.Crowdsec.State
-	case rules.RepoLocal:
-		return r.Local.State
-	}
-	return rules.State{}
-}
-
-// RuleState is the state of a rule repository on a website: the state the
-// website sets, else gateway, the one of the gateway. website "" is a request
-// without a website. A repository the gateway has off is off on every website: the
-// one WAF instance does not load its rules.
-func (s *Site) RuleState(website string, repository rules.Repository, gateway rules.State) rules.State {
-	if gateway == rules.StateOff || website == "" {
-		return gateway
-	}
-	if w, ok := s.Websites[website]; ok {
-		if own := w.Rules.State(repository); !own.IsZero() {
-			return own
-		}
-	}
-	return gateway
-}
 
 type SiteListen struct {
 	Proxy  string `json:"proxy"`
