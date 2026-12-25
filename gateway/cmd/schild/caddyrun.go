@@ -5,10 +5,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/caddyserver/caddy/v2"
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/proxy_command"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight/impl"
@@ -54,8 +56,32 @@ func prepareCaddy() error {
 			}
 		}
 	}
+	if os.Args[1] == "reload" {
+		if err := findsGateway(os.Args[1:]); err != nil {
+			return err
+		}
+	}
 	// schild sets the memory limit itself (ADR-0003).
 	return os.Setenv("AUTOMEMLIMIT", "off")
+}
+
+// findsGateway refuses schild reload when no gateway has its admin socket in the data directory
+// of the config. Caddy would only say that it cannot open the socket, also after somebody
+// changed data_dir, which a reload cannot do.
+func findsGateway(args []string) error {
+	file, adapter := configFlags(args)
+	if adapter != "schild" || slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--address") }) {
+		return nil
+	}
+	settings, err := caddy_config.LoadSettings(file)
+	if err != nil {
+		return err
+	}
+	dir := settings.DataDirectory("")
+	if _, err := os.Stat(host_commands.SocketPath(dir)); errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("no schild runs with the data directory %s. Start schild first. If you changed data_dir or SCHILD_DATA_DIR, restart schild to apply it, or take the change back: a reload cannot change it", dir)
+	}
+	return nil // Caddy says what else is wrong
 }
 
 // oldRunFlag refuses the flags schild run had before it became Caddy's. Caddy

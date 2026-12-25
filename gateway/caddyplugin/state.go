@@ -51,6 +51,15 @@ func running(dataDir string) (found *core.Gateway) {
 	return found
 }
 
+// runsElsewhere reports whether this process has a gateway on another directory than dataDir.
+func runsElsewhere(dataDir string) (found bool) {
+	states.Range(func(key, _ any) bool {
+		found = key != dataDir
+		return !found
+	})
+	return found
+}
+
 // check checks the config, also against the gateway that runs on its data directory. It starts
 // and changes nothing.
 func (a *App) check() (err error) {
@@ -65,6 +74,11 @@ func (a *App) check() (err error) {
 		return err
 	}
 	a.dataDir = a.DataDirectory("")
+	if runsElsewhere(a.dataDir) {
+		// Another directory is another gateway: it would start without the database and the
+		// counters of the one that runs, which would stop.
+		return &core.StartOnlyError{Keys: []string{"data_dir"}}
+	}
 	if a.Caddyfile != nil {
 		if err := (caddy_config.ConfigFor{Caddyfile: a.Caddyfile.File, DataDir: a.dataDir, Loaded: a.modules.Factories}).CheckSites(a.Caddyfile); err != nil {
 			return err

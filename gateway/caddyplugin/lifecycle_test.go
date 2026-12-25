@@ -1,7 +1,9 @@
 package caddyplugin
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -369,6 +371,29 @@ func TestChangedConfigKeepsTheState(t *testing.T) {
 		t.Fatal("the instance did not stop with the last config")
 	}
 	waitNoSchildGoroutines(t, 60*time.Second)
+}
+
+// TestReloadRefusesAnotherDataDirectory: the database and the counters lie in the data
+// directory. A reload that names another one is refused by name and starts no second gateway.
+func TestReloadRefusesAnotherDataDirectory(t *testing.T) {
+	site := writeSite(t)
+	config := siteConfig(t, site.dir, nil)
+	if err := caddy.Load(config, true); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = caddy.Stop() }()
+	s1 := sessionOfPool(t, site.dataDir())
+	other := filepath.Join(site.dir, "other")
+	err := caddy.Load(bytes.ReplaceAll(config, []byte(site.dataDir()), []byte(other)), true)
+	if err == nil || !strings.Contains(err.Error(), "a reload cannot change data_dir") {
+		t.Errorf("%v, want a refusal that names data_dir", err)
+	}
+	if _, err := os.Stat(other); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the refused reload made the directory: %v", err)
+	}
+	if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {
+		t.Fatal("the refused reload stopped the instance")
+	}
 }
 
 // TestFailedLoadLeavesTheSettings: another app of the new config does not

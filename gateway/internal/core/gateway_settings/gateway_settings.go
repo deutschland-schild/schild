@@ -123,8 +123,8 @@ func (s *GatewaySettings) DataDirectory(override string) string {
 }
 
 // ChangedKeys are the settings that differ in next, sorted. Call it after SetDefaults on both.
-// Another data directory is none of them: SCHILD_DATA_DIR may win over it, and a gateway is
-// found by the directory it runs on.
+// The data directory is none of them: SCHILD_DATA_DIR may win over it. A running gateway is found
+// by its directory, so whoever looks for it notices another one.
 func (s *GatewaySettings) ChangedKeys(next *GatewaySettings) (keys []string) {
 	if s.HealthListen != next.HealthListen {
 		keys = append(keys, "health_listen")
