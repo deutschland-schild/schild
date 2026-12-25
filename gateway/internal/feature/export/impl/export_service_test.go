@@ -375,3 +375,24 @@ func TestExportNamesTheNodeOfAGroup(t *testing.T) {
 		}
 	}
 }
+
+// TestStopWithoutStartCountsWhatIsLost: records may be queued before Start. When it never comes,
+// they count as dropped.
+func TestStopWithoutStartCountsWhatIsLost(t *testing.T) {
+	m := metrics.NewMetrics()
+	s := &closingSink{blockingSink: blockingSink{name: "unused"}, closed: make(chan struct{})}
+	e := newExportServiceWithSinks(config.ExportConfig{}, "gw-1", m, nil, s)
+	for range 3 {
+		e.OnEventsStored([]*stored_events.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+	}
+	e.Stop()
+	e.Start() // too late, it does nothing
+	if n := testutil.ToFloat64(m.ExportDropped.WithLabelValues("unused")); n != 3 {
+		t.Errorf("%v records counted as dropped, want 3", n)
+	}
+	select {
+	case <-s.closed:
+	default:
+		t.Error("the sink is still open")
+	}
+}

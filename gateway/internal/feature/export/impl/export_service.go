@@ -204,6 +204,12 @@ func (e *ExportService) drainQueuesAndClose(ctx context.Context) {
 	}
 	e.queuesClosedLock.Unlock()
 	defer e.cancelSending()
+	if e.started.CompareAndSwap(false, true) { // no worker runs, and none will
+		for _, w := range e.workers {
+			w.dropQueued()
+		}
+		return
+	}
 
 	done := make(chan struct{})
 	go func() {
@@ -221,13 +227,27 @@ func (e *ExportService) drainQueuesAndClose(ctx context.Context) {
 	}
 }
 
+// dropQueued counts what is in the closed queue as dropped, and closes the sink.
+func (w *exportSinkWorker) dropQueued() {
+	dropped := 0
+	for range w.queue {
+		dropped++
+	}
+	if w.metrics != nil {
+		w.metrics.ExportDropped.WithLabelValues(w.sink.Name()).Add(float64(dropped))
+	}
+	w.closeSink()
+}
+
+func (w *exportSinkWorker) closeSink() {
+	if err := w.sink.Close(); err != nil {
+		ratelog.Warn(w.log, "export sink close", "sink", w.sink.Name(), "err", err)
+	}
+}
+
 // run sends until the queue is closed and empty. When ctx ends it drops the rest.
 func (w *exportSinkWorker) run(ctx context.Context) {
-	defer func() {
-		if err := w.sink.Close(); err != nil {
-			ratelog.Warn(w.log, "export sink close", "sink", w.sink.Name(), "err", err)
-		}
-	}()
+	defer w.closeSink()
 	w.sink.Connect(ctx)
 	flushTicker := time.NewTicker(w.flushInterval)
 	defer flushTicker.Stop()

@@ -146,6 +146,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 - Export: a NATS server that takes the connection and does not answer no longer keeps the last records from being counted as dropped when the gateway stops or reloads.
 - Export over OTLP: records the server rejects in an answer with status 200 (`partialSuccess`) count as dropped. They counted as sent.
 - Export with `ip_mode: none`: the text of the event `schild.access.prefix_locked.v1` no longer names the locked network. The event itself has it in its own field.
+- Export: records that are queued when the gateway stops before the export started count as dropped.
 
 ### Upgrade
 
