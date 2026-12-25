@@ -5,6 +5,7 @@ package apptest
 import (
 	"context"
 	"encoding/json"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -64,8 +65,8 @@ func AddWebsiteBlock(ctx context.Context, gw *core.Gateway, website, ip, reason 
 
 // RemoveWebsiteBlock is deleteBlock of the integration API.
 func RemoveWebsiteBlock(ctx context.Context, gw *core.Gateway, website, id string) (found bool, err error) {
-	found, _, err = BlockedAddressesOf(gw).Unblock(ctx, website, id)
-	return found, err
+	removal, err := BlockedAddressesOf(gw).Unblock(ctx, website, id)
+	return removal != integration.NotFound, err
 }
 
 // The store rows of the rule exceptions (tests).
@@ -81,7 +82,7 @@ func CreateRuleExceptionAs(ctx context.Context, gw *core.Gateway, req contractap
 }
 
 // RemovePortalException is removeException of the integration API.
-func RemovePortalException(ctx context.Context, gw *core.Gateway, website, key string) (found, own bool, err error) {
+func RemovePortalException(ctx context.Context, gw *core.Gateway, website, key string) (integration.Removal, error) {
 	return RuleExceptionsOf(gw).RemoveExceptionOfPortal(ctx, website, key, "test", ruleset.Actor{Kind: author.Integration, TokenID: "pk_test", Label: "portal"})
 }
 

@@ -5,6 +5,7 @@ package test
 import (
 	"context"
 	"fmt"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"net/netip"
 	"sort"
 	"strings"
@@ -226,13 +227,13 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	x, y := allow(a, "198.51.100.11"), allow(b, "198.51.100.12")
 	onBoth(t, nodes, allowKey, "two own addresses added at the same moment are not both on both gateways", ids(allowKey, sorted(first, x, y)))
 	for _, id := range []string{first, x} {
-		if ok, _, err := own(b).RemoveFromWebsite(ctx, website, id); err != nil || !ok {
-			t.Fatalf("remove %s: %v %v", id, ok, err)
+		if removal, err := own(b).RemoveFromWebsite(ctx, website, id); err != nil || removal != integration.Removed {
+			t.Fatalf("remove %s: %v %v", id, removal, err)
 		}
 	}
 	onBoth(t, nodes, allowKey, "the removal of two own addresses did not reach both gateways", ids(allowKey, y))
-	if ok, _, err := own(a).RemoveFromWebsite(ctx, website, y); err != nil || !ok {
-		t.Fatalf("remove %s: %v %v", y, ok, err)
+	if removal, err := own(a).RemoveFromWebsite(ctx, website, y); err != nil || removal != integration.Removed {
+		t.Fatalf("remove %s: %v %v", y, removal, err)
 	}
 	onBoth(t, nodes, allowKey, "the removal of the last own address did not reach both gateways", ids(allowKey, ""))
 	onBoth(t, nodes, allowKey, "an own address that was removed still passes", func(g *group_of_gateways.GroupNode) bool { return !passes(g, "198.51.100.12") })

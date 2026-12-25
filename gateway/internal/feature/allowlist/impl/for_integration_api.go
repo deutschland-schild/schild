@@ -97,13 +97,13 @@ func (s *AllowlistService) removeForPortal(w http.ResponseWriter, r *http.Reques
 	if !c.CountChange() {
 		return
 	}
-	found, own, err := s.RemoveFromWebsite(r.Context(), c.Website, id)
+	removal, err := s.RemoveFromWebsite(r.Context(), c.Website, id)
 	switch {
 	case err != nil:
 		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not remove own IP entry.")
-	case !found:
+	case removal == contract.NotFound:
 		integrationapi.Problem(w, http.StatusNotFound, "not_found", "No such own IP entry for this website.")
-	case !own:
+	case removal == contract.NotOwn:
 		integrationapi.Problem(w, http.StatusConflict, contract.CodeNotOwn, "Only own IP entries set through this API can be removed here.")
 	default:
 		w.WriteHeader(http.StatusNoContent)

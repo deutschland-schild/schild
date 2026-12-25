@@ -109,16 +109,16 @@ func (s *BlockedAddressesService) removeBlock(w http.ResponseWriter, r *http.Req
 	if !c.CountChange() {
 		return
 	}
-	found, own, err := s.Unblock(r.Context(), c.Website, id)
+	removal, err := s.Unblock(r.Context(), c.Website, id)
 	if err != nil {
 		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not remove manual block.")
 		return
 	}
-	if !found {
+	if removal == contract.NotFound {
 		integrationapi.Problem(w, http.StatusNotFound, "not_found", "No such manual block for this website.")
 		return
 	}
-	if !own {
+	if removal == contract.NotOwn {
 		integrationapi.Problem(w, http.StatusConflict, contract.CodeNotOwn, "Only manual blocks set through this API can be removed here.")
 		return
 	}

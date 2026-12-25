@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"regexp"
 	"slices"
 	"strings"
@@ -92,22 +93,22 @@ func (s *AllowlistService) AddToWebsite(ctx context.Context, e allowlist.Website
 	return e, nil
 }
 
-func (s *AllowlistService) RemoveFromWebsite(ctx context.Context, website, id string) (found, own bool, err error) {
+func (s *AllowlistService) RemoveFromWebsite(ctx context.Context, website, id string) (integration.Removal, error) {
 	s.websitesLock.Lock()
 	defer s.websitesLock.Unlock()
 	list, err := s.readWebsiteEntries(ctx)
 	if err != nil {
-		return false, false, err
+		return integration.NotFound, err
 	}
 	index := slices.IndexFunc(list, func(e allowlist.WebsiteAllowlistEntry) bool { return e.ID == id && e.Website == website })
 	if index < 0 {
-		return false, false, nil
+		return integration.NotFound, nil
 	}
 	if list[index].SetBy != author.Integration {
-		return true, false, nil
+		return integration.NotOwn, nil
 	}
 	old := allowEntryOf(&list[index])
-	return true, true, s.storeWebsiteEntries(ctx, slices.Delete(list, index, index+1), audit_log.One("allowlist.remove", id, website, old.AuditState(), nil))
+	return integration.Removed, s.storeWebsiteEntries(ctx, slices.Delete(list, index, index+1), audit_log.One("allowlist.remove", id, website, old.AuditState(), nil))
 }
 
 func (s *AllowlistService) EntriesOfWebsite(ctx context.Context, website string) []allowlist.WebsiteAllowlistEntry {

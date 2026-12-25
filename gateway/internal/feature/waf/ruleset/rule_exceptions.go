@@ -3,6 +3,7 @@ package ruleset
 import (
 	"context"
 	"fmt"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"net/http"
 	"strings"
 
@@ -27,9 +28,8 @@ type RuleExceptions interface {
 	// holds a rule of a portal says who of them set it.
 	ExceptionsOfWebsite(website string) []contractapi.RuleException
 	// RemoveExceptionOfPortal takes out of an exception of the website the rules that were
-	// set through the integration API. found is false for an unknown key and for a key
-	// of another website; own is false for an exception that holds no such rule.
-	RemoveExceptionOfPortal(ctx context.Context, website, key, reason string, by Actor) (found, own bool, err error)
+	// set through the integration API. NotOwn: it holds no such rule.
+	RemoveExceptionOfPortal(ctx context.Context, website, key, reason string, by Actor) (integration.Removal, error)
 }
 
 // ErrExceptionRefused is the reason of a refused exception. Code is the
@@ -62,8 +62,8 @@ func (noRuleExceptions) RemoveException(context.Context, string, []string, strin
 
 func (noRuleExceptions) ExceptionsOfWebsite(string) []contractapi.RuleException { return nil }
 
-func (noRuleExceptions) RemoveExceptionOfPortal(context.Context, string, string, string, Actor) (found, own bool, err error) {
-	return false, false, nil
+func (noRuleExceptions) RemoveExceptionOfPortal(context.Context, string, string, string, Actor) (integration.Removal, error) {
+	return integration.NotFound, nil
 }
 
 // UnknownRule refuses an exception for a rule that does not run.

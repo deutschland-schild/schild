@@ -3,6 +3,7 @@ package allowlist
 import (
 	"context"
 	"errors"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
@@ -19,9 +20,8 @@ type WebsiteEntries interface {
 	// AddToWebsite stores e for e.Website and puts it in force. It returns
 	// ErrWebsiteAllowlistFull when the website has the maximum.
 	AddToWebsite(ctx context.Context, e WebsiteAllowlistEntry) (WebsiteAllowlistEntry, error)
-	// RemoveFromWebsite removes an entry that a portal set. found is false for one the
-	// website does not have, own for one that was set another way: it stays.
-	RemoveFromWebsite(ctx context.Context, website, id string) (found, own bool, err error)
+	// RemoveFromWebsite removes an entry that a portal set, and leaves any other.
+	RemoveFromWebsite(ctx context.Context, website, id string) (integration.Removal, error)
 }
 
 // WebsiteAllowlistEntry is an own IP of one website as stored (FEAT-04 §5, ADR-0009).

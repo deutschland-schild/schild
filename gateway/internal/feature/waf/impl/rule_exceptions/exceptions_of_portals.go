@@ -3,6 +3,7 @@ package rule_exceptions
 import (
 	"cmp"
 	"context"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"slices"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
@@ -45,19 +46,20 @@ func (e *RuleExceptions) portalException(x contractapi.RuleException) contractap
 // RemoveExceptionOfPortal removes what the integration API (ADR-0009) set of an
 // exception of one website: the rules set through it. Rules an agent or
 // the operator set for the same value stay, and the exception stands with
-// them. found is false for an unknown key and for an exception of another
-// website: a portal cannot tell the two apart. own is false for an
-// exception that holds no rule set through the API.
-func (e *RuleExceptions) RemoveExceptionOfPortal(ctx context.Context, website, key, reason string, by ruleset.Actor) (found, own bool, err error) {
+// them. An exception that holds no rule set through the API is not the portal's own.
+func (e *RuleExceptions) RemoveExceptionOfPortal(ctx context.Context, website, key, reason string, by ruleset.Actor) (integration.Removal, error) {
 	e.lock.Lock()
 	defer e.lock.Unlock()
 	x, ok := exceptionOf(e.exceptions, key)
 	if !ok || x.Website != website {
-		return false, false, nil
+		return integration.NotFound, nil
 	}
-	ok, err = e.removeGrantsLocked(ctx, x, func(g contractapi.ExceptionGrant) bool { return g.SetBy == author.Integration },
+	removed, err := e.removeGrantsLocked(ctx, x, func(g contractapi.ExceptionGrant) bool { return g.SetBy == author.Integration },
 		reason, by)
-	return true, ok, err
+	if err != nil || !removed {
+		return integration.NotOwn, err
+	}
+	return integration.Removed, nil
 }
 
 // ExceptionsOfWebsite are the exceptions of one website, as a portal reads

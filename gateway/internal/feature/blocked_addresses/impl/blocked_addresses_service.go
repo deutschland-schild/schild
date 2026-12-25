@@ -115,25 +115,25 @@ func (s *BlockedAddressesService) Block(ctx context.Context, b blocked_addresses
 	return b, nil
 }
 
-func (s *BlockedAddressesService) Unblock(ctx context.Context, website, id string) (found, own bool, err error) {
+func (s *BlockedAddressesService) Unblock(ctx context.Context, website, id string) (contract.Removal, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
 	list, err := storedBlocks(ctx, s.store)
 	if err != nil {
-		return false, false, err
+		return contract.NotFound, err
 	}
 	now := time.Now().UTC()
 	i := slices.IndexFunc(list, func(b blocked_addresses.BlockedAddress) bool {
 		return b.ID == id && b.Website == website && !b.Expired(now)
 	})
 	if i < 0 {
-		return false, false, nil
+		return contract.NotFound, nil
 	}
 	old := list[i]
 	if old.SetBy != author.Integration {
-		return true, false, nil
+		return contract.NotOwn, nil
 	}
-	return true, true, s.storeAndPutInForce(ctx, slices.Delete(list, i, i+1), audit_log.One("block.lift", old.ID, website,
+	return contract.Removed, s.storeAndPutInForce(ctx, slices.Delete(list, i, i+1), audit_log.One("block.lift", old.ID, website,
 		map[string]any{"client": clientOf(old), "until": old.Until.Format(time.RFC3339)}, nil))
 }
 

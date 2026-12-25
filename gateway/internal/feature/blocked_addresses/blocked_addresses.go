@@ -3,6 +3,7 @@ package blocked_addresses
 import (
 	"context"
 	"errors"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"time"
 )
 
@@ -14,9 +15,8 @@ type BlockedAddresses interface {
 	// Block stores b for d from now on, and returns it with its id and
 	// its times. ErrTooManyBlocks: the website has the most it may have.
 	Block(ctx context.Context, b BlockedAddress, d time.Duration) (BlockedAddress, error)
-	// Unblock: own is false for a block that was not set through the
-	// integration API. It stays.
-	Unblock(ctx context.Context, website, id string) (found, own bool, err error)
+	// Unblock removes a block that a portal set, and leaves any other.
+	Unblock(ctx context.Context, website, id string) (integration.Removal, error)
 }
 
 // ErrTooManyBlocks refuses a further block for a website.

@@ -127,13 +127,13 @@ func (s *IntegrationAPIService) removeException(w http.ResponseWriter, r *http.R
 	if !s.countChange(w, r) {
 		return
 	}
-	found, own, err := s.exceptions.RemoveExceptionOfPortal(r.Context(), caller.session.Website, key, in.Reason, caller.asActor())
+	removal, err := s.exceptions.RemoveExceptionOfPortal(r.Context(), caller.session.Website, key, in.Reason, caller.asActor())
 	switch {
 	case err != nil:
 		s.writeExceptionProblem(w, err)
-	case !found:
+	case removal == contract.NotFound:
 		notFound()
-	case !own:
+	case removal == contract.NotOwn:
 		writeProblem(w, http.StatusConflict, contract.CodeNotOwn, "The operator set this exception. This API removes only what was set through it.")
 	default:
 		w.WriteHeader(http.StatusNoContent)

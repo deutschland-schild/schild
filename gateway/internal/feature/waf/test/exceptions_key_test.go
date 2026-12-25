@@ -5,6 +5,7 @@ package test
 import (
 	"context"
 	"encoding/json"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -245,8 +246,8 @@ func TestAPortalRemovesTheRulesItSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found, own, _ := apptest.RemovePortalException(ctx, h.Gateway, "shop.example", x.Key); !found || own {
-		t.Fatalf("a portal removed an exception of the operator: found %v own %v", found, own)
+	if removal, _ := apptest.RemovePortalException(ctx, h.Gateway, "shop.example", x.Key); removal != integration.NotOwn {
+		t.Fatalf("a portal removed an exception of the operator: %v", removal)
 	}
 	req := shopReq("ARGS:message", "942100")
 	req.Reason = "asked by the shop"
@@ -260,11 +261,11 @@ func TestAPortalRemovesTheRulesItSet(t *testing.T) {
 	if got := apptest.RuleExceptionsOf(h.Gateway).AllExceptions()[0]; got.SetBy != author.Dashboard || got.Reason != x.Reason {
 		t.Fatalf("the operator reads %+v", got)
 	}
-	if found, own, _ := apptest.RemovePortalException(ctx, h.Gateway, "other.example", x.Key); found || own {
+	if removal, _ := apptest.RemovePortalException(ctx, h.Gateway, "other.example", x.Key); removal != integration.NotFound {
 		t.Fatal("a portal of another website found the exception")
 	}
-	if found, own, err := apptest.RemovePortalException(ctx, h.Gateway, "shop.example", x.Key); !found || !own || err != nil {
-		t.Fatalf("the portal removes its rule: %v %v %v", found, own, err)
+	if removal, err := apptest.RemovePortalException(ctx, h.Gateway, "shop.example", x.Key); removal != integration.Removed || err != nil {
+		t.Fatalf("the portal removes its rule: %v %v", removal, err)
 	}
 	list := apptest.PortalExceptions(ctx, h.Gateway, "shop.example")
 	if len(list) != 1 || list[0].SetBy != author.Dashboard || strings.Join(list[0].Rules, ",") != "941100" {
