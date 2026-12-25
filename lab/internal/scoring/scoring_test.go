@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/lab/internal/queue"
 	"github.com/deutschland-schild/schild/lab/internal/store"
 )
@@ -42,7 +43,7 @@ func put(t *testing.T, q *queue.Queue, issuer, key string, s msg.Signal) {
 func sig(action, reqsig string, score int) msg.Signal {
 	return msg.Signal{Schema: msg.SchemaSignal, ID: msg.NewID(), Kind: "tip", TimeBucket: msg.TimeBucket(time.Now(), 5), ActionSig: action,
 		RequestSig: reqsig, WAFRules: []int{1}, Score: score, Category: "sqli",
-		Origin: msg.Origin{Country: "DE", ASN: 64496, NetClass: "hosting", Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "curl", Major: 8}}
+		Origin: msg.Origin{Country: "DE", ASN: 64496, NetClass: netclass.Hosting, Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "curl", Major: 8}}
 }
 
 func drain(t *testing.T, s *Scorer) {
