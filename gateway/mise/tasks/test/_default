@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Vet and all tests, as dev and as release build"
+#MISE wait_for=['//contract:test', '//lab:test', '//relay:test', '//tests/testlab:test', '//tests/adversaries:test']
+# It waits for the other tests of a run: some of its own measure time.
+#USAGE flag "--full" help="Also the load and performance tests. They need a quiet machine"
+set -euo pipefail
+
+. mise/lib/go-test.sh
+# Without -short the load and performance tests run too.
+short=-short
+if ${usage_full:-false}; then short=; fi
+
+go vet ./...
+go vet -tags release ./...
+go_test_gateway ${short:+"$short"}
+go test -timeout "$package_timeout" ${short:+"$short"} -tags release ./internal/core ./internal/core/test

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Coraza accepts every valid SecLang vector"
+set -euo pipefail
+
+go test -count=1 -run 'TestCoraza|TestCRSLoadsAndScores|TestArgumentsLimit' -v ./internal/feature/waf/impl/engine

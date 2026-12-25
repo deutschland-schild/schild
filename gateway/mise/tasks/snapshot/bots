@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Get the bot catalogue again from the network"
+set -euo pipefail
+
+go run ./internal/feature/bots/gen -out internal/feature/bots/impl/catalogue.json

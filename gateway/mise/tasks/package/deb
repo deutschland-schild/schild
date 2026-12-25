@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Debian package into bin/"
+#MISE depends=[':package:tarball {{usage.version}}']
+#USAGE arg "[version]" default="0.0.0-dev" help="Version of the package"
+set -euo pipefail
+
+cd ..
+arch=$(docker version -f '{{.Server.Arch}}')
+gateway/deploy/release/deb.sh "$usage_version" "$arch" "bin/schild_${usage_version}_linux_$arch.tar.gz" bin

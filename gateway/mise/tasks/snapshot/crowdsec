@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Get the CrowdSec rules again from the public hub"
+set -euo pipefail
+
+go run ./internal/feature/waf_crowdsec/gen -out internal/feature/waf_crowdsec/snapshot.json
