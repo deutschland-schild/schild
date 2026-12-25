@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // Wave is a distributed attack that was detected (FEAT-06).
@@ -20,7 +21,7 @@ type Wave struct {
 	WAFRules                            []int
 	// Stopped are the requests the response stopped.
 	Stopped  int
-	Incident string
+	Incident decisions.Incident
 }
 
 // Active reports whether the response is enforced at t.

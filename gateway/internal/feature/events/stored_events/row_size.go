@@ -29,14 +29,14 @@ func (e *EventRow) bytes() int64 {
 	ik := int64(len(clientip.KeyOf(e.IP)))
 	rules := int64(len(store.JoinList(e.Rules)))
 	n := int64(len(e.ID)+len(e.Type)+len(e.IP)+len(e.Country)+len(e.Method)+len(e.Host)+len(e.Path)+len(e.Outcome)+
-		len(e.Incident)+len(e.Session)+len(e.UA)+len(e.Summary)+len(e.Body)+len(e.Site)) + ik + rules
+		len(e.Incident.String())+len(e.Session)+len(e.UA)+len(e.Summary)+len(e.Body)+len(e.Site)) + ik + rules
 	// Index keys: id, type, outcome, country, session, incident, ip_key
 	// twice, site three times.
-	n += int64(len(e.ID)+len(e.Type)+len(e.Outcome)+len(e.Country)+len(e.Session)+len(e.Incident)+3*len(e.Site)) + 2*ik
+	n += int64(len(e.ID)+len(e.Type)+len(e.Outcome)+len(e.Country)+len(e.Session)+len(e.Incident.String())+3*len(e.Site)) + 2*ik
 	return n + eventOverhead
 }
 
 func (in *Incident) bytes() int64 {
 	sources, _ := in.Sources.Value()
-	return int64(2*len(in.Incident)+len(in.EventID)+2*len(in.IP)+len(in.Status)+len(in.Reason)+len(sources.(string))+2*len(in.Site)) + incidentOverhead
+	return int64(2*len(in.Incident.String())+len(in.EventID)+2*len(in.IP)+len(in.Status)+len(in.Reason)+len(sources.(string))+2*len(in.Site)) + incidentOverhead
 }

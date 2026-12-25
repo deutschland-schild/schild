@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -42,12 +42,12 @@ func (l *Log) RunIncidents(ctx context.Context) { l.incidents.run(ctx, l.st) }
 
 func (l *Log) FlushIncidents(ctx context.Context) { l.incidents.flush(ctx) }
 
-func (l *Log) DrawIncident(client netip.Addr, rules []string, limitCode string, at time.Time) (number string, joined bool) {
+func (l *Log) DrawIncident(client netip.Addr, rules []string, limitCode string, at time.Time) (number decisions.Incident, joined bool) {
 	key := incidentKey{client: clientip.ClientKey(client), rule: storage.RuleKey(rules, limitCode)}
 	if key.client == "" {
-		return events.NewIncident(), false
+		return decisions.NewIncident(), false
 	}
-	return l.incidents.numbers.assign(key, at.UnixMilli(), events.NewIncident)
+	return l.incidents.numbers.assign(key, at.UnixMilli(), decisions.NewIncident)
 }
 
 func (l *Log) QueueIncident(incident *stored_events.Incident) { l.incidents.add(incident) }
@@ -158,7 +158,7 @@ const msgIncidentQueueFull = "incident queue full, incidents not stored"
 // once per ratelog.Interval with the number suppressed (FEAT-04 fix round 2,
 // re-measurement C: a flood wrote 589,781 lines, 89 MB in 3 min; ADR-0011
 // section 5). Lock-free and allocation-free when suppressed.
-func (l *incidentLog) drop(incident string) {
+func (l *incidentLog) drop(incident decisions.Incident) {
 	if n, ok := l.drops.Allow(l.now()); ok {
 		l.log.Warn(ratelog.Msg(msgIncidentQueueFull, n), "incident", incident)
 	}

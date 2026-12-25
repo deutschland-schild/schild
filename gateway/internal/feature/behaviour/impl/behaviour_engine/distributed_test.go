@@ -270,7 +270,7 @@ func TestShapeWaveBlocksShapeForAnySender(t *testing.T) {
 		e.Observe(rq, Outcome{Shape: sig, ShapeRules: []int{933100}})
 	}
 	inc, ok := e.ShapeBlocked(sig, c.t)
-	if !ok || inc == "" {
+	if !ok || inc.IsZero() {
 		t.Fatalf("shape not blocked: %+v", r.waves())
 	}
 	if _, ok := e.ShapeBlocked("sha256:"+fmt.Sprintf("%064x", 43), c.t); ok {

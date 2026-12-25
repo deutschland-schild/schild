@@ -10,6 +10,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -89,7 +90,7 @@ func TestOverviewWireTypes(t *testing.T) {
 			{T: "2026-10-29T09:00:00Z", Until: "2026-10-29T09:03:00Z", Kind: AnnMonitoringGap}}}, AnnotationList{}},
 		{"AlertFeed", AlertFeed{Site: "verein.example", Filters: []string{"net_class:hosting"}, Items: []AlertItem{
 			{T: "2026-10-29T11:59:58Z", EventID: "f2064730-835b-4d96-b173-d92534ccd620", Kind: "waf", Outcome: "blocked", Category: RuleCategory("930120"), Rules: []string{"930120"},
-				Path: "/wp-login.php", Country: "NL", NetClass: "hosting", ClientPseudonym: "p1-0011223344556677", Incident: "K7QM-4XWD"},
+				Path: "/wp-login.php", Country: "NL", NetClass: "hosting", ClientPseudonym: "p1-0011223344556677", Incident: decisions.IncidentOfRecord("K7QM-4XWD")},
 			{T: "2026-10-29T11:58:00Z", EventID: "0c1a5c6e-8f0b-4e6a-9d55-2f6d7c1e4b11", Kind: "behaviour", Outcome: "would_block", Category: "behaviour", Scenario: "login_bruteforce",
 				Path: "/wp-login.php", Country: "DE", NetClass: "residential"}}}, AlertFeed{}},
 	} {

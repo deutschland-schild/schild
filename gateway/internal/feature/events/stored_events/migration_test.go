@@ -33,7 +33,7 @@ func TestSourcesOfEarlierIncidents(t *testing.T) {
 	}
 	migrate(t, s.DB())
 	for incident, sources := range want {
-		in, err := stored_events.GetIncident(t.Context(), s, incident)
+		in, err := stored_events.GetIncident(t.Context(), s, decisions.IncidentOfRecord(incident))
 		if err != nil || !slices.Equal(in.Sources, sources) {
 			t.Errorf("%s: %+v (%v), want %v", incident, in, err, sources)
 		}

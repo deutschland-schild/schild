@@ -24,7 +24,7 @@ func mustKey(t *testing.T, ip string) Key {
 	return k
 }
 
-func makeBlockRecord(t *testing.T, origin, incident, ip string, bits int, source decisions.Source, since, until time.Time, node string) *contract.Record {
+func makeBlockRecord(t *testing.T, origin string, incident decisions.Incident, ip string, bits int, source decisions.Source, since, until time.Time, node string) *contract.Record {
 	t.Helper()
 	payload, err := json.Marshal(&contract.IncidentBlock{
 		Client:    ip,
@@ -44,7 +44,7 @@ func makeBlockRecord(t *testing.T, origin, incident, ip string, bits int, source
 	}
 	return &contract.Record{
 		Class:   contract.ClassIncidentBlocks,
-		ID:      incident,
+		ID:      incident.String(),
 		Origin:  origin,
 		Expires: contract.TimeText(until),
 		Data:    base64.StdEncoding.EncodeToString(payload),
@@ -132,13 +132,13 @@ func TestIsExcepted(t *testing.T) {
 func TestDecodeBlockRecordValidLiftIDAndHashedBlocks(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	rec := makeBlockRecord(t, "node-a", "AAAA-AAA2", "203.0.113.30", 32, decisions.Behaviour("scan"), now, now.Add(15*time.Minute), "web-1")
+	rec := makeBlockRecord(t, "node-a", decisions.IncidentOfRecord("AAAA-AAA2"), "203.0.113.30", 32, decisions.Behaviour("scan"), now, now.Add(15*time.Minute), "web-1")
 
 	b, ok := decodeBlockRecord(rec, "node-a")
 	if !ok {
 		t.Fatal("DecodeBlockRecord failed on valid record")
 	}
-	if !b.Self || b.Source != decisions.Behaviour("scan") || b.Incident != "AAAA-AAA2" || b.Duration != 15*time.Minute || b.Node != "web-1" {
+	if !b.Self || b.Source != decisions.Behaviour("scan") || b.Incident != decisions.IncidentOfRecord("AAAA-AAA2") || b.Duration != 15*time.Minute || b.Node != "web-1" {
 		t.Fatalf("unexpected decoded block: %+v", b)
 	}
 
@@ -156,10 +156,10 @@ func TestDecodeBlockRecordValidLiftIDAndHashedBlocks(t *testing.T) {
 		t.Error("wrong class must not decode")
 	}
 
-	if !ValidLiftID("AAAA-AAA2") {
+	if !ValidLiftID(decisions.IncidentOfRecord("AAAA-AAA2")) {
 		t.Error("expected AAAA-AAA2 to be a valid lift ID")
 	}
-	if ValidLiftID("no incident number") || ValidLiftID("") {
+	if ValidLiftID(decisions.IncidentOfRecord("no incident number")) || ValidLiftID(decisions.Incident{}) {
 		t.Error("expected invalid lift IDs to be rejected")
 	}
 
@@ -174,11 +174,11 @@ func TestDecodeBlockRecordValidLiftIDAndHashedBlocks(t *testing.T) {
 	}
 
 	// HashedBlocks filters expired records and returns earliest live expiry.
-	recExpired := makeBlockRecord(t, "node-a", "AAAA-AAA3", "203.0.113.31", 32, decisions.Dashboard, now.Add(-10*time.Minute), now, "web-1")
-	recLater := makeBlockRecord(t, "node-b", "AAAA-AAA4", "203.0.113.32", 32, decisions.Dashboard, now, now.Add(30*time.Minute), "web-2")
+	recExpired := makeBlockRecord(t, "node-a", decisions.IncidentOfRecord("AAAA-AAA3"), "203.0.113.31", 32, decisions.Dashboard, now.Add(-10*time.Minute), now, "web-1")
+	recLater := makeBlockRecord(t, "node-b", decisions.IncidentOfRecord("AAAA-AAA4"), "203.0.113.32", 32, decisions.Dashboard, now, now.Add(30*time.Minute), "web-2")
 	ids, ends := HashedBlocks([]*contract.Record{recExpired, recLater, rec}, "node-a", now)
-	slices.Sort(ids)
-	if !slices.Equal(ids, []string{"AAAA-AAA2", "AAAA-AAA4"}) {
+	slices.SortFunc(ids, decisions.Incident.Compare)
+	if !slices.Equal(ids, []decisions.Incident{decisions.IncidentOfRecord("AAAA-AAA2"), decisions.IncidentOfRecord("AAAA-AAA4")}) {
 		t.Errorf("HashedBlocks ids = %v, want [AAAA-AAA2 AAAA-AAA4]", ids)
 	}
 	if !ends.Equal(now.Add(15 * time.Minute)) {
@@ -196,16 +196,16 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 	key := mustKey(t, ip)
 
 	// 1. Expired record -> HoldIgnore.
-	expired := makeBlockRecord(t, otherOrigin, "BBBB-AAA2", ip, 32, decisions.Dashboard, now.Add(-5*time.Minute), now, "web-2")
+	expired := makeBlockRecord(t, otherOrigin, decisions.IncidentOfRecord("BBBB-AAA2"), ip, 32, decisions.Dashboard, now.Add(-5*time.Minute), now, "web-2")
 	if dec := s.Hold(expired, selfOrigin, HoldOptions{}); dec.Action != HoldIgnore {
 		t.Fatalf("expired record action = %v, want HoldIgnore", dec.Action)
 	}
 
 	// 2. Normal foreign record -> HoldStored, NewForeign=true.
-	fresh := makeBlockRecord(t, otherOrigin, "BBBB-AAA3", ip, 32, decisions.Dashboard, now, now.Add(15*time.Minute), "web-2")
+	fresh := makeBlockRecord(t, otherOrigin, decisions.IncidentOfRecord("BBBB-AAA3"), ip, 32, decisions.Dashboard, now, now.Add(15*time.Minute), "web-2")
 	dec := s.Hold(fresh, selfOrigin, HoldOptions{})
-	if dec.Action != HoldStored || !dec.NewForeign || s.HeldCount() != 1 || !s.IncidentKnown("BBBB-AAA3") {
-		t.Fatalf("fresh foreign record: dec=%+v held=%d known=%v", dec, s.HeldCount(), s.IncidentKnown("BBBB-AAA3"))
+	if dec.Action != HoldStored || !dec.NewForeign || s.HeldCount() != 1 || !s.IncidentKnown(decisions.IncidentOfRecord("BBBB-AAA3")) {
+		t.Fatalf("fresh foreign record: dec=%+v held=%d known=%v", dec, s.HeldCount(), s.IncidentKnown(decisions.IncidentOfRecord("BBBB-AAA3")))
 	}
 
 	// 3. Re-applying same incident -> HoldStored, NewForeign=false.
@@ -215,7 +215,7 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 	}
 
 	// 4. Cluster-lifted record -> HoldDropAndLift and removed from held; ShouldRefuse=true.
-	isLifted := func(id string) bool { return id == "BBBB-AAA3" }
+	isLifted := func(id decisions.Incident) bool { return id == decisions.IncidentOfRecord("BBBB-AAA3") }
 	if !s.ShouldRefuse(fresh, selfOrigin, isLifted) {
 		t.Error("ShouldRefuse must return true for lifted incident")
 	}
@@ -227,7 +227,7 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 	// 5. Foreign record with local LiftNoted -> HoldDropAndLift without calling TryLiftReleased.
 	calledTry := false
 	dec = s.Hold(fresh, selfOrigin, HoldOptions{
-		LiftNoted:       func(id string) bool { return id == "BBBB-AAA3" },
+		LiftNoted:       func(id decisions.Incident) bool { return id == decisions.IncidentOfRecord("BBBB-AAA3") },
 		TryLiftReleased: func(*Block) bool { calledTry = true; return true },
 	})
 	if dec.Action != HoldDropAndLift || calledTry {
@@ -255,7 +255,7 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 	}
 
 	// 7. Foreign record started in the same second as release is NOT covered -> HoldStored.
-	sameSec := makeBlockRecord(t, otherOrigin, "BBBB-AAA4", ip, 32, decisions.Dashboard, releaseTime, releaseTime.Add(15*time.Minute), "web-2")
+	sameSec := makeBlockRecord(t, otherOrigin, decisions.IncidentOfRecord("BBBB-AAA4"), ip, 32, decisions.Dashboard, releaseTime, releaseTime.Add(15*time.Minute), "web-2")
 	calledTry = false
 	dec = s.Hold(sameSec, selfOrigin, HoldOptions{
 		TryLiftReleased: func(*Block) bool { calledTry = true; return true },
@@ -270,12 +270,12 @@ func TestHoldAndShouldRefuseMatrix(t *testing.T) {
 		t.Error("ShouldRefuse must return true for erased client block within MaxClockAhead")
 	}
 	dec = s.Hold(sameSec, selfOrigin, HoldOptions{})
-	if dec.Action != HoldDropAndForget || s.Held("BBBB-AAA4") != nil {
-		t.Fatalf("erased record: dec=%+v held=%v", dec, s.Held("BBBB-AAA4"))
+	if dec.Action != HoldDropAndForget || s.Held(decisions.IncidentOfRecord("BBBB-AAA4")) != nil {
+		t.Fatalf("erased record: dec=%+v held=%v", dec, s.Held(decisions.IncidentOfRecord("BBBB-AAA4")))
 	}
 
 	// 9. Block strictly after erasure + MaxClockAhead stands.
-	afterErase := makeBlockRecord(t, otherOrigin, "BBBB-AAA5", ip, 32, decisions.Dashboard, now.Add(contract.MaxClockAhead+2*time.Second), now.Add(30*time.Minute), "web-2")
+	afterErase := makeBlockRecord(t, otherOrigin, decisions.IncidentOfRecord("BBBB-AAA5"), ip, 32, decisions.Dashboard, now.Add(contract.MaxClockAhead+2*time.Second), now.Add(30*time.Minute), "web-2")
 	if s.ShouldRefuse(afterErase, selfOrigin, nil) {
 		t.Error("ShouldRefuse must return false for block strictly after erasure+MaxClockAhead")
 	}
@@ -291,31 +291,31 @@ func TestSelectToStartWinnerAndTieBreak(t *testing.T) {
 	s := newState(func() time.Time { return now })
 	key := mustKey(t, "203.0.113.50")
 
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA9", Source: decisions.Behaviour("scan"), Until: now.Add(20 * time.Minute)})
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA2", Source: decisions.Behaviour("scan"), Until: now.Add(20 * time.Minute)})
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA1", Source: decisions.Behaviour("scan"), Until: now.Add(10 * time.Minute)})
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-AAA0", Source: decisions.Behaviour("scan"), Until: now.Add(-1 * time.Minute)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("CCCC-AAA9"), Source: decisions.Behaviour("scan"), Until: now.Add(20 * time.Minute)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("CCCC-AAA2"), Source: decisions.Behaviour("scan"), Until: now.Add(20 * time.Minute)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("CCCC-AAA1"), Source: decisions.Behaviour("scan"), Until: now.Add(10 * time.Minute)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("CCCC-AAA0"), Source: decisions.Behaviour("scan"), Until: now.Add(-1 * time.Minute)})
 
 	// Latest Until wins (20m), tie-broken by smallest incident ID (CCCC-AAA2 < CCCC-AAA9).
 	got := s.SelectToStart(key, StartOptions{})
-	if got == nil || got.Incident != "CCCC-AAA2" {
+	if got == nil || got.Incident != decisions.IncidentOfRecord("CCCC-AAA2") {
 		t.Fatalf("SelectToStart = %+v, want CCCC-AAA2", got)
 	}
 
 	// If CCCC-AAA2 is lift-noted, CCCC-AAA9 wins.
 	got = s.SelectToStart(key, StartOptions{
-		LiftNoted: func(id string) bool { return id == "CCCC-AAA2" },
+		LiftNoted: func(id decisions.Incident) bool { return id == decisions.IncidentOfRecord("CCCC-AAA2") },
 	})
-	if got == nil || got.Incident != "CCCC-AAA9" {
+	if got == nil || got.Incident != decisions.IncidentOfRecord("CCCC-AAA9") {
 		t.Fatalf("SelectToStart with liftNoted = %+v, want CCCC-AAA9", got)
 	}
 
 	// Exception skips scenario blocks, but allows own dashboard block.
-	s.Put(&Block{Key: key, Bits: 32, Incident: "CCCC-DASH", Source: decisions.Dashboard, Until: now.Add(5 * time.Minute), Self: true})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("CCCC-DASH"), Source: decisions.Dashboard, Until: now.Add(5 * time.Minute), Self: true})
 	got = s.SelectToStart(key, StartOptions{
 		HasException: func(_ netip.Addr, src decisions.Source, _ time.Time) bool { return src == decisions.AnyBehaviour },
 	})
-	if got == nil || got.Incident != "CCCC-DASH" {
+	if got == nil || got.Incident != decisions.IncidentOfRecord("CCCC-DASH") {
 		t.Fatalf("SelectToStart under exception = %+v, want own dashboard block CCCC-DASH", got)
 	}
 }
@@ -382,14 +382,14 @@ func TestErasureClockBoundPruneAndApply(t *testing.T) {
 	}
 
 	// ApplyErasure drops blocks covered by erasure and keeps newer ones.
-	s.Put(&Block{Key: key, Bits: 32, Incident: "ERAS-OLD1", Since: at.Add(-time.Minute), Until: at.Add(2 * time.Hour)})
-	s.Put(&Block{Key: key, Bits: 32, Incident: "ERAS-NEW1", Since: at.Add(contract.MaxClockAhead + 2*time.Second), Until: at.Add(2 * time.Hour)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("ERAS-OLD1"), Since: at.Add(-time.Minute), Until: at.Add(2 * time.Hour)})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("ERAS-NEW1"), Since: at.Add(contract.MaxClockAhead + 2*time.Second), Until: at.Add(2 * time.Hour)})
 	dropped := s.ApplyErasure(key)
-	if len(dropped) != 1 || dropped[0].Incident != "ERAS-OLD1" {
+	if len(dropped) != 1 || dropped[0].Incident != decisions.IncidentOfRecord("ERAS-OLD1") {
 		t.Fatalf("ApplyErasure dropped %+v, want [ERAS-OLD1]", dropped)
 	}
-	if s.Held("ERAS-OLD1") != nil || s.Held("ERAS-NEW1") == nil {
-		t.Fatalf("after ApplyErasure: old=%v new=%v", s.Held("ERAS-OLD1"), s.Held("ERAS-NEW1"))
+	if s.Held(decisions.IncidentOfRecord("ERAS-OLD1")) != nil || s.Held(decisions.IncidentOfRecord("ERAS-NEW1")) == nil {
+		t.Fatalf("after ApplyErasure: old=%v new=%v", s.Held(decisions.IncidentOfRecord("ERAS-OLD1")), s.Held(decisions.IncidentOfRecord("ERAS-NEW1")))
 	}
 
 	// pruneErased respects erasurePruneInterval and removes expired entries.
@@ -410,45 +410,45 @@ func TestClientIncidentsResolveAndKnownNumbers(t *testing.T) {
 	s := newState(func() time.Time { return now })
 	key := mustKey(t, "203.0.113.80")
 
-	s.Put(&Block{Key: key, Bits: 32, Incident: "DDDD-AAA3", Until: now.Add(10 * time.Minute), Node: "web-1", Self: true})
-	s.Put(&Block{Key: key, Bits: 32, Incident: "DDDD-AAA2", Until: now.Add(10 * time.Minute), Node: "web-2", Self: false})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("DDDD-AAA3"), Until: now.Add(10 * time.Minute), Node: "web-1", Self: true})
+	s.Put(&Block{Key: key, Bits: 32, Incident: decisions.IncidentOfRecord("DDDD-AAA2"), Until: now.Add(10 * time.Minute), Node: "web-2", Self: false})
 
-	got := s.ClientIncidents(key, "DDDD-AAA2")
-	if !slices.Equal(got, []string{"DDDD-AAA2", "DDDD-AAA3"}) {
+	got := s.ClientIncidents(key, decisions.IncidentOfRecord("DDDD-AAA2"))
+	if !slices.Equal(got, []decisions.Incident{decisions.IncidentOfRecord("DDDD-AAA2"), decisions.IncidentOfRecord("DDDD-AAA3")}) {
 		t.Errorf("ClientIncidents dedup = %v, want [DDDD-AAA2 DDDD-AAA3]", got)
 	}
-	got = s.ClientIncidents(key, "DDDD-AAA1")
-	if !slices.Equal(got, []string{"DDDD-AAA1", "DDDD-AAA2", "DDDD-AAA3"}) {
+	got = s.ClientIncidents(key, decisions.IncidentOfRecord("DDDD-AAA1"))
+	if !slices.Equal(got, []decisions.Incident{decisions.IncidentOfRecord("DDDD-AAA1"), decisions.IncidentOfRecord("DDDD-AAA2"), decisions.IncidentOfRecord("DDDD-AAA3")}) {
 		t.Errorf("ClientIncidents merge = %v, want [DDDD-AAA1 DDDD-AAA2 DDDD-AAA3]", got)
 	}
 
 	// ResolveIncidentKey priority: engine > held > stored IP.
 	otherKey := mustKey(t, "203.0.113.81")
-	if k, ok := s.ResolveIncidentKey("DDDD-AAA2", otherKey, true, "203.0.113.82"); !ok || k != otherKey {
+	if k, ok := s.ResolveIncidentKey(decisions.IncidentOfRecord("DDDD-AAA2"), otherKey, true, "203.0.113.82"); !ok || k != otherKey {
 		t.Errorf("ResolveIncidentKey engine priority = (%v, %v), want %v", k, ok, otherKey)
 	}
-	if k, ok := s.ResolveIncidentKey("DDDD-AAA2", Key{}, false, "203.0.113.82"); !ok || k != key {
+	if k, ok := s.ResolveIncidentKey(decisions.IncidentOfRecord("DDDD-AAA2"), Key{}, false, "203.0.113.82"); !ok || k != key {
 		t.Errorf("ResolveIncidentKey held priority = (%v, %v), want %v", k, ok, key)
 	}
-	if k, ok := s.ResolveIncidentKey("UNKNOWN", Key{}, false, "203.0.113.82"); !ok || k != mustKey(t, "203.0.113.82") {
+	if k, ok := s.ResolveIncidentKey(decisions.IncidentOfRecord("UNKNOWN"), Key{}, false, "203.0.113.82"); !ok || k != mustKey(t, "203.0.113.82") {
 		t.Errorf("ResolveIncidentKey stored fallback = (%v, %v)", k, ok)
 	}
-	if _, ok := s.ResolveIncidentKey("UNKNOWN", Key{}, false, ""); ok {
+	if _, ok := s.ResolveIncidentKey(decisions.IncidentOfRecord("UNKNOWN"), Key{}, false, ""); ok {
 		t.Error("ResolveIncidentKey with nothing known must return false")
 	}
 
 	// IncidentKnown stays true while lifted even after Remove, and clears on pruneExpired.
-	s.NoteLift("DDDD-AAA2", now.Add(5*time.Minute))
-	s.Remove("DDDD-AAA2")
-	if !s.IncidentKnown("DDDD-AAA2") {
+	s.NoteLift(decisions.IncidentOfRecord("DDDD-AAA2"), now.Add(5*time.Minute))
+	s.Remove(decisions.IncidentOfRecord("DDDD-AAA2"))
+	if !s.IncidentKnown(decisions.IncidentOfRecord("DDDD-AAA2")) {
 		t.Error("lifted incident must remain known after Remove")
 	}
-	s.Remove("DDDD-AAA3")
-	if s.IncidentKnown("DDDD-AAA3") {
+	s.Remove(decisions.IncidentOfRecord("DDDD-AAA3"))
+	if s.IncidentKnown(decisions.IncidentOfRecord("DDDD-AAA3")) {
 		t.Error("non-lifted incident must be forgotten after Remove")
 	}
 	s.pruneExpired(now.Add(5 * time.Minute))
-	if s.IncidentKnown("DDDD-AAA2") {
+	if s.IncidentKnown(decisions.IncidentOfRecord("DDDD-AAA2")) {
 		t.Error("expired lift must clear IncidentKnown")
 	}
 }
@@ -469,46 +469,46 @@ func TestReconcileRuleMatrix(t *testing.T) {
 	kStartMe := mustKey(t, "203.0.113.109")
 
 	s.NoteErased(kErased, now, now.Add(time.Hour))
-	s.NoteLift("RECN-LIFT", now.Add(time.Hour))
-	s.Put(&Block{Key: kExcepted, Bits: 32, Incident: "RECN-EXCP", Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
-	s.Put(&Block{Key: kOwnDash, Bits: 32, Incident: "RECN-DASH", Source: decisions.Dashboard, Until: now.Add(15 * time.Minute), Self: true})
-	s.Put(&Block{Key: kTakenHeld, Bits: 32, Incident: "RECN-HOLD", Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
-	s.Put(&Block{Key: kStartMe, Bits: 32, Incident: "RECN-STRT", Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
+	s.NoteLift(decisions.IncidentOfRecord("RECN-LIFT"), now.Add(time.Hour))
+	s.Put(&Block{Key: kExcepted, Bits: 32, Incident: decisions.IncidentOfRecord("RECN-EXCP"), Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
+	s.Put(&Block{Key: kOwnDash, Bits: 32, Incident: decisions.IncidentOfRecord("RECN-DASH"), Source: decisions.Dashboard, Until: now.Add(15 * time.Minute), Self: true})
+	s.Put(&Block{Key: kTakenHeld, Bits: 32, Incident: decisions.IncidentOfRecord("RECN-HOLD"), Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
+	s.Put(&Block{Key: kStartMe, Bits: 32, Incident: decisions.IncidentOfRecord("RECN-STRT"), Source: decisions.Behaviour("scan"), Until: now.Add(15 * time.Minute)})
 	// Expired held block should be pruned before computing StartClients.
-	s.Put(&Block{Key: mustKey(t, "203.0.113.110"), Bits: 32, Incident: "RECN-EXPD", Source: decisions.Behaviour("scan"), Until: now.Add(-time.Second)})
+	s.Put(&Block{Key: mustKey(t, "203.0.113.110"), Bits: 32, Incident: decisions.IncidentOfRecord("RECN-EXPD"), Source: decisions.Behaviour("scan"), Until: now.Add(-time.Second)})
 
 	plan := s.Reconcile(ReconcileOptions{
 		NodeName:         "web-1",
 		LiftsWaiting:     true,
-		LiftNoted:        func(id string) bool { return id == "RECN-NOTE" },
+		LiftNoted:        func(id decisions.Incident) bool { return id == decisions.IncidentOfRecord("RECN-NOTE") },
 		HasAnyExceptions: true,
 		HasException: func(addr netip.Addr, src decisions.Source, _ time.Time) bool {
 			return (addr == kExcepted.Addr() || addr == kOwnDash.Addr()) && src == decisions.AnyBehaviour
 		},
 		Running: []behaviour.Block{
-			{Key: kErased, Incident: "RECN-ERAS", Source: decisions.Behaviour("scan"), Since: now.Add(-time.Second), Until: now.Add(15 * time.Minute)},
-			{Key: kLifted, Incident: "RECN-LIFT", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute)},
-			{Key: kNoted, Incident: "RECN-NOTE", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute)},
-			{Key: kExcepted, Incident: "RECN-EXCP", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
-			{Key: kOwnDash, Incident: "RECN-DASH", Source: decisions.Dashboard, Since: now, Until: now.Add(15 * time.Minute), Taken: false},
-			{Key: kTakenOrphan, Incident: "RECN-ORPH", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
-			{Key: kTakenHeld, Incident: "RECN-HOLD", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
-			{Key: kOwnNew, Incident: "RECN-NEW1", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Level: 2, Duration: 15 * time.Minute, NetClass: "hosting"},
+			{Key: kErased, Incident: decisions.IncidentOfRecord("RECN-ERAS"), Source: decisions.Behaviour("scan"), Since: now.Add(-time.Second), Until: now.Add(15 * time.Minute)},
+			{Key: kLifted, Incident: decisions.IncidentOfRecord("RECN-LIFT"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute)},
+			{Key: kNoted, Incident: decisions.IncidentOfRecord("RECN-NOTE"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute)},
+			{Key: kExcepted, Incident: decisions.IncidentOfRecord("RECN-EXCP"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
+			{Key: kOwnDash, Incident: decisions.IncidentOfRecord("RECN-DASH"), Source: decisions.Dashboard, Since: now, Until: now.Add(15 * time.Minute), Taken: false},
+			{Key: kTakenOrphan, Incident: decisions.IncidentOfRecord("RECN-ORPH"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
+			{Key: kTakenHeld, Incident: decisions.IncidentOfRecord("RECN-HOLD"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
+			{Key: kOwnNew, Incident: decisions.IncidentOfRecord("RECN-NEW1"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Level: 2, Duration: 15 * time.Minute, NetClass: "hosting"},
 			// Own block whose truncated Until <= now is skipped.
-			{Key: mustKey(t, "203.0.113.111"), Incident: "RECN-TINY", Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(200 * time.Millisecond)},
+			{Key: mustKey(t, "203.0.113.111"), Incident: decisions.IncidentOfRecord("RECN-TINY"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(200 * time.Millisecond)},
 		},
 	})
 
 	if !slices.Equal(plan.ForgetKeys, []Key{kErased}) {
 		t.Errorf("ForgetKeys = %v, want [%v]", plan.ForgetKeys, kErased)
 	}
-	if !slices.Equal(plan.LiftIncidents, []string{"RECN-LIFT", "RECN-NOTE"}) {
+	if !slices.Equal(plan.LiftIncidents, []decisions.Incident{decisions.IncidentOfRecord("RECN-LIFT"), decisions.IncidentOfRecord("RECN-NOTE")}) {
 		t.Errorf("LiftIncidents = %v, want [RECN-LIFT RECN-NOTE]", plan.LiftIncidents)
 	}
-	if !slices.Equal(plan.DropIncidents, []string{"RECN-EXCP", "RECN-ORPH"}) {
+	if !slices.Equal(plan.DropIncidents, []decisions.Incident{decisions.IncidentOfRecord("RECN-EXCP"), decisions.IncidentOfRecord("RECN-ORPH")}) {
 		t.Errorf("DropIncidents = %v, want [RECN-EXCP RECN-ORPH]", plan.DropIncidents)
 	}
-	if len(plan.Publish) != 1 || plan.Publish[0].Block.Incident != "RECN-NEW1" {
+	if len(plan.Publish) != 1 || plan.Publish[0].Block.Incident != decisions.IncidentOfRecord("RECN-NEW1") {
 		t.Fatalf("Publish = %+v, want [RECN-NEW1]", plan.Publish)
 	}
 	if got := plan.Publish[0].Record.Source; got != decisions.Behaviour("scan") {
@@ -519,7 +519,7 @@ func TestReconcileRuleMatrix(t *testing.T) {
 	if !slices.Contains(plan.StartClients, kStartMe) || !slices.Contains(plan.StartClients, kExcepted) || len(plan.StartClients) != 2 {
 		t.Errorf("StartClients = %v, want [%v %v]", plan.StartClients, kStartMe, kExcepted)
 	}
-	if s.Held("RECN-EXPD") != nil {
+	if s.Held(decisions.IncidentOfRecord("RECN-EXPD")) != nil {
 		t.Error("expired held block was not pruned")
 	}
 
@@ -540,7 +540,7 @@ func TestReconcilePublishRateAndMaxCap(t *testing.T) {
 	for i := range running {
 		running[i] = behaviour.Block{
 			Key:      mustKey(t, fmt.Sprintf("198.18.1.%d", i+1)),
-			Incident: fmt.Sprintf("RATE-%04d", i+1),
+			Incident: decisions.IncidentOfRecord(fmt.Sprintf("RATE-%04d", i+1)),
 			Source:   decisions.Behaviour("scan"),
 			Since:    now,
 			Until:    now.Add(15 * time.Minute),
@@ -563,7 +563,7 @@ func TestReconcilePublishRateAndMaxCap(t *testing.T) {
 	// 3. maxBlocks=2 with 1 held -> only 1 published.
 	s.Reset()
 	s.SetMaxBlocks(2)
-	s.Put(&Block{Key: mustKey(t, "198.18.2.1"), Bits: 32, Incident: "CAP0-0001", Until: now.Add(15 * time.Minute)})
+	s.Put(&Block{Key: mustKey(t, "198.18.2.1"), Bits: 32, Incident: decisions.IncidentOfRecord("CAP0-0001"), Until: now.Add(15 * time.Minute)})
 	plan = s.Reconcile(ReconcileOptions{NodeName: "web-1", Running: running[:3]})
 	if len(plan.Publish) != 1 || s.Waiting() != 2 {
 		t.Fatalf("max=2 with 1 held: published=%d waiting=%d, want 1 / 2", len(plan.Publish), s.Waiting())
@@ -575,7 +575,7 @@ func TestConcurrentIncidentKnownAndErasures(t *testing.T) {
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	s := newState(func() time.Time { return now })
 	key := mustKey(t, "203.0.113.200")
-	rec := makeBlockRecord(t, "other", "RACE-AAA2", "203.0.113.200", 32, decisions.Dashboard, now, now.Add(15*time.Minute), "web-2")
+	rec := makeBlockRecord(t, "other", decisions.IncidentOfRecord("RACE-AAA2"), "203.0.113.200", 32, decisions.Dashboard, now, now.Add(15*time.Minute), "web-2")
 
 	var wg sync.WaitGroup
 	wg.Add(3)
@@ -597,7 +597,7 @@ func TestConcurrentIncidentKnownAndErasures(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := 0; i < 200; i++ {
-			_ = s.IncidentKnown("RACE-AAA2")
+			_ = s.IncidentKnown(decisions.IncidentOfRecord("RACE-AAA2"))
 		}
 	}()
 	wg.Wait()

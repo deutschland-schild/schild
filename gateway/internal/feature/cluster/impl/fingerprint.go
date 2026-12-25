@@ -263,7 +263,10 @@ func (s *ClusterState) computeStateLook(ctx context.Context, now time.Time) (loo
 	before := s.statePoints(now)
 	lines := map[string][]string{}
 	blocks, ends := s.connected.Load().blocks.GroupBlocks(now)
-	if lines[stateBlocks] = blocks; !ends.IsZero() && ends.Before(until) {
+	for _, incident := range blocks {
+		lines[stateBlocks] = append(lines[stateBlocks], incident.String())
+	}
+	if !ends.IsZero() && ends.Before(until) {
 		until = ends
 	}
 	unsettled := map[string]bool{}

@@ -136,7 +136,7 @@ func TestBodyClientShare(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &p); err != nil || p.Code != bodylimit.CodeClientShare || w.Header().Get("Content-Type") != "application/problem+json" {
 		t.Fatalf("problem: %v %+v %q", err, p, w.Header().Get("Content-Type"))
 	}
-	if w.Header().Get("X-Schild-Incident") != "" || p.Incident != "" {
+	if w.Header().Get("X-Schild-Incident") != "" || !p.Incident.IsZero() {
 		t.Fatal("a refused body showed an incident")
 	}
 	if phases.Load() != before {

@@ -55,13 +55,13 @@ func BlockDurationS(netClass string, level int) int {
 // an address on the operator's allowlist is never blocked (the row is
 // dropped at load and at every allowlist change).
 type ActiveBlock struct {
-	ClientKey string           `json:"client_key"` // IPv4 address or IPv6 /64 (local only)
-	KeyBits   int              `json:"key_bits"`   // 32 or 64
-	NetClass  string           `json:"net_class"`
-	Source    decisions.Source `json:"source"`
-	Level     int              `json:"level"`
-	DurationS int              `json:"duration_s"`
-	Since     string           `json:"since"`
-	Until     string           `json:"until"`
-	Incident  string           `json:"incident"`
+	ClientKey string             `json:"client_key"` // IPv4 address or IPv6 /64 (local only)
+	KeyBits   int                `json:"key_bits"`   // 32 or 64
+	NetClass  string             `json:"net_class"`
+	Source    decisions.Source   `json:"source"`
+	Level     int                `json:"level"`
+	DurationS int                `json:"duration_s"`
+	Since     string             `json:"since"`
+	Until     string             `json:"until"`
+	Incident  decisions.Incident `json:"incident"`
 }

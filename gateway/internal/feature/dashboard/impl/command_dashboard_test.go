@@ -75,7 +75,7 @@ func seed(t *testing.T, h *apptest.Harness) {
 	}
 	now := time.Now().UTC()
 	if err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.51", KeyBits: 32, NetClass: "unknown", Source: decisions.Behaviour("login_bruteforce"),
-		Level: 1, DurationS: 600, Since: now.Format(time.RFC3339), Until: now.Add(10 * time.Minute).Format(time.RFC3339), Incident: "K7QM-4XWD"}); err != nil {
+		Level: 1, DurationS: 600, Since: now.Format(time.RFC3339), Until: now.Add(10 * time.Minute).Format(time.RFC3339), Incident: decisions.IncidentOfRecord("K7QM-4XWD")}); err != nil {
 		t.Fatal(err)
 	}
 }

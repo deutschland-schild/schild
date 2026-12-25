@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -57,14 +58,14 @@ func TestAnnotationBudget(t *testing.T) {
 	to := from.Add(24 * time.Hour)
 	// 2000 incidents in one hour, 5 more spread over the day.
 	for i := 0; i < 2000; i++ {
-		in := &stored_events.Incident{Incident: fmt.Sprintf("S-%05d", i), EventID: fmt.Sprintf("e%d", i), Time: from.Add(10*time.Hour + time.Duration(i)*1500*time.Millisecond),
+		in := &stored_events.Incident{Incident: decisions.IncidentOfRecord(fmt.Sprintf("S-%05d", i)), EventID: fmt.Sprintf("e%d", i), Time: from.Add(10*time.Hour + time.Duration(i)*1500*time.Millisecond),
 			IP: "203.0.113.9", Status: "blocked", Site: "shop.example"}
 		if err := stored_events.InsertIncident(ctx, st, in); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for i := 0; i < 5; i++ {
-		in := &stored_events.Incident{Incident: fmt.Sprintf("T-%d", i), EventID: fmt.Sprintf("t%d", i), Time: from.Add(time.Duration(4*i+1) * time.Hour),
+		in := &stored_events.Incident{Incident: decisions.IncidentOfRecord(fmt.Sprintf("T-%d", i)), EventID: fmt.Sprintf("t%d", i), Time: from.Add(time.Duration(4*i+1) * time.Hour),
 			IP: "203.0.113.10", Status: "blocked", Site: "shop.example"}
 		if err := stored_events.InsertIncident(ctx, st, in); err != nil {
 			t.Fatal(err)

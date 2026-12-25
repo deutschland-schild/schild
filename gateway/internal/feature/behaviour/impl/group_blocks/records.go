@@ -62,7 +62,7 @@ func decodeBlockRecord(rec *contract.Record, selfOrigin string) (*Block, bool) {
 		Since:    since,
 		Until:    until,
 		Level:    b.Level,
-		Incident: rec.ID,
+		Incident: decisions.IncidentOfRecord(rec.ID),
 		EventID:  b.EventID,
 		NetClass: b.NetClass,
 		Duration: time.Duration(b.DurationS) * time.Second,
@@ -71,11 +71,11 @@ func decodeBlockRecord(rec *contract.Record, selfOrigin string) (*Block, bool) {
 	}, true
 }
 
-// ValidLiftID reports whether id is accepted as a record ID of class lifts.
-func ValidLiftID(id string) bool {
+// ValidLiftID reports whether incident is accepted as a record ID of class lifts.
+func ValidLiftID(incident decisions.Incident) bool {
 	_, err := contract.DecodeIncidentLift(&contract.Record{
 		Class:   contract.ClassLifts,
-		ID:      id,
+		ID:      incident.String(),
 		Expires: "-",
 		Data:    base64.StdEncoding.EncodeToString([]byte(`{"node":""}`)),
 	})
@@ -100,7 +100,7 @@ func recordLiftExpires(rec *contract.Record, now time.Time) time.Time {
 
 // HashedBlocks returns the incident IDs of non-expired incident_blocks records
 // at now, along with the earliest expiry time among them (zero if none).
-func HashedBlocks(recs []*contract.Record, selfOrigin string, now time.Time) (incidents []string, ends time.Time) {
+func HashedBlocks(recs []*contract.Record, selfOrigin string, now time.Time) (incidents []decisions.Incident, ends time.Time) {
 	for _, rec := range recs {
 		b, ok := decodeBlockRecord(rec, selfOrigin)
 		if !ok || !b.Until.After(now) {

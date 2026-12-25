@@ -179,7 +179,7 @@ func (s *DashboardService) unblockAllowEntry(in *stored_events.Incident, req unb
 	if !req.AllowIP || ipErr != nil || (shortened && !ip.Is4()) {
 		return nil
 	}
-	e, ok := s.allowlist.NewEntry(ip, "Vorfall "+in.Incident, req.AllowTTL, now)
+	e, ok := s.allowlist.NewEntry(ip, "Vorfall "+in.Incident.String(), req.AllowTTL, now)
 	if !ok {
 		return nil
 	}
@@ -217,14 +217,14 @@ func (s *DashboardService) runUnblock(ctx context.Context, r *http.Request, p *u
 		if p.shortened {
 			stored = ""
 		}
-		return b.LiftWithOthers(p.in.Incident, stored, func(held []string) error {
+		return b.LiftWithOthers(p.in.Incident, stored, func(held []decisions.Incident) error {
 			return s.runUnblockTx(ctx, r, p, held)
 		})
 	}
 	return s.runUnblockTx(ctx, r, p, nil)
 }
 
-func (s *DashboardService) runUnblockTx(ctx context.Context, r *http.Request, p *unblockPlan, held []string) error {
+func (s *DashboardService) runUnblockTx(ctx context.Context, r *http.Request, p *unblockPlan, held []decisions.Incident) error {
 	if !p.lift {
 		held = nil
 	}
@@ -272,8 +272,8 @@ func (s *DashboardService) unblockAllowTx(ctx context.Context, r *http.Request, 
 
 // recordBlockLifts writes one block.lift per incident: the clicked one and
 // every other block the node holds for the client.
-func (s *DashboardService) recordBlockLifts(r *http.Request, p *unblockPlan, held []string, rec *audit_log.Rec) {
-	lifted := []string{p.in.Incident}
+func (s *DashboardService) recordBlockLifts(r *http.Request, p *unblockPlan, held []decisions.Incident, rec *audit_log.Rec) {
+	lifted := []decisions.Incident{p.in.Incident}
 	for _, incident := range held {
 		if incident != p.in.Incident {
 			lifted = append(lifted, incident)
@@ -281,7 +281,7 @@ func (s *DashboardService) recordBlockLifts(r *http.Request, p *unblockPlan, hel
 	}
 	for _, incident := range lifted {
 		e := s.newAuditEntry(r, "block.lift", "unblockIncident")
-		e.Subject, e.Website, e.Incident, e.Reason = incident, p.website, incident, p.req.Note
+		e.Subject, e.Website, e.Incident, e.Reason = incident.String(), p.website, incident, p.req.Note
 		if p.client != "" {
 			e.Before = map[string]any{"client": p.client}
 		}
@@ -307,7 +307,7 @@ func (s *DashboardService) finishUnblock(ctx context.Context, p *unblockPlan) {
 	}
 	if s.events != nil {
 		data := events.Unblocked{Incident: p.in.Incident, RequestID: p.in.EventID, By: "operator", FalsePositive: p.req.FalsePositive, AllowlistEntry: p.allowID}
-		s.events.Emit(events.RequestUnblocked, p.now, data, event_log.Index{IP: p.in.IP, Incident: p.in.Incident, Summary: "incident unblocked " + p.in.Incident})
+		s.events.Emit(events.RequestUnblocked, p.now, data, event_log.Index{IP: p.in.IP, Incident: p.in.Incident, Summary: "incident unblocked " + p.in.Incident.String()})
 	}
 }
 

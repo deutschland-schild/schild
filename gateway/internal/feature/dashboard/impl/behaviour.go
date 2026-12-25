@@ -23,33 +23,33 @@ import (
 
 // behaviourHit is one scenario hit or rate-limit record.
 type behaviourHit struct {
-	ID          string    `json:"id"`
-	Time        string    `json:"time"`
-	Kind        string    `json:"kind"`
-	Scenario    string    `json:"scenario,omitempty"`
-	Scope       string    `json:"scope,omitempty"`
-	LimitID     string    `json:"limit_id,omitempty"`
-	LimitLabel  string    `json:"limit_label,omitempty"`
-	IP          string    `json:"ip,omitempty"`
-	KeyBits     int       `json:"key_bits,omitempty"`
-	Geo         *eventGeo `json:"geo,omitempty"`
-	Host        string    `json:"host,omitempty"`
-	Route       string    `json:"route,omitempty"`
-	Preset      string    `json:"preset,omitempty"`
-	Count       int       `json:"count"`
-	Threshold   int       `json:"threshold"`
-	WindowS     int       `json:"window_s"`
-	PerS        int       `json:"per_s,omitempty"`
-	Mode        string    `json:"mode"`
-	Action      string    `json:"action"`
-	WouldAction string    `json:"would_action,omitempty"`
-	Reason      string    `json:"reason,omitempty"`
-	Level       int       `json:"level,omitempty"`
-	DurationS   int       `json:"duration_s,omitempty"`
-	Until       *string   `json:"until,omitempty"`
-	Incident    string    `json:"incident,omitempty"`
-	Active      bool      `json:"active"`
-	Released    bool      `json:"released"`
+	ID          string             `json:"id"`
+	Time        string             `json:"time"`
+	Kind        string             `json:"kind"`
+	Scenario    string             `json:"scenario,omitempty"`
+	Scope       string             `json:"scope,omitempty"`
+	LimitID     string             `json:"limit_id,omitempty"`
+	LimitLabel  string             `json:"limit_label,omitempty"`
+	IP          string             `json:"ip,omitempty"`
+	KeyBits     int                `json:"key_bits,omitempty"`
+	Geo         *eventGeo          `json:"geo,omitempty"`
+	Host        string             `json:"host,omitempty"`
+	Route       string             `json:"route,omitempty"`
+	Preset      string             `json:"preset,omitempty"`
+	Count       int                `json:"count"`
+	Threshold   int                `json:"threshold"`
+	WindowS     int                `json:"window_s"`
+	PerS        int                `json:"per_s,omitempty"`
+	Mode        string             `json:"mode"`
+	Action      string             `json:"action"`
+	WouldAction string             `json:"would_action,omitempty"`
+	Reason      string             `json:"reason,omitempty"`
+	Level       int                `json:"level,omitempty"`
+	DurationS   int                `json:"duration_s,omitempty"`
+	Until       *string            `json:"until,omitempty"`
+	Incident    decisions.Incident `json:"incident,omitzero"`
+	Active      bool               `json:"active"`
+	Released    bool               `json:"released"`
 }
 
 // behaviourHitPage is a page of hits.
@@ -62,13 +62,13 @@ type behaviourHitPage struct {
 // FEAT-05 amendment: the duration comes from the ladder of NetClass; Persisted
 // blocks (over 24 h) survive a restart.
 type behaviourBlock struct {
-	Source    decisions.Source `json:"source"`
-	Until     string           `json:"until"`
-	Level     int              `json:"level"`
-	Incident  string           `json:"incident,omitempty"`
-	NetClass  string           `json:"net_class,omitempty"`
-	DurationS int              `json:"duration_s,omitempty"`
-	Persisted bool             `json:"persisted,omitempty"`
+	Source    decisions.Source   `json:"source"`
+	Until     string             `json:"until"`
+	Level     int                `json:"level"`
+	Incident  decisions.Incident `json:"incident,omitzero"`
+	NetClass  string             `json:"net_class,omitempty"`
+	DurationS int                `json:"duration_s,omitempty"`
+	Persisted bool               `json:"persisted,omitempty"`
 	// EndedAt (contracts v0.5): set once the block is no longer in force
 	// (ran out, lifted, or ended by a restart); absent while it runs.
 	EndedAt string `json:"ended_at,omitempty"`
@@ -345,7 +345,7 @@ func (s *DashboardService) hitClient(h *behaviourHit, client *events.Client, eve
 		// schild.db) does not know its event id; its incident
 		// number names the hit (FEAT-04 measurement C: restored
 		// blocks showed active false while still blocking).
-		if b, ok := blocks.RunningFor(ip); ok && (b.EventID == eventID || b.EventID == "" && b.Incident != "" && b.Incident == h.Incident) {
+		if b, ok := blocks.RunningFor(ip); ok && (b.EventID == eventID || b.EventID == "" && !b.Incident.IsZero() && b.Incident == h.Incident) {
 			h.Active = true
 		}
 	}

@@ -70,7 +70,7 @@ func TestBlocksListAndFirewallSync(t *testing.T) {
 	}
 	now := time.Now()
 	for _, ip := range []string{"203.0.113.7", "2001:db8:1:2::9"} {
-		if _, ok := engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok_000000000001"), NetClass: "hosting", Duration: time.Hour, Time: now}, "AAAA-BBBB"); !ok {
+		if _, ok := engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok_000000000001"), NetClass: "hosting", Duration: time.Hour, Time: now}, decisions.IncidentOfRecord("AAAA-BBBB")); !ok {
 			t.Fatalf("%s not blocked", ip)
 		}
 	}
@@ -228,13 +228,13 @@ func TestBlockByHand(t *testing.T) {
 		t.Fatalf("before: %d", r.StatusCode)
 	}
 	b := decode[dashboard.RunningBlock](t, expect(t, h, "POST", "/blocks", body(attacker, nil), 200, "RunningBlock"))
-	if b.Client != attacker || b.Source != "dashboard" || b.DurationS != 86400 || b.Incident == "" || b.NetClass != "hosting" || b.Firewall != "off" {
+	if b.Client != attacker || b.Source != "dashboard" || b.DurationS != 86400 || b.Incident.IsZero() || b.NetClass != "hosting" || b.Firewall != "off" {
 		t.Fatalf("created: %+v", b)
 	}
 	if r := h.Visit("GET", "/", attacker, "", ""); r.StatusCode != 403 {
 		t.Fatalf("not blocked over HTTP: %d", r.StatusCode)
 	}
-	if p := decode[dashboard.Problem](t, expect(t, h, "POST", "/blocks", body(attacker, nil), 409, "Problem")); p.Code != "already_blocked" || !strings.Contains(p.Detail, b.Incident) {
+	if p := decode[dashboard.Problem](t, expect(t, h, "POST", "/blocks", body(attacker, nil), 409, "Problem")); p.Code != "already_blocked" || !strings.Contains(p.Detail, b.Incident.String()) {
 		t.Fatalf("twice: %+v", p)
 	}
 	l := decode[dashboard.BlockList](t, expect(t, h, "GET", "/blocks", nil, 200, "BlockList"))
@@ -268,11 +268,11 @@ func TestBlockByHand(t *testing.T) {
 		t.Fatalf("block row in the event list: %+v", row)
 	}
 	// The incident page knows it, and the unblock frees it at once.
-	inc := decode[dashboard.Incident](t, expect(t, h, "GET", "/incidents/"+b.Incident, nil, 200, "Incident"))
+	inc := decode[dashboard.Incident](t, expect(t, h, "GET", "/incidents/"+b.Incident.String(), nil, 200, "Incident"))
 	if inc.Block == nil || inc.Block.Source != decisions.Dashboard {
 		t.Fatalf("incident: %+v", inc.Block)
 	}
-	expect(t, h, "POST", "/incidents/"+b.Incident+"/unblock", map[string]any{"false_positive": false}, 200, "Incident")
+	expect(t, h, "POST", "/incidents/"+b.Incident.String()+"/unblock", map[string]any{"false_positive": false}, 200, "Incident")
 	if r := h.Visit("GET", "/", attacker, "", ""); r.StatusCode != 200 {
 		t.Fatalf("still blocked: %d", r.StatusCode)
 	}

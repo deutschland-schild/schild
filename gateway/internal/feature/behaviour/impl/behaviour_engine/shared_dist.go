@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // The detectors of distributed attacks in a group (FEAT-06 in ADR-0010).
@@ -84,29 +85,29 @@ type AccountCount struct {
 
 // WaveNote is a wave as one node tells it: started, extended or ended.
 type WaveNote struct {
-	ID          string   `json:"id"`
-	Detector    string   `json:"detector"`
-	Host        string   `json:"host,omitempty"`
-	Key         string   `json:"key"`
-	Route       string   `json:"route,omitempty"`
-	Action      string   `json:"action"`
-	Started     int64    `json:"started_ms"`
-	Until       int64    `json:"until_ms"`
-	Ended       int64    `json:"ended_ms,omitempty"`
-	EndReason   string   `json:"end_reason,omitempty"`
-	Senders     int      `json:"senders,omitempty"`
-	Count       int      `json:"count,omitempty"`
-	Threshold   int      `json:"threshold,omitempty"`
-	WindowS     int      `json:"window_s,omitempty"`
-	Baseline    float64  `json:"baseline,omitempty"`
-	Fingerprint string   `json:"fingerprint,omitempty"`
-	FPKind      string   `json:"fp_kind,omitempty"`
-	UserAgents  int      `json:"user_agents,omitempty"`
-	RequestSig  string   `json:"request_sig,omitempty"`
-	WAFRules    []int    `json:"waf_rules,omitempty"`
-	Incident    string   `json:"incident,omitempty"`
-	ClusterFPs  []string `json:"cluster_fps,omitempty"`
-	Strong      bool     `json:"strong,omitempty"`
+	ID          string             `json:"id"`
+	Detector    string             `json:"detector"`
+	Host        string             `json:"host,omitempty"`
+	Key         string             `json:"key"`
+	Route       string             `json:"route,omitempty"`
+	Action      string             `json:"action"`
+	Started     int64              `json:"started_ms"`
+	Until       int64              `json:"until_ms"`
+	Ended       int64              `json:"ended_ms,omitempty"`
+	EndReason   string             `json:"end_reason,omitempty"`
+	Senders     int                `json:"senders,omitempty"`
+	Count       int                `json:"count,omitempty"`
+	Threshold   int                `json:"threshold,omitempty"`
+	WindowS     int                `json:"window_s,omitempty"`
+	Baseline    float64            `json:"baseline,omitempty"`
+	Fingerprint string             `json:"fingerprint,omitempty"`
+	FPKind      string             `json:"fp_kind,omitempty"`
+	UserAgents  int                `json:"user_agents,omitempty"`
+	RequestSig  string             `json:"request_sig,omitempty"`
+	WAFRules    []int              `json:"waf_rules,omitempty"`
+	Incident    decisions.Incident `json:"incident,omitzero"`
+	ClusterFPs  []string           `json:"cluster_fps,omitempty"`
+	Strong      bool               `json:"strong,omitempty"`
 }
 
 // Bounds of what the detectors of one node tell per second. What is over
@@ -393,7 +394,7 @@ func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
 func (e *Engine) waveNoteWindow(c *compiled, wn *WaveNote, now time.Time) (resp, h string, started, until time.Time, ok bool) {
 	resp, found := detectorResponse[wn.Detector]
 	if !found || !validWaveID(wn.ID) || c.dist.mode[wn.Detector] == config.DistributedOff || wn.Key == "" || len(wn.Key) > shareDistText ||
-		len(wn.Route) > shareDistText || len(wn.Fingerprint) > shareDistText || len(wn.RequestSig) > shareDistText || len(wn.Incident) > 9 || len(wn.FPKind) > 32 {
+		len(wn.Route) > shareDistText || len(wn.Fingerprint) > shareDistText || len(wn.RequestSig) > shareDistText || len(wn.Incident.String()) > 9 || len(wn.FPKind) > 32 {
 		return "", "", time.Time{}, time.Time{}, false
 	}
 	h = wn.Host
@@ -490,15 +491,6 @@ func derivedID(parts ...string) string {
 
 // groupIncident is the incident number of a wave in a group: every node
 // that detects the wave shows the same number on its block page.
-func groupIncident(waveID string) string {
-	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // as events.NewIncident
-	h := keyedString("schild-wave-incident\x00" + waveID)
-	out := make([]byte, 0, 9)
-	for i := 0; i < 8; i++ {
-		if i == 4 {
-			out = append(out, '-')
-		}
-		out = append(out, alphabet[(h>>(8*i))&0xff%uint64(len(alphabet))])
-	}
-	return string(out)
+func groupIncident(waveID string) decisions.Incident {
+	return decisions.IncidentOfHash(keyedString("schild-wave-incident\x00" + waveID))
 }

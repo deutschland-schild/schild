@@ -16,7 +16,7 @@ import (
 // SetAgentBlock starts the block before it returns. created is false when a
 // block of this client key runs already: that one stands, its end does not
 // move.
-func (e *EngineState) SetAgentBlock(a behaviour.NewBlock, incident string) (info behaviour.Block, created bool) {
+func (e *EngineState) SetAgentBlock(a behaviour.NewBlock, incident decisions.Incident) (info behaviour.Block, created bool) {
 	key, bits := KeyOf(a.Client)
 	if !key.IsValid() {
 		return behaviour.Block{}, false
@@ -56,8 +56,8 @@ func (b *blockState) ladderLevel() int {
 
 // IncidentRunning reports whether the block of an incident runs. The stored
 // address is not needed: retention may have shortened it, the block still runs.
-func (e *EngineState) IncidentRunning(incident string) bool {
-	if incident == "" {
+func (e *EngineState) IncidentRunning(incident decisions.Incident) bool {
+	if incident.IsZero() {
 		return false
 	}
 	now := e.now().UnixNano()
@@ -70,7 +70,7 @@ func (e *EngineState) IncidentRunning(incident string) bool {
 }
 
 // longKey is the client key of the kept block of an incident that runs.
-func (e *EngineState) longKey(incident string, now int64) Key {
+func (e *EngineState) longKey(incident decisions.Incident, now int64) Key {
 	if e.long.n.Load() == 0 {
 		return Key{}
 	}
@@ -87,8 +87,8 @@ func (e *EngineState) longKey(incident string, now int64) Key {
 // LiftIncident ends the running block of an incident and nothing else: no
 // exception, and counters, buckets, ladder and release time stay, unlike
 // ReleaseIncidents. It reports whether a block ended.
-func (e *EngineState) LiftIncident(incident string) bool {
-	if incident == "" {
+func (e *EngineState) LiftIncident(incident decisions.Incident) bool {
+	if incident.IsZero() {
 		return false
 	}
 	now := e.now().UnixNano()
@@ -111,8 +111,8 @@ func (e *EngineState) LiftIncident(incident string) bool {
 }
 
 // IncidentKey is the client key of the running block of an incident.
-func (e *EngineState) IncidentKey(incident string) (Key, bool) {
-	if incident == "" {
+func (e *EngineState) IncidentKey(incident decisions.Incident) (Key, bool) {
+	if incident.IsZero() {
 		return Key{}, false
 	}
 	now := e.now().UnixNano()

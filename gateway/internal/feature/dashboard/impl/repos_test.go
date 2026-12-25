@@ -250,10 +250,10 @@ func TestCrowdsecBlockIncidentAndOverlaySurvivesARestart(t *testing.T) {
 	}
 	var page dashboard.EventPage
 	_ = json.Unmarshal(body, &page)
-	if len(page.Items) != 1 || page.Items[0].Incident == "" {
+	if len(page.Items) != 1 || page.Items[0].Incident.IsZero() {
 		t.Fatalf("%+v", page.Items)
 	}
-	code, body = h.API("GET", "/incidents/"+page.Items[0].Incident, nil)
+	code, body = h.API("GET", "/incidents/"+page.Items[0].Incident.String(), nil)
 	if code != 200 || !strings.Contains(string(body), strconv.Itoa(crowdsec.BaseID(hubName))) {
 		t.Fatalf("%d: %s", code, body)
 	}

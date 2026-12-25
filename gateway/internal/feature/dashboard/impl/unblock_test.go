@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -25,7 +26,7 @@ func TestRefusedReleaseLeavesNothingWithoutAuditLog(t *testing.T) {
 	}
 	defer database.Close()
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	incident := &stored_events.Incident{Incident: "7K2M-9PQR", Time: now, Status: "blocked", IP: "203.0.113.7", Site: "shop.example"}
+	incident := &stored_events.Incident{Incident: decisions.IncidentOfRecord("7K2M-9PQR"), Time: now, Status: "blocked", IP: "203.0.113.7", Site: "shop.example"}
 	if err := stored_events.InsertIncident(t.Context(), database, incident); err != nil {
 		t.Fatal(err)
 	}

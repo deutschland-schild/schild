@@ -12,7 +12,7 @@ import (
 
 // Incident is a blocked request with its incident number.
 type Incident struct {
-	Incident       string
+	Incident       decisions.Incident
 	EventID        string
 	Time           time.Time
 	IP             string
@@ -72,7 +72,7 @@ func InsertIncident(ctx context.Context, db *store.Store, in *Incident) error {
 // IncidentHits are further requests of an aggregated incident (ADR-0011): Count
 // requests between FirstMS and LastMS (unix ms).
 type IncidentHits struct {
-	Incident string
+	Incident decisions.Incident
 	Count    int64
 	FirstMS  int64
 	LastMS   int64
@@ -119,7 +119,7 @@ func AddIncidentHits(ctx context.Context, db *store.Store, hits []IncidentHits) 
 }
 
 // GetIncident loads an incident.
-func GetIncident(ctx context.Context, db *store.Store, id string) (*Incident, error) {
+func GetIncident(ctx context.Context, db *store.Store, id decisions.Incident) (*Incident, error) {
 	in, err := scanIncident(db.Querier(ctx).QueryRowContext(ctx, `SELECT `+incidentCols+` FROM incidents WHERE incident = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
@@ -131,7 +131,7 @@ func GetIncident(ctx context.Context, db *store.Store, id string) (*Incident, er
 }
 
 // MarkUnblocked records the unblock decision.
-func MarkUnblocked(ctx context.Context, db *store.Store, id string, at time.Time, allowEntry string) error {
+func MarkUnblocked(ctx context.Context, db *store.Store, id decisions.Incident, at time.Time, allowEntry string) error {
 	r, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET status = 'unblocked', unblocked_ms = ?, allowlist_entry = ? WHERE incident = ? AND status = 'blocked'`,
 		store.Millis(at), allowEntry, id)
 	if err != nil {
@@ -148,7 +148,7 @@ func MarkUnblocked(ctx context.Context, db *store.Store, id string, at time.Time
 // incident that the block's early end already marked unblocked (Sink.Ended
 // of the behaviour engine, FEAT-04 fix round 2). Only an empty reference is
 // filled; store.ErrNotFound when it was not empty.
-func setUnblockRefs(ctx context.Context, db *store.Store, id, allowEntry string) error {
+func setUnblockRefs(ctx context.Context, db *store.Store, id decisions.Incident, allowEntry string) error {
 	r, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET allowlist_entry = ? WHERE incident = ? AND status = 'unblocked' AND allowlist_entry = ''`,
 		allowEntry, id)
 	if err != nil {
@@ -212,7 +212,7 @@ func IncidentsBetween(ctx context.Context, db *store.Store, from, to time.Time, 
 type IncidentBin struct {
 	Start, End, Last time.Time
 	N                int64
-	Incident         string
+	Incident         decisions.Incident
 }
 
 // IncidentBins counts the incidents of a website in [from, to) in bins of
@@ -245,7 +245,7 @@ WHERE site = ? AND time_ms >= ? AND time_ms < ? GROUP BY b ORDER BY b`, store.Mi
 
 // IncidentsInRange reads incidents with time in [from, to) newest first
 // after the cursor (beforeMS, beforeID), at most max rows.
-func IncidentsInRange(ctx context.Context, db *store.Store, from, to time.Time, f IncidentFilter, beforeMS int64, beforeID string, max int) ([]*Incident, error) {
+func IncidentsInRange(ctx context.Context, db *store.Store, from, to time.Time, f IncidentFilter, beforeMS int64, beforeID decisions.Incident, max int) ([]*Incident, error) {
 	q := `SELECT incident FROM incidents WHERE time_ms >= ? AND time_ms < ?`
 	args := []any{store.Millis(from), store.Millis(to)}
 	if f.Site != "" {
@@ -266,9 +266,9 @@ func IncidentsInRange(ctx context.Context, db *store.Store, from, to time.Time, 
 	if err != nil {
 		return nil, err
 	}
-	var ids []string
+	var ids []decisions.Incident
 	for rows.Next() {
-		var id string
+		var id decisions.Incident
 		if err := rows.Scan(&id); err != nil {
 			rows.Close()
 			return nil, err

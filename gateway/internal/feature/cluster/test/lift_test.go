@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
@@ -81,7 +82,7 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 				return
 			}
 			var rb struct {
-				Incident string `json:"incident"`
+				Incident decisions.Incident `json:"incident"`
 			}
 			_ = json.Unmarshal(body, &rb)
 			time.Sleep(p.pause)
@@ -89,7 +90,7 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 			// node that lifts, and what the test is about is the end.
 			deadline := time.Now().Add(45 * time.Second)
 			for {
-				code, body = nodes[p.lift].H.API("POST", "/incidents/"+rb.Incident+"/unblock", map[string]any{})
+				code, body = nodes[p.lift].H.API("POST", "/incidents/"+rb.Incident.String()+"/unblock", map[string]any{})
 				if code == 200 || time.Now().After(deadline) {
 					break
 				}
@@ -139,7 +140,8 @@ func TestBlockLiftedOnAnotherNodeAMomentLaterEndsForTheCluster(t *testing.T) {
 func TestBlockRunsWhateverTheStatusOfItsIncident(t *testing.T) {
 	apptest.Parallel(t)
 	a, b := group_of_gateways.Pair(t)
-	const ip, incident = "203.0.113.230", "K7QM-STAY"
+	const ip = "203.0.113.230"
+	incident := decisions.IncidentOfRecord("K7QM-STAY")
 	a.Block(ip, incident, 15*time.Minute)
 	b.H.WaitFor("web-2 holds the block", func() bool { return b.Blocked(ip) == incident })
 	b.H.WaitFor("web-2 holds the incident of the block, as unblocked", func() bool {
@@ -173,23 +175,24 @@ func TestReleaseBeforeTheRecordCameKeepsTheBlockFromRunning(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	b.H.Login()
 	group_of_gateways.InService(t, a, b)
-	const ip, incident = "203.0.113.231", "K7QM-SXXN"
+	const ip = "203.0.113.231"
+	incident := decisions.IncidentOfRecord("K7QM-SXXN")
 	// web-1 decides the block and has not written its record yet.
 	apptest.BehaviourOf(a.H.Gateway).SetGroupBlocksMax(0)
 	a.Block(ip, incident, 15*time.Minute)
 	time.Sleep(600 * time.Millisecond)
-	if ids := liveBlocks(t, b); len(ids) != 0 || b.Blocked(ip) != "" {
+	if ids := liveBlocks(t, b); len(ids) != 0 || !b.Blocked(ip).IsZero() {
 		t.Fatalf("web-2 holds %v and runs %q before the record was written", ids, b.Blocked(ip))
 	}
 	b.Unblock(t, incident, ip)
-	a.H.WaitFor("web-1 ended its block by the lift of web-2", func() bool { return a.Blocked(ip) == "" && holds(t, a, contract.ClassLifts, incident) })
+	a.H.WaitFor("web-1 ended its block by the lift of web-2", func() bool { return a.Blocked(ip).IsZero() && holds(t, a, contract.ClassLifts, incident.String()) })
 	// The record of the block arrives after the lift.
 	if err := a.H.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	a.WriteStopped(t, nil, func(n *mesh.Node) {
 		until := blockUntil()
-		if _, err := n.Publish(contract.ClassIncidentBlocks, incident, writtenBlock(ip, "web-1", until), false, until); err != nil {
+		if _, err := n.Publish(contract.ClassIncidentBlocks, incident.String(), writtenBlock(ip, "web-1", until), false, until); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -197,7 +200,7 @@ func TestReleaseBeforeTheRecordCameKeepsTheBlockFromRunning(t *testing.T) {
 	group_of_gateways.InService(t, a, b)
 	time.Sleep(1500 * time.Millisecond)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
-		if got := g.Blocked(ip); got != "" {
+		if got := g.Blocked(ip); !got.IsZero() {
 			t.Errorf("%s runs %q: the record that came after the release started the block", g.Name, got)
 		}
 		if live := liveBlocks(t, g); len(live) != 0 {

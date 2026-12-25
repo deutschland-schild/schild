@@ -42,18 +42,18 @@ type Event struct {
 	ClientPseudonym string `json:"client_pseudonym,omitempty"`
 	ClientNet       string `json:"client_net,omitempty"`
 	// IP is the client address as stored: gone after retention.raw_ip_days.
-	IP        string   `json:"ip,omitempty"`
-	Geo       *Geo     `json:"geo,omitempty"`
-	Method    string   `json:"method,omitempty"`
-	Site      string   `json:"site,omitempty"`       // v0.5 (D36)
-	Host      string   `json:"host,omitempty"`       // untrusted
-	Path      string   `json:"path,omitempty"`       // untrusted
-	UserAgent string   `json:"user_agent,omitempty"` // untrusted
-	Status    int      `json:"status,omitempty"`
-	Score     int      `json:"score,omitempty"`
-	Rules     []string `json:"rules,omitempty"`
-	Incident  string   `json:"incident,omitempty"`
-	Sampled   bool     `json:"sampled,omitempty"`
+	IP        string             `json:"ip,omitempty"`
+	Geo       *Geo               `json:"geo,omitempty"`
+	Method    string             `json:"method,omitempty"`
+	Site      string             `json:"site,omitempty"`       // v0.5 (D36)
+	Host      string             `json:"host,omitempty"`       // untrusted
+	Path      string             `json:"path,omitempty"`       // untrusted
+	UserAgent string             `json:"user_agent,omitempty"` // untrusted
+	Status    int                `json:"status,omitempty"`
+	Score     int                `json:"score,omitempty"`
+	Rules     []string           `json:"rules,omitempty"`
+	Incident  decisions.Incident `json:"incident,omitzero"`
+	Sampled   bool               `json:"sampled,omitempty"`
 	// WouldBlockReason (v0.5, D36 open items): why a would_block request
 	// was passed.
 	WouldBlockReason string      `json:"would_block_reason,omitempty"`
@@ -72,7 +72,7 @@ type EventPage struct {
 
 // Incident is an incident for agents.
 type Incident struct {
-	Incident        string             `json:"incident"`
+	Incident        decisions.Incident `json:"incident"`
 	Status          string             `json:"status"` // blocked | unblocked
 	Time            string             `json:"time"`
 	EventID         string             `json:"event_id"`
@@ -205,17 +205,17 @@ type BlockBudgetStatus struct {
 
 // ActiveBlock is one running address block for agents (OpenAPI AgentActiveBlock).
 type ActiveBlock struct {
-	ClientPseudonym string           `json:"client_pseudonym"`
-	ClientNet       string           `json:"client_net"`
-	NetClass        string           `json:"net_class"`
-	Source          decisions.Source `json:"source"`
-	Incident        string           `json:"incident,omitempty"`
-	EventID         string           `json:"event_id,omitempty"`
-	Since           string           `json:"since"`
-	Until           string           `json:"until"`
-	DurationS       int              `json:"duration_s"`
-	Level           int              `json:"level"`
-	Persisted       bool             `json:"persisted"`
+	ClientPseudonym string             `json:"client_pseudonym"`
+	ClientNet       string             `json:"client_net"`
+	NetClass        string             `json:"net_class"`
+	Source          decisions.Source   `json:"source"`
+	Incident        decisions.Incident `json:"incident,omitzero"`
+	EventID         string             `json:"event_id,omitempty"`
+	Since           string             `json:"since"`
+	Until           string             `json:"until"`
+	DurationS       int                `json:"duration_s"`
+	Level           int                `json:"level"`
+	Persisted       bool               `json:"persisted"`
 }
 
 // BlockList is the answer of listAgentBlocks (OpenAPI AgentBlockList).

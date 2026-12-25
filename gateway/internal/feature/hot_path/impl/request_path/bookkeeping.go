@@ -84,7 +84,7 @@ func (s *requestState) isLogged(request *hot_path.FinishedRequest) (logged, samp
 	}
 	// A limit that draws no incident is one of an overload. A would_block of the crawler
 	// policy alone is sampled too (FEAT-07): a crawler must not fill the event store.
-	refusedQuietly := request.LimitCode != "" && request.Incident == ""
+	refusedQuietly := request.LimitCode != "" && request.Incident.IsZero()
 	remarkable := !request.Answered && !refusedQuietly &&
 		(request.Outcome != decide.Passed && !request.CrawlersDecided || request.Facts.FromOwnAddress() || len(request.WAFRuleKeys) > 0)
 	if remarkable {

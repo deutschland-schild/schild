@@ -187,7 +187,7 @@ func TestHubBlockMakesAnIncidentWithItsSource(t *testing.T) {
 	defer cancel()
 	e.ev.FlushIncidents(ctx)
 	rows := e.events(t, stored_events.EventFilter{Outcome: decide.Blocked})
-	if len(rows) != 1 || rows[0].Incident == "" {
+	if len(rows) != 1 || rows[0].Incident.IsZero() {
 		t.Fatalf("%+v", rows)
 	}
 	in, err := stored_events.GetIncident(context.Background(), e.st, rows[0].Incident)

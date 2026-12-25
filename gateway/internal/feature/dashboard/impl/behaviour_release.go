@@ -122,7 +122,7 @@ func releaseLabel(label string) string {
 // client.release, allowlist.add). lifted are the incidents of all blocks of the
 // client, in a group also of those that do not run on this node. A single
 // gateway notes no lift for a group, and still opens the transaction.
-func (s *DashboardService) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, lifted []string) error {
+func (s *DashboardService) releaseTx(ctx context.Context, r *http.Request, p *releasePlan, lifted []decisions.Incident) error {
 	return s.audit.Tx(ctx, func(txCtx context.Context, rec *audit_log.Rec) error {
 		if err := stored_events.LiftIncidents(txCtx, s.store, p.now, lifted...); err != nil {
 			return err
@@ -133,15 +133,15 @@ func (s *DashboardService) releaseTx(ctx context.Context, r *http.Request, p *re
 }
 
 // recordReleaseLifts writes one block.lift per incident, once each.
-func (s *DashboardService) recordReleaseLifts(r *http.Request, lifted []string, ip netip.Addr, rec *audit_log.Rec) {
-	seen := map[string]bool{}
+func (s *DashboardService) recordReleaseLifts(r *http.Request, lifted []decisions.Incident, ip netip.Addr, rec *audit_log.Rec) {
+	seen := map[decisions.Incident]bool{}
 	for _, incident := range lifted {
 		if seen[incident] {
 			continue
 		}
 		seen[incident] = true
 		e := s.newAuditEntry(r, "block.lift", "releaseClient")
-		e.Subject, e.Incident, e.Before = incident, incident, map[string]any{"client": ip.String()}
+		e.Subject, e.Incident, e.Before = incident.String(), incident, map[string]any{"client": ip.String()}
 		rec.Add(e)
 	}
 }
@@ -209,7 +209,7 @@ func (s *DashboardService) releaseClient(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	res := releaseResult{IP: ip.String()}
-	err := s.blocks.Release(ip, func(ended int, incidents []string) error {
+	err := s.blocks.Release(ip, func(ended int, incidents []decisions.Incident) error {
 		res.BlocksEnded = ended
 		return s.releaseTx(ctx, r, plan, incidents)
 	})

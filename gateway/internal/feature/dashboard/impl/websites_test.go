@@ -104,7 +104,7 @@ func TestWebsites(t *testing.T) {
 	if p := decode[dashboard.IncidentPage](t, expect(t, h, "GET", "/incidents?site=verein.example&status=blocked", nil, 200, "IncidentPage")); len(p.Items) != 0 {
 		t.Fatalf("verein incidents: %+v", p.Items)
 	}
-	inc := decode[dashboard.Incident](t, expect(t, h, "GET", "/incidents/"+ip.Items[0].Incident, nil, 200, "Incident"))
+	inc := decode[dashboard.Incident](t, expect(t, h, "GET", "/incidents/"+ip.Items[0].Incident.String(), nil, 200, "Incident"))
 	if inc.Site != "shop.example" || inc.Block != nil {
 		t.Fatalf("incident site %q block %+v (a WAF block has no duration)", inc.Site, inc.Block)
 	}
@@ -209,7 +209,7 @@ func TestBlockLongCount(t *testing.T) {
 		since := now.Add(-time.Duration(i+1) * time.Minute)
 		if err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(context.Background(), events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", 70+i), KeyBits: 32, NetClass: "hosting",
 			Source: decisions.Behaviour("login_bruteforce"), Level: lv, DurationS: 86400 * 2, Since: since.Format(time.RFC3339),
-			Until: since.Add(48 * time.Hour).Format(time.RFC3339), Incident: fmt.Sprintf("K7QM-4XB%d", 2+i)}); err != nil {
+			Until: since.Add(48 * time.Hour).Format(time.RFC3339), Incident: decisions.IncidentOfRecord(fmt.Sprintf("K7QM-4XB%d", 2+i))}); err != nil {
 			t.Fatal(err)
 		}
 	}

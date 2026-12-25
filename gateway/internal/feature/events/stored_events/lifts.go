@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -13,7 +14,7 @@ import (
 // incident the node does not hold is lifted all the same; the group knows a block by its number.
 // A single gateway notes nothing and changes nothing here: the end of its
 // blocks reaches its incidents as before (Sink.Ended of the engine).
-func LiftIncidents(ctx context.Context, db *store.Store, at time.Time, incidents ...string) error {
+func LiftIncidents(ctx context.Context, db *store.Store, at time.Time, incidents ...decisions.Incident) error {
 	if len(incidents) == 0 || !db.SharesLifts() {
 		return nil
 	}
@@ -30,7 +31,7 @@ func LiftIncidents(ctx context.Context, db *store.Store, at time.Time, incidents
 }
 
 // markUnblocked says how many of the incidents were blocked until now.
-func markUnblocked(ctx context.Context, db *store.Store, at time.Time, incidents ...string) (changed int64, err error) {
+func markUnblocked(ctx context.Context, db *store.Store, at time.Time, incidents ...decisions.Incident) (changed int64, err error) {
 	for _, incident := range incidents {
 		r, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET status = 'unblocked', unblocked_ms = ? WHERE incident = ? AND status = 'blocked'`, store.Millis(at), incident)
 		if err != nil {
@@ -44,7 +45,7 @@ func markUnblocked(ctx context.Context, db *store.Store, at time.Time, incidents
 
 // Unblock is the unblock of an incident a person made.
 type Unblock struct {
-	Incident string
+	Incident decisions.Incident
 	At       time.Time
 	// AllowEntry is the allowlist entry made with the unblock ("" none).
 	AllowEntry string
@@ -58,7 +59,7 @@ type Unblock struct {
 	// Others are the incidents of the other blocks the node holds for the
 	// same client: a person who releases means the client, so each of them
 	// is lifted with this one and stored as unblocked.
-	Others []string
+	Others []decisions.Incident
 }
 
 // MarkUnblockedLift records the unblock a person made, as MarkUnblocked
@@ -88,6 +89,6 @@ func MarkUnblockedLift(ctx context.Context, db *store.Store, u Unblock) error {
 		if changed > 0 {
 			db.NoteWritten(ctx, 0)
 		}
-		return db.NoteLiftsForGroup(ctx, u.At, append([]string{u.Incident}, u.Others...)...)
+		return db.NoteLiftsForGroup(ctx, u.At, append([]decisions.Incident{u.Incident}, u.Others...)...)
 	})
 }

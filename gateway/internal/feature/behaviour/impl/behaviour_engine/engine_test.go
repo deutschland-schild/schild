@@ -199,7 +199,7 @@ func TestScenariosObserveDuringLearning(t *testing.T) {
 				if h.Mode != mode || h.WouldAction != config.BehaviourBlock {
 					t.Fatalf("%s: event mode %s would %s", mode, h.Mode, h.WouldAction)
 				}
-				if !tc.blocks && (h.Incident != "" || len(r.incidents) != 0) {
+				if !tc.blocks && (!h.Incident.IsZero() || len(r.incidents) != 0) {
 					t.Fatalf("%s: incident during learning", mode)
 				}
 				if wantReason := map[bool]string{true: "", false: reasonLearning}[tc.blocks]; h.Reason != wantReason {
@@ -236,7 +236,7 @@ func TestLoginBruteforceBlockExpiryAndEscalation(t *testing.T) {
 				}
 				failLogin(e, c, ip, nc) // 5th failure in a minute
 				v := check(e, req(c, ip, nc, "GET", "/"))
-				if !v.blocked || v.Source.Scenario() != config.ScenarioLoginBruteforce || v.Incident == "" {
+				if !v.blocked || v.Source.Scenario() != config.ScenarioLoginBruteforce || v.Incident.IsZero() {
 					t.Fatalf("step %d: not blocked: %+v", step, v)
 				}
 				if got := v.Until.Sub(c.t.Truncate(time.Second)); got != dur {
@@ -524,13 +524,13 @@ func TestReleaseEndsBlock(t *testing.T) {
 func TestEndedReportsIncident(t *testing.T) {
 	for _, how := range []string{"release", "allowlist"} {
 		e, _, c := newEngine(modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock}))
-		var got []string
-		e.Sink.Ended = func(incident string, at time.Time) { got = append(got, incident) }
+		var got []decisions.Incident
+		e.Sink.Ended = func(incident decisions.Incident, at time.Time) { got = append(got, incident) }
 		for i := 0; i < 5; i++ {
 			failLogin(e, c, "198.51.100.7", "residential")
 		}
 		bi, ok := e.ActiveBlock(netip.MustParseAddr("198.51.100.7"))
-		if !ok || bi.Incident == "" {
+		if !ok || bi.Incident.IsZero() {
 			t.Fatalf("%s: no block with an incident: %+v", how, bi)
 		}
 		ip := netip.MustParseAddr("198.51.100.7")

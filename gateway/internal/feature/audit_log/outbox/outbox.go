@@ -132,7 +132,7 @@ func (b *Outbox) build(e audit_log.AuditEntry, id string, now time.Time) (map[st
 	switch {
 	case eventRE.MatchString(e.Event):
 		m["cause"] = map[string]any{"event": e.Event}
-	case incidentRE.MatchString(e.Incident):
+	case e.Incident.WellFormed():
 		m["cause"] = map[string]any{"incident": e.Incident}
 	}
 	before, err := object(e.Before)
@@ -167,8 +167,7 @@ func (b *Outbox) build(e audit_log.AuditEntry, id string, now time.Time) (map[st
 }
 
 var (
-	eventRE    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	incidentRE = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
+	eventRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 )
 
 // errNoChange: the state before and after an entry is the same.

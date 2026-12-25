@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -35,7 +36,7 @@ type Event struct {
 	Status           int                   `json:"status,omitempty"`
 	Score            int                   `json:"score,omitempty"`
 	Rules            []string              `json:"rules"`
-	Incident         string                `json:"incident,omitempty"`
+	Incident         decisions.Incident    `json:"incident,omitzero"`
 	Summary          string                `json:"summary,omitempty"`
 	Matches          []Match               `json:"matches,omitempty"`
 }
@@ -79,8 +80,6 @@ var (
 		"government": true, "tor": true, "vpn": true, "proxy": true, "unknown": true}
 )
 
-var incidentPattern = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
-
 // eventRule is one rule the engine reported in the stored body of an event.
 type eventRule struct {
 	ID         int    `json:"id"`
@@ -110,7 +109,7 @@ type eventQuery struct {
 	limit    int
 	kind     string
 	outcome  string
-	incident string
+	incident decisions.Incident
 	bms, seq int64
 }
 
@@ -206,7 +205,7 @@ func (s *IntegrationAPIService) parseEventQuery(w http.ResponseWriter, r *http.R
 		}
 		q.limit = n
 	}
-	q.kind, q.outcome, q.incident = raw.Get("kind"), raw.Get("outcome"), raw.Get("incident")
+	q.kind, q.outcome = raw.Get("kind"), raw.Get("outcome")
 	if q.kind != "" && !slices.Contains([]string{"request", "block", "unblock", "behaviour", "rate_limit"}, q.kind) {
 		writeInvalidParameter(w, "kind", "request, block, unblock, behaviour or rate_limit")
 		return q, false
@@ -215,9 +214,11 @@ func (s *IntegrationAPIService) parseEventQuery(w http.ResponseWriter, r *http.R
 		writeInvalidParameter(w, "outcome", "passed, blocked or would_block")
 		return q, false
 	}
-	if q.incident != "" && !incidentPattern.MatchString(q.incident) {
-		writeInvalidParameter(w, "incident", "an incident number as the block page shows it, e.g. K7QM-2D4X")
-		return q, false
+	if v := raw.Get("incident"); v != "" {
+		if q.incident, err = decisions.ParseIncident(v); err != nil {
+			writeInvalidParameter(w, "incident", "an incident number as the block page shows it, e.g. K7QM-2D4X")
+			return q, false
+		}
 	}
 	if cur := raw.Get("cursor"); cur != "" {
 		a, b, ok := strings.Cut(cur, "_")
@@ -238,7 +239,7 @@ func (q eventQuery) matches(e *stored_events.EventRow, website string) bool {
 	if !shown || e.Site != website {
 		return false
 	}
-	return (q.kind == "" || k == q.kind) && (q.outcome == "" || e.Outcome == q.outcome) && (q.incident == "" || e.Incident == q.incident)
+	return (q.kind == "" || k == q.kind) && (q.outcome == "" || e.Outcome == q.outcome) && (q.incident.IsZero() || e.Incident == q.incident)
 }
 
 // scanEvents reads the event rows of the website in chunks until the page
@@ -305,7 +306,7 @@ func (s *IntegrationAPIService) event(session *contract.Claims, e *stored_events
 		out.Status = e.Status
 	}
 	out.Rules = eventRules(e.Rules)
-	if incidentPattern.MatchString(e.Incident) {
+	if e.Incident.WellFormed() {
 		out.Incident = e.Incident
 	}
 	if out.Kind != "request" && e.Summary != "" {

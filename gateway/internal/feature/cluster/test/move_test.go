@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
@@ -96,9 +97,11 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	ctx := context.Background()
 	const lifted, kept, erasedBefore, erasedBetween = "203.0.113.190", "203.0.113.191", "203.0.113.192", "203.0.113.193"
 
-	a.Block(lifted, "S-LIFTED", 15*time.Minute)
-	a.Block(kept, "S-KEPT", 15*time.Minute)
-	b.H.WaitFor("web-2 holds both blocks", func() bool { return b.Blocked(lifted) == "S-LIFTED" && b.Blocked(kept) == "S-KEPT" })
+	a.Block(lifted, decisions.IncidentOfRecord("S-LIFTED"), 15*time.Minute)
+	a.Block(kept, decisions.IncidentOfRecord("S-KEPT"), 15*time.Minute)
+	b.H.WaitFor("web-2 holds both blocks", func() bool {
+		return b.Blocked(lifted) == decisions.IncidentOfRecord("S-LIFTED") && b.Blocked(kept) == decisions.IncidentOfRecord("S-KEPT")
+	})
 	first, second := "observe", "block"
 	if apptest.BehaviourOf(b.H.Gateway).Engine.Mode("path_probing") == first {
 		first, second = second, first
@@ -122,7 +125,7 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 
 	// web-2 moves. It keeps the blocks, the setting and the erasure.
 	sg.move(t, b)
-	if b.Blocked(lifted) != "S-LIFTED" || b.Blocked(kept) != "S-KEPT" {
+	if b.Blocked(lifted) != decisions.IncidentOfRecord("S-LIFTED") || b.Blocked(kept) != decisions.IncidentOfRecord("S-KEPT") {
 		t.Fatalf("web-2 lost blocks over the move: %q, %q", b.Blocked(lifted), b.Blocked(kept))
 	}
 	if apptest.BehaviourOf(b.H.Gateway).Engine.Mode("path_probing") != first {
@@ -141,14 +144,14 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 		t.Fatalf("erasure on web-1: %d %s", code, body)
 	}
 	time.Sleep(1500 * time.Millisecond)
-	if b.Blocked(lifted) == "" || eventsOf(t, b, erasedBetween) == 0 || apptest.BehaviourOf(a.H.Gateway).Engine.Mode("path_probing") != first {
+	if b.Blocked(lifted).IsZero() || eventsOf(t, b, erasedBetween) == 0 || apptest.BehaviourOf(a.H.Gateway).Engine.Mode("path_probing") != first {
 		t.Fatal("something crossed between the old and the new group")
 	}
 
 	// web-1 follows.
 	sg.move(t, a)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
-		g.H.WaitFor(g.Name+" ended the block that was released in the old group", func() bool { return g.Blocked(lifted) == "" })
+		g.H.WaitFor(g.Name+" ended the block that was released in the old group", func() bool { return g.Blocked(lifted).IsZero() })
 		g.H.WaitFor(g.Name+" runs the setting made in the new group", func() bool { return apptest.BehaviourOf(g.H.Gateway).Engine.Mode("path_probing") == second })
 		g.H.WaitFor(g.Name+" holds both erasures", func() bool { return held(t, g, contract.ClassErasure) == 2 })
 	}
@@ -156,7 +159,7 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	// And it stays that way: nobody brings the old block or the old value back.
 	time.Sleep(1500 * time.Millisecond)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
-		if g.Blocked(lifted) != "" || g.Blocked(kept) != "S-KEPT" || apptest.BehaviourOf(g.H.Gateway).Engine.Mode("path_probing") != second || eventsOf(t, g, erasedBefore) != 0 {
+		if !g.Blocked(lifted).IsZero() || g.Blocked(kept) != decisions.IncidentOfRecord("S-KEPT") || apptest.BehaviourOf(g.H.Gateway).Engine.Mode("path_probing") != second || eventsOf(t, g, erasedBefore) != 0 {
 			t.Errorf("%s after the change: lifted %q, kept %q, mode %s, events of the erased address %d", g.Name, g.Blocked(lifted), g.Blocked(kept),
 				apptest.BehaviourOf(g.H.Gateway).Engine.Mode("path_probing"), eventsOf(t, g, erasedBefore))
 		}
@@ -207,8 +210,8 @@ func TestNewGroupSecretKeepsCertificates(t *testing.T) {
 func TestUnusableNewSecretLeavesTheOldGroup(t *testing.T) {
 	sg := newSecretGroup(t, "")
 	a, b := sg.a, sg.b
-	a.Block("203.0.113.200", "S-OLD", 15*time.Minute)
-	b.H.WaitFor("web-2 holds the block", func() bool { return b.Blocked("203.0.113.200") == "S-OLD" })
+	a.Block("203.0.113.200", decisions.IncidentOfRecord("S-OLD"), 15*time.Minute)
+	b.H.WaitFor("web-2 holds the block", func() bool { return b.Blocked("203.0.113.200") == decisions.IncidentOfRecord("S-OLD") })
 	group := group_of_gateways.NodeOf(b.H).Group()
 	dir := b.ClusterDir()
 	if err := b.H.Stop(); err != nil {
@@ -245,6 +248,8 @@ func TestUnusableNewSecretLeavesTheOldGroup(t *testing.T) {
 	if group_of_gateways.NodeOf(b.H) == nil || group_of_gateways.NodeOf(b.H).Group() != group {
 		t.Fatal("with the old file the node is not back in its group")
 	}
-	a.Block("203.0.113.201", "S-BACK", 15*time.Minute)
-	b.H.WaitFor("web-2 takes blocks of its group again", func() bool { return b.Blocked("203.0.113.201") == "S-BACK" && b.Blocked("203.0.113.200") == "S-OLD" })
+	a.Block("203.0.113.201", decisions.IncidentOfRecord("S-BACK"), 15*time.Minute)
+	b.H.WaitFor("web-2 takes blocks of its group again", func() bool {
+		return b.Blocked("203.0.113.201") == decisions.IncidentOfRecord("S-BACK") && b.Blocked("203.0.113.200") == decisions.IncidentOfRecord("S-OLD")
+	})
 }

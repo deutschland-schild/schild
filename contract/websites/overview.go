@@ -3,6 +3,7 @@ package websites
 import (
 	"strconv"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/monitoring"
 )
 
@@ -130,18 +131,18 @@ type AnnotationList struct {
 
 // AlertItem is one entry of "Letzte Alarme".
 type AlertItem struct {
-	T               string   `json:"t"`
-	EventID         string   `json:"event_id"`
-	Kind            string   `json:"kind"`    // waf | behaviour | rate_limit
-	Outcome         string   `json:"outcome"` // blocked | would_block | rate_limited | would_rate_limit
-	Category        string   `json:"category"`
-	Rules           []string `json:"rules,omitempty"`
-	Scenario        string   `json:"scenario,omitempty"`
-	Path            string   `json:"path,omitempty"`
-	Country         string   `json:"country,omitempty"`
-	NetClass        string   `json:"net_class,omitempty"`
-	ClientPseudonym string   `json:"client_pseudonym,omitempty"`
-	Incident        string   `json:"incident,omitempty"`
+	T               string             `json:"t"`
+	EventID         string             `json:"event_id"`
+	Kind            string             `json:"kind"`    // waf | behaviour | rate_limit
+	Outcome         string             `json:"outcome"` // blocked | would_block | rate_limited | would_rate_limit
+	Category        string             `json:"category"`
+	Rules           []string           `json:"rules,omitempty"`
+	Scenario        string             `json:"scenario,omitempty"`
+	Path            string             `json:"path,omitempty"`
+	Country         string             `json:"country,omitempty"`
+	NetClass        string             `json:"net_class,omitempty"`
+	ClientPseudonym string             `json:"client_pseudonym,omitempty"`
+	Incident        decisions.Incident `json:"incident,omitzero"`
 	// WouldBlockReason (D36 open items 2026-10-29): why a would_block or
 	// would_rate_limit alert was passed (events.WouldBlockReasons).
 	WouldBlockReason string `json:"would_block_reason,omitempty"`

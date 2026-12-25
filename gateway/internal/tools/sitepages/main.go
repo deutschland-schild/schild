@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/access_page"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
@@ -37,7 +38,7 @@ func main() {
 	}
 	pages := map[string]func(http.ResponseWriter, *http.Request){
 		"block.html": func(w http.ResponseWriter, r *http.Request) {
-			blockpage.Write(w, r, http.StatusForbidden, *incident, now)
+			blockpage.Write(w, r, http.StatusForbidden, decisions.IncidentOfRecord(*incident), now)
 		},
 		"login.html": func(w http.ResponseWriter, r *http.Request) {
 			v := access_page.AccessDecision{Result: access.Result{Answer: access.AnswerLogin, Status: http.StatusUnauthorized, LoginForm: true}}

@@ -31,7 +31,7 @@ type judgesRequests interface {
 	// AccountWait is the wait of an account under attack.
 	AccountWait(r *behaviour_engine.Request, userHash uint64) behaviour_engine.RateLimitHit
 	// ShapeBlocked: a wave of requests of this shape runs.
-	ShapeBlocked(shape string, at time.Time) (incident string, blocked bool)
+	ShapeBlocked(shape string, at time.Time) (incident decisions.Incident, blocked bool)
 	// Observe counts r at its end, and may block the client from then on.
 	Observe(r *behaviour_engine.Request, outcome behaviour_engine.Outcome)
 
@@ -133,7 +133,7 @@ func (w *watchedRequest) Finished(request hot_path.FinishedRequest) {
 }
 
 // blocked refuses this request, paused every request of the client until the block ends.
-func (w *watchedRequest) blocked(source decisions.Source, incident string) hot_path.StageResult {
+func (w *watchedRequest) blocked(source decisions.Source, incident decisions.Incident) hot_path.StageResult {
 	return refused(source, incident, func(rw http.ResponseWriter, r *http.Request) int {
 		blockpage.Write(rw, r, http.StatusForbidden, incident, w.Received)
 		return http.StatusForbidden
@@ -151,13 +151,13 @@ func (w *watchedRequest) paused(block behaviour.Block) hot_path.StageResult {
 // tooMany answers with Retry-After; an API client gets problem details.
 func (w *watchedRequest) tooMany(hit behaviour_engine.RateLimitHit) hot_path.StageResult {
 	seconds := behaviour_engine.RetryAfterSeconds(hit.RetryAfter)
-	return refused(decisions.RateLimit(hit.LimitID), "", func(rw http.ResponseWriter, r *http.Request) int {
+	return refused(decisions.RateLimit(hit.LimitID), decisions.Incident{}, func(rw http.ResponseWriter, r *http.Request) int {
 		blockpage.WriteRateLimited(rw, r, seconds, w.Received)
 		return http.StatusTooManyRequests
 	})
 }
 
-func refused(source decisions.Source, incident string, write func(http.ResponseWriter, *http.Request) int) hot_path.StageResult {
+func refused(source decisions.Source, incident decisions.Incident, write func(http.ResponseWriter, *http.Request) int) hot_path.StageResult {
 	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: []decisions.Source{source}, Incident: incident, Write: write}
 }
 

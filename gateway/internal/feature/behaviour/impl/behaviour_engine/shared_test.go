@@ -245,7 +245,7 @@ func TestSweepKeepsRunningBlocksWithoutLadder(t *testing.T) {
 	for name, src := range map[string]decisions.Source{"by hand": decisions.Dashboard, "by an agent": decisions.Agent("")} {
 		ip := netip.MustParseAddr("203.0.113.77")
 		e.release(ip)
-		e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: src, NetClass: "residential", Duration: time.Hour, Time: c.now()}, "S-1")
+		e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: src, NetClass: "residential", Duration: time.Hour, Time: c.now()}, decisions.IncidentOfRecord("S-1"))
 		c.add(61 * time.Second)
 		e.Sweep()
 		if _, ok := e.ActiveBlock(ip); !ok {

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -331,20 +332,20 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		t.Helper()
 		b := m.call(t, "POST", "/blocks", map[string]any{"address": ip, "duration_s": 3600, "reason": reason}, 200)
 		var rb struct {
-			Incident string `json:"incident"`
-			Until    string `json:"until"`
+			Incident decisions.Incident `json:"incident"`
+			Until    string             `json:"until"`
 		}
-		if err := json.Unmarshal(b, &rb); err != nil || rb.Incident == "" {
+		if err := json.Unmarshal(b, &rb); err != nil || rb.Incident.IsZero() {
 			t.Fatalf("createBlock: %v %s", err, b)
 		}
 		h.Flush()
-		m.entries(t, "createBlock", want{Action: "block.set", Subject: rb.Incident, Reason: reason, Fields: map[string]field{
+		m.entries(t, "createBlock", want{Action: "block.set", Subject: rb.Incident.String(), Reason: reason, Fields: map[string]field{
 			"/client":     {Change: "added", After: ip},
 			"/duration_s": {Change: "added", After: 3600},
 			"/until":      {Change: "added", After: rb.Until},
 			"/effect":     {Change: "added", After: "block"},
 		}})
-		return rb.Incident
+		return rb.Incident.String()
 	}
 	var blocked string
 	t.Run("createBlock", func(t *testing.T) {
@@ -693,11 +694,11 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		}
 		h.Flush()
 		rows, _, err := stored_events.ListEvents(ctx, apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{IP: "198.51.100.61"}, 0, 10)
-		if err != nil || len(rows) == 0 || rows[0].Incident == "" {
+		if err != nil || len(rows) == 0 || rows[0].Incident.IsZero() {
 			t.Fatalf("no incident of the probe: %v", err)
 		}
-		m.call(t, "POST", "/incidents/"+rows[0].Incident+"/export", nil, 200)
-		got := m.entries(t, "exportIncident", want{Action: "incident.export", Subject: rows[0].Incident, Website: "*"})
+		m.call(t, "POST", "/incidents/"+rows[0].Incident.String()+"/export", nil, 200)
+		got := m.entries(t, "exportIncident", want{Action: "incident.export", Subject: rows[0].Incident.String(), Website: "*"})
 		if got[0] != nil && rows[0].Site == auditSite && audittest.Str(got[0], "website") != auditSite {
 			t.Errorf("incident.export of an incident of %s names website %q", auditSite, audittest.Str(got[0], "website"))
 		}
@@ -1281,11 +1282,11 @@ func TestAuditFiltersAndPaging(t *testing.T) {
 	expect(t, h, "PUT", site+"/crawlers", map[string]any{"categories": map[string]string{"ai_training": "block"}}, 200, "")
 	expect(t, h, "PUT", site+"/maintenance", map[string]any{"on": true}, 200, "")
 	var block struct {
-		Incident string `json:"incident"`
+		Incident decisions.Incident `json:"incident"`
 	}
 	_ = json.Unmarshal(expect(t, h, "POST", "/blocks", map[string]any{"address": "203.0.113.57", "duration_s": 3600, "reason": "filter test"}, 200, ""), &block)
 	h.Flush()
-	expect(t, h, "POST", "/incidents/"+block.Incident+"/unblock", map[string]any{"allow_ip": true}, 200, "")
+	expect(t, h, "POST", "/incidents/"+block.Incident.String()+"/unblock", map[string]any{"allow_ip": true}, 200, "")
 	tok := agentToken(t, h, contractapi.ScopeRulesWrite, "Filter agent")
 	if w := agentCall(h, "PATCH", "/agent/v0/rules/crs/941100", tok, `{"disabled":true,"note":"filter test"}`); w.Code != 200 {
 		t.Fatalf("agent write: %d %s", w.Code, w.Body)
@@ -1362,8 +1363,8 @@ func TestAuditFiltersAndPaging(t *testing.T) {
 			return str(e, "subject", "kind") == "website" && str(e, "subject", "id") == auditSite
 		}},
 		{"session=" + session, func(e audittest.ListedEntry) bool { return str(e, "actor", "session") == session }},
-		{"incident=" + block.Incident, func(e audittest.ListedEntry) bool {
-			return str(e, "cause", "incident") == block.Incident || str(e, "subject", "kind") == "block" && str(e, "subject", "id") == block.Incident
+		{"incident=" + block.Incident.String(), func(e audittest.ListedEntry) bool {
+			return str(e, "cause", "incident") == block.Incident.String() || str(e, "subject", "kind") == "block" && str(e, "subject", "id") == block.Incident.String()
 		}},
 		{"from=" + newest, func(e audittest.ListedEntry) bool { return str(e, "time") >= newest }},
 		{"to=" + newest, func(e audittest.ListedEntry) bool { return str(e, "time") < newest }},

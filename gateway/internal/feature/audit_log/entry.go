@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
@@ -99,7 +100,8 @@ type AuditEntry struct {
 	// Website the change belongs to; "" for what is global.
 	Website string
 	// Event or Incident the call named as its cause; at most one.
-	Event, Incident string
+	Event    string
+	Incident decisions.Incident
 	// Before and After are the state of what changed as JSON objects (a
 	// struct, a map), nil for not there. Only their difference is stored.
 	Before, After any
@@ -152,7 +154,8 @@ type Origin struct {
 	// Reason is text the caller gave, untrusted.
 	Reason string
 	// Event or Incident the call named as its cause.
-	Event, Incident string
+	Event    string
+	Incident decisions.Incident
 }
 
 type originKey struct{}

@@ -9,6 +9,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -29,13 +30,12 @@ type auditPage struct {
 }
 
 var (
-	auditActionPattern   = regexp.MustCompile(`^[a-z][a-z_]*\.[a-z][a-z_]*$`)
-	auditActorPattern    = regexp.MustCompile(`^(tok|pk)_[0-9a-f]{12}$`)
-	auditSubjectPattern  = regexp.MustCompile(`^[a-z][a-z_]{0,31}$`)
-	auditWebsitePattern  = regexp.MustCompile(`^[a-z0-9_][a-z0-9_.-]{0,252}$`)
-	auditUUIDPattern     = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	auditIncidentPattern = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
-	auditTimePattern     = regexp.MustCompile(`^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
+	auditActionPattern  = regexp.MustCompile(`^[a-z][a-z_]*\.[a-z][a-z_]*$`)
+	auditActorPattern   = regexp.MustCompile(`^(tok|pk)_[0-9a-f]{12}$`)
+	auditSubjectPattern = regexp.MustCompile(`^[a-z][a-z_]{0,31}$`)
+	auditWebsitePattern = regexp.MustCompile(`^[a-z0-9_][a-z0-9_.-]{0,252}$`)
+	auditUUIDPattern    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	auditTimePattern    = regexp.MustCompile(`^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
 )
 
 // auditActionOf is the action an operation of the agent API writes, for a call
@@ -130,9 +130,15 @@ func (s *AgentAPIService) listAudit(w http.ResponseWriter, r *http.Request) {
 		}
 		return t
 	}
+	var incident decisions.Incident
+	if v := query.Get("incident"); v != "" {
+		var err error
+		incident, err = decisions.ParseIncident(v)
+		bad = bad || err != nil
+	}
 	filter := audit_log.Filter{From: at("from"), To: at("to"), Website: str("website", auditWebsitePattern), Action: str("action", auditActionPattern),
 		Actor: str("actor", auditActorPattern), Subject: str("subject", auditSubjectPattern), SubjectID: str("subject_id", nil),
-		Event: str("event", auditUUIDPattern), Incident: str("incident", auditIncidentPattern)}
+		Event: str("event", auditUUIDPattern), Incident: incident}
 	switch class := query.Get("class"); class {
 	case "":
 	case audit.ClassChange, audit.ClassCredential:

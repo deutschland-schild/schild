@@ -43,13 +43,14 @@ func TestHeldBlockStartsWhenTheOneThatRanEndsAtItsTime(t *testing.T) {
 	apptest.Parallel(t)
 	a, b := group_of_gateways.Pair(t)
 	group_of_gateways.InService(t, a, b)
-	const ip, x, y = "203.0.113.60", "SSSS-AAA2", "SSSS-AAA3"
+	const ip = "203.0.113.60"
+	x, y := decisions.IncidentOfRecord("SSSS-AAA2"), decisions.IncidentOfRecord("SSSS-AAA3")
 	b.Block(ip, y, 15*time.Minute)
 	a.H.WaitFor("web-1 runs the block of web-2", func() bool { return a.Blocked(ip) == y })
 	// web-1 decides a short block of its own for the client, in place of
 	// the one it ran: no step of the test has to fit into its three seconds.
 	a.BlockAnew(t, ip, x, 3*time.Second)
-	if !slices.Contains(recordIDs(t, a, contract.ClassIncidentBlocks), y) {
+	if !slices.Contains(recordIDs(t, a, contract.ClassIncidentBlocks), y.String()) {
 		t.Fatalf("web-1 holds %v, want the block of web-2", recordIDs(t, a, contract.ClassIncidentBlocks))
 	}
 	a.H.WaitFor("web-1 runs the block of web-2 after its own ended", func() bool { return a.Blocked(ip) == y })
@@ -65,16 +66,17 @@ func TestHeldBlockStartsWhenALiftEndsABlockWithoutARecord(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	group_of_gateways.InService(t, a, b)
-	const ip, x, y = "203.0.113.61", "SSSS-AAA4", "SSSS-AAA5"
+	const ip = "203.0.113.61"
+	x, y := decisions.IncidentOfRecord("SSSS-AAA4"), decisions.IncidentOfRecord("SSSS-AAA5")
 	apptest.BehaviourOf(a.H.Gateway).SetGroupBlocksMax(0) // web-1 writes no block
 	a.Block(ip, x, 15*time.Minute)
 	b.Block(ip, y, 15*time.Minute)
-	a.H.WaitFor("web-1 holds the block of web-2 and runs its own", func() bool { return holds(t, a, contract.ClassIncidentBlocks, y) && a.Blocked(ip) == x })
+	a.H.WaitFor("web-1 holds the block of web-2 and runs its own", func() bool { return holds(t, a, contract.ClassIncidentBlocks, y.String()) && a.Blocked(ip) == x })
 	stop := watchBlocked(t, ip, a)
 	if err := stored_events.LiftIncidents(ctx, apptest.DatabaseOf(b.H.Gateway), time.Now(), x); err != nil {
 		t.Fatal(err)
 	}
-	a.H.WaitFor("web-1 took the lift and runs the block of web-2", func() bool { return holds(t, a, contract.ClassLifts, x) && a.Blocked(ip) == y })
+	a.H.WaitFor("web-1 took the lift and runs the block of web-2", func() bool { return holds(t, a, contract.ClassLifts, x.String()) && a.Blocked(ip) == y })
 	stop()
 }
 
@@ -84,12 +86,13 @@ func TestHeldBlockStartsWhenAnErasureEndsTheOneThatRan(t *testing.T) {
 	apptest.Parallel(t)
 	a, b := group_of_gateways.Pair(t)
 	group_of_gateways.InService(t, a, b)
-	const ip, x, y = "203.0.113.62", "SSSS-AAA6", "SSSS-AAA7"
+	const ip = "203.0.113.62"
+	x, y := decisions.IncidentOfRecord("SSSS-AAA6"), decisions.IncidentOfRecord("SSSS-AAA7")
 	apptest.BehaviourOf(b.H.Gateway).SetGroupBlocksMax(0) // the block of web-2 stays its own
 	b.Block(ip, x, 15*time.Minute)
 	// Set three minutes after the erasure to come.
 	apptest.BehaviourOf(a.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(3 * time.Minute)}, y)
-	b.H.WaitFor("web-2 holds the later block and runs its own", func() bool { return holds(t, b, contract.ClassIncidentBlocks, y) && b.Blocked(ip) == x })
+	b.H.WaitFor("web-2 holds the later block and runs its own", func() bool { return holds(t, b, contract.ClassIncidentBlocks, y.String()) && b.Blocked(ip) == x })
 	stop := watchBlocked(t, ip, b)
 	// The erasure, as a record of web-1: no dashboard, so no lift.
 	if err := a.H.Stop(); err != nil {
@@ -116,7 +119,8 @@ func TestHeldBlockStartsWhenTheAllowlistEntryEnds(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	group_of_gateways.InService(t, a, b)
-	const ip, x = "203.0.113.63", "SSSS-AAA8"
+	const ip = "203.0.113.63"
+	x := decisions.IncidentOfRecord("SSSS-AAA8")
 	a.Block(ip, x, 15*time.Minute)
 	b.H.WaitFor("web-2 runs the block", func() bool { return b.Blocked(ip) == x })
 	entry := &store.AllowEntry{IP: ip, Label: "for a while", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
@@ -125,14 +129,14 @@ func TestHeldBlockStartsWhenTheAllowlistEntryEnds(t *testing.T) {
 	}
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
-		g.H.WaitFor(g.Name+" allows the address and ended the block", func() bool { return allowed(g, ip) && g.Blocked(ip) == "" })
-		if !holds(t, g, contract.ClassIncidentBlocks, x) {
+		g.H.WaitFor(g.Name+" allows the address and ended the block", func() bool { return allowed(g, ip) && g.Blocked(ip).IsZero() })
+		if !holds(t, g, contract.ClassIncidentBlocks, x.String()) {
 			t.Fatalf("%s lost the record of the block: an allowlist entry is no lift", g.Name)
 		}
 	}
 	time.Sleep(1500 * time.Millisecond) // the group looks for blocks to start
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
-		if g.Blocked(ip) != "" {
+		if !g.Blocked(ip).IsZero() {
 			t.Errorf("%s started the block of an address on its allowlist", g.Name)
 		}
 	}
@@ -158,7 +162,8 @@ func TestNodeWritesOnlyTheBlocksItDecided(t *testing.T) {
 	ctx := context.Background()
 	group_of_gateways.InService(t, a, b)
 	// Kept blocks: over 24 h, of an address the geo fixture knows as hosting.
-	const ip, x, own, y = "203.0.113.57", "TTTT-AAA2", "203.0.113.58", "TTTT-AAA3"
+	const ip, own = "203.0.113.57", "203.0.113.58"
+	x, y := decisions.IncidentOfRecord("TTTT-AAA2"), decisions.IncidentOfRecord("TTTT-AAA3")
 	a.Block(ip, x, 48*time.Hour)
 	b.Block(own, y, 48*time.Hour)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
@@ -167,13 +172,13 @@ func TestNodeWritesOnlyTheBlocksItDecided(t *testing.T) {
 			return g.Blocked(ip) == x && g.Blocked(own) == y && keeps(t, g, ip, own)
 		})
 	}
-	signer := func(g *group_of_gateways.GroupNode, incident string) string {
+	signer := func(g *group_of_gateways.GroupNode, incident decisions.Incident) string {
 		recs, err := group_of_gateways.NodeOf(g.H).State(contract.ClassIncidentBlocks)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, r := range recs {
-			if blk, err := contract.DecodeIncidentBlock(r); err == nil && r.ID == incident {
+			if blk, err := contract.DecodeIncidentBlock(r); err == nil && r.ID == incident.String() {
 				return r.Origin + " " + blk.Node
 			}
 		}
@@ -227,13 +232,14 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 	ctx := context.Background()
 	a.H.Login()
 	b.H.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
-	const ip, x = "203.0.113.64", "TTTT-AAA4"
+	const ip = "203.0.113.64"
+	x := decisions.IncidentOfRecord("TTTT-AAA4")
 	// The record of a block of web-1 that web-2 never saw.
 	if err := b.H.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	a.Block(ip, x, 15*time.Minute)
-	a.H.WaitFor("web-1 wrote the record of its block", func() bool { return holds(t, a, contract.ClassIncidentBlocks, x) })
+	a.H.WaitFor("web-1 wrote the record of its block", func() bool { return holds(t, a, contract.ClassIncidentBlocks, x.String()) })
 	raws := rawRecords(t, a, "class = ? AND id = ?", contract.ClassIncidentBlocks, x)
 	if len(raws) != 1 {
 		t.Fatalf("%d records of the block", len(raws))
@@ -256,10 +262,10 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 			return
 		}
 		go func() { _, _ = group_of_gateways.ClusterOf(target).Node().Take(raws[0]) }()
-		for i := 0; i < 50 && b.Blocked(ip) == ""; i++ {
+		for i := 0; i < 50 && b.Blocked(ip).IsZero(); i++ {
 			time.Sleep(10 * time.Millisecond)
 		}
-		inWindow.Store(b.Blocked(ip) != "")
+		inWindow.Store(!b.Blocked(ip).IsZero())
 	})()
 	code, body := b.H.API("POST", "/behaviour/release", map[string]any{"ip": ip})
 	if code != 200 {
@@ -275,11 +281,11 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 		t.Error("the block of the record started in the middle of the release: the release does not hold the lock of the blocks from its look to its end")
 	}
 	time.Sleep(1500 * time.Millisecond)
-	lifted := slices.Contains(recordIDs(t, b, contract.ClassLifts), x)
+	lifted := slices.Contains(recordIDs(t, b, contract.ClassLifts), x.String())
 	switch {
-	case res.BlocksEnded > 0 && (!lifted || b.Blocked(ip) != ""):
+	case res.BlocksEnded > 0 && (!lifted || !b.Blocked(ip).IsZero()):
 		t.Errorf("the release ended %d blocks on web-2; lift for the group: %v, block running now: %q. A block ended here without its lift", res.BlocksEnded, lifted, b.Blocked(ip))
-	case res.BlocksEnded == 0 && (!lifted || b.Blocked(ip) != ""):
+	case res.BlocksEnded == 0 && (!lifted || !b.Blocked(ip).IsZero()):
 		t.Errorf("the release ended no block on web-2; lift: %v, block running now: %q, want the block of before the release lifted when its record came", lifted, b.Blocked(ip))
 	}
 }
@@ -299,24 +305,25 @@ func TestAgentLiftsABlockTheNodeDoesNotRun(t *testing.T) {
 	group_of_gateways.InService(t, a, b)
 	// 192.0.2.10 is on the allowlist of the harness: web-2 holds the record
 	// of the block and does not run it.
-	const ip, x = "192.0.2.10", "TTTT-AAA5"
+	const ip = "192.0.2.10"
+	x := decisions.IncidentOfRecord("TTTT-AAA5")
 	a.Block(ip, x, 15*time.Minute)
 	// The record and what the node made of it: the lift of an agent asks
 	// what the node applied (BlockHeld), a moment after the record came.
 	b.H.WaitFor("web-2 holds the record of the block and applied it", func() bool {
-		return holds(t, b, contract.ClassIncidentBlocks, x) && apptest.BehaviourOf(b.H.Gateway).BlockHeld(x)
+		return holds(t, b, contract.ClassIncidentBlocks, x.String()) && apptest.BehaviourOf(b.H.Gateway).BlockHeld(x)
 	})
-	if got := b.Blocked(ip); got != "" {
+	if got := b.Blocked(ip); !got.IsZero() {
 		t.Fatalf("web-2 blocks an address of its own allowlist: %q", got)
 	}
-	w := b.AgentCall(t, "POST", "/agent/v0/incidents/"+x+"/lift", `{"reason":"false alarm"}`)
+	w := b.AgentCall(t, "POST", "/agent/v0/incidents/"+x.String()+"/lift", `{"reason":"false alarm"}`)
 	if w.Code != 200 {
 		t.Fatalf("lift on web-2: %d %s", w.Code, w.Body)
 	}
 	if !strings.Contains(w.Body.String(), `"unblocked"`) {
 		t.Errorf("the answer does not say that the incident is unblocked: %s", w.Body)
 	}
-	a.H.WaitFor("web-1 ended the block the agent lifted on web-2", func() bool { return a.Blocked(ip) == "" })
+	a.H.WaitFor("web-1 ended the block the agent lifted on web-2", func() bool { return a.Blocked(ip).IsZero() })
 	// The lift counts on web-2 although no block ended there: its event is
 	// written, and it is one write of the token's budget.
 	b.H.Flush()
@@ -326,10 +333,12 @@ func TestAgentLiftsABlockTheNodeDoesNotRun(t *testing.T) {
 	}
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
-		g.H.WaitFor(g.Name+" holds the lift and no record of the block", func() bool { return holds(t, g, contract.ClassLifts, x) && holds(t, g, contract.ClassIncidentBlocks) })
+		g.H.WaitFor(g.Name+" holds the lift and no record of the block", func() bool {
+			return holds(t, g, contract.ClassLifts, x.String()) && holds(t, g, contract.ClassIncidentBlocks)
+		})
 	}
 	// A second lift finds nothing to lift.
-	if w := b.AgentCall(t, "POST", "/agent/v0/incidents/"+x+"/lift", `{"reason":"once more"}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"unblocked"`) {
+	if w := b.AgentCall(t, "POST", "/agent/v0/incidents/"+x.String()+"/lift", `{"reason":"once more"}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"unblocked"`) {
 		t.Errorf("second lift on web-2: %d %s", w.Code, w.Body)
 	}
 }
@@ -344,9 +353,9 @@ func TestAgentBlockDrawsNoKnownIncidentNumber(t *testing.T) {
 	a.Start(t)
 	b.Start(t)
 	group_of_gateways.InService(t, a, b)
-	const known, fresh = "TTTT-AAA6", "TTTT-AAA7"
+	known, fresh := decisions.IncidentOfRecord("TTTT-AAA6"), decisions.IncidentOfRecord("TTTT-AAA7")
 	a.Block("192.0.2.10", known, 15*time.Minute)
-	b.H.WaitFor("web-2 holds the record of the block", func() bool { return holds(t, b, contract.ClassIncidentBlocks, known) })
+	b.H.WaitFor("web-2 holds the record of the block", func() bool { return holds(t, b, contract.ClassIncidentBlocks, known.String()) })
 	// The event the agent names: a request the WAF stops.
 	const attacker = "203.0.113.57"
 	b.H.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", attacker, "", "")
@@ -356,7 +365,7 @@ func TestAgentBlockDrawsNoKnownIncidentNumber(t *testing.T) {
 		t.Fatalf("no event of %s: %v", attacker, err)
 	}
 	var drawn atomic.Int32
-	apptest.BehaviourOf(b.H.Gateway).Engine.DrawIncidents(func() string {
+	apptest.BehaviourOf(b.H.Gateway).Engine.DrawIncidents(func() decisions.Incident {
 		if drawn.Add(1) == 1 {
 			return known
 		}
@@ -379,21 +388,21 @@ func TestOneFailingLiftDoesNotHoldTheOthersBack(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	group_of_gateways.InService(t, a, b)
-	const stuck, good, bad = "UUUU-AAA2", "UUUU-AAA3", "no incident number"
+	stuck, good, bad := decisions.IncidentOfRecord("UUUU-AAA2"), decisions.IncidentOfRecord("UUUU-AAA3"), decisions.IncidentOfRecord("no incident number")
 	target := a.H.Gateway
-	defer apptest.SetTestLiftWrite(func(x *core.Gateway, incident string) error {
+	defer apptest.SetTestLiftWrite(func(x *core.Gateway, incident decisions.Incident) error {
 		if x == target && incident == stuck {
 			return errors.New("test: this one lift is not written")
 		}
 		return nil
 	})()
 	now := time.Now()
-	for i, id := range []string{stuck, bad, good} {
-		if err := stored_events.LiftIncidents(ctx, apptest.DatabaseOf(a.H.Gateway), now.Add(time.Duration(i)*time.Millisecond), id); err != nil {
+	for i, id := range []string{stuck.String(), bad.String(), good.String()} {
+		if err := stored_events.LiftIncidents(ctx, apptest.DatabaseOf(a.H.Gateway), now.Add(time.Duration(i)*time.Millisecond), decisions.IncidentOfRecord(id)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	b.H.WaitFor("web-2 took the lift noted after the one that fails", func() bool { return holds(t, b, contract.ClassLifts, good) })
+	b.H.WaitFor("web-2 took the lift noted after the one that fails", func() bool { return holds(t, b, contract.ClassLifts, good.String()) })
 	a.H.WaitFor("web-1 dropped the lift no node would take", func() bool { return !apptest.DatabaseOf(a.H.Gateway).LiftNoted(bad) })
 	if !apptest.DatabaseOf(a.H.Gateway).LiftNoted(stuck) {
 		t.Error("the lift whose write fails is no longer noted")
@@ -417,11 +426,11 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 	ctx := context.Background()
 	b.H.Login()
 	group_of_gateways.InService(t, a, b)
-	blocks := map[string]string{"203.0.113.66": "VVVV-AAA2", "203.0.113.67": "VVVV-AAA3"}
+	blocks := map[string]decisions.Incident{"203.0.113.66": decisions.IncidentOfRecord("VVVV-AAA2"), "203.0.113.67": decisions.IncidentOfRecord("VVVV-AAA3")}
 	var entries []*store.AllowEntry
 	for ip, incident := range blocks {
 		a.Block(ip, incident, 15*time.Minute)
-		b.H.WaitFor("web-2 runs the block "+incident, func() bool { return b.Blocked(ip) == incident })
+		b.H.WaitFor("web-2 runs the block "+incident.String(), func() bool { return b.Blocked(ip) == incident })
 		e := &store.AllowEntry{IP: ip, Label: "for a while", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
 		if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, e); err != nil {
 			t.Fatal(err)
@@ -431,9 +440,9 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 	for ip, incident := range blocks {
 		for _, g := range []*group_of_gateways.GroupNode{a, b} {
 			g := g
-			g.H.WaitFor(g.Name+" ended the block "+incident+" by the allowlist", func() bool { return g.Blocked(ip) == "" })
+			g.H.WaitFor(g.Name+" ended the block "+incident.String()+" by the allowlist", func() bool { return g.Blocked(ip).IsZero() })
 		}
-		b.H.WaitFor("web-2 holds the incident "+incident+" as unblocked", func() bool {
+		b.H.WaitFor("web-2 holds the incident "+incident.String()+" as unblocked", func() bool {
 			apptest.BehaviourOf(b.H.Gateway).FlushBlocks()
 			in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(b.H.Gateway), incident)
 			return err == nil && in.Status == "unblocked"
@@ -447,7 +456,7 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 	for ip, incident := range blocks {
 		for _, g := range []*group_of_gateways.GroupNode{a, b} {
 			g := g
-			g.H.WaitFor(g.Name+" runs the block "+incident+" again", func() bool { return g.Blocked(ip) == incident })
+			g.H.WaitFor(g.Name+" runs the block "+incident.String()+" again", func() bool { return g.Blocked(ip) == incident })
 		}
 	}
 	// In the dashboard.
@@ -461,8 +470,8 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 	for ip, incident := range blocks {
 		for _, g := range []*group_of_gateways.GroupNode{a, b} {
 			g := g
-			g.H.WaitFor(g.Name+" ended the released block "+incident, func() bool {
-				return g.Blocked(ip) == "" && slices.Contains(recordIDs(t, g, contract.ClassLifts), incident)
+			g.H.WaitFor(g.Name+" ended the released block "+incident.String(), func() bool {
+				return g.Blocked(ip).IsZero() && slices.Contains(recordIDs(t, g, contract.ClassLifts), incident.String())
 			})
 		}
 	}
@@ -519,13 +528,19 @@ func TestKeptBlockThatMustNotRunEndsAtTheStart(t *testing.T) {
 	group_of_gateways.InService(t, a, b)
 	// Four kept blocks on web-2, hosting addresses of the geo fixture.
 	const (
-		ipOwn, own       = "203.0.113.56", "WWWW-AAA5" // of web-2, lifted in the group
-		ipLifted, lifted = "203.0.113.57", "WWWW-AAA2" // of web-1, lifted in the group
-		ipLost, lost     = "203.0.113.58", "WWWW-AAA3" // of web-1, its record gone from web-2
-		ipNoted, noted   = "203.0.113.59", "WWWW-AAA4" // of web-2, released there, the lift not written
+		ipOwn    = "203.0.113.56" // of web-2, lifted in the group
+		ipLifted = "203.0.113.57" // of web-1, lifted in the group
+		ipLost   = "203.0.113.58" // of web-1, its record gone from web-2
+		ipNoted  = "203.0.113.59" // of web-2, released there, the lift not written
+	)
+	var (
+		own    = decisions.IncidentOfRecord("WWWW-AAA5")
+		lifted = decisions.IncidentOfRecord("WWWW-AAA2")
+		lost   = decisions.IncidentOfRecord("WWWW-AAA3")
+		noted  = decisions.IncidentOfRecord("WWWW-AAA4")
 	)
 	// No lift of web-2 is written, also not after its restart.
-	defer apptest.SetTestLiftWrite(func(x *core.Gateway, _ string) error {
+	defer apptest.SetTestLiftWrite(func(x *core.Gateway, _ decisions.Incident) error {
 		if group_of_gateways.ClusterOf(x).Node().Name() == "web-2" {
 			return errors.New("test: web-2 writes no lift")
 		}
@@ -537,17 +552,17 @@ func TestKeptBlockThatMustNotRunEndsAtTheStart(t *testing.T) {
 	b.Block(ipOwn, own, 48*time.Hour)
 	b.H.WaitFor("web-2 runs the four blocks", func() bool {
 		return b.Blocked(ipLifted) == lifted && b.Blocked(ipLost) == lost && b.Blocked(ipNoted) == noted && b.Blocked(ipOwn) == own &&
-			holds(t, b, contract.ClassIncidentBlocks, lifted, lost, noted, own) && keeps(t, b, ipLifted, ipLost, ipNoted, ipOwn)
+			holds(t, b, contract.ClassIncidentBlocks, lifted.String(), lost.String(), noted.String(), own.String()) && keeps(t, b, ipLifted, ipLost, ipNoted, ipOwn)
 	})
 	rowLifted, rowLost, rowNoted, rowOwn := keptRow(t, b, ipLifted), keptRow(t, b, ipLost), keptRow(t, b, ipNoted), keptRow(t, b, ipOwn)
 	if err := stored_events.LiftIncidents(ctx, apptest.DatabaseOf(a.H.Gateway), time.Now(), lifted, own); err != nil {
 		t.Fatal(err)
 	}
 	b.H.WaitFor("web-2 took the lifts", func() bool {
-		return b.Blocked(ipLifted) == "" && b.Blocked(ipOwn) == "" && holds(t, b, contract.ClassLifts, lifted, own)
+		return b.Blocked(ipLifted).IsZero() && b.Blocked(ipOwn).IsZero() && holds(t, b, contract.ClassLifts, lifted.String(), own.String())
 	})
 	b.Release(t, ipNoted)
-	if b.Blocked(ipNoted) != "" || !apptest.DatabaseOf(b.H.Gateway).LiftNoted(noted) {
+	if !b.Blocked(ipNoted).IsZero() || !apptest.DatabaseOf(b.H.Gateway).LiftNoted(noted) {
 		t.Fatal("the release on web-2 did not end the block or is not noted")
 	}
 	apptest.BehaviourOf(b.H.Gateway).FlushBlocks()
@@ -560,16 +575,16 @@ func TestKeptBlockThatMustNotRunEndsAtTheStart(t *testing.T) {
 	b.Start(t)
 	// The first round of web-2 ran before its mesh.
 	for ip, why := range map[string]string{ipOwn: "web-2 decided it, and the group holds its lift", ipLifted: "the group holds its lift", ipLost: "web-2 did not decide it and holds no record of it", ipNoted: "it was released on web-2, and the lift waits"} {
-		if got := b.Blocked(ip); got != "" {
+		if got := b.Blocked(ip); !got.IsZero() {
 			t.Errorf("after its restart web-2 runs %q for %s: %s", got, ip, why)
 		}
 	}
 	time.Sleep(1500 * time.Millisecond)
-	if ids := recordIDs(t, a, contract.ClassIncidentBlocks); slices.Contains(ids, own) || slices.Contains(ids, lifted) {
+	if ids := recordIDs(t, a, contract.ClassIncidentBlocks); slices.Contains(ids, own.String()) || slices.Contains(ids, lifted.String()) {
 		t.Errorf("web-1 holds the block records %v: web-2 wrote a lifted block to the group again", ids)
 	}
 	for _, ip := range []string{ipOwn, ipLifted, ipLost, ipNoted} {
-		if got := b.Blocked(ip); got != "" {
+		if got := b.Blocked(ip); !got.IsZero() {
 			t.Errorf("web-2 runs %q for %s a moment after its restart", got, ip)
 		}
 	}
@@ -582,7 +597,7 @@ func TestKeptBlockThatMustNotRunEndsAtTheStart(t *testing.T) {
 	if got := a.Blocked(ipLost); got != lost {
 		t.Errorf("web-1 runs %q for the block web-2 lost the record of, want %q", got, lost)
 	}
-	if slices.Contains(recordIDs(t, a, contract.ClassLifts), lost) {
+	if slices.Contains(recordIDs(t, a, contract.ClassLifts), lost.String()) {
 		t.Error("a lift was written for a block that nobody released")
 	}
 	if in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(b.H.Gateway), lost); err != nil || in.Status != "blocked" {
@@ -598,13 +613,13 @@ func TestRoundStartsNoBlockTheTableHasNoRoomFor(t *testing.T) {
 	apptest.BehaviourOf(b.H.Gateway).Engine.SetBlockCapacity(32) // one block in each of its 32 parts
 	const n = 96
 	for i := 0; i < n; i++ {
-		a.Block(fmt.Sprintf("198.18.7.%d", i+1), fmt.Sprintf("XXXX-%04d", 2222+i), 15*time.Minute)
+		a.Block(fmt.Sprintf("198.18.7.%d", i+1), decisions.IncidentOfRecord(fmt.Sprintf("XXXX-%04d", 2222+i)), 15*time.Minute)
 	}
 	b.H.WaitFor("web-2 holds every record", func() bool { return len(recordIDs(t, b, contract.ClassIncidentBlocks)) == n })
 	time.Sleep(time.Second)
 	var starts atomic.Int32
 	target := b.H.Gateway
-	undo := apptest.SetTestBlockRuns(func(x *core.Gateway, _ string) {
+	undo := apptest.SetTestBlockRuns(func(x *core.Gateway, _ decisions.Incident) {
 		if x == target {
 			starts.Add(1)
 		}
@@ -628,14 +643,15 @@ func TestRoundStartsNoBlockTheTableHasNoRoomFor(t *testing.T) {
 func TestSingleGatewayOwnsItsKeptBlocksWhenItJoinsAGroup(t *testing.T) {
 	apptest.Parallel(t)
 	g := group_of_gateways.NewGroup(t, "web-1")[0]
-	const ip, incident, ipTaken, taken = "203.0.113.57", "YYYY-AAA2", "203.0.113.58", "YYYY-AAA3"
+	const ip, ipTaken = "203.0.113.57", "203.0.113.58"
+	incident, taken := decisions.IncidentOfRecord("YYYY-AAA2"), decisions.IncidentOfRecord("YYYY-AAA3")
 	single := func() *apptest.Harness { return apptest.New(t, apptest.Options{Dir: g.Dir}) }
 	h := single()
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	row := func(ip, incident string) events.ActiveBlock {
+	row := func(ip string, incident decisions.Incident) events.ActiveBlock {
 		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: "hosting", Source: decisions.Dashboard, Level: 1, DurationS: 172800,
 			Since: now.Format(time.RFC3339), Until: now.Add(48 * time.Hour).Format(time.RFC3339), Incident: incident}
 	}
@@ -656,11 +672,11 @@ func TestSingleGatewayOwnsItsKeptBlocksWhenItJoinsAGroup(t *testing.T) {
 	}
 	// It joins a group.
 	g.Start(t)
-	g.H.WaitFor("the node handed its kept block to the group", func() bool { return holds(t, g, contract.ClassIncidentBlocks, incident) })
+	g.H.WaitFor("the node handed its kept block to the group", func() bool { return holds(t, g, contract.ClassIncidentBlocks, incident.String()) })
 	if got := g.Blocked(ip); got != incident {
 		t.Errorf("the node runs %q, want its kept block", got)
 	}
-	if got := g.Blocked(ipTaken); got != "" {
+	if got := g.Blocked(ipTaken); !got.IsZero() {
 		t.Errorf("the node runs %q: a block of another node it holds no record of", got)
 	}
 }
@@ -671,7 +687,8 @@ func TestErasureEndsTheBlocksAlsoWhenTheStoreFails(t *testing.T) {
 	apptest.Parallel(t)
 	a, b := group_of_gateways.Pair(t)
 	group_of_gateways.InService(t, a, b)
-	const ip, x = "203.0.113.69", "ZZZZ-AAA4"
+	const ip = "203.0.113.69"
+	x := decisions.IncidentOfRecord("ZZZZ-AAA4")
 	a.Block(ip, x, 15*time.Minute)
 	b.H.WaitFor("web-2 runs the block", func() bool { return b.Blocked(ip) == x })
 	// The erasure in the store of web-2 fails: one of its tables is away.
@@ -692,7 +709,7 @@ func TestErasureEndsTheBlocksAlsoWhenTheStoreFails(t *testing.T) {
 	})
 	a.Start(t)
 	b.H.WaitFor("web-2 ended the block from before the erasure", func() bool {
-		return holds(t, b, contract.ClassErasure, ip) && b.Blocked(ip) == "" && holds(t, b, contract.ClassIncidentBlocks)
+		return holds(t, b, contract.ClassErasure, ip) && b.Blocked(ip).IsZero() && holds(t, b, contract.ClassIncidentBlocks)
 	})
 	if lifts := recordIDs(t, b, contract.ClassLifts); len(lifts) != 0 {
 		t.Errorf("web-2 holds the lifts %v: the block ended by a lift, not by the erasure", lifts)
@@ -711,15 +728,16 @@ func TestAgentLiftsOnlyAnIncidentThatHasABlock(t *testing.T) {
 	a.Start(t)
 	b.Start(t)
 	group_of_gateways.InService(t, a, b)
-	const ip, x = "203.0.113.70", "ZZZZ-AAA5"
+	const ip = "203.0.113.70"
+	x := decisions.IncidentOfRecord("ZZZZ-AAA5")
 	apptest.BehaviourOf(a.H.Gateway).SetGroupBlocksMax(0) // web-1 has not written the record
 	a.Block(ip, x, 15*time.Minute)
 	// The incident travelled with the events of web-1.
 	if err := stored_events.InsertIncident(store.Foreign(context.Background()), apptest.DatabaseOf(b.H.Gateway), &stored_events.Incident{Incident: x, Time: time.Now(), IP: ip, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 		t.Fatal(err)
 	}
-	lift := func(incident string) *httptest.ResponseRecorder {
-		return b.AgentCall(t, "POST", "/agent/v0/incidents/"+incident+"/lift", `{"reason":"false alarm"}`)
+	lift := func(incident decisions.Incident) *httptest.ResponseRecorder {
+		return b.AgentCall(t, "POST", "/agent/v0/incidents/"+incident.String()+"/lift", `{"reason":"false alarm"}`)
 	}
 	if w := lift(x); w.Code != 409 || !strings.Contains(w.Body.String(), contractapi.CodeNoRunningBlock) {
 		t.Fatalf("lift on web-2 before the record of the block came: %d %s, want 409", w.Code, w.Body)
@@ -729,7 +747,7 @@ func TestAgentLiftsOnlyAnIncidentThatHasABlock(t *testing.T) {
 	b.H.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", attacker, "", "")
 	b.H.Flush()
 	rows, _, err := stored_events.ListEvents(t.Context(), apptest.DatabaseOf(b.H.Gateway), stored_events.EventFilter{IP: attacker}, 0, 10)
-	if err != nil || len(rows) == 0 || rows[0].Incident == "" {
+	if err != nil || len(rows) == 0 || rows[0].Incident.IsZero() {
 		t.Fatalf("no incident of %s: %v", attacker, err)
 	}
 	refused := rows[0].Incident
@@ -744,14 +762,14 @@ func TestAgentLiftsOnlyAnIncidentThatHasABlock(t *testing.T) {
 	// The record and what the node made of it: the lift of an agent asks
 	// what the node applied (BlockHeld), a moment after the record came.
 	b.H.WaitFor("web-2 holds the record of the block and applied it", func() bool {
-		return holds(t, b, contract.ClassIncidentBlocks, x) && apptest.BehaviourOf(b.H.Gateway).BlockHeld(x)
+		return holds(t, b, contract.ClassIncidentBlocks, x.String()) && apptest.BehaviourOf(b.H.Gateway).BlockHeld(x)
 	})
 	if w := lift(x); w.Code != 200 {
 		t.Fatalf("lift on web-2 when it holds the record: %d %s", w.Code, w.Body)
 	}
-	a.H.WaitFor("web-1 ended its block by the lift of the agent", func() bool { return a.Blocked(ip) == "" && holds(t, a, contract.ClassLifts, x) })
+	a.H.WaitFor("web-1 ended its block by the lift of the agent", func() bool { return a.Blocked(ip).IsZero() && holds(t, a, contract.ClassLifts, x.String()) })
 	time.Sleep(600 * time.Millisecond)
-	if lifts := recordIDs(t, a, contract.ClassLifts); !slices.Equal(lifts, []string{x}) {
+	if lifts := recordIDs(t, a, contract.ClassLifts); !slices.Equal(lifts, []string{x.String()}) {
 		t.Errorf("the group holds the lifts %v, want the one of the block", lifts)
 	}
 }
@@ -788,12 +806,12 @@ func TestBlockOfADetectorIsReleasedOnAnotherNode(t *testing.T) {
 		t.Fatalf("web-1 does not block the client: %d", r.StatusCode)
 	}
 	a.H.Flush()
-	b.H.WaitFor("web-2 blocks the client under the incident of web-1", func() bool { return b.Blocked(attacker) == incident })
+	b.H.WaitFor("web-2 blocks the client under the incident of web-1", func() bool { return b.Blocked(attacker) == decisions.IncidentOfRecord(incident) })
 	if r := b.H.Visit("GET", "/", attacker, "", ""); r.StatusCode != 403 || r.Header.Get("X-Schild-Incident") != incident {
 		t.Fatalf("a request of the client on web-2: %d, incident %q", r.StatusCode, r.Header.Get("X-Schild-Incident"))
 	}
 	b.H.WaitFor("web-2 holds the incident as web-1 wrote it", func() bool {
-		in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(b.H.Gateway), incident)
+		in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(b.H.Gateway), decisions.IncidentOfRecord(incident))
 		return err == nil && strings.Contains(in.Reason, "login_bruteforce")
 	})
 	blk, err := contract.DecodeIncidentBlock(func() *contract.Record {
@@ -814,7 +832,7 @@ func TestBlockOfADetectorIsReleasedOnAnotherNode(t *testing.T) {
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
 		g.H.WaitFor(g.Name+" serves the client again", func() bool {
-			return g.Blocked(attacker) == "" && holds(t, g, contract.ClassLifts, incident) && holds(t, g, contract.ClassIncidentBlocks)
+			return g.Blocked(attacker).IsZero() && holds(t, g, contract.ClassLifts, incident) && holds(t, g, contract.ClassIncidentBlocks)
 		})
 	}
 	if r := a.H.Visit("GET", "/", attacker, "", ""); r.StatusCode != 200 {
@@ -855,39 +873,39 @@ func TestFreigebenLiftsEveryBlockOfTheClient(t *testing.T) {
 		{"203.0.113.71", "FRGB-AAA2", "FRGB-AAA3", c, "FRGB-AAA2"}, // on a third node
 		{"203.0.113.72", "FRGB-AAA4", "FRGB-AAA5", a, "FRGB-AAA5"}, // on one of the two, the incident of the other
 	} {
-		a.Block(tc.ip, tc.x, 15*time.Minute)
-		b.Block(tc.ip, tc.y, 15*time.Minute)
+		a.Block(tc.ip, decisions.IncidentOfRecord(tc.x), 15*time.Minute)
+		b.Block(tc.ip, decisions.IncidentOfRecord(tc.y), 15*time.Minute)
 		for _, g := range nodes {
 			g := g
 			g.H.WaitFor(g.Name+" holds both blocks of "+tc.ip, func() bool {
-				return slices.Contains(recordIDs(t, g, contract.ClassIncidentBlocks), tc.x) && slices.Contains(recordIDs(t, g, contract.ClassIncidentBlocks), tc.y) && g.Blocked(tc.ip) != ""
+				return slices.Contains(recordIDs(t, g, contract.ClassIncidentBlocks), tc.x) && slices.Contains(recordIDs(t, g, contract.ClassIncidentBlocks), tc.y) && !g.Blocked(tc.ip).IsZero()
 			})
 		}
 		// The node holds the incident of the other block too (it wrote it,
 		// or took it with the record).
 		for _, incident := range []string{tc.x, tc.y} {
-			if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(tc.on.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: tc.ip, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
+			if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(tc.on.H.Gateway), &stored_events.Incident{Incident: decisions.IncidentOfRecord(incident), Time: time.Now(), IP: tc.ip, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		after.Store("")
 		watched.Store(tc.ip)
 		watch.Store(tc.on.H.Gateway)
-		tc.on.Unblock(t, tc.click, tc.ip)
+		tc.on.Unblock(t, decisions.IncidentOfRecord(tc.click), tc.ip)
 		watch.Store(nil)
 		// The other blocks of the client end in the step of the unblock,
 		// not with the next round: only the clicked one may still run then.
 		if got := after.Load().(string); got != "" && got != tc.click {
 			t.Errorf("%s still runs %q for %s when the unblock of %s has acted, under the lock", tc.on.Name, got, tc.ip, tc.click)
 		}
-		if got := tc.on.Blocked(tc.ip); got != "" {
+		if got := tc.on.Blocked(tc.ip); !got.IsZero() {
 			t.Errorf("%s runs %q for %s right after Freigeben there, want no block of the client", tc.on.Name, got, tc.ip)
 		}
 		for _, g := range nodes {
 			g := g
 			g.H.WaitFor(g.Name+" serves "+tc.ip+" again and holds a lift for each of its incidents", func() bool {
 				lifts, blocks := recordIDs(t, g, contract.ClassLifts), recordIDs(t, g, contract.ClassIncidentBlocks)
-				return g.Blocked(tc.ip) == "" && slices.Contains(lifts, tc.x) && slices.Contains(lifts, tc.y) && !slices.Contains(blocks, tc.x) && !slices.Contains(blocks, tc.y)
+				return g.Blocked(tc.ip).IsZero() && slices.Contains(lifts, tc.x) && slices.Contains(lifts, tc.y) && !slices.Contains(blocks, tc.x) && !slices.Contains(blocks, tc.y)
 			})
 		}
 		// The other incident reads unblocked too where the person released.
@@ -895,7 +913,7 @@ func TestFreigebenLiftsEveryBlockOfTheClient(t *testing.T) {
 		if other == tc.click {
 			other = tc.y
 		}
-		if in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(tc.on.H.Gateway), other); err != nil || in.Status != "unblocked" {
+		if in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(tc.on.H.Gateway), decisions.IncidentOfRecord(other)); err != nil || in.Status != "unblocked" {
 			t.Errorf("%s: the incident %s of the other block is %+v (%v), want unblocked", tc.on.Name, other, in, err)
 		}
 		notReleased(t, tc.ip, start, nodes...)
@@ -916,7 +934,7 @@ func TestFreigebenLiftsEveryBlockOfTheClient(t *testing.T) {
 			}
 		}
 		for _, ip := range []string{"203.0.113.71", "203.0.113.72"} {
-			if got := g.Blocked(ip); got != "" {
+			if got := g.Blocked(ip); !got.IsZero() {
 				t.Errorf("%s runs %q for %s a second after Freigeben", g.Name, got, ip)
 			}
 		}
@@ -943,18 +961,18 @@ func TestBlockThatArrivesAfterARelease(t *testing.T) {
 		ipB, xB, yB = "203.0.113.74", "TWNS-AAA4", "TWNS-AAA5" // Adresse freigeben
 	)
 	for ip, twins := range map[string][2]string{ipA: {xA, yA}, ipB: {xB, yB}} {
-		a.BlockAgent(ip, twins[0])
-		b.BlockAgent(ip, twins[1])
+		a.BlockAgent(ip, decisions.IncidentOfRecord(twins[0]))
+		b.BlockAgent(ip, decisions.IncidentOfRecord(twins[1]))
 		b.H.WaitFor("web-2 holds the block of web-1 for "+ip, func() bool {
-			return slices.Contains(recordIDs(t, b, contract.ClassIncidentBlocks), twins[0]) && apptest.BehaviourOf(b.H.Gateway).BlockHeld(twins[0])
+			return slices.Contains(recordIDs(t, b, contract.ClassIncidentBlocks), twins[0]) && apptest.BehaviourOf(b.H.Gateway).BlockHeld(decisions.IncidentOfRecord(twins[0]))
 		})
 	}
 	// A person releases seconds after the blocks began; a record carries
 	// the begin of its block in whole seconds.
 	time.Sleep(1100 * time.Millisecond)
-	a.UnblockOf(t, xA, ipA, agentSource)
+	a.UnblockOf(t, decisions.IncidentOfRecord(xA), ipA, agentSource)
 	a.Release(t, ipB)
-	if a.Blocked(ipA) != "" || a.Blocked(ipB) != "" {
+	if !a.Blocked(ipA).IsZero() || !a.Blocked(ipB).IsZero() {
 		t.Fatalf("web-1 runs %q and %q after the releases", a.Blocked(ipA), a.Blocked(ipB))
 	}
 	b.H.WaitFor("web-2 took the lifts and the exception", func() bool {
@@ -965,7 +983,7 @@ func TestBlockThatArrivesAfterARelease(t *testing.T) {
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
 		g.H.WaitFor(g.Name+" holds the lifts of both twins and runs neither", func() bool {
-			return holds(t, g, contract.ClassLifts, xA, xB, yA, yB) && g.Blocked(ipA) == "" && g.Blocked(ipB) == ""
+			return holds(t, g, contract.ClassLifts, xA, xB, yA, yB) && g.Blocked(ipA).IsZero() && g.Blocked(ipB).IsZero()
 		})
 	}
 	time.Sleep(1500 * time.Millisecond)
@@ -974,7 +992,7 @@ func TestBlockThatArrivesAfterARelease(t *testing.T) {
 			t.Errorf("%s still holds the block records %v", g.Name, ids)
 		}
 		for _, ip := range []string{ipA, ipB} {
-			if r := g.H.Visit("GET", "/", ip, "", ""); r.StatusCode != 200 || g.Blocked(ip) != "" {
+			if r := g.H.Visit("GET", "/", ip, "", ""); r.StatusCode != 200 || !g.Blocked(ip).IsZero() {
 				t.Errorf("%s answers %d to the released client %s and runs %q", g.Name, r.StatusCode, ip, g.Blocked(ip))
 			}
 		}
@@ -986,7 +1004,7 @@ func TestBlockThatArrivesAfterARelease(t *testing.T) {
 	}
 	time.Sleep(1500 * time.Millisecond)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
-		if got := g.Blocked(ipA); got != "" {
+		if got := g.Blocked(ipA); !got.IsZero() {
 			t.Errorf("%s runs %q for the client released by Freigeben after its exception ended", g.Name, got)
 		}
 	}
@@ -1003,7 +1021,8 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	a.H.Login()
 	group_of_gateways.InService(t, a, b)
-	const ip, x, y, short, z = "203.0.113.77", "SHRT-AAA2", "SHRT-AAA3", "203.0.113.0", "SHRT-AAA4"
+	const ip, short = "203.0.113.77", "203.0.113.0"
+	x, y, z := decisions.IncidentOfRecord("SHRT-AAA2"), decisions.IncidentOfRecord("SHRT-AAA3"), decisions.IncidentOfRecord("SHRT-AAA4")
 	a.Block(ip, x, 15*time.Minute)
 	b.Block(ip, y, 15*time.Minute)
 	a.Block(short, z, 15*time.Minute) // another client, at the address the first one is shortened to
@@ -1012,7 +1031,7 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 		// Held and applied: the release finds the blocks the node applied.
 		g.H.WaitFor(g.Name+" holds the three blocks", func() bool {
 			held := apptest.BehaviourOf(g.H.Gateway).BlockHeld
-			return holds(t, g, contract.ClassIncidentBlocks, x, y, z) && held(x) && held(y) && held(z) && g.Blocked(short) == z
+			return holds(t, g, contract.ClassIncidentBlocks, x.String(), y.String(), z.String()) && held(x) && held(y) && held(z) && g.Blocked(short) == z
 		})
 	}
 	// The incident as retention left it.
@@ -1020,11 +1039,11 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 	a.Unblock(t, x, short)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
-		g.H.WaitFor(g.Name+" serves the client of the incident again", func() bool { return g.Blocked(ip) == "" && holds(t, g, contract.ClassLifts, x, y) })
+		g.H.WaitFor(g.Name+" serves the client of the incident again", func() bool { return g.Blocked(ip).IsZero() && holds(t, g, contract.ClassLifts, x.String(), y.String()) })
 	}
 	// An incident with a shortened address and no block this node knows:
 	// the clicked incident alone.
-	const gone = "SHRT-AAA5"
+	gone := decisions.IncidentOfRecord("SHRT-AAA5")
 	a.AgedIncident(t, gone, short, decisions.Dashboard)
 	a.Unblock(t, gone, short)
 	// The lift of the clicked incident has to arrive on both nodes first:
@@ -1033,7 +1052,7 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
 		g.H.WaitFor(g.Name+" holds the lift of the clicked incident", func() bool {
-			return slices.Contains(recordIDs(t, g, contract.ClassLifts), gone)
+			return slices.Contains(recordIDs(t, g, contract.ClassLifts), gone.String())
 		})
 	}
 	time.Sleep(time.Second)
@@ -1041,7 +1060,7 @@ func TestFreigebenFindsTheClientByItsBlockNotByTheStoredAddress(t *testing.T) {
 		if got := g.Blocked(short); got != z {
 			t.Errorf("%s runs %q for the other client at the shortened address, want its block %q", g.Name, got, z)
 		}
-		if lifts := recordIDs(t, g, contract.ClassLifts); slices.Contains(lifts, z) || !slices.Contains(lifts, gone) {
+		if lifts := recordIDs(t, g, contract.ClassLifts); slices.Contains(lifts, z.String()) || !slices.Contains(lifts, gone.String()) {
 			t.Errorf("%s holds the lifts %v: the block of the other client was lifted, or the clicked incident was not", g.Name, lifts)
 		}
 	}
@@ -1059,11 +1078,11 @@ func TestFreigebenOfAnIncidentWithoutABlockWritesNoLift(t *testing.T) {
 	b.H.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", attacker, "", "")
 	b.H.Flush()
 	rows, _, err := stored_events.ListEvents(ctx, apptest.DatabaseOf(b.H.Gateway), stored_events.EventFilter{IP: attacker}, 0, 10)
-	if err != nil || len(rows) == 0 || rows[0].Incident == "" {
+	if err != nil || len(rows) == 0 || rows[0].Incident.IsZero() {
 		t.Fatalf("no incident of %s: %v", attacker, err)
 	}
 	incident := rows[0].Incident
-	if code, body := b.H.API("POST", "/incidents/"+incident+"/unblock", map[string]any{}); code != 200 {
+	if code, body := b.H.API("POST", "/incidents/"+incident.String()+"/unblock", map[string]any{}); code != 200 {
 		t.Fatalf("unblock on web-2: %d %s", code, body)
 	}
 	if in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(b.H.Gateway), incident); err != nil || in.Status != "unblocked" {
@@ -1090,13 +1109,14 @@ func TestLiftMarksTheIncidentWhereTheBlockEndedBefore(t *testing.T) {
 	group_of_gateways.InService(t, nodes...)
 	var fail atomic.Bool
 	fail.Store(true)
-	defer apptest.SetTestLiftWrite(func(x *core.Gateway, _ string) error {
+	defer apptest.SetTestLiftWrite(func(x *core.Gateway, _ decisions.Incident) error {
 		if x == b.H.Gateway && fail.Load() {
 			return errors.New("test: the lift of web-2 is late")
 		}
 		return nil
 	})()
-	const ip, x = "203.0.113.78", "LFTM-AAA2"
+	const ip = "203.0.113.78"
+	x := decisions.IncidentOfRecord("LFTM-AAA2")
 	a.BlockAgent(ip, x)
 	// web-1 decided the block and wrote its incident.
 	if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(a.H.Gateway), &stored_events.Incident{Incident: x, Time: time.Now(), IP: ip, Status: "blocked", Sources: []decisions.Source{agentSource}}); err != nil {
@@ -1115,12 +1135,12 @@ func TestLiftMarksTheIncidentWhereTheBlockEndedBefore(t *testing.T) {
 		return in.Status
 	}
 	// Freigeben on web-2: its exception reaches the others, its lift not yet.
-	if code, body := b.H.API("POST", "/incidents/"+x+"/unblock", map[string]any{}); code != 200 {
+	if code, body := b.H.API("POST", "/incidents/"+x.String()+"/unblock", map[string]any{}); code != 200 {
 		t.Fatalf("unblock on web-2: %d %s", code, body)
 	}
 	for _, g := range []*group_of_gateways.GroupNode{a, c} {
 		g := g
-		g.H.WaitFor(g.Name+" ended the block by the exception", func() bool { return g.Blocked(ip) == "" })
+		g.H.WaitFor(g.Name+" ended the block by the exception", func() bool { return g.Blocked(ip).IsZero() })
 		if got := status(g); got != "blocked" {
 			t.Fatalf("%s holds the incident as %s after the exception ended the block: a block that ends without a lift leaves its incident alone", g.Name, got)
 		}
@@ -1132,7 +1152,7 @@ func TestLiftMarksTheIncidentWhereTheBlockEndedBefore(t *testing.T) {
 	fail.Store(false)
 	for _, g := range []*group_of_gateways.GroupNode{a, c} {
 		g := g
-		g.H.WaitFor(g.Name+" holds the lift and the incident as unblocked", func() bool { return holds(t, g, contract.ClassLifts, x) && status(g) == "unblocked" })
+		g.H.WaitFor(g.Name+" holds the lift and the incident as unblocked", func() bool { return holds(t, g, contract.ClassLifts, x.String()) && status(g) == "unblocked" })
 	}
 	if apptest.DatabaseOf(a.H.Gateway).OwnGen() == ownA {
 		t.Error("web-1 wrote the incident, and its change is no news of web-1: no node asks it again")
@@ -1166,15 +1186,15 @@ func TestBlockSetByHandUnderAnExceptionRunsOnItsNode(t *testing.T) {
 		t.Fatalf("block by hand on web-1: %d %s", code, body)
 	}
 	var rb struct {
-		Incident string `json:"incident"`
+		Incident decisions.Incident `json:"incident"`
 	}
 	_ = json.Unmarshal(body, &rb)
-	b.H.WaitFor("web-2 holds the record of the block", func() bool { return holds(t, b, contract.ClassIncidentBlocks, rb.Incident) })
+	b.H.WaitFor("web-2 holds the record of the block", func() bool { return holds(t, b, contract.ClassIncidentBlocks, rb.Incident.String()) })
 	time.Sleep(time.Second)
 	if got := a.Blocked(ip); got != rb.Incident {
 		t.Errorf("web-1 runs %q a second after the block was set by hand, want %q: the answer said it is set", got, rb.Incident)
 	}
-	if got := b.Blocked(ip); got != "" {
+	if got := b.Blocked(ip); !got.IsZero() {
 		t.Errorf("web-2 runs %q for a block whose source the exception covers", got)
 	}
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
@@ -1197,21 +1217,22 @@ func TestFreigebenOfABlockTheNodeHoldsAndDoesNotRun(t *testing.T) {
 	ctx := context.Background()
 	c.H.Login()
 	group_of_gateways.InService(t, nodes...)
-	const ip, x = "203.0.113.79", "HELD-AAA2"
+	const ip = "203.0.113.79"
+	x := decisions.IncidentOfRecord("HELD-AAA2")
 	a.Block(ip, x, 15*time.Minute)
 	c.H.WaitFor("web-3 holds the record of the block and its incident", func() bool {
 		_, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(c.H.Gateway), x)
-		return err == nil && holds(t, c, contract.ClassIncidentBlocks, x) && apptest.BehaviourOf(c.H.Gateway).BlockHeld(x)
+		return err == nil && holds(t, c, contract.ClassIncidentBlocks, x.String()) && apptest.BehaviourOf(c.H.Gateway).BlockHeld(x)
 	})
 	// The word that the block ended somewhere for a while, which travels
 	// with the incident.
 	if err := stored_events.MarkUnblocked(store.Foreign(ctx), apptest.DatabaseOf(c.H.Gateway), x, time.Now(), ""); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := c.H.API("POST", "/incidents/"+x+"/unblock", map[string]any{}); code != 200 {
+	if code, body := c.H.API("POST", "/incidents/"+x.String()+"/unblock", map[string]any{}); code != 200 {
 		t.Fatalf("unblock on web-3, which holds the block and does not run it: %d %s", code, body)
 	}
-	a.H.WaitFor("web-1 ended the block", func() bool { return a.Blocked(ip) == "" && holds(t, a, contract.ClassLifts, x) })
+	a.H.WaitFor("web-1 ended the block", func() bool { return a.Blocked(ip).IsZero() && holds(t, a, contract.ClassLifts, x.String()) })
 }
 
 // "Freigeben" of an incident whose address retention shortened finds the
@@ -1230,40 +1251,45 @@ func TestFreigebenOfAShortenedIncidentFindsTheHeldAndTheRunningBlock(t *testing.
 	a.H.Login()
 	c.H.Login()
 	group_of_gateways.InService(t, nodes...)
-	const short, z = "203.0.113.0", "SHRT-AAB2"
+	const short = "203.0.113.0"
+	z := decisions.IncidentOfRecord("SHRT-AAB2")
 	a.Block(short, z, 15*time.Minute) // another client, at the shortened address
 	// Held and not running: web-3 is in mode observe.
-	const ip1, x1, y1 = "203.0.113.81", "SHRT-AAB3", "SHRT-AAB4"
+	const ip1 = "203.0.113.81"
+	x1, y1 := decisions.IncidentOfRecord("SHRT-AAB3"), decisions.IncidentOfRecord("SHRT-AAB4")
 	a.Block(ip1, x1, 15*time.Minute)
 	b.Block(ip1, y1, 15*time.Minute)
 	c.H.WaitFor("web-3 holds the three blocks and runs none", func() bool {
-		return holds(t, c, contract.ClassIncidentBlocks, x1, y1, z) && apptest.BehaviourOf(c.H.Gateway).BlockHeld(x1) && apptest.BehaviourOf(c.H.Gateway).BlockHeld(y1) && c.Blocked(ip1) == ""
+		return holds(t, c, contract.ClassIncidentBlocks, x1.String(), y1.String(), z.String()) && apptest.BehaviourOf(c.H.Gateway).BlockHeld(x1) && apptest.BehaviourOf(c.H.Gateway).BlockHeld(y1) && c.Blocked(ip1).IsZero()
 	})
 	c.AgedIncident(t, x1, short, decisions.Dashboard)
 	c.Unblock(t, x1, short)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
-		g.H.WaitFor(g.Name+" serves the first client again", func() bool { return g.Blocked(ip1) == "" && holds(t, g, contract.ClassLifts, x1, y1) })
+		g.H.WaitFor(g.Name+" serves the first client again", func() bool {
+			return g.Blocked(ip1).IsZero() && holds(t, g, contract.ClassLifts, x1.String(), y1.String())
+		})
 	}
 	// Running and not held: web-1 has not written its block.
-	const ip2, x2, y2 = "203.0.113.82", "SHRT-AAB5", "SHRT-AAB6"
+	const ip2 = "203.0.113.82"
+	x2, y2 := decisions.IncidentOfRecord("SHRT-AAB5"), decisions.IncidentOfRecord("SHRT-AAB6")
 	apptest.BehaviourOf(a.H.Gateway).SetGroupBlocksMax(0)
 	a.Block(ip2, x2, 15*time.Minute)
 	b.Block(ip2, y2, 15*time.Minute)
 	a.H.WaitFor("web-1 holds the twin of web-2 and runs its own block", func() bool {
-		return slices.Contains(recordIDs(t, a, contract.ClassIncidentBlocks), y2) && apptest.BehaviourOf(a.H.Gateway).BlockHeld(y2) && a.Blocked(ip2) == x2
+		return slices.Contains(recordIDs(t, a, contract.ClassIncidentBlocks), y2.String()) && apptest.BehaviourOf(a.H.Gateway).BlockHeld(y2) && a.Blocked(ip2) == x2
 	})
 	a.AgedIncident(t, x2, short, decisions.Dashboard)
 	a.Unblock(t, x2, short)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		g := g
 		g.H.WaitFor(g.Name+" serves the second client again", func() bool {
-			return g.Blocked(ip2) == "" && slices.Contains(recordIDs(t, g, contract.ClassLifts), y2)
+			return g.Blocked(ip2).IsZero() && slices.Contains(recordIDs(t, g, contract.ClassLifts), y2.String())
 		})
 	}
 	time.Sleep(time.Second)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
-		if got := g.Blocked(short); got != z || slices.Contains(recordIDs(t, g, contract.ClassLifts), z) {
+		if got := g.Blocked(short); got != z || slices.Contains(recordIDs(t, g, contract.ClassLifts), z.String()) {
 			t.Errorf("%s runs %q for the client at the shortened address and holds the lifts %v, want its block %q and no lift of it", g.Name, got, recordIDs(t, g, contract.ClassLifts), z)
 		}
 	}
@@ -1281,9 +1307,9 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	ctx := context.Background()
-	unblock := func(incident string) (entry *string) {
+	unblock := func(incident decisions.Incident) (entry *string) {
 		t.Helper()
-		code, body := h.API("POST", "/incidents/"+incident+"/unblock", map[string]any{"allow_ip": true})
+		code, body := h.API("POST", "/incidents/"+incident.String()+"/unblock", map[string]any{"allow_ip": true})
 		if code != 200 {
 			t.Fatalf("unblock of %s: %d %s", incident, code, body)
 		}
@@ -1307,7 +1333,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", ip, "", "")
 		h.Flush()
 		rows, _, err := stored_events.ListEvents(ctx, apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{IP: ip}, 0, 10)
-		if err != nil || len(rows) == 0 || rows[0].Incident == "" {
+		if err != nil || len(rows) == 0 || rows[0].Incident.IsZero() {
 			t.Fatalf("no incident of %s: %v", ip, err)
 		}
 		if entry := unblock(rows[0].Incident); entry == nil || *entry == "" || !allowed(ip) || !released(ip) {
@@ -1317,10 +1343,10 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 	// An old incident that retention shortened, with no block: nobody is released.
 	old := time.Now().Add(-time.Duration(h.Module[storage.Storage]().Retention().RawIPDays+1) * 24 * time.Hour)
 	const short = "198.51.101.0"
-	if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: "K7QM-AAA2", Time: old, IP: short, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
+	if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: decisions.IncidentOfRecord("K7QM-AAA2"), Time: old, IP: short, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 		t.Fatal(err)
 	}
-	if entry := unblock("K7QM-AAA2"); (entry != nil && *entry != "") || allowed(short) || released(short) {
+	if entry := unblock(decisions.IncidentOfRecord("K7QM-AAA2")); (entry != nil && *entry != "") || allowed(short) || released(short) {
 		t.Errorf("Freigeben of an old incident with a shortened address: entry %v, allowed %v, exception %v; want none, the address is somebody else's", entry, allowed(short), released(short))
 	}
 	// An old incident whose block runs: the client is the one of the block.
@@ -1333,11 +1359,11 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		{"198.51.102.77", "198.51.102.0", "K7QM-AAA3", true},
 		{"2001:db8:88:1::5", "2001:db8:88::", "K7QM-AAA4", false},
 	} {
-		apptest.BehaviourOf(h.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(tc.client), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, tc.incident)
-		if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: tc.incident, Time: old, IP: tc.short, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
+		apptest.BehaviourOf(h.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(tc.client), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, decisions.IncidentOfRecord(tc.incident))
+		if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: decisions.IncidentOfRecord(tc.incident), Time: old, IP: tc.short, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 			t.Fatal(err)
 		}
-		entry := unblock(tc.incident)
+		entry := unblock(decisions.IncidentOfRecord(tc.incident))
 		got := entry != nil && *entry != ""
 		if got != tc.entry || allowed(tc.client) != tc.entry || !released(tc.client) || released(tc.short) && tc.client != tc.short || allowed(tc.short) {
 			t.Errorf("Freigeben of an old incident of %s (stored as %s): entry in the answer %v, client allowed %v, exception of the client %v, shortened address allowed %v; want entry %v and the exception",

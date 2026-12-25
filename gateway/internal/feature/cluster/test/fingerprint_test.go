@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
@@ -48,7 +49,7 @@ func TestNodesInStepHaveTheSameStateHashes(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	a.H.Login()
-	a.Block("203.0.113.210", "S-HASH", 15*time.Minute)
+	a.Block("203.0.113.210", decisions.IncidentOfRecord("S-HASH"), 15*time.Minute)
 	if err := apptest.DatabaseOf(a.H.Gateway).Put(ctx, "future_hash_v1", []byte(`{"b":1,"a":[1,2]}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestNodesInStepHaveTheSameStateHashes(t *testing.T) {
 		t.Fatalf("allowlist: %d %s", code, body)
 	}
 	b.H.WaitFor("web-2 holds what web-1 set", func() bool {
-		return b.Blocked("203.0.113.210") == "S-HASH" && kvOf(b, "future_hash_v1") != "" && allowed(b, "203.0.113.211")
+		return b.Blocked("203.0.113.210") == decisions.IncidentOfRecord("S-HASH") && kvOf(b, "future_hash_v1") != "" && allowed(b, "203.0.113.211")
 	})
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		other := a.Name
@@ -152,7 +153,7 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 				return
 			}
 			var rb struct {
-				Incident string `json:"incident"`
+				Incident decisions.Incident `json:"incident"`
 			}
 			_ = json.Unmarshal([]byte(body), &rb)
 			if err := apptest.DatabaseOf(nodes[(i+2)%3].H.Gateway).Put(ctx, "future_stream_v1", []byte(fmt.Sprintf(`{"n":%d}`, i))); err != nil {
@@ -164,9 +165,9 @@ func TestSteadyStreamOfChangesIsNoDifference(t *testing.T) {
 			// node's dashboard, where "Freigeben" is pressed.
 			lift.H.WaitFor("the lifting node lists the block", func() bool {
 				code, body := lift.H.API("GET", "/blocks", nil)
-				return code == 200 && strings.Contains(string(body), rb.Incident)
+				return code == 200 && strings.Contains(string(body), rb.Incident.String())
 			})
-			if code, body := lift.H.API("POST", "/incidents/"+rb.Incident+"/unblock", map[string]any{}); code != 200 {
+			if code, body := lift.H.API("POST", "/incidents/"+rb.Incident.String()+"/unblock", map[string]any{}); code != 200 {
 				fail("unblock %s: %d %s", ip, code, body)
 				return
 			}

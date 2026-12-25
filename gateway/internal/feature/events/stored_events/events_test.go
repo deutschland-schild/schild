@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -38,7 +39,7 @@ func TestEventsListFilterCursor(t *testing.T) {
 		}
 		rows = append(rows, ev(i, ip, now.Add(time.Duration(i)*time.Second)))
 	}
-	rows[3].Incident = "K7QM-4XWD"
+	rows[3].Incident = decisions.IncidentOfRecord("K7QM-4XWD")
 	rows[3].Outcome = "blocked"
 	if err := InsertEvents(ctx, s, rows); err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
@@ -77,16 +78,16 @@ func SentCaddyfilePath(dataDir string) string {
 
 // SetTestBlockRuns sets what runs right after a block of a record started on
 // a node, and returns how to take it back.
-func SetTestBlockRuns(f func(gw *core.Gateway, incident string)) (undo func()) {
-	g := func(c modules.SchildCore, incident string) { f(core.GatewayOf(c), incident) }
+func SetTestBlockRuns(f func(gw *core.Gateway, incident decisions.Incident)) (undo func()) {
+	g := func(c modules.SchildCore, incident decisions.Incident) { f(core.GatewayOf(c), incident) }
 	behaviour_impl.TestBlockRuns.Store(&g)
 	return func() { behaviour_impl.TestBlockRuns.Store(nil) }
 }
 
 // SetTestLiftWrite makes f run before a node writes a lift to its group; an
 // error of f is the error of the write.
-func SetTestLiftWrite(f func(gw *core.Gateway, incident string) error) (undo func()) {
-	g := func(c modules.SchildCore, incident string) error { return f(core.GatewayOf(c), incident) }
+func SetTestLiftWrite(f func(gw *core.Gateway, incident decisions.Incident) error) (undo func()) {
+	g := func(c modules.SchildCore, incident decisions.Incident) error { return f(core.GatewayOf(c), incident) }
 	behaviour_impl.TestLiftWrite.Store(&g)
 	return func() { behaviour_impl.TestLiftWrite.Store(nil) }
 }

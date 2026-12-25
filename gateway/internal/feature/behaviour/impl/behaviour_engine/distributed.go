@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
@@ -386,15 +387,15 @@ func (e *Engine) AccountWait(r *Request, userHash uint64) RateLimitHit {
 }
 
 // ShapeBlocked reports a running shape_block for a request shape.
-func (e *Engine) ShapeBlocked(sig string, t time.Time) (incident string, ok bool) {
+func (e *Engine) ShapeBlocked(sig string, t time.Time) (incident decisions.Incident, ok bool) {
 	if sig == "" {
-		return "", false
+		return decisions.Incident{}, false
 	}
 	e.d.mu.Lock()
 	defer e.d.mu.Unlock()
 	w := e.d.byKey[waveKey(config.DetectorShapeWave, "", sig)]
 	if w == nil || !w.Active(t) {
-		return "", false
+		return decisions.Incident{}, false
 	}
 	w.Stopped++
 	return w.Incident, true

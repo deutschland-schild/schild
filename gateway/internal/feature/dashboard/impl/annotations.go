@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -113,7 +114,7 @@ func (s *DashboardService) blockAnnotations(ctx context.Context, from, to time.T
 			if err1 != nil || since.Before(from) || !since.Before(to) {
 				continue
 			}
-			items = append(items, websites.Annotation{T: b.Since, Until: b.Until, Kind: websites.AnnBlockLong, Ref: b.Incident, NetClass: b.NetClass, DurationS: int64(b.DurationS),
+			items = append(items, websites.Annotation{T: b.Since, Until: b.Until, Kind: websites.AnnBlockLong, Ref: b.Incident.String(), NetClass: b.NetClass, DurationS: int64(b.DurationS),
 				Count: int64(max(b.Level, 1))}) // the ladder step
 		}
 	}
@@ -168,16 +169,16 @@ func (s *DashboardService) agentBlockAnnotations(ctx context.Context, from, to t
 	for _, e := range rows {
 		var body struct {
 			Data struct {
-				Effect     string `json:"effect"`
-				Incident   string `json:"incident"`
-				TokenLabel string `json:"token_label"`
+				Effect     string             `json:"effect"`
+				Incident   decisions.Incident `json:"incident"`
+				TokenLabel string             `json:"token_label"`
 			} `json:"data"`
 		}
 		if json.Unmarshal(e.Body, &body) != nil {
 			continue
 		}
 		d := body.Data
-		a := websites.Annotation{T: timeText(e.Time), Kind: websites.AnnAgentBlockSet, Ref: d.Incident, Actor: rules.ByAgent, TokenLabel: d.TokenLabel, Effect: d.Effect}
+		a := websites.Annotation{T: timeText(e.Time), Kind: websites.AnnAgentBlockSet, Ref: d.Incident.String(), Actor: rules.ByAgent, TokenLabel: d.TokenLabel, Effect: d.Effect}
 		if e.Type == events.BlockLifted {
 			a.Kind = websites.AnnAgentBlockLifted
 		}
@@ -214,8 +215,8 @@ func incidentAnnotations(bins []stored_events.IncidentBin) []websites.Annotation
 		if b.N > 1 {
 			a.T, a.Until, a.Count = timeText(b.Start), timeText(b.End), b.N
 		}
-		if annotationReferencePattern.MatchString(b.Incident) {
-			a.Ref = b.Incident
+		if annotationReferencePattern.MatchString(b.Incident.String()) {
+			a.Ref = b.Incident.String()
 		}
 		out = append(out, a)
 	}

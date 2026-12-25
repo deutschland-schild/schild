@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -131,7 +132,7 @@ func TestCapIncidentFloodKeepsEvents(t *testing.T) {
 	}
 	reason := strings.Repeat("r", 2000)
 	_, _, _, _ = flood(t, s, 10, 30*storage.MiB, nil, func(i int, at time.Time) *stored_events.Incident {
-		return &stored_events.Incident{Incident: fmt.Sprintf("I%09d", i), EventID: "e", Time: at, IP: "203.0.113.9", Status: "blocked", Reason: reason}
+		return &stored_events.Incident{Incident: decisions.IncidentOfRecord(fmt.Sprintf("I%09d", i)), EventID: "e", Time: at, IP: "203.0.113.9", Status: "blocked", Reason: reason}
 	})
 	blocked := countWhere(t, s, `SELECT COUNT(*) FROM events WHERE type = 'schild.request.blocked.v1'`)
 	sampled := countWhere(t, s, `SELECT COUNT(*) FROM events WHERE type = 'schild.request.evaluated.v1'`)

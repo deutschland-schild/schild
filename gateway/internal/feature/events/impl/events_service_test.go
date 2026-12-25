@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
@@ -101,12 +102,12 @@ func TestARequestOnAReplacedConfigLandsItsEvent(t *testing.T) {
 	after.Start()
 	before.Stop()
 	id := emitLogin(before)
-	before.QueueIncident(&stored_events.Incident{Incident: "K7QM-4XWD", EventID: id, Time: time.Now(), IP: "198.51.100.7", Status: "blocked"})
+	before.QueueIncident(&stored_events.Incident{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), EventID: id, Time: time.Now(), IP: "198.51.100.7", Status: "blocked"})
 	after.Stop() // it stores what is left first
 	if _, err := stored_events.GetEvent(t.Context(), database, id); err != nil {
 		t.Errorf("the event of the old config is not stored: %v", err)
 	}
-	if _, err := stored_events.GetIncident(t.Context(), database, "K7QM-4XWD"); err != nil {
+	if _, err := stored_events.GetIncident(t.Context(), database, decisions.IncidentOfRecord("K7QM-4XWD")); err != nil {
 		t.Errorf("the incident of the old config is not stored: %v", err)
 	}
 	if old.events.Load() != 0 || now.events.Load() != 1 {

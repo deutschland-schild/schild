@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // distGroup is n engines with the detectors of distributed attacks on
@@ -159,10 +160,10 @@ func TestGroupShapeWaveAndItsEnd(t *testing.T) {
 	incidents := map[string]bool{}
 	for i, e := range g.engs {
 		inc, ok := e.ShapeBlocked(sig, g.c.t)
-		if !ok || inc == "" {
+		if !ok || inc.IsZero() {
 			t.Fatalf("node %d does not block the shape", i)
 		}
-		incidents[inc] = true
+		incidents[inc.String()] = true
 	}
 	if ids, _ := g.waveIDs(); len(ids[config.DetectorShapeWave]) != 1 || len(incidents) != 1 {
 		t.Errorf("the group recorded %d shape waves under %d incidents, want one of each", len(ids[config.DetectorShapeWave]), len(incidents))
@@ -265,9 +266,9 @@ func TestApplyDistIsBounded(t *testing.T) {
 	// A wave that fits is held, and enforced only as far as this node
 	// would itself: a node in the test profile enforces nothing.
 	note := WaveNote{ID: derivedID("7"), Detector: config.DetectorShapeWave, Key: "sha256:abc", RequestSig: "sha256:abc", Action: config.DistributedRespond,
-		Started: now, Until: now + 20*60000, Incident: "ABCD-EFGH", Senders: 25, Count: 25, Threshold: 20, WindowS: 60}
+		Started: now, Until: now + 20*60000, Incident: decisions.IncidentOfRecord("ABCD-EFGH"), Senders: 25, Count: 25, Threshold: 20, WindowS: 60}
 	e.ApplyCounts(&Counts{Dist: &DistCounts{Waves: []WaveNote{note}}})
-	if inc, ok := e.ShapeBlocked("sha256:abc", g.c.t); !ok || inc != "ABCD-EFGH" {
+	if inc, ok := e.ShapeBlocked("sha256:abc", g.c.t); !ok || inc != decisions.IncidentOfRecord("ABCD-EFGH") {
 		t.Errorf("a wave of the group is not enforced: %q %v", inc, ok)
 	}
 	if len(r.waves()) != 0 {
@@ -280,7 +281,7 @@ func TestApplyDistIsBounded(t *testing.T) {
 	if _, ok := obs.ShapeBlocked("sha256:abc", g.c.t); ok {
 		t.Error("a node in the test profile enforces a wave of the group")
 	}
-	if w, ok := obs.WaveByID(note.ID); !ok || w.Action != config.DistributedObserve || w.Incident != "" {
+	if w, ok := obs.WaveByID(note.ID); !ok || w.Action != config.DistributedObserve || !w.Incident.IsZero() {
 		t.Errorf("the observing node holds %+v (held %v)", w, ok)
 	}
 	if len(ro.waves()) != 0 {

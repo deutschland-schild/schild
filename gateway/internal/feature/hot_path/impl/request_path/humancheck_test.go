@@ -202,8 +202,8 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 
 	// Operator manual blocks on both opIP and siteIP.
 	now := time.Now()
-	beh.SetAgentBlock(behaviour.NewBlock{Client: opIP, By: decisions.Dashboard, Duration: time.Hour, Time: now}, "OP11-OP11")
-	beh.SetAgentBlock(behaviour.NewBlock{Client: siteIP, By: decisions.Dashboard, Duration: time.Hour, Time: now}, "ST22-ST22")
+	beh.SetAgentBlock(behaviour.NewBlock{Client: opIP, By: decisions.Dashboard, Duration: time.Hour, Time: now}, decisions.IncidentOfRecord("OP11-OP11"))
+	beh.SetAgentBlock(behaviour.NewBlock{Client: siteIP, By: decisions.Dashboard, Duration: time.Hour, Time: now}, decisions.IncidentOfRecord("ST22-ST22"))
 
 	// 1. Operator own IP beats operator manual block.
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": opIP.String()}); res.StatusCode != http.StatusOK {

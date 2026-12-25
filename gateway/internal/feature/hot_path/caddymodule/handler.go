@@ -12,6 +12,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
@@ -95,7 +96,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 	g := gateOf(r.Context(), h.gateway)
 	if g == nil {
 		// Fail closed: no gate, no answer from the application.
-		blockpage.Write(w, r, http.StatusServiceUnavailable, "", time.Now())
+		blockpage.Write(w, r, http.StatusServiceUnavailable, decisions.Incident{}, time.Now())
 		return nil
 	}
 	// What the gate inspects: Caddy runs handle_errors with the original
@@ -130,7 +131,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			// The response has started: abort it rather than corrupt it.
 			panic(http.ErrAbortHandler)
 		}
-		blockpage.Write(tw.ResponseWriter, r, http.StatusServiceUnavailable, "", time.Now())
+		blockpage.Write(tw.ResponseWriter, r, http.StatusServiceUnavailable, decisions.Incident{}, time.Now())
 		err = nil
 	}()
 	var nextErr error

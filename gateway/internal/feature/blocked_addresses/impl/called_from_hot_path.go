@@ -17,7 +17,7 @@ func (l *BlockedAddressesState) AnswerBlockedAddress(_ *http.Request, facts hot_
 	}
 	start := facts.Start
 	return hot_path.StageResult{Outcome: hot_path.Answered, Sources: sources, Write: func(w http.ResponseWriter, r *http.Request) int {
-		blockpage.Write(w, r, http.StatusForbidden, "", start)
+		blockpage.Write(w, r, http.StatusForbidden, decisions.Incident{}, start)
 		return http.StatusForbidden
 	}}
 }

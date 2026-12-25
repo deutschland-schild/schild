@@ -16,13 +16,13 @@ func TestLiftKeepsCountersAndLadder(t *testing.T) {
 	ip := netip.MustParseAddr("198.51.100.7")
 	key, _ := KeyOf(ip)
 	e.blocks.with(key, true, func(b *blockState) {
-		*b = blockState{until: now.Add(time.Hour).UnixNano(), lastUntil: now.Add(time.Hour).UnixNano(), level: 3, source: decisions.Behaviour("waf_repeat"), incident: "AAAA-BBBB"}
+		*b = blockState{until: now.Add(time.Hour).UnixNano(), lastUntil: now.Add(time.Hour).UnixNano(), level: 3, source: decisions.Behaviour("waf_repeat"), incident: decisions.IncidentOfRecord("AAAA-BBBB")}
 	})
 	e.clients.with(key, true, func(*clientState) {})
-	if !e.IncidentRunning("AAAA-BBBB") || !e.LiftIncident("AAAA-BBBB") {
+	if !e.IncidentRunning(decisions.IncidentOfRecord("AAAA-BBBB")) || !e.LiftIncident(decisions.IncidentOfRecord("AAAA-BBBB")) {
 		t.Fatal("not lifted")
 	}
-	if e.IncidentRunning("AAAA-BBBB") || e.LiftIncident("AAAA-BBBB") {
+	if e.IncidentRunning(decisions.IncidentOfRecord("AAAA-BBBB")) || e.LiftIncident(decisions.IncidentOfRecord("AAAA-BBBB")) {
 		t.Fatal("still running")
 	}
 	seen := false
@@ -48,7 +48,7 @@ func TestAgentBlockKeepsTheLadder(t *testing.T) {
 	e.blocks.with(key, true, func(b *blockState) {
 		*b = blockState{until: now.Add(-time.Minute).UnixNano(), lastUntil: now.Add(-time.Minute).UnixNano(), level: 2, source: decisions.Behaviour("waf_repeat")}
 	})
-	if _, created := e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: decisions.Agent("t1"), NetClass: "residential", Duration: time.Hour, Time: now}, "AAAA-CCCC"); !created {
+	if _, created := e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: decisions.Agent("t1"), NetClass: "residential", Duration: time.Hour, Time: now}, decisions.IncidentOfRecord("AAAA-CCCC")); !created {
 		t.Fatal("not created")
 	}
 	e.blocks.with(key, false, func(b *blockState) {
@@ -56,7 +56,7 @@ func TestAgentBlockKeepsTheLadder(t *testing.T) {
 			t.Fatalf("%+v", b)
 		}
 	})
-	if _, created := e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: decisions.Agent("t1"), Duration: 2 * time.Hour, Time: now}, "AAAA-DDDD"); created {
+	if _, created := e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: decisions.Agent("t1"), Duration: 2 * time.Hour, Time: now}, decisions.IncidentOfRecord("AAAA-DDDD")); created {
 		t.Fatal("a running block was replaced")
 	}
 	if run := e.RunningBlocks(); len(run) != 1 || !run[0].Source.IsAgent() {
@@ -68,7 +68,7 @@ func TestRestoreKeepsAgentBlocks(t *testing.T) {
 	e := NewEmptyEngine(Config{})
 	now := time.Now().UTC().Truncate(time.Second)
 	ab := events.ActiveBlock{ClientKey: "203.0.113.5", KeyBits: 32, NetClass: "hosting", Source: decisions.Agent("tok-1"), Level: 1, DurationS: 200000,
-		Since: now.Format(time.RFC3339), Until: now.Add(200000 * time.Second).Format(time.RFC3339), Incident: "AAAA-EEEE"}
+		Since: now.Format(time.RFC3339), Until: now.Add(200000 * time.Second).Format(time.RFC3339), Incident: decisions.IncidentOfRecord("AAAA-EEEE")}
 	if n, drop := e.RestoreBlocks([]events.ActiveBlock{ab}, nil); n != 1 || len(drop) != 0 {
 		t.Fatalf("restored %d, dropped %v", n, drop)
 	}
@@ -77,7 +77,7 @@ func TestRestoreKeepsAgentBlocks(t *testing.T) {
 		t.Fatalf("%+v", bi)
 	}
 	over := ab
-	over.ClientKey, over.NetClass, over.Incident = "203.0.113.6", "residential", "AAAA-FFFF"
+	over.ClientKey, over.NetClass, over.Incident = "203.0.113.6", "residential", decisions.IncidentOfRecord("AAAA-FFFF")
 	if n, drop := e.RestoreBlocks([]events.ActiveBlock{over}, nil); n != 0 || len(drop) != 1 {
 		t.Fatalf("a residential 2-day block came back: %d %v", n, drop)
 	}

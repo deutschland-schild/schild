@@ -34,7 +34,7 @@ func TestGroupStatusOfASingleGateway(t *testing.T) {
 		t.Error("a single gateway has a group")
 	}
 	// No block names a node, no erasure names nodes.
-	engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr("203.0.113.7"), By: decisions.Dashboard, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")
+	engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr("203.0.113.7"), By: decisions.Dashboard, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}, decisions.IncidentOfRecord("AAAA-BBBB"))
 	l := decode[dashboard.BlockList](t, expect(t, h, "GET", "/blocks", nil, 200, "BlockList"))
 	if len(l.Items) != 1 || l.Items[0].Node != "" || l.Items[0].NodeSelf != nil {
 		t.Errorf("blocks of a single gateway: %+v", l.Items)
@@ -136,14 +136,14 @@ func TestGroupStatusOfAPair(t *testing.T) {
 	b.h.Login()
 	// A block names the node that decided it, on both nodes.
 	const ip = "203.0.113.50"
-	engine(a.h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, "S-GROUP-1")
+	engine(a.h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, decisions.IncidentOfRecord("S-GROUP-1"))
 	a.h.WaitFor("web-1 names itself", func() bool {
 		l := decode[dashboard.BlockList](t, expect(t, a.h, "GET", "/blocks", nil, 200, "BlockList"))
 		return len(l.Items) == 1 && l.Items[0].Node == "web-1" && l.Items[0].NodeSelf != nil && *l.Items[0].NodeSelf
 	})
 	b.h.WaitFor("web-2 names web-1", func() bool {
 		l := decode[dashboard.BlockList](t, expect(t, b.h, "GET", "/blocks", nil, 200, "BlockList"))
-		return len(l.Items) == 1 && l.Items[0].Incident == "S-GROUP-1" && l.Items[0].Node == "web-1" && l.Items[0].NodeSelf != nil && !*l.Items[0].NodeSelf
+		return len(l.Items) == 1 && l.Items[0].Incident == decisions.IncidentOfRecord("S-GROUP-1") && l.Items[0].Node == "web-1" && l.Items[0].NodeSelf != nil && !*l.Items[0].NodeSelf
 	})
 	a.h.WaitFor("web-1 counts the block of the group", func() bool { return a.status(t).Shared.Blocks == 1 })
 

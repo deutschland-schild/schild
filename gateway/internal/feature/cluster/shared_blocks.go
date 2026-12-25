@@ -5,6 +5,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // SharedBlocks are the blocks of clients as the group sees them:
@@ -26,7 +27,7 @@ type SharedBlocks interface {
 	TakeErasure(client netip.Addr, rec *contract.Record)
 	// GroupBlocks are the incidents of the blocks the group holds at now, to
 	// compare them with the other gateways; the first of them is over at ends.
-	GroupBlocks(now time.Time) (incidents []string, ends time.Time)
+	GroupBlocks(now time.Time) (incidents []decisions.Incident, ends time.Time)
 	// GroupBlockCount is how many this gateway holds.
 	GroupBlockCount() int
 }
@@ -49,7 +50,7 @@ func (noSharedBlocks) TakeAllBlocks() {}
 
 func (noSharedBlocks) TakeErasure(netip.Addr, *contract.Record) {}
 
-func (noSharedBlocks) GroupBlocks(time.Time) (incidents []string, ends time.Time) {
+func (noSharedBlocks) GroupBlocks(time.Time) (incidents []decisions.Incident, ends time.Time) {
 	return nil, ends
 }
 

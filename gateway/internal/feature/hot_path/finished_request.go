@@ -42,7 +42,7 @@ type FinishedRequest struct {
 	// Incident is the number on the page that the visitor got, "" without one.
 	// IncidentJoined: it is that of an earlier request of the same client, which has the
 	// row in the database.
-	Incident       string
+	Incident       decisions.Incident
 	IncidentJoined bool
 
 	// Logged: an event is written for this request, with the number Facts.EventID. Sampled:
@@ -98,7 +98,7 @@ type FinishedRequest struct {
 // DrewIncident: the request is the first one of its incident, which has to be stored. A stage
 // that answers with a number of its own has stored that incident itself.
 func (r *FinishedRequest) DrewIncident() bool {
-	return r.Incident != "" && !r.IncidentJoined && !r.Answered
+	return !r.Incident.IsZero() && !r.IncidentJoined && !r.Answered
 }
 
 // UpstreamFailure is what went wrong between the gateway and the website. An error that the

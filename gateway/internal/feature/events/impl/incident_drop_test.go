@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
@@ -20,7 +21,7 @@ func TestIncidentQueueFullRateLimited(t *testing.T) {
 	now := t0
 	l := newIncidentLog(nil, slog.New(slog.NewTextHandler(&buf, nil)))
 	l.queue, l.now = make(chan *stored_events.Incident), func() time.Time { return now }
-	in := &stored_events.Incident{Incident: "inc"}
+	in := &stored_events.Incident{Incident: decisions.IncidentOfRecord("inc")}
 	for i := 0; i < 100_000; i++ {
 		now = t0.Add(time.Duration(i) * time.Microsecond)
 		l.add(in)

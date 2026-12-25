@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/storage"
 )
 
@@ -16,7 +17,7 @@ import (
 func TestAggregatePendingBounded(t *testing.T) {
 	a := newAggregator(2)
 	n := 0
-	draw := func() string { n++; return fmt.Sprintf("incident-%d", n) }
+	draw := func() decisions.Incident { n++; return decisions.IncidentOfRecord(fmt.Sprintf("incident-%d", n)) }
 	for _, c := range []string{"a", "b"} {
 		a.assign(incidentKey{client: c}, 0, draw)
 		if _, joined := a.assign(incidentKey{client: c}, 1, draw); !joined {
@@ -86,18 +87,18 @@ func TestIncidentAggregateVectors(t *testing.T) {
 			var numbers []string
 			for _, r := range v.Input.Requests {
 				k := incidentKey{client: r.Client, rule: storage.RuleKey(r.Rules, r.Limit)}
-				id, joined := a.assign(k, r.T, func() string { return r.Draw })
-				numbers = append(numbers, id)
+				id, joined := a.assign(k, r.T, func() decisions.Incident { return decisions.IncidentOfRecord(r.Draw) })
+				numbers = append(numbers, id.String())
 				if !joined {
-					if rows[id] != nil {
+					if rows[id.String()] != nil {
 						t.Fatalf("number %s drawn twice", id)
 					}
-					rows[id] = &storage.Aggregated{Incident: id, Client: r.Client, RuleKey: k.rule, MinuteMS: r.T - r.T%60000, Count: 1, FirstMS: r.T, LastMS: r.T}
+					rows[id.String()] = &storage.Aggregated{Incident: id.String(), Client: r.Client, RuleKey: k.rule, MinuteMS: r.T - r.T%60000, Count: 1, FirstMS: r.T, LastMS: r.T}
 				}
 			}
 			hits, _ := a.take()
 			for _, h := range hits {
-				x := rows[h.Incident]
+				x := rows[h.Incident.String()]
 				x.Count += h.Count
 				x.FirstMS, x.LastMS = min(x.FirstMS, h.FirstMS), max(x.LastMS, h.LastMS)
 			}
@@ -124,7 +125,7 @@ func TestIncidentAggregateVectors(t *testing.T) {
 func TestIncidentAggregateRetry(t *testing.T) {
 	a := newAggregator(storage.MaxOpenAggregates)
 	k := incidentKey{client: "c1", rule: "942100"}
-	id, _ := a.assign(k, 1000, func() string { return "K7QM-4XWD" })
+	id, _ := a.assign(k, 1000, func() decisions.Incident { return decisions.IncidentOfRecord("K7QM-4XWD") })
 	if got, joined := a.assign(k, 2000, nil); got != id || !joined {
 		t.Fatal("join")
 	}
@@ -140,7 +141,7 @@ func TestIncidentAggregateRetry(t *testing.T) {
 	}
 	// forget closes the aggregate: the next request draws a new number.
 	a.forget(id)
-	if got, joined := a.assign(k, 3000, func() string { return "A2BC-3DEF" }); got != "A2BC-3DEF" || joined {
+	if got, joined := a.assign(k, 3000, func() decisions.Incident { return decisions.IncidentOfRecord("A2BC-3DEF") }); got != decisions.IncidentOfRecord("A2BC-3DEF") || joined {
 		t.Fatal("forget")
 	}
 }

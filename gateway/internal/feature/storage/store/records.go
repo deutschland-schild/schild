@@ -17,7 +17,7 @@ type Exception struct {
 	IP       string
 	Sources  []decisions.Source
 	Expires  time.Time
-	Incident string
+	Incident decisions.Incident
 }
 
 // AddException stores an exception.

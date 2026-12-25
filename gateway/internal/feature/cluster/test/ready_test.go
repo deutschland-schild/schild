@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
@@ -27,8 +28,8 @@ func TestReturningNodeDropsTheBlockOfAnErasedAddressBeforeItIsInStep(t *testing.
 	apptest.Parallel(t)
 	a, b := group_of_gateways.Pair(t)
 	const ip = "203.0.113.200"
-	a.Block(ip, "S-ERASED-AWAY", 7*24*time.Hour)
-	b.H.WaitFor("web-2 blocks the address", func() bool { return b.Blocked(ip) == "S-ERASED-AWAY" })
+	a.Block(ip, decisions.IncidentOfRecord("S-ERASED-AWAY"), 7*24*time.Hour)
+	b.H.WaitFor("web-2 blocks the address", func() bool { return b.Blocked(ip) == decisions.IncidentOfRecord("S-ERASED-AWAY") })
 	apptest.BehaviourOf(b.H.Gateway).FlushBlocks()
 	if err := b.H.Stop(); err != nil {
 		t.Fatal(err)
@@ -40,9 +41,9 @@ func TestReturningNodeDropsTheBlockOfAnErasedAddressBeforeItIsInStep(t *testing.
 	time.Sleep(time.Second) // web-1 told the group
 	b.Start(t)
 	b.H.WaitFor("web-2 is in step", func() bool { return group_of_gateways.NodeOf(b.H).Synced() })
-	if got := b.Blocked(ip); got != "" {
+	if got := b.Blocked(ip); !got.IsZero() {
 		t.Errorf("in step with the group, web-2 still blocks the erased address (%s)", got)
-		b.H.WaitFor("web-2 drops it later", func() bool { return b.Blocked(ip) == "" })
+		b.H.WaitFor("web-2 drops it later", func() bool { return b.Blocked(ip).IsZero() })
 	}
 	if resp := b.H.Visit("GET", "/", ip, "", ""); resp.StatusCode != 200 {
 		t.Errorf("a request of the erased address on web-2: %d", resp.StatusCode)

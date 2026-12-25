@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -16,7 +17,7 @@ import (
 // BlockEntry is one active block in the Integration API.
 type BlockEntry struct {
 	ID         string                `json:"id"`
-	Incident   string                `json:"incident,omitempty"`
+	Incident   decisions.Incident    `json:"incident,omitzero"`
 	Client     integrationapi.Client `json:"client"`
 	CIDR       string                `json:"cidr,omitempty"`
 	Kind       string                `json:"kind"` // manual | automatic

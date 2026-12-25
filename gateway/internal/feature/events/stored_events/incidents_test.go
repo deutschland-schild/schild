@@ -12,10 +12,10 @@ func TestIncidentAggregateHits(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
 	t0 := time.Date(2026, 10, 29, 12, 0, 10, 0, time.UTC)
-	if err := InsertIncident(ctx, s, &Incident{Incident: "K7QM-4XWD", EventID: "00000000-0000-4000-8000-000000000001", Time: t0, IP: "203.0.113.42", Status: "blocked"}); err != nil {
+	if err := InsertIncident(ctx, s, &Incident{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), EventID: "00000000-0000-4000-8000-000000000001", Time: t0, IP: "203.0.113.42", Status: "blocked"}); err != nil {
 		t.Fatal(err)
 	}
-	in, err := GetIncident(ctx, s, "K7QM-4XWD")
+	in, err := GetIncident(ctx, s, decisions.IncidentOfRecord("K7QM-4XWD"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,19 +23,19 @@ func TestIncidentAggregateHits(t *testing.T) {
 		t.Fatalf("new incident: %+v", in)
 	}
 	missing, err := AddIncidentHits(ctx, s, []IncidentHits{
-		{Incident: "K7QM-4XWD", Count: 4, FirstMS: t0.Add(-2 * time.Second).UnixMilli(), LastMS: t0.Add(30 * time.Second).UnixMilli()},
-		{Incident: "A2BC-3DEF", Count: 1, FirstMS: t0.UnixMilli(), LastMS: t0.UnixMilli()},
+		{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), Count: 4, FirstMS: t0.Add(-2 * time.Second).UnixMilli(), LastMS: t0.Add(30 * time.Second).UnixMilli()},
+		{Incident: decisions.IncidentOfRecord("A2BC-3DEF"), Count: 1, FirstMS: t0.UnixMilli(), LastMS: t0.UnixMilli()},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(missing) != 1 || missing[0].Incident != "A2BC-3DEF" {
+	if len(missing) != 1 || missing[0].Incident != decisions.IncidentOfRecord("A2BC-3DEF") {
 		t.Fatalf("missing = %+v", missing)
 	}
-	if _, err := AddIncidentHits(ctx, s, []IncidentHits{{Incident: "K7QM-4XWD", Count: 2, FirstMS: t0.UnixMilli(), LastMS: t0.Add(10 * time.Second).UnixMilli()}}); err != nil {
+	if _, err := AddIncidentHits(ctx, s, []IncidentHits{{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), Count: 2, FirstMS: t0.UnixMilli(), LastMS: t0.Add(10 * time.Second).UnixMilli()}}); err != nil {
 		t.Fatal(err)
 	}
-	in, _ = GetIncident(ctx, s, "K7QM-4XWD")
+	in, _ = GetIncident(ctx, s, decisions.IncidentOfRecord("K7QM-4XWD"))
 	if in.Count != 7 || !in.FirstSeen.Equal(t0.Add(-2*time.Second)) || !in.LastSeen.Equal(t0.Add(30*time.Second)) || !in.Time.Equal(t0) {
 		t.Fatalf("aggregated: count %d first %v last %v time %v", in.Count, in.FirstSeen, in.LastSeen, in.Time)
 	}
@@ -53,15 +53,15 @@ func TestMergeIncidentFillsARowMadeFromABlock(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
 	t0 := time.Date(2026, 11, 22, 12, 0, 10, 0, time.UTC)
-	if err := InsertIncident(ctx, s, &Incident{Incident: "K7QM-4XWD", Time: t0, IP: "203.0.113.42", Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
+	if err := InsertIncident(ctx, s, &Incident{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), Time: t0, IP: "203.0.113.42", Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 		t.Fatal(err)
 	}
-	full := &Incident{Incident: "K7QM-4XWD", EventID: "00000000-0000-4000-8000-000000000001", Time: t0.Add(-time.Second), IP: "203.0.113.42", Status: "blocked",
+	full := &Incident{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), EventID: "00000000-0000-4000-8000-000000000001", Time: t0.Add(-time.Second), IP: "203.0.113.42", Status: "blocked",
 		Reason: "Manuell gesperrt", Sources: []decisions.Source{decisions.Dashboard}, Site: "shop"}
 	if err := MergeIncident(ctx, s, full); err != nil {
 		t.Fatal(err)
 	}
-	in, err := GetIncident(ctx, s, "K7QM-4XWD")
+	in, err := GetIncident(ctx, s, decisions.IncidentOfRecord("K7QM-4XWD"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestMergeIncidentFillsARowMadeFromABlock(t *testing.T) {
 	if err := MergeIncident(ctx, s, &other); err != nil {
 		t.Fatal(err)
 	}
-	if in, _ = GetIncident(ctx, s, "K7QM-4XWD"); in.Reason != "Manuell gesperrt" || in.Site != "shop" {
+	if in, _ = GetIncident(ctx, s, decisions.IncidentOfRecord("K7QM-4XWD")); in.Reason != "Manuell gesperrt" || in.Site != "shop" {
 		t.Fatalf("a complete incident was rewritten: %+v", in)
 	}
 }

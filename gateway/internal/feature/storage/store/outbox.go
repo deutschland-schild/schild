@@ -5,6 +5,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // The lifts a node of a group still owes its group (contracts/cluster.md,
@@ -22,7 +24,7 @@ CREATE TABLE cluster_outbox (
 
 // Lift is one lift that waits for the group.
 type Lift struct {
-	Incident string
+	Incident decisions.Incident
 	At       time.Time
 }
 
@@ -44,7 +46,7 @@ type outbox struct {
 	wmu sync.Mutex
 	mu  sync.Mutex
 	// noted, under mu: the incidents whose lift waits.
-	noted map[string]struct{}
+	noted map[decisions.Incident]struct{}
 	// loaded, under mu: noted holds what waited before the start too.
 	loaded bool
 }
@@ -74,9 +76,9 @@ func (s *Store) loadLifts(ctx context.Context) error {
 		return err
 	}
 	defer rows.Close()
-	var ids []string
+	var ids []decisions.Incident
 	for rows.Next() {
-		var id string
+		var id decisions.Incident
 		if err := rows.Scan(&id); err != nil {
 			return err
 		}
@@ -93,9 +95,9 @@ func (s *Store) loadLifts(ctx context.Context) error {
 }
 
 // remember puts incidents into noted. Called with mu held.
-func (s *Store) remember(incidents []string) {
+func (s *Store) remember(incidents []decisions.Incident) {
 	if s.outbox.noted == nil {
-		s.outbox.noted = map[string]struct{}{}
+		s.outbox.noted = map[decisions.Incident]struct{}{}
 	}
 	for _, id := range incidents {
 		s.outbox.noted[id] = struct{}{}
@@ -117,7 +119,7 @@ func (s *Store) LiftsWaiting() bool {
 // LiftNoted reports whether the lift of an incident waits for the group. It
 // reads memory alone and waits for no statement: the request path asks when
 // a new block draws its number.
-func (s *Store) LiftNoted(incident string) bool {
+func (s *Store) LiftNoted(incident decisions.Incident) bool {
 	if !s.outbox.on.Load() {
 		return false
 	}
@@ -142,14 +144,14 @@ var outboxCommitted func(s *Store)
 // one step for LiftWritten: a lift that is written to the group and removed right after
 // the commit would otherwise stay in memory, and the node would look into
 // the database for it with every round until its restart.
-func (s *Store) NoteLiftsForGroup(ctx context.Context, at time.Time, incidents ...string) error {
+func (s *Store) NoteLiftsForGroup(ctx context.Context, at time.Time, incidents ...decisions.Incident) error {
 	if !s.SharesLifts() {
 		return nil
 	}
 	return s.InTx(ctx, func(ctx context.Context) error {
-		var noted []string
+		var noted []decisions.Incident
 		for _, incident := range incidents {
-			if incident == "" {
+			if incident.IsZero() {
 				continue
 			}
 			if _, err := s.q(ctx).ExecContext(ctx, `INSERT OR IGNORE INTO cluster_outbox(incident, at_ms) VALUES(?, ?)`, incident, Millis(at)); err != nil {
@@ -194,7 +196,7 @@ func (s *Store) WaitingLifts(ctx context.Context, limit int) ([]Lift, error) {
 
 // LiftWritten removes a lift the group holds now, or one that can never be
 // written.
-func (s *Store) LiftWritten(ctx context.Context, incident string) error {
+func (s *Store) LiftWritten(ctx context.Context, incident decisions.Incident) error {
 	s.outbox.wmu.Lock()
 	defer s.outbox.wmu.Unlock()
 	if _, err := s.q(ctx).ExecContext(ctx, `DELETE FROM cluster_outbox WHERE incident = ?`, incident); err != nil {

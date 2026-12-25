@@ -242,7 +242,7 @@ func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 			blocked = &ep.Items[i]
 		}
 	}
-	if blocked == nil || !strings.HasPrefix(blocked.ClientPseudonym, "p1-") || blocked.ClientNet != "203.0.113.0/24" || blocked.Incident == "" {
+	if blocked == nil || !strings.HasPrefix(blocked.ClientPseudonym, "p1-") || blocked.ClientNet != "203.0.113.0/24" || blocked.Incident.IsZero() {
 		t.Fatalf("blocked event: %+v", blocked)
 	}
 	if strings.ContainsRune(blocked.Path, '‮') {
@@ -255,7 +255,7 @@ func TestAgentAPIReadsWithoutAddresses(t *testing.T) {
 	}
 	inc := a.get("/agent/v0/incidents?from=" + from + "&to=" + to)
 	validate(t, "gateway-agent.openapi.yaml", "AgentIncidentPage", inc)
-	one := a.get("/agent/v0/incidents/" + blocked.Incident)
+	one := a.get("/agent/v0/incidents/" + blocked.Incident.String())
 	validate(t, "gateway-agent.openapi.yaml", "AgentIncident", one)
 	var oi contractapi.Incident
 	if err := json.Unmarshal(one, &oi); err != nil || oi.Count != 1 || oi.FirstSeen == "" || oi.LastSeen == "" {

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // IncidentsOfSource must filter by event source before applying LIMIT, so a
@@ -72,7 +74,7 @@ func TestIncidentsOfSourceFiltersBeforeLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("IncidentsOfSource: %v", err)
 	}
-	if len(got) != 1 || got[0].Incident != "IN-OWN-1" {
+	if len(got) != 1 || got[0].Incident != decisions.IncidentOfRecord("IN-OWN-1") {
 		t.Fatalf("got %d incidents (%v), want [IN-OWN-1]", len(got), got)
 	}
 }

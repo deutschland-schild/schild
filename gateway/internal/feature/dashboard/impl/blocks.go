@@ -21,17 +21,17 @@ import (
 
 // runningBlock is one address block that runs (FEAT-10).
 type runningBlock struct {
-	Client    string `json:"client"`
-	Source    string `json:"source"` // scenario | agent
-	Scenario  string `json:"scenario,omitempty"`
-	TokenID   string `json:"token_id,omitempty"`
-	Since     string `json:"since"`
-	Until     string `json:"until"`
-	DurationS int    `json:"duration_s"`
-	Level     int    `json:"level"`
-	NetClass  string `json:"net_class"`
-	Incident  string `json:"incident"`
-	Kept      bool   `json:"kept"`
+	Client    string             `json:"client"`
+	Source    string             `json:"source"` // scenario | agent
+	Scenario  string             `json:"scenario,omitempty"`
+	TokenID   string             `json:"token_id,omitempty"`
+	Since     string             `json:"since"`
+	Until     string             `json:"until"`
+	DurationS int                `json:"duration_s"`
+	Level     int                `json:"level"`
+	NetClass  string             `json:"net_class"`
+	Incident  decisions.Incident `json:"incident"`
+	Kept      bool               `json:"kept"`
 	// Node is the node of the group that decided the block, NodeSelf whether
 	// that is this node; both absent on a single gateway.
 	Node     string `json:"node,omitempty"`
@@ -210,7 +210,7 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	// call: the entry is written before the answer (contracts/audit.md
 	// section 4).
 	en := s.newAuditEntry(r, "block.set", "createBlock")
-	en.Subject, en.Reason = incident, reason
+	en.Subject, en.Reason = incident.String(), reason
 	en.After = map[string]any{"client": ip.String(), "duration_s": req.DurationS, "until": until, "effect": "block"}
 	if !s.auditEntryWritten(w, s.audit.Write(r.Context(), en)) {
 		return

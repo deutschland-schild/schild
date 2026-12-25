@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
@@ -85,7 +86,7 @@ type Marker struct {
 	Count int64 `json:"count,omitempty"`
 	// Incident is the number of the incident, of the newest when several
 	// are gathered; search listEvents with it.
-	Incident string `json:"incident,omitempty"`
+	Incident decisions.Incident `json:"incident,omitzero"`
 }
 
 type List struct {
@@ -304,7 +305,7 @@ func (s *IntegrationAPIService) markers(ctx context.Context, website string, fro
 			if b.N > 1 {
 				m.T, m.Until, m.Count = formatTime(b.Start), formatTime(b.End), b.N
 			}
-			if incidentPattern.MatchString(b.Incident) {
+			if b.Incident.WellFormed() {
 				m.Incident = b.Incident
 			}
 			out = append(out, m)

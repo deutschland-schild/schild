@@ -19,7 +19,7 @@ import (
 // ends: a node of a group notes the lift for the group in the same
 // transaction (store/outbox.go), and when the entry cannot be written the
 // block keeps running. The reason travels in the origin of ctx.
-func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, incident string) (found, released bool, err error) {
+func (m *BehaviourService) ReleaseIncident(ctx context.Context, website string, incident decisions.Incident) (found, released bool, err error) {
 	inc, err := stored_events.GetIncident(ctx, m.store, incident)
 	if errors.Is(err, store.ErrNotFound) {
 		return false, false, nil
@@ -52,7 +52,7 @@ func (m *BehaviourService) ReleaseIncident(ctx context.Context, website, inciden
 	}
 	now := time.Now().UTC()
 	released, err = m.Lift(incident, func() error {
-		return m.audit.Change(ctx, audit_log.One("block.lift", incident, website, map[string]any{"client": client}, nil),
+		return m.audit.Change(ctx, audit_log.One("block.lift", incident.String(), website, map[string]any{"client": client}, nil),
 			func(ctx context.Context) error { return stored_events.LiftIncidents(ctx, m.store, now, incident) })
 	})
 	return true, released, err

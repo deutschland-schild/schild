@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -96,7 +97,7 @@ SELECT site FROM s WHERE site IS NOT NULL AND EXISTS (
 type IPSummary struct {
 	Events      int
 	Sessions    int
-	Incidents   []string
+	Incidents   []decisions.Incident
 	FirstSeen   time.Time
 	LastSeen    time.Time
 	Untruncated time.Time // oldest event that still holds the full address
@@ -121,9 +122,9 @@ func SummarizeIP(ctx context.Context, db *store.Store, ip string) (*IPSummary, e
 		return nil, err
 	}
 	defer rows.Close()
-	sum.Incidents = []string{}
+	sum.Incidents = []decisions.Incident{}
 	for rows.Next() {
-		var inc string
+		var inc decisions.Incident
 		if err := rows.Scan(&inc); err != nil {
 			return nil, err
 		}
@@ -142,7 +143,7 @@ type DeleteResult struct {
 // are the incidents of the blocks a node of a group holds for the address:
 // the erasure ends them for the group, noted in the same transaction
 // (LiftIncidents). The node that takes the erasure of another node names none.
-func DeleteIP(ctx context.Context, db *store.Store, ip string, keepIncidents bool, truncate func(body []byte, ip string) []byte, lifts ...string) (*DeleteResult, error) {
+func DeleteIP(ctx context.Context, db *store.Store, ip string, keepIncidents bool, truncate func(body []byte, ip string) []byte, lifts ...decisions.Incident) (*DeleteResult, error) {
 	if clientip.KeyOf(ip) == "" {
 		return nil, errors.New("invalid ip")
 	}

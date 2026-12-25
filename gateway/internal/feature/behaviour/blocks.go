@@ -21,7 +21,7 @@ type Block struct {
 	Level    int
 	NetClass string
 	Duration time.Duration
-	Incident string
+	Incident decisions.Incident
 	EventID  string
 	// Persisted: it is kept over a restart.
 	Persisted bool
@@ -52,21 +52,21 @@ type Blocks interface {
 	Set(q NewBlock) (b Block, created bool)
 	// OfIncident returns the client of a block, invalid when none is known. live:
 	// it runs here or the group holds it.
-	OfIncident(incident string) (client netip.Addr, live bool)
+	OfIncident(incident decisions.Incident) (client netip.Addr, live bool)
 	// Lift ends one block. lifted: it ran here or the group held it. store may be
 	// nil when the lift is stored already.
-	Lift(incident string, store func() error) (lifted bool, err error)
+	Lift(incident decisions.Incident, store func() error) (lifted bool, err error)
 	// LiftWithOthers runs store with the incidents of all blocks of the client
 	// that has the block of incident, and ends the others; the one named ends
 	// with Lift. address is the one stored with the incident, "" for none.
-	LiftWithOthers(incident, address string, store func(incidents []string) error) error
+	LiftWithOthers(incident decisions.Incident, address string, store func(incidents []decisions.Incident) error) error
 	// Release ends all blocks of a client and forgets what was counted against
 	// it. store gets the incidents; ended is the number that ran here. The
 	// client is released even when store fails.
-	Release(client netip.Addr, store func(ended int, incidents []string) error) error
+	Release(client netip.Addr, store func(ended int, incidents []decisions.Incident) error) error
 	// Erase forgets the client (Art. 17 GDPR). store gets the incidents the group
 	// has to lift.
-	Erase(client netip.Addr, store func(incidents []string) error) error
+	Erase(client netip.Addr, store func(incidents []decisions.Incident) error) error
 }
 
 // EndsBlocks is the same module for the allowlist: an address that becomes an

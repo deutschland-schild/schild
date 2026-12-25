@@ -29,7 +29,7 @@ func newKept(t *testing.T) *keptBlocks {
 
 func keptBlock(n int) blockOp {
 	return blockOp{put: &events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", n), KeyBits: 32, Source: decisions.Behaviour("path_probing"), Level: 6, DurationS: 7 * 86400,
-		NetClass: "hosting", Incident: fmt.Sprintf("KEPT-%04d", n), Since: time.Now().UTC().Format(time.RFC3339), Until: time.Now().Add(7 * 24 * time.Hour).UTC().Format(time.RFC3339)}}
+		NetClass: "hosting", Incident: decisions.IncidentOfRecord(fmt.Sprintf("KEPT-%04d", n)), Since: time.Now().UTC().Format(time.RFC3339), Until: time.Now().Add(7 * 24 * time.Hour).UTC().Format(time.RFC3339)}}
 }
 
 func keptRows(t *testing.T, k *keptBlocks) int {

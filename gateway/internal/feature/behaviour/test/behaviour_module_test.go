@@ -148,23 +148,23 @@ func TestGroupBlocksOverAReload(t *testing.T) {
 	apptest.Parallel(t)
 	a, b := group_of_gateways.Pair(t)
 	const old, own, others = "203.0.113.80", "203.0.113.81", "203.0.113.82"
-	a.Block(old, "S-OLD", 15*time.Minute)
-	b.H.WaitFor("web-2 took the block", func() bool { return b.Blocked(old) == "S-OLD" })
+	a.Block(old, decisions.IncidentOfRecord("S-OLD"), 15*time.Minute)
+	b.H.WaitFor("web-2 took the block", func() bool { return b.Blocked(old) == decisions.IncidentOfRecord("S-OLD") })
 	engine := apptest.BehaviourOf(b.H.Gateway).Engine
 	reload(t, b.H)
 	if apptest.BehaviourOf(b.H.Gateway).Engine == engine {
 		t.Fatal("the reload replaced no module")
 	}
-	if got := b.Blocked(old); got != "S-OLD" {
+	if got := b.Blocked(old); got != decisions.IncidentOfRecord("S-OLD") {
 		t.Errorf("the block of the group after the reload: %q", got)
 	}
-	b.Block(own, "S-OWN", 15*time.Minute)
-	a.H.WaitFor("web-1 took the block of the new config", func() bool { return a.Blocked(own) == "S-OWN" })
-	a.Block(others, "S-OTHERS", 15*time.Minute)
-	b.H.WaitFor("the new config took a block of web-1", func() bool { return b.Blocked(others) == "S-OTHERS" })
+	b.Block(own, decisions.IncidentOfRecord("S-OWN"), 15*time.Minute)
+	a.H.WaitFor("web-1 took the block of the new config", func() bool { return a.Blocked(own) == decisions.IncidentOfRecord("S-OWN") })
+	a.Block(others, decisions.IncidentOfRecord("S-OTHERS"), 15*time.Minute)
+	b.H.WaitFor("the new config took a block of web-1", func() bool { return b.Blocked(others) == decisions.IncidentOfRecord("S-OTHERS") })
 	b.H.Login()
 	b.Release(t, old)
-	a.H.WaitFor("web-1 ends the block web-2 released", func() bool { return a.Blocked(old) == "" })
+	a.H.WaitFor("web-1 ends the block web-2 released", func() bool { return a.Blocked(old).IsZero() })
 }
 
 // TestKeptBlockOverAReload: a long block set after a reload is in schild.db,

@@ -36,7 +36,7 @@ type StageResult struct {
 	Endpoint bool
 	// Incident is the number on the page of Answered when the stage has stored an incident,
 	// "" without one.
-	Incident string
+	Incident decisions.Incident
 }
 
 // StageOutcome is one of three. The zero value lets the request go on.

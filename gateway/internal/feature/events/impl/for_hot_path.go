@@ -106,7 +106,7 @@ func (l *Log) emitRequest(request *hot_path.FinishedRequest) {
 		data.Rules = request.WAFFindings[:n]
 	}
 	typ := events.RequestEvaluated
-	if request.Outcome == decide.Blocked && request.Incident != "" {
+	if request.Outcome == decide.Blocked && !request.Incident.IsZero() {
 		typ = events.RequestBlocked
 	}
 	summary := ""

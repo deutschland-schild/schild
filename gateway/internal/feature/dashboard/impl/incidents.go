@@ -25,13 +25,13 @@ import (
 
 // incident is the answer of getIncident and unblockIncident: a block with its number.
 type incident struct {
-	Incident       string       `json:"incident"`
-	Status         string       `json:"status"`
-	Time           string       `json:"time"`
-	Request        eventSummary `json:"request"`
-	Reason         string       `json:"reason,omitempty"`
-	UnblockedAt    *string      `json:"unblocked_at"`
-	AllowlistEntry *string      `json:"allowlist_entry"`
+	Incident       decisions.Incident `json:"incident"`
+	Status         string             `json:"status"`
+	Time           string             `json:"time"`
+	Request        eventSummary       `json:"request"`
+	Reason         string             `json:"reason,omitempty"`
+	UnblockedAt    *string            `json:"unblocked_at"`
+	AllowlistEntry *string            `json:"allowlist_entry"`
 	// v0.5 (FEAT-04): the website of the blocked request and the websites the
 	// client touched; the block itself is gateway-wide.
 	Site          string                  `json:"site,omitempty"`
@@ -181,7 +181,7 @@ func blockEndAt(until, now, started, incident time.Time, known, running bool, un
 // event keeps scenario, ladder step, net class, duration and end, so the
 // block is known after it ended or after a restart too). nil for every
 // other event.
-func incidentBlock(e *stored_events.EventRow, incident string) *behaviourBlock {
+func incidentBlock(e *stored_events.EventRow, incident decisions.Incident) *behaviourBlock {
 	if e.Type == events.BlockSet {
 		return agentBlock(e, incident)
 	}
@@ -211,7 +211,7 @@ func incidentBlock(e *stored_events.EventRow, incident string) *behaviourBlock {
 
 // agentBlock returns the block an agent set (FEAT-13), or the operator by hand
 // (FEAT-10, source dashboard, no token), from its event.
-func agentBlock(e *stored_events.EventRow, incident string) *behaviourBlock {
+func agentBlock(e *stored_events.EventRow, incident decisions.Incident) *behaviourBlock {
 	var body struct {
 		Data events.AgentBlockSet `json:"data"`
 	}
@@ -245,8 +245,8 @@ func (s *DashboardService) blockBehindIncident(ctx context.Context, in *stored_e
 }
 
 func (s *DashboardService) loadIncident(w http.ResponseWriter, r *http.Request) *stored_events.Incident {
-	id := strings.ToUpper(strings.TrimSpace(r.PathValue("incident")))
-	if !incidentPattern.MatchString(id) {
+	id, err := decisions.ParseIncident(strings.ToUpper(strings.TrimSpace(r.PathValue("incident"))))
+	if err != nil {
 		problem(w, 404, "not_found", "Diese Vorfallnummer gibt es nicht. Sie hat die Form K7QM-4XWD.", nil)
 		return nil
 	}
@@ -303,16 +303,16 @@ func (s *DashboardService) exportIncident(w http.ResponseWriter, r *http.Request
 	// The file leaves the gateway: its entry is written before the answer,
 	// and without the entry there is no file.
 	en := s.newAuditEntry(r, "incident.export", "exportIncident")
-	en.Subject, en.Website = in.Incident, auditWebsite(in.Site)
+	en.Subject, en.Website = in.Incident.String(), auditWebsite(in.Site)
 	if err := s.audit.Write(ctx, en); err != nil {
 		s.internal(w, err)
 		return
 	}
 	if s.events != nil {
 		data := events.IncidentExportedData{Incident: in.Incident, By: sessionOf(r).User, Events: len(out.Events)}
-		s.events.Emit(events.IncidentExported, s.now(), data, event_log.Index{Incident: in.Incident, Summary: "incident exported " + in.Incident})
+		s.events.Emit(events.IncidentExported, s.now(), data, event_log.Index{Incident: in.Incident, Summary: "incident exported " + in.Incident.String()})
 	}
-	w.Header().Set("Content-Disposition", `attachment; filename="schild-incident-`+in.Incident+`.json"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="schild-incident-`+in.Incident.String()+`.json"`)
 	writeJSON(w, 200, out)
 }
 
@@ -333,14 +333,15 @@ func (s *DashboardService) listIncidents(w http.ResponseWriter, r *http.Request)
 		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/from", Detail: "höchstens 31 Tage, from vor to"})
 	}
 	var bms int64
-	var bid string
+	var bid decisions.Incident
 	if c := r.URL.Query().Get("cursor"); c != "" {
 		ms, id, ok := strings.Cut(strings.TrimPrefix(c, "i"), "_")
 		n, err := strconv.ParseInt(ms, 10, 64)
-		if !ok || err != nil || !strings.HasPrefix(c, "i") || !incidentPattern.MatchString(id) {
+		incident, notOne := decisions.ParseIncident(id)
+		if !ok || err != nil || !strings.HasPrefix(c, "i") || notOne != nil {
 			q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/cursor", Detail: "ungültig"})
 		}
-		bms, bid = n, id
+		bms, bid = n, incident
 	}
 	if q.failed(w) {
 		return
@@ -354,7 +355,7 @@ func (s *DashboardService) listIncidents(w http.ResponseWriter, r *http.Request)
 	if len(rows) > limit {
 		rows = rows[:limit]
 		last := rows[len(rows)-1]
-		c := "i" + strconv.FormatInt(last.Time.UnixMilli(), 10) + "_" + last.Incident
+		c := "i" + strconv.FormatInt(last.Time.UnixMilli(), 10) + "_" + last.Incident.String()
 		page.NextCursor = &c
 	}
 	for _, in := range rows {

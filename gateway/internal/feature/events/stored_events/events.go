@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -37,7 +38,7 @@ type EventRow struct {
 	Score    int
 	Outcome  string
 	Rules    []string
-	Incident string
+	Incident decisions.Incident
 	Session  string
 	UA       string
 	Summary  string
@@ -447,7 +448,7 @@ func CountEvents(ctx context.Context, db *store.Store, f EventFilter) (int, erro
 }
 
 // EventsByIncident returns the events of one incident, oldest first (FEAT-12, FEAT-11).
-func EventsByIncident(ctx context.Context, db *store.Store, incident string, limit int) ([]*EventRow, error) {
+func EventsByIncident(ctx context.Context, db *store.Store, incident decisions.Incident, limit int) ([]*EventRow, error) {
 	rows, err := db.Querier(ctx).QueryContext(ctx, "SELECT "+eventCols+" FROM events WHERE incident = ? ORDER BY seq ASC LIMIT ?", incident, limit)
 	if err != nil {
 		return nil, err

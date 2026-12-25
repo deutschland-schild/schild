@@ -12,6 +12,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
@@ -23,7 +24,6 @@ import (
 var (
 	eventTypePattern = regexp.MustCompile(`^schild\.[a-z]+\.[a-z_]+\.v1$`)
 	uuidPattern      = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	incidentPattern  = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
 	outcomes         = map[string]bool{"passed": true, "blocked": true, "would_block": true}
 )
 
@@ -236,8 +236,8 @@ func (s *AgentAPIService) event(e *stored_events.EventRow, detail bool) contract
 	if !strings.HasPrefix(e.Type, "schild.request.") && e.Summary != "" {
 		out.Summary = contractapi.Sanitize(e.Summary, 300)
 	}
-	if !incidentPattern.MatchString(out.Incident) {
-		out.Incident = ""
+	if !out.Incident.WellFormed() {
+		out.Incident = decisions.Incident{}
 	}
 	var b eventBody
 	if json.Unmarshal(e.Body, &b) == nil {

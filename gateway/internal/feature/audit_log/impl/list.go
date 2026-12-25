@@ -44,7 +44,7 @@ func where(f audit_log.Filter) (string, []any) {
 	eq("subject_id", f.SubjectID)
 	eq("session", f.Session)
 	eq("event", f.Event)
-	eq("incident", f.Incident)
+	eq("incident", f.Incident.String())
 	if len(f.Classes) > 0 {
 		marks := strings.TrimSuffix(strings.Repeat("?,", len(f.Classes)), ",")
 		conds = append(conds, "class IN ("+marks+")")
@@ -74,7 +74,7 @@ func matches(f audit_log.Filter, c cols) bool {
 		}
 	}
 	return ok(f.Website, c.website) && ok(f.Class, c.class) && ok(f.Action, c.action) && ok(f.Way, c.way) && ok(f.Actor, c.actor) &&
-		ok(f.Subject, c.subject) && ok(f.SubjectID, c.subjectID) && ok(f.Session, c.session) && ok(f.Event, c.event) && ok(f.Incident, c.incident)
+		ok(f.Subject, c.subject) && ok(f.SubjectID, c.subjectID) && ok(f.Session, c.session) && ok(f.Event, c.event) && ok(f.Incident.String(), c.incident)
 }
 
 // topCursor is the cursor before the newest entry of the file.

@@ -29,11 +29,12 @@ func (s *AgentAPIService) listIncidents(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	bms, bid, err := parseCursor(q.Get("cursor"))
+	bms, after, err := parseCursor(q.Get("cursor"))
 	if err != nil {
 		writeInvalidParameter(w, "cursor", "bad cursor")
 		return
 	}
+	bid := decisions.IncidentOfRecord(after)
 	page := contractapi.IncidentPage{Items: []contractapi.Incident{}}
 	scanned, more := 0, false
 	for {
@@ -77,8 +78,8 @@ func (s *AgentAPIService) listIncidents(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *AgentAPIService) getIncident(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("incident")
-	if !incidentPattern.MatchString(id) {
+	id, err := decisions.ParseIncident(r.PathValue("incident"))
+	if err != nil {
 		writeProblem(w, http.StatusNotFound, "not_found", "No such incident.")
 		return
 	}

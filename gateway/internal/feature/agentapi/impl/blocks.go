@@ -104,7 +104,7 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 			Level:           block.Level,
 			Persisted:       block.Persisted,
 		}
-		if incidentPattern.MatchString(block.Incident) {
+		if block.Incident.WellFormed() {
 			item.Incident = block.Incident
 		}
 		if uuidPattern.MatchString(block.EventID) {
@@ -193,11 +193,11 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 		// The block runs in the engine and is kept by its writer, not by
 		// this call: the entry is written before the answer.
 		entry := entryOf(r, "block.set")
-		entry.Subject, entry.Reason = result.Incident, reason
+		entry.Subject, entry.Reason = result.Incident.String(), reason
 		switch {
 		case auditUUIDPattern.MatchString(req.Target.EventID):
 			entry.Event = req.Target.EventID
-		case auditIncidentPattern.MatchString(req.Target.Incident):
+		case req.Target.Incident.WellFormed():
 			entry.Incident = req.Target.Incident
 		}
 		entry.After = map[string]any{"client": evidence.ip.String(), "duration_s": req.DurationS, "until": until, "effect": *verdict.Effect}
@@ -250,7 +250,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusBadRequest, "invalid", "The reason has at most 300 characters and no control characters.")
 		return
 	}
-	id := r.PathValue("incident")
+	id, _ := decisions.ParseIncident(r.PathValue("incident")) // another text is an incident that is missing
 	incident, err := s.incidentToLift(r.Context(), id)
 	status := "blocked"
 	switch {
@@ -289,7 +289,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 		lifted, err = d.blocks.Lift(id, func() error {
 			return s.auditLog.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) error {
 				e := entryOf(r, "block.lift")
-				e.Subject, e.Incident, e.Reason = id, id, contractapi.Sanitize(req.Reason, contractapi.MaxReason)
+				e.Subject, e.Incident, e.Reason = id.String(), id, contractapi.Sanitize(req.Reason, contractapi.MaxReason)
 				if _, err := netip.ParseAddr(incident.IP); err == nil {
 					e.Before = map[string]any{"client": incident.IP}
 				}
@@ -321,7 +321,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 // runs, so its row is what is late. It is written first, because the end of the
 // block marks that row and a row that comes later would stay blocked for good.
 // Should it not come (a full queue), the block can still be lifted.
-func (s *AgentAPIService) incidentToLift(ctx context.Context, id string) (*stored_events.Incident, error) {
+func (s *AgentAPIService) incidentToLift(ctx context.Context, id decisions.Incident) (*stored_events.Incident, error) {
 	in, err := stored_events.GetIncident(ctx, s.store, id)
 	if !errors.Is(err, store.ErrNotFound) || !s.blockLives(id) {
 		return in, err
@@ -338,7 +338,7 @@ func (s *AgentAPIService) incidentToLift(ctx context.Context, id string) (*store
 }
 
 // blockLives reports whether the block of an incident runs here or in the group.
-func (s *AgentAPIService) blockLives(incident string) bool {
+func (s *AgentAPIService) blockLives(incident decisions.Incident) bool {
 	_, live := s.Blocks.blocks.OfIncident(incident)
 	return live
 }
@@ -358,7 +358,7 @@ func (s *AgentAPIService) findTarget(ctx context.Context, name contractapi.Block
 			return nil, err
 		}
 		s.readEvidence(evidence, row, row.IP, row.Time)
-	case name.Incident != "":
+	case !name.Incident.IsZero():
 		evidence.kind = "incident"
 		in, err := stored_events.GetIncident(ctx, s.store, name.Incident)
 		if errors.Is(err, store.ErrNotFound) {
@@ -499,7 +499,7 @@ func validReason(s string) bool {
 
 func oneTarget(n contractapi.BlockTargetName) bool {
 	c := 0
-	for _, v := range []string{n.EventID, n.Incident, n.ClientPseudonym} {
+	for _, v := range []string{n.EventID, n.Incident.String(), n.ClientPseudonym} {
 		if v != "" {
 			c++
 		}

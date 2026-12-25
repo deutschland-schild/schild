@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -29,7 +30,7 @@ func TestListenersGetTheSameRecord(t *testing.T) {
 				t.Fatalf("the %s one heard %d requests, want 1", name, len(l.heard))
 			}
 			got := l.heard[0]
-			if !got.Logged || got.Sampled || got.Incident != incident || !got.DrewIncident() || got.Outcome != decide.Blocked || got.Status != 403 || got.Forwarded ||
+			if !got.Logged || got.Sampled || got.Incident != decisions.IncidentOfRecord(incident) || !got.DrewIncident() || got.Outcome != decide.Blocked || got.Status != 403 || got.Forwarded ||
 				!got.WAFInspected || got.WAFScore == 0 || len(got.WAFRuleKeys) == 0 || got.Request.Host != "shop.example" || got.BytesOut == 0 {
 				t.Errorf("the %s one heard %+v", name, got)
 			}
@@ -45,7 +46,7 @@ func TestNothingIsLoggedWithoutEvents(t *testing.T) {
 		m.Events, m.Finished = NoModules().Events, []hot_path.FinishedStage{only}
 		e.g.UseModules(m)
 		incident := e.blockFrom(t, "203.0.113.9", sqli)
-		if len(only.heard) != 1 || only.heard[0].Logged || only.heard[0].Incident != incident {
+		if len(only.heard) != 1 || only.heard[0].Logged || only.heard[0].Incident != decisions.IncidentOfRecord(incident) {
 			t.Errorf("heard %+v", only.heard)
 		}
 	})

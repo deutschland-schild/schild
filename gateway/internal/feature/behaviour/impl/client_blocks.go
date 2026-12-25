@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
@@ -41,7 +42,7 @@ func (m *BehaviourService) Set(q behaviour.NewBlock) (behaviour.Block, bool) {
 	return m.Engine.SetAgentBlock(q, m.Engine.NewIncident())
 }
 
-func (m *BehaviourService) OfIncident(incident string) (client netip.Addr, live bool) {
+func (m *BehaviourService) OfIncident(incident decisions.Incident) (client netip.Addr, live bool) {
 	key, runs := m.Engine.IncidentKey(incident)
 	if m.node() == nil {
 		return key.Addr(), runs
@@ -57,11 +58,11 @@ func (m *BehaviourService) OfIncident(incident string) (client netip.Addr, live 
 
 // holds reports whether the group holds a block record of the incident that is
 // not lifted and not over. Called with groupBlocks.mu held.
-func (m *BehaviourService) holds(incident string) bool {
+func (m *BehaviourService) holds(incident decisions.Incident) bool {
 	return m.group.state.Holds(incident, m.store.LiftNoted)
 }
 
-func (m *BehaviourService) Lift(incident string, store func() error) (lifted bool, err error) {
+func (m *BehaviourService) Lift(incident decisions.Incident, store func() error) (lifted bool, err error) {
 	held := false
 	if m.node() != nil {
 		// Before the lift is stored: a lift that is noted ends the hold.
@@ -81,7 +82,7 @@ func (m *BehaviourService) Lift(incident string, store func() error) (lifted boo
 
 // end ends the running block of an incident on this node and starts the next
 // block the group holds of that client.
-func (m *BehaviourService) end(incident string) bool {
+func (m *BehaviourService) end(incident decisions.Incident) bool {
 	if m.node() == nil {
 		return m.Engine.LiftIncident(incident)
 	}
@@ -95,7 +96,7 @@ func (m *BehaviourService) end(incident string) bool {
 	return ended
 }
 
-func (m *BehaviourService) LiftWithOthers(incident, address string, store func(incidents []string) error) error {
+func (m *BehaviourService) LiftWithOthers(incident decisions.Incident, address string, store func(incidents []decisions.Incident) error) error {
 	if m.node() == nil {
 		return store(nil)
 	}
@@ -106,7 +107,7 @@ func (m *BehaviourService) LiftWithOthers(incident, address string, store func(i
 	if !ok {
 		return store(nil)
 	}
-	return m.clientBlocks(key, func(held []string) error {
+	return m.clientBlocks(key, func(held []decisions.Incident) error {
 		if err := store(held); err != nil {
 			return err
 		}
@@ -119,15 +120,15 @@ func (m *BehaviourService) LiftWithOthers(incident, address string, store func(i
 	})
 }
 
-func (m *BehaviourService) Release(client netip.Addr, store func(ended int, incidents []string) error) error {
-	return m.withClient(client, func(held []string) error {
+func (m *BehaviourService) Release(client netip.Addr, store func(ended int, incidents []decisions.Incident) error) error {
+	return m.withClient(client, func(held []decisions.Incident) error {
 		ended, incidents := m.Engine.ReleaseIncidents(client)
 		return store(ended, append(held, incidents...))
 	})
 }
 
-func (m *BehaviourService) Erase(client netip.Addr, store func(incidents []string) error) error {
-	return m.withClient(client, func(held []string) error {
+func (m *BehaviourService) Erase(client netip.Addr, store func(incidents []decisions.Incident) error) error {
+	return m.withClient(client, func(held []decisions.Incident) error {
 		if err := store(held); err != nil {
 			return err
 		}
@@ -138,7 +139,7 @@ func (m *BehaviourService) Erase(client netip.Addr, store func(incidents []strin
 
 // withClient runs f with the incidents of the blocks the group holds of a
 // client, none without a group.
-func (m *BehaviourService) withClient(client netip.Addr, f func(incidents []string) error) error {
+func (m *BehaviourService) withClient(client netip.Addr, f func(incidents []decisions.Incident) error) error {
 	key := behaviour.BlockKey(client)
 	if m.node() == nil || !key.IsValid() {
 		return f(nil)

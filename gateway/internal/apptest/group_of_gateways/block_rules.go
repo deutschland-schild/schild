@@ -75,7 +75,7 @@ func (g *GroupNode) PutKept(t *testing.T, mark int, rows ...events.ActiveBlock) 
 }
 
 // blockAgent sets a block as an agent does, in the engine of the node.
-func (g *GroupNode) BlockAgent(ip, incident string) {
+func (g *GroupNode) BlockAgent(ip string, incident decisions.Incident) {
 	apptest.BehaviourOf(g.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok"), NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, incident)
 }
 
@@ -94,7 +94,7 @@ func (g *GroupNode) EndExceptions(t *testing.T, ip string) {
 
 // agedIncident stores an incident on a node as retention leaves it after
 // retention.raw_ip_days: old, and with the address it was shortened to.
-func (g *GroupNode) AgedIncident(t *testing.T, incident, short string, source decisions.Source) {
+func (g *GroupNode) AgedIncident(t *testing.T, incident decisions.Incident, short string, source decisions.Source) {
 	t.Helper()
 	ctx := context.Background()
 	old := time.Now().Add(-time.Duration(g.H.Module[storage.Storage]().Retention().RawIPDays+1) * 24 * time.Hour)

@@ -4,14 +4,15 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
 
 // ReleaseResult is the answer of releaseBlock.
 type ReleaseResult struct {
-	Incident string `json:"incident"`
-	Released bool   `json:"released"`
+	Incident decisions.Incident `json:"incident"`
+	Released bool               `json:"released"`
 }
 
 func (m *BehaviourService) IntegrationEndpoints() []integrationapi.Endpoint {
@@ -21,8 +22,8 @@ func (m *BehaviourService) IntegrationEndpoints() []integrationapi.Endpoint {
 }
 
 func (m *BehaviourService) releaseBlock(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
-	incident := strings.ToUpper(strings.TrimSpace(r.PathValue("incident")))
-	if len(incident) != 9 || incident[4] != '-' {
+	incident, err := decisions.ParseIncident(strings.ToUpper(strings.TrimSpace(r.PathValue("incident"))))
+	if err != nil {
 		integrationapi.Problem(w, http.StatusBadRequest, "invalid", "incident must be a valid incident number (e.g. K7QM-2D4X).")
 		return
 	}

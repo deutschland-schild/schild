@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pagekit"
 )
@@ -110,13 +111,13 @@ type pageData struct {
 
 // Problem is the RFC 9457 body for API clients.
 type Problem struct {
-	Type     string `json:"type"`
-	Title    string `json:"title"`
-	Status   int    `json:"status"`
-	Detail   string `json:"detail"`
-	Instance string `json:"instance"`
-	Code     string `json:"code"`
-	Incident string `json:"incident,omitempty"`
+	Type     string             `json:"type"`
+	Title    string             `json:"title"`
+	Status   int                `json:"status"`
+	Detail   string             `json:"detail"`
+	Instance string             `json:"instance"`
+	Code     string             `json:"code"`
+	Incident decisions.Incident `json:"incident,omitzero"`
 	// v0.4: seconds until the client may try again (429 and behaviour blocks).
 	RetryAfter int `json:"retry_after,omitempty"`
 }
@@ -135,7 +136,7 @@ func WantsJSON(r *http.Request) bool {
 }
 
 // Write sends the stop answer.
-func Write(w http.ResponseWriter, r *http.Request, status int, incident string, now time.Time) {
+func Write(w http.ResponseWriter, r *http.Request, status int, incident decisions.Incident, now time.Time) {
 	retry := 0
 	if status == http.StatusServiceUnavailable {
 		retry = 5
@@ -146,7 +147,7 @@ func Write(w http.ResponseWriter, r *http.Request, status int, incident string, 
 // WritePaused answers a request of a client key that a behaviour scenario
 // blocked until `until` (403, Retry-After, incident number for the unblock
 // request). FEAT-05.
-func WritePaused(w http.ResponseWriter, r *http.Request, incident string, until, now time.Time) {
+func WritePaused(w http.ResponseWriter, r *http.Request, incident decisions.Incident, until, now time.Time) {
 	retry := int(until.Sub(now).Round(time.Second) / time.Second)
 	write(w, r, http.StatusForbidden, KindPaused, incident, max(retry, 1), until, now)
 }
@@ -155,7 +156,7 @@ func WritePaused(w http.ResponseWriter, r *http.Request, incident string, until,
 // RFC 9457 problem details (code rate_limited) for API clients. No incident:
 // the limit ends by itself within seconds. FEAT-05.
 func WriteRateLimited(w http.ResponseWriter, r *http.Request, retryAfter int, now time.Time) {
-	write(w, r, http.StatusTooManyRequests, KindRateLimited, "", max(retryAfter, 1), time.Time{}, now)
+	write(w, r, http.StatusTooManyRequests, KindRateLimited, decisions.Incident{}, max(retryAfter, 1), time.Time{}, now)
 }
 
 // WriteBodyShare answers a client over its share of bodies being read (ADR-0003):
@@ -163,14 +164,14 @@ func WriteRateLimited(w http.ResponseWriter, r *http.Request, retryAfter int, no
 // navigation, problem details with code for everything else. No incident.
 func WriteBodyShare(w http.ResponseWriter, r *http.Request, document bool, code string, retryAfter int, now time.Time) {
 	if document {
-		write(w, r, http.StatusTooManyRequests, KindRateLimited, "", retryAfter, time.Time{}, now)
+		write(w, r, http.StatusTooManyRequests, KindRateLimited, decisions.Incident{}, retryAfter, time.Time{}, now)
 		return
 	}
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Retry-After", strconv.Itoa(retryAfter))
-	writeProblemCode(w, http.StatusTooManyRequests, KindRateLimited, code, "", retryAfter, r.Method != http.MethodHead)
+	writeProblemCode(w, http.StatusTooManyRequests, KindRateLimited, code, decisions.Incident{}, retryAfter, r.Method != http.MethodHead)
 }
 
 // WriteProblem sends 503 problem details whatever the client's Accept says:
@@ -179,25 +180,25 @@ func WriteBodyShare(w http.ResponseWriter, r *http.Request, document bool, code 
 // amendment, before: timeout), title and detail stay those of the 503
 // problem; Retry-After and retry_after are retry, and the response carries
 // the marker Schild-Waiting: 1. body false (HEAD) sends the headers only.
-func WriteProblem(w http.ResponseWriter, incident string, retry int, body bool) {
+func WriteProblem(w http.ResponseWriter, incident decisions.Incident, retry int, body bool) {
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
-	if incident != "" {
-		h.Set("X-Schild-Incident", incident)
+	if !incident.IsZero() {
+		h.Set("X-Schild-Incident", incident.String())
 	}
 	h.Set("Retry-After", strconv.Itoa(retry))
 	h.Set(waitingpage.MarkerHeader, waitingpage.MarkerValue)
 	writeProblemCode(w, http.StatusServiceUnavailable, KindTimeout, waitingpage.ProblemCode, incident, retry, body)
 }
 
-func writeProblem(w http.ResponseWriter, status int, kind, incident string, retry int, body bool) {
+func writeProblem(w http.ResponseWriter, status int, kind string, incident decisions.Incident, retry int, body bool) {
 	writeProblemCode(w, status, kind, kind, incident, retry, body)
 }
 
 // writeProblemCode writes problem details with the copy of kind and the
 // code (and type) code.
-func writeProblemCode(w http.ResponseWriter, status int, kind, code, incident string, retry int, body bool) {
+func writeProblemCode(w http.ResponseWriter, status int, kind, code string, incident decisions.Incident, retry int, body bool) {
 	t := texts[kind]
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
@@ -213,19 +214,19 @@ func writeProblemCode(w http.ResponseWriter, status int, kind, code, incident st
 		Incident:   incident,
 		RetryAfter: retry,
 	}
-	if incident != "" {
-		p.Instance = "urn:schild:incident:" + incident
+	if !incident.IsZero() {
+		p.Instance = "urn:schild:incident:" + incident.String()
 	}
 	_ = json.NewEncoder(w).Encode(p)
 }
 
-func write(w http.ResponseWriter, r *http.Request, status int, kind, incident string, retry int, until, now time.Time) {
+func write(w http.ResponseWriter, r *http.Request, status int, kind string, incident decisions.Incident, retry int, until, now time.Time) {
 	t := texts[kind]
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
-	if incident != "" {
-		h.Set("X-Schild-Incident", incident)
+	if !incident.IsZero() {
+		h.Set("X-Schild-Incident", incident.String())
 	}
 	if retry > 0 {
 		h.Set("Retry-After", strconv.Itoa(retry))
@@ -241,7 +242,7 @@ func write(w http.ResponseWriter, r *http.Request, status int, kind, incident st
 	if r.Method == http.MethodHead {
 		return
 	}
-	d := pageData{copyText: t, Incident: incident, Status: status, Time: now.UTC().Format("2006-01-02 15:04:05")}
+	d := pageData{copyText: t, Incident: incident.String(), Status: status, Time: now.UTC().Format("2006-01-02 15:04:05")}
 	if !until.IsZero() {
 		d.Until = until.UTC().Format("15:04")
 	} else if kind == KindRateLimited {

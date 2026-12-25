@@ -57,7 +57,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 			By:       decisions.Dashboard,
 			NetClass: "hosting",
 			Duration: dur,
-			Time:     now}, inc)
+			Time:     now}, decisions.IncidentOfRecord(inc))
 	}
 
 	// A trusted proxy, an allowlisted address and the /64 of an allowlisted

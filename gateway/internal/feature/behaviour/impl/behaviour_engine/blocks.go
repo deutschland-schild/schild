@@ -20,7 +20,7 @@ type blockState struct {
 	// scenario block, which is on the ladder.
 	ladder    int
 	source    decisions.Source
-	incident  string
+	incident  decisions.Incident
 	eventID   string
 	started   int64
 	netClass  string
@@ -81,14 +81,14 @@ func (e *Engine) release(ip netip.Addr) int {
 
 // ReleaseIncidents is release and names the incidents of the blocks it
 // ended: on a node of a group each of them is lifted for the group.
-func (e *Engine) ReleaseIncidents(ip netip.Addr) (int, []string) {
+func (e *Engine) ReleaseIncidents(ip netip.Addr) (int, []decisions.Incident) {
 	key, _ := KeyOf(ip)
 	if !key.IsValid() {
 		return 0, nil
 	}
 	now := e.now().UnixNano()
 	ended := 0
-	var incidents []string
+	var incidents []decisions.Incident
 	e.blocks.with(key, false, func(b *blockState) {
 		if b != nil && b.until > now {
 			ended++
@@ -106,9 +106,9 @@ func (e *Engine) ReleaseIncidents(ip netip.Addr) (int, []string) {
 		e.buckets.delete(bucketKey{key, l.count})
 	}
 	e.released.with(key, true, func(t *int64) { *t = now })
-	var named []string
+	var named []decisions.Incident
 	for _, in := range incidents {
-		if in != "" && !slices.Contains(named, in) {
+		if !in.IsZero() && !slices.Contains(named, in) {
 			named = append(named, in)
 		}
 	}

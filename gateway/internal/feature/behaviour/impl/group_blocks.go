@@ -80,8 +80,8 @@ func (m *BehaviourService) node() cluster.GroupRecords {
 // groupLifted reports whether the group holds a lift of the incident: a record
 // of class lifts under its incident. It reads the store of the node and takes
 // no lock of the app.
-func (m *BehaviourService) groupLifted(incident string) bool {
-	r, err := m.node().Get(contract.ClassLifts, incident)
+func (m *BehaviourService) groupLifted(incident decisions.Incident) bool {
+	r, err := m.node().Get(contract.ClassLifts, incident.String())
 	return err == nil && r != nil
 }
 
@@ -100,15 +100,15 @@ func (m *BehaviourService) RefuseBlock(rec *contract.Record) bool {
 
 // dropGroupBlock removes the record of a block from the store of the node.
 func (m *BehaviourService) dropGroupBlock(b *group_blocks.Block) {
-	if err := m.node().Drop(contract.ClassIncidentBlocks, b.Incident); err != nil {
+	if err := m.node().Drop(contract.ClassIncidentBlocks, b.Incident.String()); err != nil {
 		ratelog.Warn(m.core.Log, "cluster: the record of a block that ended is not dropped; it leaves at the end of the block", "err", err)
 	}
 }
 
 // holdGroupBlock takes the block of a record into what this node holds and
 // names its client. Called with groupBlocks.mu held.
-func (m *BehaviourService) holdGroupBlock(rec *contract.Record, lifted func(string) bool) (behaviour_engine.Key, bool) {
-	var liftNoted func(string) bool
+func (m *BehaviourService) holdGroupBlock(rec *contract.Record, lifted func(decisions.Incident) bool) (behaviour_engine.Key, bool) {
+	var liftNoted func(decisions.Incident) bool
 	var tryLiftReleased func(*group_blocks.Block) bool
 	if m.store != nil {
 		liftNoted = m.store.LiftNoted
@@ -159,7 +159,7 @@ func (m *BehaviourService) liftReleased(b *group_blocks.Block) bool {
 		if err := stored_events.LiftIncidents(ctx, m.store, m.group.state.Now(), incident); err != nil {
 			return err
 		}
-		rec.Add(audit_log.AuditEntry{Action: "block.lift", Operation: "system:release", Actor: audit_log.System(), Subject: incident, Incident: incident,
+		rec.Add(audit_log.AuditEntry{Action: "block.lift", Operation: "system:release", Actor: audit_log.System(), Subject: incident.String(), Incident: incident,
 			Before: map[string]any{"client": b.Key.Addr().String()}})
 		return nil
 	})
@@ -248,7 +248,7 @@ func (m *BehaviourService) applyGroupBlocks() (int, bool) {
 		}
 	}
 	for _, rec := range lifts {
-		g.state.NoteLiftRecord(rec.ID, rec)
+		g.state.NoteLiftRecord(rec)
 	}
 	clients := map[behaviour_engine.Key]bool{}
 	for _, rec := range blocks {
@@ -279,20 +279,20 @@ func (m *BehaviourService) TakeLift(rec *contract.Record) {
 	g := &m.group
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.state.NoteLiftRecord(rec.ID, rec)
-	m.liftGroupBlock(rec.ID)
+	g.state.NoteLiftRecord(rec)
+	m.liftGroupBlock(decisions.IncidentOfRecord(rec.ID))
 }
 
 // liftGroupBlock ends the block of an incident whose lift the group holds.
 // Called with groupBlocks.mu held.
-func (m *BehaviourService) liftGroupBlock(incident string) {
+func (m *BehaviourService) liftGroupBlock(incident decisions.Incident) {
 	g := &m.group
 	key, ok := m.Engine.IncidentKey(incident)
 	b := g.state.Remove(incident)
 	if b != nil {
 		m.dropGroupBlock(b)
 		key, ok = b.Key, true
-	} else if err := m.node().Drop(contract.ClassIncidentBlocks, incident); err != nil {
+	} else if err := m.node().Drop(contract.ClassIncidentBlocks, incident.String()); err != nil {
 		ratelog.Warn(m.core.Log, "cluster: the record of a lifted block is not dropped; it leaves at the end of the block", "err", err)
 	}
 	own := b != nil && b.Self
@@ -327,9 +327,9 @@ func (m *BehaviourService) TakeErasure(ip netip.Addr, rec *contract.Record) {
 
 // clientBlocks runs f with the incidents of the blocks held for a client.
 // Called with groupBlocks.mu held.
-func (m *BehaviourService) clientBlocks(key behaviour_engine.Key, f func(incidents []string) error) error {
+func (m *BehaviourService) clientBlocks(key behaviour_engine.Key, f func(incidents []decisions.Incident) error) error {
 	g := &m.group
-	var activeIncident string
+	var activeIncident decisions.Incident
 	if run, runs := m.Engine.ActiveBlock(key.Addr()); runs {
 		activeIncident = run.Incident
 	}
@@ -352,7 +352,7 @@ func (m *BehaviourService) clientBlocks(key behaviour_engine.Key, f func(inciden
 
 // incidentKnown reports whether this node holds a block record or a lift
 // of the number, or owes the group a lift of it. Lock-free on the hot path.
-func (s *BehaviourState) incidentKnown(incident string) bool {
+func (s *BehaviourState) incidentKnown(incident decisions.Incident) bool {
 	return s.group.state.IncidentKnown(incident) || s.kept.store.LiftNoted(incident)
 }
 
@@ -402,7 +402,7 @@ func (m *BehaviourService) publishGroupBlocks() {
 	}
 	for _, cand := range plan.Publish {
 		blk := cand.Record
-		if _, err := node.Publish(contract.ClassIncidentBlocks, cand.Block.Incident, &blk, false, cand.Block.Until); err != nil {
+		if _, err := node.Publish(contract.ClassIncidentBlocks, cand.Block.Incident.String(), &blk, false, cand.Block.Until); err != nil {
 			ratelog.Warn(m.core.Log, "cluster: block not handed to the group (it runs on this node)", "err", err)
 			continue
 		}
@@ -460,12 +460,12 @@ func (m *BehaviourService) writeGroupLift(l store.Lift) error {
 				return err
 			}
 		}
-		held, err := node.Get(contract.ClassLifts, l.Incident)
+		held, err := node.Get(contract.ClassLifts, l.Incident.String())
 		if err != nil {
 			return err
 		}
 		if held == nil {
-			if _, err := node.Publish(contract.ClassLifts, l.Incident, &contract.IncidentLift{Node: node.Name()}, false, expires); err != nil {
+			if _, err := node.Publish(contract.ClassLifts, l.Incident.String(), &contract.IncidentLift{Node: node.Name()}, false, expires); err != nil {
 				return err
 			}
 		}
@@ -486,7 +486,7 @@ func (m *BehaviourService) GroupBlockCount() int {
 
 // GroupBlocks reads the records and not what is held: a lifted block has left
 // the store.
-func (m *BehaviourService) GroupBlocks(now time.Time) (incidents []string, ends time.Time) {
+func (m *BehaviourService) GroupBlocks(now time.Time) (incidents []decisions.Incident, ends time.Time) {
 	node := m.node()
 	if node == nil {
 		return nil, ends

@@ -34,7 +34,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	row := func(ip string, until time.Time) events.ActiveBlock {
 		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: "hosting", Source: decisions.Behaviour("login_bruteforce"), Level: 4, DurationS: 604800,
-			Since: until.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: until.Format(time.RFC3339), Incident: "inc-" + ip}
+			Since: until.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: until.Format(time.RFC3339), Incident: decisions.IncidentOfRecord("inc-" + ip)}
 	}
 	// A residential row of 7 days does not fit its ladder: refused at start.
 	wrong := row("203.0.113.53", now.Add(6*24*time.Hour))
@@ -57,7 +57,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 		"client": map[string]any{"ip": "203.0.113.50", "geo": map[string]any{"net_class": "hosting"}}}}
 	body, _ := json.Marshal(hit)
 	if err := stored_events.InsertEvents(context.Background(), st, []*stored_events.EventRow{{ID: "hit-50", Time: now.Add(-time.Hour), Type: events.BehaviourTriggered, IP: "203.0.113.50",
-		Incident: "inc-203.0.113.50", Outcome: "block", Body: body}}); err != nil {
+		Incident: decisions.IncidentOfRecord("inc-203.0.113.50"), Outcome: "block", Body: body}}); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()
@@ -129,7 +129,7 @@ func TestBlockEndAfterRestartAndRelease(t *testing.T) {
 	}
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
-	hit := func(id, ip, netClass, incident string, level, durationS int, until time.Time) {
+	hit := func(id, ip, netClass string, incident decisions.Incident, level, durationS int, until time.Time) {
 		body, _ := json.Marshal(map[string]any{"type": events.BehaviourTriggered, "data": map[string]any{"scenario": "login_bruteforce", "scope": "client",
 			"mode": "block", "action": "block", "count": 9, "threshold": 5, "window_s": 60, "level": level, "duration_s": durationS,
 			"until": until.Format(time.RFC3339), "incident": incident, "client": map[string]any{"ip": ip, "geo": map[string]any{"net_class": netClass}}}})
@@ -142,11 +142,11 @@ func TestBlockEndAfterRestartAndRelease(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	hit("hit-short", "198.51.100.61", "residential", "K7QM-4XA2", 1, 900, now.Add(10*time.Minute))
+	hit("hit-short", "198.51.100.61", "residential", decisions.IncidentOfRecord("K7QM-4XA2"), 1, 900, now.Add(10*time.Minute))
 	long := now.Add(6 * 24 * time.Hour)
-	hit("hit-long", "203.0.113.62", "hosting", "K7QM-4XA3", 4, 604800, long)
+	hit("hit-long", "203.0.113.62", "hosting", decisions.IncidentOfRecord("K7QM-4XA3"), 4, 604800, long)
 	if err := stored_blocks.NewStoredBlocks(st).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.62", KeyBits: 32, NetClass: "hosting", Source: decisions.Behaviour("login_bruteforce"),
-		Level: 4, DurationS: 604800, Since: long.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: long.Format(time.RFC3339), Incident: "K7QM-4XA3"}); err != nil {
+		Level: 4, DurationS: 604800, Since: long.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: long.Format(time.RFC3339), Incident: decisions.IncidentOfRecord("K7QM-4XA3")}); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()

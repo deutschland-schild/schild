@@ -3,6 +3,7 @@ package behaviour_engine
 import (
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
@@ -72,8 +73,8 @@ func (e *EngineState) BlockRoom() func(Key) bool {
 // DropIncident ends the running block of an incident and removes its kept
 // row, and reports nothing (no Sink.Ended): the block is not lifted, this
 // node only must not run it. It reports whether a block ended.
-func (e *EngineState) DropIncident(incident string) bool {
-	if incident == "" {
+func (e *EngineState) DropIncident(incident decisions.Incident) bool {
+	if incident.IsZero() {
 		return false
 	}
 	now := e.now().UnixNano()
@@ -95,10 +96,12 @@ func (e *EngineState) DropIncident(incident string) bool {
 // KnownIncidents sets what a node of a group asks before it gives a block
 // an incident number: whether it holds an incident, a block record or a
 // lift of that number already (contracts/cluster.md, incident_blocks).
-func (e *EngineState) KnownIncidents(known func(incident string) bool) { e.known.Store(&known) }
+func (e *EngineState) KnownIncidents(known func(incident decisions.Incident) bool) {
+	e.known.Store(&known)
+}
 
 // DrawIncidents replaces the generator of incident numbers (tests).
-func (e *EngineState) DrawIncidents(draw func() string) { e.draw.Store(&draw) }
+func (e *EngineState) DrawIncidents(draw func() decisions.Incident) { e.draw.Store(&draw) }
 
 // incidentDraws bounds the draws of one number. A number is 40 random bits;
 // a second one that is known too means the generator is broken, and the
@@ -108,8 +111,8 @@ const incidentDraws = 8
 // NewIncident draws the incident number of a new block. On a node of a
 // group a number the node knows already is drawn again: in the group the
 // number is the identity of the block (ADR-0010).
-func (e *EngineState) NewIncident() string {
-	draw := events.NewIncident
+func (e *EngineState) NewIncident() decisions.Incident {
+	draw := decisions.NewIncident
 	if f := e.draw.Load(); f != nil {
 		draw = *f
 	}

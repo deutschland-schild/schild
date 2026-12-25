@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -268,7 +269,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 		w.clusterFPs[t.fp] = true
 	}
 	if detector == config.DetectorShapeWave && action == config.DistributedRespond {
-		w.Incident = events.NewIncident()
+		w.Incident = decisions.NewIncident()
 		if e.share.Load() != nil {
 			w.Incident = groupIncident(w.ID) // one number on every node
 		}
@@ -277,7 +278,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 	e.noteWave(w, key)
 	d.mu.Unlock()
 	e.stats.add("wave:"+detector, now, 1)
-	if w.Incident != "" && e.Sink.Incident != nil {
+	if !w.Incident.IsZero() && e.Sink.Incident != nil {
 		e.Sink.Incident(Incident{Incident: w.Incident, EventID: w.ID, Time: now.UTC(), Host: w.Host,
 			Reason: "distributed shape_block " + t.sig, Source: ShapeSource})
 	}

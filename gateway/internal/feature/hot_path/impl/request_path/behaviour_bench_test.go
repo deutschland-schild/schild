@@ -52,7 +52,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 			g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 			eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: bm.set, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 			if bm.blocked {
-				eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, Duration: time.Hour, Time: time.Now()}, "AAAA-BBBB")
+				eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, Duration: time.Hour, Time: time.Now()}, decisions.IncidentOfRecord("AAAA-BBBB"))
 			}
 			alsoUse(g, Modules{Allowlist: allowlist.NewAllowlistState()})
 			useBehaviour(g, eng)

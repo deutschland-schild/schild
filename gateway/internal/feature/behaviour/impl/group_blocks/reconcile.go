@@ -69,7 +69,7 @@ func (s *State) reconcileRunning(plan *ReconcilePlan, runs map[Key]bool, budget 
 		return
 	}
 	runs[rb.Key] = true
-	if rb.Incident == "" || held != nil {
+	if rb.Incident.IsZero() || held != nil {
 		return
 	}
 	if !budget.allow() {

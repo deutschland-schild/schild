@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -226,10 +227,10 @@ func TestAuditMatrixAgent(t *testing.T) {
 		reason := m.marks.Listed("block.reason")
 		body := jsonOf(map[string]any{"target": map[string]string{"event_id": ev}, "duration_s": 3600, "reason": reason})
 		res := decodeResult(t, m.call(t, "POST", blocksPath, guardTok, body, 200))
-		if !res.Changed || res.Incident == "" || res.Until == nil {
+		if !res.Changed || res.Incident.IsZero() || res.Until == nil {
 			t.Fatalf("block: %+v", res)
 		}
-		blocked = res.Incident
+		blocked = res.Incident.String()
 		a.h.Flush()
 		m.entries(t, "createAgentBlock", guardTok, guard, want{Action: "block.set", Subject: blocked, Event: ev, Reason: reason, Fields: map[string]field{
 			"/client":     {Change: "added", After: attacker},
@@ -259,7 +260,7 @@ func TestAuditMatrixAgent(t *testing.T) {
 		// always bring it on a busy CI machine, so the test waits for it.
 		a.h.Flush()
 		a.h.WaitFor("the incident is stored as unblocked", func() bool {
-			in, err := stored_events.GetIncident(context.Background(), apptest.DatabaseOf(a.h.Gateway), blocked)
+			in, err := stored_events.GetIncident(context.Background(), apptest.DatabaseOf(a.h.Gateway), decisions.IncidentOfRecord(blocked))
 			return err == nil && in.Status == "unblocked"
 		})
 		m.call(t, "POST", path, guardTok, `{"reason":"again"}`, 200)

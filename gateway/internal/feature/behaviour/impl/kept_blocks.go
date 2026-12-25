@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
@@ -47,7 +48,7 @@ type blockOp struct {
 	// ended: the incident of a block the operator ended early is stored
 	// as unblocked at endedAt. foreign: another node wrote the incident,
 	// so the change is no news of this node (store.Foreign).
-	ended   string
+	ended   decisions.Incident
 	endedAt time.Time
 	foreign bool
 }
@@ -61,7 +62,7 @@ func (k *keptBlocks) from(sink *behaviour_engine.Sink) {
 	sink.Persist = func(ab events.ActiveBlock) { k.queue(blockOp{put: &ab}) }
 	sink.PersistTaken = func(ab events.ActiveBlock) { k.queue(blockOp{put: &ab, taken: true}) }
 	sink.Unpersist = func(client string) { k.queue(blockOp{del: client}) }
-	sink.Ended = func(incident string, at time.Time) { k.queue(blockOp{ended: incident, endedAt: at}) }
+	sink.Ended = func(incident decisions.Incident, at time.Time) { k.queue(blockOp{ended: incident, endedAt: at}) }
 }
 
 // run is the loop of a config. It returns when all that is queued is written: a
@@ -103,7 +104,7 @@ func (k *keptBlocks) write(op blockOp) {
 	stored := stored_blocks.NewStoredBlocks(k.store)
 	var err error
 	switch {
-	case op.ended != "":
+	case !op.ended.IsZero():
 		if err = stored_events.MarkUnblocked(ctx, k.store, op.ended, op.endedAt, ""); errors.Is(err, store.ErrNotFound) {
 			err = nil // already unblocked, deleted or never stored
 		}
@@ -123,7 +124,7 @@ func (k *keptBlocks) queue(op blockOp) {
 	select {
 	case k.ops <- op:
 	default:
-		if op.ended != "" {
+		if !op.ended.IsZero() {
 			ratelog.Warn(k.log, "kept behaviour block queue full: the incident of a block that ended is not stored as unblocked (the block is ended; the incident keeps reading blocked on this node)")
 			return
 		}

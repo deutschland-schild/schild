@@ -292,9 +292,9 @@ func RunBlockVector(raw []byte) (any, error) {
 
 // BlockTargetName is the body field that names a target: exactly one of them.
 type BlockTargetName struct {
-	EventID         string `json:"event_id,omitempty"`
-	Incident        string `json:"incident,omitempty"`
-	ClientPseudonym string `json:"client_pseudonym,omitempty"`
+	EventID         string             `json:"event_id,omitempty"`
+	Incident        decisions.Incident `json:"incident,omitzero"`
+	ClientPseudonym string             `json:"client_pseudonym,omitempty"`
 }
 
 // BlockRequest is the body of createAgentBlock.
@@ -311,17 +311,17 @@ type LiftRequest struct {
 
 // BlockResult is the answer of createAgentBlock. It has no address.
 type BlockResult struct {
-	Effect          string  `json:"effect"`
-	Changed         bool    `json:"changed"`
-	LimitedBy       string  `json:"limited_by,omitempty"`
-	ClientPseudonym string  `json:"client_pseudonym"`
-	ClientNet       string  `json:"client_net"`
-	NetClass        string  `json:"net_class"`
-	DurationS       int     `json:"duration_s"`
-	Until           *string `json:"until"`
-	Persisted       bool    `json:"persisted"`
-	Incident        string  `json:"incident,omitempty"`
-	EventID         string  `json:"event_id,omitempty"`
+	Effect          string             `json:"effect"`
+	Changed         bool               `json:"changed"`
+	LimitedBy       string             `json:"limited_by,omitempty"`
+	ClientPseudonym string             `json:"client_pseudonym"`
+	ClientNet       string             `json:"client_net"`
+	NetClass        string             `json:"net_class"`
+	DurationS       int                `json:"duration_s"`
+	Until           *string            `json:"until"`
+	Persisted       bool               `json:"persisted"`
+	Incident        decisions.Incident `json:"incident,omitzero"`
+	EventID         string             `json:"event_id,omitempty"`
 }
 
 // BlockSetBy names the token that set a block.
@@ -332,14 +332,14 @@ type BlockSetBy struct {
 
 // IncidentBlock is BehaviourBlock of the client dashboard API for agents.
 type IncidentBlock struct {
-	Source      decisions.Source `json:"source"`
-	Until       string           `json:"until"`
-	Level       int              `json:"level"`
-	NetClass    string           `json:"net_class,omitempty"`
-	DurationS   int              `json:"duration_s,omitempty"`
-	Persisted   bool             `json:"persisted,omitempty"`
-	EndedAt     string           `json:"ended_at,omitempty"`
-	Incident    string           `json:"incident,omitempty"`
-	SetBy       *BlockSetBy      `json:"set_by,omitempty"`
-	AgentReason string           `json:"agent_reason,omitempty"` // untrusted
+	Source      decisions.Source   `json:"source"`
+	Until       string             `json:"until"`
+	Level       int                `json:"level"`
+	NetClass    string             `json:"net_class,omitempty"`
+	DurationS   int                `json:"duration_s,omitempty"`
+	Persisted   bool               `json:"persisted,omitempty"`
+	EndedAt     string             `json:"ended_at,omitempty"`
+	Incident    decisions.Incident `json:"incident,omitzero"`
+	SetBy       *BlockSetBy        `json:"set_by,omitempty"`
+	AgentReason string             `json:"agent_reason,omitempty"` // untrusted
 }

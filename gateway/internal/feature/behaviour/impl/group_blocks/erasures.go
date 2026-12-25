@@ -2,10 +2,11 @@ package group_blocks
 
 import (
 	"net/netip"
-	"sort"
+	"slices"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // NoteErased records an erasure for key at timestamp at with record expiry
@@ -72,7 +73,7 @@ func (s *State) hasErasures() bool {
 // ShouldRefuse reports whether an incoming incident_blocks record must be
 // refused by the cluster store because it is already lifted or covered by an
 // erasure. Safe to call without the caller's main lock.
-func (s *State) ShouldRefuse(rec *contract.Record, selfOrigin string, isLifted func(incident string) bool) bool {
+func (s *State) ShouldRefuse(rec *contract.Record, selfOrigin string, isLifted func(incident decisions.Incident) bool) bool {
 	b, ok := decodeBlockRecord(rec, selfOrigin)
 	if !ok {
 		return false
@@ -127,7 +128,7 @@ func (s *State) SelectToStart(key Key, opts StartOptions) *Block {
 		if !b.Until.After(now) || (opts.LiftNoted != nil && opts.LiftNoted(incident)) || isExcepted(key, b.Source, b.Self, opts.HasException, now) {
 			continue
 		}
-		if next == nil || b.Until.After(next.Until) || (b.Until.Equal(next.Until) && incident < next.Incident) {
+		if next == nil || b.Until.After(next.Until) || (b.Until.Equal(next.Until) && incident.Compare(next.Incident) < 0) {
 			next = b
 		}
 	}
@@ -149,23 +150,23 @@ func (s *State) ApplyErasure(key Key) []*Block {
 
 // ClientIncidents returns the sorted, deduplicated list of incident IDs known
 // for key from activeIncident (if non-empty) and the held cluster blocks.
-func (s *State) ClientIncidents(key Key, activeIncident string) []string {
-	var out []string
-	if activeIncident != "" {
+func (s *State) ClientIncidents(key Key, activeIncident decisions.Incident) []decisions.Incident {
+	var out []decisions.Incident
+	if !activeIncident.IsZero() {
 		out = append(out, activeIncident)
 	}
 	for incident := range s.clients[key] {
-		if activeIncident == "" || incident != activeIncident {
+		if activeIncident.IsZero() || incident != activeIncident {
 			out = append(out, incident)
 		}
 	}
-	sort.Strings(out)
+	slices.SortFunc(out, decisions.Incident.Compare)
 	return out
 }
 
 // ResolveIncidentKey determines the client key of an incident from the local
 // engine key, the held cluster block, or the stored IP fallback.
-func (s *State) ResolveIncidentKey(incident string, engineKey Key, engineOK bool, storedIP string) (Key, bool) {
+func (s *State) ResolveIncidentKey(incident decisions.Incident, engineKey Key, engineOK bool, storedIP string) (Key, bool) {
 	if engineOK {
 		return engineKey, true
 	}

@@ -477,7 +477,7 @@ func (g *groupData) pullIncidents(ctx context.Context, peer string) bool {
 	}
 	latest := since
 	for _, in := range ans.Rows[:min(len(ans.Rows), dataBatch)] {
-		if in == nil || in.Incident == "" || len(in.Incident) > 64 || in.Time.IsZero() {
+		if in == nil || in.Incident.IsZero() || len(in.Incident.String()) > 64 || in.Time.IsZero() {
 			continue
 		}
 		ictx, cancel := context.WithTimeout(store.Foreign(ctx), 5*time.Second)

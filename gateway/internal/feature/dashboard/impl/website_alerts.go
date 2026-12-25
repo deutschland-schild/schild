@@ -11,6 +11,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -150,13 +151,13 @@ type alertBody struct {
 		Client struct {
 			Geo events.Geo `json:"geo"`
 		} `json:"client"`
-		Scenario    string `json:"scenario"`
-		Mode        string `json:"mode"`
-		Action      string `json:"action"`
-		WouldAction string `json:"would_action"`
-		Reason      string `json:"reason"`
-		Route       string `json:"route"`
-		Incident    string `json:"incident"`
+		Scenario    string             `json:"scenario"`
+		Mode        string             `json:"mode"`
+		Action      string             `json:"action"`
+		WouldAction string             `json:"would_action"`
+		Reason      string             `json:"reason"`
+		Route       string             `json:"route"`
+		Incident    decisions.Incident `json:"incident"`
 		// WouldBlockReason of a request event.
 		WouldBlockReason string `json:"would_block_reason"`
 	} `json:"data"`
@@ -261,8 +262,8 @@ func alertOf(e *stored_events.EventRow, b *alertBody, rc wouldBlockContext) (web
 	if len(it.Path) > 512 || strings.ContainsFunc(it.Path, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
 		it.Path = ""
 	}
-	if it.Incident != "" && !incidentPattern.MatchString(it.Incident) {
-		it.Incident = ""
+	if !it.Incident.IsZero() && !it.Incident.WellFormed() {
+		it.Incident = decisions.Incident{}
 	}
 	return it, true
 }
@@ -303,7 +304,7 @@ func alertBehaviour(it *websites.AlertItem, e *stored_events.EventRow, b *alertB
 	if it.Path == "" {
 		it.Path = b.Data.Route
 	}
-	if it.Incident == "" {
+	if it.Incident.IsZero() {
 		it.Incident = b.Data.Incident
 	}
 	return true

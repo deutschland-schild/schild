@@ -267,11 +267,11 @@ func TestModesAndBlockPage(t *testing.T) {
 		t.Fatal("block page without incident")
 	}
 	blocked := e.events(t, stored_events.EventFilter{Type: events.RequestBlocked})
-	if len(blocked) != 1 || blocked[0].Incident != inc || blocked[0].IP != "127.0.0.1" {
+	if len(blocked) != 1 || blocked[0].Incident != decisions.IncidentOfRecord(inc) || blocked[0].IP != "127.0.0.1" {
 		t.Fatalf("%+v", blocked)
 	}
 	time.Sleep(50 * time.Millisecond)
-	if in, err := stored_events.GetIncident(context.Background(), e.st, inc); err != nil || in.Status != "blocked" {
+	if in, err := stored_events.GetIncident(context.Background(), e.st, decisions.IncidentOfRecord(inc)); err != nil || in.Status != "blocked" {
 		t.Fatalf("incident not stored: %v", err)
 	}
 	// Observe: same request passes, would_block.

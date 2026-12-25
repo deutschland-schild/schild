@@ -3,6 +3,8 @@ package audit_log
 import (
 	"fmt"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 // FileName of the log in the data directory.
@@ -27,7 +29,7 @@ type Filter struct {
 	Session   string
 	Event     string
 	// Incident: entries whose cause or subject is this incident.
-	Incident string
+	Incident decisions.Incident
 }
 
 // MaxPage is the most entries one List returns.

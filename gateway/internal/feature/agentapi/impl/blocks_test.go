@@ -40,7 +40,7 @@ func blockAgentWith(t *testing.T, mode, fields string) *apptestAgent {
 
 // incidentOf has the client send a request the WAF stops and returns its
 // incident number.
-func incidentOf(t *testing.T, a *apptestAgent, ip string) (incident, eventID string) {
+func incidentOf(t *testing.T, a *apptestAgent, ip string) (incident decisions.Incident, eventID string) {
 	t.Helper()
 	a.h.Visit("GET", "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", ip, "", "")
 	a.h.Flush()
@@ -79,7 +79,7 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 	}
 	validate(t, "gateway-agent.openapi.yaml", "AgentBlockResult", w.Body.Bytes())
 	res := decodeResult(t, w.Body.Bytes())
-	if res.Effect != "block" || !res.Changed || res.Incident == "" || res.Until == nil || res.ClientPseudonym == "" {
+	if res.Effect != "block" || !res.Changed || res.Incident.IsZero() || res.Until == nil || res.ClientPseudonym == "" {
 		t.Fatalf("result %+v", res)
 	}
 	if r := a.h.Visit("GET", "/produkte", attacker, "", ""); r.StatusCode != 403 {
@@ -97,7 +97,7 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 	if err != nil || len(inc.Sources) != 1 || inc.Sources[0] != decisions.Agent(contractapi.TokenID(tok)) {
 		t.Fatalf("incident %+v %v", inc, err)
 	}
-	b := a.do("GET", "/agent/v0/incidents/"+res.Incident, tok, "", "")
+	b := a.do("GET", "/agent/v0/incidents/"+res.Incident.String(), tok, "", "")
 	var got contractapi.Incident
 	if err := json.Unmarshal(b.Body.Bytes(), &got); err != nil || got.Block == nil || got.Block.SetBy == nil || got.Block.SetBy.TokenLabel != "Wachdienst" || got.Block.AgentReason == "" {
 		t.Fatalf("incident view: %v %s", err, b.Body)
@@ -133,7 +133,7 @@ func TestAgentBlockObserveRecordsWouldBlock(t *testing.T) {
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	w := a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600))
 	res := decodeResult(t, w.Body.Bytes())
-	if w.Code != 200 || res.Effect != "would_block" || res.Changed || res.LimitedBy != "gateway_observe" || res.Until != nil || res.Incident != "" || res.EventID == "" {
+	if w.Code != 200 || res.Effect != "would_block" || res.Changed || res.LimitedBy != "gateway_observe" || res.Until != nil || !res.Incident.IsZero() || res.EventID == "" {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	if r := a.h.Visit("GET", "/produkte", attacker, "", ""); r.StatusCode == 403 {
@@ -168,7 +168,7 @@ func TestAgentBlockRefusals(t *testing.T) {
 		{"an address", tok, `{"target":{"ip":"203.0.113.9"},"duration_s":3600,"reason":"x"}`, 400, "invalid"},
 		{"unknown event", tok, blockBody("event_id", "00000000-0000-4000-8000-000000000000", 3600), 404, "not_found"},
 		{"unknown pseudonym", tok, blockBody("client_pseudonym", "p1-0000000000000000", 3600), 404, "not_found"},
-		{"over the cap", tok, blockBody("incident", inc2, 90000), 400, contractapi.CodeDurationOver},
+		{"over the cap", tok, blockBody("incident", inc2.String(), 90000), 400, contractapi.CodeDurationOver},
 		{"over the hosting cap", tok, blockBody("event_id", ev, 700000), 400, contractapi.CodeDurationOver},
 	} {
 		w := a.do("POST", blocksPath, c.tok, "application/json", c.body)
@@ -255,7 +255,7 @@ func TestAgentBlockByPseudonym(t *testing.T) {
 	inc, _ := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	var view contractapi.Incident
-	if err := json.Unmarshal(a.do("GET", "/agent/v0/incidents/"+inc, tok, "", "").Body.Bytes(), &view); err != nil || view.ClientPseudonym == "" {
+	if err := json.Unmarshal(a.do("GET", "/agent/v0/incidents/"+inc.String(), tok, "", "").Body.Bytes(), &view); err != nil || view.ClientPseudonym == "" {
 		t.Fatalf("view: %v", err)
 	}
 	w := a.do("POST", blocksPath, tok, "application/json", blockBody("client_pseudonym", view.ClientPseudonym, 3600))
@@ -271,7 +271,7 @@ func TestAgentLift(t *testing.T) {
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600)).Body.Bytes())
-	path := "/agent/v0/incidents/" + res.Incident + "/lift"
+	path := "/agent/v0/incidents/" + res.Incident.String() + "/lift"
 	if w := a.do("POST", path, a.token(contractapi.ScopeAgentRead, ""), "application/json", `{"reason":"x"}`); w.Code != 403 {
 		t.Fatalf("read token: %d", w.Code)
 	}
@@ -300,7 +300,7 @@ func TestAgentLift(t *testing.T) {
 	// (2026-11-28); on a busy CI machine the test met that moment.
 	a.h.WaitFor("the incident is stored as unblocked", func() bool {
 		var got contractapi.Incident
-		return json.Unmarshal(a.do("GET", "/agent/v0/incidents/"+res.Incident, tok, "", "").Body.Bytes(), &got) == nil && got.Status == "unblocked"
+		return json.Unmarshal(a.do("GET", "/agent/v0/incidents/"+res.Incident.String(), tok, "", "").Body.Bytes(), &got) == nil && got.Status == "unblocked"
 	})
 	// Already unblocked: 200, nothing changes.
 	if w := a.do("POST", path, tok, "application/json", `{"reason":"again"}`); w.Code != 200 {
@@ -308,7 +308,7 @@ func TestAgentLift(t *testing.T) {
 	}
 	// A single WAF refusal has nothing to lift.
 	inc, _ := incidentOf(t, a, "198.51.100.77")
-	if w := a.do("POST", "/agent/v0/incidents/"+inc+"/lift", tok, "application/json", `{"reason":"x"}`); w.Code != 409 || !strings.Contains(w.Body.String(), contractapi.CodeNoRunningBlock) {
+	if w := a.do("POST", "/agent/v0/incidents/"+inc.String()+"/lift", tok, "application/json", `{"reason":"x"}`); w.Code != 409 || !strings.Contains(w.Body.String(), contractapi.CodeNoRunningBlock) {
 		t.Fatalf("WAF incident: %d %s", w.Code, w.Body)
 	}
 	if w := a.do("POST", "/agent/v0/incidents/AAAA-AAAA/lift", tok, "application/json", `{"reason":"x"}`); w.Code != 404 {
@@ -336,7 +336,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 	}
 	serverOf(a.h).Blocks.FlushIncidents = release
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600)).Body.Bytes())
-	w := a.do("POST", "/agent/v0/incidents/"+res.Incident+"/lift", tok, "application/json", `{"reason":"false alarm"}`)
+	w := a.do("POST", "/agent/v0/incidents/"+res.Incident.String()+"/lift", tok, "application/json", `{"reason":"false alarm"}`)
 	if w.Code != 200 {
 		t.Fatalf("lift: %d %s", w.Code, w.Body)
 	}
@@ -357,7 +357,7 @@ func TestAgentLiftWithoutRow(t *testing.T) {
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	serverOf(a.h).Blocks.Incident = func(*stored_events.Incident) {}
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600)).Body.Bytes())
-	w := a.do("POST", "/agent/v0/incidents/"+res.Incident+"/lift", tok, "application/json", `{"reason":"false alarm"}`)
+	w := a.do("POST", "/agent/v0/incidents/"+res.Incident.String()+"/lift", tok, "application/json", `{"reason":"false alarm"}`)
 	if w.Code != 200 {
 		t.Fatalf("lift: %d %s", w.Code, w.Body)
 	}

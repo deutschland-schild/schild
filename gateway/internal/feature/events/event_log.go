@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -58,7 +59,7 @@ type Index struct {
 	Score    int
 	Outcome  string
 	Rules    []string
-	Incident string
+	Incident decisions.Incident
 	Session  string
 	UA       string
 	Summary  string

@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
@@ -39,16 +40,16 @@ type aggregator struct {
 	mu      sync.Mutex
 	max     int
 	newest  int64 // newest UTC minute seen (unix ms), -1 before the first
-	open    map[incidentKey]string
-	keys    map[string]incidentKey // of the numbers in open
-	pending map[string]*aggHits
+	open    map[incidentKey]decisions.Incident
+	keys    map[decisions.Incident]incidentKey // of the numbers in open
+	pending map[decisions.Incident]*aggHits
 	// dropped counts hits lost because pending was full or their row never
 	// appeared; the block page keeps the incident number either way.
 	dropped atomic.Int64
 }
 
 func newAggregator(max int) *aggregator {
-	return &aggregator{max: max, newest: -1, open: map[incidentKey]string{}, keys: map[string]incidentKey{}, pending: map[string]*aggHits{}}
+	return &aggregator{max: max, newest: -1, open: map[incidentKey]decisions.Incident{}, keys: map[decisions.Incident]incidentKey{}, pending: map[decisions.Incident]*aggHits{}}
 }
 
 // assign returns the incident number of a blocked request at tMS (unix
@@ -56,7 +57,7 @@ func newAggregator(max int) *aggregator {
 // no row must be inserted). A request of a later minute than any before
 // closes every open aggregate; a request of an earlier minute, or a new key
 // with every slot taken, gets a single-request incident.
-func (a *aggregator) assign(k incidentKey, tMS int64, draw func() string) (string, bool) {
+func (a *aggregator) assign(k incidentKey, tMS int64, draw func() decisions.Incident) (decisions.Incident, bool) {
 	minute := tMS - tMS%60000
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -93,7 +94,7 @@ func (a *aggregator) assign(k incidentKey, tMS int64, draw func() string) (strin
 
 // forget closes the aggregate of incident id, if there is one: its row was not
 // stored, so later requests must not point at it.
-func (a *aggregator) forget(id string) {
+func (a *aggregator) forget(id decisions.Incident) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if k, ok := a.keys[id]; ok {
@@ -104,26 +105,26 @@ func (a *aggregator) forget(id string) {
 
 // take returns the pending hits and how often each was tried before, and
 // clears them.
-func (a *aggregator) take() ([]stored_events.IncidentHits, map[string]int) {
+func (a *aggregator) take() ([]stored_events.IncidentHits, map[decisions.Incident]int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if len(a.pending) == 0 {
 		return nil, nil
 	}
 	out := make([]stored_events.IncidentHits, 0, len(a.pending))
-	tries := make(map[string]int, len(a.pending))
+	tries := make(map[decisions.Incident]int, len(a.pending))
 	for id, h := range a.pending {
 		out = append(out, h.IncidentHits)
 		tries[id] = h.tries
 	}
-	a.pending = make(map[string]*aggHits, len(out))
+	a.pending = make(map[decisions.Incident]*aggHits, len(out))
 	return out, tries
 }
 
 // retry puts back the hits whose row did not exist at the last flush
 // (usually its insert was still queued); after aggMaxTries flushes they
 // are dropped.
-func (a *aggregator) retry(missing []stored_events.IncidentHits, tries map[string]int) {
+func (a *aggregator) retry(missing []stored_events.IncidentHits, tries map[decisions.Incident]int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, m := range missing {

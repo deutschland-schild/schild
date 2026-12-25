@@ -100,14 +100,14 @@ func NewGroup(t *testing.T, names ...string) []*GroupNode {
 	return nodes
 }
 
-func (g *GroupNode) Block(ip, incident string, d time.Duration) {
+func (g *GroupNode) Block(ip string, incident decisions.Incident, d time.Duration) {
 	apptest.BehaviourOf(g.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: d, Time: time.Now()}, incident)
 }
 
-func (g *GroupNode) Blocked(ip string) string {
+func (g *GroupNode) Blocked(ip string) decisions.Incident {
 	bi, ok := apptest.BehaviourOf(g.H.Gateway).Engine.ActiveBlock(netip.MustParseAddr(ip))
 	if !ok {
-		return ""
+		return decisions.Incident{}
 	}
 	return bi.Incident
 }

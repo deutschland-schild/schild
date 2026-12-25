@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 )
 
@@ -220,7 +221,7 @@ func (e *EngineState) TakenBlocks(clientKeys []string) {
 func (e *EngineState) DropBlocks(allowed func(netip.Addr) bool) int {
 	now := e.now().UnixNano()
 	ended := map[Key]bool{}
-	var incidents []string
+	var incidents []decisions.Incident
 	e.blocks.sweep(func(k Key, b *blockState) bool {
 		if b.until > now && allowed(k.Addr()) {
 			b.until = now
@@ -248,26 +249,26 @@ func (e *EngineState) DropBlocks(allowed func(netip.Addr) bool) int {
 	return len(ended)
 }
 
-// longIncident is the incident of the running kept block of key ("" none).
-func (e *EngineState) longIncident(key Key, now int64) string {
+// longIncident is the incident of the running kept block of key, zero for none.
+func (e *EngineState) longIncident(key Key, now int64) decisions.Incident {
 	if e.long.n.Load() == 0 {
-		return ""
+		return decisions.Incident{}
 	}
 	e.long.mu.Lock()
 	defer e.long.mu.Unlock()
 	if v, ok := e.long.m[key]; ok && v.until > now {
 		return v.ab.Incident
 	}
-	return ""
+	return decisions.Incident{}
 }
 
 // reportEnded hands the incidents of blocks the operator ended to
 // Sink.Ended, each once.
-func (e *EngineState) reportEnded(now int64, incidents ...string) {
+func (e *EngineState) reportEnded(now int64, incidents ...decisions.Incident) {
 	if e.Sink.Ended == nil {
 		return
 	}
-	seen := map[string]bool{"": true}
+	seen := map[decisions.Incident]bool{{}: true}
 	at := time.Unix(0, now).UTC()
 	for _, in := range incidents {
 		if !seen[in] {

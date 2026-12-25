@@ -20,6 +20,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -48,8 +49,8 @@ func TestGroupBlockActsOnTheOtherNode(t *testing.T) {
 	if resp := b.H.Visit("GET", "/", ip, "", ""); resp.StatusCode != 200 {
 		t.Fatalf("before the block: %d", resp.StatusCode)
 	}
-	a.Block(ip, "S-GROUP-1", 15*time.Minute)
-	b.H.WaitFor("web-2 blocks the address web-1 blocked", func() bool { return b.Blocked(ip) == "S-GROUP-1" })
+	a.Block(ip, decisions.IncidentOfRecord("S-GROUP-1"), 15*time.Minute)
+	b.H.WaitFor("web-2 blocks the address web-1 blocked", func() bool { return b.Blocked(ip) == decisions.IncidentOfRecord("S-GROUP-1") })
 	hits := b.H.Hits.Load()
 	resp := b.H.Visit("GET", "/", ip, "", "")
 	if resp.StatusCode == 200 || b.H.Hits.Load() != hits {
@@ -63,10 +64,10 @@ func TestGroupBlockActsOnTheOtherNode(t *testing.T) {
 	// A release on web-2 ends the block on web-1.
 	b.H.Login()
 	b.Release(t, ip)
-	a.H.WaitFor("web-1 ends the block web-2 released", func() bool { return a.Blocked(ip) == "" })
+	a.H.WaitFor("web-1 ends the block web-2 released", func() bool { return a.Blocked(ip).IsZero() })
 	// And it stays ended: no node tells the group the old block again.
 	time.Sleep(700 * time.Millisecond)
-	if a.Blocked(ip) != "" || b.Blocked(ip) != "" {
+	if !a.Blocked(ip).IsZero() || !b.Blocked(ip).IsZero() {
 		t.Errorf("the released block came back: web-1 %q, web-2 %q", a.Blocked(ip), b.Blocked(ip))
 	}
 }
@@ -77,10 +78,10 @@ func TestGroupBlockNeverBeatsTheOwnAllowlist(t *testing.T) {
 	// 192.0.2.10 is on the allowlist of the harness. The engine of web-1
 	// holds a block of it all the same (set below it); web-2 must not take
 	// it over.
-	a.Block("192.0.2.10", "S-OWN", 15*time.Minute)
-	a.Block("203.0.113.60", "S-AFTER", 15*time.Minute)
-	b.H.WaitFor("web-2 took the later block", func() bool { return b.Blocked("203.0.113.60") == "S-AFTER" })
-	if got := b.Blocked("192.0.2.10"); got != "" {
+	a.Block("192.0.2.10", decisions.IncidentOfRecord("S-OWN"), 15*time.Minute)
+	a.Block("203.0.113.60", decisions.IncidentOfRecord("S-AFTER"), 15*time.Minute)
+	b.H.WaitFor("web-2 took the later block", func() bool { return b.Blocked("203.0.113.60") == decisions.IncidentOfRecord("S-AFTER") })
+	if got := b.Blocked("192.0.2.10"); !got.IsZero() {
 		t.Errorf("web-2 blocks an address of its own allowlist: %q", got)
 	}
 }
@@ -88,20 +89,20 @@ func TestGroupBlockNeverBeatsTheOwnAllowlist(t *testing.T) {
 func TestGroupNodeCatchesUpAndKeepsBlocksOverARestart(t *testing.T) {
 	apptest.Parallel(t)
 	a, b := group_of_gateways.Pair(t)
-	a.Block("203.0.113.70", "S-BEFORE", 15*time.Minute)
-	b.H.WaitFor("web-2 took the block", func() bool { return b.Blocked("203.0.113.70") == "S-BEFORE" })
+	a.Block("203.0.113.70", decisions.IncidentOfRecord("S-BEFORE"), 15*time.Minute)
+	b.H.WaitFor("web-2 took the block", func() bool { return b.Blocked("203.0.113.70") == decisions.IncidentOfRecord("S-BEFORE") })
 	if err := b.H.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	a.Block("203.0.113.71", "S-WHILE-AWAY", 15*time.Minute)
+	a.Block("203.0.113.71", decisions.IncidentOfRecord("S-WHILE-AWAY"), 15*time.Minute)
 	time.Sleep(400 * time.Millisecond)
 	b.Start(t)
 	// A block under 24 h lives in memory only on a single gateway; in a
 	// group the node has it again at once, from its copy.
-	if got := b.Blocked("203.0.113.70"); got != "S-BEFORE" {
+	if got := b.Blocked("203.0.113.70"); got != decisions.IncidentOfRecord("S-BEFORE") {
 		t.Errorf("after the restart web-2 lost the block it had: %q", got)
 	}
-	b.H.WaitFor("web-2 took the block it missed", func() bool { return b.Blocked("203.0.113.71") == "S-WHILE-AWAY" })
+	b.H.WaitFor("web-2 took the block it missed", func() bool { return b.Blocked("203.0.113.71") == decisions.IncidentOfRecord("S-WHILE-AWAY") })
 }
 
 func TestSingleGatewayHasNoCluster(t *testing.T) {
@@ -147,10 +148,10 @@ func TestGroupFromConfigurationOnly(t *testing.T) {
 	}
 	start(a)
 	start(b)
-	a.Block("203.0.113.90", "S-CONFIG", 15*time.Minute)
-	b.H.WaitFor("web-2 blocks the address web-1 blocked", func() bool { return b.Blocked("203.0.113.90") == "S-CONFIG" })
-	b.Block("203.0.113.91", "S-BACK", 15*time.Minute)
-	a.H.WaitFor("web-1 blocks the address web-2 blocked", func() bool { return a.Blocked("203.0.113.91") == "S-BACK" })
+	a.Block("203.0.113.90", decisions.IncidentOfRecord("S-CONFIG"), 15*time.Minute)
+	b.H.WaitFor("web-2 blocks the address web-1 blocked", func() bool { return b.Blocked("203.0.113.90") == decisions.IncidentOfRecord("S-CONFIG") })
+	b.Block("203.0.113.91", decisions.IncidentOfRecord("S-BACK"), 15*time.Minute)
+	a.H.WaitFor("web-1 blocks the address web-2 blocked", func() bool { return a.Blocked("203.0.113.91") == decisions.IncidentOfRecord("S-BACK") })
 }
 
 // A node of a group that cannot be set up or cannot run does not start:
@@ -280,8 +281,8 @@ func TestGroupErasesAnAddressOnEveryNode(t *testing.T) {
 	// web-2 has events of the address, and the block web-1 set.
 	b.H.Visit("GET", "/?q=<script>alert(1)</script>", ip, "", "")
 	b.H.Flush()
-	a.Block(ip, "S-ERASE", 15*time.Minute)
-	b.H.WaitFor("web-2 blocks the address", func() bool { return b.Blocked(ip) == "S-ERASE" })
+	a.Block(ip, decisions.IncidentOfRecord("S-ERASE"), 15*time.Minute)
+	b.H.WaitFor("web-2 blocks the address", func() bool { return b.Blocked(ip) == decisions.IncidentOfRecord("S-ERASE") })
 	if n := eventsOf(t, b, ip); n == 0 {
 		t.Fatal("web-2 holds no event of the address before the erasure")
 	}
@@ -291,7 +292,7 @@ func TestGroupErasesAnAddressOnEveryNode(t *testing.T) {
 		t.Fatalf("erasure on web-1: %d %s", code, body)
 	}
 	b.H.WaitFor("web-2 erased the events of the address", func() bool { return eventsOf(t, b, ip) == 0 })
-	b.H.WaitFor("web-2 ended the block of the address", func() bool { return b.Blocked(ip) == "" })
+	b.H.WaitFor("web-2 ended the block of the address", func() bool { return b.Blocked(ip).IsZero() })
 	// The erasure lifts the block it ends, as a record of its own next to
 	// the erasure record: one lift for the incident web-1 held.
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
@@ -570,8 +571,8 @@ func TestGroupSharesEventsIncidentsAndRequests(t *testing.T) {
 	}
 	incident := ""
 	for _, r := range rows {
-		if r.Incident != "" {
-			incident = r.Incident
+		if !r.Incident.IsZero() {
+			incident = r.Incident.String()
 		}
 	}
 	if incident == "" {
@@ -579,7 +580,7 @@ func TestGroupSharesEventsIncidentsAndRequests(t *testing.T) {
 	}
 	b.H.WaitFor("web-2 holds the events of web-1", func() bool { return eventsOf(t, b, ip) == len(rows) })
 	b.H.WaitFor("web-2 holds the incident of web-1", func() bool {
-		in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(b.H.Gateway), incident)
+		in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(b.H.Gateway), decisions.IncidentOfRecord(incident))
 		return err == nil && in != nil && in.IP == ip
 	})
 	b.H.WaitFor("web-2 holds the requests web-1 served", func() bool { return requestsOf(t, b, ip) >= 2 })
@@ -630,11 +631,11 @@ func TestGroupBlockFloodArrivesInRounds(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	const n = 180
 	for i := 0; i < n; i++ {
-		a.Block(fmt.Sprintf("198.18.%d.%d", i/200, i%200+1), fmt.Sprintf("S-FLOOD-%d", i), 15*time.Minute)
+		a.Block(fmt.Sprintf("198.18.%d.%d", i/200, i%200+1), decisions.IncidentOfRecord(fmt.Sprintf("S-FLOOD-%d", i)), 15*time.Minute)
 	}
 	b.H.WaitFor("web-2 holds every block of the flood", func() bool {
 		for i := 0; i < n; i++ {
-			if b.Blocked(fmt.Sprintf("198.18.%d.%d", i/200, i%200+1)) == "" {
+			if b.Blocked(fmt.Sprintf("198.18.%d.%d", i/200, i%200+1)).IsZero() {
 				return false
 			}
 		}
@@ -930,7 +931,7 @@ func TestGroupNeverLiftsABlockThatJustArrived(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	const n = 300
 	for i := 0; i < n; i++ {
-		a.Block(fmt.Sprintf("198.19.%d.%d", i/200, i%200+1), fmt.Sprintf("S-ARRIVE-%d", i), 15*time.Minute)
+		a.Block(fmt.Sprintf("198.19.%d.%d", i/200, i%200+1), decisions.IncidentOfRecord(fmt.Sprintf("S-ARRIVE-%d", i)), 15*time.Minute)
 		if i%10 == 0 {
 			time.Sleep(7 * time.Millisecond) // arrivals spread over many rounds of web-2
 		}
@@ -938,7 +939,7 @@ func TestGroupNeverLiftsABlockThatJustArrived(t *testing.T) {
 	all := func(g *group_of_gateways.GroupNode) int {
 		c := 0
 		for i := 0; i < n; i++ {
-			if g.Blocked(fmt.Sprintf("198.19.%d.%d", i/200, i%200+1)) != "" {
+			if !g.Blocked(fmt.Sprintf("198.19.%d.%d", i/200, i%200+1)).IsZero() {
 				c++
 			}
 		}
@@ -1050,8 +1051,8 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	start(a, oldSecret)
 	start(b, oldSecret)
 	oldGroup := group_of_gateways.NodeOf(a.H).Group()
-	a.Block("203.0.113.180", "S-BEFORE", 15*time.Minute)
-	b.H.WaitFor("web-2 holds the block of the old group", func() bool { return b.Blocked("203.0.113.180") == "S-BEFORE" })
+	a.Block("203.0.113.180", decisions.IncidentOfRecord("S-BEFORE"), 15*time.Minute)
+	b.H.WaitFor("web-2 holds the block of the old group", func() bool { return b.Blocked("203.0.113.180") == decisions.IncidentOfRecord("S-BEFORE") })
 
 	b.H.WaitFor("web-2 is in service in the old group", func() bool { return group_of_gateways.ClusterOf(b.H.Gateway).InService() })
 	// web-2 goes first. It is alone in the new group and keeps what it held.
@@ -1062,17 +1063,17 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	// It was in step with the old group and carries that along: alone in
 	// the new one it serves after the wait, like a node that finds nobody.
 	b.H.WaitFor("web-2 serves alone in the new group", func() bool { return group_of_gateways.ClusterOf(b.H.Gateway).InService() })
-	if got := b.Blocked("203.0.113.180"); got != "S-BEFORE" {
+	if got := b.Blocked("203.0.113.180"); got != decisions.IncidentOfRecord("S-BEFORE") {
 		t.Fatalf("web-2 lost the block of the old group over the change: %q", got)
 	}
-	b.Block("203.0.113.181", "S-BETWEEN", 15*time.Minute)
-	a.Block("203.0.113.182", "S-OLD-SIDE", 15*time.Minute)
+	b.Block("203.0.113.181", decisions.IncidentOfRecord("S-BETWEEN"), 15*time.Minute)
+	a.Block("203.0.113.182", decisions.IncidentOfRecord("S-OLD-SIDE"), 15*time.Minute)
 	// A node of the old group takes nothing of the new one, and the other way round.
 	time.Sleep(2 * time.Second)
-	if a.Blocked("203.0.113.181") != "" || b.Blocked("203.0.113.182") != "" {
+	if !a.Blocked("203.0.113.181").IsZero() || !b.Blocked("203.0.113.182").IsZero() {
 		t.Fatal("a block crossed between the old and the new group")
 	}
-	if a.Blocked("203.0.113.180") != "S-BEFORE" || a.Blocked("203.0.113.182") != "S-OLD-SIDE" {
+	if a.Blocked("203.0.113.180") != decisions.IncidentOfRecord("S-BEFORE") || a.Blocked("203.0.113.182") != decisions.IncidentOfRecord("S-OLD-SIDE") {
 		t.Fatal("web-1, still in the old group, lost a block when web-2 left")
 	}
 
@@ -1083,7 +1084,7 @@ func TestNewGroupSecretServerByServerKeepsTheState(t *testing.T) {
 	}
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
 		for ip, incident := range map[string]string{"203.0.113.180": "S-BEFORE", "203.0.113.181": "S-BETWEEN", "203.0.113.182": "S-OLD-SIDE"} {
-			g.H.WaitFor(g.Name+" blocks "+ip+" in the new group", func() bool { return g.Blocked(ip) == incident })
+			g.H.WaitFor(g.Name+" blocks "+ip+" in the new group", func() bool { return g.Blocked(ip) == decisions.IncidentOfRecord(incident) })
 		}
 	}
 }
@@ -1097,13 +1098,13 @@ func TestUnblockOnAnotherNodeAsSoonAsItHoldsTheBlock(t *testing.T) {
 	b.H.Login()
 	for i, incident := range []string{"K7QM-4XWA", "K7QM-4XWB", "K7QM-4XWC", "K7QM-4XWD", "K7QM-4XWE"} {
 		ip := fmt.Sprintf("203.0.113.%d", 210+i)
-		a.Block(ip, incident, 15*time.Minute)
-		b.H.WaitFor("web-2 holds the block "+incident, func() bool { return b.Blocked(ip) == incident })
+		a.Block(ip, decisions.IncidentOfRecord(incident), 15*time.Minute)
+		b.H.WaitFor("web-2 holds the block "+incident, func() bool { return b.Blocked(ip) == decisions.IncidentOfRecord(incident) })
 		if code, body := b.H.API("POST", "/incidents/"+incident+"/unblock", map[string]any{}); code != 200 {
 			t.Fatalf("unblock of %s on web-2 right after the block arrived: %d %s", incident, code, body)
 		}
-		a.H.WaitFor("web-1 serves "+ip+" again", func() bool { return a.Blocked(ip) == "" })
-		if got := b.Blocked(ip); got != "" {
+		a.H.WaitFor("web-1 serves "+ip+" again", func() bool { return a.Blocked(ip).IsZero() })
+		if got := b.Blocked(ip); !got.IsZero() {
 			t.Fatalf("web-2 still blocks %s after its own unblock (%s)", ip, got)
 		}
 	}
@@ -1114,17 +1115,18 @@ func TestUnblockOnAnotherNodeAsSoonAsItHoldsTheBlock(t *testing.T) {
 func TestUnblockOnAnotherNodeInTheMomentTheBlockStarts(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	b.H.Login()
-	const ip, incident = "203.0.113.215", "K7QM-4XWF"
+	const ip = "203.0.113.215"
+	incident := decisions.IncidentOfRecord("K7QM-4XWF")
 	type answer struct {
 		code int
 		body string
 	}
 	answers := make(chan answer, 1)
-	defer apptest.SetTestBlockRuns(func(x *core.Gateway, in string) {
+	defer apptest.SetTestBlockRuns(func(x *core.Gateway, in decisions.Incident) {
 		if x != b.H.Gateway || in != incident {
 			return
 		}
-		code, body := b.H.API("POST", "/incidents/"+incident+"/unblock", map[string]any{})
+		code, body := b.H.API("POST", "/incidents/"+incident.String()+"/unblock", map[string]any{})
 		answers <- answer{code, fmt.Sprintf("%s", body)}
 	})()
 	a.Block(ip, incident, 15*time.Minute)
@@ -1136,8 +1138,8 @@ func TestUnblockOnAnotherNodeInTheMomentTheBlockStarts(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the block did not reach web-2")
 	}
-	a.H.WaitFor("web-1 serves "+ip+" again", func() bool { return a.Blocked(ip) == "" })
-	b.H.WaitFor("web-2 serves "+ip+" again", func() bool { return b.Blocked(ip) == "" })
+	a.H.WaitFor("web-1 serves "+ip+" again", func() bool { return a.Blocked(ip).IsZero() })
+	b.H.WaitFor("web-2 serves "+ip+" again", func() bool { return b.Blocked(ip).IsZero() })
 }
 
 // A reload never takes a node out of its group: a config whose module has lost its

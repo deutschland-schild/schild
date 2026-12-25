@@ -121,7 +121,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 			t.Fatalf("hit of %s: allowlisted %v in its detail", x.IP, d.Allowlisted)
 		}
 	}
-	if block == nil || !block.Active || block.IP != attacker || block.Incident != incident || block.Level != 1 || kinds["rate_limit"] == 0 {
+	if block == nil || !block.Active || block.IP != attacker || block.Incident != decisions.IncidentOfRecord(incident) || block.Level != 1 || kinds["rate_limit"] == 0 {
 		t.Fatalf("hits: %s", b)
 	}
 	b = expect(t, h, "GET", "/behaviour/hits?active=true", nil, 200, "BehaviourHitPage")
@@ -130,12 +130,12 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	}
 	// The incident of a behaviour block names the address and the block.
 	b = expect(t, h, "GET", "/incidents/"+incident, nil, 200, "Incident")
-	if inc := decode[dashboard.Incident](t, b); inc.Request.IP != attacker || inc.Block == nil || inc.Block.DurationS != 900 || inc.Request.Incident != incident {
+	if inc := decode[dashboard.Incident](t, b); inc.Request.IP != attacker || inc.Block == nil || inc.Block.DurationS != 900 || inc.Request.Incident != decisions.IncidentOfRecord(incident) {
 		t.Fatalf("behaviour incident: %s", b)
 	}
 	// FEAT-12, FEAT-11: the incident as a download, and the download on record.
 	b = expect(t, h, "POST", "/incidents/"+incident+"/export", nil, 200, "IncidentExport")
-	if x := decode[dashboard.IncidentExport](t, b); x.Incident.Incident != incident || len(x.Events) == 0 || x.Truncated || x.ExportedAt == "" {
+	if x := decode[dashboard.IncidentExport](t, b); x.Incident.Incident != decisions.IncidentOfRecord(incident) || len(x.Events) == 0 || x.Truncated || x.ExportedAt == "" {
 		t.Fatalf("export: %s", b)
 	}
 	expect(t, h, "POST", "/incidents/AAAA-AAAA/export", nil, 404, "Problem")
@@ -157,7 +157,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	// It carries the block (FEAT-04 amendment): how long and why.
 	inc := decode[dashboard.Incident](t, expect(t, h, "GET", "/incidents/"+incident, nil, 200, "Incident"))
 	if b := inc.Block; b == nil || b.Source != decisions.Behaviour("login_bruteforce") || b.Level != 1 || b.DurationS != 900 || b.Persisted ||
-		b.Incident != incident || b.Until == "" || b.EndedAt != "" {
+		b.Incident != decisions.IncidentOfRecord(incident) || b.Until == "" || b.EndedAt != "" {
 		t.Fatalf("incident block: %+v", inc.Block)
 	}
 

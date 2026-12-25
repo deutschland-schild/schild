@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -18,14 +19,14 @@ import (
 
 // privacySummary is the answer of privacySearch: what is stored about one address.
 type privacySummary struct {
-	IP               string   `json:"ip"`
-	Events           int      `json:"events"`
-	Sessions         int      `json:"sessions"`
-	Incidents        []string `json:"incidents"`
-	FirstSeen        *string  `json:"first_seen"`
-	LastSeen         *string  `json:"last_seen"`
-	IPTruncatedAfter *string  `json:"ip_truncated_after"`
-	Allowlisted      bool     `json:"allowlisted"`
+	IP               string               `json:"ip"`
+	Events           int                  `json:"events"`
+	Sessions         int                  `json:"sessions"`
+	Incidents        []decisions.Incident `json:"incidents"`
+	FirstSeen        *string              `json:"first_seen"`
+	LastSeen         *string              `json:"last_seen"`
+	IPTruncatedAfter *string              `json:"ip_truncated_after"`
+	Allowlisted      bool                 `json:"allowlisted"`
 }
 
 // privacyRequest is the body of privacyExport.
@@ -180,7 +181,7 @@ func (s *DashboardService) privacyDelete(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	var res *stored_events.DeleteResult
-	erase := func(lifts []string) error {
+	erase := func(lifts []decisions.Incident) error {
 		return s.audit.Tx(r.Context(), func(ctx context.Context, rec *audit_log.Rec) (err error) {
 			if res, err = stored_events.DeleteIP(ctx, s.store, ip.String(), req.KeepIncidents, store.TruncateBody, lifts...); err != nil {
 				return err

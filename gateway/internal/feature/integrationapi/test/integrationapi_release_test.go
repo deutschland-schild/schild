@@ -33,7 +33,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 	sess := p.Session(key, "a.example", "u-hoster-a", contract.CapBlocksRelease)
 
 	ctx, now := context.Background(), time.Now().UTC()
-	block := func(n int, incident, ip string, by decisions.Source, reason string, sources ...decisions.Source) {
+	block := func(n int, incident decisions.Incident, ip string, by decisions.Source, reason string, sources ...decisions.Source) {
 		t.Helper()
 		event := fmt.Sprintf("11111111-2222-4333-8444-%012d", n)
 		if err := stored_events.InsertEvents(ctx, apptest.DatabaseOf(h.Gateway), []*stored_events.EventRow{{ID: event, Time: now, Type: "request.blocked", IP: ip, Host: "a.example", Path: "/",
@@ -49,10 +49,10 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 			t.Fatalf("block of %s not set", ip)
 		}
 	}
-	release := func(incident string) bool {
+	release := func(incident decisions.Incident) bool {
 		t.Helper()
 		var res behaviour_impl.ReleaseResult
-		b := p.Ok("releaseBlock", 200, "POST", "/blocks/"+incident+"/release", sess, map[string]any{"reason": "customer asked"})
+		b := p.Ok("releaseBlock", 200, "POST", "/blocks/"+incident.String()+"/release", sess, map[string]any{"reason": "customer asked"})
 		if err := json.Unmarshal([]byte(b), &res); err != nil || res.Incident != incident {
 			t.Fatalf("releaseBlock %s: %s", incident, b)
 		}
@@ -73,15 +73,15 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 		return strings.Join(out, "\n")
 	}
 
-	block(1, "K7QM-2D41", "203.0.113.41", decisions.Dashboard, "dashboard: scanner", decisions.Dashboard)
-	block(2, "K7QM-2D42", "203.0.113.42", decisions.Agent("tok1"), "agent night-watch: scanner", decisions.Agent("tok1"))
-	block(3, "K7QM-2D43", "203.0.113.43", decisions.Behaviour("scan"), "scan", decisions.Behaviour("scan"))
+	block(1, decisions.IncidentOfRecord("K7QM-2D49"), "203.0.113.41", decisions.Dashboard, "dashboard: scanner", decisions.Dashboard)
+	block(2, decisions.IncidentOfRecord("K7QM-2D42"), "203.0.113.42", decisions.Agent("tok1"), "agent night-watch: scanner", decisions.Agent("tok1"))
+	block(3, decisions.IncidentOfRecord("K7QM-2D43"), "203.0.113.43", decisions.Behaviour("scan"), "scan", decisions.Behaviour("scan"))
 
-	for _, manual := range []string{"K7QM-2D41", "K7QM-2D42"} {
-		if release(manual) {
+	for _, manual := range []string{"K7QM-2D49", "K7QM-2D42"} {
+		if release(decisions.IncidentOfRecord(manual)) {
 			t.Errorf("%s: a block set by hand or by an agent was released", manual)
 		}
-		if !apptest.BehaviourOf(h.Gateway).Engine.IncidentRunning(manual) {
+		if !apptest.BehaviourOf(h.Gateway).Engine.IncidentRunning(decisions.IncidentOfRecord(manual)) {
 			t.Errorf("%s: the block does not run any more", manual)
 		}
 	}
@@ -89,21 +89,21 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 		t.Errorf("audit entries of a release that was refused: %s", l)
 	}
 
-	if !release("K7QM-2D43") {
+	if !release(decisions.IncidentOfRecord("K7QM-2D43")) {
 		t.Error("the automatic block was not released")
 	}
-	if apptest.BehaviourOf(h.Gateway).Engine.IncidentRunning("K7QM-2D43") {
+	if apptest.BehaviourOf(h.Gateway).Engine.IncidentRunning(decisions.IncidentOfRecord("K7QM-2D43")) {
 		t.Error("the automatic block still runs")
 	}
-	if l := lifts(); !strings.Contains(l, "K7QM-2D43") || !strings.Contains(l, "customer asked") || strings.Contains(l, "K7QM-2D41") || strings.Contains(l, "K7QM-2D42") {
+	if l := lifts(); !strings.Contains(l, "K7QM-2D43") || !strings.Contains(l, "customer asked") || strings.Contains(l, "K7QM-2D49") || strings.Contains(l, "K7QM-2D42") {
 		t.Errorf("audit entry of the release: %s", l)
 	}
 	h.WaitFor("the incident of the released block reads unblocked", func() bool {
-		in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(h.Gateway), "K7QM-2D43")
+		in, err := stored_events.GetIncident(ctx, apptest.DatabaseOf(h.Gateway), decisions.IncidentOfRecord("K7QM-2D43"))
 		return err == nil && in.Status == "unblocked" && in.AllowlistEntry == ""
 	})
 	// A second release finds no running block and changes nothing.
-	if release("K7QM-2D43") {
+	if release(decisions.IncidentOfRecord("K7QM-2D43")) {
 		t.Error("a block that had ended was released again")
 	}
 }

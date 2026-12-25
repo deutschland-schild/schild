@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -23,21 +24,21 @@ type eventGeo struct {
 
 // eventSummary is one row of a list, and what the event stream sends.
 type eventSummary struct {
-	ID        string    `json:"id"`
-	Time      string    `json:"time"`
-	Type      string    `json:"type"`
-	Outcome   string    `json:"outcome,omitempty"`
-	IP        string    `json:"ip,omitempty"`
-	Geo       *eventGeo `json:"geo,omitempty"`
-	Method    string    `json:"method,omitempty"`
-	Host      string    `json:"host,omitempty"`
-	Path      string    `json:"path,omitempty"`
-	Status    *int      `json:"status,omitempty"`
-	Score     *int      `json:"score,omitempty"`
-	Rules     []string  `json:"rules,omitempty"`
-	Incident  string    `json:"incident,omitempty"`
-	SessionID string    `json:"session_id,omitempty"`
-	Site      string    `json:"site,omitempty"`
+	ID        string             `json:"id"`
+	Time      string             `json:"time"`
+	Type      string             `json:"type"`
+	Outcome   string             `json:"outcome,omitempty"`
+	IP        string             `json:"ip,omitempty"`
+	Geo       *eventGeo          `json:"geo,omitempty"`
+	Method    string             `json:"method,omitempty"`
+	Host      string             `json:"host,omitempty"`
+	Path      string             `json:"path,omitempty"`
+	Status    *int               `json:"status,omitempty"`
+	Score     *int               `json:"score,omitempty"`
+	Rules     []string           `json:"rules,omitempty"`
+	Incident  decisions.Incident `json:"incident,omitzero"`
+	SessionID string             `json:"session_id,omitempty"`
+	Site      string             `json:"site,omitempty"`
 	// WouldBlockReason: why a would_block request
 	// was passed; only with outcome would_block.
 	WouldBlockReason string `json:"would_block_reason,omitempty"`

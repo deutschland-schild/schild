@@ -77,11 +77,11 @@ func TestPrivacyAndRetention(t *testing.T) {
 	now := time.Now().UTC()
 	old := now.Add(-8 * 24 * time.Hour)
 	rows := []*stored_events.EventRow{ev(1, "203.0.113.42", old), ev(2, "203.0.113.42", now), ev(3, "198.51.100.7", now)}
-	rows[1].Incident = "K7QM-4XWD"
+	rows[1].Incident = decisions.IncidentOfRecord("K7QM-4XWD")
 	if err := stored_events.InsertEvents(ctx, s, rows); err != nil {
 		t.Fatal(err)
 	}
-	_ = stored_events.InsertIncident(ctx, s, &stored_events.Incident{Incident: "K7QM-4XWD", EventID: rows[1].ID, Time: now, IP: "203.0.113.42", Status: "blocked", Sources: []decisions.Source{decisions.CRS}})
+	_ = stored_events.InsertIncident(ctx, s, &stored_events.Incident{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), EventID: rows[1].ID, Time: now, IP: "203.0.113.42", Status: "blocked", Sources: []decisions.Source{decisions.CRS}})
 	_ = s.AddAllow(ctx, &store.AllowEntry{IP: "203.0.113.42", Label: "x", Level: "no_block", Expires: "never", CreatedAt: now, Source: "dashboard"})
 
 	sum, err := stored_events.SummarizeIP(ctx, s, "203.0.113.42")
@@ -115,7 +115,7 @@ func TestPrivacyAndRetention(t *testing.T) {
 	if n, _ := stored_events.CountEvents(ctx, s, stored_events.EventFilter{IP: "203.0.113.42"}); n != 0 {
 		t.Fatalf("%d events still hold the address", n)
 	}
-	inc, _ := stored_events.GetIncident(ctx, s, "K7QM-4XWD")
+	inc, _ := stored_events.GetIncident(ctx, s, decisions.IncidentOfRecord("K7QM-4XWD"))
 	if inc.IP != "203.0.113.0" {
 		t.Fatal(inc.IP)
 	}

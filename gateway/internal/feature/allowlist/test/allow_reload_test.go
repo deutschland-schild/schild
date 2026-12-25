@@ -29,10 +29,10 @@ func TestCoreWithoutTheAllowlist(t *testing.T) {
 	}
 	h.Flush()
 	rows, _, err := stored_events.ListEvents(context.Background(), apptest.DatabaseOf(h.Gateway), stored_events.EventFilter{IP: own}, 0, 10)
-	if err != nil || len(rows) == 0 || rows[0].Incident == "" {
+	if err != nil || len(rows) == 0 || rows[0].Incident.IsZero() {
 		t.Fatalf("no incident: %v", err)
 	}
-	code, b := h.API("POST", "/incidents/"+rows[0].Incident+"/unblock", map[string]any{"allow_ip": true})
+	code, b := h.API("POST", "/incidents/"+rows[0].Incident.String()+"/unblock", map[string]any{"allow_ip": true})
 	var out struct {
 		Status         string  `json:"status"`
 		AllowlistEntry *string `json:"allowlist_entry"`

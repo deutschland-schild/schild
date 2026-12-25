@@ -21,7 +21,7 @@ func TestAnswerBlockedAddress(t *testing.T) {
 	facts := hot_path.RequestFacts{Website: "shop.example", Client: blocked, Start: time.Now()}
 
 	got := state.AnswerBlockedAddress(r, facts)
-	if got.Outcome != hot_path.Answered || !slices.Equal(got.Sources, []decisions.Source{decisions.NewSource("website_block", "wb-1")}) || got.Incident != "" || got.Endpoint {
+	if got.Outcome != hot_path.Answered || !slices.Equal(got.Sources, []decisions.Source{decisions.NewSource("website_block", "wb-1")}) || !got.Incident.IsZero() || got.Endpoint {
 		t.Fatalf("a blocked address: %+v", got)
 	}
 	w := httptest.NewRecorder()

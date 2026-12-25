@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_counters"
@@ -68,7 +69,7 @@ func (e *tenv) waitCount(t *testing.T, id string, n int64) *stored_events.Incide
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		in, err := stored_events.GetIncident(context.Background(), e.st, id)
+		in, err := stored_events.GetIncident(context.Background(), e.st, decisions.IncidentOfRecord(id))
 		if err == nil && in.Count == n {
 			return in
 		}
@@ -110,7 +111,7 @@ func TestIncidentAggregateFlood(t *testing.T) {
 			t.Fatalf("%d blocked events, want %d", len(blocked), n)
 		}
 		for _, b := range blocked {
-			if b.Incident != first {
+			if b.Incident != decisions.IncidentOfRecord(first) {
 				t.Fatalf("event carries %s, want %s", b.Incident, first)
 			}
 		}
@@ -229,7 +230,7 @@ func TestFlushIncidents(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	e.ev.FlushIncidents(ctx)
-	in, err := stored_events.GetIncident(context.Background(), e.st, first)
+	in, err := stored_events.GetIncident(context.Background(), e.st, decisions.IncidentOfRecord(first))
 	if err != nil || in.Count != 2 {
 		t.Fatalf("after FlushIncidents: %+v %v, want count 2", in, err)
 	}

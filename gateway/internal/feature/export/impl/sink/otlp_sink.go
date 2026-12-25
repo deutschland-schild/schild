@@ -183,8 +183,8 @@ func (s *OTLPSink) buildPayload(batch []export_record.ExportRecord) otlpExportLo
 		if len(record.Rules) > 0 {
 			attributes = append(attributes, otlpStr("schild.waf.rules", strings.Join(record.Rules, ",")))
 		}
-		if record.Incident != "" {
-			attributes = append(attributes, otlpStr("schild.incident", record.Incident))
+		if !record.Incident.IsZero() {
+			attributes = append(attributes, otlpStr("schild.incident", record.Incident.String()))
 		}
 		if record.UA != "" {
 			attributes = append(attributes, otlpStr("user_agent.original", record.UA))

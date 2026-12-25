@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
-	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
@@ -231,9 +231,9 @@ func SetWarmRetry(d time.Duration) (undo func()) {
 }
 
 // HashedBlocks are the incident numbers the hash of blocks covers now.
-func (s *ClusterState) HashedBlocks() []string {
+func (s *ClusterState) HashedBlocks() []decisions.Incident {
 	out, _ := s.connected.Load().blocks.GroupBlocks(time.Now())
-	sort.Strings(out)
+	slices.SortFunc(out, decisions.Incident.Compare)
 	return out
 }
 

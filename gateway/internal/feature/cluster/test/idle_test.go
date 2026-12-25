@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -119,8 +120,8 @@ func TestStateIsHashedAgainWhenABlockNearsItsEnd(t *testing.T) {
 	a.H.WaitFor("both nodes are in service", func() bool {
 		return group_of_gateways.ClusterOf(a.H.Gateway).InService() && group_of_gateways.ClusterOf(b.H.Gateway).InService()
 	})
-	a.Block("203.0.113.77", "S-ENDS-SOON", 14*time.Second)
-	b.H.WaitFor("web-2 holds the block", func() bool { return b.Blocked("203.0.113.77") == "S-ENDS-SOON" })
+	a.Block("203.0.113.77", decisions.IncidentOfRecord("S-ENDS-SOON"), 14*time.Second)
+	b.H.WaitFor("web-2 holds the block", func() bool { return b.Blocked("203.0.113.77") == decisions.IncidentOfRecord("S-ENDS-SOON") })
 	with := func(g *group_of_gateways.GroupNode) string {
 		return group_of_gateways.StateOf(g.H).StateHashes()["blocks"]
 	}

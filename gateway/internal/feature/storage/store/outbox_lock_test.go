@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
@@ -67,7 +68,7 @@ func TestNotingAndRemovingLiftsDoNotStandInEachOthersWay(t *testing.T) {
 			default:
 			}
 			t0 := time.Now()
-			s.LiftNoted("K7QM-AAA2")
+			s.LiftNoted(decisions.IncidentOfRecord("K7QM-AAA2"))
 			if d := int64(time.Since(t0)); d > slowest.Load() {
 				slowest.Store(d)
 			}
@@ -83,11 +84,11 @@ func TestNotingAndRemovingLiftsDoNotStandInEachOthersWay(t *testing.T) {
 					id := fmt.Sprintf("K%dW%d-%04d", kind, w, i)
 					switch kind {
 					case 0:
-						fail(stored_events.LiftIncidents(ctx, s, time.Now(), id))
+						fail(stored_events.LiftIncidents(ctx, s, time.Now(), decisions.IncidentOfRecord(id)))
 					case 1:
-						fail(stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: id, At: time.Now(), Live: true, Lift: true}))
+						fail(stored_events.MarkUnblockedLift(ctx, s, stored_events.Unblock{Incident: decisions.IncidentOfRecord(id), At: time.Now(), Live: true, Lift: true}))
 					default:
-						_, err := stored_events.DeleteIP(ctx, s, fmt.Sprintf("198.51.%d.%d", w, i), false, func(b []byte, _ string) []byte { return b }, id)
+						_, err := stored_events.DeleteIP(ctx, s, fmt.Sprintf("198.51.%d.%d", w, i), false, func(b []byte, _ string) []byte { return b }, decisions.IncidentOfRecord(id))
 						fail(err)
 					}
 				}

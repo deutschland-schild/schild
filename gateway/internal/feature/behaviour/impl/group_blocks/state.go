@@ -45,7 +45,7 @@ type Block struct {
 	Since    time.Time
 	Until    time.Time
 	Level    int
-	Incident string
+	Incident decisions.Incident
 	EventID  string
 	NetClass string
 	Duration time.Duration
@@ -84,9 +84,9 @@ const (
 // HoldOptions supplies the external predicates needed by State.Hold.
 type HoldOptions struct {
 	// Lifted reports whether the cluster already holds a lift for incident.
-	Lifted func(incident string) bool
+	Lifted func(incident decisions.Incident) bool
 	// LiftNoted reports whether a local lift is already noted in the outbox.
-	LiftNoted func(incident string) bool
+	LiftNoted func(incident decisions.Incident) bool
 	// TryLiftReleased attempts to note a lift for a foreign block covered by a
 	// prior local release on this node. Returning false leaves the block held.
 	TryLiftReleased func(b *Block) bool
@@ -102,7 +102,7 @@ type HoldDecision struct {
 // StartOptions supplies external predicates needed to select the next held
 // block to start for a client.
 type StartOptions struct {
-	LiftNoted    func(incident string) bool
+	LiftNoted    func(incident decisions.Incident) bool
 	HasException func(addr netip.Addr, source decisions.Source, now time.Time) bool
 }
 
@@ -111,7 +111,7 @@ type ReconcileOptions struct {
 	NodeName         string
 	ObserveMode      bool
 	LiftsWaiting     bool
-	LiftNoted        func(incident string) bool
+	LiftNoted        func(incident decisions.Incident) bool
 	HasAnyExceptions bool
 	HasException     func(addr netip.Addr, source decisions.Source, now time.Time) bool
 	Running          []behaviour.Block
@@ -127,8 +127,8 @@ type PublishCandidate struct {
 // ReconcilePlan is the set of side effects computed by State.Reconcile.
 type ReconcilePlan struct {
 	ForgetKeys    []Key
-	LiftIncidents []string
-	DropIncidents []string
+	LiftIncidents []decisions.Incident
+	DropIncidents []decisions.Incident
 	Publish       []PublishCandidate
 	StartClients  []Key
 }
@@ -145,9 +145,9 @@ type ReconcilePlan struct {
 //   - All other methods must be serialized by the caller.
 type State struct {
 	clock      func() time.Time
-	held       map[string]*Block
-	clients    map[Key]map[string]bool
-	lifted     map[string]time.Time
+	held       map[decisions.Incident]*Block
+	clients    map[Key]map[decisions.Incident]bool
+	lifted     map[decisions.Incident]time.Time
 	released   map[Key]time.Time
 	read       bool
 	waiting    uint64
@@ -163,9 +163,9 @@ type State struct {
 func newState(now func() time.Time) *State {
 	return &State{
 		clock:    now,
-		held:     map[string]*Block{},
-		clients:  map[Key]map[string]bool{},
-		lifted:   map[string]time.Time{},
+		held:     map[decisions.Incident]*Block{},
+		clients:  map[Key]map[decisions.Incident]bool{},
+		lifted:   map[decisions.Incident]time.Time{},
 		released: map[Key]time.Time{},
 		erased:   map[Key]erasure{},
 	}
@@ -174,9 +174,9 @@ func newState(now func() time.Time) *State {
 // Reset clears all held blocks, lifts, releases, known numbers, and erasures.
 // The configured clock and maxBlocks cap are preserved.
 func (s *State) Reset() {
-	s.held = map[string]*Block{}
-	s.clients = map[Key]map[string]bool{}
-	s.lifted = map[string]time.Time{}
+	s.held = map[decisions.Incident]*Block{}
+	s.clients = map[Key]map[decisions.Incident]bool{}
+	s.lifted = map[decisions.Incident]time.Time{}
 	s.released = map[Key]time.Time{}
 	s.read = false
 	s.waiting = 0
@@ -224,7 +224,7 @@ func (s *State) Waiting() uint64 { return s.waiting }
 
 // IncidentKnown reports whether incident is currently held or lifted in memory.
 // Safe to call concurrently from the request path without locking.
-func (s *State) IncidentKnown(incident string) bool {
+func (s *State) IncidentKnown(incident decisions.Incident) bool {
 	_, ok := s.numbers.Load(incident)
 	return ok
 }
@@ -232,15 +232,15 @@ func (s *State) IncidentKnown(incident string) bool {
 // Put stores b in the held set and indexes it by client and incident number.
 func (s *State) Put(b *Block) {
 	if s.held == nil {
-		s.held = map[string]*Block{}
+		s.held = map[decisions.Incident]*Block{}
 	}
 	if s.clients == nil {
-		s.clients = map[Key]map[string]bool{}
+		s.clients = map[Key]map[decisions.Incident]bool{}
 	}
 	s.held[b.Incident] = b
 	s.numbers.Store(b.Incident, struct{}{})
 	if s.clients[b.Key] == nil {
-		s.clients[b.Key] = map[string]bool{}
+		s.clients[b.Key] = map[decisions.Incident]bool{}
 	}
 	s.clients[b.Key][b.Incident] = true
 }
@@ -248,7 +248,7 @@ func (s *State) Put(b *Block) {
 // Remove deletes incident from the held set and returns the removed block (or
 // nil if it was not held). The incident number stays in numbers if it is still
 // present in the lifted set.
-func (s *State) Remove(incident string) *Block {
+func (s *State) Remove(incident decisions.Incident) *Block {
 	b := s.held[incident]
 	if b == nil {
 		return nil
@@ -265,7 +265,7 @@ func (s *State) Remove(incident string) *Block {
 }
 
 // Held returns the held block for incident, or nil.
-func (s *State) Held(incident string) *Block {
+func (s *State) Held(incident decisions.Incident) *Block {
 	return s.held[incident]
 }
 
@@ -276,13 +276,13 @@ func (s *State) HeldCount() int {
 
 // Holds reports whether incident is held, not expired at s.Now(), and not
 // locally noted as lifted.
-func (s *State) Holds(incident string, liftNoted func(string) bool) bool {
+func (s *State) Holds(incident decisions.Incident, liftNoted func(decisions.Incident) bool) bool {
 	b := s.held[incident]
 	return b != nil && b.Until.After(s.Now()) && (liftNoted == nil || !liftNoted(incident))
 }
 
 // BlockClient returns the client IP of a held block for incident.
-func (s *State) BlockClient(incident string) (netip.Addr, bool) {
+func (s *State) BlockClient(incident decisions.Incident) (netip.Addr, bool) {
 	if b := s.held[incident]; b != nil {
 		return b.Key.Addr(), true
 	}
@@ -291,7 +291,7 @@ func (s *State) BlockClient(incident string) (netip.Addr, bool) {
 
 // BlockNode returns the deciding node's name and whether it is this node for a
 // held block matching key and incident.
-func (s *State) BlockNode(key Key, incident string) (name string, self, ok bool) {
+func (s *State) BlockNode(key Key, incident decisions.Incident) (name string, self, ok bool) {
 	b := s.held[incident]
 	if b == nil || b.Key != key || b.Node == "" {
 		return "", false, false
@@ -300,9 +300,9 @@ func (s *State) BlockNode(key Key, incident string) (name string, self, ok bool)
 }
 
 // NoteLift records that incident is lifted until the given time.
-func (s *State) NoteLift(incident string, until time.Time) {
+func (s *State) NoteLift(incident decisions.Incident, until time.Time) {
 	if s.lifted == nil {
-		s.lifted = map[string]time.Time{}
+		s.lifted = map[decisions.Incident]time.Time{}
 	}
 	s.lifted[incident] = until
 	s.numbers.Store(incident, struct{}{})
@@ -310,12 +310,13 @@ func (s *State) NoteLift(incident string, until time.Time) {
 
 // NoteLiftRecord records a lift using the record's expiry (falling back to
 // s.Now()+liftKeep when the record has no expiry).
-func (s *State) NoteLiftRecord(incident string, rec *contract.Record) {
+func (s *State) NoteLiftRecord(rec *contract.Record) {
+	incident := decisions.IncidentOfRecord(rec.ID)
 	s.NoteLift(incident, recordLiftExpires(rec, s.Now()))
 }
 
 // IsLifted reports whether incident is in the in-memory lifted set.
-func (s *State) IsLifted(incident string) bool {
+func (s *State) IsLifted(incident decisions.Incident) bool {
 	_, ok := s.lifted[incident]
 	return ok
 }

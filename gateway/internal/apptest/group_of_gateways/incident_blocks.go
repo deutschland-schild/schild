@@ -26,32 +26,32 @@ func (g *GroupNode) Release(t *testing.T, ip string) {
 // unblock unblocks an incident in the dashboard of a node. The incident of
 // a block travels with the events of its node; the blocks of these tests
 // are set in the engine and have none, so the node gets one here.
-func (g *GroupNode) Unblock(t *testing.T, incident, ip string) {
+func (g *GroupNode) Unblock(t *testing.T, incident decisions.Incident, ip string) {
 	t.Helper()
 	g.UnblockOf(t, incident, ip, decisions.Dashboard)
 }
 
 // unblockOf is unblock for an incident of a block of the source.
-func (g *GroupNode) UnblockOf(t *testing.T, incident, ip string, source decisions.Source) {
+func (g *GroupNode) UnblockOf(t *testing.T, incident decisions.Incident, ip string, source decisions.Source) {
 	t.Helper()
 	ctx := context.Background()
 	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []decisions.Source{source}}); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := g.H.API("POST", "/incidents/"+incident+"/unblock", map[string]any{}); code != 200 {
+	if code, body := g.H.API("POST", "/incidents/"+incident.String()+"/unblock", map[string]any{}); code != 200 {
 		t.Fatalf("unblock of %s on %s: %d %s", incident, g.Name, code, body)
 	}
 }
 
 // agentLift lifts one incident through the agent API of a node. As for
 // unblock, the node gets the incident the events of its node would bring.
-func (g *GroupNode) AgentLift(t *testing.T, incident, ip string) {
+func (g *GroupNode) AgentLift(t *testing.T, incident decisions.Incident, ip string) {
 	t.Helper()
 	ctx := context.Background()
 	if err := stored_events.InsertIncident(store.Foreign(ctx), apptest.DatabaseOf(g.H.Gateway), &stored_events.Incident{Incident: incident, Time: time.Now(), IP: ip, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 		t.Fatal(err)
 	}
-	if w := g.AgentCall(t, "POST", "/agent/v0/incidents/"+incident+"/lift", `{"reason":"false alarm"}`); w.Code != 200 {
+	if w := g.AgentCall(t, "POST", "/agent/v0/incidents/"+incident.String()+"/lift", `{"reason":"false alarm"}`); w.Code != 200 {
 		t.Fatalf("lift of %s by an agent on %s: %d %s", incident, g.Name, w.Code, w.Body)
 	}
 }
@@ -71,7 +71,7 @@ func (g *GroupNode) WriteStopped(t *testing.T, now func() time.Time, f func(n *m
 // blockAnew blocks a client under a new incident on a node whose block
 // table dropped its block. The node starts the dropped block again from its
 // record with its next round, so the new decision has to come first.
-func (g *GroupNode) BlockAnew(t *testing.T, ip, incident string, d time.Duration) {
+func (g *GroupNode) BlockAnew(t *testing.T, ip string, incident decisions.Incident, d time.Duration) {
 	t.Helper()
 	addr := netip.MustParseAddr(ip)
 	for try := 0; try < 50; try++ {

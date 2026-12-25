@@ -21,7 +21,7 @@ type setAnswers struct {
 	block        behaviour.Block
 	blocked      bool
 	hit, wait    behaviour_engine.RateLimitHit
-	shape        string // incident of the wave with the shape of every request
+	shape        decisions.Incident // incident of the wave with the shape of every request
 	falseBot     bool
 	checked      behaviour_engine.Request
 	observed     behaviour_engine.Request
@@ -42,7 +42,9 @@ func (a *setAnswers) AccountWait(*behaviour_engine.Request, uint64) behaviour_en
 	return a.wait
 }
 
-func (a *setAnswers) ShapeBlocked(string, time.Time) (string, bool) { return a.shape, a.shape != "" }
+func (a *setAnswers) ShapeBlocked(string, time.Time) (decisions.Incident, bool) {
+	return a.shape, !a.shape.IsZero()
+}
 
 func (a *setAnswers) Observe(r *behaviour_engine.Request, outcome behaviour_engine.Outcome) {
 	a.observed, a.outcome = *r, outcome
@@ -65,13 +67,13 @@ func TestAnswerBeforeTheInspection(t *testing.T) {
 		answers  setAnswers
 		outcome  hot_path.StageOutcome
 		source   decisions.Source
-		incident string
+		incident decisions.Incident
 		status   int
 	}{
 		"nothing to say": {},
-		"blocked client": {setAnswers{blocked: true, block: behaviour.Block{Source: decisions.Behaviour("login_bruteforce"), Incident: "ABCD-EFGH"}}, hot_path.Answered, decisions.Behaviour("login_bruteforce"), "ABCD-EFGH", 403},
-		"rate limit":     {setAnswers{hit: behaviour_engine.RateLimitHit{LimitID: "contact", RetryAfter: time.Minute}}, hot_path.Answered, decisions.RateLimit("contact"), "", 429},
-		"observed limit": {setAnswers{hit: behaviour_engine.RateLimitHit{Observed: true}}, hot_path.WouldHaveBlocked, decisions.Source{}, "", 0},
+		"blocked client": {setAnswers{blocked: true, block: behaviour.Block{Source: decisions.Behaviour("login_bruteforce"), Incident: decisions.IncidentOfRecord("ABCD-EFGH")}}, hot_path.Answered, decisions.Behaviour("login_bruteforce"), decisions.IncidentOfRecord("ABCD-EFGH"), 403},
+		"rate limit":     {setAnswers{hit: behaviour_engine.RateLimitHit{LimitID: "contact", RetryAfter: time.Minute}}, hot_path.Answered, decisions.RateLimit("contact"), decisions.Incident{}, 429},
+		"observed limit": {setAnswers{hit: behaviour_engine.RateLimitHit{Observed: true}}, hot_path.WouldHaveBlocked, decisions.Source{}, decisions.Incident{}, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r, facts := loginRequest()
@@ -106,8 +108,8 @@ func TestAnswerAfterTheInspection(t *testing.T) {
 	inspected := hot_path.InspectedRequest{Body: body, CountedRules: []int{942100}}
 
 	r, facts := loginRequest()
-	watched, _ := answerWatched(&setAnswers{shape: "WAVE-0001"}, r, facts)
-	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.Answered || got.Incident != "WAVE-0001" || !slices.Equal(got.Sources, []decisions.Source{behaviour_engine.ShapeSource}) {
+	watched, _ := answerWatched(&setAnswers{shape: decisions.IncidentOfRecord("WAVE-0001")}, r, facts)
+	if got := watched.AnswerInspected(r, inspected); got.Outcome != hot_path.Answered || got.Incident != decisions.IncidentOfRecord("WAVE-0001") || !slices.Equal(got.Sources, []decisions.Source{behaviour_engine.ShapeSource}) {
 		t.Errorf("a wave of this shape: %+v", got)
 	}
 	watched, _ = answerWatched(&setAnswers{wait: behaviour_engine.RateLimitHit{LimitID: "distributed", RetryAfter: time.Second}}, r, facts)

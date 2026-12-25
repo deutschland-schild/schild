@@ -77,8 +77,8 @@ type EngineState struct {
 	// (shared.go); nil on a single gateway.
 	share atomic.Pointer[sharer]
 	// draw and known: see NewIncident (groupblocks.go).
-	draw  atomic.Pointer[func() string]
-	known atomic.Pointer[func(incident string) bool]
+	draw  atomic.Pointer[func() decisions.Incident]
+	known atomic.Pointer[func(incident decisions.Incident) bool]
 }
 
 // Config is the effective behaviour configuration.
@@ -120,16 +120,17 @@ type Sink struct {
 	// (ReleaseIncidents, DropBlocks: dashboard release, allowlist, schild allow), so
 	// the incident is stored as unblocked (FEAT-04 fix round 2: released
 	// behaviour incidents still said "Gesperrt"). Must not block.
-	Ended func(incident string, at time.Time)
+	Ended func(incident decisions.Incident, at time.Time)
 }
 
 // Incident is what a block tells the store of the request that caused it.
 type Incident struct {
-	Incident, EventID string
-	Time              time.Time
-	IP, Host          string
-	Reason            string
-	Source            decisions.Source
+	Incident decisions.Incident
+	EventID  string
+	Time     time.Time
+	IP, Host string
+	Reason   string
+	Source   decisions.Source
 }
 
 // Capacities of the in-memory tables (entries). With every sub-state in use

@@ -15,24 +15,24 @@ import (
 // the number is the identity of a block (ADR-0010).
 func TestNewIncidentDrawsAnotherThanAKnownOne(t *testing.T) {
 	e := NewEmptyEngine(Config{})
-	if id := e.NewIncident(); len(id) != 9 {
+	if id := e.NewIncident(); !id.WellFormed() {
 		t.Fatalf("a number of the default generator: %q", id)
 	}
 	draws := []string{"AAAA-0001", "AAAA-0002", "AAAA-0003"}
 	n := 0
-	e.DrawIncidents(func() string { n++; return draws[min(n, len(draws))-1] })
-	if id := e.NewIncident(); id != "AAAA-0001" || n != 1 {
+	e.DrawIncidents(func() decisions.Incident { n++; return decisions.IncidentOfRecord(draws[min(n, len(draws))-1]) })
+	if id := e.NewIncident(); id != decisions.IncidentOfRecord("AAAA-0001") || n != 1 {
 		t.Fatalf("on a single gateway: %q after %d draws, want the first draw", id, n)
 	}
 	n = 0
-	e.KnownIncidents(func(id string) bool { return id != "AAAA-0003" })
-	if id := e.NewIncident(); id != "AAAA-0003" || n != 3 {
+	e.KnownIncidents(func(id decisions.Incident) bool { return id != decisions.IncidentOfRecord("AAAA-0003") })
+	if id := e.NewIncident(); id != decisions.IncidentOfRecord("AAAA-0003") || n != 3 {
 		t.Fatalf("with two known numbers: %q after %d draws, want the third draw", id, n)
 	}
 	// A generator that gives known numbers only does not hold a block up.
 	n = 0
-	e.KnownIncidents(func(string) bool { return true })
-	if id := e.NewIncident(); id == "" || n != incidentDraws {
+	e.KnownIncidents(func(decisions.Incident) bool { return true })
+	if id := e.NewIncident(); id.IsZero() || n != incidentDraws {
 		t.Fatalf("with every number known: %q after %d draws, want %d draws", id, n, incidentDraws)
 	}
 }
@@ -44,8 +44,11 @@ func TestNewIncidentDrawsAnotherThanAKnownOne(t *testing.T) {
 func TestDetectorDrawsItsIncidentOnlyForANewBlock(t *testing.T) {
 	e, _, c := newEngine(modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock}))
 	draws, asked := 0, 0
-	e.DrawIncidents(func() string { draws++; return []string{"AAAA-AAA2", "AAAA-AAA3"}[min(draws, 2)-1] })
-	e.KnownIncidents(func(id string) bool { asked++; return id == "AAAA-AAA2" })
+	e.DrawIncidents(func() decisions.Incident {
+		draws++
+		return decisions.IncidentOfRecord([]string{"AAAA-AAA2", "AAAA-AAA3"}[min(draws, 2)-1])
+	})
+	e.KnownIncidents(func(id decisions.Incident) bool { asked++; return id == decisions.IncidentOfRecord("AAAA-AAA2") })
 	const ip = "198.51.100.7"
 	for i := 0; i < 4; i++ {
 		failLogin(e, c, ip, "hosting")
@@ -60,7 +63,7 @@ func TestDetectorDrawsItsIncidentOnlyForANewBlock(t *testing.T) {
 	check(e, r)
 	e.Observe(r, Outcome{Forwarded: true, Response: Response{Status: 200}})
 	bi, ok := e.ActiveBlock(netip.MustParseAddr(ip))
-	if !ok || bi.Incident != "AAAA-AAA3" || draws != 2 || asked != 2 {
+	if !ok || bi.Incident != decisions.IncidentOfRecord("AAAA-AAA3") || draws != 2 || asked != 2 {
 		t.Fatalf("block %+v after %d draws and %d questions, want the second draw: the first number is known", bi, draws, asked)
 	}
 	if bi.Taken {
@@ -85,27 +88,27 @@ func TestBlockKeepsWhoDecidedIt(t *testing.T) {
 	var own, taken []events.ActiveBlock
 	e.Sink.Persist = func(ab events.ActiveBlock) { own = append(own, ab) }
 	e.Sink.PersistTaken = func(ab events.ActiveBlock) { taken = append(taken, ab) }
-	apply := func(ip, incident string, d time.Duration, isTaken bool) Key {
+	apply := func(ip string, incident decisions.Incident, d time.Duration, isTaken bool) Key {
 		key, _ := KeyOf(netip.MustParseAddr(ip))
 		if !e.ApplyBlock(behaviour.Block{Key: key, Source: decisions.Dashboard, Since: c.t, Until: c.t.Add(d), Level: 1, Incident: incident, NetClass: "hosting", Duration: d, Taken: isTaken}) {
 			t.Fatalf("block of %s not applied", ip)
 		}
 		return key
 	}
-	apply("203.0.113.1", "AAAA-AAA2", 15*time.Minute, true)
-	apply("203.0.113.2", "AAAA-AAA3", 48*time.Hour, true)
-	apply("203.0.113.3", "AAAA-AAA4", 48*time.Hour, false)
-	e.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr("203.0.113.4"), By: decisions.Dashboard, NetClass: "hosting", Duration: 48 * time.Hour, Time: c.t}, "AAAA-AAA5")
+	apply("203.0.113.1", decisions.IncidentOfRecord("AAAA-AAA2"), 15*time.Minute, true)
+	apply("203.0.113.2", decisions.IncidentOfRecord("AAAA-AAA3"), 48*time.Hour, true)
+	apply("203.0.113.3", decisions.IncidentOfRecord("AAAA-AAA4"), 48*time.Hour, false)
+	e.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr("203.0.113.4"), By: decisions.Dashboard, NetClass: "hosting", Duration: 48 * time.Hour, Time: c.t}, decisions.IncidentOfRecord("AAAA-AAA5"))
 	want := map[string]bool{"AAAA-AAA2": true, "AAAA-AAA3": true, "AAAA-AAA4": false, "AAAA-AAA5": false}
 	for _, rb := range e.RunningBlocks() {
-		if rb.Taken != want[rb.Incident] {
-			t.Errorf("block %s: taken %v, want %v", rb.Incident, rb.Taken, want[rb.Incident])
+		if rb.Taken != want[rb.Incident.String()] {
+			t.Errorf("block %s: taken %v, want %v", rb.Incident, rb.Taken, want[rb.Incident.String()])
 		}
 	}
-	if len(taken) != 1 || taken[0].Incident != "AAAA-AAA3" || len(own) != 2 {
+	if len(taken) != 1 || taken[0].Incident != decisions.IncidentOfRecord("AAAA-AAA3") || len(own) != 2 {
 		t.Fatalf("kept as taken %v, as own %v", taken, own)
 	}
-	if key, ok := e.IncidentKey("AAAA-AAA3"); !ok || key.Addr().String() != "203.0.113.2" {
+	if key, ok := e.IncidentKey(decisions.IncidentOfRecord("AAAA-AAA3")); !ok || key.Addr().String() != "203.0.113.2" {
 		t.Fatalf("key of the incident: %v %v", key, ok)
 	}
 	// Over a restart: the rows come back, and the store names those without
@@ -116,14 +119,14 @@ func TestBlockKeepsWhoDecidedIt(t *testing.T) {
 	}
 	e2.TakenBlocks([]string{"203.0.113.2"})
 	for _, rb := range e2.RunningBlocks() {
-		if rb.Taken != want[rb.Incident] {
-			t.Errorf("after the restart, block %s: taken %v, want %v", rb.Incident, rb.Taken, want[rb.Incident])
+		if rb.Taken != want[rb.Incident.String()] {
+			t.Errorf("after the restart, block %s: taken %v, want %v", rb.Incident, rb.Taken, want[rb.Incident.String()])
 		}
 	}
 	if bi, _ := e2.ActiveBlock(netip.MustParseAddr("203.0.113.2")); !bi.Taken {
 		t.Error("after the restart the taken block reads as an own decision")
 	}
-	if n, incidents := e.ReleaseIncidents(netip.MustParseAddr("203.0.113.1")); n != 1 || len(incidents) != 1 || incidents[0] != "AAAA-AAA2" {
+	if n, incidents := e.ReleaseIncidents(netip.MustParseAddr("203.0.113.1")); n != 1 || len(incidents) != 1 || incidents[0] != decisions.IncidentOfRecord("AAAA-AAA2") {
 		t.Fatalf("release ended %d blocks, incidents %v", n, incidents)
 	}
 	if n, incidents := e.ReleaseIncidents(netip.MustParseAddr("203.0.113.9")); n != 0 || len(incidents) != 0 {
@@ -141,10 +144,10 @@ func TestBlockRoomAndDropIncident(t *testing.T) {
 	ended := 0
 	e.Sink.Persist = func(events.ActiveBlock) {}
 	e.Sink.Unpersist = func(k string) { gone = append(gone, k) }
-	e.Sink.Ended = func(string, time.Time) { ended++ }
+	e.Sink.Ended = func(decisions.Incident, time.Time) { ended++ }
 	addr := func(i int) netip.Addr { return netip.AddrFrom4([4]byte{198, 18, byte(i >> 8), byte(i)}) }
 	first, _ := KeyOf(addr(1))
-	e.ApplyBlock(behaviour.Block{Key: first, Source: decisions.Dashboard, Since: c.t, Until: c.t.Add(48 * time.Hour), Level: 1, Incident: "AAAA-AAA2", NetClass: "hosting",
+	e.ApplyBlock(behaviour.Block{Key: first, Source: decisions.Dashboard, Since: c.t, Until: c.t.Add(48 * time.Hour), Level: 1, Incident: decisions.IncidentOfRecord("AAAA-AAA2"), NetClass: "hosting",
 		Duration: 48 * time.Hour, Taken: true})
 	room := e.BlockRoom()
 	if !room(first) {
@@ -164,7 +167,7 @@ func TestBlockRoomAndDropIncident(t *testing.T) {
 	if room(other) || e.BlockRoom()(other) {
 		t.Fatal("room for a block that would drop one that runs")
 	}
-	if !e.DropIncident("AAAA-AAA2") || e.IncidentRunning("AAAA-AAA2") {
+	if !e.DropIncident(decisions.IncidentOfRecord("AAAA-AAA2")) || e.IncidentRunning(decisions.IncidentOfRecord("AAAA-AAA2")) {
 		t.Fatal("the block did not end")
 	}
 	if ended != 0 || len(gone) != 1 || gone[0] != "198.18.0.1" {

@@ -27,7 +27,7 @@ func blockedRequest() hot_path.FinishedRequest {
 		Facts: hot_path.RequestFacts{Start: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC), EventID: "3f1c0c5e-1111-4000-8000-000000000001", RequestID: "abcdef0123456789",
 			Website: "shop.example", Mode: decide.ModeAutoblock, Client: netip.MustParseAddr("198.51.100.7"), ClientPort: 4444, ClientAttribution: clientip.TCPPeer,
 			Geo: geo.GeoInfo{Country: "DE", ASN: 64500, ASOrg: "Example", NetClass: "residential"}},
-		Request: r, Outcome: decide.Blocked, Sources: []decisions.Source{decisions.CRS}, Incident: "K7QM-4XWD", Logged: true, Status: 403, Duration: 12345678 * time.Nanosecond,
+		Request: r, Outcome: decide.Blocked, Sources: []decisions.Source{decisions.CRS}, Incident: decisions.IncidentOfRecord("K7QM-4XWD"), Logged: true, Status: 403, Duration: 12345678 * time.Nanosecond,
 		WAFInspected: true, WAFDuration: 2 * time.Millisecond, WAFScore: 60, WAFTopMessage: "SQL Injection", WAFRuleKeys: []string{"942100"}, WAFBlockingRules: []string{"942100"},
 		WAFFindings: []events.MatchedRule{{ID: 942100, Repository: "crs", Msg: "SQL Injection", Severity: "critical"}},
 	}
@@ -43,7 +43,7 @@ func TestFinishedRequestBecomesEventAndIncident(t *testing.T) {
 		t.Fatalf("%d events and %d incidents, want 1 and 1", len(log.ch), len(log.incidents.queue))
 	}
 	row, incident := <-log.ch, <-log.incidents.queue
-	if row.Type != events.RequestBlocked || row.ID != "3f1c0c5e-1111-4000-8000-000000000001" || row.Incident != "K7QM-4XWD" || row.Path != "/wp-login.php" || row.Sampled {
+	if row.Type != events.RequestBlocked || row.ID != "3f1c0c5e-1111-4000-8000-000000000001" || row.Incident != decisions.IncidentOfRecord("K7QM-4XWD") || row.Path != "/wp-login.php" || row.Sampled {
 		t.Errorf("row %+v", row)
 	}
 	var event struct{ Data events.Request }
@@ -53,7 +53,7 @@ func TestFinishedRequestBecomesEventAndIncident(t *testing.T) {
 	if d := event.Data; d.DurationMS != 12.346 || d.WAFMS != 2 || d.Client.Port != 4444 || d.Score != 60 || len(d.Rules) != 1 || strings.Contains(d.Query, "geheim") || d.SessionID == "" {
 		t.Errorf("event %+v", d)
 	}
-	if incident.Incident != "K7QM-4XWD" || incident.EventID != row.ID || incident.Reason != "942100 SQL Injection" || incident.Host != "shop.example" || incident.IP != "198.51.100.7" {
+	if incident.Incident != decisions.IncidentOfRecord("K7QM-4XWD") || incident.EventID != row.ID || incident.Reason != "942100 SQL Injection" || incident.Host != "shop.example" || incident.IP != "198.51.100.7" {
 		t.Errorf("incident %+v", incident)
 	}
 }

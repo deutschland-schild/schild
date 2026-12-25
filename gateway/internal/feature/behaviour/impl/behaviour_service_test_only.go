@@ -5,6 +5,7 @@ package impl
 import (
 	"net/netip"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 )
 
@@ -23,7 +24,7 @@ func (m *BehaviourService) SetGroupBlocksMax(n int64) { m.group.state.SetMaxBloc
 
 // GroupBlocked is the incident of the block of ip that runs here, read while no
 // change of the blocks is under way.
-func (m *BehaviourService) GroupBlocked(ip netip.Addr) string {
+func (m *BehaviourService) GroupBlocked(ip netip.Addr) decisions.Incident {
 	m.group.mu.Lock()
 	defer m.group.mu.Unlock()
 	b, _ := m.Engine.ActiveBlock(ip)
@@ -32,10 +33,12 @@ func (m *BehaviourService) GroupBlocked(ip netip.Addr) string {
 
 // IncidentKnown reports whether a new block would get another number than this
 // one.
-func (m *BehaviourService) IncidentKnown(incident string) bool { return m.incidentKnown(incident) }
+func (m *BehaviourService) IncidentKnown(incident decisions.Incident) bool {
+	return m.incidentKnown(incident)
+}
 
 // BlockHeld reports whether the group holds a block of the incident.
-func (m *BehaviourService) BlockHeld(incident string) bool {
+func (m *BehaviourService) BlockHeld(incident decisions.Incident) bool {
 	m.group.mu.Lock()
 	defer m.group.mu.Unlock()
 	return m.holds(incident)

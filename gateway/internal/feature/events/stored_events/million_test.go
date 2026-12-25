@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -119,7 +120,7 @@ func TestWebsiteReadsMillion(t *testing.T) {
 	}
 	for _, site := range []string{"", "blog.test"} {
 		if d := p95(t, "listIncidents 7d site="+site, 20, func() {
-			rows, err := IncidentsInRange(ctx, s, now.Add(-7*24*time.Hour), now.Add(time.Second), IncidentFilter{Site: site}, 0, "", 51)
+			rows, err := IncidentsInRange(ctx, s, now.Add(-7*24*time.Hour), now.Add(time.Second), IncidentFilter{Site: site}, 0, decisions.Incident{}, 51)
 			if err != nil || len(rows) != 51 {
 				t.Fatalf("%v %d", err, len(rows))
 			}

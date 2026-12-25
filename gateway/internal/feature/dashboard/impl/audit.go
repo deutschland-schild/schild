@@ -65,13 +65,12 @@ func (s *DashboardService) auditEntryWritten(w http.ResponseWriter, err error) b
 }
 
 var (
-	auditActionPattern   = regexp.MustCompile(`^[a-z][a-z_]*\.[a-z][a-z_]*$`)
-	auditActorPattern    = regexp.MustCompile(`^(tok|pk)_[0-9a-f]{12}$`)
-	auditSubjectPattern  = regexp.MustCompile(`^[a-z][a-z_]{0,31}$`)
-	auditSessionPattern  = regexp.MustCompile(`^[0-9a-f]{8}$`)
-	auditUUIDPattern     = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	auditIncidentPattern = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
-	auditWebsitePattern  = regexp.MustCompile(`^[a-z0-9_][a-z0-9_.-]*$`)
+	auditActionPattern  = regexp.MustCompile(`^[a-z][a-z_]*\.[a-z][a-z_]*$`)
+	auditActorPattern   = regexp.MustCompile(`^(tok|pk)_[0-9a-f]{12}$`)
+	auditSubjectPattern = regexp.MustCompile(`^[a-z][a-z_]{0,31}$`)
+	auditSessionPattern = regexp.MustCompile(`^[0-9a-f]{8}$`)
+	auditUUIDPattern    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	auditWebsitePattern = regexp.MustCompile(`^[a-z0-9_][a-z0-9_.-]*$`)
 )
 
 // auditPage is the answer of listAudit.
@@ -94,7 +93,7 @@ func (s *DashboardService) listAudit(w http.ResponseWriter, r *http.Request) {
 		SubjectID: q.str("subject_id", 253, nil),
 		Session:   q.str("session", 8, auditSessionPattern),
 		Event:     q.str("event", 36, auditUUIDPattern),
-		Incident:  q.str("incident", 9, auditIncidentPattern),
+		Incident:  q.incident("incident"),
 	}
 	limit := q.limit()
 	cursor := r.URL.Query().Get("cursor")

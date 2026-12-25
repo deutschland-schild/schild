@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -30,6 +31,18 @@ func (q *query) str(name string, max int, re *regexp.Regexp) string {
 		return ""
 	}
 	return v
+}
+
+func (q *query) incident(name string) decisions.Incident {
+	v := q.r.URL.Query().Get(name)
+	if v == "" {
+		return decisions.Incident{}
+	}
+	incident, err := decisions.ParseIncident(v)
+	if err != nil {
+		q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/" + name, Detail: "ungültiger Wert"})
+	}
+	return incident
 }
 
 func (q *query) enum(name string, allowed ...string) string {
@@ -106,7 +119,6 @@ var (
 	eventTypePattern = regexp.MustCompile(`^schild\.[a-z]+\.[a-z_]+\.v1$`)
 	countryPattern   = regexp.MustCompile(`^[A-Z]{2}$`)
 	uuidPattern      = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	incidentPattern  = regexp.MustCompile(`^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`)
 )
 
 var outcomes = []string{decide.Passed, decide.Logged, decide.Blocked, decide.WouldBlock}
