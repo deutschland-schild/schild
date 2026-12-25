@@ -40,6 +40,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -178,6 +179,15 @@ func ShortDir(t testing.TB) string {
 
 const password = "korrekt-pferd-batterie"
 
+// refuseMultipathTCP ends a test that would listen in another way than schild. Its gateway
+// loses requests in a reload, and only on a kernel with Multipath TCP.
+func refuseMultipathTCP(t testing.TB) {
+	t.Helper()
+	if listen := (net.ListenConfig{}); listen.MultipathTCP() {
+		t.Fatal("this test listens with Multipath TCP, schild does not: go.work turns it off with godebug multipathtcp=0")
+	}
+}
+
 // New starts a harness.
 func New(t testing.TB, o Options) *Harness {
 	t.Helper()
@@ -189,6 +199,7 @@ func New(t testing.TB, o Options) *Harness {
 		// parallel test, which is the check wanted here (see the package
 		// comment).
 		t.Setenv("SCHILD_TEST_USES_CADDY", "1")
+		refuseMultipathTCP(t)
 	}
 	h := &Harness{T: t, Dir: o.Dir, Password: password, ModuleSettings: o.ModuleSettings}
 	switch {
