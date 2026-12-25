@@ -52,3 +52,14 @@ func TestOTLPSinkRefusesRedirect(t *testing.T) {
 		t.Fatalf("redirect target received %d requests, want 0", got)
 	}
 }
+
+func TestOTLPSeverity(t *testing.T) {
+	for outcome, want := range map[string]string{
+		"blocked": "WARN", "block": "WARN", "blocked_waf": "WARN", "rate_limited": "WARN",
+		"passed": "INFO", "observe": "INFO", "would_block": "INFO", "": "INFO",
+	} {
+		if _, got := otlpSeverity(outcome); got != want {
+			t.Errorf("%q: %s, want %s", outcome, got, want)
+		}
+	}
+}

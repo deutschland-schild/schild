@@ -280,6 +280,7 @@ func otlpInt(k string, v int64) otlpKeyValue {
 func otlpSeverity(outcome string) (int, string) {
 	switch {
 	case strings.HasPrefix(outcome, "blocked_"),
+		outcome == "blocked", outcome == "block", // events: a request, a scenario or a limit
 		outcome == "rate_limited",
 		outcome == "rejected_limit",
 		outcome == "fail_closed":

@@ -141,6 +141,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 - The dry run of a rate limit in the dashboard refuses a period such as `90s`, as the config and the API contract do.
 - When the time of the first start cannot be read at a start, it stays as noted. Before, the start noted itself, and the learning time of the block behaviour began again.
 - A change of the list of rate limits moves no counts to another limit. They lie under the limit now, not under its position.
+- Export over OTLP: the event of a blocked request, client or rate limit has the severity WARN. It had INFO.
 
 ### Upgrade
 

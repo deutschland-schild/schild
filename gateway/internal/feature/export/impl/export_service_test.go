@@ -136,7 +136,7 @@ func TestOTLPSink(t *testing.T) {
 		Path:    "/login",
 		Status:  403,
 		Score:   10,
-		Outcome: "blocked_waf",
+		Outcome: "blocked",
 		Rules:   []string{"942100"},
 		Summary: "SQLi blocked",
 	}})
@@ -238,7 +238,7 @@ func TestExporterNonBlockingOverflow(t *testing.T) {
 			ID:      "ev",
 			Time:    time.Now(),
 			Type:    "schild.request.blocked.v1",
-			Outcome: "blocked_waf",
+			Outcome: "blocked",
 		}})
 	}
 	if elapsed := time.Since(start); elapsed > 200*time.Millisecond {

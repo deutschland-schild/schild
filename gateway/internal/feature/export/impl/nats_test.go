@@ -220,7 +220,7 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 				Type:    "schild.request.blocked.v1",
 				IP:      "203.0.113.9",
 				Site:    "neos.example",
-				Outcome: "blocked_waf",
+				Outcome: "blocked",
 			}})
 			d.OnRequestServed(monitoring.ServedRequest{
 				Time:    time.Date(2026, 12, 17, 12, 30, 1, 0, time.UTC),
