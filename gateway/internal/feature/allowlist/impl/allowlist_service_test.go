@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -69,7 +70,7 @@ func listed(l allowlist.Allowlist, ip, website string) bool {
 
 func addStored(t *testing.T, st *store.Store, ip string) {
 	t.Helper()
-	e := &store.AllowEntry{IP: ip, Label: "test", Level: allowlist.AllowNoBlock, Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
+	e := &store.AllowEntry{IP: ip, Label: "test", Level: allowlist.AllowNoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
 	if err := st.AddAllow(t.Context(), e); err != nil {
 		t.Fatal(err)
 	}
@@ -252,8 +253,8 @@ func TestRefreshDNSAddsToTheList(t *testing.T) {
 func TestLookupDoesNotAllocate(t *testing.T) {
 	l := NewAllowlistState()
 	l.ReplaceEntries([]store.AllowEntry{
-		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock, Expires: "never"},
-		{ID: "b", Website: "shop.example", CIDR: "203.0.113.0/24", Label: "office", Level: allowlist.AllowNoBlock, Expires: "never"},
+		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock, Expires: allow.Never},
+		{ID: "b", Website: "shop.example", CIDR: "203.0.113.0/24", Label: "office", Level: allowlist.AllowNoBlock, Expires: allow.Never},
 	})
 	var asked allowlist.Allowlist = l
 	ip, now := netip.MustParseAddr("203.0.113.9"), time.Now()

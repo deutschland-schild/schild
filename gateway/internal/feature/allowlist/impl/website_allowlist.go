@@ -23,12 +23,13 @@ const WebsiteAllowlistKey = "website_allowlist_v1"
 
 var websiteHostPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
+const expiryRefused = "expires must be 'never' or an RFC 3339 timestamp in the future."
+
 func (s *AllowlistService) CheckWebsiteEntry(e allowlist.WebsiteAllowlistEntry, now time.Time) (checked allowlist.WebsiteAllowlistEntry, refusal string) {
 	e.IP = strings.TrimSpace(e.IP)
 	e.CIDR = strings.TrimSpace(e.CIDR)
 	e.Host = strings.ToLower(strings.TrimSpace(e.Host))
 	e.Label = strings.TrimSpace(e.Label)
-	e.Expires = strings.TrimSpace(e.Expires)
 
 	given := 0
 	for _, v := range []string{e.IP, e.CIDR, e.Host} {
@@ -57,15 +58,9 @@ func (s *AllowlistService) CheckWebsiteEntry(e allowlist.WebsiteAllowlistEntry, 
 	if e.Label == "" || len(e.Label) > contract.MaxAllowlistLabel || contractapi.Sanitize(e.Label, contract.MaxAllowlistLabel) != e.Label {
 		return e, "label must be 1 to 100 bytes without control characters."
 	}
-	if e.Expires == "" || e.Expires == "never" {
-		e.Expires = "never"
-		return e, ""
+	if e.Expires.Passed(now) {
+		return e, expiryRefused
 	}
-	expires, err := time.Parse(time.RFC3339, e.Expires)
-	if err != nil || !expires.After(now) {
-		return e, "expires must be 'never' or an RFC 3339 timestamp in the future."
-	}
-	e.Expires = expires.UTC().Format(time.RFC3339)
 	return e, ""
 }
 
@@ -77,7 +72,7 @@ func (s *AllowlistService) AddToWebsite(ctx context.Context, e allowlist.Website
 		return allowlist.WebsiteAllowlistEntry{}, err
 	}
 	now := time.Now().UTC()
-	list = slices.DeleteFunc(list, func(old allowlist.WebsiteAllowlistEntry) bool { return websiteEntryExpired(&old, now) })
+	list = slices.DeleteFunc(list, func(old allowlist.WebsiteAllowlistEntry) bool { return old.Expires.Passed(now) })
 	count := 0
 	for _, old := range list {
 		if old.Website == e.Website && old.SetBy == contractapi.SetByIntegration {
@@ -88,9 +83,6 @@ func (s *AllowlistService) AddToWebsite(ctx context.Context, e allowlist.Website
 		return allowlist.WebsiteAllowlistEntry{}, allowlist.ErrWebsiteAllowlistFull
 	}
 	e.ID, e.Level, e.CreatedAt, e.SetBy = "wa_"+msg.NewID()[:12], allowlist.AllowNoBlock, now, contractapi.SetByIntegration
-	if e.Expires == "" {
-		e.Expires = "never"
-	}
 	added := allowEntryOf(&e)
 	if err := s.storeWebsiteEntries(ctx, append(list, e), audit_log.One("allowlist.add", e.ID, e.Website, nil, added.AuditState())); err != nil {
 		return allowlist.WebsiteAllowlistEntry{}, err
@@ -124,7 +116,7 @@ func (s *AllowlistService) EntriesOfWebsite(ctx context.Context, website string)
 	now := time.Now().UTC()
 	var out []allowlist.WebsiteAllowlistEntry
 	for _, e := range list {
-		if e.Website == website && !websiteEntryExpired(&e, now) {
+		if e.Website == website && !e.Expires.Passed(now) {
 			out = append(out, e)
 		}
 	}
@@ -142,7 +134,7 @@ func (s *AllowlistService) unexpiredWebsiteEntries(ctx context.Context) []store.
 	now := time.Now().UTC()
 	out := make([]store.AllowEntry, 0, len(list))
 	for _, e := range list {
-		if e.Website != "" && !websiteEntryExpired(&e, now) {
+		if e.Website != "" && !e.Expires.Passed(now) {
 			out = append(out, allowEntryOf(&e))
 		}
 	}
@@ -184,12 +176,4 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allow
 func allowEntryOf(e *allowlist.WebsiteAllowlistEntry) store.AllowEntry {
 	return store.AllowEntry{ID: e.ID, Website: e.Website, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
 		Level: allowlist.AllowNoBlock, Expires: e.Expires, CreatedAt: e.CreatedAt, Source: e.SetBy}
-}
-
-func websiteEntryExpired(e *allowlist.WebsiteAllowlistEntry, now time.Time) bool {
-	if e.Expires == "" || e.Expires == "never" {
-		return false
-	}
-	t, err := time.Parse(time.RFC3339, e.Expires)
-	return err == nil && !now.Before(t)
 }

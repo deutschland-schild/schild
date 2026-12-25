@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -38,7 +39,7 @@ type EditsAllowlist interface {
 	// NewEntry returns an entry for the own address ip with the level
 	// AllowNoBlock, to be stored by the caller. ok is false when the allowlist
 	// does not take it.
-	NewEntry(ip netip.Addr, label, ttl string, now time.Time) (e *store.AllowEntry, ok bool)
+	NewEntry(ip netip.Addr, label string, ttl allow.TTL, now time.Time) (e *store.AllowEntry, ok bool)
 	// Reload puts the entries in schild.db and the config in force.
 	Reload(ctx context.Context) error
 }
@@ -53,7 +54,7 @@ func (noAllowlist) Lookup(netip.Addr, string, time.Time) OwnAddress { return Own
 
 func (noAllowlist) Overlaps(netip.Prefix, time.Time) bool { return false }
 
-func (noAllowlist) NewEntry(netip.Addr, string, string, time.Time) (*store.AllowEntry, bool) {
+func (noAllowlist) NewEntry(netip.Addr, string, allow.TTL, time.Time) (*store.AllowEntry, bool) {
 	return nil, false
 }
 

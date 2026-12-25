@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"sort"
@@ -8,23 +9,24 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 type AllowlistEntry struct {
-	ID        string   `json:"id"`
-	IP        string   `json:"ip,omitempty"`
-	CIDR      string   `json:"cidr,omitempty"`
-	Host      string   `json:"host,omitempty"`
-	Resolved  []string `json:"resolved,omitempty"`
-	Label     string   `json:"label"`
-	Level     string   `json:"level"`
-	Expires   string   `json:"expires"`
-	Expired   bool     `json:"expired"`
-	CreatedAt string   `json:"created_at"`
-	Source    string   `json:"source"`
+	ID        string       `json:"id"`
+	IP        string       `json:"ip,omitempty"`
+	CIDR      string       `json:"cidr,omitempty"`
+	Host      string       `json:"host,omitempty"`
+	Resolved  []string     `json:"resolved,omitempty"`
+	Label     string       `json:"label"`
+	Level     string       `json:"level"`
+	Expires   allow.Expiry `json:"expires"`
+	Expired   bool         `json:"expired"`
+	CreatedAt string       `json:"created_at"`
+	Source    string       `json:"source"`
 }
 
 type AllowlistPage struct {
@@ -109,11 +111,15 @@ func (s *AllowlistService) addForDashboard(w http.ResponseWriter, r *http.Reques
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
-	entry, errs := allowlist.RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: in.TTL}.Validate(time.Now().UTC())
+	ttl, notOne := allow.ParseTTL(cmp.Or(in.TTL, "never"))
+	entry, errs := allowlist.RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: ttl}.Validate(time.Now().UTC())
+	if errs == nil {
+		errs = map[string]string{}
+	}
+	if notOne != nil {
+		errs["ttl"] = notOne.Error()
+	}
 	if in.Level == allowlist.AllowBypassWAF && !in.ConfirmBypass {
-		if errs == nil {
-			errs = map[string]string{}
-		}
 		errs["confirm_bypass"] = "Bestätige, dass die Prüfung für diesen Absender ganz entfällt."
 	}
 	s.storeForDashboard(w, r, entry, errs)
@@ -129,10 +135,14 @@ func (s *AllowlistService) allowMyIP(w http.ResponseWriter, r *http.Request, c d
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
-	if in.TTL == "" {
-		in.TTL = "7d"
+	ttl, notOne := allow.ParseTTL(cmp.Or(in.TTL, "7d"))
+	entry, errs := allowlist.RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allowlist.AllowNoBlock, TTL: ttl}.Validate(time.Now().UTC())
+	if errs == nil {
+		errs = map[string]string{}
 	}
-	entry, errs := allowlist.RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allowlist.AllowNoBlock, TTL: in.TTL}.Validate(time.Now().UTC())
+	if notOne != nil {
+		errs["ttl"] = notOne.Error()
+	}
 	if len(errs) > 0 {
 		delete(errs, "ip")
 		dashboard.Invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)
@@ -172,9 +182,6 @@ func (s *AllowlistService) removeForDashboard(w http.ResponseWriter, r *http.Req
 func dashboardEntryOf(e allowlist.EntryInForce) AllowlistEntry {
 	view := AllowlistEntry{ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label, Level: e.Level, Expires: e.Expires,
 		Expired: e.Expired, CreatedAt: e.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"), Source: e.Source}
-	if view.Expires == "" {
-		view.Expires = "never"
-	}
 	for _, address := range e.Resolved {
 		view.Resolved = append(view.Resolved, address.String())
 	}

@@ -496,6 +496,8 @@ func TestAPIContract(t *testing.T) {
 	expect(t, h, "GET", "/allowlist/mine", nil, 200, "MyIP")
 	mine := decode[allowlist.AllowlistEntry](t, expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Mein Laptop", "ttl": "7d"}, 201, "AllowlistEntry"))
 	expect(t, h, "POST", "/allowlist", map[string]any{"cidr": "0.0.0.0/0", "label": "alle", "level": "no_block"}, 400, "Problem")
+	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Büro", "level": "no_block", "ttl": "1y"}, 400, "Problem")
+	expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Büro", "ttl": "1y"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Monitoring", "level": "bypass_waf"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Monitoring", "level": "bypass_waf", "confirm_bypass": true, "ttl": "30d"}, 201, "AllowlistEntry")
 	expect(t, h, "POST", "/allowlist", map[string]any{"host": "home.dyndns.example", "label": "Zuhause", "level": "no_block"}, 201, "AllowlistEntry")

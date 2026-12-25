@@ -6,13 +6,14 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // RequestedAllowlistEntry is what the dashboard or `schild allow` asks for, not checked yet.
 type RequestedAllowlistEntry struct {
-	IP, CIDR, Host, Label, Level, TTL string
+	IP, CIDR, Host, Label, Level string
+	TTL                          allow.TTL
 }
 
 var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)+[A-Za-z]{2,63}$`)
@@ -21,7 +22,7 @@ var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)+[A-Za-z
 var errRangeTooBroad = errors.New("range too broad (IPv4 at least /8, IPv6 at least /32)")
 
 // Validate returns the entry to store, or what is wrong by the name of the
-// field in the API (ip, cidr, host, label, level, ttl).
+// field in the API (ip, cidr, host, label, level).
 func (r RequestedAllowlistEntry) Validate(now time.Time) (*store.AllowEntry, map[string]string) {
 	errs := map[string]string{}
 	given := 0
@@ -33,7 +34,7 @@ func (r RequestedAllowlistEntry) Validate(now time.Time) (*store.AllowEntry, map
 	if given != 1 {
 		errs["ip"] = "exactly one of ip, cidr or host"
 	}
-	e := &store.AllowEntry{Label: r.Label, Level: r.Level, CreatedAt: now}
+	e := &store.AllowEntry{Label: r.Label, Level: r.Level, Expires: r.TTL.From(now), CreatedAt: now}
 	if r.IP != "" {
 		address, err := netip.ParseAddr(r.IP)
 		if err != nil {
@@ -66,31 +67,8 @@ func (r RequestedAllowlistEntry) Validate(now time.Time) (*store.AllowEntry, map
 	if r.Level != AllowNoBlock && r.Level != AllowBypassWAF {
 		errs["level"] = "no_block or bypass_waf"
 	}
-	expires, err := expiryFromTTL(r.TTL, now)
-	if err != nil {
-		errs["ttl"] = err.Error()
-	}
-	e.Expires = expires
 	if len(errs) > 0 {
 		return nil, errs
 	}
 	return e, nil
-}
-
-// expiryFromTTL takes 24h, 7d, 30d and never, and returns a time as RFC 3339 or "never".
-func expiryFromTTL(ttl string, now time.Time) (string, error) {
-	var duration time.Duration
-	switch ttl {
-	case "", "never":
-		return "never", nil
-	case "24h":
-		duration = 24 * time.Hour
-	case "7d":
-		duration = 7 * 24 * time.Hour
-	case "30d":
-		duration = 30 * 24 * time.Hour
-	default:
-		return "", errors.New("24h, 7d, 30d or never")
-	}
-	return msg.FormatTime(now.Add(duration)), nil
 }

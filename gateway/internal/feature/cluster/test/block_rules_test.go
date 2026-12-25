@@ -17,6 +17,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/allow"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
@@ -123,7 +124,7 @@ func TestHeldBlockStartsWhenTheAllowlistEntryEnds(t *testing.T) {
 	x := decisions.IncidentOfRecord("SSSS-AAA8")
 	a.Block(ip, x, 15*time.Minute)
 	b.H.WaitFor("web-2 runs the block", func() bool { return b.Blocked(ip) == x })
-	entry := &store.AllowEntry{IP: ip, Label: "for a while", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
+	entry := &store.AllowEntry{IP: ip, Label: "for a while", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
 	if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, entry); err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +432,7 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 	for ip, incident := range blocks {
 		a.Block(ip, incident, 15*time.Minute)
 		b.H.WaitFor("web-2 runs the block "+incident.String(), func() bool { return b.Blocked(ip) == incident })
-		e := &store.AllowEntry{IP: ip, Label: "for a while", Level: "no_block", Expires: "never", CreatedAt: time.Now(), Source: "dashboard"}
+		e := &store.AllowEntry{IP: ip, Label: "for a while", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
 		if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, e); err != nil {
 			t.Fatal(err)
 		}

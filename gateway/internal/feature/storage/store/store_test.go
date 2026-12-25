@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -82,7 +83,7 @@ func TestPrivacyAndRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = stored_events.InsertIncident(ctx, s, &stored_events.Incident{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), EventID: rows[1].ID, Time: now, IP: "203.0.113.42", Status: "blocked", Sources: []decisions.Source{decisions.CRS}})
-	_ = s.AddAllow(ctx, &store.AllowEntry{IP: "203.0.113.42", Label: "x", Level: "no_block", Expires: "never", CreatedAt: now, Source: "dashboard"})
+	_ = s.AddAllow(ctx, &store.AllowEntry{IP: "203.0.113.42", Label: "x", Level: "no_block", Expires: allow.Never, CreatedAt: now, Source: "dashboard"})
 
 	sum, err := stored_events.SummarizeIP(ctx, s, "203.0.113.42")
 	if err != nil || sum.Events != 2 || len(sum.Incidents) != 1 {

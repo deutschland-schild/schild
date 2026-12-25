@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/allow"
 )
 
 func check(t *testing.T, text string) (AllowlistConfig, error) {
@@ -59,7 +60,7 @@ func TestRefused(t *testing.T) {
 			}
 		})
 	}
-	entry := EntryConfig{IP: "203.0.113.42", Label: strings.Repeat("ü", 64), Level: "no_block", Expires: "never"}
+	entry := EntryConfig{IP: "203.0.113.42", Label: strings.Repeat("ü", 64), Level: "no_block", Expires: allow.Never}
 	a := AllowlistConfig{Entries: slices.Repeat([]EntryConfig{entry}, 1024)}
 	if err := a.Check(); err != nil {
 		t.Errorf("1024 entries: %v", err)

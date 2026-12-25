@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -135,12 +136,13 @@ func (s *Store) pruneAllow(ctx context.Context, now time.Time, expired func(ctx 
 	}
 	var gone []string
 	for rows.Next() {
-		var id, exp string
-		if err := rows.Scan(&id, &exp); err != nil {
+		var id string
+		var expires allow.Expiry
+		if err := rows.Scan(&id, &expires); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		if t, err := time.Parse(time.RFC3339, exp); err == nil && !t.After(now) {
+		if expires.Passed(now) {
 			gone = append(gone, id)
 		}
 	}

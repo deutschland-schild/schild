@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/allow"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/access_page"
@@ -170,7 +171,7 @@ func TestAccessAddressesAndOwnNetworks(t *testing.T) {
 	if r := e.do(t, "GET", "/wp-admin/", "", "", xff("203.0.113.9")); r.StatusCode != 200 {
 		t.Fatalf("listed network: %d", r.StatusCode)
 	}
-	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "198.51.100.20", Label: "büro", Level: allowlist.AllowNoBlock, Expires: "never"}})
+	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "198.51.100.20", Label: "büro", Level: allowlist.AllowNoBlock, Expires: allow.Never}})
 	if r := e.do(t, "GET", "/wp-admin/", "", "", xff("198.51.100.20")); r.StatusCode != 200 {
 		t.Fatalf("own network: %d", r.StatusCode)
 	}

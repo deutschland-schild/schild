@@ -1,11 +1,14 @@
 package impl
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/allow"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
@@ -13,16 +16,16 @@ import (
 
 // PortalAllowlistEntry is an own IP of a website as the integration API shows it.
 type PortalAllowlistEntry struct {
-	ID        string `json:"id"`
-	IP        string `json:"ip,omitempty"`
-	CIDR      string `json:"cidr,omitempty"`
-	Host      string `json:"host,omitempty"`
-	Label     string `json:"label"`
-	Level     string `json:"level"`
-	Expires   string `json:"expires"`
-	SetBy     string `json:"set_by"`
-	Removable bool   `json:"removable"`
-	Created   string `json:"created"`
+	ID        string       `json:"id"`
+	IP        string       `json:"ip,omitempty"`
+	CIDR      string       `json:"cidr,omitempty"`
+	Host      string       `json:"host,omitempty"`
+	Label     string       `json:"label"`
+	Level     string       `json:"level"`
+	Expires   allow.Expiry `json:"expires"`
+	SetBy     string       `json:"set_by"`
+	Removable bool         `json:"removable"`
+	Created   string       `json:"created"`
 }
 
 // portalAllowlist is the answer of listAllowlist.
@@ -58,8 +61,12 @@ func (s *AllowlistService) addForPortal(w http.ResponseWriter, r *http.Request, 
 	if !integrationapi.ReadBody(w, r, &req) {
 		return
 	}
-	entry, refusal := s.CheckWebsiteEntry(allowlist.WebsiteAllowlistEntry{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Host: req.Host, Label: req.Label, Expires: req.Expires,
+	expires, err := allow.ParseExpiry(cmp.Or(strings.TrimSpace(req.Expires), "never"))
+	entry, refusal := s.CheckWebsiteEntry(allowlist.WebsiteAllowlistEntry{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Host: req.Host, Label: req.Label, Expires: expires,
 		TokenID: c.KeyID, TokenLabel: c.KeyLabel, Actor: c.Actor}, time.Now())
+	if refusal == "" && err != nil {
+		refusal = expiryRefused
+	}
 	if refusal != "" {
 		integrationapi.Problem(w, http.StatusBadRequest, "invalid", refusal)
 		return

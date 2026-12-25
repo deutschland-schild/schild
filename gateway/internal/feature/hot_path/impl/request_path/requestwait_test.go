@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -172,7 +173,7 @@ func TestRequestLimitEveryMode(t *testing.T) {
 	}
 	t.Run("allowlist", func(t *testing.T) {
 		e, b, h := requestEnv(t, decide.ModeObserve, bodylimit.RequestLimits{MaxPerClient: 1, MaxPerNetwork: 10, Max: 100})
-		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: allowlist.AllowBypassWAF, Expires: "never"}})
+		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: allowlist.AllowBypassWAF, Expires: allow.Never}})
 		hold(t, e, b, h, "198.51.100.7", 1)
 		if w := answerOf(t, get(h, "198.51.100.7")); w.Code != http.StatusTooManyRequests {
 			t.Fatalf("%d", w.Code)

@@ -1,11 +1,13 @@
 package impl
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -16,12 +18,13 @@ import (
 
 // releaseRequest releases a client.
 type releaseRequest struct {
-	IP       string `json:"ip"`
-	Scenario string `json:"scenario,omitempty"`
-	LimitID  string `json:"limit_id,omitempty"`
-	Allow    string `json:"allow,omitempty"`
-	TTL      string `json:"ttl,omitempty"`
-	Label    string `json:"label,omitempty"`
+	IP       string    `json:"ip"`
+	Scenario string    `json:"scenario,omitempty"`
+	LimitID  string    `json:"limit_id,omitempty"`
+	Allow    string    `json:"allow,omitempty"`
+	TTL      string    `json:"ttl,omitempty"`
+	ttl      allow.TTL // TTL, checked
+	Label    string    `json:"label,omitempty"`
 }
 
 // releaseResult is what a release did.
@@ -49,14 +52,12 @@ func (s *DashboardService) releaseInput(w http.ResponseWriter, req *releaseReque
 	if req.Allow == "" {
 		req.Allow = "none"
 	}
-	if req.TTL == "" {
-		req.TTL = "7d"
-	}
 	var fe []dashboard.FieldError
 	if req.Allow != "none" && req.Allow != "exception" && req.Allow != "permanent" {
 		fe = append(fe, dashboard.FieldError{Pointer: "/allow", Detail: "none, exception oder permanent"})
 	}
-	if req.TTL != "24h" && req.TTL != "7d" && req.TTL != "30d" {
+	var err error
+	if req.ttl, err = allow.ParseTTL(cmp.Or(req.TTL, "7d")); err != nil || !req.ttl.IsLimited() {
 		fe = append(fe, dashboard.FieldError{Pointer: "/ttl", Detail: "24h, 7d oder 30d"})
 	}
 	if req.Scenario != "" && (&config.BehaviourScenarios{}).Get(req.Scenario) == nil {
@@ -83,14 +84,14 @@ func (s *DashboardService) releasePlanOf(w http.ResponseWriter, req releaseReque
 	case "exception":
 		p.exception = req.exception(ip, now)
 	case "permanent":
-		allow, ok := s.allowlist.NewEntry(ip, releaseLabel(req.Label), "never", now)
+		entry, ok := s.allowlist.NewEntry(ip, releaseLabel(req.Label), allow.Unlimited, now)
 		if !ok {
 			invalid(w, "Diese Adresse lässt sich nicht dauerhaft erlauben.")
 			return nil, false
 		}
-		allow.Source = "dashboard"
-		allow.ID = store.NewID("al_")
-		p.allow = allow
+		entry.Source = "dashboard"
+		entry.ID = store.NewID("al_")
+		p.allow = entry
 	}
 	return p, true
 }
@@ -105,8 +106,7 @@ func (r releaseRequest) exception(ip netip.Addr, now time.Time) *store.Exception
 	case r.LimitID != "":
 		srcs = []decisions.Source{decisions.RateLimit(r.LimitID)}
 	}
-	days := map[string]time.Duration{"24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour, "30d": 30 * 24 * time.Hour}[r.TTL]
-	return &store.Exception{IP: ip.String(), Sources: srcs, Expires: now.Add(days)}
+	return &store.Exception{IP: ip.String(), Sources: srcs, Expires: r.ttl.EndsAt(now)}
 }
 
 // releaseLabel is the label of the allowlist entry a release makes.

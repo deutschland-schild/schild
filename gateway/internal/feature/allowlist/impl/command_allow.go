@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -61,6 +62,10 @@ func runAllowCommand(args []string) error {
 	if target == "" {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")
 	}
+	lasts, err := allow.ParseTTL(*ttl)
+	if err != nil {
+		return fmt.Errorf("allow: ttl: %w", err)
+	}
 	st, al, err := outbox.Open(*cfgPath, *data)
 	if err != nil {
 		return err
@@ -73,7 +78,7 @@ func runAllowCommand(args []string) error {
 	case "rm":
 		return removeFromAllowlist(ctx, st, al, pos)
 	}
-	return addToAllowlist(ctx, st, al, target, allowlist.RequestedAllowlistEntry{Label: *label, Level: *level, TTL: *ttl})
+	return addToAllowlist(ctx, st, al, target, allowlist.RequestedAllowlistEntry{Label: *label, Level: *level, TTL: lasts})
 }
 
 func listAllowlist(ctx context.Context, st *store.Store) error {
@@ -104,7 +109,7 @@ func removeFromAllowlist(ctx context.Context, st *store.Store, al audit_log.Reco
 		}
 		for i := range es {
 			if es[i].ID == pos[0] {
-				rec.Add(audit_log.AuditEntry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: audit_log.CLI(command_line.Account()), Subject: es[i].ID, Before: allowState(&es[i])})
+				rec.Add(audit_log.AuditEntry{Action: "allowlist.remove", Operation: "cli:allow rm", Actor: audit_log.CLI(command_line.Account()), Subject: es[i].ID, Before: es[i].AuditState()})
 			}
 		}
 		return nil
@@ -138,24 +143,13 @@ func addToAllowlist(ctx context.Context, st *store.Store, al audit_log.RecordsCh
 		if err := st.AddAllow(ctx, e); err != nil {
 			return err
 		}
-		rec.Add(audit_log.AuditEntry{Action: "allowlist.add", Operation: "cli:allow", Actor: audit_log.CLI(command_line.Account()), Subject: e.ID, After: allowState(e)})
+		rec.Add(audit_log.AuditEntry{Action: "allowlist.add", Operation: "cli:allow", Actor: audit_log.CLI(command_line.Account()), Subject: e.ID, After: e.AuditState()})
 		return nil
 	}); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stdout, "allowed %s (%s) until %s, id %s - a running schild picks it up within a few seconds\n", target, e.Level, e.Expires, e.ID)
 	return nil
-}
-
-// allowState is what an audit entry records of an allowlist entry.
-func allowState(e *store.AllowEntry) map[string]any {
-	m := map[string]any{}
-	for k, v := range map[string]string{"ip": e.IP, "cidr": e.CIDR, "host": e.Host, "label": e.Label, "level": e.Level, "expires": e.Expires} {
-		if v != "" {
-			m[k] = v
-		}
-	}
-	return m
 }
 
 // sshClientIP returns the client address of the current SSH session.

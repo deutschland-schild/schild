@@ -5,14 +5,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 func TestLookupKnowsTheOwnAddresses(t *testing.T) {
 	own, foreign := netip.MustParseAddr("192.0.2.7"), netip.MustParseAddr("192.0.2.8")
-	ofOperator := store.AllowEntry{ID: "a", IP: own.String(), Label: "admin", Level: allowlist.AllowBypassWAF, Expires: "never"}
-	ofShop := store.AllowEntry{ID: "b", Website: "shop.example", IP: own.String(), Label: "office", Level: allowlist.AllowNoBlock, Expires: "never"}
+	ofOperator := store.AllowEntry{ID: "a", IP: own.String(), Label: "admin", Level: allowlist.AllowBypassWAF, Expires: allow.Never}
+	ofShop := store.AllowEntry{ID: "b", Website: "shop.example", IP: own.String(), Label: "office", Level: allowlist.AllowNoBlock, Expires: allow.Never}
 	for name, c := range map[string]struct {
 		entries []store.AllowEntry
 		client  netip.Addr

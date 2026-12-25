@@ -44,7 +44,6 @@ type CompiledAllowlistEntry struct {
 	store.AllowEntry
 	prefix   netip.Prefix // ip or cidr
 	resolved []netip.Addr // host entries
-	until    time.Time    // zero = never
 }
 
 type allowlistSnapshot struct{ entries []*CompiledAllowlistEntry }
@@ -87,12 +86,8 @@ func compileEntry(e store.AllowEntry) (*CompiledAllowlistEntry, error) {
 	if e.Level != allowlist.AllowNoBlock && e.Level != allowlist.AllowBypassWAF {
 		return nil, fmt.Errorf("level %q", e.Level)
 	}
-	if e.Expires != "" && e.Expires != "never" {
-		until, err := time.Parse(time.RFC3339, e.Expires)
-		if err != nil {
-			return nil, fmt.Errorf("expires: %w", err)
-		}
-		compiled.until = until
+	if e.Expires.Unreadable() {
+		return nil, fmt.Errorf("expires: %q", e.Expires)
 	}
 	return compiled, nil
 }
@@ -113,7 +108,7 @@ func (l *AllowlistState) MatchFor(addr netip.Addr, website string, now time.Time
 	operatorLevel, operatorMatch := "", (*CompiledAllowlistEntry)(nil)
 	var websiteMatch *CompiledAllowlistEntry
 	for _, e := range l.current.Load().entries {
-		if e.expired(now) {
+		if e.Expires.Passed(now) {
 			continue
 		}
 		if e.Website != "" && (website == "" || e.Website != website) {
@@ -159,7 +154,7 @@ func (l *AllowlistState) Overlaps(prefix netip.Prefix, now time.Time) bool {
 		return false
 	}
 	for _, e := range l.current.Load().entries {
-		if e.expired(now) {
+		if e.Expires.Passed(now) {
 			continue
 		}
 		if e.prefix.IsValid() && e.prefix.Overlaps(prefix) {
@@ -231,16 +226,12 @@ func (l *AllowlistState) refreshDNS(ctx context.Context) {
 func (l *AllowlistState) EntriesInForce(now time.Time) []allowlist.EntryInForce {
 	var inForce []allowlist.EntryInForce
 	for _, e := range l.current.Load().entries {
-		inForce = append(inForce, allowlist.EntryInForce{AllowEntry: e.AllowEntry, Resolved: e.resolved, Expired: e.expired(now)})
+		inForce = append(inForce, allowlist.EntryInForce{AllowEntry: e.AllowEntry, Resolved: e.resolved, Expired: e.Expires.Passed(now)})
 	}
 	return inForce
 }
 
 // Destruct has nothing to close. A StatePool takes only states that have it.
 func (*AllowlistState) Destruct() error { return nil }
-
-func (e *CompiledAllowlistEntry) expired(now time.Time) bool {
-	return !e.until.IsZero() && !now.Before(e.until)
-}
 
 var _ allowlist.Allowlist = (*AllowlistState)(nil)

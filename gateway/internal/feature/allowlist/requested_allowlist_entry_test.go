@@ -3,12 +3,14 @@ package allowlist
 import (
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/allow"
 )
 
 func TestValidate(t *testing.T) {
 	now := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
-	e, errs := RequestedAllowlistEntry{IP: "203.0.113.42", Label: "Meine IP", Level: AllowNoBlock, TTL: "7d"}.Validate(now)
-	if len(errs) != 0 || e.Expires != "2026-11-02T12:00:00Z" {
+	e, errs := RequestedAllowlistEntry{IP: "203.0.113.42", Label: "Meine IP", Level: AllowNoBlock, TTL: allow.SevenDays}.Validate(now)
+	if len(errs) != 0 || e.Expires.String() != "2026-11-02T12:00:00Z" {
 		t.Fatalf("%v %+v", errs, e)
 	}
 	for _, in := range []RequestedAllowlistEntry{
@@ -17,7 +19,6 @@ func TestValidate(t *testing.T) {
 		{IP: "1.2.3.4", CIDR: "1.2.3.0/24", Label: "x", Level: AllowNoBlock},
 		{IP: "1.2.3.4", Label: "", Level: AllowNoBlock},
 		{IP: "1.2.3.4", Label: "x", Level: "allow"},
-		{IP: "1.2.3.4", Label: "x", Level: AllowNoBlock, TTL: "1y"},
 		{Host: "not a host", Label: "x", Level: AllowNoBlock},
 	} {
 		if _, errs := in.Validate(now); len(errs) == 0 {

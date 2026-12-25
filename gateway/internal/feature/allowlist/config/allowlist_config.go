@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/allow"
 )
 
 // AllowlistConfig are the own addresses the operator writes into the config. In Caddy's
@@ -27,12 +28,12 @@ type AllowlistConfig struct {
 
 // EntryConfig is one own address for every website. It has exactly one of IP, CIDR and Host.
 type EntryConfig struct {
-	IP      string `json:"ip,omitempty"`
-	CIDR    string `json:"cidr,omitempty"`
-	Host    string `json:"host,omitempty"` // a DynDNS name
-	Label   string `json:"label"`
-	Level   string `json:"level"`   // no_block, or bypass_waf: requests are not checked at all
-	Expires string `json:"expires"` // never, or a time in UTC such as 2026-11-30T00:00:00Z
+	IP      string       `json:"ip,omitempty"`
+	CIDR    string       `json:"cidr,omitempty"`
+	Host    string       `json:"host,omitempty"` // a DynDNS name
+	Label   string       `json:"label"`
+	Level   string       `json:"level"`   // no_block, or bypass_waf: requests are not checked at all
+	Expires allow.Expiry `json:"expires"` // never, or a time in UTC such as 2026-11-30T00:00:00Z
 }
 
 const maxEntries = 1024
@@ -80,7 +81,7 @@ func (e *EntryConfig) check(entry string) error {
 	if !slices.Contains([]string{"no_block", "bypass_waf"}, e.Level) {
 		return invalid("level", "%q is not no_block or bypass_waf", e.Level)
 	}
-	if e.Expires != "never" && !timestampForm.MatchString(e.Expires) {
+	if !e.Expires.WellFormed() {
 		return invalid("expires", "%q is not never or a time such as 2026-11-30T00:00:00Z", e.Expires)
 	}
 	return nil
@@ -90,6 +91,4 @@ var (
 	ipForm   = regexp.MustCompile(`^[0-9A-Fa-f.:]{2,45}$`)
 	cidrForm = regexp.MustCompile(`^[0-9A-Fa-f.:]{2,45}/[0-9]{1,3}$`)
 	hostForm = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)+[A-Za-z]{2,63}$`)
-	// timestampForm is timestamp in contracts/common.schema.json.
-	timestampForm = regexp.MustCompile(`^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$`)
 )

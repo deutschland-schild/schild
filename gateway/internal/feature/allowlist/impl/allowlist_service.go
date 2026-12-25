@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
@@ -163,7 +164,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 
 // NewEntry checks an address another module wants to add, and returns the entry to
 // store. It stores nothing.
-func (s *AllowlistService) NewEntry(ip netip.Addr, label, ttl string, now time.Time) (*store.AllowEntry, bool) {
+func (s *AllowlistService) NewEntry(ip netip.Addr, label string, ttl allow.TTL, now time.Time) (*store.AllowEntry, bool) {
 	e, errs := allowlist.RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: allowlist.AllowNoBlock, TTL: ttl}.Validate(now)
 	return e, len(errs) == 0
 }

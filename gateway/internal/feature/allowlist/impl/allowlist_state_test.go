@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -17,12 +18,12 @@ func TestMatch(t *testing.T) {
 		return []netip.Addr{netip.MustParseAddr("198.51.100.99")}, nil
 	}
 	errs := l.ReplaceEntries([]store.AllowEntry{
-		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock, Expires: "never"},
-		{ID: "b", CIDR: "203.0.113.0/24", Label: "office", Level: allowlist.AllowNoBlock, Expires: "2026-10-27T00:00:00Z"},
-		{ID: "c", IP: "203.0.113.5", Label: "monitor", Level: allowlist.AllowBypassWAF, Expires: "never"},
-		{ID: "d", Host: "home.dyndns.example", Label: "home", Level: allowlist.AllowNoBlock, Expires: "never"},
-		{ID: "e", IP: "2001:db8::1", Label: "expired", Level: allowlist.AllowNoBlock, Expires: "2026-10-01T00:00:00Z"},
-		{ID: "bad", IP: "nope", Label: "x", Level: allowlist.AllowNoBlock, Expires: "never"},
+		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock, Expires: allow.Never},
+		{ID: "b", CIDR: "203.0.113.0/24", Label: "office", Level: allowlist.AllowNoBlock, Expires: allow.ExpiresAt(time.Date(2026, 10, 27, 0, 0, 0, 0, time.UTC))},
+		{ID: "c", IP: "203.0.113.5", Label: "monitor", Level: allowlist.AllowBypassWAF, Expires: allow.Never},
+		{ID: "d", Host: "home.dyndns.example", Label: "home", Level: allowlist.AllowNoBlock, Expires: allow.Never},
+		{ID: "e", IP: "2001:db8::1", Label: "expired", Level: allowlist.AllowNoBlock, Expires: allow.ExpiresAt(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC))},
+		{ID: "bad", IP: "nope", Label: "x", Level: allowlist.AllowNoBlock, Expires: allow.Never},
 	})
 	if len(errs) != 1 {
 		t.Fatalf("errs %v", errs)
@@ -55,8 +56,8 @@ func TestRefreshDNSWhileSet(t *testing.T) {
 		return []netip.Addr{netip.MustParseAddr("198.51.100.99")}, nil
 	}
 	entries := []store.AllowEntry{
-		{ID: "a", Host: "home.dyndns.example", Label: "home", Level: allowlist.AllowNoBlock, Expires: "never"},
-		{ID: "b", Host: "office.dyndns.example", Label: "office", Level: allowlist.AllowNoBlock, Expires: "never"},
+		{ID: "a", Host: "home.dyndns.example", Label: "home", Level: allowlist.AllowNoBlock, Expires: allow.Never},
+		{ID: "b", Host: "office.dyndns.example", Label: "office", Level: allowlist.AllowNoBlock, Expires: allow.Never},
 	}
 	l.ReplaceEntries(entries)
 	done := make(chan struct{})

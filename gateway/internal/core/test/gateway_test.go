@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
@@ -82,7 +83,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, errs := allowlist_contract.RequestedAllowlistEntry{IP: "203.0.113.77", Label: "CLI", Level: allowlist_contract.AllowBypassWAF, TTL: "24h"}.Validate(time.Now())
+	e, errs := allowlist_contract.RequestedAllowlistEntry{IP: "203.0.113.77", Label: "CLI", Level: allowlist_contract.AllowBypassWAF, TTL: allow.OneDay}.Validate(time.Now())
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}

@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -20,10 +22,11 @@ import (
 
 // unblockRequest unblocks an incident.
 type unblockRequest struct {
-	FalsePositive bool   `json:"false_positive"`
-	AllowIP       bool   `json:"allow_ip"`
-	AllowTTL      string `json:"allow_ttl"`
-	Note          string `json:"note"`
+	FalsePositive bool      `json:"false_positive"`
+	AllowIP       bool      `json:"allow_ip"`
+	AllowTTL      string    `json:"allow_ttl"`
+	allowTTL      allow.TTL // AllowTTL, checked
+	Note          string    `json:"note"`
 }
 
 // unblockPlan is the resolved state of one release of an incident: the
@@ -73,14 +76,12 @@ func (s *DashboardService) unblockRequest(w http.ResponseWriter, r *http.Request
 	if !decode(w, r, &req) {
 		return req, false
 	}
-	if req.AllowTTL == "" {
-		req.AllowTTL = "7d"
-	}
 	if len(req.Note) > 500 {
 		invalid(w, "Die Notiz ist zu lang.", dashboard.FieldError{Pointer: "/note", Detail: "höchstens 500 Zeichen"})
 		return req, false
 	}
-	if !slices.Contains([]string{"24h", "7d", "30d", "never"}, req.AllowTTL) {
+	var err error
+	if req.allowTTL, err = allow.ParseTTL(cmp.Or(req.AllowTTL, "7d")); err != nil {
 		invalid(w, "Ungültige Dauer.", dashboard.FieldError{Pointer: "/allow_ttl", Detail: "24h, 7d, 30d oder never"})
 		return req, false
 	}
@@ -179,7 +180,7 @@ func (s *DashboardService) unblockAllowEntry(in *stored_events.Incident, req unb
 	if !req.AllowIP || ipErr != nil || (shortened && !ip.Is4()) {
 		return nil
 	}
-	e, ok := s.allowlist.NewEntry(ip, "Vorfall "+in.Incident.String(), req.AllowTTL, now)
+	e, ok := s.allowlist.NewEntry(ip, "Vorfall "+in.Incident.String(), req.allowTTL, now)
 	if !ok {
 		return nil
 	}

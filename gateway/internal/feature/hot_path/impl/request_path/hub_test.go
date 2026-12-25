@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/decisions"
@@ -147,7 +148,7 @@ func TestHubEffectTable(t *testing.T) {
 			e, _ := hubEnv(t, c.mode, c.hit)
 			ip := "203.0.113.5"
 			if c.allow != "" {
-				e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: "never"}})
+				e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: allow.Never}})
 			}
 			if c.except {
 				wafOf(e.g).released.Add(netip.MustParseAddr(ip), []decisions.Source{request_inspection.CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))

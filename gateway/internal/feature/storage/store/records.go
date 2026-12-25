@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
@@ -60,7 +61,7 @@ type AllowEntry struct {
 	Host      string
 	Label     string
 	Level     string // no_block | bypass_waf
-	Expires   string // "never" or timestamp
+	Expires   allow.Expiry
 	CreatedAt time.Time
 	Source    string // config | dashboard | cli | integration
 }
@@ -69,9 +70,6 @@ type AllowEntry struct {
 // allowlist.remove).
 func (e *AllowEntry) AuditState() map[string]any {
 	m := map[string]any{"label": e.Label, "level": e.Level, "expires": e.Expires}
-	if e.Expires == "" {
-		m["expires"] = "never"
-	}
 	for k, v := range map[string]string{"ip": e.IP, "cidr": e.CIDR, "host": e.Host} {
 		if v != "" {
 			m[k] = v
