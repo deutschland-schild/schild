@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="10,000 clients at once, full queue, saturation"
+set -euo pipefail
+
+go test -count=1 -run TestBurstAckLatency -v ./internal/ingest

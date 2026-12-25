@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="One relay sends to many clients at once"
+#USAGE flag "--clients <n>" default="10000" help="How many clients"
+set -euo pipefail
+
+SCHILD_FANOUT_CLIENTS="$usage_clients" go test -count=1 -run TestFanout10k -v ./hub
