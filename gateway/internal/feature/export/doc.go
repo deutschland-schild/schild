@@ -29,5 +29,6 @@
 //
 //   - record: IP addresses are truncated, unless ip_mode says otherwise.
 //   - queue: when it is full, the record is dropped and counted (schild_export_dropped_total).
+//   - A record that could not be sent counts as dropped too. Nothing is sent twice.
 //   - worker: sends in batches (batch_size, flush_interval_ms).
 package export
