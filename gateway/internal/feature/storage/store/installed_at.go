@@ -20,6 +20,19 @@ func (s *Store) InstalledAt(ctx context.Context) time.Time {
 	return at
 }
 
+// NoteFirstStart notes at as the first start, unless one is noted. After a read error it
+// notes nothing: the learning time would begin again.
+func (s *Store) NoteFirstStart(ctx context.Context, at time.Time) error {
+	raw, err := s.GetOrNil(ctx, installedAtKey)
+	if err != nil {
+		return err
+	}
+	if noted, err := time.Parse(time.RFC3339, string(raw)); err == nil && !noted.IsZero() {
+		return nil
+	}
+	return s.SetInstalledAt(ctx, at)
+}
+
 func (s *Store) SetInstalledAt(ctx context.Context, at time.Time) error {
 	return s.Put(ctx, installedAtKey, []byte(at.UTC().Format(time.RFC3339)))
 }

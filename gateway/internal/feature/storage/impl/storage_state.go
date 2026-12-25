@@ -56,10 +56,8 @@ func OpenStorageState(core modules.SchildCore) (*StorageState, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open store in %s: %w", core.DataDir, err)
 	}
-	if ctx := context.Background(); database.InstalledAt(ctx).IsZero() {
-		if err := database.SetInstalledAt(ctx, time.Now()); err != nil {
-			core.Log.Warn("storage: the time of the first start was not noted, the next start tries again", "err", err)
-		}
+	if err := database.NoteFirstStart(context.Background(), time.Now()); err != nil {
+		core.Log.Warn("storage: the time of the first start was not noted, the next start tries again", "err", err)
 	}
 	s := &StorageState{core: core, database: database,
 		changedRetention: retention.LoadRuntimeConfig(context.Background(), database, core.Log),
