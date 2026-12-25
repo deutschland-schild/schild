@@ -45,7 +45,7 @@ func TestRuleListShowsEveryRunningCRSRule(t *testing.T) {
 	if crs < 200 {
 		t.Fatalf("%d CRS rules listed", crs)
 	}
-	if quiet == nil || quiet.Status != "active" || quiet.Msg == "" {
+	if quiet == nil || quiet.Status != rules.StatusActive || quiet.Msg == "" {
 		t.Fatalf("942100 %+v", quiet)
 	}
 	if code, body := h.API("GET", "/rules/crs/942131", nil); code != 404 {

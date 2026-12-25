@@ -171,7 +171,7 @@ func (s *DashboardService) ruleFiles(w http.ResponseWriter, r *http.Request, act
 func (s *DashboardService) listRules(w http.ResponseWriter, r *http.Request) {
 	q := &query{r: r}
 	repo, _ := rules.ParseRepository(q.enum("repository", "crs", "crowdsec", "local")) // none: every one
-	status := q.enum("status", rules.Statuses...)
+	status := enumOf(q, "status", rules.Statuses)
 	limit := q.limit()
 	if q.failed(w) || s.reposOff(w) {
 		return

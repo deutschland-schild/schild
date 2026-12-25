@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	cr "github.com/deutschland-schild/schild/contract/requests"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
@@ -219,7 +219,7 @@ func agentBlock(e *stored_events.EventRow, incident decisions.Incident) *behavio
 		return nil
 	}
 	d := body.Data
-	if d.Effect != agentapi.EffectBlock || d.Until == "" {
+	if d.Effect != rules.EffectBlock || d.Until == "" {
 		return nil
 	}
 	if d.Actor == "dashboard" {

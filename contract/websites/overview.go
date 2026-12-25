@@ -5,6 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/rules"
 )
 
 // Wire types of the website overview (v0.5, D36 addendum: modelled on
@@ -117,7 +118,7 @@ type Annotation struct {
 	Actor      string `json:"actor,omitempty"`
 	TokenLabel string `json:"token_label,omitempty"`
 	// Effect (D42): block or would_block on agent_block_set.
-	Effect string `json:"effect,omitempty"`
+	Effect rules.Effect `json:"effect,omitzero"`
 }
 
 // AnnotationList is OpenAPI AnnotationList (listAnnotations).

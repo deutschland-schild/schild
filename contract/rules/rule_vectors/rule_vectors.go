@@ -1,12 +1,22 @@
-package rules
+// Package rule_vectors runs the golden vectors of contract/rules (rule-effect.schema.json) for the
+// tools that check them. It is a package of its own because one of them asks the agent API, which
+// knows the rules itself.
+package rule_vectors
 
 import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
+
+// Schema is the name of the vector input schema.
+const Schema = "rule-effect"
+
+// MaxInputBytes of a rule-effect vector.
+const MaxInputBytes = 4 << 10
 
 // AgentWrite is the verdict on a token for a write of the agent API.
 type AgentWrite struct {
@@ -38,7 +48,7 @@ func RunVector(raw []byte) (any, error) {
 		return nil, err
 	}
 	str := func(k string) string { s, _ := v[k].(string); return s }
-	state := func(k string) State { s, _ := ParseState(str(k)); return s } // the schema knows the states
+	state := func(k string) rules.State { s, _ := rules.ParseState(str(k)); return s } // the schema knows the states
 	level := func(k string) allow.Level { l, _ := allow.ParseLevel(str(k)); return l }
 	flag := func(k string) bool { b, _ := v[k].(bool); return b }
 	num := func(k string) int64 {
@@ -49,23 +59,24 @@ func RunVector(raw []byte) (any, error) {
 		i, _ := x.Int64()
 		return i
 	}
-	in := func() Input {
-		return Input{Mode: str("mode"), State: state("state"), Origin: str("origin"), Disabled: flag("disabled"), DisabledBy: str("disabled_by"),
+	in := func() rules.Input {
+		origin, _ := rules.ParseOrigin(str("origin")) // the schema knows them
+		return rules.Input{Mode: str("mode"), State: state("state"), Origin: origin, Disabled: flag("disabled"), DisabledBy: str("disabled_by"),
 			SettlingUntil: num("settling_until"), Now: num("now")}
 	}
 	switch str("op") {
 	case "effect":
-		return Compute(in()), nil
+		return rules.Compute(in()), nil
 	case "request":
-		return Apply(Compute(in()), Request{SiteMode: str("site_mode"), Allow: level("allow"), Excepted: flag("excepted")}), nil
+		return rules.Apply(rules.Compute(in()), rules.Request{SiteMode: str("site_mode"), Allow: level("allow"), Excepted: flag("excepted")}), nil
 	case "repository":
-		return EffectOfRepository(state("state"), str("mode")), nil
+		return rules.EffectOfRepository(state("state"), str("mode")), nil
 	case "switch":
-		repository, err := ParseRepository(str("repository"))
+		repository, err := rules.ParseRepository(str("repository"))
 		if err != nil {
 			return nil, contract.Errf(contract.CodeSchema, "repository: %v", err)
 		}
-		return ApplySwitch(repository, state("config"), state("overlay"), str("overlay_by"), state("requested"), str("actor"), flag("reset")), nil
+		return rules.ApplySwitch(repository, state("config"), state("overlay"), str("overlay_by"), state("requested"), str("actor"), flag("reset")), nil
 	case "agent_write":
 		return CheckAgentWrite(str("scope"), str("operation")), nil
 	}

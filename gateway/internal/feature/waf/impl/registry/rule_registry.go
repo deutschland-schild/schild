@@ -358,7 +358,7 @@ func (r *RuleRegistry) repositoryHeader(id rules.Repository, mode string) (rules
 }
 
 // countStatus counts one rule of a repository by its status.
-func countStatus(c *ruleset.Counts, status string) {
+func countStatus(c *ruleset.Counts, status rules.Status) {
 	switch status {
 	case rules.StatusDisabled:
 		c.Disabled++
@@ -421,10 +421,10 @@ func (r *RuleRegistry) Rules(f ruleset.Filter) []ruleset.Rule {
 }
 
 // appendRules adds the rules of one repository that match the status filter.
-func (r *RuleRegistry) appendRules(out []ruleset.Rule, repository rules.Repository, entries []RepositoryRule, status, mode string, now time.Time, hits map[string]int64, total int64) []ruleset.Rule {
+func (r *RuleRegistry) appendRules(out []ruleset.Rule, repository rules.Repository, entries []RepositoryRule, status rules.Status, mode string, now time.Time, hits map[string]int64, total int64) []ruleset.Rule {
 	for _, e := range entries {
 		rl := r.rule(repository, e, mode, now, hits, total)
-		if status == "" || rl.Status == status {
+		if status.IsZero() || rl.Status == status {
 			out = append(out, rl)
 		}
 	}

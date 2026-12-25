@@ -13,6 +13,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
@@ -79,7 +80,7 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 	}
 	validate(t, "gateway-agent.openapi.yaml", "AgentBlockResult", w.Body.Bytes())
 	res := decodeResult(t, w.Body.Bytes())
-	if res.Effect != "block" || !res.Changed || res.Incident.IsZero() || res.Until == nil || res.ClientPseudonym == "" {
+	if res.Effect != rules.EffectBlock || !res.Changed || res.Incident.IsZero() || res.Until == nil || res.ClientPseudonym == "" {
 		t.Fatalf("result %+v", res)
 	}
 	if r := a.h.Visit("GET", "/produkte", attacker, "", ""); r.StatusCode != 403 {
@@ -133,7 +134,7 @@ func TestAgentBlockObserveRecordsWouldBlock(t *testing.T) {
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	w := a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600))
 	res := decodeResult(t, w.Body.Bytes())
-	if w.Code != 200 || res.Effect != "would_block" || res.Changed || res.LimitedBy != "gateway_observe" || res.Until != nil || !res.Incident.IsZero() || res.EventID == "" {
+	if w.Code != 200 || res.Effect != rules.EffectWouldBlock || res.Changed || res.LimitedBy != rules.LimitGatewayObserve || res.Until != nil || !res.Incident.IsZero() || res.EventID == "" {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	if r := a.h.Visit("GET", "/produkte", attacker, "", ""); r.StatusCode == 403 {

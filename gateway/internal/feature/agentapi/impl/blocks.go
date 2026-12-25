@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
@@ -213,7 +214,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	setBlockBudgetHeaders(w, d.budget(token.ID, cfg.BlockWritesPerHour, cfg.MaxAgentBlocks, now))
 	result.EventID = id
 	d.emit(id, events.BlockSet, now, data, event_log.Index{IP: evidence.ip.String(), Country: evidence.client.Geo.Country, ASN: evidence.client.Geo.ASN, Outcome: blockOutcome(*verdict.Effect),
-		Incident: result.Incident, Summary: "agent block " + *verdict.Effect})
+		Incident: result.Incident, Summary: "agent block " + verdict.Effect.String()})
 	writeJSON(w, result)
 }
 
@@ -529,8 +530,8 @@ func setBlockBudgetHeaders(w http.ResponseWriter, b contractapi.BlockBudget) {
 	w.Header().Set("X-Block-Cap-Running", strconv.Itoa(s.Running))
 }
 
-func blockOutcome(effect string) string {
-	if effect == contractapi.EffectWouldBlock {
+func blockOutcome(effect rules.Effect) string {
+	if effect == rules.EffectWouldBlock {
 		return "would_block"
 	}
 	return "blocked"

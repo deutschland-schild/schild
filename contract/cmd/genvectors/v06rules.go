@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/contract/rules/rule_vectors"
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
@@ -17,10 +17,10 @@ import (
 // replace the effect, switch, gateway_effect and agent_write ops of the
 // crowdsec-hub vectors and cover the same cases.
 func genRuleEffect(g *gen) {
-	const c = rules.Schema
+	const c = rule_vectors.Schema
 	ctx := vectors.Context{}
 	ok := func(name, desc string, m map[string]any) {
-		res, err := rules.RunVector(mustJSON(m))
+		res, err := rule_vectors.RunVector(mustJSON(m))
 		if err != nil {
 			panic(fmt.Sprintf("%s: %v", name, err))
 		}
@@ -137,7 +137,7 @@ func genRuleEffect(g *gen) {
 		g.add(c, name, false, code, desc, ctx, raw, decoded)
 	}
 	inv := func(name, desc string, m map[string]any) { bad(name, desc, contract.CodeSchema, mustJSON(m), m) }
-	bad("oversize", "Input above 4 KiB.", contract.CodeOversize, []byte(`{"op":"switch","x":"`+strings.Repeat("a", rules.MaxInputBytes)+`"}`), nil)
+	bad("oversize", "Input above 4 KiB.", contract.CodeOversize, []byte(`{"op":"switch","x":"`+strings.Repeat("a", rule_vectors.MaxInputBytes)+`"}`), nil)
 	bad("not-json", "Not JSON.", contract.CodeMalformed, []byte(`{"op":`), nil)
 	bad("duplicate-key", "Strict JSON: duplicate key.", contract.CodeMalformed, []byte(`{"op":"switch","op":"switch"}`), nil)
 	inv("unknown-op", "Unknown op.", map[string]any{"op": "delete"})

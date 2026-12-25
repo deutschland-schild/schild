@@ -9,12 +9,6 @@ package rules
 
 import "github.com/deutschland-schild/schild/contract/allow"
 
-// Schema is the name of the vector input schema.
-const Schema = "rule-effect"
-
-// MaxInputBytes of a rule-effect vector.
-const MaxInputBytes = 4 << 10
-
 // DefaultState is the state of a repository that neither the config nor the
 // settings overlay set: crs and local block, crowdsec detects.
 func DefaultState(repository Repository) State {
@@ -32,38 +26,6 @@ const (
 	ModeAutoblock = "autoblock"
 )
 
-// Origins of a rule.
-const (
-	OriginRelease  = "release"  // ships with the image
-	OriginUpdate   = "update"   // received while the gateway runs
-	OriginOperator = "operator" // the operator's own file
-)
-
-// Status of a rule.
-const (
-	StatusActive   = "active"
-	StatusSettling = "settling" // an update waits for settling_s
-	StatusDisabled = "disabled"
-)
-
-// Statuses lists every status in the order of the API enum.
-var Statuses = []string{StatusActive, StatusSettling, StatusDisabled}
-
-// Effects of a rule and of a repository.
-const (
-	EffectOff        = "off"
-	EffectDetect     = "detect"
-	EffectWouldBlock = "would_block"
-	EffectBlock      = "block"
-)
-
-// Why an effect is lower than what the rule would do.
-const (
-	LimitGatewayObserve   = "gateway_observe" // the test profile: nothing blocks
-	LimitRepositoryDetect = "repository_detect"
-	LimitSettling         = "settling"
-)
-
 // Who disabled a rule or set a repository state.
 const (
 	ByConfig    = "config"
@@ -76,7 +38,7 @@ const (
 type Input struct {
 	Mode       string // observe (test profile) | autoblock
 	State      State  // of the repository
-	Origin     string // release | update | operator
+	Origin     Origin
 	Disabled   bool
 	DisabledBy string // config | dashboard | agent, with Disabled
 	// SettlingUntil is the unix second an update has settled (0: none).
@@ -86,9 +48,9 @@ type Input struct {
 
 // Rule is what a rule does right now: the same for every request.
 type Rule struct {
-	Status     string `json:"status"`
-	Effect     string `json:"effect"`
-	LimitedBy  string `json:"limited_by,omitempty"`
+	Status     Status `json:"status"`
+	Effect     Effect `json:"effect"`
+	LimitedBy  Limit  `json:"limited_by,omitzero"`
 	DisabledBy string `json:"disabled_by,omitempty"`
 }
 
@@ -124,14 +86,6 @@ func Compute(in Input) Rule {
 	return r
 }
 
-// Actions of a matched rule on one request.
-const (
-	ActionNone       = "none"        // the rule does nothing here
-	ActionWouldBlock = "would_block" // the rule would block; its switch (Erkennen), a settling update, the test profile or an allowlist entry holds it back
-	ActionBlock      = "block"
-	ActionExcepted   = "excepted" // the rule would block, an unblock excepts this client
-)
-
 // Why a would_block request was passed.
 const (
 	WouldBlockGatewayObserve = "gateway_observe"
@@ -152,10 +106,10 @@ type Request struct {
 
 // Action is the verdict for one matched rule on one request.
 type Action struct {
-	Action           string `json:"action"`
-	Outcome          string `json:"outcome"`
-	Reason           string `json:"reason,omitempty"`
-	WouldBlockReason string `json:"would_block_reason,omitempty"`
+	Action           Verdict `json:"action"`
+	Outcome          string  `json:"outcome"`
+	Reason           Limit   `json:"reason,omitzero"`
+	WouldBlockReason string  `json:"would_block_reason,omitempty"`
 	// CountsAsHit is true only for a block that happened: nothing else may
 	// feed a behaviour counter, or a rule that only detects could lead to a
 	// block indirectly.
@@ -168,42 +122,50 @@ type Action struct {
 func Apply(r Rule, q Request) Action {
 	switch {
 	case q.Allow == allow.BypassWAF, r.Effect == EffectOff:
-		return Action{Action: ActionNone, Outcome: "passed"}
+		return Action{Action: VerdictNone, Outcome: "passed"}
 	case r.Effect == EffectDetect:
 		wb := WouldBlockSourceDetect
 		if r.LimitedBy == LimitSettling {
 			wb = WouldBlockSettling
 		}
-		return Action{Action: ActionWouldBlock, Outcome: "would_block", Reason: r.LimitedBy, WouldBlockReason: wb}
+		return Action{Action: VerdictWouldBlock, Outcome: "would_block", Reason: r.LimitedBy, WouldBlockReason: wb}
 	case q.Excepted:
-		return Action{Action: ActionExcepted, Outcome: "logged"}
+		return Action{Action: VerdictExcepted, Outcome: "logged"}
 	case r.Effect == EffectWouldBlock:
-		return Action{Action: ActionWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockGatewayObserve}
+		return Action{Action: VerdictWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockGatewayObserve}
 	case q.SiteMode == ModeObserve:
-		return Action{Action: ActionWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockSiteObserve}
+		return Action{Action: VerdictWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockSiteObserve}
 	case q.Allow == allow.NoBlock:
-		return Action{Action: ActionWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockAllowlist}
+		return Action{Action: VerdictWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockAllowlist}
 	}
-	return Action{Action: ActionBlock, Outcome: "blocked", CountsAsHit: true}
+	return Action{Action: VerdictBlock, Outcome: "blocked", CountsAsHit: true}
 }
 
 // RepositoryEffect says what a repository does on this gateway right now: its
 // state after the test profile. Settling rules are counted, not in here: they
 // are rules, not the repository.
 type RepositoryEffect struct {
-	Effect    string `json:"effect"`
-	LimitedBy string `json:"limited_by,omitempty"`
+	Effect    Effect `json:"effect"`
+	LimitedBy Limit  `json:"limited_by,omitzero"`
 }
 
 // EffectOfRepository computes effect and limited_by of a repository.
 func EffectOfRepository(state State, mode string) RepositoryEffect {
 	switch {
 	case state != StateBlock:
-		return RepositoryEffect{Effect: state.String()}
+		return RepositoryEffect{Effect: effectOf(state)}
 	case mode == ModeObserve:
 		return RepositoryEffect{Effect: EffectWouldBlock, LimitedBy: LimitGatewayObserve}
 	}
 	return RepositoryEffect{Effect: EffectBlock}
+}
+
+// effectOf is the effect of a repository that never blocks: that of its state.
+func effectOf(state State) Effect {
+	if state == StateDetect {
+		return EffectDetect
+	}
+	return EffectOff
 }
 
 // Switch is one evaluation of a repository's state.

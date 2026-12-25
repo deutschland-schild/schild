@@ -128,8 +128,9 @@ func (s *AgentAPIService) listRules(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	repository, err := rules.ParseRepository(q.Get("repository"))
-	f := ruleset.Filter{Repository: repository, Status: q.Get("status")}
-	if err != nil && q.Get("repository") != "" || f.Status != "" && !validStatus(f.Status) {
+	status, notOne := rules.ParseStatus(q.Get("status"))
+	f := ruleset.Filter{Repository: repository, Status: status}
+	if err != nil && q.Get("repository") != "" || notOne != nil && q.Get("status") != "" {
 		writeProblem(w, http.StatusBadRequest, "invalid", "repository is crs, crowdsec or local; status is active, settling or disabled.")
 		return
 	}
@@ -153,15 +154,6 @@ func (s *AgentAPIService) listRules(w http.ResponseWriter, r *http.Request) {
 		page.Items[i] = sanitizeRule(page.Items[i])
 	}
 	writeJSON(w, page)
-}
-
-func validStatus(s string) bool {
-	for _, x := range rules.Statuses {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *AgentAPIService) getRule(w http.ResponseWriter, r *http.Request) {

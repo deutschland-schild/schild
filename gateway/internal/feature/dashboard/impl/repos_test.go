@@ -224,7 +224,7 @@ func TestImageRulesNeedNoApproval(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	v := setState(t, h, "crowdsec", map[string]any{"state": "block"})
-	if v.Effect != rules.EffectBlock || v.LimitedBy != "" || v.Counts.Settling != 0 {
+	if v.Effect != rules.EffectBlock || !v.LimitedBy.IsZero() || v.Counts.Settling != 0 {
 		t.Fatalf("%+v", v)
 	}
 	if r := h.Visit("GET", hubAttack, "203.0.113.5", "", ""); r.StatusCode != 403 {

@@ -30,7 +30,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/contract/rules/rule_vectors"
 	"github.com/deutschland-schild/schild/contract/seclang"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/contract/verify"
@@ -238,7 +238,7 @@ func (r *Runner) Run(v *Vector) (Verdict, error) {
 	case "crowdsec-hub": // D39 (MVP-26)
 		result, verr = crowdsec.RunVector(raw)
 	case "rule-effect": // D73
-		result, verr = rules.RunVector(raw)
+		result, verr = rule_vectors.RunVector(raw)
 	case "crowdsec-set":
 		_, verr = crowdsec.ParseSet(raw)
 	case "envelope":

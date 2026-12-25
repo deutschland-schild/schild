@@ -89,8 +89,8 @@ type RepositoryView struct {
 	StateSetAt   *string          `json:"state_set_at,omitempty"`
 	StateSetBy   *TokenRef        `json:"state_set_by,omitempty"`
 	Differs      bool             `json:"differs"`
-	Effect       string           `json:"effect"`
-	LimitedBy    string           `json:"limited_by,omitempty"`
+	Effect       rules.Effect     `json:"effect"`
+	LimitedBy    rules.Limit      `json:"limited_by,omitzero"`
 	Origin       string           `json:"origin"`
 	Counts       Counts           `json:"counts"`
 	LastChangeAt *string          `json:"last_change_at,omitempty"`
@@ -105,9 +105,9 @@ type RepositoryView struct {
 // WebsiteState is the state one website sets for a repository
 // (RuleRepositoryWebsite), and what the repository does there.
 type WebsiteState struct {
-	Website string      `json:"website"`
-	State   rules.State `json:"state"`
-	Effect  string      `json:"effect"`
+	Website string       `json:"website"`
+	State   rules.State  `json:"state"`
+	Effect  rules.Effect `json:"effect"`
 }
 
 // RepositoryList is the answer of listRuleRepositories.
@@ -208,7 +208,7 @@ func (p RepositoryPatch) Check() (state rules.State, reset, ok bool) {
 // Filter of the rule list.
 type Filter struct {
 	Repository rules.Repository // none: every one
-	Status     string
+	Status     rules.Status     // none: every one
 }
 
 // Rule is one rule of the APIs.
@@ -218,10 +218,10 @@ type Rule struct {
 	Name          string           `json:"name,omitempty"`
 	Msg           string           `json:"msg,omitempty"`
 	Version       string           `json:"version,omitempty"`
-	Origin        string           `json:"origin"`
-	Status        string           `json:"status"`
-	Effect        string           `json:"effect"`
-	LimitedBy     string           `json:"limited_by,omitempty"`
+	Origin        rules.Origin     `json:"origin"`
+	Status        rules.Status     `json:"status"`
+	Effect        rules.Effect     `json:"effect"`
+	LimitedBy     rules.Limit      `json:"limited_by,omitzero"`
 	DisabledBy    string           `json:"disabled_by,omitempty"`
 	Hits24h       int64            `json:"hits_24h"`
 	MatchShare24h *float64         `json:"match_share_24h,omitempty"`

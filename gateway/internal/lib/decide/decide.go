@@ -69,7 +69,7 @@ func FirstReason(reasons ...string) string {
 // request (rules.Apply). A hit with action none is not handed in.
 type Hit struct {
 	Source           decisions.Source
-	Action           string // rules.Action*
+	Action           rules.Verdict
 	WouldBlockReason string
 }
 
@@ -104,12 +104,12 @@ func Decide(in Input) Output {
 	var reasons []string
 	for _, h := range in.Hits {
 		switch h.Action {
-		case rules.ActionBlock:
+		case rules.VerdictBlock:
 			block = append(block, h.Source)
-		case rules.ActionWouldBlock:
+		case rules.VerdictWouldBlock:
 			would = append(would, h.Source)
 			reasons = append(reasons, h.WouldBlockReason)
-		case rules.ActionExcepted:
+		case rules.VerdictExcepted:
 			excepted = append(excepted, h.Source)
 		}
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/verify"
 )
 
@@ -160,7 +161,7 @@ type RepositorySwitched struct {
 // dashboard (Actor dashboard, TargetKind address, no token, no evidence).
 type AgentBlockSet struct {
 	Actor      string             `json:"actor,omitempty"` // dashboard | agent; empty: agent
-	Effect     string             `json:"effect"`          // block | would_block
+	Effect     rules.Effect       `json:"effect"`          // block | would_block
 	Client     Client             `json:"client"`
 	KeyBits    int                `json:"key_bits"` // 32 or 64
 	DurationS  int                `json:"duration_s"`

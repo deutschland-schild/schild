@@ -304,7 +304,7 @@ func (s *Source) IsHub(baseID int) bool {
 
 // origin says where a rule comes from: release when its name and version are
 // in the image snapshot, else update.
-func (s *Source) origin(name, version string) string {
+func (s *Source) origin(name, version string) rules.Origin {
 	if v, ok := s.release[name]; ok && v == version {
 		return rules.OriginRelease
 	}

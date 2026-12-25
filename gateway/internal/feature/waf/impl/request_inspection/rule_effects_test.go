@@ -39,7 +39,7 @@ func TestHubDetectFeedsNoBehaviourCounter(t *testing.T) {
 func TestCRSInDetect(t *testing.T) {
 	a := &waf.Analysis{CRSBlock: true, Matches: []waf.Match{{ID: 941100, Source: waf.SourceCRS, Points: 5}}}
 	hits := NewInspector(rulesInDetect{}).applyRules(a, hot_path.RequestFacts{Start: time.Now(), Mode: decide.ModeAutoblock})
-	if got := countedRules(a.Matches); len(got) != 0 || len(hits) != 1 || hits[0].Action != rules.ActionWouldBlock || hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {
+	if got := countedRules(a.Matches); len(got) != 0 || len(hits) != 1 || hits[0].Action != rules.VerdictWouldBlock || hits[0].WouldBlockReason != rules.WouldBlockSourceDetect {
 		t.Fatalf("crs in detect: ids %v, hits %+v", got, hits)
 	}
 }

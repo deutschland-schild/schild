@@ -1,9 +1,11 @@
 package impl
 
 import (
+	"fmt"
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -57,6 +59,18 @@ func (q *query) enum(name string, allowed ...string) string {
 	}
 	q.errs = append(q.errs, dashboard.FieldError{Pointer: "#/query/" + name, Detail: "erlaubt: " + strings.Join(allowed, ", ")})
 	return ""
+}
+
+// enumOf is enum for a value with a type of its own.
+func enumOf[T fmt.Stringer](q *query, name string, vocabulary []T) (value T) {
+	names := make([]string, len(vocabulary))
+	for i, v := range vocabulary {
+		names[i] = v.String()
+	}
+	if i := slices.Index(names, q.enum(name, names...)); i >= 0 {
+		return vocabulary[i]
+	}
+	return value
 }
 
 func (q *query) time(name string) time.Time {

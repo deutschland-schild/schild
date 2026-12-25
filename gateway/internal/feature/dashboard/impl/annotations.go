@@ -169,7 +169,7 @@ func (s *DashboardService) agentBlockAnnotations(ctx context.Context, from, to t
 	for _, e := range rows {
 		var body struct {
 			Data struct {
-				Effect     string             `json:"effect"`
+				Effect     rules.Effect       `json:"effect"`
 				Incident   decisions.Incident `json:"incident"`
 				TokenLabel string             `json:"token_label"`
 			} `json:"data"`

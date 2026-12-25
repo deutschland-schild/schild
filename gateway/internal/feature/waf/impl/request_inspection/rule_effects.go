@@ -27,7 +27,7 @@ func (s *Inspector) applyRules(a *waf.Analysis, facts hot_path.RequestFacts) (hi
 	act := func(src decisions.Source, r rules.Rule) rules.Action {
 		q.Excepted = s.rules.Released(facts.Client, src, facts.Start)
 		x := rules.Apply(r, q)
-		if x.Action != rules.ActionNone {
+		if x.Action != rules.VerdictNone {
 			hits = append(hits, decide.Hit{Source: src, Action: x.Action, WouldBlockReason: x.WouldBlockReason})
 		}
 		return x
@@ -53,7 +53,7 @@ func (s *Inspector) applyRules(a *waf.Analysis, facts hot_path.RequestFacts) (hi
 		switch m.Source {
 		case waf.SourceCrowdsec:
 			x := act(CrowdsecSource(m.Hub.BaseID), effect(rules.RepoCrowdsec, m.Hub.BaseID))
-			if x.Action == rules.ActionNone {
+			if x.Action == rules.VerdictNone {
 				continue
 			}
 			m.Counts = x.CountsAsHit
