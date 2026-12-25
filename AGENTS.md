@@ -29,6 +29,7 @@ Rules for AI coding agents and human contributors working in this repository. Fo
 7. No unconfirmed partners, logos or claims. No real people from feedback on the website.
 8. Spec-driven & contracts first ([specs/README.md](specs/README.md), [specs/adr/README.md](specs/adr/README.md)): Tier 2/3 changes start with an agreed English RFC PR in `specs/rfcs/`; PRs changing shipped behaviour update the matching `specs/features/*.md` in the same PR; builders don't measure their own work; humans decide on security and kill criteria ([DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents)).
 9. Released images and binaries come from the CI pipeline ([docs/ops/release.md](docs/ops/release.md)), never from a local build. A local build is a test image for the architecture of your machine.
+10. **A feature that lies almost completely in one place, with more of it in others, is a smell. Report it and wait.** When you see that feature X is nearly complete in folder A, but parts of it also lie in B and C, tell the maintainer: what lies where (files), why it is there, and what you propose. Do not move it, work around it or build on it before the maintainer has decided. This holds for old code you come across and for code you are about to write.
 
 ## Commands
 
