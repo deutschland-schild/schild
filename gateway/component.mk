@@ -93,13 +93,13 @@ gateway-agent-deps: ## prove schild-agent links no Caddy, Coraza, WAF or dashboa
 	cd gateway && $(GO) test -count=1 -run TestNoProxyDependencies -v ./cmd/schild-agent
 
 gateway-image: ## docker build of schild:$(TAG), a dev build (test keys/profile allowed, never published); GATEWAY_GEO=dbip|fixture, TAGS=release, AGENT=1 adds schild-agent
-	$(DOCKER) build $(if $(GATEWAY_BUILDER),--builder $(GATEWAY_BUILDER)) -f gateway/Dockerfile --build-arg GEO=$(GATEWAY_GEO) --build-arg VERSION=$(VERSION) --build-arg TAGS=$(TAGS) $(if $(AGENT),--build-arg AGENT=$(AGENT)) -t schild:$(TAG) .
+	$(DOCKER) build $(if $(strip $(GATEWAY_BUILDER)),--builder $(GATEWAY_BUILDER)) -f gateway/Dockerfile --build-arg GEO=$(GATEWAY_GEO) --build-arg VERSION=$(VERSION) --build-arg TAGS=$(TAGS) $(if $(AGENT),--build-arg AGENT=$(AGENT)) -t schild:$(TAG) .
 
 gateway-smoke: ## the quickstart (deploy/quickstart) against schild:$(TAG): hardened start, health, dashboard on 127.0.0.1:8788
 	SMOKE_TMPDIR=$${SMOKE_TMPDIR:-$(CURDIR)/$(BIN_DIR)} gateway/deploy/release/smoke.sh schild:$(TAG)
 
 gateway-tarball: ## the release tarball of the builder's platform into bin/ (as the release workflow builds it)
-	$(if $(GATEWAY_BUILDER),BUILDX_BUILDER=$(GATEWAY_BUILDER) )gateway/deploy/release/tarball.sh $(VERSION) $$($(DOCKER) version -f '{{.Server.Arch}}') $(BIN_DIR) --build-arg GEO=$(GATEWAY_GEO)
+	$(if $(strip $(GATEWAY_BUILDER)),BUILDX_BUILDER=$(GATEWAY_BUILDER) )gateway/deploy/release/tarball.sh $(VERSION) $$($(DOCKER) version -f '{{.Server.Arch}}') $(BIN_DIR) --build-arg GEO=$(GATEWAY_GEO)
 
 gateway-deb: ## the Debian package of that tarball into bin/ (needs make gateway-tarball first)
 	arch=$$($(DOCKER) version -f '{{.Server.Arch}}'); gateway/deploy/release/deb.sh $(VERSION) $$arch $(BIN_DIR)/schild_$(VERSION)_linux_$$arch.tar.gz $(BIN_DIR)
