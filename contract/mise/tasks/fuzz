@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#MISE description="Fuzz the contract checkers, Go against Python"
+#MISE depends=[':python']
+#USAGE flag "--seed <seed>" default="42" help="The same seed gives the same run"
+#USAGE flag "--rules <n>" default="100000" help="SecLang rules"
+#USAGE flag "--vectors <n>" default="2000" help="Vectors per contract"
+set -euo pipefail
+
+tools=../contracts/tools
+scratch=../contracts/.check
+python=(../.venv/bin/python -I)
+mkdir -p "$scratch"
+
+# agree FOLDER: both sides give the same answers to the vectors in it.
+agree() {
+  # It fails on the broken vectors, as it should. What counts is that Python agrees.
+  go run ./cmd/contracts-check -contracts "$1" -out "$1/go.json" >/dev/null || true
+  "${python[@]}" "$tools/crosscheck.py" --contracts "$1" --go "$1/go.json" --agreement-only
+}
+
+"${python[@]}" "$tools/seclang_fuzz.py" --contracts ../contracts --seed "$usage_seed" --n "$usage_rules" --out "$scratch/seclang_fuzz.json"
+SCHILD_SECLANG_DIFF=$(cd "$scratch" && pwd)/seclang_fuzz.json go test -count=1 -run TestDifferential -v ./seclang | tail -3
+"${python[@]}" "$tools/vector_fuzz.py" --contracts ../contracts --seed "$usage_seed" --n "$usage_vectors" --out "$scratch/fuzz"
+agree "$scratch/fuzz"
+"${python[@]}" "$tools/audit_fuzz.py" --contracts ../contracts --seed "$usage_seed" --out "$scratch/fuzz-audit"
+agree "$scratch/fuzz-audit"

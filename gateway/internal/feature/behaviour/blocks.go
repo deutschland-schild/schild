@@ -1,233 +1,103 @@
 package behaviour
 
 import (
+	"context"
 	"net/netip"
-	"slices"
-	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
-// ---------------------------------------------------------------- blocks
-
-type blockState struct {
-	until     int64 // unix nanos; 0 = none
-	lastUntil int64
-	level     int
-	// ladder: the step an agent block replaced (FEAT-13); it stays for the next
-	// scenario block, which is on the ladder.
-	ladder    int
-	scenario  string
-	incident  string
-	eventID   string
-	started   int64
-	netClass  string
-	persisted bool // handed to Sink.Persist (and kept in long)
-	// taken: another node of the group decided this block and this node
-	// took it from the group's record (ApplyBlock). A node writes only the
-	// blocks it decided itself to its group.
-	taken bool
-}
-
-// Check runs before the WAF: an active block of the client key, then the
-// rate limits of the route. It never blocks allowlisted senders or trusted
-// proxies.
-func (e *Engine) Check(r *Request) Verdict {
-	key, bits := KeyOf(r.IP)
-	if !key.IsValid() || r.Allowlisted || r.TrustedProxy {
-		return Verdict{WouldRateLimit: e.observeLimits(r, key, bits, false).WouldRateLimit}
-	}
-	now := r.Time.UnixNano()
-	var v Verdict
-	e.blocks.with(key, false, func(b *blockState) {
-		if b == nil || b.until <= now {
-			return
-		}
-		if r.WebsiteAllowlisted && !IsManualScenario(b.scenario) {
-			return
-		}
-		if r.except("behaviour") || r.except(BlockSource(b.scenario)) {
-			return
-		}
-		v = Verdict{Block: true, Scenario: b.scenario, Until: time.Unix(0, b.until), Incident: b.incident}
-	})
-	if !v.Block {
-		// A kept block over 24 h whose table entry was evicted.
-		if lb, ok := e.longCheck(key, now); ok {
-			sc := strings.TrimPrefix(lb.ab.Source, "behaviour:")
-			if (!r.WebsiteAllowlisted || IsManualScenario(sc)) && !r.except("behaviour") && !r.except(BlockSource(sc)) {
-				v = Verdict{Block: true, Scenario: sc, Until: time.Unix(0, lb.until), Incident: lb.ab.Incident}
-			}
-		}
-	}
-	if v.Block {
-		return v
-	}
-	if r.WebsiteAllowlisted {
-		return Verdict{WouldRateLimit: e.observeLimits(r, key, bits, false).WouldRateLimit}
-	}
-	if dv := e.checkDistributed(e.cfg.Load(), r); dv.RateLimited {
-		return dv
-	}
-	return e.observeLimits(r, key, bits, true)
-}
-
-// ---------------------------------------------------------------- operator
-
-// Release ends every block of the client key of ip, resets its counters and
-// rate-limit buckets, and remembers the release time (hits before it show
-// as released). It returns the number of blocks that ended.
-func (e *Engine) Release(ip netip.Addr) int {
-	ended, _ := e.ReleaseIncidents(ip)
-	return ended
-}
-
-// ReleaseIncidents is Release and names the incidents of the blocks it
-// ended: on a node of a group each of them is lifted for the group.
-func (e *Engine) ReleaseIncidents(ip netip.Addr) (int, []string) {
-	key, _ := KeyOf(ip)
-	if !key.IsValid() {
-		return 0, nil
-	}
-	now := e.now().UnixNano()
-	ended := 0
-	var incidents []string
-	e.blocks.with(key, false, func(b *blockState) {
-		if b != nil && b.until > now {
-			ended++
-			b.until = now
-			incidents = append(incidents, b.incident)
-		}
-	})
-	incidents = append(incidents, e.longIncident(key, now))
-	if e.dropLong(key) && ended == 0 {
-		ended++
-	}
-	e.reportEnded(now, incidents...)
-	e.clients.delete(key)
-	for _, l := range e.cfg.Load().limits {
-		e.buckets.delete(bucketKey{key, l.idx})
-	}
-	e.released.with(key, true, func(t *int64) { *t = now })
-	var named []string
-	for _, in := range incidents {
-		if in != "" && !slices.Contains(named, in) {
-			named = append(named, in)
-		}
-	}
-	return ended, named
-}
-
-// BlockInfo describes a running block.
-type BlockInfo struct {
-	Scenario string
-	Since    time.Time
-	Until    time.Time
+// Block is a block of a client that runs.
+type Block struct {
+	// Key is the client: an IPv4 address or an IPv6 /64.
+	Key netip.Prefix
+	// Source is who set it: a scenario, an agent or a person at the dashboard.
+	Source       decisions.Source
+	Since, Until time.Time
+	// Level is the step of the ladder, NetClass the kind of network whose ladder
+	// it is, Duration the length of the whole block.
 	Level    int
-	Incident string
+	NetClass netclass.Class
+	Duration time.Duration
+	Incident decisions.Incident
 	EventID  string
-	// NetClass whose ladder set the duration, Duration the whole block and
-	// Persisted whether it is kept in schild.db (FEAT-05 amendment).
-	NetClass  string
-	Duration  time.Duration
+	// Persisted: it is kept over a restart.
 	Persisted bool
-	// Taken: another node of the group decided the block (blockState.taken).
+	// Taken: another gateway of the group decided it.
 	Taken bool
+	// Node is the gateway of the group that decided it as the group knows it, ""
+	// without a group; OnThisNode: it is this one. Blocks.Running fills them.
+	Node       string
+	OnThisNode bool
 }
 
-// ActiveBlock returns the running block of the client key of ip.
-func (e *Engine) ActiveBlock(ip netip.Addr) (BlockInfo, bool) {
-	key, _ := KeyOf(ip)
-	var bi BlockInfo
-	ok := false
-	if !key.IsValid() {
-		return bi, false
+// Blocks are the blocks of clients as the dashboard and the agent API see and
+// change them. On a gateway of a group every change is one for the group.
+//
+// The calls that end blocks take a function that stores the decision (audit
+// entry, lifts for the group) and run it while no other block of the client can
+// start, so that the store and the running blocks say the same. Its error is
+// theirs, and the blocks stay then.
+type Blocks interface {
+	// Running returns every block that runs here, newest first.
+	Running() []Block
+	RunningFor(client netip.Addr) (Block, bool)
+	// Kept returns the blocks that schild.db keeps over a restart, those that end first in
+	// front. One that is over stays among them until the next clean-up.
+	Kept(ctx context.Context) ([]events.ActiveBlock, error)
+	// Set starts a block with a new incident number. created is false when one
+	// of the client runs already: b is that one then, and it stays as it is.
+	Set(q NewBlock) (b Block, created bool)
+	// OfIncident returns the client of a block, invalid when none is known. live:
+	// it runs here or the group holds it.
+	OfIncident(incident decisions.Incident) (client netip.Addr, live bool)
+	// Lift ends one block. lifted: it ran here or the group held it. store may be
+	// nil when the lift is stored already.
+	Lift(incident decisions.Incident, store func() error) (lifted bool, err error)
+	// LiftWithOthers runs store with the incidents of all blocks of the client
+	// that has the block of incident, and ends the others; the one named ends
+	// with Lift. address is the one stored with the incident, "" for none.
+	LiftWithOthers(incident decisions.Incident, address string, store func(incidents []decisions.Incident) error) error
+	// Release ends all blocks of a client and forgets what was counted against
+	// it. store gets the incidents; ended is the number that ran here. The
+	// client is released even when store fails.
+	Release(client netip.Addr, store func(ended int, incidents []decisions.Incident) error) error
+	// Erase forgets the client (Art. 17 GDPR). store gets the incidents the group
+	// has to lift.
+	Erase(client netip.Addr, store func(incidents []decisions.Incident) error) error
+}
+
+// EndsBlocks is the same module for the allowlist: an address that becomes an
+// own one must not stay blocked.
+type EndsBlocks interface {
+	// EndBlocks ends the running blocks of the clients own is true for.
+	EndBlocks(own func(netip.Addr) bool)
+}
+
+// NewBlock is a block a person or an agent sets.
+type NewBlock struct {
+	Client netip.Addr
+	// By is decisions.Dashboard or decisions.Agent.
+	By       decisions.Source
+	NetClass netclass.Class
+	Duration time.Duration
+	EventID  string
+	Time     time.Time
+}
+
+// BlockKey is the client addr belongs to (Block.Key), invalid for an invalid
+// address.
+func BlockKey(addr netip.Addr) netip.Prefix {
+	addr = addr.Unmap()
+	if !addr.IsValid() {
+		return netip.Prefix{}
 	}
-	now := e.now().UnixNano()
-	e.blocks.with(key, false, func(b *blockState) {
-		if b != nil && b.until > now {
-			st := time.Unix(0, b.started).UTC()
-			bi, ok = BlockInfo{Scenario: b.scenario, Since: st, Until: time.Unix(0, b.until).UTC(), Level: b.level, Incident: b.incident, EventID: b.eventID,
-				NetClass: b.netClass, Duration: time.Unix(0, b.until).Sub(st.Truncate(time.Second)), Persisted: b.persisted, Taken: b.taken}, true
-		}
-	})
-	if !ok {
-		if lb, found := e.longCheck(key, now); found {
-			st, _ := time.Parse(time.RFC3339, lb.ab.Since)
-			bi, ok = BlockInfo{Scenario: strings.TrimPrefix(lb.ab.Source, "behaviour:"), Since: st, Until: time.Unix(0, lb.until).UTC(), Level: lb.ab.Level,
-				Incident: lb.ab.Incident, EventID: lb.eventID, NetClass: lb.ab.NetClass, Duration: time.Duration(lb.ab.DurationS) * time.Second, Persisted: true,
-				Taken: lb.taken}, true
-		}
+	if addr.Is4() {
+		return netip.PrefixFrom(addr, 32)
 	}
-	return bi, ok
-}
-
-// ReleasedSince reports whether the client key of ip was released after t.
-func (e *Engine) ReleasedSince(ip netip.Addr, t time.Time) bool {
-	key, _ := KeyOf(ip)
-	if !key.IsValid() {
-		return false
-	}
-	var at int64
-	e.released.with(key, false, func(v *int64) {
-		if v != nil {
-			at = *v
-		}
-	})
-	return at != 0 && at >= t.UnixNano()
-}
-
-// ActiveBlocks counts running blocks per scenario.
-func (e *Engine) ActiveBlocks() map[string]int {
-	now := e.now().UnixNano()
-	out := map[string]int{}
-	e.blocks.sweep(func(_ Key, b *blockState) bool {
-		if b.until > now {
-			out[b.scenario]++
-		}
-		return false
-	})
-	return out
-}
-
-// Counts24h returns hits and would-block hits of a scenario in the last 24 h.
-func (e *Engine) Counts24h(scenario string) (hits, would int) {
-	now := e.now()
-	return int(e.stats.sum("hit:"+scenario, now)), int(e.stats.sum("would:"+scenario, now))
-}
-
-// LimitMatched24h returns the requests that fell under a limit in the last
-// 24 h, over it or not (FEAT-05). A limit that is off counts nothing.
-func (e *Engine) LimitMatched24h(id string) int { return int(e.stats.sum("rlm:"+id, e.now())) }
-
-// LimitCounts24h returns requests over a limit and distinct client keys in
-// the last 24 h.
-func (e *Engine) LimitCounts24h(id string) (exceeded, clients int) {
-	now := e.now()
-	return int(e.stats.sum("rl:"+id, now)), int(e.stats.distinct("rlc:"+id, now) + 0.5)
-}
-
-// Sweep drops idle entries: clients idle longer than an hour (or the slow
-// login window), buckets that refilled, blocks a day after they ended.
-func (e *Engine) Sweep() {
-	now := e.now().UnixNano()
-	c := e.cfg.Load()
-	idle := int64(time.Hour)
-	if s := int64(c.thr[config.ScenarioLoginBruteforce].SlowWindowS) * int64(time.Second); s > idle {
-		idle = s
-	}
-	e.clients.sweep(func(_ Key, s *clientState) bool { return now-s.seen > idle })
-	e.buckets.sweep(func(_ bucketKey, b *bucket) bool { return now-b.last > int64(24*time.Hour) })
-	// A block that runs is never dropped: one set by hand or by an agent has
-	// no ladder memory (lastUntil 0) and went with the first sweep.
-	e.blocks.sweep(func(_ Key, b *blockState) bool { return b.until <= now && now-b.lastUntil > int64(repeatMemory) })
-	e.sweepLong(now)
-	e.released.sweep(func(_ Key, t *int64) bool { return now-*t > int64(30*24*time.Hour) })
-	e.sweepDistributed(time.Unix(0, now))
-}
-
-// Sizes reports the number of entries per table (tests, metrics).
-func (e *Engine) Sizes() (clients, buckets, blocks int) {
-	return e.clients.len(), e.buckets.len(), e.blocks.len()
+	p, _ := addr.WithZone("").Prefix(64)
+	return p
 }

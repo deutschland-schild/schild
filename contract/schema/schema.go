@@ -2,7 +2,7 @@
 // validates generic JSON values (from jsonx.Parse) against them.
 //
 // schema/files is a byte-for-byte copy of contracts/*.schema.json made by
-// `make contracts-sync`; TestEmbeddedInSync fails when they drift.
+// `mise run //contract:sync`; TestEmbeddedInSync fails when they drift.
 package schema
 
 import (
@@ -39,7 +39,7 @@ const (
 	Stream     = "stream"
 	Events     = "events"
 	Results    = "results"
-	ConfigSite = "config/schild"
+	Settings   = "config/settings"
 	ConfigLab  = "config/lab"
 	commonName = "common"
 	// v0.3 (host-check.md)

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/waiting-page.schema.json",
   "title": "Waiting page decision input (v0.5, D37, MVP-23 step 1)",
-  "description": "Input of the waiting-page vectors: one fail-closed request as the gateway sees it (fail-closed reason, waiting_page.enabled, method, the request headers the decision reads, Host, the D36 website id it resolved to, the per-response jitter draw). The result is {answer, variant, language, retry_after, refresh, body, site_name, marker, problem_code} (marker and problem_code since the D37 amendment of 2026-10-29; contract/waitingpage.Decide, rules in waiting-page.md). Header values are the field values as received (a repeated header joined with \", \"); absent = not sent. Never sent anywhere.",
+  "description": "Input of the waiting-page vectors: one fail-closed request as the gateway sees it (fail-closed reason, hot_path.waiting_page, method, the request headers the decision reads, Host, the D36 website id it resolved to, the per-response jitter draw). The result is {answer, variant, language, retry_after, refresh, body, site_name, marker, problem_code} (marker and problem_code since the D37 amendment of 2026-10-29; contract/waitingpage.Decide, rules in waiting-page.md). Header values are the field values as received (a repeated header joined with \", \"); absent = not sent. Never sent anywhere.",
   "type": "object",
   "additionalProperties": false,
   "required": ["fail_closed", "enabled", "method", "headers", "host", "jitter_draw"],

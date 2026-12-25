@@ -1,0 +1,25 @@
+{
+  "contract": "rule-effect",
+  "description": "Off to detect loads the rules: a rebuild.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"op\":\"switch\",\"overlay\":\"off\",\"repository\":\"crowdsec\",\"requested\":\"detect\"}",
+  "input_decoded": {
+    "op": "switch",
+    "overlay": "off",
+    "repository": "crowdsec",
+    "requested": "detect"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "state": "detect",
+      "source": "dashboard",
+      "changed": true,
+      "rebuild": true,
+      "differs": false,
+      "refused": false
+    }
+  }
+}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/storage-bounds.schema.json",
   "title": "Storage bounds decision input (v0.5, D38)",
-  "description": "Input of the storage-bounds vectors: one decision of the gateway's storage bounds (contract/storage, rules in storage-bounds.md). op check_due: is a size-cap pass due; op cap_pass: which rows of schild.db the size cap deletes and in which order; op disk_budget: does the sum of the configured bounds fit the file system of storage.path; op incident_aggregate: incident numbers and aggregated incidents of a series of blocked requests; op disk_projection: the MVP-21 hint disk_fill_projection. Sizes are bytes, times unix milliseconds. Never sent anywhere.",
+  "description": "Input of the storage-bounds vectors: one decision of the gateway's storage bounds (contract/storage, rules in storage-bounds.md). op check_due: is a size-cap pass due; op cap_pass: which rows of schild.db the size cap deletes and in which order; op disk_budget: does the sum of the configured bounds fit the file system of data_dir; op incident_aggregate: incident numbers and aggregated incidents of a series of blocked requests; op disk_projection: the MVP-21 hint disk_fill_projection. Sizes are bytes, times unix milliseconds. Never sent anywhere.",
   "oneOf": [
     { "$ref": "#/$defs/checkDue" },
     { "$ref": "#/$defs/capPass" },
@@ -12,7 +12,7 @@
   ],
   "$defs": {
     "bytes": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-    "maxSizeMB": { "description": "retention.max_size_mb of schild.yaml.", "type": "integer", "minimum": 10, "maximum": 100000 },
+    "maxSizeMB": { "description": "storage.retention.max_size_mb.", "type": "integer", "minimum": 10, "maximum": 100000 },
     "checkDue": {
       "type": "object",
       "additionalProperties": false,
@@ -64,8 +64,8 @@
         "max_size_mb": { "$ref": "#/$defs/maxSizeMB" },
         "metrics_bound_bytes": { "description": "monitoring.MetricsBoundBytes for the configured keep and website count (0 with monitoring off).", "$ref": "#/$defs/bytes" },
         "requests_max_size_mb": { "description": "monitoring.requests.max_size_mb, 0 with the request ring off.", "type": "integer", "minimum": 0, "maximum": 4096 },
-        "body_spool_bytes": { "description": "D41: waf.body.max_in_flight_bytes, the temp space of bodies under storage.path. Absent: not counted.", "$ref": "#/$defs/bytes" },
-        "fs_total_bytes": { "description": "Size of the file system of storage.path (statfs f_blocks x f_frsize).", "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "body_spool_bytes": { "description": "D41: hot_path.body.max_in_flight_bytes, the temp space of bodies under data_dir. Absent: not counted.", "$ref": "#/$defs/bytes" },
+        "fs_total_bytes": { "description": "Size of the file system of data_dir (statfs f_blocks x f_frsize).", "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
         "fs_avail_bytes": { "description": "Bytes available to schild on it (statfs f_bavail x f_frsize).", "$ref": "#/$defs/bytes" },
         "schild_used_bytes": { "description": "What the bounded files already occupy: schild.db, metrics.db, both WALs and the request ring segments.", "$ref": "#/$defs/bytes" }
       }

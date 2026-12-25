@@ -11,7 +11,7 @@ tests/testlab/measure/group/hardening/run.sh --only s1,s5    # single scenarios
 
 Needs Go, Python 3 and, for scenario 6, `cc` on macOS. It builds into a temporary directory: a development `schild`, the helper `tool`, the clock shim and `schild` of the commit before HEAD (`OLD_REV=COMMIT` picks another; from `git archive`, the checkout is not touched). Real `schild run` processes on 127.0.0.1, ports 19190 to 19500 (`--port0 N` moves them). Per scenario a file `$OUT/<scenario>.json` (default `/tmp/sg27h-out`); the results file is written from every scenario file found there, so a single scenario can be run again without losing the others. `--keep` keeps the data directories (`/tmp/sg27h-*`), `--quick` shortens load and rounds for work on the harness. Seed 27: client addresses of the load, the nodes that are killed, the moments of a kill.
 
-No call leaves the machine: the CrowdSec Hub and the crawler ranges are off in every `schild.yaml`.
+No call leaves the machine: the CrowdSec Hub and the crawler ranges are off in the config of every gateway. An `OLD_REV` is a release (it gets its settings in `schild.yaml`) or a commit from the time since the Caddyfile is the only configuration; the commits between 0.1.0-alpha.17 and that change do not start here.
 
 ## Scenarios
 

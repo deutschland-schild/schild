@@ -20,6 +20,7 @@
     "inbound_anomaly_threshold": 8,
     "config_paranoia_level": 1,
     "config_inbound_anomaly_threshold": 5,
+    "fixed": [],
     "livewire_exception": true,
     "version": "4.20.0"
   }

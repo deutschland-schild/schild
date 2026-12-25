@@ -5,18 +5,12 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bots"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
 // The bot-catalogue and bot-match vectors cover the rules; this checks that
-// the option defaults equal those of schild.yaml and that the valid
-// catalogues of the vectors load with Parse.
-func TestDefaultsAndParse(t *testing.T) {
-	var b config.Bots
-	if bots.DefaultOptions.Ranges != b.RangesOn() || bots.DefaultOptions.FCrDNS != b.FCrDNSOn() {
-		t.Fatalf("defaults %+v vs schild.yaml", bots.DefaultOptions)
-	}
+// the valid catalogues of the vectors load with Parse.
+func TestParse(t *testing.T) {
 	files, _ := filepath.Glob("../../contracts/vectors/bot-catalogue/valid/*.json")
 	if len(files) == 0 {
 		t.Skip("vectors not present")

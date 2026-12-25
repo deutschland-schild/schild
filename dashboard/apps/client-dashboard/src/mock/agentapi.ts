@@ -1,17 +1,17 @@
 /**
  * Mock of the agent API switch (D103): getAgentAPI, setAgentAPI and the tokens of listAgentCalls. The value
- * of the dashboard wins over the one of schild.yaml until it is reset; a busy port answers 409 `conflict`
+ * of the dashboard wins over the one of the configuration until it is reset; a busy port answers 409 `conflict`
  * with the sentence of the gateway and leaves the switch as it was. Mock mode and tests only.
  */
 import type { HttpHandler } from 'msw'
-import type { AgentAPIState, AgentTokenInfo } from '@/api/agentapi'
+import type { AgentAPISwitch, AgentTokenInfo } from '@/api/agentapi'
 import type { WebsiteHandlerTools } from './websites'
 import { http, HttpResponse } from 'msw'
 
 export interface AgentApiMock {
-  /** agent_api.enabled of schild.yaml (on by default, D103). */
+  /** agentapi.enabled of the configuration (on by default, D103). */
   configEnabled: boolean
-  /** What the dashboard set; null while schild.yaml decides. */
+  /** What the dashboard set; null while the configuration decides. */
   override: { enabled: boolean, updated_at: string, actor: string } | null
   listen: string
   /** The port of the listener is in use: switching on fails, and an enabled API does not listen. */
@@ -33,19 +33,19 @@ export function createAgentApiState(scenario: string, t0: number): AgentApiMock 
   return { configEnabled: true, override: null, listen: '127.0.0.1:8789', portBusy: false, tokens }
 }
 
-/** enabled false in schild.yaml is final; otherwise the value of the dashboard holds. */
+/** enabled false in the configuration is final; otherwise the value of the dashboard holds. */
 const effective = (m: AgentApiMock) => m.configEnabled && (m.override?.enabled ?? true)
 
 const active = (m: AgentApiMock, now: number) => m.tokens.filter(t => !t.revoked_at && Date.parse(t.expires_at) > now)
 
-export function agentApiView(m: AgentApiMock, now: number): AgentAPIState {
+export function agentApiView(m: AgentApiMock, now: number): AgentAPISwitch {
   const enabled = effective(m)
   const dashboard = m.configEnabled && !!m.override
   const valid = active(m, now)
   return {
     enabled,
     config_enabled: m.configEnabled,
-    state_source: dashboard ? 'dashboard' : 'config',
+    source: dashboard ? 'dashboard' : 'config',
     listen: m.listen,
     listening: enabled && !m.portBusy,
     ...(enabled && m.portBusy ? { error: `listen tcp ${m.listen}: bind: address already in use` } : {}),
@@ -70,7 +70,7 @@ export function agentApiHandlers(t: WebsiteHandlerTools): HttpHandler[] {
         return problem(400, 'invalid', 'Entweder enabled oder reset: true.', [{ pointer: '/enabled', detail: 'genau eines von enabled und reset' }])
       const m = mock()
       if (body.enabled === true && !m.configEnabled)
-        return problem(409, 'config_limit', 'Die Agent-API ist in schild.yaml ausgeschaltet (agent_api.enabled: false) und lässt sich nur dort wieder einschalten.')
+        return problem(409, 'config_limit', 'Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agentapi) und lässt sich nur dort wieder einschalten.')
       const next = reset ? m.configEnabled : body.enabled as boolean
       const was = effective(m)
       if (next && !was && m.portBusy)

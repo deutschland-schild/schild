@@ -1,0 +1,67 @@
+# TEST ONLY: config/t1/api plus the server check with its agent listener (docker-compose.t1.agents.yaml). See ../../README.md.
+{
+	auto_https off
+	log {
+		format json
+	}
+	servers {
+		trusted_proxies static 10.66.17.5/32 10.66.20.0/28
+		client_ip_headers X-Forwarded-For
+	}
+	schild {
+		profile test
+		node_name site-api
+		data_dir /var/lib/schild
+		dashboard {
+			listen 0.0.0.0:8788
+			allowed_hosts gateway schild-api
+		}
+		servercheck {
+			report_dir /var/lib/schild/host-check
+			keep_reports 30
+			agents {
+				enabled on
+				listen 0.0.0.0:8790
+				tls_cert /run/schild/agent-tls/cert.pem
+				tls_key /run/schild/agent-tls/key.pem
+				interval_minutes 5
+				enrolment_code_minutes 30
+				keys {
+					keyid test-agent-a
+					public_key ed25519:k4Jo2i0t1jM/ypQ8qdG7m7mjuj/vAt6SWtdc0tTr3RM=
+					hostname smoke-agent-a
+				}
+				keys {
+					keyid test-agent-c
+					public_key ed25519:w1LqGJnMxNQO7Ndxepv5elItYscixqBb6AkGZ1qeRtM=
+					hostname old-app
+					revoked on
+				}
+			}
+		}
+		metrics {
+			listen 0.0.0.0:9101
+		}
+		hot_path {
+			request_body_limit_bytes 13107200
+		}
+		waf {
+			eval_timeout_ms 1000
+		}
+		storage {
+			retention {
+				raw_ip_days 7
+				events_days 14
+			}
+		}
+	}
+}
+
+http://:8080 {
+	schild
+	reverse_proxy http://site-api:8080 {
+		transport http {
+			response_header_timeout 30s
+		}
+	}
+}

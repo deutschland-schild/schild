@@ -12,7 +12,7 @@ import (
 // D37 (initiator, 2026-10-29; MVP-23 step 1, an MVP-19 addendum): the
 // waiting page. Which fail-closed 503 gets it, the Retry-After range, the
 // language from Accept-Language and the website name shown. Appended after
-// the D36 amendment vectors; schild.yaml waiting_page in genSiteConfigV05WaitingPage.
+// the D36 amendment vectors; waiting_page in genSiteConfigV05WaitingPage.
 
 // Header sets as current browsers send them (Chrome, Firefox).
 const (
@@ -118,7 +118,7 @@ func genWaitingPage(g *gen) {
 	ok("panic-unchanged", "D37: a recovered panic keeps its answer (with incident number for the operator).", m, unchanged)
 	m = in("waf_busy", "GET", nav(""), 0)
 	m["enabled"] = false
-	ok("disabled-unchanged", "D37: waiting_page.enabled false: the answer before D37 (block page or problem by Accept, Retry-After 5).", m, unchanged)
+	ok("disabled-unchanged", "D37: hot_path.waiting_page false: the answer before D37 (block page or problem by Accept, Retry-After 5).", m, unchanged)
 
 	// Accept-Language -> language.
 	lang := func(name, desc, al, want string) {
@@ -191,20 +191,4 @@ func genWaitingPage(g *gen) {
 	bad("extra-field", "D37: no other fields (no address).", m)
 	g.add(c, "duplicate-key", false, contract.CodeMalformed, "D37: duplicate keys are malformed JSON.", ctx,
 		[]byte(`{"fail_closed":"waf_busy","enabled":true,"enabled":false,"method":"GET","headers":{},"host":"musterverein.example","jitter_draw":0}`), nil)
-}
-
-// genSiteConfigV05WaitingPage: schild.yaml waiting_page (D37).
-func genSiteConfigV05WaitingPage(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, wp any) {
-		m := siteConfig()
-		m["waiting_page"] = wp
-		g.add(c, name, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	add(true, "", "waiting-page-off", "D37: the waiting page can be switched off (default on).", map[string]any{"enabled": false})
-	add(true, "", "waiting-page-empty", "D37: an empty waiting_page keeps the default (on).", map[string]any{})
-	add(false, contract.CodeSchema, "waiting-page-enabled-string", "D37: enabled is a boolean.", map[string]any{"enabled": "yes"})
-	add(false, contract.CodeSchema, "waiting-page-text-override", "D37: per-website text and image overrides are not part of step 1.", map[string]any{"enabled": true, "text": "Bitte warten"})
-	add(false, contract.CodeSchema, "waiting-page-not-object", "D37: waiting_page is an object.", true)
 }

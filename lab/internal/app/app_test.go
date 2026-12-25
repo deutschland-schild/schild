@@ -29,6 +29,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/stream"
 	"github.com/deutschland-schild/schild/contract/testkeys"
@@ -312,7 +313,7 @@ func tip(actionSig string, i int) *msg.Signal {
 	now := time.Now()
 	return &msg.Signal{Schema: msg.SchemaSignal, ID: msg.NewID(), Kind: "tip", TimeBucket: msg.TimeBucket(now, 5), ActionSig: actionSig,
 		RequestSig: msg.RequestSig(msg.RequestShape{Method: "POST", PathTemplate: fmt.Sprintf("/wp-json/gallery/v1/item/{n}/%d", i), ParamNames: []string{"id"}, ContentType: "application/json", RuleIDs: []int{942100}}),
-		WAFRules:   []int{942100}, Score: 85, Category: "sqli", Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: "hosting", Attribution: "tcp_peer"},
+		WAFRules:   []int{942100}, Score: 85, Category: "sqli", Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: netclass.Hosting, Attribution: "tcp_peer"},
 		Agent: msg.Agent{Family: "python-requests", Major: 2}}
 }
 

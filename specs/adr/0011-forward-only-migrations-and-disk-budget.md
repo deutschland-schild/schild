@@ -38,3 +38,7 @@ Unbounded log/event databases silently fill root partitions on small VPS instanc
 
 - **Downward (reversible) migrations:** Rejected because lossy schema evolutions rarely reverse cleanly; a full pre-upgrade `VACUUM INTO` backup is simpler and more reliable for rollback.
 - **Capping `audit.db` inside `retention.max_size_mb`:** Rejected because a high-volume attack or noisy API caller could overwrite administrative audit evidence.
+
+## Notes
+
+- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. `schild.db` belongs to the module `schild.storage`: the migrations are in `gateway/internal/feature/storage/store/migrate.go`, the disk budget in `gateway/internal/feature/storage/diskbudget`.

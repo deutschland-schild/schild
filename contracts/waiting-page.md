@@ -2,7 +2,7 @@
 
 Under overload schild answers 503 and never passes a request unchecked (fail closed). Since D37 a person whose browser asked for a page gets a calm waiting page with automatic reload instead of the block page. Machines keep 503 with `Retry-After` and problem details. The waiting page changes only the answer, never the outcome: the request is not forwarded and counts as `fail_closed` as before.
 
-Go reference: `contract/waitingpage` (`Decide`, `Document`, `Language`, `SiteName`, `RetryAfter`, `Texts`, `CSP`). Vectors: `waiting-page` (input [waiting-page.schema.json](waiting-page.schema.json)), Go and Python agree. Switch: `schild.yaml` `waiting_page.enabled` (default `true`).
+Go reference: `contract/waitingpage` (`Decide`, `Document`, `Language`, `SiteName`, `RetryAfter`, `Texts`, `CSP`). Vectors: `waiting-page` (input [waiting-page.schema.json](waiting-page.schema.json)), Go and Python agree. Switch: `hot_path.waiting_page` (default `true`).
 
 ## 1. When
 
@@ -16,7 +16,7 @@ Only the fail-closed reasons of overload (the keys of `TrafficCounters.fail_clos
 | `not_ready` | the gate is starting | no, unchanged |
 | `panic` | a recovered handler panic | no, unchanged (keeps the incident number for the operator) |
 
-With `waiting_page.enabled: false` every reason keeps the answer from before D37 (block page or problem details by `Accept`, `Retry-After: 5`); the result is `unchanged`.
+With `hot_path.waiting_page: false` every reason keeps the answer from before D37 (block page or problem details by `Accept`, `Retry-After: 5`); the result is `unchanged`.
 
 ## 2. Document or not
 
@@ -56,7 +56,7 @@ Waiting page:
 
 Problem details (every other request with `waf_busy`, `waf_timeout` or `body_busy` while enabled): status 503, `Content-Type: application/problem+json` whatever `Accept` says, the block page's problem body with code **`waiting`** (`ProblemCode`, type `https://schild.invalid/problems/waiting`; D37 amendment 2026-10-29, before: `timeout`) and `retry_after` equal to the jittered `Retry-After` header, the marker header `Schild-Waiting: 1`, `Cache-Control: no-store`. Title, detail and the incident number stay as the block page's 503 problem. `HEAD` gets the headers only.
 
-The marker tells an overload answer from every other 503: `not_ready`, `panic` and every answer with `waiting_page.enabled: false` keep code `timeout` and carry no `Schild-Waiting` header (result `unchanged`, `marker` false). A 503 from the backend never carries it either: schild sets it only on answers of this decision, and the gateway removes a `Schild-Waiting` header that a backend response carries, so the marker cannot be forged by an app. Vectors: result fields `marker` (true for `waiting_page` and `problem`) and `problem_code` (`waiting` for `problem`, else null).
+The marker tells an overload answer from every other 503: `not_ready`, `panic` and every answer with `hot_path.waiting_page: false` keep code `timeout` and carry no `Schild-Waiting` header (result `unchanged`, `marker` false). A 503 from the backend never carries it either: schild sets it only on answers of this decision, and the gateway removes a `Schild-Waiting` header that a backend response carries, so the marker cannot be forged by an app. Vectors: result fields `marker` (true for `waiting_page` and `problem`) and `problem_code` (`waiting` for `problem`, else null).
 
 ## 5. Language
 

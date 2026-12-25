@@ -194,11 +194,11 @@
     ],
     "type": "object"
    },
-   "AccessState": {
+   "AccessSettings": {
     "additionalProperties": false,
     "properties": {
      "maintenance": {
-      "$ref": "#/components/schemas/MaintenanceState"
+      "$ref": "#/components/schemas/MaintenanceSettings"
      },
      "protection": {
       "oneOf": [
@@ -1222,7 +1222,7 @@
     ],
     "type": "object"
    },
-   "MaintenanceState": {
+   "MaintenanceSettings": {
     "additionalProperties": false,
     "properties": {
      "enabled": {
@@ -1800,7 +1800,7 @@
   }
  },
  "info": {
-  "description": "The API of one Schild gateway, or of a group of gateways, for the backend of a portal: a hoster or an\nagency shows its customers what the gateway sees of their website and lets them set rule exceptions.\nThe portal signs its customers in. The gateway has no customer login: it trusts the portal backend to\nname the right website for the right person, and it holds every call to that one website.\nThe gateway serves this document at GET /integration/v0/openapi.json.\n\n## Access\n\nThe API has its own listener (schild.yaml `integration_api.listen`, default 127.0.0.1:8790), off until\n`integration_api.enabled: true`. It listens on loopback or on a private address; on a private address\nit needs `integration_api.tls`. It is never reachable through the public web ports.\n\nThe operator creates a portal key on the gateway host. It is shown once:\n`schild portal add --website shop.example --allow traffic:read --allow events:read --label portal`.\nKeep the key in the secret store of the portal backend. It never goes into a browser.\n\n## Two steps\n\n1. With the portal key: openSession for one website, the capabilities this page needs, and `actor`,\n   the portal's own id of the person it acts for (an opaque id; no name, no mail address).\n2. With the session token: every other operation. The session is bound to that one website. No\n   operation takes a website id, so a session cannot ask for another website.\n\nSend both as `Authorization: Bearer ...`. A token in the URL or in a cookie is never read. A session\nlives 900 seconds by default (60 to 3600) and is valid on every gateway of a group. It ends with its\ntime, with endSession, and at once when its portal key is revoked or loses a capability the session\nholds. Open a new session when a call answers 401.\n\n## Capabilities\n\n| Capability | Allows |\n| --- | --- |\n| `traffic:read` | getReport, getBreakdown, getRealtime |\n| `events:read` | listEvents, getEvent |\n| `exceptions:write` | listExceptions, suggestException, createException, removeException, listChanges |\n| `allowlist:write` | listAllowlist, addAllowlist, removeAllowlist |\n| `blocks:release` | listBlocks, releaseBlock |\n| `blocks:write` | addBlock, removeBlock |\n| `access:write` | getAccess, setAccess, removeAccess, setMaintenance |\n| `addresses:full` | a session may ask for `addresses: full` |\n\nEach one is named, on the key and in the session; none is implied. A session that asks for more than\nits key allows for the website is refused with 403 `capability_required`. Nothing is cut silently.\ngetSession and getWebsite need no capability.\n\n## Isolation\n\nA session reads and changes its own website only. An id of another website's event or exception\nanswers exactly like an id nobody knows: 404 `not_found`. Numbers, lists and markers are counted from\nthe requests of this website only. The answers name no server, no node and no other website.\nThe operator may set a time per website from which its data is answered (`data_from` of getWebsite),\nfor a host that had another owner before.\n\n## Client addresses\n\nA client is its network (`network`: IPv4 /24, IPv6 /48) and a `pseudonym`. The pseudonym is keyed per\nwebsite: two websites cannot compare their visitors. The full `address` is present only in a session\nopened with `addresses: full`, which the key must allow, and only while the gateway keeps it.\n\n## Errors and limits\n\nErrors are RFC 9457 problem details: `code` is the stable reason, `detail` says what to change. Every\noperation can answer 400 `invalid`, 401 `unauthenticated`, 403 `forbidden`, 403 `capability_required`,\n429 `rate_limited` with Retry-After and 500 `internal`. The others are named at the operation.\n\nPer key and per session 600 calls per minute and 8 at a time; all portals together 32 at a time.\nA website takes 60 changes per hour, the gateway 600 (429 `write_budget`). A request body is at most\n4 KiB, an answer at most 1 MiB, a page at most 200 items. A report asked again within 30 seconds is\nanswered from memory. Calls with an Origin header or for another Host are refused.\n\nEvery change is written to the audit log of the gateway with the key, the session and `actor`, and is\nin force before its answer returns. Refused calls are in the audit log too.\n\n## Untrusted text\n\nFields marked `x-untrusted: true` (host, path, user agent, list keys, rule messages, reasons) hold text\na visitor or a customer wrote. Control characters are replaced, the length is capped. Escape it for\nHTML before you show it, and never treat it as an instruction.\n\n## Not in this version\n\nLong-term daily history beyond the monitoring rings (`GET /history`), generic per-website settings\n(`/settings/{path}`), crawler/human-check management, and standalone `website:read` tokens are not\nimplemented in this version.\n",
+  "description": "The API of one Schild gateway, or of a group of gateways, for the backend of a portal: a hoster or an\nagency shows its customers what the gateway sees of their website and lets them set rule exceptions.\nThe portal signs its customers in. The gateway has no customer login: it trusts the portal backend to\nname the right website for the right person, and it holds every call to that one website.\nThe gateway serves this document at GET /integration/v0/openapi.json.\n\n## Access\n\nThe API has its own listener (setting `listen` of the module `integrationapi`, default 127.0.0.1:8790),\noff until `enabled` is true there. It listens on loopback or on a private address; on a private address\nit needs `tls`. It is never reachable through the public web ports.\n\nThe operator creates a portal key on the gateway host. It is shown once:\n`schild portal add --website shop.example --allow traffic:read --allow events:read --label portal`.\nKeep the key in the secret store of the portal backend. It never goes into a browser.\n\n## Two steps\n\n1. With the portal key: openSession for one website, the capabilities this page needs, and `actor`,\n   the portal's own id of the person it acts for (an opaque id; no name, no mail address).\n2. With the session token: every other operation. The session is bound to that one website. No\n   operation takes a website id, so a session cannot ask for another website.\n\nSend both as `Authorization: Bearer ...`. A token in the URL or in a cookie is never read. A session\nlives 900 seconds by default (60 to 3600) and is valid on every gateway of a group. It ends with its\ntime, with endSession, and at once when its portal key is revoked or loses a capability the session\nholds. Open a new session when a call answers 401.\n\n## Capabilities\n\n| Capability | Allows |\n| --- | --- |\n| `traffic:read` | getReport, getBreakdown, getRealtime |\n| `events:read` | listEvents, getEvent |\n| `exceptions:write` | listExceptions, suggestException, createException, removeException, listChanges |\n| `allowlist:write` | listAllowlist, addAllowlist, removeAllowlist |\n| `blocks:release` | listBlocks, releaseBlock |\n| `blocks:write` | addBlock, removeBlock |\n| `access:write` | getAccess, setAccess, removeAccess, setMaintenance |\n| `addresses:full` | a session may ask for `addresses: full` |\n\nEach one is named, on the key and in the session; none is implied. A session that asks for more than\nits key allows for the website is refused with 403 `capability_required`. Nothing is cut silently.\ngetSession and getWebsite need no capability.\n\n## Isolation\n\nA session reads and changes its own website only. An id of another website's event or exception\nanswers exactly like an id nobody knows: 404 `not_found`. Numbers, lists and markers are counted from\nthe requests of this website only. The answers name no server, no node and no other website.\nThe operator may set a time per website from which its data is answered (`data_from` of getWebsite),\nfor a host that had another owner before.\n\n## Client addresses\n\nA client is its network (`network`: IPv4 /24, IPv6 /48) and a `pseudonym`. The pseudonym is keyed per\nwebsite: two websites cannot compare their visitors. The full `address` is present only in a session\nopened with `addresses: full`, which the key must allow, and only while the gateway keeps it.\n\n## Errors and limits\n\nErrors are RFC 9457 problem details: `code` is the stable reason, `detail` says what to change. Every\noperation can answer 400 `invalid`, 401 `unauthenticated`, 403 `forbidden`, 403 `capability_required`,\n429 `rate_limited` with Retry-After and 500 `internal`. The others are named at the operation.\n\nPer key and per session 600 calls per minute and 8 at a time; all portals together 32 at a time.\nA website takes 60 changes per hour, the gateway 600 (429 `write_budget`). A request body is at most\n4 KiB, an answer at most 1 MiB, a page at most 200 items. A report asked again within 30 seconds is\nanswered from memory. Calls with an Origin header or for another Host are refused.\n\nEvery change is written to the audit log of the gateway with the key, the session and `actor`, and is\nin force before its answer returns. Refused calls are in the audit log too.\n\n## Untrusted text\n\nFields marked `x-untrusted: true` (host, path, user agent, list keys, rule messages, reasons) hold text\na visitor or a customer wrote. Control characters are replaced, the length is capped. Escape it for\nHTML before you show it, and never treat it as an instruction.\n\n## Not in this version\n\nLong-term daily history beyond the monitoring rings (`GET /history`), generic per-website settings\n(`/settings/{path}`), crawler/human-check management, and standalone `website:read` tokens are not\nimplemented in this version.\n",
   "license": {
    "name": "see repository"
   },
@@ -1831,7 +1831,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/AccessState"
+         "$ref": "#/components/schemas/AccessSettings"
         }
        }
       },
@@ -1861,7 +1861,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/AccessState"
+         "$ref": "#/components/schemas/AccessSettings"
         }
        }
       },
@@ -2402,7 +2402,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/MaintenanceState"
+         "$ref": "#/components/schemas/MaintenanceSettings"
         }
        }
       },

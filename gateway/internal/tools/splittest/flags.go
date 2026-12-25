@@ -48,7 +48,7 @@ func (s *argSource) next() (string, error) {
 // parseArgs reads the command line of splittest: its own flags and those of
 // go test, which are passed on to the build and to the runs of the binary.
 func parseArgs(args []string) (options, error) {
-	o := options{procs: 4, batch: 32, pkg: "./internal/app", timeout: 10 * time.Minute}
+	o := options{procs: 4, batch: 32, pkg: "./internal/core/test", timeout: 10 * time.Minute}
 	s := &argSource{args: args}
 	for {
 		has, err := s.step()
@@ -58,7 +58,7 @@ func parseArgs(args []string) (options, error) {
 		if !has {
 			return o, nil
 		}
-		if err := parseFlag(&o, s); err != nil {
+		if err := o.parseFlag(s); err != nil {
 			return o, err
 		}
 		s.i++
@@ -67,29 +67,29 @@ func parseArgs(args []string) (options, error) {
 
 // parseFlag applies the flag of the step in progress to o: a flag of
 // splittest itself or one that is passed on to go test.
-func parseFlag(o *options, s *argSource) error {
-	if done, err := parseToolFlag(o, s); done || err != nil {
+func (o *options) parseFlag(s *argSource) error {
+	if done, err := o.parseToolFlag(s); done || err != nil {
 		return err
 	}
-	return parseGoTestFlag(o, s)
+	return o.parseGoTestFlag(s)
 }
 
 // parseToolFlag applies one flag of splittest itself. It reports whether the
 // flag was one: false leaves it for parseGoTestFlag.
-func parseToolFlag(o *options, s *argSource) (bool, error) {
+func (o *options) parseToolFlag(s *argSource) (bool, error) {
 	switch {
 	case s.name == "procs":
-		return true, parseProcs(o, s)
+		return true, o.parseProcs(s)
 	case s.name == "batch":
-		return true, parseBatch(o, s)
+		return true, o.parseBatch(s)
 	case s.name == "only":
-		return true, parseOnly(o, s)
+		return true, o.parseOnly(s)
 	case s.name == "pkg":
-		return true, parsePkg(o, s)
+		return true, o.parsePkg(s)
 	case s.name == "timeout":
-		return true, parseTimeout(o, s)
+		return true, o.parseTimeout(s)
 	case s.name == "run":
-		return true, parseRun(o, s)
+		return true, o.parseRun(s)
 	case s.name == "v" && !s.hasValue:
 		o.verbose = true
 		return true, nil
@@ -97,7 +97,7 @@ func parseToolFlag(o *options, s *argSource) (bool, error) {
 	return false, nil
 }
 
-func parseProcs(o *options, s *argSource) error {
+func (o *options) parseProcs(s *argSource) error {
 	v, err := s.next()
 	if err != nil {
 		return err
@@ -111,7 +111,7 @@ func parseProcs(o *options, s *argSource) error {
 	return nil
 }
 
-func parseBatch(o *options, s *argSource) error {
+func (o *options) parseBatch(s *argSource) error {
 	v, err := s.next()
 	if err != nil {
 		return err
@@ -123,7 +123,7 @@ func parseBatch(o *options, s *argSource) error {
 	return nil
 }
 
-func parseOnly(o *options, s *argSource) error {
+func (o *options) parseOnly(s *argSource) error {
 	v, err := s.next()
 	if err != nil {
 		return err
@@ -135,7 +135,7 @@ func parseOnly(o *options, s *argSource) error {
 	return nil
 }
 
-func parsePkg(o *options, s *argSource) error {
+func (o *options) parsePkg(s *argSource) error {
 	v, err := s.next()
 	if err != nil {
 		return err
@@ -144,7 +144,7 @@ func parsePkg(o *options, s *argSource) error {
 	return nil
 }
 
-func parseTimeout(o *options, s *argSource) error {
+func (o *options) parseTimeout(s *argSource) error {
 	v, err := s.next()
 	if err != nil {
 		return err
@@ -156,7 +156,7 @@ func parseTimeout(o *options, s *argSource) error {
 	return nil
 }
 
-func parseRun(o *options, s *argSource) error {
+func (o *options) parseRun(s *argSource) error {
 	v, err := s.next()
 	if err != nil {
 		return err
@@ -167,7 +167,7 @@ func parseRun(o *options, s *argSource) error {
 
 // parseGoTestFlag passes a flag of go test on: to the build (-race, -tags)
 // or to the test binary, as -test.x.
-func parseGoTestFlag(o *options, s *argSource) error {
+func (o *options) parseGoTestFlag(s *argSource) error {
 	takesValue, isBuild := buildFlags[s.name]
 	switch {
 	case isBuild && !takesValue:

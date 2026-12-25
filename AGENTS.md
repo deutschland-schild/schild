@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for AI coding agents and human contributors working in this repository. Folder rules add to these: [docs/AGENTS.md](docs/AGENTS.md) for documentation, [DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents) for the code.
+Rules for AI coding agents and human contributors working in this repository. Folder rules add to these: [docs/AGENTS.md](docs/AGENTS.md) for documentation, [DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents) for the code, [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) for comments, names and style in Go.
 
 ## Layout
 
@@ -12,7 +12,7 @@ Rules for AI coding agents and human contributors working in this repository. Fo
 | `gateway/` | Schild Gateway: Go module of `schild` (and `schild-agent`) |
 | `lab/` | Schild Lab: `schild-lab` (planned part, runs in the test lab only) |
 | `relay/` | Relay: `schild-relay` (planned part, runs in the test lab only) |
-| `dashboard/` | Gateway and lab dashboards (Vue, pnpm workspace), embedded into the binaries by `make ui` |
+| `dashboard/` | Gateway and lab dashboards (Vue, pnpm workspace), embedded into the binaries by `mise run //dashboard:build` |
 | `contract/`, `contracts/` | Go library of the contracts; schemas, golden vectors, OpenAPI |
 | `tests/` | System-level tests: `testlab/`, `adversaries/`, `results/` (local gitignored run outputs). Unit tests stay next to the code |
 | `skills/` | Agent skills (e.g. `schild-rules`, `humanizer` for German copy) |
@@ -29,17 +29,20 @@ Rules for AI coding agents and human contributors working in this repository. Fo
 7. No unconfirmed partners, logos or claims. No real people from feedback on the website.
 8. Spec-driven & contracts first ([specs/README.md](specs/README.md), [specs/adr/README.md](specs/adr/README.md)): Tier 2/3 changes start with an agreed English RFC PR in `specs/rfcs/`; PRs changing shipped behaviour update the matching `specs/features/*.md` in the same PR; builders don't measure their own work; humans decide on security and kill criteria ([DEVELOPMENT.md](DEVELOPMENT.md#rules-for-agents)).
 9. Released images and binaries come from the CI pipeline ([docs/ops/release.md](docs/ops/release.md)), never from a local build. A local build is a test image for the architecture of your machine.
+10. **A feature that lies almost completely in one place, with more of it in others, is a smell. Report it and wait.** When you see that feature X is nearly complete in folder A, but parts of it also lie in B and C, tell the maintainer: what lies where (files), why it is there, and what you propose. Do not move it, work around it or build on it before the maintainer has decided. This holds for old code you come across and for code you are about to write.
+11. **Before you restructure code, show the maintainer the idea and wait.** Briefly: the relevant code as it is now, and the same place as it would be (a few lines each, the basic idea, not the whole diff), with what gets better and what it costs. The maintainer decides on that. This also holds when the restructuring itself is already agreed: then the question is how. Several restructurings get one before and after each.
+12. **When a move makes an API wider, warn the maintainer clearly, before you build it.** Wider means that more has to be handed through than before: a new method on a contract, a new exported name, another parameter or field, or a field that shows more than its reader needs (a whole config in place of one value). Say what gets wider, who sees it now, and what the narrowest alternative is, "leave it where it is" included. A move that tidies the folders and widens the API may be the worse design. When it shows only while you build, stop and say so then.
 
 ## Commands
 
 ```bash
-python3 scripts/check-specs.py  # validate specs/{features,adr,rfcs}/*.md frontmatter & structure
-make contracts-test             # Go and Python agree on every contract vector
-make test                       # all Go modules and contract tests
-cd dashboard && pnpm check      # dashboards: typecheck, lint, tests, build
+mise run check:specs              # validate specs/{features,adr,rfcs}/*.md frontmatter & structure
+mise run //contract:test:vectors  # Go and Python agree on every contract vector
+mise run test                     # all Go modules and contract tests
+mise run //dashboard:check        # dashboards: typecheck, lint, tests, build
 ```
 
-More in [DEVELOPMENT.md](DEVELOPMENT.md). Website: `cd site && npm run dev`.
+`mise tasks --all` lists every command, and in a folder its tasks go by their short name: `cd gateway && mise run test:unit`. More in [DEVELOPMENT.md](DEVELOPMENT.md). Website: `mise run //site:dev`.
 
 ## Commits
 

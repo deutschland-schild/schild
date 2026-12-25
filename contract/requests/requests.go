@@ -16,6 +16,8 @@ import (
 	"net/netip"
 	"regexp"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // Outcomes of a request (RequestOutcome), the classes of TrafficCounters.
@@ -84,33 +86,33 @@ func ValidVisitorKey(s string) bool { return visitorRe.MatchString(s) }
 
 // Record is one request of the ring (RequestRecord).
 type Record struct {
-	T            string   `json:"t"`
-	IP           string   `json:"ip,omitempty"`
-	UserAgent    string   `json:"user_agent,omitempty"`
-	Site         string   `json:"site"`
-	Host         string   `json:"host"`
-	Path         string   `json:"path"`
-	PathKind     string   `json:"path_kind"` // template | redacted
-	Method       string   `json:"method"`
-	Status       int      `json:"status"`
-	Outcome      string   `json:"outcome"`
-	AnomalyScore int      `json:"anomaly_score"`
-	Rules        []string `json:"rules,omitempty"`
-	EventID      string   `json:"event_id,omitempty"`
-	Country      string   `json:"country"`
-	ASN          uint32   `json:"asn"`
-	NetClass     string   `json:"net_class,omitempty"`
-	Browser      string   `json:"browser"`
-	OS           string   `json:"os"`
-	Device       string   `json:"device"`
-	Bot          string   `json:"bot,omitempty"`
-	BotCategory  string   `json:"bot_category"`
-	Verification string   `json:"verification,omitempty"`
-	Referrer     string   `json:"referrer"`
-	DurationMS   float64  `json:"duration_ms"`
-	BytesOut     uint32   `json:"bytes_out"`
-	PageView     bool     `json:"page_view"`
-	Visitor      string   `json:"visitor"`
+	T            string         `json:"t"`
+	IP           string         `json:"ip,omitempty"`
+	UserAgent    string         `json:"user_agent,omitempty"`
+	Site         string         `json:"site"`
+	Host         string         `json:"host"`
+	Path         string         `json:"path"`
+	PathKind     string         `json:"path_kind"` // template | redacted
+	Method       string         `json:"method"`
+	Status       int            `json:"status"`
+	Outcome      string         `json:"outcome"`
+	AnomalyScore int            `json:"anomaly_score"`
+	Rules        []string       `json:"rules,omitempty"`
+	EventID      string         `json:"event_id,omitempty"`
+	Country      string         `json:"country"`
+	ASN          uint32         `json:"asn"`
+	NetClass     netclass.Class `json:"net_class,omitzero"`
+	Browser      string         `json:"browser"`
+	OS           string         `json:"os"`
+	Device       string         `json:"device"`
+	Bot          string         `json:"bot,omitempty"`
+	BotCategory  string         `json:"bot_category"`
+	Verification string         `json:"verification,omitempty"`
+	Referrer     string         `json:"referrer"`
+	DurationMS   float64        `json:"duration_ms"`
+	BytesOut     uint32         `json:"bytes_out"`
+	PageView     bool           `json:"page_view"`
+	Visitor      string         `json:"visitor"`
 }
 
 // Page is the answer of queryRequests.

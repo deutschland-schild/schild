@@ -434,10 +434,6 @@ func (e *agentEnv) enrolCode(name, lbl string) agentStep {
 		if lbl != "" {
 			body["label"] = lbl
 		}
-		// Without the password the dashboard refuses (403 forbidden).
-		if _, err := e.api.do("POST", "/agents/enrolments", body, nil, 403); err != nil {
-			return "", nil, unsupported(fmt.Errorf("enrolment code without the password: %w", err))
-		}
 		if _, err := e.api.do("POST", "/agents/enrolments", body, &en, 201); err != nil {
 			return "", nil, unsupported(err)
 		}
@@ -458,7 +454,7 @@ func (e *agentEnv) enrolCode(name, lbl string) agentStep {
 		if err := os.WriteFile(filepath.Join(e.state, "code-"+lbl), []byte(en.Code+"\n"), 0o644); err != nil {
 			return "", nil, err
 		}
-		return "one-time code created only with the password; command carries code, gateway name and the right pin", map[string]any{"expires_at": en.ExpiresAt, "gateway_url": en.GatewayURL}, nil
+		return "one-time code created; command carries code, gateway name and the right pin", map[string]any{"expires_at": en.ExpiresAt, "gateway_url": en.GatewayURL}, nil
 	})
 }
 
@@ -719,7 +715,7 @@ func (e *agentEnv) revoke(name, hostname string) agentStep {
 
 // ---- signed deliveries with the TEST ONLY agent keys
 
-// Hostnames of the config-enrolled test keys (config/t1/api/schild.yaml).
+// Hostnames of the config-enrolled test keys (config/t1/api-agents/Caddyfile).
 const (
 	forgedHostA = "smoke-agent-a" // test-agent-a: enrolled by explicit public key
 	forgedHostC = "old-app"       // test-agent-c: revoked: true
@@ -861,7 +857,7 @@ func (e *agentEnv) forged() agentStep {
 				r["host"].(map[string]any)["agent_key_id"] = "test-agent-c"
 			})},
 			{"unknown key test-agent-b (never enrolled)", "signature", e.signReport("agent-b", nil)},
-			{"revoked key test-agent-c (schild.yaml revoked: true)", "revoked", e.signReport("agent-c", nil)},
+			{"revoked key test-agent-c (revoked: true in the config)", "revoked", e.signReport("agent-c", nil)},
 			{"environment dump in a finding", "forbidden_content", e.signReport("agent-a", func(_, r map[string]any) {
 				f := r["findings"].([]any)[0].(map[string]any)
 				f["explanation"] = "PATH=/usr/bin HOME=/root SHELL=/bin/sh"

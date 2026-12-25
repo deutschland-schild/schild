@@ -1,0 +1,101 @@
+package impl
+
+import (
+	"context"
+	"log/slog"
+	"net/netip"
+	"sync"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/memlimit"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
+)
+
+// HotPathState outlives a reload: the gate with its counts, and the open
+// connections. A request on its way belongs to it and to no config.
+type HotPathState struct {
+	Gate *request_path.Gate
+	// Connections bounds the open connections (ADR-0003).
+	Connections *connlimit.Limiter
+
+	memory  memlimit.Result
+	metrics *metrics.Metrics // of the first config, see connect
+	dataDir string
+	log     *slog.Logger
+	// inForce and connected make sure that only the first config sets up the gate.
+	inForce, connected sync.Once
+
+	lifecycleLock  sync.Mutex // for all fields below
+	startedConfigs int
+	loops          background_loops.BackgroundLoops // from the first config that runs to the last
+	endLoops       context.CancelFunc
+}
+
+// lastStopWait is how long the last Stop waits for the background work.
+const lastStopWait = 5 * time.Second
+
+// NewHotPathState makes the gate and its limits from the settings of the first config. A
+// reload changes none of them but the proxies in front and the waiting page.
+func NewHotPathState(c modules.SchildCore, settings config.HotPathConfig, resolver *clientip.Resolver) *HotPathState {
+	mem := memlimit.Apply()
+	c.Log.Info("go memory limit", "limit_mib", mem.Limit>>20, "source", mem.Source, "total_mib", mem.Total>>20,
+		"rule", mem.Rule, "headroom_mib", max(mem.Total-mem.Limit, 0)>>20)
+	s := &HotPathState{memory: mem, metrics: metrics.NoMetrics.Metrics(), dataDir: c.DataDir, log: c.Log, loops: background_loops.BackgroundLoops{Log: c.Log}}
+	bodies, requests := bodyLimits(settings, mem, c.Log)
+	s.Connections = s.newConnectionLimits(c, settings.Connections, requests)
+	s.Gate = request_path.New(request_path.Settings{Mode: c.Settings.Mode(), Limits: hard_limits.Limits{Body: settings.RequestBodyLimitBytes, Raw: settings.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
+		Body: bodies, Requests: requests, Resolver: resolver})
+	s.Gate.Metrics = s.metrics
+	s.Gate.Log = c.Log
+	s.Gate.Attribution.WebsiteOfHost = func(host string) string { return c.Websites().Resolve(host) }
+	s.Gate.SetWaitingPage(settings.WaitingPageOn()) // FEAT-03
+	return s
+}
+
+// connect is called by every config. Both are the same in each, and requests already use them
+// after the first.
+func (s *HotPathState) connect(m *metrics.Metrics, rules hot_path.RulesSwitch) {
+	s.connected.Do(func() { s.metrics, s.Gate.Metrics, s.Gate.RulesOff = m, m, rules.RulesOff })
+}
+
+// Destruct has nothing to close: the last stop ended the background work.
+func (*HotPathState) Destruct() error { return nil }
+
+// start begins the background work with the first config. It goes on over every reload.
+func (s *HotPathState) start() {
+	s.lifecycleLock.Lock()
+	defer s.lifecycleLock.Unlock()
+	if s.startedConfigs++; s.startedConfigs > 1 {
+		return
+	}
+	var ctx context.Context
+	ctx, s.endLoops = context.WithCancel(context.Background())
+	s.loops.Start(ctx, "body-spool", s.measureSpool)
+	s.loops.Start(ctx, "memory", s.watchMemory)
+}
+
+// stop ends the background work with the last config that started.
+func (s *HotPathState) stop() {
+	s.lifecycleLock.Lock()
+	defer s.lifecycleLock.Unlock()
+	if s.startedConfigs--; s.startedConfigs > 0 {
+		return
+	}
+	s.endLoops()
+	if left := s.loops.Wait(lastStopWait); left != nil {
+		s.log.Warn("hot_path: background work does not end, the gateway goes on without it", "loops", left)
+	}
+}
+
+func (s *HotPathState) netClass(address netip.Addr) netclass.Class {
+	return s.Gate.Modules().Geo.Lookup(address).NetClass
+}

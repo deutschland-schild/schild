@@ -14,10 +14,10 @@
       "additionalProperties": false,
       "required": ["writes_per_hour", "writes_used", "oldest_write_age_s", "max_blocks", "running"],
       "properties": {
-        "writes_per_hour": { "description": "agent_api.block_writes_per_hour.", "type": "integer", "minimum": 1, "maximum": 36000 },
+        "writes_per_hour": { "description": "block_writes_per_hour of the module agentapi.", "type": "integer", "minimum": 1, "maximum": 36000 },
         "writes_used": { "description": "Writes of this token in the rolling hour.", "type": "integer", "minimum": 0, "maximum": 100000 },
         "oldest_write_age_s": { "type": "integer", "minimum": 0, "maximum": 3600 },
-        "max_blocks": { "description": "agent_api.max_agent_blocks.", "type": "integer", "minimum": 1, "maximum": 4096 },
+        "max_blocks": { "description": "max_agent_blocks of the module agentapi.", "type": "integer", "minimum": 1, "maximum": 4096 },
         "running": { "description": "Blocks set by agents that run now, whatever token set them.", "type": "integer", "minimum": 0, "maximum": 100000 }
       }
     },
@@ -41,7 +41,7 @@
             "address": { "type": "string", "maxLength": 64 },
             "attribution": { "description": "As recorded. Anything but tcp_peer and trusted_proxy is refused.", "type": "string", "maxLength": 32 },
             "net_class": { "$ref": "common.schema.json#/$defs/netClass" },
-            "own": { "description": "On the allowlist, an address of the gateway host or in ingress.trusted_proxies.", "type": "boolean" },
+            "own": { "description": "On the allowlist, an address of the gateway host or in Caddy's trusted_proxies.", "type": "boolean" },
             "released": { "description": "An unblock exception of the operator runs for this client.", "type": "boolean" },
             "running": { "description": "A block of this client key runs already.", "type": "boolean" }
           }

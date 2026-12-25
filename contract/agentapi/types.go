@@ -1,15 +1,21 @@
 package agentapi
 
+import (
+	"github.com/deutschland-schild/schild/contract/decisions"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
+)
+
 // Wire types of gateway-agent.openapi.yaml. No field carries a full IP
 // address: clients are ClientPseudonym pseudonyms and ClientNet networks.
 // Untrusted fields are Sanitize'd and capped by the gateway.
 
 // Geo of a client without the city.
 type Geo struct {
-	Country  string `json:"country"`
-	ASN      uint32 `json:"asn"`
-	ASOrg    string `json:"as_org,omitempty"`
-	NetClass string `json:"net_class"`
+	Country  string         `json:"country"`
+	ASN      uint32         `json:"asn"`
+	ASOrg    string         `json:"as_org,omitempty"`
+	NetClass netclass.Class `json:"net_class"`
 }
 
 // RuleMatch is a matched rule of an event (detail only).
@@ -40,18 +46,18 @@ type Event struct {
 	ClientPseudonym string `json:"client_pseudonym,omitempty"`
 	ClientNet       string `json:"client_net,omitempty"`
 	// IP is the client address as stored: gone after retention.raw_ip_days.
-	IP        string   `json:"ip,omitempty"`
-	Geo       *Geo     `json:"geo,omitempty"`
-	Method    string   `json:"method,omitempty"`
-	Site      string   `json:"site,omitempty"`       // v0.5 (D36)
-	Host      string   `json:"host,omitempty"`       // untrusted
-	Path      string   `json:"path,omitempty"`       // untrusted
-	UserAgent string   `json:"user_agent,omitempty"` // untrusted
-	Status    int      `json:"status,omitempty"`
-	Score     int      `json:"score,omitempty"`
-	Rules     []string `json:"rules,omitempty"`
-	Incident  string   `json:"incident,omitempty"`
-	Sampled   bool     `json:"sampled,omitempty"`
+	IP        string             `json:"ip,omitempty"`
+	Geo       *Geo               `json:"geo,omitempty"`
+	Method    string             `json:"method,omitempty"`
+	Site      string             `json:"site,omitempty"`       // v0.5 (D36)
+	Host      string             `json:"host,omitempty"`       // untrusted
+	Path      string             `json:"path,omitempty"`       // untrusted
+	UserAgent string             `json:"user_agent,omitempty"` // untrusted
+	Status    int                `json:"status,omitempty"`
+	Score     int                `json:"score,omitempty"`
+	Rules     []string           `json:"rules,omitempty"`
+	Incident  decisions.Incident `json:"incident,omitzero"`
+	Sampled   bool               `json:"sampled,omitempty"`
 	// WouldBlockReason (v0.5, D36 open items): why a would_block request
 	// was passed.
 	WouldBlockReason string      `json:"would_block_reason,omitempty"`
@@ -70,15 +76,15 @@ type EventPage struct {
 
 // Incident is an incident for agents.
 type Incident struct {
-	Incident        string   `json:"incident"`
-	Status          string   `json:"status"` // blocked | unblocked
-	Time            string   `json:"time"`
-	EventID         string   `json:"event_id"`
-	ClientPseudonym string   `json:"client_pseudonym,omitempty"`
-	ClientNet       string   `json:"client_net,omitempty"`
-	IP              string   `json:"ip,omitempty"`
-	Reason          string   `json:"reason,omitempty"` // untrusted
-	Sources         []string `json:"sources"`
+	Incident        decisions.Incident `json:"incident"`
+	Status          string             `json:"status"` // blocked | unblocked
+	Time            string             `json:"time"`
+	EventID         string             `json:"event_id"`
+	ClientPseudonym string             `json:"client_pseudonym,omitempty"`
+	ClientNet       string             `json:"client_net,omitempty"`
+	IP              string             `json:"ip,omitempty"`
+	Reason          string             `json:"reason,omitempty"` // untrusted
+	Sources         []decisions.Source `json:"sources"`
 	// v0.5 (D36): the website of the blocked request and the websites the
 	// client touched (blocks themselves are gateway-wide).
 	Site          string         `json:"site,omitempty"`
@@ -103,32 +109,32 @@ type IncidentPage struct {
 // client dashboard record with the visitor as VisitorPseudonym; host, path
 // and referrer are Sanitize'd and capped.
 type Request struct {
-	T            string   `json:"t"`
-	Site         string   `json:"site"`
-	Host         string   `json:"host"` // untrusted
-	Path         string   `json:"path"` // untrusted
-	PathKind     string   `json:"path_kind"`
-	Method       string   `json:"method"`
-	Status       int      `json:"status"`
-	Outcome      string   `json:"outcome"`
-	AnomalyScore int      `json:"anomaly_score"`
-	Rules        []string `json:"rules,omitempty"`
-	EventID      string   `json:"event_id,omitempty"`
-	Country      string   `json:"country"`
-	ASN          uint32   `json:"asn"`
-	NetClass     string   `json:"net_class,omitempty"`
-	Browser      string   `json:"browser"`
-	OS           string   `json:"os"`
-	Device       string   `json:"device"`
-	Bot          string   `json:"bot,omitempty"`
-	BotCategory  string   `json:"bot_category"`
-	Verification string   `json:"verification,omitempty"`
-	Referrer     string   `json:"referrer"` // untrusted
-	DurationMS   float64  `json:"duration_ms"`
-	BytesOut     uint32   `json:"bytes_out"`
-	PageView     bool     `json:"page_view"`
-	Visitor      string   `json:"visitor"` // VisitorPseudonym
-	IP           string   `json:"ip,omitempty"`
+	T            string         `json:"t"`
+	Site         string         `json:"site"`
+	Host         string         `json:"host"` // untrusted
+	Path         string         `json:"path"` // untrusted
+	PathKind     string         `json:"path_kind"`
+	Method       string         `json:"method"`
+	Status       int            `json:"status"`
+	Outcome      string         `json:"outcome"`
+	AnomalyScore int            `json:"anomaly_score"`
+	Rules        []string       `json:"rules,omitempty"`
+	EventID      string         `json:"event_id,omitempty"`
+	Country      string         `json:"country"`
+	ASN          uint32         `json:"asn"`
+	NetClass     netclass.Class `json:"net_class,omitzero"`
+	Browser      string         `json:"browser"`
+	OS           string         `json:"os"`
+	Device       string         `json:"device"`
+	Bot          string         `json:"bot,omitempty"`
+	BotCategory  string         `json:"bot_category"`
+	Verification string         `json:"verification,omitempty"`
+	Referrer     string         `json:"referrer"` // untrusted
+	DurationMS   float64        `json:"duration_ms"`
+	BytesOut     uint32         `json:"bytes_out"`
+	PageView     bool           `json:"page_view"`
+	Visitor      string         `json:"visitor"` // VisitorPseudonym
+	IP           string         `json:"ip,omitempty"`
 }
 
 // RequestPage is the answer of queryRequests.
@@ -203,17 +209,17 @@ type BlockBudgetStatus struct {
 
 // ActiveBlock is one running address block for agents (OpenAPI AgentActiveBlock).
 type ActiveBlock struct {
-	ClientPseudonym string `json:"client_pseudonym"`
-	ClientNet       string `json:"client_net"`
-	NetClass        string `json:"net_class"`
-	Source          string `json:"source"`
-	Incident        string `json:"incident,omitempty"`
-	EventID         string `json:"event_id,omitempty"`
-	Since           string `json:"since"`
-	Until           string `json:"until"`
-	DurationS       int    `json:"duration_s"`
-	Level           int    `json:"level"`
-	Persisted       bool   `json:"persisted"`
+	ClientPseudonym string             `json:"client_pseudonym"`
+	ClientNet       string             `json:"client_net"`
+	NetClass        netclass.Class     `json:"net_class"`
+	Source          decisions.Source   `json:"source"`
+	Incident        decisions.Incident `json:"incident,omitzero"`
+	EventID         string             `json:"event_id,omitempty"`
+	Since           string             `json:"since"`
+	Until           string             `json:"until"`
+	DurationS       int                `json:"duration_s"`
+	Level           int                `json:"level"`
+	Persisted       bool               `json:"persisted"`
 }
 
 // BlockList is the answer of listAgentBlocks (OpenAPI AgentBlockList).

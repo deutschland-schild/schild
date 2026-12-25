@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Agent checks alone (needs a running t1)"
+set -euo pipefail
+
+scripts/agent-smoke.sh

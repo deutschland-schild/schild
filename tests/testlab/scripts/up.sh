@@ -15,7 +15,7 @@ docker=${DOCKER:-docker}
 export SMOKE_PASSWORD=${SMOKE_PASSWORD:-schild-testlab-passwort}
 compose=("$docker" compose -p "schild-testlab-$profile" -f "$root/tests/testlab/compose/docker-compose.$profile.yaml")
 # MVP-11 agent lab overlay (t1, on by default; SCHILD_AGENTS=0 leaves it out):
-# gateway with host_check, app VMs.
+# gateway with the server check, app VMs.
 if [ "$profile" = t1 ] && [ "${SCHILD_AGENTS:-1}" = 1 ]; then
   compose+=(-f "$root/tests/testlab/compose/docker-compose.t1.agents.yaml" --profile agents)
 fi
@@ -23,7 +23,7 @@ case $profile in t0) labs="lab-a lab-b lab-c";; t1) labs="lab-a lab-b lab-c lab-
 
 bash "$root/tests/testlab/scripts/preflight.sh" "$docker"
 for img in schild-testlab:dev schild:dev schild-lab:dev schild-relay:dev; do
-  "$docker" image inspect "$img" >/dev/null 2>&1 || { echo "testlab-up: image $img missing (make images)"; exit 1; }
+  "$docker" image inspect "$img" >/dev/null 2>&1 || { echo "testlab-up: image $img missing (mise run images)"; exit 1; }
 done
 "$root/tests/testlab/scripts/gen-secrets.sh"
 if [ "$profile" = t1 ] && [ "${SCHILD_AGENTS:-1}" = 1 ] && ! "$docker" image inspect schild-testlab-app-vm:dev >/dev/null 2>&1; then

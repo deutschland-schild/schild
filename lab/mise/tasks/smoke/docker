@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="The same with the Docker images"
+#MISE depends=['//lab:image:build', '//relay:image:build']
+set -euo pipefail
+
+dev/smoke-docker.sh

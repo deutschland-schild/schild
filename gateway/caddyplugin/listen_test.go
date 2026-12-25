@@ -1,0 +1,65 @@
+//go:build !release
+
+package caddyplugin
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
+
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+)
+
+const inUse = "address already in use"
+
+// anotherProcess listens on addr as a second gateway of the same user does: with
+// SO_REUSEPORT, and unknown to own_listener.Listen.
+func anotherProcess(t *testing.T, addr string) net.Listener {
+	t.Helper()
+	na, err := caddy.ParseNetworkAddress(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := na.Listen(context.Background(), 0, net.ListenConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.(net.Listener).Close() })
+	return ln.(net.Listener)
+}
+
+// The dashboard refuses a start and a reload to a port another process has, and
+// its own port is no hindrance to a reload.
+func TestPortOfAnotherProcess(t *testing.T) {
+	s := writeIngress(t, "a.example.test")
+	addr, taken := s.dash, testport.Free(t)
+	anotherProcess(t, taken)
+
+	dashboardAt(t, s.dir, taken)
+	if err := s.reload(); err == nil || !strings.Contains(err.Error(), "dashboard listener "+taken) || !strings.Contains(err.Error(), inUse) {
+		t.Fatalf("a start on the port of another process: %v", err)
+	}
+	dashboardAt(t, s.dir, addr)
+	s.start(s.dir)
+	for i := range 3 {
+		settingsAt(t, s.dir, "hot_path", []string{`{"waiting_page": false}`, "{}"}[i%2])
+		if err := s.reload(); err != nil {
+			t.Fatalf("reload %d with the same addresses: %v", i+1, err)
+		}
+	}
+	dashboardAt(t, s.dir, taken)
+	if err := s.reload(); err == nil || !strings.Contains(err.Error(), inUse) {
+		t.Fatalf("a reload to the port of another process: %v", err)
+	}
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 5 * time.Second}
+	resp, err := client.Get("http://" + addr + "/healthz")
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("the dashboard that ran: %v %v", resp, err)
+	}
+	_ = resp.Body.Close()
+}

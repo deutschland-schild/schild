@@ -1,6 +1,6 @@
 # Golden vectors (contracts v0.6)
 
-Generated, deterministic test vectors for every contract: `make contracts-vectors` (Go, `contract/cmd/genvectors`; fixed clock `2026-10-26T12:00:00Z`, fixed test keys, deterministic Ed25519). `make contracts-test` runs all of them with the Go reference implementation and with the independent Python implementation (`contracts/tools/crosscheck.py`) and fails if either disagrees with the expectation or with the other (MVP-01 kill criterion).
+Generated, deterministic test vectors for every contract: `mise run //contract:vectors` (Go, `contract/cmd/genvectors`; fixed clock `2026-10-26T12:00:00Z`, fixed test keys, deterministic Ed25519). `mise run //contract:test:vectors` runs all of them with the Go reference implementation and with the independent Python implementation (`contracts/tools/crosscheck.py`) and fails if either disagrees with the expectation or with the other (MVP-01 kill criterion).
 
 ## Layout
 
@@ -68,8 +68,12 @@ Semantic checks, in order:
 Unsigned documents (`submission`, `stream`, `events`, `config-schild`, `config-lab`, `results`, `log-tree`, `peer-request`): `oversize` (submission 1 MiB, stream event 64 KiB, local event 64 KiB, config 1 MiB, results 4 MiB, log-tree 4 MiB, peer-request 16 KiB), `malformed`, `schema`, then:
 
 - `stream`: the embedded envelope (`envelope`, or `checkpoint` for heartbeats) must have the payload type of the event type (`payload_type`), then it is verified as that kind without stored state (codes as above). Bundles by `ref` are verified after download.
-- `config-schild`: `config` for duplicate agent key ids and public keys (`host_check.agents.keys`); since v0.4 duplicate explicit `behaviour.rate_limits[].id` (a rate limit on the whole site without `confirm_site_wide: true` is a `schema` error). Since v0.4 (MVP-19) the Caddyfile ingress is checked: `ingress.caddyfile` together with `upstream` or `listen.proxy`, neither `upstream` nor `ingress.caddyfile`, `ingress.storage` or `ingress.unprotected_sites` without `ingress.caddyfile` are `schema` errors. Since v0.6 (D72) the keys of the lab network (`network`, `channel`, `labs`, `min_independent_operators`, `test_profile`, `relays`, `remote_rules`, `signals`, `site_key`, `behaviour.distributed.wave_hint`) are unknown keys (`schema`).
+- `config-schild`: Since v0.4 (MVP-19) the Caddyfile ingress is checked: `ingress.caddyfile` together with `upstream` or `listen.proxy`, neither `upstream` nor `ingress.caddyfile`, `ingress.storage` without `ingress.caddyfile` are `schema` errors. `ingress.unprotected_sites` is an unknown key (`schema`): a site without schild on purpose says `schild off` in the Caddyfile. Since v0.6 (D72) the keys of the lab network (`network`, `channel`, `labs`, `min_independent_operators`, `test_profile`, `relays`, `remote_rules`, `signals`, `site_key`, `behaviour.distributed.wave_hint`) are unknown keys (`schema`).
 - D72 retired vectors: numbers of vectors of removed features stay unused so later vectors keep theirs (`config-schild` valid 018, 019, invalid 020; `events` valid 004, 005, 028).
+- RFC-0174 retired vectors: `config-schild` invalid 062, 065 (more cases of `ingress.unprotected_sites`). Their numbers stay unused too.
+- The set `config-schild` is gone with `schild.yaml`: the settings of the gateway are in the Caddyfile. What the notes here say of it is history.
+- RFC-0153 retired vectors: settings that lie with their Caddy module, no longer in `config-schild`. Their numbers stay unused too. `bots`: `config-schild` valid 038, 039, invalid 109 to 112; `monitoring`: `config-schild` valid 022 to 026, 034 to 037, invalid 066 to 082, 100 to 108, 164.
+- RFC-0153 retired vectors in the same way: `config-schild` valid 006, 007, invalid 018, 019, 021, 022 (the settings of the server check are checked by the Caddy module `schild.servercheck`).
 - `config-lab`: `config` for duplicate issuers or key ids, clients with unknown issuers, duplicate public keys (across clients and peers), the lab listed as its own peer, duplicate peers.
 - `results`: `schema` if `finished_at` is before `started_at`.
 
@@ -102,8 +106,8 @@ v0.5 ([FEAT-07](../../specs/features/bots-and-crawlers.md), [ADRs](../../specs/a
 
 ## Differential fuzzing
 
-`make contracts-fuzz [SEED=42] [FUZZ_N=100000] [FUZZ_VECTORS=2000]` generates a SecLang corpus (`tools/seclang_fuzz.py`) and mutated, re-signed signed-message vectors (`tools/vector_fuzz.py`) into `contracts/.check/` and fails on any Go/Python disagreement. Expectations are not checked there, only agreement.
+`mise run //contract:fuzz [--seed 42] [--rules 100000] [--vectors 2000]` generates a SecLang corpus (`tools/seclang_fuzz.py`) and mutated, re-signed signed-message vectors (`tools/vector_fuzz.py`) into `contracts/.check/` and fails on any Go/Python disagreement. Expectations are not checked there, only agreement.
 
 ## Adding vectors
 
-Add cases in `contract/cmd/genvectors` (or `contract/seclang/cases.go` for SecLang), run `make contracts-vectors`, then `make contracts-test`. Never hand-edit generated files. A vector that the two implementations judge differently is a finding: fix the contract text first, then the code.
+Add cases in `contract/cmd/genvectors` (or `contract/seclang/cases.go` for SecLang), run `mise run //contract:vectors`, then `mise run //contract:test:vectors`. Never hand-edit generated files. A vector that the two implementations judge differently is a finding: fix the contract text first, then the code.

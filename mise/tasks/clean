@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Remove bin/ and the scratch of the contract check"
+set -euo pipefail
+
+rm -rf bin contracts/.check

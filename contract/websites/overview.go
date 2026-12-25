@@ -3,7 +3,11 @@ package websites
 import (
 	"strconv"
 
+	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
+	"github.com/deutschland-schild/schild/contract/rules"
 )
 
 // Wire types of the website overview (v0.5, D36 addendum: modelled on
@@ -98,25 +102,25 @@ const (
 
 // Annotation is one chart marker.
 type Annotation struct {
-	T            string `json:"t"`
-	Until        string `json:"until,omitempty"`
-	Kind         string `json:"kind"`
-	Ref          string `json:"ref,omitempty"`
-	Detector     string `json:"detector,omitempty"`
-	Count        int64  `json:"count,omitempty"`
-	NetClass     string `json:"net_class,omitempty"`
-	DurationS    int64  `json:"duration_s,omitempty"`
-	ModeFrom     string `json:"mode_from,omitempty"`
-	ModeTo       string `json:"mode_to,omitempty"`
-	ConfigSHA256 string `json:"config_sha256,omitempty"`
+	T            string         `json:"t"`
+	Until        string         `json:"until,omitempty"`
+	Kind         string         `json:"kind"`
+	Ref          string         `json:"ref,omitempty"`
+	Detector     string         `json:"detector,omitempty"`
+	Count        int64          `json:"count,omitempty"`
+	NetClass     netclass.Class `json:"net_class,omitzero"`
+	DurationS    int64          `json:"duration_s,omitempty"`
+	ModeFrom     string         `json:"mode_from,omitempty"`
+	ModeTo       string         `json:"mode_to,omitempty"`
+	ConfigSHA256 string         `json:"config_sha256,omitempty"`
 	// D73: kind rule_repository_changed.
-	Repository string `json:"repository,omitempty"`
-	StateFrom  string `json:"state_from,omitempty"`
-	StateTo    string `json:"state_to,omitempty"`
-	Actor      string `json:"actor,omitempty"`
-	TokenLabel string `json:"token_label,omitempty"`
+	Repository string      `json:"repository,omitempty"`
+	StateFrom  string      `json:"state_from,omitempty"`
+	StateTo    string      `json:"state_to,omitempty"`
+	Actor      author.Kind `json:"actor,omitzero"`
+	TokenLabel string      `json:"token_label,omitempty"`
 	// Effect (D42): block or would_block on agent_block_set.
-	Effect string `json:"effect,omitempty"`
+	Effect rules.Effect `json:"effect,omitzero"`
 }
 
 // AnnotationList is OpenAPI AnnotationList (listAnnotations).
@@ -130,18 +134,18 @@ type AnnotationList struct {
 
 // AlertItem is one entry of "Letzte Alarme".
 type AlertItem struct {
-	T               string   `json:"t"`
-	EventID         string   `json:"event_id"`
-	Kind            string   `json:"kind"`    // waf | behaviour | rate_limit
-	Outcome         string   `json:"outcome"` // blocked | would_block | rate_limited | would_rate_limit
-	Category        string   `json:"category"`
-	Rules           []string `json:"rules,omitempty"`
-	Scenario        string   `json:"scenario,omitempty"`
-	Path            string   `json:"path,omitempty"`
-	Country         string   `json:"country,omitempty"`
-	NetClass        string   `json:"net_class,omitempty"`
-	ClientPseudonym string   `json:"client_pseudonym,omitempty"`
-	Incident        string   `json:"incident,omitempty"`
+	T               string             `json:"t"`
+	EventID         string             `json:"event_id"`
+	Kind            string             `json:"kind"`    // waf | behaviour | rate_limit
+	Outcome         string             `json:"outcome"` // blocked | would_block | rate_limited | would_rate_limit
+	Category        string             `json:"category"`
+	Rules           []string           `json:"rules,omitempty"`
+	Scenario        string             `json:"scenario,omitempty"`
+	Path            string             `json:"path,omitempty"`
+	Country         string             `json:"country,omitempty"`
+	NetClass        netclass.Class     `json:"net_class,omitzero"`
+	ClientPseudonym string             `json:"client_pseudonym,omitempty"`
+	Incident        decisions.Incident `json:"incident,omitzero"`
 	// WouldBlockReason (D36 open items 2026-10-29): why a would_block or
 	// would_rate_limit alert was passed (events.WouldBlockReasons).
 	WouldBlockReason string `json:"would_block_reason,omitempty"`

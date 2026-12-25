@@ -4,11 +4,11 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"locked\":[\"rules.crs.inbound_anomaly_threshold\",\"behaviour.scenarios\"],\"op\":\"set\",\"path\":\"rules.crs.state\"}",
+  "input_raw": "{\"locked\":[\"rules.crs.inbound_anomaly_threshold\",\"rules.local\"],\"op\":\"set\",\"path\":\"rules.crs.state\"}",
   "input_decoded": {
     "locked": [
       "rules.crs.inbound_anomaly_threshold",
-      "behaviour.scenarios"
+      "rules.local"
     ],
     "op": "set",
     "path": "rules.crs.state"

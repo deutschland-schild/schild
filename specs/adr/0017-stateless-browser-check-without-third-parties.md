@@ -26,7 +26,7 @@ When a website faces automated scraping or HTTP floods, operators need a lightwe
 
 - **Positive:** Zero third-party data transfer, zero per-visitor server state, zero tracking identifier in the cookie, seamless cluster failover, and verified good-bot preservation.
 - **Trade-offs:** Proof-of-Work raises attacker CPU cost rather than proving human identity against sophisticated headless browser farms; operators rely on layered behaviour/wave detection (`FEAT-05`, `FEAT-06`) alongside it.
-- **Enforcement:** Verified by `contract/humancheck` + `contracts/vectors/human-check/` (`make contracts-test`) and `gateway/internal/gate/humancheck_test.go`.
+- **Enforcement:** Verified by `contract/humancheck` + `contracts/vectors/human-check/` (`mise run //contract:test:vectors`) and `gateway/internal/gate/humancheck_test.go`.
 
 ## Alternatives Considered
 
@@ -38,3 +38,7 @@ When a website faces automated scraping or HTTP floods, operators need a lightwe
 - Feature Specs: [`FEAT-08`](../features/browser-check.md), [`FEAT-07`](../features/bots-and-crawlers.md)
 - Contract: [`contracts/human-check.md`](../../contracts/human-check.md)
 - Related ADRs: [`ADR-0002`](0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](0008-operator-boundary-data-minimization.md), [`ADR-0010`](0010-storeless-p2p-cluster.md)
+
+## Notes
+
+- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. The test is `gateway/internal/feature/hot_path/impl/request_path/humancheck_test.go`, the page is in `gateway/internal/feature/humancheck/impl/interstitial_page`.

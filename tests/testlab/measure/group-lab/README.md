@@ -25,7 +25,7 @@ Everything on the lab host is named `sg27-*` (containers, the network `sg27-net`
 
 | VM | What runs there |
 | --- | --- |
-| `sg27-n1` ... `sg27-n16` | one `schild run` each, as the web server (ingress mode): `schild.yaml`, Caddyfile and `cluster.secret` as the guide says, the same on every node but `cluster.listen` (and `node_name`) |
+| `sg27-n1` ... `sg27-n16` | one `schild run` each, as the web server with a Caddyfile and `cluster.secret` as the guide says, the same on every node but `cluster.listen` (and `node_name`). `schild-old` gets its settings in a `schild-old.yaml` when it is a release up to 0.1.0-alpha.17 |
 | `sg27-lb` | HAProxy 3.0 in TCP mode: health check `GET /.schild/readyz`, PROXY protocol v2 to the gateways; in scenario 4 also the edge (`schild firewall run -group`) with real nftables |
 | `sg27-app` | the application behind the gateways (`app.py`, answers 200); in scenario 7 the ACME test server pebble |
 | `sg27-client` | the driver (`run.py`) and the load client. Visitors come from 203.0.113.0/24 (documentation range): the client VM holds these addresses and the other VMs route them back to it, so the balancer and the edge see real packets from those sources |
@@ -40,7 +40,7 @@ Edges, joining by code and `schild cluster pause`/`resume` were removed on 2026-
 
 | | What | VMs |
 | --- | --- | --- |
-| `s1` | a pair behind HAProxy, set up as the guide says (one `schild.yaml` with `name_from_host`, the guide's HAProxy example): names, failover, planned stop with clients that honour and that ignore `Connection: close`, blocks and logins across nodes, spoofed addresses | n1, n2 |
+| `s1` | a pair behind HAProxy, set up as the guide says (one `node_name` with `name_from_host`, the guide's HAProxy example): names, failover, planned stop with clients that honour and that ignore `Connection: close`, blocks and logins across nodes, spoofed addresses | n1, n2 |
 | `s2` | network faults between node VMs: delay 50 and 200 ms, loss, full partition, one-way cut, a hanging node, a killed node | n1 to n3 |
 | `s3` | clocks: one node 30 s and 90 s ahead, 30 s and 90 s behind, a start 90 s behind, and 3, 7 and 12 s for the hints (`clock_skew_ms`, `schild cluster status`, the overview, the log) | n1 to n3 |
 | `s4` | the edge role on the balancer VM with real nftables | n1 to n3, lb |

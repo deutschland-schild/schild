@@ -10,7 +10,7 @@ tests/testlab/measure/group/run.sh
 
 About 15 minutes. Needs Go and Python 3, nothing else. It builds a development `schild` and the adversary tool into a temporary directory, starts real `schild run` processes on 127.0.0.1 (ports 18090 to 18199, `--port0 N` moves them), writes `tests/results/MVP-27.json` and the raw numbers to `/tmp/sg27-out/raw.json` (`OUT=DIR` moves them), then stops every process and removes its data directories. `--only 02,09` runs single items while working on the harness (no results file then), `--keep` keeps the data directories.
 
-No call leaves the machine: the CrowdSec Hub and the crawler ranges are switched off in every `schild.yaml` the harness writes.
+No call leaves the machine: the CrowdSec Hub and the crawler ranges are switched off in the config of every gateway. `lib.py` writes a Caddyfile for each of them ([gateway_config.py](../gateway_config.py)).
 
 ## Files
 

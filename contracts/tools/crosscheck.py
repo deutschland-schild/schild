@@ -68,7 +68,7 @@ PURPOSE = {
 THRESHOLD_KINDS = ("rule-bundle", "withdrawal")
 DOC_LIMITS = {
     "submission": 1 << 20, "stream": 64 << 10, "events": 64 << 10,
-    "config/schild": 1 << 20, "config/lab": 1 << 20, "results": 4 << 20,
+    "config/lab": 1 << 20, "results": 4 << 20,
     "log-tree": 4 << 20, "peer-request": 16 << 10,  # v0.1 (cosign.md)
     "host-report": 512 << 10, "agent-ack": 4 << 10,  # v0.3 (host-check.md)
     "bot-catalogue": 4 << 20,  # v0.5 (MVP-22, D35)
@@ -615,8 +615,6 @@ class Checker:
             host_report_check(v)
         elif name == "stream":
             self.stream(v, ctx)
-        elif name == "config/schild":
-            site_config(v)
         elif name == "config/lab":
             lab_config(v)
         elif name == "results":
@@ -672,83 +670,6 @@ def _dup(seen, what, x):
     if x in seen:
         raise Reject("config", "duplicate %s %s" % (what, x))
     seen.add(x)
-
-
-def site_config(v):
-    keyids, pubs = set(), set()
-    agents = v.get("host_check", {}).get("agents", {})
-    for k in agents.get("keys", []):  # v0.3
-        _dup(keyids, "keyid", k["keyid"])
-        _dup(pubs, "public key", k["public_key"])
-    resp = v.get("behaviour", {}).get("distributed", {}).get("responses", {})  # v0.4 MVP-18
-    for obj, lo, hi, dlo, dhi in (("route_tighten", "minutes", "max_minutes", 20, 120), ("account_slowdown", "start_s", "max_s", 5, 60)):
-        m = resp.get(obj, {})
-        if m.get(lo, dlo) > m.get(hi, dhi):
-            raise Reject("config", "%s.%s above %s" % (obj, lo, hi))
-    lids = set()
-    for lim in v.get("behaviour", {}).get("rate_limits", []):  # v0.4: explicit rate limit ids are unique
-        if "id" in lim:
-            _dup(lids, "rate limit id", lim["id"])
-    keep = v.get("monitoring", {}).get("keep", {})  # v0.4 MVP-21: coarse never shorter than fine
-    ten, minute, days = keep.get("ten_seconds_hours", 6), keep.get("minute_hours", 48), keep.get("ten_minute_days", 14)
-    if ten > minute or minute > days * 24:
-        raise Reject("config", "monitoring.keep order")
-    mon = v.get("monitoring", {})  # v0.5 MVP-22: the request ring needs the monitoring counters
-    if mon.get("requests", {}).get("enabled") is True and mon.get("enabled") is False:
-        raise Reject("config", "monitoring.requests without monitoring")
-    ws = mon.get("websites", {})
-    max_tracked = ws.get("max_tracked", 32)
-    active_cap = ws.get("top_lists_active_cap", 0)
-    if active_cap > max_tracked:
-        raise Reject("config", "monitoring.websites.top_lists_active_cap exceeds max_tracked")
-    waf = v.get("waf", {})  # D41: the body limits nest; one body of the largest size fits the byte limit
-    body = waf.get("body", {})
-    per_client, per_net = body.get("max_per_client", 8), body.get("max_per_network", 32)
-    if per_client > per_net or ("max_in_flight" in body and per_net > body["max_in_flight"]):
-        raise Reject("config", "waf.body limits do not nest")
-    if body.get("max_in_flight_bytes", 4 << 30) < 2 * waf.get("request_body_limit_bytes", 13107200):
-        raise Reject("config", "waf.body.max_in_flight_bytes below twice the body limit")
-    wait_client, wait_net = body.get("max_waiting_bytes_per_client", 64 << 20), body.get("max_waiting_bytes_per_network", 256 << 20)
-    if wait_client > wait_net or ("max_waiting_bytes" in body and wait_net > body["max_waiting_bytes"]):  # D44
-        raise Reject("config", "waf.body waiting limits do not nest")
-    req = waf.get("requests", {})  # D45
-    req_client, req_net = req.get("max_waiting_per_client", 1024), req.get("max_waiting_per_network", 4096)
-    if req_client > req_net or ("max_waiting" in req and req_net > req["max_waiting"]):
-        raise Reject("config", "waf.requests limits do not nest")
-    conns = waf.get("connections", {})  # D46
-    conn_client, conn_net = conns.get("max_per_client", 2048), conns.get("max_per_network", 8192)
-    if conn_client > conn_net or ("max_open" in conns and conn_net > conns["max_open"]):
-        raise Reject("config", "waf.connections limits do not nest")
-    lis = v.get("listen", {})
-    dash = lis.get("dashboard", "127.0.0.1:8788")
-    met = lis.get("metrics", "127.0.0.1:9101")
-    hl = lis.get("health", "")
-    if hl and hl in (dash, met, lis.get("proxy", "")):
-        raise Reject("config", "listen.health shared")
-    if "agent_api" in v:  # v0.4 MVP-21: own loopback listener, never the dashboard, metrics or health one
-        al = v["agent_api"].get("listen", "127.0.0.1:8789")
-        if al in (dash, met) or (hl and al == hl):
-            raise Reject("config", "agent_api.listen shared")
-    d = v.get("dashboard", {})  # D114: dashboard.tls
-    dtls = d.get("tls", {})
-    cert, key = dtls.get("cert_file", ""), dtls.get("key_file", "")
-    if bool(cert) != bool(key):
-        raise Reject("config", "dashboard.tls: cert_file and key_file belong together")
-    if d.get("enabled", True) and not (cert and key):
-        host = dash.rsplit(":", 1)[0] if ":" in dash else ""
-        if host.startswith("[") and host.endswith("]"):
-            host = host[1:-1]
-        ok = host == "" or host.lower() == "localhost"
-        if not ok:
-            try:
-                ip = ipaddress.ip_address(host)
-                if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-                    ip = ip.ipv4_mapped
-                ok = ip.is_loopback or ip.is_unspecified
-            except ValueError:
-                ok = False
-        if not ok:
-            raise Reject("config", "listen.dashboard needs dashboard.tls")
 
 
 def lab_config(v):
@@ -2112,18 +2033,6 @@ def ws_label(key, kind):
     return key
 
 
-def ws_listed(h, lst):
-    for e in lst:
-        e = ws_ascii_lower(e)
-        if e == h:
-            return True
-        if e.startswith("*.") and h.endswith(e[1:]):
-            lbl = h[: len(h) - len(e) + 1]
-            if lbl != "" and "." not in lbl:
-                return True
-    return False
-
-
 def website_derive(v):
     mode = v["mode"]
     index = None
@@ -2139,7 +2048,6 @@ def website_derive(v):
     else:
         blocks = v["blocks"]
         parsed = [[ws_address(a) for a in b["addresses"]] for b in blocks]
-        unprot = v.get("unprotected_sites", [])
         parent = list(range(len(blocks)))
 
         def find(i):
@@ -2149,16 +2057,20 @@ def website_derive(v):
         counting = [False] * len(blocks)
         owner = {}
         for i, b in enumerate(blocks):
-            listed = all(kind != "any" and ws_listed(key, unprot) for key, kind in parsed[i])
+            off, name = b.get("off", False), b.get("name", "")
+            if off and (b["schild"] or name != ""):
+                raise Reject("config", "block %d has schild and schild off" % (i + 1))
             if b["schild"]:
                 pass
-            elif b["proxies"] and listed:
+            elif b["proxies"] and off:
                 pass
             elif b["proxies"]:
                 raise Reject("config", "block %d proxies without schild" % (i + 1))
             else:
                 continue
             counting[i] = True
+            if name != "":
+                continue  # a block with a name belongs to that name only
             for key, kind in parsed[i]:
                 if key in owner:
                     a, c = find(i), find(owner[key])
@@ -2167,45 +2079,52 @@ def website_derive(v):
                     parent[a] = c
                 else:
                     owner[key] = i
+        unnamed = {}
+        for i, b in enumerate(blocks):
+            if counting[i] and b.get("name", "") == "":
+                unnamed.setdefault(find(i), []).extend(parsed[i])
         groups, order = {}, []
         for i, b in enumerate(blocks):
             if not counting[i]:
                 continue
-            r = find(i)
-            if r not in groups:
-                groups[r] = {"hosts": [], "protected": 0, "listed": 0}
-                order.append(groups[r])
-            g = groups[r]
+            wid = label = b.get("name", "")
+            if wid == "":
+                first = next((h for h in unnamed[find(i)] if h[1] != "any"), ("", "any"))
+                wid, label = ws_id(*first), ws_label(*first)
+            if wid not in groups:
+                groups[wid] = {"id": wid, "label": label, "hosts": [], "protected": 0, "off": 0}
+                order.append(groups[wid])
+            g = groups[wid]
             for h in parsed[i]:
                 if h[0] not in [x[0] for x in g["hosts"]]:
                     g["hosts"].append(h)
             if b["schild"]:
                 g["protected"] += 1
             else:
-                g["listed"] += 1
+                g["off"] += 1
         sites, tracked = [], 0
         index = {"exact": {}, "wild": [], "any": None}
         for g in order:
-            key0, kind0 = next((h for h in g["hosts"] if h[1] != "any"), ("", "any"))
             prot = "protected"
             if g["protected"] == 0:
                 prot = "unprotected"
-            elif g["listed"] > 0:
+            elif g["off"] > 0:
                 prot = "partial"
-            w = {"id": ws_id(key0, kind0), "label": ws_label(key0, kind0), "hosts": [], "protection": prot, "tracked": False}
+            w = {"id": g["id"], "label": g["label"], "hosts": [], "protection": prot, "tracked": False}
             if prot != "unprotected" and tracked < WS_MAX_TRACKED:
                 w["tracked"] = True
                 tracked += 1
             idx = len(sites)
             for key, kind in g["hosts"]:
                 if kind == "any":
-                    index["any"] = idx
+                    if index["any"] is None:
+                        index["any"] = idx
                     continue
                 w["hosts"].append(key)
                 if "*" in key:
                     index["wild"].append((key.split("."), idx, key.count("*")))
                 else:
-                    index["exact"][key] = idx
+                    index["exact"].setdefault(key, idx)
             sites.append(w)
     out = {"websites": sites}
     if "resolve" in v:
@@ -2257,20 +2176,18 @@ def website_visitor(v):
 
 # ---------------------------------------------------------------- website scope (draft, D110, MVP-34)
 
-WS_CONFIG = {}  # config/schild.schema.json, set at the start
+WS_CONFIG = {}  # config/settings.schema.json, set at the start
 WS_LAYERS = ["website_runtime", "website_file", "gateway_runtime", "gateway_file", "default"]
 
 
 def ws_setting(path):
-    """Scope and kind of a key of schild.yaml, or None (website-scope.md section 2)."""
+    """Scope and kind of a setting, or None (website-scope.md section 2)."""
     def deref(n):
         ref = n.get("$ref", "")
         if ref.startswith("#/$defs/"):
             return WS_CONFIG.get("$defs", {}).get(ref[len("#/$defs/"):], n)
         return n
 
-    if path.startswith("websites."):  # a key below websites is named by its path in the settings of the gateway
-        return None
     node, scope = WS_CONFIG, WS_CONFIG.get("x-scope", "")
     for key in path.split("."):
         props = node.get("properties")
@@ -2352,7 +2269,7 @@ def website_scope(v):
     if v["op"] == "scope":
         s = ws_setting(v["path"])
         if s is None:
-            raise Reject("schema", "schild.yaml has no key %s" % v["path"])
+            raise Reject("schema", "there is no setting %s" % v["path"])
         return s
     if v["op"] == "value":
         return ws_value(v)
@@ -4176,7 +4093,7 @@ def rule_repository(d):
 
 
 def rule_effective(repo, config, overlay, by):
-    if overlay:
+    if overlay and not config:
         return overlay, "agent" if by == "agent" else "dashboard"
     if config:
         return config, "config"
@@ -4187,15 +4104,17 @@ def rule_switch(d):
     repo = d["repository"]
     config, overlay, by = d.get("config", ""), d.get("overlay", ""), d.get("overlay_by", "")
     before, _ = rule_effective(repo, config, overlay, by)
+    refused = bool(config and d.get("requested") and not d.get("reset"))
     if d.get("reset"):
         overlay, by = "", ""
-    elif d.get("requested"):
+    elif d.get("requested") and not refused:
         overlay, by = d["requested"], d.get("actor", "")
     after, src = rule_effective(repo, config, overlay, by)
     default = "detect" if repo == "crowdsec" else "block"
     return {"state": after, "source": src, "changed": before != after,
             "rebuild": (before == "off") != (after == "off"),
-            "differs": overlay != "" and after != (config or default)}
+            "differs": overlay != "" and after != (config or default),
+            "refused": refused}
 
 
 def rule_agent_write(d):
@@ -4255,7 +4174,7 @@ CL_VERSION = 1
 CL_MAX_DATA = 256 << 10
 CL_MAX_ID = 512
 CL_THINGS = {
-    "settings": {"settings_overlay_v1", "behaviour_rate_limits_v1", "rules_state_by_v1", "crawler_policies_v1",
+    "settings": {"retention_runtime_config_v1", "behaviour_rate_limits_v1", "behaviour_runtime_config_v1", "waf_runtime_config_v1", "rules_state_by_v1", "crawler_policies_v1",
                  "access_protections_v1", "human_check_v1", "rule_exceptions_v3", "agent_pseudonym_key_v1",
                  "website_allowlist_v1", "website_blocks_v1", "host_accepted"},
     "access": {"allowlist", "ip_exceptions", "rule_decisions"},
@@ -4961,7 +4880,7 @@ def au_keep(v):
     if len(set(ids)) != len(ids) or any(r["id"].split("-")[1] != au_letter(r["class"]) for r in v["rows"]):
         raise Reject("schema", "rows: id")
     gone = set()
-    access = 90 if v["keep_days"] is None else min(90, v["keep_days"])  # never longer than audit.keep_days
+    access = 90 if v["keep_days"] is None else min(90, v["keep_days"])  # never longer than audit_log.keep_days
     for r in v["rows"]:
         days = access if r["class"] in ("access", "refused") else v["keep_days"]
         if days is not None and v["now"] - r["t"] >= days * AU_DAY:
@@ -5216,7 +5135,9 @@ def main():
     selftest()
     root = os.path.abspath(a.contracts)
     schemas = Schemas(root)
-    WS_CONFIG.update(schemas.docs["config/schild"])
+    WS_CONFIG.update(schemas.docs["config/settings"])
+    # The settings that lie with a module, as sections (a copy: the schema stays as it is).
+    WS_CONFIG["properties"] = {**WS_CONFIG["properties"], **{k: v for k, v in WS_CONFIG.get("x-modules", {}).items() if isinstance(v, dict)}}
     au_load(root if os.path.exists(os.path.join(root, "audit-actions.json")) else os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     keys = load_keys(os.path.join(root, "testkeys", "keys.json"))
     checker = Checker(schemas)

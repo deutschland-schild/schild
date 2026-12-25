@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Make and count a traffic plan, without sending it"
+#USAGE flag "--scenario <scenario>" default="T01" help="T01 to T05"
+#USAGE flag "--seed <seed>" default="42" help="The same seed gives the same run"
+#USAGE flag "--profile <profile>" default="t0" help="Profile named in the result" {
+#USAGE   choices "t0" "t1"
+#USAGE }
+set -euo pipefail
+
+runs=../results/runs
+mkdir -p "$runs"
+go run ./traffic/cmd/traffic -scenario "$usage_scenario" -seed "$usage_seed" -profile "$usage_profile" -count \
+  -plan-out "$runs/plan-$usage_scenario.json" -canary-out "$runs/canaries-$usage_scenario.txt"

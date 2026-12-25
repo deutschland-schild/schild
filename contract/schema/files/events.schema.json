@@ -564,7 +564,7 @@
       }
     },
     "wouldBlockReason": {
-      "description": "v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: \"Erkannt, aber durchgelassen: ...\"). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 schild.yaml mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_observe (the behaviour scenario, rate limit or detector is set to observe), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).",
+      "description": "v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: \"Erkannt, aber durchgelassen: ...\"). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 the mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_observe (the behaviour scenario, rate limit or detector is set to observe), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).",
       "type": "string",
       "enum": [
         "gateway_observe",

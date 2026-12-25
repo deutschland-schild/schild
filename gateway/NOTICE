@@ -42,8 +42,8 @@ aggressive_crawl) that were adapted from scenarios of the CrowdSec Hub
 crowdsecurity/http-generic-bf, crowdsecurity/http-probing and
 crowdsecurity/http-crawl-non_statics. It also contains the virtual patching
 rules of the CrowdSec Hub (collection crowdsecurity/appsec-virtual-patching,
-spec MVP-26): a pinned snapshot in gateway/internal/hub/snapshot.json, whose
-commit is recorded there and in gateway/internal/hub/snapshot.NOTICE, and at
+spec MVP-26): a pinned snapshot in gateway/internal/feature/waf_crowdsec/snapshot.json, whose
+commit is recorded there and in gateway/internal/feature/waf_crowdsec/snapshot.NOTICE, and at
 runtime the rules of the public hub index. No CrowdSec software, scenario file,
 parser or IP data is included or used at runtime, the CrowdSec engine does not
 run, and nothing is sent to CrowdSec beyond the request for the public file.
@@ -73,7 +73,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-This product contains a bot catalogue (gateway/internal/bots/catalogue.json,
+This product contains a bot catalogue (gateway/internal/feature/bots/impl/catalogue.json,
 spec MVP-22) whose AI crawler entries (names, operators, functions) are
 derived from robots.json of the ai.robots.txt project
 (https://github.com/ai-robots-txt/ai.robots.txt). ai.robots.txt is licensed
@@ -108,7 +108,7 @@ the fetch date of each list are recorded in the catalogue.
 
 ------------------------------------------------------------------------------
 
-This product contains an end-of-life table (gateway/internal/host/hostcheck/eol.json,
+This product contains an end-of-life table (gateway/internal/feature/servercheck/host_check/eol.json,
 spec MVP-11) whose dates were checked against the API of endoflife.date
 (https://github.com/endoflife-date/endoflife.date); the source URL of each
 product is recorded in the table. endoflife.date is licensed under the MIT

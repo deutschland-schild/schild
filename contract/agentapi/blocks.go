@@ -7,8 +7,11 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+	"github.com/deutschland-schild/schild/contract/netclass"
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -27,7 +30,7 @@ const (
 	// BlockBudgetWindowS is the rolling window of block_writes_per_hour.
 	BlockBudgetWindowS = 3600
 	// DefaultBlockWritesPerHour and DefaultMaxAgentBlocks are the defaults of
-	// agent_api.block_writes_per_hour and agent_api.max_agent_blocks.
+	// block_writes_per_hour and max_agent_blocks of the module agentapi.
 	DefaultBlockWritesPerHour = 600
 	DefaultMaxAgentBlocks     = 2000
 	// MaxBlockBody bounds the JSON body of a block write.
@@ -48,15 +51,6 @@ const (
 	CodeUnreliable     = "unreliable_attribution" // 409: the address was not attributed by tcp_peer or trusted_proxy
 	CodeNoRunningBlock = "no_running_block"       // 409: the incident has no block that runs
 )
-
-// Effects of a block write.
-const (
-	EffectBlock      = "block"
-	EffectWouldBlock = "would_block"
-)
-
-// LimitedByGatewayObserve says why a write only recorded would_block.
-const LimitedByGatewayObserve = "gateway_observe"
 
 // protectedRanges can never be blocked: private and special use. The
 // documentation ranges are not in the list, because fixtures use them.
@@ -84,8 +78,8 @@ func ProtectedAddress(a netip.Addr) bool {
 
 // MaxBlockS is the longest block an agent may set for a net class: the cap of
 // the ladder of that class (D29 amendment).
-func MaxBlockS(netClass string) int {
-	if netClass == "hosting" {
+func MaxBlockS(netClass netclass.Class) int {
+	if netClass == netclass.Hosting {
 		return events.MaxBlockHostingS
 	}
 	return events.MaxBlockDefaultS
@@ -95,13 +89,13 @@ func MaxBlockS(netClass string) int {
 // nothing of that name. Gone: the address is no longer stored in full, or the
 // evidence is older than BlockEvidenceWindow.
 type BlockTarget struct {
-	Exists      bool   `json:"exists"`
-	Gone        bool   `json:"gone"`
-	Address     string `json:"address"`
-	Attribution string `json:"attribution"`
-	NetClass    string `json:"net_class"`
+	Exists      bool           `json:"exists"`
+	Gone        bool           `json:"gone"`
+	Address     string         `json:"address"`
+	Attribution string         `json:"attribution"`
+	NetClass    netclass.Class `json:"net_class"`
 	// Own: on the allowlist, an address of the gateway host or in
-	// ingress.trusted_proxies.
+	// Caddy's trusted_proxies.
 	Own bool `json:"own"`
 	// Released: an unblock exception of the operator runs for this client.
 	Released bool `json:"released"`
@@ -136,10 +130,10 @@ type BlockVerdict struct {
 	Code    *string `json:"code"`
 	// Effect block or would_block; Changed false: an existing block stands,
 	// its end does not move.
-	Effect  *string `json:"effect"`
-	Changed bool    `json:"changed"`
+	Effect  *rules.Effect `json:"effect"`
+	Changed bool          `json:"changed"`
 	// LimitedBy is gateway_observe with effect would_block.
-	LimitedBy *string `json:"limited_by"`
+	LimitedBy *rules.Limit `json:"limited_by"`
 	// MaxDurationS with duration_over_cap.
 	MaxDurationS *int `json:"max_duration_s"`
 	// Persisted: the block is kept in schild.db (over 24 h).
@@ -191,7 +185,7 @@ func CheckBlock(in BlockInput) BlockVerdict {
 	if t.Own {
 		return refuse(409, CodeOwnAddress)
 	}
-	if t.NetClass == "cgnat" || t.NetClass == "mobile" || t.NetClass == "tor" {
+	if t.NetClass.Shared() {
 		return refuse(409, CodeSharedAddress)
 	}
 	if t.Released {
@@ -203,14 +197,14 @@ func CheckBlock(in BlockInput) BlockVerdict {
 		return v
 	}
 	if t.Running {
-		e := EffectBlock
+		e := rules.EffectBlock
 		return BlockVerdict{Allowed: true, Status: 200, Effect: &e}
 	}
 	if v := budgetRefusal(in.Budget); v != nil {
 		return *v
 	}
 	if in.Mode == "observe" {
-		e, l := EffectWouldBlock, LimitedByGatewayObserve
+		e, l := rules.EffectWouldBlock, rules.LimitGatewayObserve
 		return BlockVerdict{Allowed: true, Status: 200, Effect: &e, LimitedBy: &l, CountsBudget: true}
 	}
 	if in.Budget.Running >= in.Budget.MaxBlocks {
@@ -219,7 +213,7 @@ func CheckBlock(in BlockInput) BlockVerdict {
 		v.RetryAfter = &retry
 		return v
 	}
-	e := EffectBlock
+	e := rules.EffectBlock
 	return BlockVerdict{Allowed: true, Status: 200, Effect: &e, Changed: true, Persisted: in.DurationS > events.PersistOverS, CountsBudget: true}
 }
 
@@ -291,9 +285,9 @@ func RunBlockVector(raw []byte) (any, error) {
 
 // BlockTargetName is the body field that names a target: exactly one of them.
 type BlockTargetName struct {
-	EventID         string `json:"event_id,omitempty"`
-	Incident        string `json:"incident,omitempty"`
-	ClientPseudonym string `json:"client_pseudonym,omitempty"`
+	EventID         string             `json:"event_id,omitempty"`
+	Incident        decisions.Incident `json:"incident,omitzero"`
+	ClientPseudonym string             `json:"client_pseudonym,omitempty"`
 }
 
 // BlockRequest is the body of createAgentBlock.
@@ -310,17 +304,17 @@ type LiftRequest struct {
 
 // BlockResult is the answer of createAgentBlock. It has no address.
 type BlockResult struct {
-	Effect          string  `json:"effect"`
-	Changed         bool    `json:"changed"`
-	LimitedBy       string  `json:"limited_by,omitempty"`
-	ClientPseudonym string  `json:"client_pseudonym"`
-	ClientNet       string  `json:"client_net"`
-	NetClass        string  `json:"net_class"`
-	DurationS       int     `json:"duration_s"`
-	Until           *string `json:"until"`
-	Persisted       bool    `json:"persisted"`
-	Incident        string  `json:"incident,omitempty"`
-	EventID         string  `json:"event_id,omitempty"`
+	Effect          rules.Effect       `json:"effect"`
+	Changed         bool               `json:"changed"`
+	LimitedBy       rules.Limit        `json:"limited_by,omitzero"`
+	ClientPseudonym string             `json:"client_pseudonym"`
+	ClientNet       string             `json:"client_net"`
+	NetClass        netclass.Class     `json:"net_class"`
+	DurationS       int                `json:"duration_s"`
+	Until           *string            `json:"until"`
+	Persisted       bool               `json:"persisted"`
+	Incident        decisions.Incident `json:"incident,omitzero"`
+	EventID         string             `json:"event_id,omitempty"`
 }
 
 // BlockSetBy names the token that set a block.
@@ -331,14 +325,14 @@ type BlockSetBy struct {
 
 // IncidentBlock is BehaviourBlock of the client dashboard API for agents.
 type IncidentBlock struct {
-	Source      string      `json:"source"`
-	Until       string      `json:"until"`
-	Level       int         `json:"level"`
-	NetClass    string      `json:"net_class,omitempty"`
-	DurationS   int         `json:"duration_s,omitempty"`
-	Persisted   bool        `json:"persisted,omitempty"`
-	EndedAt     string      `json:"ended_at,omitempty"`
-	Incident    string      `json:"incident,omitempty"`
-	SetBy       *BlockSetBy `json:"set_by,omitempty"`
-	AgentReason string      `json:"agent_reason,omitempty"` // untrusted
+	Source      decisions.Source   `json:"source"`
+	Until       string             `json:"until"`
+	Level       int                `json:"level"`
+	NetClass    netclass.Class     `json:"net_class,omitzero"`
+	DurationS   int                `json:"duration_s,omitempty"`
+	Persisted   bool               `json:"persisted,omitempty"`
+	EndedAt     string             `json:"ended_at,omitempty"`
+	Incident    decisions.Incident `json:"incident,omitzero"`
+	SetBy       *BlockSetBy        `json:"set_by,omitempty"`
+	AgentReason string             `json:"agent_reason,omitempty"` // untrusted
 }

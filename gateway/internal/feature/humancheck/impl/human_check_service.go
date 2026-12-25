@@ -1,0 +1,203 @@
+package impl
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sync/atomic"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/author"
+	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+)
+
+// HumanCheckService is the browser check of one config: its answers to requests, and the
+// changes of the policies, which it stores. All that lasts longer is in HumanCheckState.
+type HumanCheckService struct {
+	*HumanCheckState
+
+	// dependencies
+	core    modules.SchildCore
+	store   *store.Store       // of Connect
+	audit   audit_log.AuditLog // of Connect
+	bots    bots.Bots          // of Connect, nil without schild.bots
+	inGroup bool               // of Connect
+}
+
+const keyRotationJob = "human_check_keys"
+
+// KeysLookNS is how often the age of the keys is looked at, in nanoseconds: 0
+// is every hour, less than 0 is never. Only tests set it.
+var KeysLookNS atomic.Int64
+
+var errUnknownWebsite = errors.New("unknown website")
+
+func NewHumanCheckService(core modules.SchildCore, state *HumanCheckState) *HumanCheckService {
+	return &HumanCheckService{HumanCheckState: state, core: core}
+}
+
+// Connect finds the storage, which has the policies and the keys, the bot catalogue, and
+// whether this gateway is in a group.
+func (s *HumanCheckService) Connect(builtModules modules.BuiltModules) error {
+	found, err := builtModules.FindRequired[storage.Storage]()
+	if err != nil {
+		return err
+	}
+	s.store = found.Database()
+	if s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.store)); err != nil {
+		return err
+	}
+	if s.bots, err = builtModules.FindOrAbsent[bots.Bots](nil); err != nil {
+		return err
+	}
+	group, err := builtModules.FindOrAbsent(cluster.Alone)
+	s.inGroup = group.Identity().InGroup()
+	return err
+}
+
+// Load puts in force what lies in schild.db, and makes it at the first start. It rotates
+// keys older than 24 h. At a reload the state has all of it already.
+func (s *HumanCheckService) Load(ctx context.Context) error {
+	if s.loaded {
+		return nil
+	}
+	now := time.Now().UTC()
+	stored := NewPersistentHumanCheckState(now)
+	dirty := false
+	raw, err := s.store.Get(ctx, StoreKey)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		dirty = true
+	case err != nil:
+		return fmt.Errorf("human check: %w", err)
+	default:
+		if err := json.Unmarshal(raw, stored); err != nil {
+			return fmt.Errorf("human check: %w", err)
+		}
+		if stored.Entries == nil {
+			stored.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
+		}
+		if !hc.ValidPrefix(stored.Prefix) || len(stored.ChallengeKey) == 0 || len(stored.ClearanceKey) == 0 {
+			fresh := NewPersistentHumanCheckState(now)
+			if !hc.ValidPrefix(stored.Prefix) {
+				stored.Prefix = fresh.Prefix
+			}
+			if len(stored.ChallengeKey) == 0 {
+				stored.ChallengeKey = fresh.ChallengeKey
+			}
+			if len(stored.ClearanceKey) == 0 {
+				stored.ClearanceKey = fresh.ClearanceKey
+			}
+			stored.KeysRotatedAt = now
+			dirty = true
+		} else if now.Sub(stored.KeysRotatedAt) >= keyRotationInterval && !s.inGroup {
+			// A node of a group does not rotate at its start: the group
+			// rotates once for all (rotateKeys), or every node that restarts
+			// would put the visitors of the others through the check again.
+			stored.rotateKeys(now)
+			dirty = true
+		}
+	}
+	if dirty {
+		if err := s.storeAndPutInForce(ctx, stored, nil); err != nil {
+			return fmt.Errorf("human check: %w", err)
+		}
+	}
+	s.HumanCheckState.PutInForce(stored)
+	s.loaded = true
+	return nil
+}
+
+func (*HumanCheckService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
+
+func (*HumanCheckService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
+
+// Start has nothing to do: no work runs in the background.
+func (s *HumanCheckService) Start() {}
+
+func (s *HumanCheckService) Stop() {}
+
+// HasSettings reports whether a website has a policy that a reload could leave
+// behind.
+func (s *HumanCheckService) HasSettings(website string) bool { return s.Lookup(website) != nil }
+
+// SetPolicy is in force before it returns. A policy that is not valid is a *FieldError of
+// contract/humancheck.
+func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor author.Kind, user string) (*humancheck.StoredHumanCheckPolicy, error) {
+	s.changeLock.Lock()
+	defer s.changeLock.Unlock()
+	if _, ok := s.core.Websites().Website(website); !ok {
+		return nil, errUnknownWebsite
+	}
+	now := time.Now().UTC()
+	policy.Website = website
+	if policy.Mode == "" {
+		policy.Mode = hc.ModeOff
+	}
+	if err := policy.CheckShape(now); err != nil {
+		return nil, err
+	}
+	next := s.Current().clone()
+	stored := &humancheck.StoredHumanCheckPolicy{Policy: policy, UpdatedAt: now, Actor: actor, User: user}
+	old := next.Entries[website]
+	next.Entries[website] = stored
+	if err := s.storeAndPutInForce(ctx, next, audit_log.One("human_check.set", website, website, auditedPolicy(old), auditedPolicy(stored))); err != nil {
+		return nil, err
+	}
+	return stored, nil
+}
+
+func (s *HumanCheckService) RemovePolicy(ctx context.Context, website string) error {
+	s.changeLock.Lock()
+	defer s.changeLock.Unlock()
+	next := s.Current().clone()
+	old := next.Entries[website]
+	delete(next.Entries, website)
+	return s.storeAndPutInForce(ctx, next, audit_log.One("human_check.remove", website, website, auditedPolicy(old), nil))
+}
+
+// storeAndPutInForce writes next to schild.db with the audit entries of the change first.
+// Called with changeLock held.
+func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *PersistentHumanCheckState, auditEntries func(o audit_log.Origin) []audit_log.AuditEntry) error {
+	raw, err := json.Marshal(next)
+	if err != nil {
+		return err
+	}
+	if err := s.audit.Change(ctx, auditEntries, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
+		return err
+	}
+	s.HumanCheckState.PutInForce(next)
+	return nil
+}
+
+// auditedPolicy is what human_check.set and human_check.remove record of a
+// policy.
+func auditedPolicy(stored *humancheck.StoredHumanCheckPolicy) map[string]any {
+	if stored == nil {
+		return nil
+	}
+	audited := audit_log.AsMap(stored.Policy)
+	delete(audited, "website")
+	return audited
+}
+
+var (
+	_ modules.SchildService                = (*HumanCheckService)(nil)
+	_ modules.ConnectsToOthers             = (*HumanCheckService)(nil)
+	_ modules.LoadsStoredState             = (*HumanCheckService)(nil)
+	_ modules.HasWebsiteSettings           = (*HumanCheckService)(nil)
+	_ humancheck.CalledFromHotPath         = (*HumanCheckService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints = (*HumanCheckService)(nil)
+	_ cluster.ProvidesSharedValues         = (*HumanCheckService)(nil)
+	_ jobs.ProvidesGroupJobs               = (*HumanCheckService)(nil)
+)

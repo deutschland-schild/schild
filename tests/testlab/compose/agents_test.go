@@ -113,21 +113,22 @@ func TestAgentOverlayWiring(t *testing.T) {
 	}
 }
 
-// TestAgentConfigInSync: config/t1/api-agents is config/t1/api plus host_check.
+// TestAgentConfigInSync: config/t1/api-agents is config/t1/api, plus the settings of the module
+// servercheck.
 func TestAgentConfigInSync(t *testing.T) {
-	var base, agents map[string]any
-	readYAML(t, "config/t1/api/schild.yaml", &base)
-	readYAML(t, "config/t1/api-agents/schild.yaml", &agents)
-	hc, ok := agents["host_check"].(map[string]any)
-	if !ok {
-		t.Fatal("api-agents has no host_check")
+	base := readCaddyfile(t, "config/t1/api/Caddyfile")
+	agents := readCaddyfile(t, "config/t1/api-agents/Caddyfile")
+	const from, to = "\n\t\tservercheck {\n", "\n\t\t}\n"
+	before, rest, listed := strings.Cut(agents, from)
+	check, after, closed := strings.Cut(rest, to)
+	if !listed || !closed {
+		t.Fatal("api-agents has no server check")
 	}
-	delete(agents, "host_check")
-	if !reflect.DeepEqual(base, agents) {
-		t.Error("config/t1/api-agents/schild.yaml drifted from config/t1/api/schild.yaml (only host_check may differ)")
+	withoutComment := func(s string) string { _, s, _ = strings.Cut(s, "\n"); return s }
+	if withoutComment(base) != withoutComment(before+"\n"+after) {
+		t.Error("config/t1/api-agents drifted from config/t1/api (only servercheck may differ)")
 	}
-	a := hc["agents"].(map[string]any)
-	if a["enabled"] != true || a["listen"] != "0.0.0.0:8790" {
-		t.Errorf("agents %v: want enabled on 0.0.0.0:8790", a)
+	if !strings.Contains(check, "\t\t\tagents {\n\t\t\t\tenabled on\n\t\t\t\tlisten 0.0.0.0:8790\n") {
+		t.Error("agents: want enabled on 0.0.0.0:8790")
 	}
 }

@@ -10,7 +10,7 @@ import time
 from hard import (SEED, Dash, HNode, acts, count_events, count_requests, first_setup, group, hget, load_start, load_wait, metric, now,
                   requests_of_ip, resources, run_load, short_load, wait_for, wait_group)
 
-RING = "monitoring:\n  requests:\n    max_size_mb: 4096"   # the largest request store the config takes
+RING = {"monitoring": {"requests": {"max_size_mb": 4096}}}   # the largest request store the config takes
 
 
 def du(path):
@@ -41,11 +41,11 @@ def served(r):
 def run(lab):
     out = lab.data
     quick = lab.quick
-    singles = [HNode(lab, "s%d" % i, i, None, extra=RING).start() for i in (1, 2, 3)]
+    singles = [HNode(lab, "s%d" % i, i, None, modules=RING).start() for i in (1, 2, 3)]
     for s in singles:
         s.wait_ready(40)
     names = ["g1", "g2", "g3"]
-    nodes = group(lab, names, idx0=5, extra=RING)
+    nodes = group(lab, names, idx0=5, modules=RING)
     wait_group(lab, nodes, cid="l.setup")
     ds = first_setup(lab, nodes, cid="l.setup")
 
@@ -114,7 +114,7 @@ def run(lab):
 
     # ---- the long run on a fresh group: blocks and limits under load, then what every node holds
     names = ["m1", "m2", "m3"]
-    nodes = group(lab, names, idx0=9, extra=RING)
+    nodes = group(lab, names, idx0=9, modules=RING)
     wait_group(lab, nodes, cid="l.main")
     ds = first_setup(lab, nodes, cid="l.main")
     d1 = ds[0]

@@ -5,7 +5,7 @@ description: "Einbauen als Caddy-Distribution oder hinter nginx, beobachten und 
 
 # Schild Gateway betreiben
 
-**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
+**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
 
 **Kurz:**
 
@@ -25,37 +25,271 @@ description: "Einbauen als Caddy-Distribution oder hinter nginx, beobachten und 
 | Wenn Schild ausfällt | Websites nicht erreichbar, bis Schild oder Caddy wieder läuft | mit unserer [nginx-Vorlage](../../gateway/deploy/nginx-front.conf) schickt nginx direkt an die Anwendung, sonst antwortet dein Webserver mit 502 |
 | Gut für | Server und Container-Setups mit Caddy, der Standardweg | bestehende Server mit nginx, Apache oder einem Load Balancer |
 
-**Als Caddy-Distribution** lädt Schild dein Caddyfile und hört auf denselben Ports. Oben in die Datei kommt einmal das Snippet `(schild)`, in jede Website mit Backend die Zeile `import schild`. `schild init -caddyfile` und `schild ingress validate` nennen dir die Websites, in denen sie fehlt, und Schild startet nicht, solange eine Website mit Backend ohne Schild bleibt. Dein Caddyfile schreibt Schild nie selbst um. Die Zertifikate kopierst du vor dem Wechsel aus Caddys Speicher nach `/var/lib/schild/caddy`. Caddys eigener Speicher bleibt unverändert, damit der Weg zurück jederzeit geht. Die Schritte stehen unter [Du nutzt Caddy: Schild als Caddy-Distribution](00-installieren.md#du-nutzt-caddy-schild-als-caddy-distribution).
+**Als Caddy-Distribution** lädt Schild ein eigenes Caddyfile mit seinen Einstellungen, das deines einbindet, und hört auf denselben Ports. Oben in deine Datei kommt einmal das Snippet `(schild)`, in jede Website mit Backend die Zeile `import schild`. `schild init --caddyfile` und `schild ingress validate` nennen dir die Websites, in denen sie fehlt, und Schild startet erst, wenn jede Website mit Backend sie hat. Soll eine Website mit Absicht ohne Schild laufen, steht in ihrem Block `schild off` ([Websites im Caddyfile](#websites-im-caddyfile)). Dein Caddyfile schreibt Schild nie selbst um. Die Zertifikate kopierst du vor dem Wechsel aus Caddys Speicher nach `/var/lib/schild/caddy`. Caddys eigener Speicher bleibt unverändert, damit der Weg zurück jederzeit geht. Die Schritte stehen unter [Du nutzt Caddy: Schild als Caddy-Distribution](00-installieren.md#du-nutzt-caddy-schild-als-caddy-distribution).
 
 **Hinter deinem Webserver** leitet nginx, Apache oder ein Caddy, den du behalten willst, an Schild (Port 8080) weiter, Schild an deine Anwendung. Die kurzen Konfigurationen stehen unter [Traffic über Schild leiten](00-installieren.md#traffic-über-schild-leiten). Vollständige Vorlagen, die bei einem Ausfall von Schild direkt an die Anwendung weiterreichen, liegen im Repository: [nginx-front.conf](../../gateway/deploy/nginx-front.conf) und [Caddyfile.front](../../gateway/deploy/Caddyfile.front). `schild front` ist ein kleiner mitgelieferter Front-Proxy, falls du keinen hast.
 
 ### Echte Adresse der Besucher:innen
 
-Steht etwas vor Schild, ein Webserver, ein Load Balancer oder Cloudflare, sieht Schild zuerst nur dessen Adresse. Die echte Adresse steht im Header `X-Forwarded-For`. Schild glaubt diesem Header nur, wenn die Anfrage von einer Adresse unter `ingress.trusted_proxies` kommt. Ab Werk sind das `127.0.0.1` und `::1`, also ein Webserver auf demselben Server ohne Docker.
+Steht etwas vor Schild, ein Webserver, ein Load Balancer oder Cloudflare, sieht Schild zuerst nur dessen Adresse. Die echte Adresse steht im Header `X-Forwarded-For`. Schild glaubt diesem Header nur, wenn die Anfrage von einer Adresse kommt, die im Caddyfile unter `trusted_proxies` steht. Das ist eine Option von Caddy in den globalen Optionen. Ohne sie vertraut Schild keinem Proxy.
 
 Stimmt die Liste nicht, zählen alle Besucher:innen als eine Adresse: die deines Proxys. Statistiken zeigen dann nur diese eine Adresse, und Szenarien sperren niemanden, weil Schild private Adressen nie sperrt. Du merkst es an zwei Stellen: Unter „Zugriffe“ stehen fast alle Anfragen mit derselben Adresse, und unter „Einstellungen › Allgemein“ steht der Hinweis „Schild sieht nur die Adresse deines Proxys“.
 
 | Was vor Schild steht | Was du einträgst |
 | --- | --- |
-| nginx oder Apache auf demselben Server, Schild ohne Docker | nichts, das ist der Standard |
-| nginx oder Apache auf dem Server, Schild im Docker-Container | die Docker-Netze: `["127.0.0.1/32", "::1/128", "172.16.0.0/12", "192.168.0.0/16"]`, so steht es schon in der `schild.yaml` des Quickstarts. Veröffentliche Port 8080 dann nur auf `127.0.0.1` |
-| ein Load Balancer oder Proxy auf einem anderen Rechner | dessen Adresse oder sein privates Netz, etwa `["10.0.1.0/24"]` |
+| nginx oder Apache auf demselben Server, Schild ohne Docker | `127.0.0.1/32 ::1/128`, so schreibt es `schild init --upstream` schon in die Datei |
+| nginx oder Apache auf dem Server, Schild im Docker-Container | die Docker-Netze: `127.0.0.1/32 ::1/128 172.16.0.0/12 192.168.0.0/16`, so steht es schon im Caddyfile des Quickstarts. Veröffentliche Port 8080 dann nur auf `127.0.0.1` |
+| ein Load Balancer oder Proxy auf einem anderen Rechner | dessen Adresse oder sein privates Netz, etwa `10.0.1.0/24` |
 | Cloudflare | zusätzlich die Adressbereiche von Cloudflare (<https://www.cloudflare.com/ips/>), und nginx hängt die Adresse an, statt sie zu ersetzen: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` |
 
-```yaml
-ingress:
-  trusted_proxies: ["127.0.0.1/32", "::1/128", "172.16.0.0/12", "192.168.0.0/16"]
+```caddyfile
+{
+	servers {
+		trusted_proxies static 127.0.0.1/32 ::1/128 172.16.0.0/12 192.168.0.0/16
+	}
+}
 ```
+
+Schild braucht die Adressen selbst, deshalb nimmt es hier nur `static` an. Hast du mehrere `servers`-Blöcke mit `trusted_proxies`, müssen überall dieselben Adressen stehen. Steht die echte Adresse in einem anderen Header, nennst du ihn darunter mit `client_ip_headers`, zum Beispiel `client_ip_headers CF-Connecting-IP`.
 
 Trag nie ein ganzes Netz wie `0.0.0.0/0` ein: Dann könnte jede Anfrage eine beliebige Adresse behaupten, auch die eines Unbeteiligten, der dann gesperrt würde. Schild ignoriert so eine Liste und meldet das im Dashboard. Schild liest `X-Forwarded-For` von rechts: Was ein Client selbst in den Header schreibt, steht links und zählt nicht.
 
-Läuft Schild als Caddy-Distribution hinter Cloudflare oder einem Load Balancer, braucht auch dein Caddyfile die Bereiche, damit deine Anwendung die echte Adresse bekommt: in den globalen Optionen `servers { trusted_proxies static … }` mit denselben Bereichen. `schild ingress validate` erinnert dich daran.
+Dieselbe Option sorgt dafür, dass auch deine Anwendung die echte Adresse bekommt. Eine Änderung gilt nach `schild reload`.
 
 ## Konfiguration und Dashboard
 
 ### Konfiguration ändern
 
-Schild liest `schild.yaml` beim Start. Nach einer Änderung an der Datei startest du Schild neu (`sudo systemctl restart schild` oder `docker compose restart`). `schild preflight -config /etc/schild/schild.yaml` prüft die Datei vorher, ohne etwas zu starten. Was du im Dashboard einstellst, gilt sofort und braucht keinen Neustart. Eigene Regeln lädt `schild rules sync local` ohne Neustart neu, ein geändertes Caddyfile lädt `schild ingress reload`.
+Schild hat eine Konfigurationsdatei: das Caddyfile `/etc/schild/Caddyfile`. Darin stehen drei Dinge:
+
+- **Optionen von Caddy** in den globalen Optionen, zum Beispiel `servers`, `email` oder `storage`.
+- **Einstellungen von Schild** im Block `schild` der globalen Optionen.
+- **Deine Websites.** Als Caddy-Distribution bindet die Datei dafür dein bisheriges Caddyfile mit `import` ein.
+
+```caddyfile
+{
+	servers {
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+	schild {
+		node_name web-1
+		dashboard {
+			allowed_hosts schild.example.org
+		}
+	}
+}
+
+shop.example {
+	schild
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+Caddy erlaubt nur einen Block mit globalen Optionen, und er muss am Anfang stehen. Hat dein eingebundenes Caddyfile schon einen, setzt du den Block `schild { … }` dort hinein und löschst die globalen Optionen in `/etc/schild/Caddyfile`. Der `import` bleibt.
+
+Nach einer Änderung prüfst du die Datei und lädst sie im laufenden Betrieb neu:
+
+```bash
+schild preflight
+sudo schild reload
+```
+
+Beide Befehle lesen `/etc/schild/Caddyfile`. Liegt deine Datei woanders, setz `SCHILD_CONFIG` oder häng `--config DATEI` an. Einen falschen Wert oder einen unbekannten Schlüssel nennt `schild preflight` mit Namen.
+
+Mit Docker Compose stellst du `docker compose exec schild` vor beide Befehle und lässt `sudo` weg. Zähler, Datenbank und Dashboard laufen dabei weiter. Schlägt der Reload fehl, bleibt alles, wie es war.
+
+Manche Einstellungen liest Schild nur beim Start. Hast du so eine geändert, lehnt `schild reload` die ganze Datei ab und nennt sie. Dann startest du Schild neu (`sudo systemctl restart schild` oder `docker compose restart`).
+
+Hast du in der systemd-Unit eigene Umgebungsvariablen gesetzt, etwa `SCHILD_DATA_DIR`, nimm `sudo systemctl reload schild`. Ein `schild reload` von Hand kennt sie nicht. Eigene Regeln lädt `schild rules sync local` ohne Neustart neu.
+
+### Caddyfile und Dashboard
+
+Viele Einstellungen kannst du im Caddyfile oder im Dashboard machen. Was im Caddyfile steht, ist fest: Das Dashboard zeigt den Wert und sagt, dass er dort steht, ändern kannst du ihn nur in der Datei. Was du im Caddyfile weglässt, stellst du im Dashboard ein. Das gilt sofort und bleibt bei Reload und Neustart erhalten.
+
+Willst du im Caddyfile festhalten, dass eine Einstellung im Dashboard gemacht wird, schreibst du `dashboard` als Wert. Das wirkt genauso wie eine weggelassene Zeile:
+
+```caddyfile
+{
+	schild {
+		waf {
+			crs {
+				state dashboard
+				paranoia_level 2
+			}
+		}
+	}
+}
+```
+
+Hier wählst du im Dashboard, ob das Core Rule Set sperrt, die Strenge steht fest. Nimmst du eine Zeile wieder aus der Datei, gilt der Wert, der zuletzt im Dashboard eingestellt war, sonst der Standard.
+
+### Einstellungen der Module
+
+Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Module. Jedes hat einen eigenen Block in `schild { … }`. Reichen dir die Werte ab Werk, lässt du den Block weg: Das Modul läuft trotzdem.
+
+| Block | Was du dort einstellst | Eine Änderung gilt nach |
+| --- | --- | --- |
+| `agentapi` | [Agent-API](#agent-api-einrichten) | Reload |
+| `allowlist` | [eigene Adressen](#eigene-adressen-eintragen) | Reload |
+| `audit_log` | [Protokoll](#protokoll-wer-was-geändert-hat) | Reload, `stream` Neustart |
+| `behaviour` | [Szenarien, Limits und verteilte Angriffe](01-funktionen.md#szenarien-und-limits) | Reload |
+| `bots` | wie Schild Crawler überprüft | Reload |
+| `cluster` | [Cluster](03-cluster.md) | Neustart |
+| `dashboard` | [Adresse, Namen und Zertifikat des Dashboards](#dashboard-von-außen-erreichen) | Reload |
+| `export` | [Export von Ereignissen und Anfragen](#ereignisse-und-anfragen-exportieren-otlp-und-nats) | Reload |
+| `geo` | [Geodatenbank](#geodatenbank-wählen) | Reload |
+| `hot_path` | Grenzen für Anfragen und Verbindungen, Warteseite | Neustart, `waiting_page` und `expose_server_headers` Reload |
+| `integrationapi` | [Integration-API](04-integration-api.md) | Reload |
+| `metrics` | [Adresse der Metriken](#monitoring-und-alarme) | Reload |
+| `monitoring` | Kennzahlen und die Liste der Anfragen | Neustart |
+| `servercheck` | [Server-Check](#server-check-einrichten) | Reload |
+| `storage` | wie lange Ereignisse bleiben (`retention`) | Reload, `raw_ip_days` und `events_days` Neustart |
+| `waf` | [Regeln](#regeln-einstellen) | Neustart |
+
+Vier Einstellungen gehören dem Gateway selbst und stehen direkt in `schild { … }`. Sie gelten nach einem Neustart:
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `node_name` | Name dieses Gateways im Dashboard und in den Logs. Ohne ihn nimmt Schild den ersten Teil des Hostnamens |
+| `data_dir` | Datenverzeichnis, ab Werk `/var/lib/schild` |
+| `health_listen` | [eigener Port für die Prüfung eines Load Balancers](03-cluster.md#was-der-loadbalancer-braucht), ab Werk aus |
+| `profile` | `production` (Standard) oder [`test`](#was-sperrt) |
+
+In dieser Anleitung steht der Name des Moduls vor dem Schlüssel: `dashboard.listen` ist die Zeile `listen` im Block `dashboard`.
+
+So schreibst du Werte:
+
+- **Schalter:** `on` oder `off`, zum Beispiel `enabled off`.
+- **Listen:** alle Werte hintereinander in einer Zeile, zum Beispiel `allowed_hosts a.example b.example`.
+- **Einträge mit mehreren Angaben:** ein Block je Eintrag, wie bei [eigenen Adressen](#eigene-adressen-eintragen).
+- **Text mit Leerzeichen:** in Anführungszeichen.
+
+Im Bridge-Netz von Docker hören Dashboard und Agent-API ab Werk nur im Container selbst. Damit die Ports auf dem Server ankommen, stehen in den Vorlagen für Docker diese beiden Einträge:
+
+```caddyfile
+dashboard {
+	listen 0.0.0.0:8788
+}
+agentapi {
+	listen 0.0.0.0:8789
+}
+```
+
+Für das Dashboard gehört `SCHILD_DASHBOARD_ANY_INTERFACE=1` dazu (siehe [Dashboard von außen erreichen](#dashboard-von-außen-erreichen)). Veröffentliche beide Ports nur auf `127.0.0.1` des Servers.
+
+### Eigene Adressen eintragen
+
+Eigene Adressen schaltest du im Dashboard oder mit `schild allow` frei. Sollen sie fest in der Konfiguration stehen, trägst du sie beim Modul `allowlist` ein:
+
+```caddyfile
+allowlist {
+	entries {
+		ip 203.0.113.42
+		label "Büro"
+		level no_block
+		expires never
+	}
+	entries {
+		cidr 198.51.100.0/24
+		label "Agentur"
+		level no_block
+		expires 2027-03-31T00:00:00Z
+	}
+	entries {
+		host home.example.net
+		label "Homeoffice"
+		level no_block
+		expires never
+	}
+}
+```
+
+- Jeder Eintrag nennt genau eins von `ip`, `cidr` und `host`. `host` ist ein DynDNS-Name.
+- `label`, `level` und `expires` sind Pflicht. `expires` ist `never` oder eine Zeit in UTC.
+- `no_block` prüft weiter und sperrt nie. Mit `bypass_waf` prüft Schild Anfragen von dieser Adresse gar nicht.
+- Die Einträge gelten für alle Websites, zusätzlich zu denen aus dem Dashboard und von `schild allow`. Möglich sind höchstens 1024.
+
+### Geodatenbank wählen
+
+Ab Werk nutzt Schild die mitgelieferte Datenbank DB-IP Lite. Mit einem eigenen Token lädt es stattdessen die Datenbank von IPinfo oder MaxMind:
+
+```caddyfile
+geo {
+	provider ipinfo
+	token_file /etc/schild/ipinfo.token
+	refresh_hours 24
+}
+```
+
+- `provider` ist `dbip` (Standard), `ipinfo` oder `maxmind`. `token_file`, `database` und `refresh_hours` gehen nur mit den beiden letzten.
+- Das Token steht in einer eigenen Datei, die nur der Benutzer `schild` lesen kann. Für MaxMind steht darin `<Konto-ID>:<Lizenzschlüssel>`. Ohne `token_file` nimmt Schild die Umgebungsvariable `SCHILD_GEO_TOKEN`.
+- `db_path` nennt eine Datenbank, die du selbst ablegst (Standard: `/var/lib/schild/geo/geo.mmdb`).
+
+Schild schlägt jede Adresse auf deinem Server nach. An den Anbieter geht nur der Abruf der Datenbank.
+
+### Websites im Caddyfile
+
+Läuft Schild als Caddy-Distribution, ist jeder Block mit Backend eine Website. In seinem Block steht, ob Schild sie prüft:
+
+| Im Block | Was es bewirkt |
+| --- | --- |
+| `schild` | Schild prüft die Anfragen dieser Website |
+| `schild { name intranet }` | dasselbe, und die Website heißt immer `intranet` |
+| `schild off` | die Website läuft mit Absicht ohne Schild |
+
+Mit Snippets oben in der Datei reicht in jedem Block eine Zeile:
+
+```caddyfile
+(schild) {
+	schild
+}
+
+(schild_name) {
+	schild {
+		name {args[0]}
+	}
+}
+
+(schild_off) {
+	schild off
+}
+
+shop.example, www.shop.example {
+	import schild
+	reverse_proxy 127.0.0.1:3000
+}
+
+intern.example {
+	import schild_name intranet
+	reverse_proxy 127.0.0.1:3001
+}
+
+status.example {
+	import schild_off
+	reverse_proxy 127.0.0.1:3002
+}
+```
+
+Du kannst die Direktiven auch direkt in den Block schreiben. Mit Snippets geht der [Weg zurück zu Caddy](#in-einer-minute-wieder-raus) schneller, weil du dafür nur oben in der Datei etwas auskommentierst.
+
+Fehlt in einem Block mit Backend beides, `schild` und `schild off`, lehnt Schild das Caddyfile beim Start und beim Reload ab und nennt den Block. `schild ingress validate` zeigt es dir vorher. Ein Block, der nur Dateien ausliefert, darf ohne die Zeile bleiben. Der Befehl warnt dann, und mit `schild off` ist die Warnung weg.
+
+**Ohne Schild.** Bei `schild off` prüft, zählt und protokolliert Schild keine Anfrage dieser Website. Regeln, Limits, Sperren und Zugriffsschutz wirken dort nicht, und das Dashboard zeigt sie ohne Zahlen. `schild off` gilt immer für den ganzen Block mit seinem `handle_errors`. Steht es nur in einem Teil des Blocks, mit einem Matcher oder neben `schild`, lehnt Schild das Caddyfile ab.
+
+**Der Name einer Website.** Ohne `name` heißt eine Website wie der erste Host ihres Blocks. An diesem Namen hängen:
+
+- Zugriffsschutz und Wartungsmodus,
+- Browser-Prüfung und Crawler-Regeln,
+- die Rechte von Portal-Schlüsseln der [Integration-API](04-integration-api.md) und die Adressen, die ein Portal nur für diese Website gesperrt oder freigegeben hat,
+- die Zahlen im Dashboard.
+
+Stellst du in einem Block ohne `name` einen anderen Host nach vorne, ist er für Schild eine neue Website. Nichts aus der Liste geht mit. Gesperrte Adressen, die für das ganze Gateway gelten, bleiben gesperrt. Ist der Zugriffsschutz oder der Wartungsmodus an, lehnt Schild so einen Reload ab. Bei einem Neustart prüft es das nicht: Die Website ist danach offen, bis du den Schutz unter dem neuen Namen wieder einschaltest.
+
+Willst du die Hosts eines Blocks ändern, gib ihm dabei seinen bisherigen Namen, zum Beispiel mit `import schild_name shop.example`. Dann bleibt er dieselbe Website, egal welche Hosts er hat.
+
+Ein Name besteht aus Kleinbuchstaben, Ziffern, Bindestrichen und Punkten. `default` ist vergeben. Mehrere Blöcke mit demselben Namen sind eine Website. Blöcke ohne `name`, die sich einen Host teilen, sind es auch.
+
+Mit `name` können zwei Websites denselben Host haben, etwa auf verschiedenen Ports. Ein Block ohne Host wie `:8080` braucht dann auch einen `name`, sonst lehnt Schild das Caddyfile ab. Er ist damit eine eigene Website, und der Zugriffsschutz der beiden anderen gilt dort nicht.
 
 ### Caddyfile ändern
 
@@ -63,14 +297,17 @@ Als Caddy-Distribution lädt Schild ein geändertes Caddyfile im laufenden Betri
 
 ```bash
 schild ingress validate
-schild ingress reload
+sudo schild reload
 ```
 
-Mit Docker Compose stellst du `docker compose exec schild` davor. Neue Websites, Backends, Header und TLS-Einstellungen gelten sofort. Laufende Anfragen werden noch mit dem bisherigen Caddyfile zu Ende bedient; Sperren, Zähler und der Lernstand bleiben erhalten.
+Nimm zum Prüfen `schild ingress validate` und nicht Caddys eigenen Befehl `schild validate`. Der legt schon beim Prüfen Dateien an: die Logdateien aus deinem Caddyfile und bei `tls internal` die interne Zertifizierungsstelle im Zertifikatsspeicher. Führst du ihn vor dem ersten Start mit `sudo` aus, gehören sie root, und Schild kann sie danach nicht lesen oder beschreiben. `schild ingress validate` legt keine davon an.
+
+Mit Docker Compose stellst du `docker compose exec schild` davor und lässt `sudo` weg. Neue Websites, Backends, Header und TLS-Einstellungen gelten sofort. Laufende Anfragen werden noch mit dem bisherigen Caddyfile zu Ende bedient; Sperren, Zähler und der Lernstand bleiben erhalten.
 
 Lehnt Schild das neue Caddyfile ab, läuft das alte weiter und der Befehl nennt den Grund. Neben den normalen Startprüfungen weist ein Reload folgende Änderungen ab:
 
-- **Andere Ports, Listen-Adressen oder ein anderer Zertifikatsspeicher:** Dafür ist ein Neustart von Schild nötig.
+- **Ein anderer Zertifikatsspeicher:** Dafür ist ein Neustart von Schild nötig. Andere Ports und Listen-Adressen übernimmt der Reload.
+- **Ein Port fällt weg, den eine Website aus `/api/v0/routes` noch braucht:** Der Befehl nennt die Website. Startest du Schild mit so einem Caddyfile neu, läuft es ohne diese Website und nennt sie im Log.
 - **Änderungen an einer Website mit aktivem Zugriffsschutz oder Wartungsmodus:** Solange dieser Schutz aktiv ist, müssen alle Blöcke unverändert bleiben, die einen Namen der Website bedienen. Dazu gehören:
   - die Blöcke der Website selbst (Adressen und Inhalt),
   - jeder Block, der einen Hostnamen mit ihr teilt (etwa `*.example.de` neben `intern.example.de` oder ein einzelner Host unter ihrem Wildcard-Host),
@@ -92,84 +329,37 @@ Lehnt Schild das neue Caddyfile ab, läuft das alte weiter und der Befehl nennt 
 Wichtige Details zum Reload:
 
 - Ein Reload dauert mindestens eine halbe Sekunde, damit das alte Caddyfile bereits angenommene Verbindungen noch verarbeiten kann.
-- Offene WebSockets werden beim Reload beendet. Über `stream_close_delay` in `reverse_proxy` laufen sie entsprechend länger weiter.
-- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) haben laufende Anfragen nach einem Reload noch `cluster.drain.grace_s` Zeit (Standard: 30 Sekunden); danach brechen offene Übertragungen wie große Downloads ab. Ein `grace_period` im Caddyfile hat Vorrang, auch ohne Cluster.
-- `schild ingress reload -force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
-- Browser-Prüfung und Crawler-Regeln hängen am Namen einer Website (dem ersten Host ihres Blocks). Wenn du einen anderen Host nach vorne stellst, gelten beide Einstellungen nicht mehr für diese Website. Der Befehl warnt dann, lädt aber trotzdem (genau wie bei einem Neustart).
-- Beim Reload liest Schild nur das Caddyfile neu, nicht `schild.yaml`.
-- Führt ein Reload oder Load zu einer geänderten Konfiguration, erscheint ein Eintrag im [Protokoll](#protokoll-wer-was-geändert-hat) mit Benutzer und Zeitpunkt. Das gilt auch, wenn sich nur eine per `import` eingebundene Datei geändert hat. Reine Kommentar-Änderungen erzeugen keinen Eintrag, und der Inhalt des Caddyfiles wird nicht protokolliert.
+- Was mit offenen WebSockets und laufenden Downloads geschieht, steht unter [Offene Verbindungen bei Reload und Stopp](#offene-verbindungen-bei-reload-und-stopp).
+- `schild reload --force` lädt auch ein unverändertes Caddyfile neu. Das brauchst du nach dem Tausch einer Zertifikats-, Schlüssel- oder Token-Datei, auf die das Caddyfile verweist.
+- Browser-Prüfung und Crawler-Regeln hängen am [Namen einer Website](#websites-im-caddyfile). Gibt es einen Namen nach dem Reload nicht mehr, gelten seine Einstellungen für keine Website. Schild lädt das Caddyfile trotzdem und schreibt eine Warnung mit dem Namen ins Log.
+- `schild reload` übernimmt die Einstellungen von Schild und deine Websites zusammen ([Konfiguration ändern](#konfiguration-ändern)). Lehnt es eine Einstellung ab, bleibt das ganze alte Caddyfile aktiv.
+- Websites, die ein Programm über `/api/v0/routes` angelegt hat, liegen in `schild.db` und laufen beim Reload ohne Unterbrechung weiter. Schild hängt sie bei jedem Start und Reload an dein Caddyfile an und ändert deine Datei dabei nicht. Sie laufen immer mit Schild: Einen Aufruf mit `schild: false` lehnt es mit 400 ab. Eine Website ohne Schild trägst du selbst mit `schild off` ins Caddyfile ein.
+- Führt ein Reload zu einer geänderten Konfiguration, erscheint ein Eintrag im [Protokoll](#protokoll-wer-was-geändert-hat) mit dem Zeitpunkt und `config:caddyfile` als Auslöser. Das gilt auch, wenn sich nur eine per `import` eingebundene Datei geändert hat. Wer den Befehl ausgeführt hat, steht nicht darin. Reine Kommentar-Änderungen erzeugen keinen Eintrag, und der Inhalt des Caddyfiles wird nicht protokolliert.
 - Wenn du das Caddyfile als einzelne Datei in einen Container einbindest, bekommt der Container manche Editor-Änderungen (neu schreiben und umbenennen) nicht mit. Binde deshalb den gesamten Ordner ein, wenn du ohne Neustart neu laden willst.
 - Schild führt ab Werk für 32 Websites eigene Kennzahlen (`monitoring.websites.max_tracked`, einstellbar bis `4096`). Eine entfernte Website behält ihren Platz bis zum nächsten Start; sind alle Plätze belegt, zählt eine neue Website bis dahin unter „Weitere Websites“.
 
-### Caddyfile aus einem Programm senden
+### Offene Verbindungen bei Reload und Stopp
 
-Wenn ein externes Programm dein Caddyfile erzeugt (etwa das Panel eines Hosters), kann es die komplette Datei direkt an das laufende Schild übergeben:
+**WebSockets nach einem Reload.** Ein offener WebSocket läuft nach einem Reload noch bis zu 5 Minuten weiter. Als Reload zählt auch, wenn ein Programm eine Website über `/api/v0/routes` anlegt, ändert oder löscht. Eine andere Zeit legst du mit `stream_close_delay` in `reverse_proxy` fest:
 
-```bash
-schild ingress load /tmp/Caddyfile.neu
-panel-export | schild ingress load -
+```caddyfile
+shop.example {
+	import schild
+	reverse_proxy 127.0.0.1:3000 {
+		stream_close_delay 1m
+	}
+}
 ```
 
-Schild wendet dieselben Prüfungen wie bei `schild ingress reload` an. Besteht das Caddyfile, lädt Schild es ohne Neustart und speichert es im Datenordner unter `ingress/sent.caddyfile`. Bei einer Ablehnung bleibt die laufende Konfiguration unverändert, und der Befehl endet mit Exit-Code 1 und der Begründung.
+Eine `0` behandelt Schild wie keine Angabe, es bleibt also bei 5 Minuten. Sollen WebSockets beim Reload sofort enden, schreibst du `1ms`.
 
-Die Datei aus `ingress.caddyfile` wird dabei nicht überschrieben. Ab dem ersten `schild ingress load` hat das gesendete Caddyfile Vorrang:
+Bis er endet, gilt für einen offenen WebSocket das alte Caddyfile. Nimmst du eine Website heraus oder stellst du sie von `schild off` auf `schild` um, trennt der Reload ihre offenen WebSockets nicht sofort. Auch ein neuer Zugriffsschutz gilt erst für neue Verbindungen. Mit einem Neustart von Schild enden alle. Wie viele WebSockets noch mit dem alten Caddyfile laufen, zeigt die Metrik `schild_streams_on_replaced_config` ([Monitoring und Alarme](#monitoring-und-alarme)).
 
-- Beim Start liest Schild das gesendete Caddyfile statt der Datei und vermerkt das im Log.
-- `schild ingress reload` lädt das gesendete Caddyfile erneut und weist darauf hin. Änderungen an `ingress.caddyfile` greifen so lange nicht.
-- `schild ingress reload -file` kehrt zur Datei zurück: Schild lädt `ingress.caddyfile` und löscht das gesendete Caddyfile.
-- `schild ingress validate` und `schild preflight` prüfen jeweils das aktive Caddyfile und nennen es in der Ausgabe.
+**Laufende Anfragen nach einem Reload.** Über HTTP/1.1 und HTTP/2 laufen sie mit dem alten Caddyfile zu Ende, auch ein langer Download. Über HTTP/3 haben sie noch 30 Sekunden, danach brechen sie ab. Die 5 Minuten für WebSockets gelten über HTTP/3 nicht.
 
-Hinweise für den Betrieb:
+**Schild stoppen.** Beim Stoppen und beim Neustart wartet Schild höchstens 30 Sekunden auf laufende Anfragen, dann endet es. Offene WebSockets halten es nicht auf. Docker wartet von sich aus nur 10 Sekunden. Gib ihm mit `docker stop -t 90 schild` oder in `compose.yaml` mit `stop_grace_period: 90s` mehr Zeit, unsere Vorlagen haben die Zeile schon.
 
-- Der Befehl funktioniert wie `schild ingress reload` nur lokal auf dem Server, nicht über das Netzwerk, das Dashboard oder die Agent-API.
-- Schild braucht keine Schreibrechte außerhalb seines Datenordners. Die systemd-Unit und ein mit `:ro` eingebundenes Caddyfile bleiben unverändert.
-- Dateien, die per `import` eingebunden sind, werden nicht mitgesendet; Schild liest sie direkt auf dem Server, relativ zum Pfad des Caddyfiles.
-- Akzeptiert wird nur ein Caddyfile (UTF-8, höchstens 8 MiB), keine Caddy-JSON-Konfiguration.
-- Schild schreibt den Text zuerst temporär, lädt ihn und ersetzt erst danach `ingress/sent.caddyfile`. Lehnt Caddy die Konfiguration ab, bleibt beim nächsten Start das bisherige Caddyfile aktiv.
-- Im [Cluster](03-cluster.md#das-caddyfile-im-cluster-ändern) wirkt der Befehl immer auf den Server, auf dem du ihn ausführst.
-
-Für Skripte und Panels gibt es zwei zusätzliche Schalter, die auch bei `schild ingress reload` funktionieren:
-
-- `-check` führt die Prüfungen von Schild aus, ohne etwas zu ändern. Ob Caddy die Konfiguration akzeptiert, zeigt erst der eigentliche Ladevorgang.
-- `-json` gibt statt Text ein JSON-Objekt aus:
-
-```json
-{"result": "loaded", "websites": 412, "sha256": "9f2c…", "warnings": [], "error": null}
-```
-
-| Feld | Inhalt |
-| --- | --- |
-| `result` | `loaded`, `unchanged`, `accepted` (bei `-check`), `refused` oder `failed` |
-| `websites` | Anzahl der Websites im geprüften Caddyfile |
-| `sha256` | SHA-256 des nach dem Aufruf aktiven Caddyfiles (im Cluster auf allen Servern vergleichbar; per `import` eingebundene Dateien zählen nicht mit). Bleibt leer, wenn Schild nicht erreicht wurde oder gerade startet |
-| `warnings` | Liste von Warnungen als Text |
-| `error` | `null` oder ein Objekt mit `code` und `message` |
-
-| `code` | Bedeutung |
-| --- | --- |
-| `invalid_caddyfile` | leer, größer als 8 MiB oder für Caddy nicht lesbar |
-| `check_refused` | eine Prüfung von Schild lehnt ab, etwa eine Website ohne `schild` |
-| `needs_restart` | geänderte Ports, Adressen oder ein anderer Zertifikatsspeicher |
-| `website_locked` | eine Website würde ihren Zugriffsschutz oder Wartungsmodus verlieren |
-| `changed_while_read` | das Caddyfile oder eine eingebundene Datei wurde während des Lesens geändert; Aufruf wiederholen |
-| `not_writable` | Schild kann nicht in seinen Datenordner schreiben, etwa bei voller Festplatte |
-| `caddy_refused` | Caddy lehnt die Konfiguration nach den Prüfungen ab |
-| `busy` | Schild startet oder stoppt gerade; Aufruf wiederholen |
-| `not_ingress` | in `schild.yaml` ist kein `ingress.caddyfile` konfiguriert |
-| `unsupported` | das laufende Schild ist älter als der Befehl und kennt ihn noch nicht |
-
-Bei den Codes oben ist `result` gleich `refused`, und nichts wurde geändert. Bei den folgenden Codes ist `result` gleich `failed`:
-
-| `code` | Bedeutung |
-| --- | --- |
-| `usage`, `no_config`, `no_file` | falscher Aufruf, oder `schild.yaml` bzw. die Datei war nicht lesbar. Nichts wurde geändert |
-| `unavailable` | kein laufendes Schild antwortet. Nichts wurde geändert |
-| `no_access` | der Kontrollpfad gehört einem anderen Benutzer. Nichts wurde geändert; Befehl als Benutzer von Schild oder als `root` ausführen |
-| `not_stored` | das neue Caddyfile läuft, konnte aber nicht dauerhaft gespeichert werden. Beim nächsten Start greift eventuell wieder das alte; Befehl erneut ausführen |
-| `not_audited` | das neue Caddyfile läuft und ist gespeichert, aber der Eintrag im Protokoll fehlt |
-| `unknown_outcome` | die Antwort ging verloren. Das Log von Schild nennt das Ergebnis |
-
-`not_stored` und `not_audited` sind die einzigen Fehler, bei denen das neue Caddyfile trotzdem bereits läuft. Exit-Code ist 0 für `loaded`, `unchanged` und `accepted`, 2 für `usage` und 1 für alle anderen Fälle. Das JSON-Objekt ist derzeit noch kein fest versionierter Contract.
+Als Caddy-Distribution änderst du die 30 Sekunden mit `grace_period` in den globalen Optionen deines Caddyfiles, für das Stoppen und für HTTP/3 zugleich. Auch hier zählt eine `0` wie keine Angabe, und `1ms` beendet Anfragen sofort. Im [Cluster](03-cluster.md#einen-server-geplant-anhalten) kommt der Wert aus `cluster.drain.grace_s`, ein `grace_period` im Caddyfile hat Vorrang.
 
 ### Zertifikate über Hetzner DNS
 
@@ -203,43 +393,44 @@ Let's Encrypt prüft normalerweise über Port 80 oder 443, ob dir eine Domain ge
    }
    ```
 
-5. **Prüfen:** `sudo -u schild schild ingress validate` lehnt ein fehlendes, leeres oder nicht lesbares Token ab. Ob Hetzner es annimmt, zeigt erst die erste Ausstellung.
+5. **Prüfen:** `sudo -u schild schild ingress validate` warnt bei einem fehlenden, leeren oder nicht lesbaren Token. Ob Hetzner es annimmt, zeigt erst die erste Ausstellung.
 
 Liegt die Zone deiner Website selbst in dem Projekt, lässt du den CNAME und die Zeile `dns_challenge_override_domain` weg. Wer das Token hat, kann dann aber alle Einträge dieser Zone ändern. Auch mit der eigenen Zone kann jemand mit dem Token Zertifikate für die Namen holen, die dorthin verweisen.
 
-Fehlt das Token beim Start, startet Schild trotzdem, meldet den Fehler im Log und liefert die vorhandenen Zertifikate aus. Neue und erneuerte gibt es erst, wenn du das Token ergänzt und Schild neu gestartet oder `schild ingress reload -force` ausgeführt hast. Bei einem Reload ist ein fehlendes Token eine Warnung des Befehls, und das neue Caddyfile gilt trotzdem. Im [Cluster](03-cluster.md) braucht jeder Server die Token-Datei.
+Fehlt das Token beim Start, startet Schild trotzdem, meldet den Fehler im Log und liefert die vorhandenen Zertifikate aus. Neue und erneuerte gibt es erst, wenn du das Token ergänzt und Schild neu gestartet oder `schild reload --force` ausgeführt hast. Bei einem Reload ist ein fehlendes Token eine Warnung des Befehls, und das neue Caddyfile gilt trotzdem. Im [Cluster](03-cluster.md) braucht jeder Server die Token-Datei.
 
 Getestet ist die Ausstellung gegen einen Nachbau der Hetzner-API und eine Test-Zertifizierungsstelle, noch nicht gegen Hetzner selbst.
 
 ### Dashboard von außen erreichen
 
-Ab Werk hört das Dashboard auf `127.0.0.1:8788` und ist damit nur auf dem Server selbst erreichbar. Der einfachste Weg hinein ist der SSH-Tunnel aus den [ersten Schritten](00-installieren.md#erste-schritte). Über Loopback spricht das Dashboard weiter Klartext-HTTP. Für einen Container im Bridge-Netz mit `listen.dashboard: "0.0.0.0:8788"` ohne TLS musst du `SCHILD_DASHBOARD_ANY_INTERFACE=1` setzen — das gilt innerhalb wie außerhalb eines Containers und ist nur dann gedacht, wenn der Port ausschließlich auf `127.0.0.1` des Hosts veröffentlicht ist (`127.0.0.1:8788:8788`, nie mit `network_mode: host`). Mit dem Schalter warnt Schild beim Start, dass das Dashboard im Klartext auf jeder Adresse hört.
+Ab Werk hört das Dashboard auf `127.0.0.1:8788` und ist damit nur auf dem Server selbst erreichbar. Der einfachste Weg hinein ist der SSH-Tunnel aus den [ersten Schritten](00-installieren.md#erste-schritte). Über Loopback spricht das Dashboard weiter Klartext-HTTP. Für einen Container im Bridge-Netz mit `dashboard.listen` auf `0.0.0.0:8788` ohne TLS musst du `SCHILD_DASHBOARD_ANY_INTERFACE=1` setzen — das gilt innerhalb wie außerhalb eines Containers und ist nur dann gedacht, wenn der Port ausschließlich auf `127.0.0.1` des Hosts veröffentlicht ist (`127.0.0.1:8788:8788`, nie mit `network_mode: host`). Mit dem Schalter warnt Schild beim Start, dass das Dashboard im Klartext auf jeder Adresse hört.
 
-Willst du das Dashboard direkt über eine VPN-Adresse erreichen, legst du `listen.dashboard` auf diese Adresse und gibst unter `dashboard.tls` Zertifikat und Schlüssel an. Ohne `dashboard.tls` startet Schild auf einer Adresse außerhalb von Loopback nicht. Der Listener spricht nur TLS 1.3 und setzt beim Sitzungs-Cookie `Secure`. Schild holt für diesen Port kein eigenes Zertifikat; nach einem Tausch der Dateien startest du Schild neu.
+Willst du das Dashboard direkt über eine VPN-Adresse erreichen, legst du `dashboard.listen` auf diese Adresse und gibst unter `dashboard.tls` Zertifikat und Schlüssel an. Beides steht [beim Modul `dashboard`](#einstellungen-der-module). Ohne `dashboard.tls` startet Schild auf einer Adresse außerhalb von Loopback nicht. Der Listener spricht nur TLS 1.3 und setzt beim Sitzungs-Cookie `Secure`. Schild holt für diesen Port kein eigenes Zertifikat; nach einem Tausch der Dateien startest du Schild neu.
 
-```yaml
-listen:
-  dashboard: "10.8.0.1:8788"
-
-dashboard:
-  allowed_hosts: ["schild.vpn.example"]
-  tls:
-    cert_file: "/etc/schild/dashboard.crt"
-    key_file: "/etc/schild/dashboard.key"
+```caddyfile
+dashboard {
+	listen 10.8.0.1:8788
+	allowed_hosts schild.vpn.example
+	tls {
+		cert_file /etc/schild/dashboard.crt
+		key_file /etc/schild/dashboard.key
+	}
+}
 ```
 
-Alternativ lässt du `listen.dashboard` auf `127.0.0.1:8788`, stellst einen eigenen Proxy mit TLS davor und beschränkst den Zugang dort, zum Beispiel auf dein VPN. Lass den Proxy nur HTTPS anbieten oder HTTP auf HTTPS umleiten, sonst geht dein Passwort im Klartext über die Leitung.
+Alternativ lässt du `dashboard.listen` auf `127.0.0.1:8788`, stellst einen eigenen Proxy mit TLS davor und beschränkst den Zugang dort, zum Beispiel auf dein VPN. Lass den Proxy nur HTTPS anbieten oder HTTP auf HTTPS umleiten, sonst geht dein Passwort im Klartext über die Leitung.
 
-Das Dashboard prüft bei jeder Anfrage, unter welchem Namen es angesprochen wird (den `Host`-Header). Das schützt vor DNS-Rebinding: Eine fremde Webseite kann deinen Browser sonst dazu bringen, das Dashboard unter ihrem eigenen Namen abzufragen. Ohne Eintrag antwortet das Dashboard unter `localhost`, unter jeder IP-Adresse (`127.0.0.1`, die Adresse im VPN) und unter dem Host aus `listen.dashboard`. Für den SSH-Tunnel und den Aufruf über eine IP-Adresse musst du also nichts einstellen.
+Das Dashboard prüft bei jeder Anfrage, unter welchem Namen es angesprochen wird (den `Host`-Header). Das schützt vor DNS-Rebinding: Eine fremde Webseite kann deinen Browser sonst dazu bringen, das Dashboard unter ihrem eigenen Namen abzufragen. Ohne Eintrag antwortet das Dashboard unter `localhost`, unter jeder IP-Adresse (`127.0.0.1`, die Adresse im VPN) und unter dem Host aus `dashboard.listen`. Für den SSH-Tunnel und den Aufruf über eine IP-Adresse musst du also nichts einstellen.
 
-Einen DNS-Namen musst du in `schild.yaml` erlauben, egal ob er von deinem Proxy, aus dem VPN oder aus `/etc/hosts` kommt. Sonst antwortet das Dashboard mit 403 und nennt den fehlenden Eintrag:
+Einen DNS-Namen musst du beim Modul `dashboard` erlauben, egal ob er von deinem Proxy, aus dem VPN oder aus `/etc/hosts` kommt. Sonst antwortet das Dashboard mit 403 und nennt den fehlenden Eintrag:
 
-```yaml
-dashboard:
-  allowed_hosts: ["schild.example.org"]
+```caddyfile
+dashboard {
+	allowed_hosts schild.example.org
+}
 ```
 
-Die Namen stehen ohne Port, ohne `https://` und ohne Platzhalter (`*`), höchstens 32. Groß- und Kleinschreibung ist egal. Jeder Name gilt nur für sich, Subdomains trägst du einzeln ein. Nach der Änderung startest du Schild neu.
+Die Namen stehen ohne Port, ohne `https://` und ohne Platzhalter (`*`), höchstens 32. Groß- und Kleinschreibung ist egal. Jeder Name gilt nur für sich, Subdomains trägst du einzeln ein. Die Änderung gilt nach einem [Reload](#konfiguration-ändern).
 
 ## Aktualisieren
 
@@ -253,7 +444,7 @@ Hast du mit Docker den [Server-Check eingerichtet](#server-check-einrichten), li
 
 Läuft der Server in einem [Cluster](03-cluster.md), aktualisierst du die Server nacheinander. Ein Server nimmt sich mit `schild cluster drain` selbst aus dem Traffic, bevor er stoppt; `systemctl restart schild` und `docker compose up -d` tun dasselbe. Das dauert in der Vorgabe bis zu 45 Sekunden und das Herunterfahren dazu. Die mitgelieferte systemd-Unit wartet deshalb 90 Sekunden, unter Docker Compose setzt du beim Dienst `schild` die Zeile `stop_grace_period: 90s`. Die Schritte stehen unter [Einen Server geplant anhalten](03-cluster.md#einen-server-geplant-anhalten). Ein Cluster braucht außerdem gleiche Uhren auf allen Servern, also eine Zeitsynchronisation wie chrony oder systemd-timesyncd.
 
-Passwort, freigeschaltete Adressen, Ausnahmen und Einstellungen liegen in `schild.db` im Datenverzeichnis und bleiben bei einem Update erhalten. Deine `schild.yaml` fasst Schild nicht an.
+Passwort, freigeschaltete Adressen, Ausnahmen und Einstellungen liegen in `schild.db` im Datenverzeichnis und bleiben bei einem Update erhalten. Dein Caddyfile fasst Schild nicht an.
 
 Braucht eine neue Version ein anderes Format der Datenbank, stellt Schild sie beim Start selbst um. Das macht nur `schild run`, also der Neustart des Dienstes oder Containers. Vorher legt Schild eine Sicherungskopie neben die Datenbank: `schild.db.backup-v<N>`, `<N>` ist die Nummer des alten Formats. Dafür muss ungefähr so viel Platz frei sein, wie die Datenbank groß ist. Klappt die Kopie oder die Umstellung nicht, bleibt die Datenbank unverändert, Schild startet nicht und nennt im Log den Grund. Es bleibt immer nur die Kopie des letzten Updates liegen.
 
@@ -266,19 +457,178 @@ Befehle wie `schild allow` oder `schild token` stellen die Datenbank nie um. Tre
 
 Die Zugriffsliste und die Zahlen für die Diagramme (`metrics.db`) liegen in eigenen Dateien. Ändert sich ihr Format, beginnen sie leer. Einstellungen stehen dort keine.
 
+### Von 0.1.0-alpha.17 oder älter aktualisieren
+
+Die Version nach 0.1.0-alpha.17 ändert zwei Dinge, die du vor dem Neustart erledigst: Die Konfiguration steht in einem Caddyfile, `schild.yaml` gibt es nicht mehr. Und Schild startet mit der Befehlszeile von Caddy. Schild übersetzt weder die alte Datei noch die alten Aufrufe. Wie du die Datei umstellst, steht unter [Einstellungen aus schild.yaml umziehen](#einstellungen-aus-schildyaml-umziehen).
+
+Sieh auch nach, wie Schild bei dir startet:
+
+- **Paket oder Image, ohne eigenen Startbefehl:** Am Aufruf musst du nichts ändern. Unit und Image bringen den neuen mit.
+- **Binary:** Die Unit liegt als Kopie unter `/etc/systemd/system/schild.service`. Installiere sie diesmal auf jeden Fall zusammen mit dem Binary neu, wie [oben](#aktualisieren) beschrieben.
+- **Eigene Unit, eigenes Drop-in mit `ExecStart`, eigener Container-Befehl oder `command:` in der Compose-Datei:** Stell den Aufruf nach dieser Tabelle um.
+
+| Bisher | Jetzt |
+| --- | --- |
+| `schild run` | bleibt |
+| `schild run -config DATEI` | `schild run --config DATEI`, mit zwei Strichen, `DATEI` ist jetzt ein Caddyfile |
+| `schild run -data ORDNER` | `schild run` mit der Umgebungsvariable `SCHILD_DATA_DIR=ORDNER` |
+| `schild run -check` | `schild preflight` |
+| `schild ingress reload` | `schild reload` |
+| `schild ingress load DATEI` | Caddyfile schreiben, dann `schild reload` |
+| `/etc/schild/schild.yaml` | `/etc/schild/Caddyfile` ([Einstellungen umziehen](#einstellungen-aus-schildyaml-umziehen)) |
+| `ingress.unprotected_sites` in `schild.yaml` | `schild off` im Block der Website ([Websites ohne Schild umstellen](#caddyfile-logs-und-plugin)) |
+| Websites aus `/api/v0/routes` in `routes.json` | in `schild.db`, du legst sie [neu an](#caddyfile-logs-und-plugin) |
+| Neustart nach einer Änderung an `schild.yaml` | `schild reload`, ein Neustart nur für Einstellungen, die der Befehl ablehnt ([Konfiguration ändern](#konfiguration-ändern)) |
+| Socket `control/schild.sock` im Datenverzeichnis | Socket `caddy-admin.sock` im Datenverzeichnis |
+| Log auf `stdout` | Log von Caddy auf `stderr`, Feld `logger` mit dem Wert `schild` |
+
+In der Unit steht dann:
+
+```ini
+ExecStart=/usr/local/bin/schild run --config /etc/schild/Caddyfile
+ExecReload=/usr/local/bin/schild reload --config /etc/schild/Caddyfile
+```
+
+Beim Paket heißt das Programm `/usr/bin/schild`. In einem Drop-in steht vor der neuen Zeile `ExecStart=` eine leere, die den alten Aufruf löscht.
+
+#### Einstellungen aus schild.yaml umziehen
+
+So gehst du vor:
+
+1. Installiere die neue Version, aber starte Schild noch nicht neu.
+2. Schreib das neue Caddyfile. Läuft Schild als Caddy-Distribution, nimmst du `sudo schild init --caddyfile /etc/caddy/Caddyfile`, hinter einem Webserver `sudo schild init --upstream http://127.0.0.1:3000`. Mit Docker lädst du die neue Vorlage wie bei der [Installation](00-installieren.md) und änderst in deinem Startbefehl oder in `compose.yaml` die Zeile, die `schild.yaml` einbindet.
+3. Übertrag deine Werte nach der Tabelle in das neue Caddyfile. Was ein Wert ab Werk war, lässt du weg.
+4. Prüfe die Datei mit `schild preflight` und starte Schild neu. Die alte `schild.yaml` kannst du danach löschen.
+
+| Bisher in `schild.yaml` | Jetzt im Caddyfile |
+| --- | --- |
+| `node_name`, `profile` | dieselben Schlüssel in `schild { … }` |
+| `storage.path` | `data_dir` in `schild { … }` |
+| `listen.health` | `health_listen` in `schild { … }` |
+| `listen.proxy`, `upstream.url` | eine Website mit `reverse_proxy`, zum Beispiel `http://:8080` |
+| `upstream.timeout_ms` | `response_header_timeout` in `reverse_proxy` unter `transport http` |
+| `ingress.caddyfile` | `import /etc/caddy/Caddyfile` |
+| `ingress.storage` | Option `storage file_system ORDNER` von Caddy; ohne sie `caddy` im Datenverzeichnis |
+| `ingress.trusted_proxies`, `ingress.client_ip_headers` | Optionen von Caddy in `servers { … }` ([Echte Adresse](#echte-adresse-der-besucherinnen)) |
+| `ingress.unprotected_sites` | `schild off` im Block der Website |
+| `ingress.expose_server_headers` | `hot_path.expose_server_headers` |
+| `websites.<name>.rules` | `rules` im [Block der Website](#ein-repository-für-eine-einzelne-website-einstellen) |
+| `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes`, `waf.body`, `waf.requests`, `waf.connections` | dieselben Schlüssel in `hot_path` |
+| `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms` | dieselben Schlüssel in `waf` |
+| `waiting_page.enabled` | `hot_path.waiting_page`, `on` oder `off` |
+| `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local` |
+| `listen.dashboard` | `dashboard.listen` |
+| `listen.metrics` | `metrics.listen` |
+| `retention` | `storage.retention` |
+| `audit` | `audit_log` |
+| `agent_api` | `agentapi` |
+| `integration_api` | `integrationapi` |
+| `host_check` | `servercheck` |
+| `allowlist` (eine Liste) | `allowlist`, je Eintrag ein Block `entries` |
+| `behaviour`, `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | derselbe Name |
+| `mode`, `config_version`, `upstream.site_hosts` | entfallen. Zu `mode` siehe [Was sperrt](#was-sperrt) |
+
+Aus dieser `schild.yaml`
+
+```yaml
+config_version: 0
+node_name: web-1
+upstream:
+  url: "http://127.0.0.1:3000"
+listen:
+  dashboard: "127.0.0.1:9788"
+agent_api:
+  enabled: false
+rules:
+  crs:
+    state: detect
+```
+
+wird dieses Caddyfile:
+
+```caddyfile
+{
+	auto_https off
+	servers {
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+	schild {
+		node_name web-1
+		dashboard {
+			listen 127.0.0.1:9788
+		}
+		agentapi {
+			enabled off
+		}
+		waf {
+			crs {
+				state detect
+			}
+		}
+	}
+}
+
+http://:8080 {
+	bind 127.0.0.1
+	schild
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+Achte auf zwei Unterschiede:
+
+- **Vertraute Proxys stehen immer in der Datei.** Bisher vertraute Schild `127.0.0.1` und `::1` von selbst. Fehlt `trusted_proxies` hinter einem Webserver, zählen alle Besucher:innen als eine Adresse. `schild init --upstream` schreibt die Zeile.
+- **Das Caddyfile geht vor.** Ein Wert in der Datei lässt sich im Dashboard nicht mehr ändern. Lass weg, was du im Dashboard einstellen willst ([Caddyfile und Dashboard](#caddyfile-und-dashboard)).
+
+Was du im Dashboard eingestellt hast, liegt in der Datenbank und bleibt erhalten.
+
+In einem Cluster aktualisierst du alle Server auf diese Version. Eine ältere Version versteht die Einstellungen der Regeln aus dem Dashboard der neuen nicht.
+
+#### Caddyfile, Logs und Plugin
+
+**Caddyfile neu laden.** `schild ingress reload` und `schild ingress load` gibt es nicht mehr. Statt `schild ingress reload` nimmst du `schild reload`. Ein Programm, das sein Caddyfile bisher mit `schild ingress load` gesendet hat, schreibt es jetzt in die Datei, die `/etc/schild/Caddyfile` einbindet, und ruft danach `schild reload` auf.
+
+**Websites ohne Schild.** Den Schlüssel `ingress.unprotected_sites` gibt es nicht mehr. Schreib in den Block jeder Website, die dort stand, `schild off` ([Websites im Caddyfile](#websites-im-caddyfile)). Vergisst du eine, startet Schild nicht und nennt sie. Ältere Versionen kennen `schild off` nicht. Ändere das Caddyfile deshalb erst, wenn die neue Version installiert ist, prüf es mit `schild ingress validate` und starte dann neu.
+
+**Websites aus `/api/v0/routes`.** Schild speichert sie jetzt in `schild.db`. Die Dateien `routes.json` und `routes-handover.json` im Datenverzeichnis liest es nicht mehr und übernimmt auch nichts daraus. Leg diese Websites gleich nach dem Update mit `PUT /api/v0/routes/{id}` neu an, bis dahin sind sie nicht erreichbar. Danach kannst du beide Dateien löschen. Eine Website mit `schild: false` nimmt die API nicht mehr an. Sie bekommt einen eigenen Block mit `schild off` im Caddyfile.
+
+**Kopie des Caddyfiles.** Ältere Versionen haben nach `schild ingress load` und nach einer Änderung über `/api/v0/routes` eine eigene Kopie des Caddyfiles benutzt, `ingress/sent.caddyfile` im Datenverzeichnis. Stehen darin nur dein Caddyfile und die Websites aus `/api/v0/routes`, löscht Schild die Kopie beim ersten Start. Steht noch etwas anderes darin, startet Schild nicht und nennt beide Dateien. Vergleiche sie dann vor dem nächsten Start:
+
+- Soll die Kopie gelten, übernimm ihre Websites in dein Caddyfile. Blöcke, über denen `# schild-route:` steht, lässt du weg und legst diese Websites nach dem Start über `/api/v0/routes` neu an. Danach löschst du die Kopie.
+- Soll dein Caddyfile gelten, löschst du nur die Kopie.
+
+Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anleitung stehen die Schalter jetzt mit zwei Strichen, die Form mit einem funktioniert bei ihnen weiter.
+
+**Auswertung der Logs.** Wertest du die Logs mit einem Programm aus, pass es an: Die Zeit steht in `ts` statt in `time`, `level` ist klein geschrieben, und statt `component` gibt es `logger`. `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken bei `schild run` nicht mehr. Stattdessen zählen die `log`-Optionen in den globalen Optionen des Caddyfiles. Die Startzeile heißt immer `schild running as ingress` und nennt jeden Port, den ein Modul öffnet. Das Feld heißt wie das Modul, zum Beispiel `dashboard` oder `agentapi`. Ist das Dashboard aus, fehlt sein Feld. Lehnt ein Modul eine Konfiguration ab, steht es in der Meldung, zum Beispiel `module schild.hot_path: …`.
+
+**Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Der Start bleibt gleich. Das ändert sich:
+
+- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern. Er startet nicht, denn ihm fehlen der Weg einer Anfrage (Modul `schild.hot_path`) und der Speicher für `schild.db` (Modul `schild.storage`). Außerdem fehlen zum Beispiel die WAF-Regeln, die Verhaltensregeln mit Rate-Limits und Sperren, die Zugangssperre, die Auslastungsanzeige mit der Liste der Anfragen und die Integrations-API.
+- Die Einstellungen stehen im Block `schild` der globalen Optionen deines Caddyfiles. Die Angabe `config` mit dem Pfad einer `schild.yaml` gibt es nicht mehr.
+- Geänderte Einstellungen übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Was nur ein Start liest, lehnt der Reload ab und nennt es.
+- Steht dein Caddy hinter einem Proxy, brauchst du in `servers` neben `trusted_proxies` auch `trusted_proxies_strict`. Sonst nimmt Schild die Adresse des Proxys.
+- Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.
+- Alle Websites deines Caddyfiles zählen für Schild als eine. `schild { name … }` lehnt es dort ab.
+- Die 5 Minuten für offene WebSockets und die 30 Sekunden beim Stoppen setzt Schild hier nicht. Trag `stream_close_delay` und `grace_period` selbst ein, wenn du sie brauchst.
+- Dein Caddy bringt die Befehle der eingebauten Module mit, zum Beispiel `caddy lock` oder `caddy allow`. `caddy help` listet sie auf.
+- Befehle wie `caddy lock` erreichen das laufende Plugin nur, wenn Caddys Admin-API auf einem Unix-Socket liegt. Trag dafür in die globalen Optionen `admin unix//pfad/zu/admin.sock|0600` ein. Auf einem Netzwerk-Port, auch auf Caddys Standard `localhost:2019`, lehnt Schild sie ab.
+
+Mehr dazu steht in der [Anleitung des Plugins](../../gateway/caddyplugin/README.md).
+
 ## Agent-API einrichten
 
 Über die [Agent-API](01-funktionen.md#agent-api-für-ki-agenten) arbeitet zum Beispiel der Coding-Agent deiner Website mit dem Gateway: Er liest, was die Firewall sieht, testet Anfragen gegen die Regeln und legt mit eigener Berechtigung Ausnahmen an. Sie ist ab Werk an, antwortet aber ohne Token auf nichts. Du brauchst zwei Schritte: ein Token anlegen und den Agenten verbinden.
 
 ### Ein- und ausschalten
 
-Im Dashboard unter „Einstellungen“ steht die Karte „Agent-API“ mit dem Schalter, der Adresse und den Tokens. Der Schalter wirkt sofort, ohne Neustart, und gilt, bis du ihn mit „Wert aus schild.yaml einsetzen“ zurückgibst.
+Im Dashboard unter „Einstellungen“ steht die Karte „Agent-API“ mit dem Schalter, der Adresse und den Tokens. Der Schalter wirkt sofort, ohne Neustart, und gilt, bis du ihn mit „Wert aus der Konfiguration einsetzen“ zurückgibst.
 
-Willst du sie fest aus haben, trägst du das in `schild.yaml` ein und startest Schild neu. Dann lässt sie sich auch im Dashboard nicht einschalten, nur wieder in der Datei:
+Willst du sie fest aus haben, trägst du das [beim Modul `agentapi`](#einstellungen-der-module) ein und lädst die Datei neu. Dann lässt sie sich auch im Dashboard nicht einschalten, nur wieder in der Datei:
 
-```yaml
-agent_api:
-  enabled: false
+```caddyfile
+agentapi {
+	enabled off
+}
 ```
 
 Ob die API läuft, siehst du auf dem Server so:
@@ -287,7 +637,7 @@ Ob die API läuft, siehst du auf dem Server so:
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8789/agent/v0/status
 ```
 
-`401` heißt: Sie läuft und wartet auf ein Token. Kommt keine Verbindung zustande, ist sie aus oder der Port 8789 war beim Start belegt. Dann zeigt die Karte „Nicht offen“, und du gibst ihr mit `agent_api.listen: 127.0.0.1:<port>` einen anderen. Läuft Schild in einem Container, lies [Agent-API mit Docker](#agent-api-mit-docker).
+`401` heißt: Sie läuft und wartet auf ein Token. Kommt keine Verbindung zustande, ist sie aus oder der Port 8789 war beim Start belegt. Dann zeigt die Karte „Nicht offen“, und du gibst ihr mit `agentapi.listen` einen anderen, zum Beispiel `127.0.0.1:8799`. Läuft Schild in einem Container, lies [Agent-API mit Docker](#agent-api-mit-docker).
 
 Ist die Agent-API aus, holt auch `schild firewall run` keine Sperren mehr ab ([Sperren in der Firewall](#sperren-in-der-firewall)). Das Dashboard fragt deshalb nach, bevor es sie ausschaltet, wenn es ein Token für die Firewall gibt.
 
@@ -335,7 +685,7 @@ Läuft dein Agent auf dem Server, spricht er direkt mit `http://127.0.0.1:8789/a
 ssh -N -L 8789:127.0.0.1:8789 du@dein-server
 ```
 
-Lass den Port im Tunnel bei 8789. Schild lehnt Anfragen ab, die einen anderen Host oder Port nennen (Schutz gegen DNS-Rebinding). Eine Adresse aus deinem Netz nimmt `agent_api.listen` nicht an, und einen direkten Zugang über die VPN-Adresse des Servers gibt es noch nicht.
+Lass den Port im Tunnel bei 8789. Schild lehnt Anfragen ab, die einen anderen Host oder Port nennen (Schutz gegen DNS-Rebinding). Eine Adresse aus deinem Netz nimmt `agentapi.listen` nicht an, und einen direkten Zugang über die VPN-Adresse des Servers gibt es noch nicht.
 
 Prüf den Zugang einmal von Hand:
 
@@ -355,13 +705,15 @@ Ausnahmen vor, bevor du sie anlegst.
 
 ### Agent-API mit Docker
 
-Im Container zeigt `127.0.0.1` auf den Container selbst. Damit du die Agent-API vom Server aus erreichst, hört sie im Container auf allen Schnittstellen, und Docker veröffentlicht den Port nur auf `127.0.0.1` des Servers. Die Vorlagen `schild.yaml` und `compose.yaml` aus der Installation bringen beides mit. In einer älteren Installation trägst du es nach:
+Im Container zeigt `127.0.0.1` auf den Container selbst. Damit du die Agent-API vom Server aus erreichst, hört sie im Container auf allen Schnittstellen, und Docker veröffentlicht den Port nur auf `127.0.0.1` des Servers. Die Adresse trägst du [beim Modul `agentapi`](#einstellungen-der-module) ein:
 
-```yaml
-# schild.yaml
-agent_api:
-  listen: "0.0.0.0:8789"
+```caddyfile
+agentapi {
+	listen 0.0.0.0:8789
+}
 ```
+
+Den Port veröffentlicht die Vorlage `compose.yaml` aus der Installation schon. Fehlt er bei dir, trägst du ihn nach:
 
 ```yaml
 # compose.yaml, beim Dienst schild unter ports
@@ -372,7 +724,7 @@ Mit `docker run` ist es `-p 127.0.0.1:8789:8789`. Danach `docker compose up -d`,
 
 - Das `127.0.0.1` vor dem Port muss bleiben. Ohne es wäre die Agent-API aus dem Internet erreichbar, und ein Token ginge im Klartext über die Leitung.
 - Die Portnummer bleibt auf beiden Seiten gleich, sonst lehnt Schild die Aufrufe ab.
-- `0.0.0.0` gilt nur im Container. Läuft Schild direkt auf dem Server, öffnet es die Agent-API mit dieser Adresse nicht, und die Karte im Dashboard nennt den Grund. Dort bleibt es bei `127.0.0.1`. Außer Loopback und „alle Schnittstellen“ nimmt `agent_api.listen` nichts an.
+- `0.0.0.0` gilt nur im Container. Läuft Schild direkt auf dem Server, öffnet es die Agent-API mit dieser Adresse nicht, und die Karte im Dashboard nennt den Grund. Dort bleibt es bei `127.0.0.1`. Außer Loopback und „alle Schnittstellen“ nimmt `agentapi.listen` nichts an.
 - Mit `network_mode: host` brauchst du nichts davon: Dann ist `127.0.0.1:8789` schon die Adresse auf dem Server.
 
 ### Wenn es nicht klappt
@@ -383,7 +735,7 @@ Mit `docker run` ist es `-p 127.0.0.1:8789:8789`. Danach `docker compose up -d`,
 | 401 `unauthenticated` | Token fehlt, ist abgelaufen oder widerrufen. `schild token list` zeigt den Stand |
 | 403 `forbidden` | Die Anfrage nennt einen anderen Host oder Port als `127.0.0.1:8789`, oder sie kommt aus einem Browser |
 | 403 `scope_required` | Das Token darf das nicht. Leg eines mit dem passenden Scope an |
-| 429 `rate_limited` | mehr als 120 Anfragen pro Minute oder mehr als 2 gleichzeitig je Token (`agent_api.requests_per_minute`, `max_concurrent`) |
+| 429 `rate_limited` | mehr als 120 Anfragen pro Minute oder mehr als 2 gleichzeitig je Token (`agentapi.requests_per_minute`, `agentapi.max_concurrent`) |
 
 ## Was sperrt
 
@@ -391,9 +743,9 @@ Was gesperrt wird, entscheiden die Schalter der einzelnen Quellen:
 
 | Quelle | Schalter | ab Werk |
 | --- | --- | --- |
-| Core Rule Set (`rules.crs.state`) | aus, erkennen, sperren | sperren |
-| CrowdSec Hub (`rules.crowdsec.state`) | aus, erkennen, sperren | erkennen |
-| eigene Regeln (`rules.local.state`) | aus, erkennen, sperren | sperren |
+| Core Rule Set (`waf.crs.state`) | aus, erkennen, sperren | sperren |
+| CrowdSec Hub (`waf.crowdsec.state`) | aus, erkennen, sperren | erkennen |
+| eigene Regeln (`waf.local.state`) | aus, erkennen, sperren | sperren |
 | Szenarien | aus, beobachten, sperren (erst nach 14 Tagen Lernzeit) | die Empfehlung: sperren, nur „Aggressives Abrufen“ beobachtet |
 | Limits | aus, beobachten, begrenzen, je Limit | die Empfehlung: Login, Passwort vergessen und `xmlrpc.php` begrenzen, die übrigen beobachten |
 | Crawler-Regeln je Website | erlauben, sperren | erlauben |
@@ -402,60 +754,71 @@ Die [harten Grenzen](01-funktionen.md#harte-grenzen) gelten immer. Sperren, die 
 
 Eine Regel stoppt die einzelne Anfrage, auf die sie passt. Eine Adresse für eine Weile sperrt nur ein Szenario, ein Limit oder du selbst. Was eine Quelle auf „erkennen“ oder „beobachten“ findet, steht im Dashboard als „Erkannt“, mit dem Grund dazu. Bei einem Szenario kannst du es direkt dort auf „sperren“ stellen. Unter „Regeln“ → „Szenarien und Limits“ ist an jedem Schalter die empfohlene Stellung markiert. „Empfehlung übernehmen“ stellt alle abweichenden Schalter auf einmal um, über das Menü daneben auch alle Szenarien auf „sperren“ oder „beobachten“. Das ist kein eigener Modus: Danach stellst du jeden Schalter wieder einzeln.
 
-**Erst zusehen:** Bei einer empfindlichen Anwendung stellst du das Core Rule Set für ein paar Tage auf „erkennen“ (`rules.crs.state: detect` oder im Dashboard unter „Regeln“). Dann siehst du, was gesperrt worden wäre, legst Ausnahmen an und schaltest auf „sperren“.
+**Erst zusehen:** Bei einer empfindlichen Anwendung stellst du das Core Rule Set für ein paar Tage auf „erkennen“ (im Dashboard unter „Regeln“ oder mit `state detect` im Block `waf`, `crs`). Dann siehst du, was gesperrt worden wäre, legst Ausnahmen an und schaltest auf „sperren“.
 
-**Regeln aus Updates:** Neue oder geänderte Regeln aus dem CrowdSec Hub erkennen zuerst nur und sperren nach einer Wartezeit von selbst (`settling_s`, Standard 24 Stunden), wenn der Hub auf „sperren“ steht. Willst du eine Regel nicht, schaltest du sie einzeln aus.
+**Regeln aus Updates:** Neue oder geänderte Regeln aus dem CrowdSec Hub erkennen zuerst nur und sperren nach einer Wartezeit von selbst (`waf.crowdsec.settling_s`, Standard 24 Stunden), wenn der Hub auf „sperren“ steht. Willst du eine Regel nicht, schaltest du sie einzeln aus.
 
-**Testprofil:** Mit `profile: test` sperrt Schild gar nichts, egal wie die Schalter stehen, auch nicht von Hand. Das Profil ist für Testlabore gedacht, Release-Versionen lehnen es ab.
+**Testprofil:** Mit `profile test` sperrt Schild gar nichts, egal wie die Schalter stehen, auch nicht von Hand. Das Profil ist für Testlabore gedacht, Release-Versionen lehnen es ab.
 
-Eine Zeile `mode:` aus einer älteren `schild.yaml` stört nicht. Schild ignoriert sie und sagt beim Start, dass du sie löschen kannst. Bei `mode: observe` stellt Schild alle Regelquellen, die du unter `rules` nicht selbst einstellst, auf „erkennen“.
+Einen Schalter für alles wie `mode: observe` in älteren Versionen gibt es nicht mehr. Stell jede Regelquelle auf „erkennen“, die nur zusehen soll.
 
 ## Regeln einstellen
 
-Die drei [Regel-Repositories](01-funktionen.md#regeln) stellst du in `schild.yaml` im Block `rules` ein. So sieht er mit den Werten ab Werk aus; was du nicht angibst, bleibt beim Standard:
+Die drei [Regel-Repositories](01-funktionen.md#regeln) stellst du [beim Modul `waf`](#einstellungen-der-module) ein. So sieht es mit den Werten ab Werk aus; was du nicht angibst, bleibt beim Standard:
 
-```yaml
-rules:
-  crs:                            # OWASP Core Rule Set
-    state: block                  # off, detect oder block
-    paranoia_level: 1             # Strenge, 1 bis 4
-    inbound_anomaly_threshold: 5  # Punkte, ab denen gesperrt wird
-    disabled_rules: []            # Regelnummern, zum Beispiel "942100"
-  crowdsec:                       # virtuelle Patches aus dem CrowdSec Hub
-    state: detect
-    auto_update: true             # false: keine Anfrage nach draußen
-    interval_s: 3600              # Abstand der Update-Prüfungen
-    settling_s: 86400             # Wartezeit, bis Regeln aus Updates sperren
-    disabled_rules: []            # Namen, zum Beispiel crowdsecurity/vpatch-CVE-2026-1207
-  local:                          # eigene Regeln
-    state: block
-    dir: /etc/schild/rules.d      # *.conf, gelesen in der Reihenfolge der Dateinamen
-    disabled_rules: []            # Regelnummern
+```caddyfile
+waf {
+	crs {
+		state block
+		paranoia_level 1
+		inbound_anomaly_threshold 5
+	}
+	crowdsec {
+		state detect
+		auto_update on
+		interval_s 3600
+		settling_s 86400
+	}
+	local {
+		state block
+		dir /etc/schild/rules.d
+	}
+}
 ```
 
-Den Schalter eines Repositorys und einzelne Regeln kannst du auch im Dashboard unter „Regeln“ oder über die Agent-API ändern. Ein Wert von dort gilt vor `schild.yaml`, bis du ihn zurücksetzt. Strenge und Schwelle des Core Rule Sets stellst du ebenfalls im Dashboard ein, unter „Regeln › OWASP CRS“ mit „Strenge und Schwelle anpassen“; die Agent-API liest beide Werte nur. Eine Regel in `disabled_rules` bleibt aus, egal was dort eingestellt wird. Mit `rules.crowdsec.pin` (ein Commit des Hubs, 40 Zeichen) nagelst du die CrowdSec-Regeln auf einen Stand fest; dann holt Schild genau diesen einen Stand und keine Updates mehr.
+- `state` ist `off`, `detect` oder `block`.
+- `paranoia_level` ist die Strenge des Core Rule Sets, 1 bis 4. `inbound_anomaly_threshold` sind die Punkte, ab denen es sperrt.
+- `auto_update off` schaltet die Anfragen an den CrowdSec Hub ab. `interval_s` ist der Abstand der Update-Prüfungen, `settling_s` die Wartezeit, bis Regeln aus Updates sperren, beides in Sekunden.
+- `dir` ist der Ordner mit deinen eigenen Regeln. Schild liest `*.conf` in der Reihenfolge der Dateinamen.
+- `disabled_rules` schaltet in jedem Repository einzelne Regeln aus. Es nimmt Nummern wie `942100`, beim CrowdSec Hub Namen wie `crowdsecurity/vpatch-CVE-2026-1207`, mehrere in einer Zeile.
+
+Eine Änderung hier gilt nach einem Neustart.
+
+Lässt du den Schalter eines Repositorys weg, stellst du ihn im Dashboard unter „Regeln“ oder über die Agent-API. Das gilt sofort, bis du den Wert zurücksetzt. Einzelne Regeln schaltest du dort ebenfalls aus. Strenge und Schwelle des Core Rule Sets stellst du auch im Dashboard ein, wenn sie nicht im Caddyfile stehen, unter „Regeln › OWASP CRS“ mit „Strenge und Schwelle anpassen“; die Agent-API liest beide Werte nur. Eine Regel in `disabled_rules` bleibt aus, egal was dort eingestellt wird. Mit `waf.crowdsec.pin` (ein Commit des Hubs, 40 Zeichen) nagelst du die CrowdSec-Regeln auf einen Stand fest; dann holt Schild genau diesen einen Stand und keine Updates mehr.
 
 ### Ein Repository für eine einzelne Website einstellen
 
-Wenn mehrere Websites über ein Gateway laufen, kannst du den Modus eines Regel-Repositorys für einzelne Websites getrennt festlegen, etwa um eine neue Website erst im Erkennungsmodus zu beobachten, während alle anderen schon sperren. Die Einstellung gehört in `schild.yaml` unter `websites`:
+Wenn mehrere Websites über ein Gateway laufen, kannst du den Modus eines Regel-Repositorys für einzelne Websites getrennt festlegen, etwa um eine neue Website erst im Erkennungsmodus zu beobachten, während alle anderen schon sperren. Die Einstellung steht im Caddyfile, im Block der Website:
 
-```yaml
-websites:
-  shop.example:                   # Name der Website, wie ihn das Dashboard zeigt
-    rules:
-      crs:
-        state: detect             # off, detect oder block
-      crowdsec:
-        state: "off"
+```caddyfile
+shop.example, www.shop.example {
+	schild {
+		rules {
+			crs detect        # off, detect oder block
+			crowdsec off
+		}
+	}
+	reverse_proxy 127.0.0.1:3000
+}
 ```
 
-- Der Name einer Website entspricht dem ersten Host ihres Blocks im Caddyfile; die Einstellung gilt für alle Hosts dieser Website.
-- Websites ohne eigenen Eintrag übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
+- Die Einstellung gilt für alle Hosts der Website. Hat eine Website mehrere Blöcke, reicht sie in einem davon. Stehen in zwei Blöcken verschiedene Werte, lehnt Schild das Caddyfile ab.
+- Websites ohne `rules` übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
 - Steht ein Repository für das gesamte Gateway auf `off`, bleibt es auf jeder Website aus, weil Schild dessen Regeln dann gar nicht lädt.
-- Ein eigener Wert in `schild.yaml` hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
-- Enthält `websites` einen Namen, der im Caddyfile nicht vorkommt (oder nur unter `ingress.unprotected_sites` steht), startet Schild trotzdem und gibt eine Warnung im Log aus.
+- Ein eigener Wert im Caddyfile hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
+- Eine Änderung gilt nach `schild reload`.
 
-In dieser Version lässt sich pro Website nur `state` festlegen, und ausschließlich in `schild.yaml`. Im Dashboard zeigt „Regeln“ bei jedem Repository, welche Websites einen eigenen Zustand haben; der Schalter dort gilt für alle übrigen Websites. Steht das Core Rule Set für eine Website auf `off` oder `detect`, erscheint sie mit dem Status „bitte ansehen“ samt Begründung, und die Startseite listet sie unter der Zeile zum Grundschutz auf. Die Zeile selbst und die Metrik `schild_baseline_protection_active` beziehen sich weiter auf das gesamte Gateway. Auch der Regeltest der Agent-API wertet Anfragen mit dem Zustand der jeweils angegebenen Website aus.
+In dieser Version lässt sich pro Website nur dieser Zustand festlegen, und ausschließlich im Caddyfile. Im Dashboard zeigt „Regeln“ bei jedem Repository, welche Websites einen eigenen Zustand haben; der Schalter dort gilt für alle übrigen Websites. Steht das Core Rule Set für eine Website auf `off` oder `detect`, erscheint sie mit dem Status „bitte ansehen“ samt Begründung, und die Startseite listet sie unter der Zeile zum Grundschutz auf. Die Zeile selbst und die Metrik `schild_baseline_protection_active` beziehen sich weiter auf das gesamte Gateway. Auch der Regeltest der Agent-API wertet Anfragen mit dem Zustand der jeweils angegebenen Website aus.
 
 ## Sperren in der Firewall
 
@@ -538,13 +901,13 @@ Der Befehl legt das Binary nach `/usr/local/bin/schild`. Danach gibst du dem Con
 
 In den `compose.yaml` aus `gateway/deploy/quickstart/` stehen diese Zeilen schon, mit einem `#` davor. Nimm es weg und führ `docker compose up -d` aus.
 
-In der `schild.yaml` braucht Schild die Zeile `host_check: {}`. Die Start-Konfiguration enthält sie. Fehlt sie in deiner Datei, trägst du sie nach und startest den Container neu.
+In der Konfiguration musst du dafür nichts eintragen.
 
 Im ersten Verzeichnis liegen die Berichte, der Container darf sie nur lesen. Über das zweite fordert „Jetzt prüfen“ im Dashboard einen Lauf an. Lässt du es weg, läuft der Check trotzdem einmal am Tag.
 
 Zwei Dinge gehören bei Docker dazu:
 
-- **Zertifikate.** Schilds Zertifikate liegen im Docker-Volume, dort sucht der Check nicht von selbst. Findet der Befehl ein solches Volume, nennt er dir die passende Zeile, zum Beispiel `sudo /tmp/schild check install -cert '/var/lib/docker/volumes/schild-data/_data/caddy/certificates/*/*/*.crt'`.
+- **Zertifikate.** Schilds Zertifikate liegen im Docker-Volume, dort sucht der Check nicht von selbst. Findet der Befehl ein solches Volume, nennt er dir die passende Zeile, zum Beispiel `sudo /tmp/schild check install --cert '/var/lib/docker/volumes/schild-data/_data/caddy/certificates/*/*/*.crt'`.
 - **Updates.** Nach einem Update des Images wiederholst du die beiden Befehle oben. Dann hat der Check auf dem Server dieselbe Version wie das Gateway.
 
 ### Mit Paket oder Binary
@@ -553,15 +916,15 @@ Zwei Dinge gehören bei Docker dazu:
 sudo schild check install
 ```
 
-Danach startest du Schild neu (`sudo systemctl restart schild`). Schild braucht dafür die Zeile `host_check: {}` in `/etc/schild/schild.yaml`. `schild init` schreibt sie hinein. Fehlt sie in deiner Datei, trägst du sie vorher nach. Der Befehl erkennt den Dienst `schild`, gibt dessen Gruppe Leserecht auf die Berichte und erlaubt dem Dienst, „Jetzt prüfen“ anzufordern. Schild startet er nicht neu, den Moment bestimmst du.
+Danach startest du Schild neu (`sudo systemctl restart schild`). In der Konfiguration musst du nichts eintragen. Der Befehl erkennt den Dienst `schild`, gibt dessen Gruppe Leserecht auf die Berichte und erlaubt dem Dienst, „Jetzt prüfen“ anzufordern. Schild startet er nicht neu, den Moment bestimmst du.
 
 ### Was du wissen solltest
 
-- **Der Check liest nur.** Er ändert nichts am Server. Seine Unit lässt ihm dafür auch keine Rechte: Schreiben darf er nur in das Verzeichnis der Berichte. Was er nicht lesen kann, meldet er als „nicht lesbar“. `schild check -privileges` zeigt, was jede Prüfung liest.
-- **Anwendungen nennst du selbst.** WordPress, TYPO3, Laravel und Nextcloud sucht der Check nur unter Pfaden, die du angibst: `sudo schild check install -app /var/www/shop`, mehrere Pfade mit mehreren `-app`.
-- **Berichte bleiben auf dem Server.** Sie liegen in `/var/lib/schild/host-check`, aufbewahrt werden die letzten 30.
+- **Der Check liest nur.** Er ändert nichts am Server. Seine Unit lässt ihm dafür auch keine Rechte: Schreiben darf er nur in das Verzeichnis der Berichte. Was er nicht lesen kann, meldet er als „nicht lesbar“. `schild check --privileges` zeigt, was jede Prüfung liest.
+- **Anwendungen nennst du selbst.** WordPress, TYPO3, Laravel und Nextcloud sucht der Check nur unter Pfaden, die du angibst: `sudo schild check install --app /var/www/shop`, mehrere Pfade mit mehreren `--app`.
+- **Berichte bleiben auf dem Server.** Sie liegen in `/var/lib/schild/host-check`, aufbewahrt werden die letzten 30 (`servercheck.report_dir` und `servercheck.keep_reports`).
 - **Von Hand starten:** `sudo systemctl start schild-check.service`. Wann der nächste Lauf ansteht, zeigt `systemctl list-timers schild-check.timer`.
-- **Vorher ansehen:** `schild check install -dry-run` zeigt alle Dateien und Befehle und ändert nichts.
+- **Vorher ansehen:** `schild check install --dry-run` zeigt alle Dateien und Befehle und ändert nichts.
 - **Wieder entfernen:** `sudo schild check uninstall` nimmt die Units heraus. Berichte und Binary bleiben liegen.
 - **Ohne systemd** rufst du `schild check` aus deinem eigenen Zeitplaner auf, zum Beispiel per cron.
 
@@ -576,7 +939,7 @@ Danach startest du Schild neu (`sudo systemctl restart schild`). Schild braucht 
 
 **Schild als Caddy-Distribution:**
 
-1. Setz im Caddyfile im Snippet `(schild)` ein `#` vor die Zeile `schild`. Caddy kennt sie nicht und startet sonst nicht. Die Zeilen `import schild` können bleiben.
+1. Setz im Caddyfile im Snippet `(schild)` ein `#` vor die Zeile `schild`. Caddy kennt sie nicht und startet sonst nicht. Die Zeilen `import schild` können bleiben. Hast du auch `(schild_name)` und `(schild_off)`, kommt dort ein `#` vor jede Zeile zwischen den äußeren Klammern. Dasselbe gilt für `schild`-Zeilen, die direkt im Block einer Website stehen.
 2. Hast du für Schild einen Log-Ordner umgestellt, gib ihn wieder Caddy: `sudo chown -R caddy /var/log/caddy`.
 3. Zurück zu deinem bisherigen Caddy wechseln: `sudo systemctl disable --now schild && sudo systemctl enable --now caddy`, `docker rm -f schild && docker start caddy` oder `docker compose down && docker start caddy`.
 4. Nachsehen, ob Caddy läuft: `systemctl is-active caddy` oder `docker ps --filter name=caddy`. `docker start` meldet keinen Fehler, wenn Caddy sich wegen des fehlenden `#` gleich wieder beendet.
@@ -607,7 +970,7 @@ Unter „Vorher und nachher“ siehst du jeden geänderten Wert. Über „Alles 
 - Änderungen im Dashboard (mit Benutzer und Sitzung)
 - Änderungen über die Agent-API (mit Token-ID und Bezeichnung)
 - Schreibende Befehle auf dem Server wie `schild allow`, `schild token add` oder `schild lock` (mit dem ausführenden Systemkonto)
-- Geänderte `schild.yaml` oder geändertes Caddyfile beim Start (nur die Namen der geänderten Schlüssel, keine Werte)
+- Geändertes Caddyfile beim Start und beim Reload (bei den Einstellungen von Schild nur die Namen der geänderten Schlüssel, keine Werte)
 - Automatische Vorgänge von Schild selbst, etwa wenn eine eigene IP oder ein Token abläuft
 - An- und Abmeldungen im Dashboard
 - Abgelehnte Aufrufe wie fehlgeschlagene Anmeldungen oder unbekannte Tokens (zusammengefasst als ein Eintrag pro Absender und Minute mit Zähler)
@@ -618,31 +981,33 @@ Passwörter, Tokens, Schlüssel und Codes speichert das Protokoll nie im Klartex
 
 ### Wie lange Einträge gespeichert werden
 
-Änderungen speichert Schild 365 Tage lang, Anmeldungen und abgelehnte Aufrufe 90 Tage lang (höchstens 20.000 Einträge je Art). Die Aufbewahrungsdauer stellst du in `schild.yaml` ein:
+Änderungen speichert Schild 365 Tage lang, Anmeldungen und abgelehnte Aufrufe 90 Tage lang (höchstens 20.000 Einträge je Art). Die Aufbewahrungsdauer stellst du [beim Modul `audit_log`](#einstellungen-der-module) ein:
 
-```yaml
-audit:
-  keep_days: 365        # 1 bis 36500, oder unlimited
+```caddyfile
+audit_log {
+	keep_days 365   # 1 bis 36500, oder unlimited
+}
 ```
 
-Das Protokoll liegt in einer eigenen Datei (`audit.db` im Datenverzeichnis). Sie zählt nicht gegen `retention.max_size_mb`, und Schild löscht wegen ihrer Größe keine Einträge. Bei 100 Änderungen am Tag wächst die Datei um rund 36 MB pro Jahr; ab 1 GB zeigt das Dashboard einen Hinweis.
+Das Protokoll liegt in einer eigenen Datei (`audit.db` im Datenverzeichnis). Sie zählt nicht gegen `storage.retention.max_size_mb`, und Schild löscht wegen ihrer Größe keine Einträge. Bei 100 Änderungen am Tag wächst die Datei um rund 36 MB pro Jahr; ab 1 GB zeigt das Dashboard einen Hinweis.
 
 ### IP-Adressen im Protokoll
 
-Ein Protokolleintrag bleibt nach dem Schreiben unverändert. Er enthält die IP-Adresse des Aufrufers sowie Adressen, die per Aktion eingetragen wurden (etwa eine eigene IP). `retention.raw_ip_days` kürzt diese Adressen nicht, und auch das Löschen einer IP-Adresse unter „Datenschutz“ lässt das Protokoll unberührt. Beim Export zu einer IP-Adresse werden die passenden Einträge mit ausgegeben.
+Ein Protokolleintrag bleibt nach dem Schreiben unverändert. Er enthält die IP-Adresse des Aufrufers sowie Adressen, die per Aktion eingetragen wurden (etwa eine eigene IP). `storage.retention.raw_ip_days` kürzt diese Adressen nicht, und auch das Löschen einer IP-Adresse unter „Datenschutz“ lässt das Protokoll unberührt. Beim Export zu einer IP-Adresse werden die passenden Einträge mit ausgegeben.
 
-Wenn IP-Adressen schneller entfernt werden sollen, kannst du `audit.keep_days` verkürzen (zum Beispiel auf 14 Tage); danach endet allerdings auch der Änderungsverlauf. Ob das für eine konkrete Löschanfrage ausreicht, entscheidest du je nach Fall.
+Wenn IP-Adressen schneller entfernt werden sollen, kannst du `audit_log.keep_days` verkürzen (zum Beispiel auf 14 Tage); danach endet allerdings auch der Änderungsverlauf. Ob das für eine konkrete Löschanfrage ausreicht, entscheidest du je nach Fall.
 
 ### Kopie in ein Log-System
 
-Über `audit.stream` schreibt Schild jeden Eintrag zusätzlich als JSON-Zeile auf `stdout` oder in eine Datei:
+Über `audit_log.stream` schreibt Schild jeden Eintrag zusätzlich als JSON-Zeile auf `stdout` oder in eine Datei:
 
-```yaml
-audit:
-  stream: stdout        # oder ein absoluter Pfad, z. B. /var/log/schild/audit.jsonl
+```caddyfile
+audit_log {
+	stream stdout   # oder ein absoluter Pfad, z. B. /var/log/schild/audit.jsonl
+}
 ```
 
-Diese Kopie löscht Schild nicht, auch nicht nach Ablauf von `audit.keep_days`. Wer `root`-Rechte auf dem Server hat, kann `audit.db` lokal verändern. Nur eine Kopie auf einem separaten System bleibt davon unberührt.
+Diese Kopie löscht Schild nicht, auch nicht nach Ablauf von `audit_log.keep_days`. Wer `root`-Rechte auf dem Server hat, kann `audit.db` lokal verändern. Nur eine Kopie auf einem separaten System bleibt davon unberührt.
 
 ### Auf dem Server und im Cluster
 
@@ -653,9 +1018,9 @@ schild audit --token tok_0123456789ab # was ein Token geändert hat
 schild audit check                    # fehlende Nummern im Protokoll melden
 ```
 
-`schild audit check` erkennt, wenn Einträge von Hand aus der Datei entfernt wurden. Die reguläre Bereinigung über `audit.keep_days` löscht immer nur die ältesten Einträge und hinterlässt keine Lücken.
+`schild audit check` erkennt, wenn Einträge von Hand aus der Datei entfernt wurden. Die reguläre Bereinigung über `audit_log.keep_days` löscht immer nur die ältesten Einträge und hinterlässt keine Lücken.
 
-Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der anderen. Jedes Dashboard zeigt die gesamte Liste samt Servername; `audit.keep_days` gilt jeweils pro Server.
+Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der anderen. Jedes Dashboard zeigt die gesamte Liste samt Servername; `audit_log.keep_days` gilt jeweils pro Server.
 
 ## Welche Daten wo bleiben
 
@@ -663,32 +1028,35 @@ Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der a
 
 | Abruf | Wohin | Abschalten |
 | --- | --- | --- |
-| Index der CrowdSec-Hub-Regeln, stündlich | GitHub | `rules.crowdsec.auto_update: false` oder `rules.crowdsec.state: off` |
-| Adresslisten echter Crawler, täglich | die Betreiber der Crawler (Google, OpenAI …) | `bots.ranges_fetch: false` |
-| Geodaten, nur wenn du IPinfo oder MaxMind einrichtest | der jeweilige Anbieter | Anbieter nicht einrichten |
-| Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes OTLP-Ziel (z. B. VictoriaLogs, Loki) oder NATS | ab Werk aus (`export.otlp.enabled: false`, `export.nats.enabled: false`) |
+| Index der CrowdSec-Hub-Regeln, stündlich | GitHub | `waf.crowdsec.auto_update` auf `off` oder `waf.crowdsec.state` auf `off` |
+| Adresslisten echter Crawler, täglich | die Betreiber der Crawler (Google, OpenAI …) | `bots.ranges_fetch` auf `off` |
+| Geodaten, nur wenn du [IPinfo oder MaxMind einrichtest](#geodatenbank-wählen) | der jeweilige Anbieter | Anbieter nicht einrichten |
+| Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes OTLP-Ziel (z. B. VictoriaLogs, Loki) oder NATS | ab Werk aus |
 
-Ohne aktivierten Export wird keine Besucheradresse übertragen. Schaltest du `export` ein, verlässt nur das den Server, was du unter `export.streams` und `export.ip_mode` freigibst (Standard: gekürzte Adressen auf `/24` bzw. `/48`). Deine lokalen Aufbewahrungsfristen und eine Löschung nach Art. 17 DSGVO im Dashboard erreichen bereits exportierte Kopien nicht.
+Ohne aktivierten Export wird keine Besucheradresse übertragen. Schaltest du `export` ein, verlässt nur das den Server, was du dort unter `streams` und `ip_mode` freigibst (Standard: gekürzte Adressen auf `/24` bzw. `/48`). Deine lokalen Aufbewahrungsfristen und eine Löschung nach Art. 17 DSGVO im Dashboard erreichen bereits exportierte Kopien nicht.
 
-**Offline- / Air-Gap-Betrieb:** Soll Schild gar keine Verbindungen nach draußen aufbauen, schalte beide Abrufe in `schild.yaml` ab:
+**Offline- / Air-Gap-Betrieb:** Soll Schild gar keine Verbindungen nach draußen aufbauen, schalte beide Abrufe [bei ihren Modulen](#einstellungen-der-module) ab:
 
-```yaml
-rules:
-  crowdsec:
-    auto_update: false
-bots:
-  ranges_fetch: false
+```caddyfile
+bots {
+	ranges_fetch off
+}
+waf {
+	crowdsec {
+		auto_update off
+	}
+}
 ```
 
-Die mitgelieferten Regeln und der Bot-Katalog aus dem Binary bleiben dann aktiv, ohne regelmäßige Abrufe. Ist zusätzlich `geo.provider: ipinfo` oder `maxmind` gesetzt, lädt Schild auch die Geodatenbank nach – für den Offline-Betrieb lässt du `geo.provider` weg und nutzt nur die mitgelieferte DB-IP-Lite-Datei.
+Die mitgelieferten Regeln und der Bot-Katalog aus dem Binary bleiben dann aktiv, ohne regelmäßige Abrufe. Steht `geo.provider` auf `ipinfo` oder `maxmind`, lädt Schild auch die Geodatenbank nach – für den Offline-Betrieb lässt du `geo.provider` weg und nutzt nur die mitgelieferte DB-IP-Lite-Datei.
 
 **Was auf dem Server bleibt:**
 
-- Ereignisse mit IP-Adresse und Land. Nach 14 Tagen wird die IP gekürzt (IPv4 auf /24, IPv6 auf /48) und das Ereignis gelöscht; höchstens 100 MB. Alles einstellbar unter `retention`.
-- Einzelne Anfragen für die Ansicht „Zugriffe“, mit IP-Adresse und Browserkennung, ohne Query-String und Cookies. Sie bleiben so lange wie die vollen IP-Adressen der Ereignisse, ab Werk 14 Tage (`retention.raw_ip_days`), und zusammen höchstens 512 MB; darüber gehen die ältesten zuerst. Einstellen kannst du das mit `monitoring.requests.keep_hours` und `monitoring.requests.max_size_mb`, ganz aus mit `monitoring.requests.enabled: false`.
+- Ereignisse mit IP-Adresse und Land. Nach 14 Tagen wird die IP gekürzt (IPv4 auf /24, IPv6 auf /48) und das Ereignis gelöscht; höchstens 100 MB. Alles einstellbar [beim Modul `storage`](#einstellungen-der-module) unter `retention`.
+- Einzelne Anfragen für die Ansicht „Zugriffe“, mit IP-Adresse und Browserkennung, ohne Query-String und Cookies. Sie bleiben so lange wie die vollen IP-Adressen der Ereignisse, ab Werk 14 Tage (`storage.retention.raw_ip_days`), und zusammen höchstens 512 MB; darüber gehen die ältesten zuerst. Einstellen kannst du das mit `monitoring.requests.keep_hours` und `monitoring.requests.max_size_mb`, ganz aus mit `monitoring.requests.enabled` auf `off`. Alle drei stehen [beim Modul `monitoring`](#einstellungen-der-module) und gelten nach einem Neustart.
 - Zahlen ohne IP-Adressen für Diagramme, Zusammenfassungen 90 Tage.
 - Inhalte von Anfragen speichert Schild nie, Passwörter und Tokens werden geschwärzt.
-- Das [Protokoll](#protokoll-wer-was-geändert-hat) der Änderungen und Anmeldungen, mit den IP-Adressen der Aufrufe. Es bleibt 365 Tage (`audit.keep_days`).
+- Das [Protokoll](#protokoll-wer-was-geändert-hat) der Änderungen und Anmeldungen, mit den IP-Adressen der Aufrufe. Es bleibt 365 Tage (`audit_log.keep_days`).
 
 Im Dashboard unter „Datenschutz“ suchst, exportierst und löschst du alles zu einer IP-Adresse. Mehr im [Datenschutzkonzept](../concept/24-datenschutz.md).
 
@@ -696,7 +1064,7 @@ Im Dashboard unter „Datenschutz“ suchst, exportierst und löschst du alles z
 
 Für einen schnellen Wiederaufbau reichen diese Dateien:
 
-- `/etc/schild/schild.yaml` und eigene Regeln unter `/etc/schild/rules.d/`
+- `/etc/schild/Caddyfile`, dein eigenes Caddyfile, wenn die Datei eines einbindet, und eigene Regeln unter `/etc/schild/rules.d/`
 - `/var/lib/schild/schild.db` (Dashboard-Passwort, Einstellungen, Ausnahmen, eigene IPs, API-Tokens sowie gespeicherte Ereignisse mit IP-Adressen – beachte das bei der Aufbewahrungsdauer deiner Backups)
 - `/var/lib/schild/caddy/` (Zertifikate und ACME-Konto, wenn Schild als Caddy-Distribution läuft)
 
@@ -704,7 +1072,7 @@ Für einen schnellen Wiederaufbau reichen diese Dateien:
 
 ## Monitoring und Alarme
 
-Schild stellt auf `127.0.0.1:9101` einen Health-Endpunkt (`/readyz`) und Prometheus-Metriken (`/metrics`) bereit (`listen.metrics` in `schild.yaml`). Die Metriken enthalten keine Besucheradressen, Pfade oder User-Agents.
+Schild stellt auf `127.0.0.1:9101` einen Health-Endpunkt (`/readyz`) und Prometheus-Metriken (`/metrics`) bereit (eine andere Adresse gibst du mit `metrics.listen` an). Die Metriken enthalten keine Besucheradressen, Pfade oder User-Agents.
 
 Für Alarme im Alltag sind besonders diese Metriken nützlich:
 
@@ -716,6 +1084,9 @@ Für Alarme im Alltag sind besonders diese Metriken nützlich:
 | `schild_summary_counts_dropped_total` | Anfragen, die in der Stundenstatistik fehlen, weil die Datenbank ihr Intervall nicht angenommen hat; alarmieren bei Anstieg |
 | `schild_hard_limit_rejects_total` | Abweisungen durch harte Grenzen (nach `code`) |
 | `schild_requests_total` | Anfragen nach Ergebnis (`outcome`) |
+| `schild_streams_open` | Offene WebSockets (nach `website`); Event-Streams und Downloads zählen nicht dazu |
+| `schild_streams_on_replaced_config` | Offene WebSockets, die nach einem Reload noch mit dem alten Caddyfile laufen (nach `website`) |
+| `schild_streams_ended_by_reload_total` | WebSockets, die nach einem Reload beendet wurden, weil `stream_close_delay` abgelaufen war (nach `website`) |
 | `schild_waf_seconds` | WAF-Latenz pro Anfrage (Histogramm) |
 | `schild_export_sent_total` | An ein Export-Ziel zugestellte Einträge (nach `sink`) |
 | `schild_export_dropped_total` | Verworfene Export-Einträge bei voller Queue oder Zustellfehler (nach `sink`); alarmieren bei Anstieg |
@@ -726,60 +1097,70 @@ Willst du Metriken in **VictoriaMetrics** sammeln, reicht ein lokaler `vmagent`,
 
 ## Ereignisse und Anfragen exportieren (OTLP und NATS)
 
-Wenn du bereits ein zentrales Log- oder Messaging-System betreibst, kann Schild die eigenen Ereignisse (WAF-Treffer, Sperren, Szenarien, Limits, Wellen) und auf Wunsch auch einzelne Anfragen direkt aus `schild.yaml` heraus dorthin streamen. Ab Werk ist der Export aus.
+Wenn du bereits ein zentrales Log- oder Messaging-System betreibst, kann Schild die eigenen Ereignisse (WAF-Treffer, Sperren, Szenarien, Limits, Wellen) und auf Wunsch auch einzelne Anfragen direkt dorthin streamen. Ab Werk ist der Export aus.
 
 Jedes Ziel arbeitet hinter einer eigenen, begrenzten Queue im Arbeitsspeicher. Ist dein Zielsystem langsam oder nicht erreichbar, bremst das weder die Prüfung von Anfragen noch die lokale Datenbank: Überzählige Einträge werden verworfen und in `schild_export_dropped_total` gezählt.
 
-```yaml
-export:
-  streams:
-    events: true                  # Sicherheitsereignisse (Standard: true)
-    requests: false               # einzelne Anfragen ohne Query/Cookies/Body (Standard: false)
-  ip_mode: truncated              # truncated (/24, /48), full oder none
-  queue_size: 8192
-  batch_size: 500
-  flush_interval_ms: 1000
+Eingestellt wird der Export [beim Modul `export`](#einstellungen-der-module):
 
-  otlp:
-    enabled: true
-    # Beispiel für VictoriaLogs; ebenso für Loki (/otlp/v1/logs) oder OTel Collector (/v1/logs)
-    endpoint: https://logs.example.internal/insert/opentelemetry/v1/logs
-    bearer_token_file: /etc/schild/otlp.token    # Datei mit Mode 0600 (oder basic_auth)
-    headers:                                     # optional, z. B. für Multi-Tenancy
-      AccountID: "0"
-    timeout_ms: 5000
-    resource_attributes:
-      deployment.environment: prod
-
-  nats:
-    enabled: true
-    urls:
-      - tls://nats.example.internal:4222
-    subject_prefix: schild        # schild.events.<typ> und schild.requests
-    jetstream: false              # true für JetStream Publish
-    creds_file: /etc/schild/nats.creds           # oder nkey_file / token_file (Mode 0600)
-    timeout_ms: 5000
+```caddyfile
+export {
+	streams {
+		events on
+		requests off
+	}
+	ip_mode truncated
+	queue_size 8192
+	batch_size 500
+	flush_interval_ms 1000
+	otlp {
+		enabled on
+		endpoint https://logs.example.internal/insert/opentelemetry/v1/logs
+		bearer_token_file /etc/schild/otlp.token
+		headers {
+			AccountID 0
+		}
+		timeout_ms 5000
+		resource_attributes {
+			deployment.environment prod
+		}
+	}
+	nats {
+		enabled on
+		urls tls://nats.example.internal:4222
+		subject_prefix schild
+		jetstream off
+		creds_file /etc/schild/nats.creds
+		timeout_ms 5000
+	}
+}
 ```
+
+- `streams`: `events` sind Sicherheitsereignisse (Standard: an), `requests` einzelne Anfragen ohne Query, Cookies und Body (Standard: aus).
+- `ip_mode`: `truncated` (`/24`, `/48`), `full` oder `none`.
+- `endpoint`: Das Beispiel gilt für VictoriaLogs. Loki nimmt `/otlp/v1/logs`, der OTel Collector `/v1/logs`.
+- Zugangsdaten: bei OTLP `bearer_token_file` oder `basic_auth`, bei NATS `creds_file`, `nkey_file` oder `token_file`.
+- `jetstream`: `on` sendet über JetStream.
 
 Was du beim Betrieb beachten solltest:
 
 - **Zugangsdaten gehören in Dateien:** Schild lehnt Zugangsdaten direkt in URLs sowie `Authorization`- oder `Cookie`-Header unter `headers` ab. Lege Tokens, Passwörter oder NATS-Credentials in eigene Dateien mit Modus `0600` ab, die nur der Benutzer `schild` lesen darf.
 - **OTLP/HTTP (VictoriaLogs, Loki, OTel Collector):** Schild sendet gzip-komprimiertes OTLP/HTTP-JSON (`ExportLogsServiceRequest`) mit `service.name: schild-gateway`, `host.name: <node>` und deinen `resource_attributes`. VictoriaLogs übernimmt diese Resource-Attributes automatisch als Stream-Felder.
 - **NATS:** Schild verbindet sich mit automatischem Reconnect. Ist der Broker beim Start von Schild nicht erreichbar, startet Schild trotzdem und verbindet sich beim nächsten Versand neu. Ereignisse landen unter `<subject_prefix>.events.<kurztyp>` (zum Beispiel `schild.events.request.blocked`), Anfragen unter `<subject_prefix>.requests`.
-- **Im Cluster:** Jeder Server exportiert ausschließlich die Ereignisse und Anfragen, die er selbst bedient hat. Einträge, die ein Server für das Dashboard von anderen Peers nachzieht, werden nicht noch einmal exportiert. Du kannst denselben `export`-Block auf alle Server im Cluster ausrollen; mit `cluster.name_from_host: true` trägt jeder Server automatisch seinen eigenen Namen (`host.name` bzw. `node`).
-- **Datenschutz:** `ip_mode: truncated` (Standard) kürzt IPv4 auf `/24` und IPv6 auf `/48`, `none` lässt das Feld weg, `full` überträgt die vollständige Adresse. Lokale Aufbewahrungsfristen (`retention`) und Löschungen nach Art. 17 DSGVO im Dashboard greifen nicht auf bereits exportierte Daten im Zielsystem.
+- **Im Cluster:** Jeder Server exportiert ausschließlich die Ereignisse und Anfragen, die er selbst bedient hat. Einträge, die ein Server für das Dashboard von anderen Peers nachzieht, werden nicht noch einmal exportiert. Du kannst denselben `export`-Block auf alle Server im Cluster ausrollen; mit `cluster.name_from_host` auf `on` trägt jeder Server automatisch seinen eigenen Namen (`host.name` bzw. `node`).
+- **Datenschutz:** `ip_mode truncated` (Standard) kürzt IPv4 auf `/24` und IPv6 auf `/48`, `none` lässt das Feld weg, `full` überträgt die vollständige Adresse. Lokale Aufbewahrungsfristen (`retention`) und Löschungen nach Art. 17 DSGVO im Dashboard greifen nicht auf bereits exportierte Daten im Zielsystem.
 
 ## Befehle
 
 | Befehl | Wofür |
 | --- | --- |
-| `schild init -caddyfile <datei>` | eine Start-Konfiguration schreiben: Schild als Caddy-Distribution mit deinem Caddyfile. Nennt die Zeilen, die das Caddyfile noch braucht, und die Schritte bis zum Wechsel |
-| `schild init -upstream <url>` | eine Start-Konfiguration schreiben: Schild hinter einem Webserver vor einer Anwendung |
+| `schild init --caddyfile <datei>` | eine Start-Konfiguration schreiben: Schild als Caddy-Distribution mit deinem Caddyfile. Nennt die Zeilen, die das Caddyfile noch braucht, und die Schritte bis zum Wechsel |
+| `schild init --upstream <url>` | eine Start-Konfiguration schreiben: Schild hinter einem Webserver vor einer Anwendung |
 | `schild run` | starten (prüft vorher die Konfiguration) |
+| `schild proxy --listen <adresse> --upstream <url>` | zum Ausprobieren: Schild vor einer Anwendung starten, ohne ein Caddyfile zu schreiben |
+| `schild reload` | Änderungen am Caddyfile ohne Neustart übernehmen (siehe [Konfiguration ändern](#konfiguration-ändern)) |
 | `schild preflight` | Konfiguration und Speicherplatz prüfen, ohne zu starten |
-| `schild ingress validate` | Prüfen, bevor Schild der Webserver wird: das Caddyfile, ob Schild in sein Datenverzeichnis schreiben kann, ob es die Kopie der Zertifikate lesen und schreiben kann und ob es in die Logdateien des Caddyfiles schreiben darf, unter systemd auch nach den Regeln der Unit. Läuft als der Benutzer, als der Schild läuft, auch im Container mit schreibgeschütztem Dateisystem. Mit `-adapt-only` nur das Caddyfile |
-| `schild ingress reload` | das geänderte Caddyfile ohne Neustart laden (siehe [Caddyfile ändern](#caddyfile-ändern)) |
-| `schild ingress load DATEI` | ein ganzes Caddyfile senden, prüfen, speichern und ohne Neustart laden; mit `-` von der Standardeingabe (siehe [Caddyfile aus einem Programm senden](#caddyfile-aus-einem-programm-senden)) |
+| `schild ingress validate` | Prüfen, bevor Schild der Webserver wird: das Caddyfile, ob Schild in sein Datenverzeichnis schreiben kann, ob es die Kopie der Zertifikate lesen und schreiben kann und ob es in die Logdateien des Caddyfiles schreiben darf, unter systemd auch nach den Regeln der Unit. Läuft als der Benutzer, als der Schild läuft, auch im Container mit schreibgeschütztem Dateisystem. Mit `--adapt-only` nur das Caddyfile |
 | `schild status` | Profil, Backend, eigene IPs, ob Dashboard und Metriken antworten |
 | `schild allow …` | eigene IPs freischalten, auflisten, entfernen |
 | `schild lock on/off/status` | Zugriffsschutz für Website oder Pfade |
@@ -804,9 +1185,10 @@ Die Prüfung von Access-Logs (`schild logcheck`) und alle Flags stehen in [gatew
 
 - Schild ist in der Alpha. Befehle, Konfiguration und Dashboard können sich noch ändern.
 - Pakete gibt es für Debian und Ubuntu (apt), für dnf noch nicht. Windows und Shared Hosting ohne Root werden nicht unterstützt.
-- Ein altes `mode: challenge` in `schild.yaml` liest Schild als `observe` und warnt beim Start. Die [Browser-Prüfung](01-funktionen.md#kurze-prüfung-im-browser-und-under-attack) schaltest du pro Website im Dashboard unter „Zugriffsschutz“ ein.
+- Steht ein Szenario beim Modul `behaviour` noch auf dem alten Modus `challenge`, behandelt Schild es wie `observe` und warnt beim Start. Die [Browser-Prüfung](01-funktionen.md#kurze-prüfung-im-browser-und-under-attack) schaltest du pro Website im Dashboard unter „Zugriffsschutz“ ein.
 - Sperren bis 24 Stunden liegen im Arbeitsspeicher, auch die von Hand gesetzten. Ein Neustart beendet sie früher, nie später. Sperren über 24 Stunden (7 Tage) überstehen einen Neustart.
 - Antworten deiner Anwendung prüft Schild nicht.
+- WebSockets gehen bei Websites mit `schild` nur über HTTP/1.1. Über HTTP/2 bietet Schild sie nicht an, Browser nehmen dafür von selbst HTTP/1.1.
 - Hinter einem Webserver sieht Schild den TLS-Handshake nicht und kann daraus keinen Fingerabdruck bilden.
 - Eine Upstream-Adresse mit Pfad (`http://app:8081/unterordner`) geht nicht.
 - Im Dashboard gibt es eine Rolle: Admin.

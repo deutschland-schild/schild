@@ -107,7 +107,7 @@ describe('wording of the audit log', () => {
 
   it('says what the log keeps and for how long, in the required wording', () => {
     expect(AUDIT_COPY.keep).toContain('ein Jahr')
-    expect(AUDIT_COPY.keep).toContain('audit.keep_days')
+    expect(AUDIT_COPY.keep).toContain('audit_log.keep_days')
     expect(AUDIT_COPY.keep).toContain('90 Tage')
     expect(AUDIT_COPY.addresses).toContain('IP-Adressen')
     expect(AUDIT_COPY.older).toBe('Älter als die Aufbewahrung des Protokolls')
@@ -384,7 +384,7 @@ describe('Einstellungen > Protokoll', () => {
     const hidden = (field: string) => document.querySelector(`[data-field="${field}"] [data-testid="audit-hidden"]`) as HTMLElement
     expect(hidden('/geo/ipinfo_key').dataset.hidden).toBe('secret')
     expect(hidden('/geo/ipinfo_key').textContent).toContain(HIDDEN.secret)
-    expect(hidden('/ingress/trusted_proxies').textContent).toContain(HIDDEN.unlisted)
+    expect(hidden('/profile').textContent).toContain(HIDDEN.unlisted)
     expect(document.querySelector('[data-field="/geo/ipinfo_key"] [data-testid="audit-after"]')).toBeNull()
     expect(byTestId('audit-more-fields')!.textContent).toContain('3 weitere Felder')
     expect(document.querySelector('[data-field="/digest"] [data-testid="audit-before"]')!.textContent!.trim()).toBe('1f2e3d4c5b6a')
@@ -600,7 +600,7 @@ describe('"Zuletzt geändert von …" and the way back from an event or incident
     expect(cell.dataset.entry).toBe(e.id)
     expect(cell.textContent).toContain('Zuletzt geändert von admin')
     expect(href('last-change-link')).toBe(`${AUDIT_PATH}?subject=allowlist_entry&subject_id=al-2&entry=${e.id}`)
-    // al-3 came from the command line before the log began; al-1 is an entry of schild.yaml and has no line.
+    // al-3 came from the command line before the log began; al-1 is an entry of the configuration and has no line.
     expect(document.querySelectorAll('[data-testid="last-change-older"]')).toHaveLength(1)
     expect(byTestId('last-change-older')!.textContent).toContain(AUDIT_COPY.older)
     // One call for the whole list.

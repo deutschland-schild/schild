@@ -21,7 +21,7 @@ const presetLayer = {
   description: 'Presets are built into the gateway’s rate limiter. They match HTTP methods and paths without detecting your framework. Pick an application to inspect its limits.',
   links: {
     'Behaviour & rate limits': feature('behaviour-and-rate-limits'),
-    'Preset source': sourceUrl('gateway/internal/feature/behaviour/presets.go'),
+    'Preset source': sourceUrl('gateway/internal/feature/behaviour/impl/behaviour_engine/presets.go'),
   },
 }
 
@@ -112,54 +112,54 @@ export const areas = [
 ]
 const code = (file: string) => sourceUrl('gateway/internal/' + file + '.go')
 const gate = {
-  ...gateway, name: 'Gate', area: 'internal/gate',
+  ...gateway, name: 'Gate', area: 'internal/feature/hot_path/impl/request_path',
   description: 'Caddy hands each request to the gate. The gate checks access, evaluates rules and decides whether to stop the request or pass it on. Select a module to see how it connects to the gate.',
-  links: { 'Gate stages': code('gate/doc'), ...gateway.links },
+  links: { 'Gate stages': code('feature/hot_path/impl/request_path/doc'), ...gateway.links },
 }
 const components = [
   gate,
   {
     name: 'Proxy', icon: 'website-unprotected', area: 'Gate → Proxy',
     description: 'If the gate allows the request, Caddy continues to the next handler. The reverse proxy forwards it to the upstream server.',
-    links: { 'Proxy mode': feature('ingress-and-proxy'), 'Caddy handler': code('hotpath/caddymod/caddymod') },
+    links: { 'Proxy mode': feature('ingress-and-proxy'), 'Caddy handler': code('feature/hot_path/caddymodule/handler') },
   },
   {
     name: 'Browser', icon: 'visitor', area: 'Gate ↔ Browser check',
     description: 'When a policy requires verification, the gate can return a browser challenge before the request reaches the application.',
-    links: { 'Browser verification': feature('browser-check'), 'Challenge format': contract('human-check'), 'Gate integration': code('gate/humancheck') },
+    links: { 'Browser verification': feature('browser-check'), 'Challenge format': contract('human-check'), 'Gate integration': code('feature/hot_path/impl/request_path/gate') },
   },
   {
     name: 'Rate limits', sync: 'Counters', icon: 'dashboard', area: 'Gate ↔ Rate limits',
     description: 'The gate checks request rates and behaviour scenarios against local counters. A scenario such as waf_repeat blocks a client that keeps tripping WAF rules. Cluster peers share counter updates in the background so a limit can account for traffic across gateways.',
-    links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('gate/behaviour') },
+    links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('feature/hot_path/impl/request_path/gate') },
   },
   {
     name: 'Caddy', sync: 'Routes', icon: 'relay', area: 'Caddy → Gate',
     description: 'The Schild handler sends the request to the gate before a rewrite can change the input under inspection.',
-    links: { 'Ingress': feature('ingress-and-proxy'), 'Handler order': contract('ingress-order'), 'Caddy module': code('hotpath/caddymod/caddymod') },
+    links: { 'Ingress': feature('ingress-and-proxy'), 'Handler order': contract('ingress-order'), 'Caddy module': code('feature/hot_path/caddymodule/handler') },
   },
   {
     name: 'Access', sync: 'Settings', icon: 'log', area: 'Gate ↔ Access checks',
     description: 'The gate checks the policy for the requested website. Access locks and maintenance rules can stop the request here.',
-    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('gate/access') },
+    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/accesslock/impl/called_from_hot_path') },
   },
   {
     name: 'WAF', sync: 'Settings', icon: 'shield', area: 'Gate ↔ WAF',
     description: 'The gate runs the firewall inspection with a time budget. Rule matches inform the decision. If inspection fails, the gate returns HTTP 503.',
-    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('gate/evaluate'), 'Rule handling': code('gate/rules') },
+    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/waf/impl/request_inspection/inspector'), 'Rule handling': code('feature/waf/impl/request_inspection/rule_effects') },
   },
 ] as const
 
 const flows = [
   { name: 'Blocks', description: 'When a peer blocks an incident or lifts a block, it shares the signed record. Other peers verify it and update their local state.', spec: 'allowlist-and-blocks' },
   { name: 'Counters', description: 'Peers exchange rate-limit and behaviour counters every second. Each gateway checks requests against its local state without waiting for a peer.', spec: 'behaviour-and-rate-limits' },
-  { name: 'Routes', description: 'Peers share website routes created through the dashboard API. Each gateway keeps its own Caddyfile and schild.yaml.', spec: 'websites-and-scope' },
+  { name: 'Routes', description: 'Peers share website routes created through the dashboard API. Each gateway keeps its own Caddyfile.', spec: 'websites-and-scope' },
   { name: 'Metrics', description: 'Peers share metric buckets and server reports. Operators can inspect cluster traffic from any gateway dashboard.', spec: 'monitoring-and-request-ring' },
   { name: 'Settings', description: 'Peers share rule exceptions and crawler policies. Files deployed by operators, including rules.d, stay on each server.', spec: 'waf-and-rules' },
 ]
 const cluster = modules.find(node => node.icon === 'peers')!
 
-// Route examples mirror gateway/internal/feature/behaviour/presets.go.
+// Route examples mirror gateway/internal/feature/behaviour/impl/behaviour_engine/presets.go.
 const login = (path: string) => ({ label: 'Login', path, rate: '10/min', block: true })
 const reset = (path: string) => ({ label: 'Password reset', path, rate: '3/10 min', block: true })
 const writes = (path: string) => ({ label: 'API writes', path, rate: '60/min · burst 120', block: false })
@@ -179,13 +179,13 @@ const apps = [
   ...Object.entries(presets).map(([name, routes]) => ({
     name, routes, icon: 'app' as const, area: 'behaviour.presets',
     description: 'Schild matches the method and path. Limits apply immediately, without a learning period.',
-    links: { 'Rate limit spec': feature('behaviour-and-rate-limits'), 'Preset source': code('feature/behaviour/presets') },
+    links: { 'Rate limit spec': feature('behaviour-and-rate-limits'), 'Preset source': code('feature/behaviour/impl/behaviour_engine/presets') },
   })),
 ]
 
 const mesh = flows.map(flow => ({
   ...flow, icon: 'peers' as const, area: 'Cluster · Background sync',
-  links: { 'Feature spec': feature(flow.spec), ...cluster.links, 'Peer sync code': code('cluster/mesh') },
+  links: { 'Feature spec': feature(flow.spec), ...cluster.links, 'Peer sync code': code('feature/cluster/impl/mesh/mesh') },
 }))
 
 export const scenes = { System: system, Gateway: components, 'App presets': apps, Cluster: mesh }

@@ -62,12 +62,12 @@ install)
 	if find /etc/systemd/system -name 'schild*' 2>/dev/null | grep -q .; then
 		fail "the package enabled a unit: $(find /etc/systemd/system -name 'schild*')"
 	fi
-	[ ! -e /etc/schild/schild.yaml ] || fail "the package wrote a schild.yaml"
+	[ ! -e /etc/schild/Caddyfile ] || fail "the package wrote a Caddyfile"
 
-	schild init -upstream http://127.0.0.1:3000 >/dev/null
-	[ -s /etc/schild/schild.yaml ] || fail "schild init wrote no /etc/schild/schild.yaml"
-	runuser -u schild -- test -r /etc/schild/schild.yaml || fail "the user schild cannot read schild.yaml"
-	cp /etc/schild/schild.yaml /tmp/schild.yaml.before
+	schild init --upstream http://127.0.0.1:3000 >/dev/null
+	[ -s /etc/schild/Caddyfile ] || fail "schild init wrote no /etc/schild/Caddyfile"
+	runuser -u schild -- test -r /etc/schild/Caddyfile || fail "the user schild cannot read Caddyfile"
+	cp /etc/schild/Caddyfile /tmp/Caddyfile.before
 	touch /var/lib/schild/marker
 	;;
 
@@ -76,7 +76,7 @@ upgrade)
 	apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update -qq
 	apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y -qq schild >/dev/null
 	[ "$(installed_version)" = "0.9.0" ] || fail "upgraded to $(installed_version), want 0.9.0 (a pre-release must sort before it)"
-	cmp -s /etc/schild/schild.yaml /tmp/schild.yaml.before || fail "the upgrade changed schild.yaml"
+	cmp -s /etc/schild/Caddyfile /tmp/Caddyfile.before || fail "the upgrade changed Caddyfile"
 	[ -e /var/lib/schild/marker ] || fail "the upgrade touched /var/lib/schild"
 	[ "$(apt-cache madison schild | wc -l)" -eq 3 ] || fail "alpha lists $(apt-cache madison schild | wc -l) versions, want 3"
 	;;
@@ -99,7 +99,7 @@ channel)
 remove)
 	apt-get remove -y -qq schild >/dev/null
 	[ ! -e /usr/bin/schild ] || fail "remove left /usr/bin/schild"
-	[ -s /etc/schild/schild.yaml ] || fail "remove deleted schild.yaml"
+	[ -s /etc/schild/Caddyfile ] || fail "remove deleted Caddyfile"
 	[ -e /var/lib/schild/marker ] || fail "remove deleted /var/lib/schild"
 	apt-get purge -y -qq schild >/dev/null
 	[ ! -e /etc/schild ] || fail "purge left /etc/schild"

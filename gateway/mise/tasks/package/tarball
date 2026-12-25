@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Release tarball into bin/"
+#USAGE arg "[version]" default="0.0.0-dev" help="Version of the package"
+set -euo pipefail
+
+cd .. # the script names its paths from the root
+arch=$(docker version -f '{{.Server.Arch}}')
+gateway/deploy/release/tarball.sh "$usage_version" "$arch" bin --build-arg GEO=fixture

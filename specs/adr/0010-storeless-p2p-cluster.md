@@ -25,7 +25,7 @@ Small and medium operators frequently deploy **two** gateways behind a cloud loa
 
 - **Positive:** Trivial 2-node HA setup with a single shared secret file; survives network partitions and single-node failures without losing availability.
 - **Trade-offs:** Eventually consistent (~1 s propagation for blocks and counters); clock skew >60 s causes record deferral and self-eviction safeguards, so nodes must run NTP.
-- **Enforcement:** `cluster-record` golden vectors (Go + Python), `contract/cluster`, and multi-node convergence/partition tests in `gateway/internal/app` (`cluster_*_test.go`).
+- **Enforcement:** `cluster-record` golden vectors (Go + Python), `contract/cluster`, and multi-node convergence/partition tests in `gateway/internal/core` (`cluster_*_test.go`).
 
 ## Alternatives Considered
 

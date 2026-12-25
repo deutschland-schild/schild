@@ -1,0 +1,26 @@
+{
+  "contract": "rule-effect",
+  "description": "reset_state drops a value that had no effect: the Caddyfile counts as before.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"config\":\"block\",\"op\":\"switch\",\"overlay\":\"detect\",\"repository\":\"local\",\"reset\":true}",
+  "input_decoded": {
+    "config": "block",
+    "op": "switch",
+    "overlay": "detect",
+    "repository": "local",
+    "reset": true
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "state": "block",
+      "source": "config",
+      "changed": false,
+      "rebuild": false,
+      "differs": false,
+      "refused": false
+    }
+  }
+}

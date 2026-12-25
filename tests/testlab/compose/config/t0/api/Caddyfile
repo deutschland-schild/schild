@@ -1,0 +1,44 @@
+# TEST ONLY: The REST API of profile t0. See ../../README.md.
+{
+	auto_https off
+	log {
+		format json
+	}
+	servers {
+		trusted_proxies static 10.66.1.5/32 10.66.4.0/28
+		client_ip_headers X-Forwarded-For
+	}
+	schild {
+		profile test
+		node_name site-api
+		data_dir /var/lib/schild
+		dashboard {
+			listen 0.0.0.0:8788
+			allowed_hosts gateway
+		}
+		metrics {
+			listen 0.0.0.0:9101
+		}
+		hot_path {
+			request_body_limit_bytes 13107200
+		}
+		waf {
+			eval_timeout_ms 1000
+		}
+		storage {
+			retention {
+				raw_ip_days 7
+				events_days 14
+			}
+		}
+	}
+}
+
+http://:8080 {
+	schild
+	reverse_proxy http://site-api:8080 {
+		transport http {
+			response_header_timeout 30s
+		}
+	}
+}

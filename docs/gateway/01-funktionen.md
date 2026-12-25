@@ -5,7 +5,7 @@ description: "Was das Schild Gateway heute kann und wie es selbst abgesichert is
 
 # Schild Gateway: alle Funktionen
 
-**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
+**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [gateway/README.md](../../gateway/README.md)
 
 **Kurz:**
 
@@ -41,7 +41,7 @@ Ein Programm, das vor deiner Website steht, muss selbst wenig Angriffsfläche bi
 - **Ohne Root.** Im Docker-Image läuft Schild als Benutzer ohne Root-Rechte. Die mitgelieferte Compose-Datei macht das Dateisystem schreibgeschützt und nimmt dem Container alle Sonderrechte. Die systemd-Unit lässt Schild als Benutzer `schild` laufen, der nur in `/var/lib/schild` schreiben darf.
 - **Im Zweifel 503.** Dauert die Prüfung zu lange oder bricht sie ab, antwortet Schild mit 503 und lässt nichts ungeprüft durch.
 - **Prüfbare Releases.** Du kannst nachprüfen, dass Image und Archive unverändert aus dem öffentlichen Quellcode gebaut wurden (Signatur mit cosign, Prüfsummen, Herkunftsnachweis). Eine Stückliste (SBOM) nennt alle enthaltenen Bibliotheken.
-- **Agent-API nur mit Token.** Sie hört nur auf Loopback, und ohne ein Token, das du auf dem Server anlegst, lehnt sie jeden Aufruf ab. Im Dashboard schaltest du sie mit einem Klick aus, in `schild.yaml` sperrst du sie fest.
+- **Agent-API nur mit Token.** Sie hört nur auf Loopback, und ohne ein Token, das du auf dem Server anlegst, lehnt sie jeden Aufruf ab. Im Dashboard schaltest du sie mit einem Klick aus, in der [Konfiguration](02-betrieb.md#agent-api-einrichten) sperrst du sie fest.
 
 Eine Sicherheitslücke meldest du vertraulich. Der Weg steht in [SECURITY.md](https://github.com/deutschland-schild/schild/blob/main/SECURITY.md).
 
@@ -66,7 +66,7 @@ Was sich nicht prüfen lässt, erreicht deine Anwendung nie, egal wie die Schalt
 
 ## Regeln
 
-Die Web Application Firewall (Coraza) prüft mit Regeln aus drei Regel-Repositories. Alle drei sind immer da und funktionieren gleich: ein Schalter je Repository mit denselben drei Stellungen, jede Regel einzeln abschaltbar. In `schild.yaml`, in der Agent-API und in den Ereignissen heißen sie `crs`, `crowdsec` und `local`.
+Die Web Application Firewall (Coraza) prüft mit Regeln aus drei Regel-Repositories. Alle drei sind immer da und funktionieren gleich: ein Schalter je Repository mit denselben drei Stellungen, jede Regel einzeln abschaltbar. In der Konfiguration, in der Agent-API und in den Ereignissen heißen sie `crs`, `crowdsec` und `local`.
 
 | Repository | Inhalt | Herkunft | Ab Werk |
 | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ Die Bilder auf dieser Seite zeigen das Dashboard mit Testdaten. Dort stehen nur 
 
 ### OWASP Core Rule Set
 
-Das Core Rule Set erkennt typische Angriffsversuche: SQL-Injection, Cross-Site-Scripting, das Einschleusen von Befehlen oder PHP-Code, Zugriffe auf Dateien außerhalb der Website und Ähnliches. Jede Regel vergibt Punkte, ab einer Schwelle wird gesperrt. Strenge (Paranoia-Level) und Schwelle stellst du im Dashboard unter „Regeln › OWASP CRS“ ein oder in `schild.yaml` unter `rules.crs`. Was du im Dashboard einstellst, gilt vor der Datei und sofort, ohne Neustart. Ein kritischer Treffer zählt 5 Punkte: Mit einer Schwelle über 5 kommt eine Anfrage mit einem einzelnen kritischen Treffer durch. Ab Stufe 2 laufen zusätzliche Regeln, die öfter bei normalen Anfragen anschlagen; stell das Core Rule Set dafür erst ein paar Tage auf „Erkennen“. Steht das Core Rule Set auf „Aus“ oder „Erkennen“, ist der Grundschutz eingeschränkt, und das Dashboard sagt es dir.
+Das Core Rule Set erkennt typische Angriffsversuche: SQL-Injection, Cross-Site-Scripting, das Einschleusen von Befehlen oder PHP-Code, Zugriffe auf Dateien außerhalb der Website und Ähnliches. Jede Regel vergibt Punkte, ab einer Schwelle wird gesperrt. Strenge (Paranoia-Level) und Schwelle stellst du im Dashboard unter „Regeln › OWASP CRS“ ein oder in der Konfiguration unter `waf.crs` ([Regeln einstellen](02-betrieb.md#regeln-einstellen)). Was du im Dashboard einstellst, gilt vor der Konfiguration und sofort, ohne Neustart. Ein kritischer Treffer zählt 5 Punkte: Mit einer Schwelle über 5 kommt eine Anfrage mit einem einzelnen kritischen Treffer durch. Ab Stufe 2 laufen zusätzliche Regeln, die öfter bei normalen Anfragen anschlagen; stell das Core Rule Set dafür erst ein paar Tage auf „Erkennen“. Steht das Core Rule Set auf „Aus“ oder „Erkennen“, ist der Grundschutz eingeschränkt, und das Dashboard sagt es dir.
 
 ![Schild Dashboard, OWASP CRS: Schalter Aus, Erkennen, Sperren, Strenge und Sperrschwelle, darunter die Liste der Regeln mit Status, Wirkung und Treffern der letzten 24 Stunden. Testdaten.](../../site/public/img/dashboards/doku-crs.webp)
 
@@ -90,15 +90,15 @@ Die öffentlichen virtuellen Patches aus dem CrowdSec Hub sind rund 200 Regeln g
 
 - Ein Stand der Regeln steckt im Programm. Neue und geänderte Regeln holt Schild jede Stunde im Hintergrund. Ein fehlerhaftes Update ändert nichts an den laufenden Regeln.
 - Regeln aus einem Update erkennen zuerst nur und sperren nach einer Wartezeit von selbst, siehe [Regeln aus Updates](#regeln-aus-updates).
-- Der ganze Satz lässt sich auf einen Stand des Hubs festnageln (`rules.crowdsec.pin`) oder auf den Stand im Programm zurücksetzen (`schild rules reset crowdsec` oder ein Klick im Dashboard).
+- Der ganze Satz lässt sich auf einen Stand des Hubs festnageln (`waf.crowdsec.pin`) oder auf den Stand im Programm zurücksetzen (`schild rules reset crowdsec` oder ein Klick im Dashboard).
 
 ![Schild Dashboard, CrowdSec Hub: Schalter auf Sperren, Hinweis auf die Wartezeit von 24 Stunden für neue Regeln, Knöpfe Jetzt prüfen und Auf den Stand des Images zurücksetzen, darunter Regeln mit dem Status „Wartet noch“. Testdaten.](../../site/public/img/dashboards/doku-crowdsec.webp)
 
 ### Eigene Regeln
 
-Eigene Regeln legst du als `*.conf` in SecLang (der Regelsprache von ModSecurity und Coraza) im Verzeichnis `rules.local.dir` ab (Standard: `/etc/schild/rules.d`). `schild rules sync local` oder ein `SIGHUP` an den Prozess lädt sie ohne Neustart neu. Lässt sich eine Datei nicht laden, bleiben die bisherigen Regeln aktiv und der Befehl nennt den Fehler. Die Nummernbereiche der anderen Repositories sind für eigene Regeln gesperrt.
+Eigene Regeln legst du als `*.conf` in SecLang (der Regelsprache von ModSecurity und Coraza) im Verzeichnis `waf.local.dir` ab (Standard: `/etc/schild/rules.d`). `schild rules sync local` oder ein `SIGHUP` an den Prozess lädt sie ohne Neustart neu. Lässt sich eine Datei nicht laden, bleiben die bisherigen Regeln aktiv und der Befehl nennt den Fehler. Die Nummernbereiche der anderen Repositories sind für eigene Regeln gesperrt.
 
-Zwei Einstellungen steuert Schild selbst; eigene Regeln können sie nicht überschreiben: ob ein Repository nur erkennt oder sperrt (über den jeweiligen Schalter) und wie viel vom Request-Body gelesen wird (`waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` und `waf.body` in `schild.yaml`). `SecRuleEngine`, `SecRequestBodyAccess`, die `SecRequestBodyLimit`-Direktiven sowie `ctl:ruleEngine`, `ctl:requestBodyAccess` und `ctl:requestBodyLimit` lehnt Schild deshalb ab. Dasselbe gilt für `Include`, weil Schild jede Regel einzeln prüft und alle eigenen Regeln im Regelverzeichnis liegen müssen. Soll ein Pfad vom Core Rule Set ausgenommen sein (etwa ein Webhook), geht das über `ctl:ruleRemoveByTag=OWASP_CRS`:
+Zwei Einstellungen steuert Schild selbst; eigene Regeln können sie nicht überschreiben: ob ein Repository nur erkennt oder sperrt (über den jeweiligen Schalter) und wie viel vom Request-Body gelesen wird (`request_body_limit_bytes`, `raw_body_limit_bytes` und `body` beim Modul `hot_path`). `SecRuleEngine`, `SecRequestBodyAccess`, die `SecRequestBodyLimit`-Direktiven sowie `ctl:ruleEngine`, `ctl:requestBodyAccess` und `ctl:requestBodyLimit` lehnt Schild deshalb ab. Dasselbe gilt für `Include`, weil Schild jede Regel einzeln prüft und alle eigenen Regeln im Regelverzeichnis liegen müssen. Soll ein Pfad vom Core Rule Set ausgenommen sein (etwa ein Webhook), geht das über `ctl:ruleRemoveByTag=OWASP_CRS`:
 
 ```
 SecRule REQUEST_URI "@beginsWith /webhook" "id:1001,phase:1,pass,nolog,ctl:ruleRemoveByTag=OWASP_CRS"
@@ -116,17 +116,17 @@ Jedes Repository hat einen Schalter mit drei Stellungen:
 
 Willst du erst zusehen, stellst du ein Repository auf „Erkennen“. Nur im Testprofil (`profile: test`) sperrt Schild gar nichts.
 
-Du stellst den Schalter im Dashboard unter „Regeln“, über die Agent-API oder in `schild.yaml` um. Er wirkt sofort, ohne Neustart. Ein Wert aus dem Dashboard oder von der Agent-API gilt vor dem Wert in `schild.yaml`, bis du ihn zurücksetzt.
+Du stellst den Schalter im Dashboard unter „Regeln“, über die Agent-API oder [in der Konfiguration](02-betrieb.md#regeln-einstellen) um. Im Dashboard und über die Agent-API wirkt er sofort, in der Konfiguration nach einem Neustart. Ein Wert aus dem Dashboard oder von der Agent-API gilt vor dem Wert in der Konfiguration, bis du ihn zurücksetzt.
 
 ### Einzelne Regeln ausschalten
 
-Jede einzelne Regel lässt sich ausschalten, in jedem Repository: im Dashboard, über die Agent-API oder dauerhaft in `schild.yaml` unter `disabled_rules` (Nummern für Core Rule Set und eigene Regeln, Namen wie `crowdsecurity/vpatch-CVE-…` für den CrowdSec Hub). Eine Regel, die in `schild.yaml` aus ist, lässt sich weder im Dashboard noch über die Agent-API wieder einschalten.
+Jede einzelne Regel lässt sich ausschalten, in jedem Repository: im Dashboard, über die Agent-API oder dauerhaft in der [Konfiguration](02-betrieb.md#regeln-einstellen) unter `disabled_rules` (Nummern für Core Rule Set und eigene Regeln, Namen wie `crowdsecurity/vpatch-CVE-…` für den CrowdSec Hub). Eine Regel, die in der Konfiguration aus ist, lässt sich weder im Dashboard noch über die Agent-API wieder einschalten.
 
 Trifft eine Regel nur auf einem Feld echte Eingaben, ist eine [Ausnahme](#ausnahmen) meist besser: Dann prüft die Regel überall sonst weiter.
 
 ### Regeln aus Updates
 
-Regeln, die ein Repository im laufenden Betrieb bekommt, wirken nicht sofort. Heute sind das nur neue oder geänderte Regeln aus dem CrowdSec Hub. Sie erkennen zuerst nur und sperren nach einer Wartezeit von selbst (Standard 24 Stunden, `rules.crowdsec.settling_s`), wenn das Repository auf „Sperren“ steht. Willst du eine Regel nicht, schaltest du sie [einzeln aus](#einzelne-regeln-ausschalten). Eine Freigabe für jede einzelne Regel gibt es nicht mehr: Wer vorsichtig sein will, lässt den CrowdSec Hub auf „Erkennen“.
+Regeln, die ein Repository im laufenden Betrieb bekommt, wirken nicht sofort. Heute sind das nur neue oder geänderte Regeln aus dem CrowdSec Hub. Sie erkennen zuerst nur und sperren nach einer Wartezeit von selbst (Standard 24 Stunden, `waf.crowdsec.settling_s`), wenn das Repository auf „Sperren“ steht. Willst du eine Regel nicht, schaltest du sie [einzeln aus](#einzelne-regeln-ausschalten). Eine Freigabe für jede einzelne Regel gibt es nicht mehr: Wer vorsichtig sein will, lässt den CrowdSec Hub auf „Erkennen“.
 
 ### Ausnahmen
 
@@ -155,7 +155,7 @@ Schild beobachtet, wie sich ein Absender über mehrere Anfragen verhält. Passw�
 
 ![Schild Dashboard, Szenarien und Limits, Reiter Szenarien: Passwort-Raten, Ausprobieren von Zugangsdaten und Suche nach Schwachstellen, jeweils mit Schalter Aus, Beobachten, Sperren, der Schwelle und dem Knopf Schwelle anpassen. Testdaten.](../../site/public/img/dashboards/doku-szenarien.webp)
 
-Die Schwellen änderst du unter „Regeln“ → „Szenarien und Limits“ mit „Schwelle anpassen“ an jedem Szenario oder in `schild.yaml` unter `behaviour.scenarios.<szenario>.thresholds`. Eine Schwelle gilt für alle Websites des Servers und wirkt sofort. Mit „Werkswert einsetzen“ stellst du die Tabelle oben wieder her. Bist du unsicher, stell das Szenario erst auf „Beobachten“: Dann siehst du, wen die neue Schwelle gesperrt hätte.
+Die Schwellen änderst du unter „Regeln“ → „Szenarien und Limits“ mit „Schwelle anpassen“ an jedem Szenario oder in der [Konfiguration](02-betrieb.md#einstellungen-der-module) unter `behaviour.scenarios.<szenario>.thresholds`. Eine Schwelle gilt für alle Websites des Servers. Im Dashboard wirkt sie sofort, in der Konfiguration nach einem Reload. Mit „Werkswert einsetzen“ stellst du die Tabelle oben wieder her. Bist du unsicher, stell das Szenario erst auf „Beobachten“: Dann siehst du, wen die neue Schwelle gesperrt hätte.
 
 Login-Erkennung ist eingebaut für WordPress, TYPO3, Joomla, Drupal, Nextcloud, Laravel und übliche Login-Pfade (`/login`, `/signin`, `/api/login`). Ob ein Login fehlgeschlagen ist, erkennt Schild an der Antwort deiner Anwendung (Statuscode, Weiterleitung).
 
@@ -203,7 +203,7 @@ Manche Angriffe laufen über tausende private Anschlüsse und wechseln mit jeder
 
 ![Schild Dashboard, Szenarien und Limits, Reiter Wellen: die Erkennungen Ansturm auf eine Route, Ein Konto, viele Adressen und Gleiche Anfrage, viele Adressen, jeweils mit Schalter Aus, Beobachten, Reagieren und ihrer Schwelle. Testdaten.](../../site/public/img/dashboards/doku-wellen.webp)
 
-Beobachtet werden die eingebauten Login-Pfade und die Pfade, die du in `schild.yaml` unter `behaviour.distributed.routes` nennst.
+Beobachtet werden die eingebauten Login-Pfade und die Pfade, die du in der [Konfiguration](02-betrieb.md#einstellungen-der-module) unter `behaviour.distributed.routes` nennst.
 
 Die Antwort richtet sich gegen die Welle, nie gegen einzelne Adressen. Jede Antwort ist zeitlich begrenzt, und wer schon angemeldet ist, merkt nichts:
 
@@ -237,7 +237,7 @@ Die Anmeldung mit Passwort braucht HTTPS, weil der Browser das Cookie der Anmeld
 
 ![Schild Dashboard, Dialog Zugriffsschutz für verein.example: Nur bestimmte Bereiche, Pfade /wp-admin/* und /wp-login.php, Zugang mit Passwort und Eigene IPs angehakt, Knopf Schutz aktivieren. Testdaten.](../../site/public/img/dashboards/funktionen-admin-dialog-1600.webp)
 
-Bei einer ganz geschlossenen Website sehen alle anderen eine Wartungsseite. Der Schutz bleibt an, bis du ihn aufhebst, im Dashboard unter „Zugriffsschutz“ oder mit `schild lock`.
+Bei einer ganz geschlossenen Website sehen alle anderen eine Wartungsseite. Der Schutz bleibt an, bis du ihn aufhebst, im Dashboard unter „Zugriffsschutz“ oder mit `schild lock`. Er gehört zum Namen der Website. Bekommt ihr Block im Caddyfile einen anderen ersten Host, lies vorher [Websites im Caddyfile](02-betrieb.md#websites-im-caddyfile).
 
 ### Wartungsmodus
 
@@ -272,7 +272,7 @@ Das Dashboard ist im Programm eingebaut und nie öffentlich erreichbar: Es lausc
 
 ![Schild Dashboard, Alle Websites: Grundschutz aktiv, Karten für vier Websites mit Anfragen pro Sekunde, gestopptem Anteil und Antwortzeit, darunter Alarme auf mehreren Websites. Testdaten.](../../site/public/img/dashboards/gateway-website-1600.webp)
 
-Links im Menü wählst du oben den Server, eine Website oder „Alle Websites“. Darunter stehen nur die Seiten, die dazu gehören.
+Links im Menü wählst du oben den Server, eine Website oder „Alle Websites“. Darunter stehen nur die Seiten, die dazu gehören. Läuft Schild als Caddy-Distribution, kommt diese Liste aus deinem Caddyfile: Jeder Block mit Backend ist eine Website und heißt wie sein erster Host oder so, wie du ihn nennst. Eine Website mit `schild off` steht ohne Zahlen in der Liste, weil Schild ihre Anfragen nicht prüft ([Websites im Caddyfile](02-betrieb.md#websites-im-caddyfile)).
 
 | Bereich | Was du dort siehst und tust |
 | --- | --- |
@@ -342,7 +342,7 @@ Lesen und testen darf jedes Token. Jede der fünf schreibenden Aufgaben braucht 
 
 ### Wie sie abgesichert ist
 
-- **Ohne Token passiert nichts.** Die Agent-API ist ab Werk an, lehnt aber jeden Aufruf ohne gültiges Token ab. Unter „Einstellungen“ im Dashboard schaltest du sie mit einem Klick aus. Steht sie in `schild.yaml` auf aus, lässt sie sich auch im Dashboard nicht einschalten.
+- **Ohne Token passiert nichts.** Die Agent-API ist ab Werk an, lehnt aber jeden Aufruf ohne gültiges Token ab. Unter „Einstellungen“ im Dashboard schaltest du sie mit einem Klick aus. Steht sie in der Konfiguration auf aus, lässt sie sich auch im Dashboard nicht einschalten.
 - **Nur auf dem Server erreichbar.** Sie hört auf `127.0.0.1:8789`. Dein Agent läuft auf dem Server oder kommt per SSH-Tunnel. Eine Adresse aus deinem Netz nimmt sie nicht an.
 - **Tokens entstehen nur auf dem Server** (`schild token add`). Schild zeigt ein Token einmal und speichert nur seinen Hash. Jedes läuft ab, ohne Angabe nach 90 Tagen, höchstens nach 365, und lässt sich sofort widerrufen.
 - **Feste Grenzen je Token:** 120 Anfragen pro Minute, 2 gleichzeitig. Für Sperren gilt zusätzlich eine Grenze je Stunde und eine für alle laufenden Sperren zusammen. Private Adressen kann kein Agent sperren.

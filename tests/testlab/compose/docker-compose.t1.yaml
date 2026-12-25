@@ -9,14 +9,14 @@
 #
 # Heavier third-party sites (WordPress, DVWA, Juice Shop and their schild
 # clients) are under the compose profile `full` and pull third-party images;
-# lab-mal (MVP-07) is under `adversary`. Neither is started by make testlab-up.
+# lab-mal (MVP-07) is under `adversary`. Neither is started by mise run //tests/testlab:up.
 #
 # Subnets: t1 column of conventions.md §6. Fixed addresses: strippers in
 # 10.66.17.0/28, load generators in 10.66.20.0/28; dynamic ones from the upper
 # halves. Project name: schild-testlab-t1.
 name: schild-testlab-t1
 
-x-ca: &ca "./secrets/ca.pem:/etc/schild-ca/ca.pem:ro"
+x-ca: &ca "./testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"
 
 x-lab: &lab
   image: schild-lab:dev
@@ -63,9 +63,10 @@ x-schild: &schild
   restart: unless-stopped
 
 x-schild-env: &schildenv
-  SCHILD_CONFIG: /etc/schild/schild.yaml
+  SCHILD_CONFIG: /etc/schild/Caddyfile
   SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: start with test keys and the test CA (D24 preflight)
   SCHILD_DASHBOARD_ANY_INTERFACE: "1"    # TEST LAB ONLY: dashboard on 0.0.0.0 inside internal Docker network (D114)
+  SCHILD_METRICS_ANY_INTERFACE: "1"      # TEST LAB ONLY: metrics on 0.0.0.0 inside internal Docker network
   SCHILD_EVENTS_NDJSON_DIR: /var/lib/schild/export
   SCHILD_LOG_FORMAT: json
   SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
@@ -166,7 +167,7 @@ services:
     environment: *schildenv              # mode observe, profile test
     volumes:
       - ./config/t1/api:/etc/schild:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
 
@@ -175,23 +176,23 @@ services:
     environment: *schildenv              # mode autoblock, profile production
     volumes:
       - ./config/t1/shop:/etc/schild:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-shop:/var/lib/schild
       - export-shop:/var/lib/schild/export
 
   # ---- four labs of four operators (planned part, lab-side tests only) -------
   lab-a:
     <<: *lab
-    volumes: ["./config/t1/lab-a:/etc/schild-lab:ro", "./secrets/labs/lab-a:/run/schild-lab:ro", *ca, "labdata-a:/var/lib/schild-lab"]
+    volumes: ["./config/t1/lab-a:/etc/schild-lab:ro", "./testkeys/labs/lab-a:/run/schild-lab:ro", *ca, "labdata-a:/var/lib/schild-lab"]
   lab-b:
     <<: *lab
-    volumes: ["./config/t1/lab-b:/etc/schild-lab:ro", "./secrets/labs/lab-b:/run/schild-lab:ro", *ca, "labdata-b:/var/lib/schild-lab"]
+    volumes: ["./config/t1/lab-b:/etc/schild-lab:ro", "./testkeys/labs/lab-b:/run/schild-lab:ro", *ca, "labdata-b:/var/lib/schild-lab"]
   lab-c:
     <<: *lab
-    volumes: ["./config/t1/lab-c:/etc/schild-lab:ro", "./secrets/labs/lab-c:/run/schild-lab:ro", *ca, "labdata-c:/var/lib/schild-lab"]
+    volumes: ["./config/t1/lab-c:/etc/schild-lab:ro", "./testkeys/labs/lab-c:/run/schild-lab:ro", *ca, "labdata-c:/var/lib/schild-lab"]
   lab-d:
     <<: *lab
-    volumes: ["./config/t1/lab-d:/etc/schild-lab:ro", "./secrets/labs/lab-d:/run/schild-lab:ro", *ca, "labdata-d:/var/lib/schild-lab"]
+    volumes: ["./config/t1/lab-d:/etc/schild-lab:ro", "./testkeys/labs/lab-d:/run/schild-lab:ro", *ca, "labdata-d:/var/lib/schild-lab"]
 
   # Placeholder slot for the adversaries agent (MVP-07): a malicious lab.
   lab-mal:
@@ -235,7 +236,7 @@ services:
     entrypoint: ["/usr/local/bin/smoke"]
     command:
       - -profile=t1
-      - -sites=api=http://stripper-api:8080|http://schild-api:8788|/export/api|observe,shop=http://stripper-shop:8080|http://schild-shop:8788|/export/shop|autoblock
+      - -sites=api=http://stripper-api:8080|http://gateway:28788|/export/api|observe,shop=http://stripper-shop:8080|http://gateway:28798|/export/shop|autoblock
       - -labs=lab-a=http://lab-a:8789|https://lab-a:7444,lab-b=http://lab-b:8789|https://lab-b:7444,lab-c=http://lab-c:8789|https://lab-c:7444,lab-d=http://lab-d:8789|https://lab-d:7444
       - -relays=relay-1=http://relay-1:7480,relay-2=http://relay-2:7480
       - -approvers=2
@@ -291,17 +292,17 @@ services:
   schild-wp:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/wp:/etc/schild:ro", "./secrets/geo:/usr/share/schild/geo-fixture:ro"]
+    volumes: ["./config/t1/wp:/etc/schild:ro", "./testkeys/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   schild-dvwa:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/dvwa:/etc/schild:ro", "./secrets/geo:/usr/share/schild/geo-fixture:ro"]
+    volumes: ["./config/t1/dvwa:/etc/schild:ro", "./testkeys/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   schild-juice:
     <<: *schild
     environment: *schildenv
-    volumes: ["./config/t1/juice:/etc/schild:ro", "./secrets/geo:/usr/share/schild/geo-fixture:ro"]
+    volumes: ["./config/t1/juice:/etc/schild:ro", "./testkeys/geo:/var/lib/schild/geo:ro"]
     profiles: ["full"]
   stripper-wp:
     <<: *stripper

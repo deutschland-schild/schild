@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Docker image schild, a dev build that is never published"
+#USAGE flag "--tag <tag>" default="dev" help="Tag of the image"
+#USAGE flag "--agent" help="Add schild-agent, for the test lab"
+#USAGE flag "--release" help="Release build: test keys and the test profile are refused"
+#USAGE flag "--geo <geo>" default="fixture" help="fixture: TEST ONLY. dbip: downloads DB-IP Lite" {
+#USAGE   choices "fixture" "dbip"
+#USAGE }
+set -euo pipefail
+
+version=$usage_tag
+if [ "$version" = dev ]; then version=0.0.0-dev; fi
+tags= # empty is a dev build: without the argument the Dockerfile makes a release build
+if ${usage_release:-false}; then tags=release; fi
+agent=0
+if ${usage_agent:-false}; then agent=1; fi
+docker build -f Dockerfile --build-arg GEO="$usage_geo" --build-arg VERSION="$version" --build-arg TAGS="$tags" \
+  --build-arg AGENT="$agent" -t "schild:$usage_tag" ..

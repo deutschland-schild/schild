@@ -152,7 +152,7 @@ async function doDelete() {
   }
   catch (err) {
     deleting.value = null
-    toast.error('Löschen hat nicht geklappt', { description: problemOf(err)?.code === 'config_limit' ? 'Dieses Limit steht in schild.yaml oder ist voreingestellt. Ändere es dort.' : errorMessage(err) })
+    toast.error('Löschen hat nicht geklappt', { description: problemOf(err)?.code === 'config_limit' ? 'Dieses Limit ist voreingestellt oder steht in der Konfiguration (rate_limits beim Modul behaviour) und lässt sich nur dort ändern.' : errorMessage(err) })
   }
 }
 
@@ -249,7 +249,7 @@ const columns: ColumnDef<RateLimit, unknown>[] = [
           h(Button, { 'variant': 'ghost', 'size': 'icon-sm', 'aria-label': `${row.original.label ?? row.original.route} ändern`, 'data-testid': 'limit-edit', 'onClick': () => editLimit(row.original) }, () => h(Pencil, { 'aria-hidden': 'true' })),
           h(Button, { 'variant': 'ghost', 'size': 'icon-sm', 'aria-label': `${row.original.label ?? row.original.route} löschen`, 'data-testid': 'limit-delete', 'onClick': () => (deleting.value = row.original) }, () => h(Trash2, { 'aria-hidden': 'true' })),
         ])
-      : h('span', { class: 'text-xs text-muted-foreground', title: row.original.source === 'config' ? 'Steht in schild.yaml. Dort ändern.' : 'Voreinstellung. Route und Limit stehen fest, den Schalter stellst du in dieser Zeile.' }, row.original.source === 'config' ? 'yaml' : 'voreingestellt'),
+      : h('span', { class: 'text-xs text-muted-foreground', title: row.original.source === 'config' ? 'Steht in der Konfiguration (rate_limits beim Modul behaviour). Dort ändern.' : 'Voreinstellung. Route und Limit stehen fest, den Schalter stellst du in dieser Zeile.' }, row.original.source === 'config' ? 'Config' : 'voreingestellt'),
   },
 ]
 </script>

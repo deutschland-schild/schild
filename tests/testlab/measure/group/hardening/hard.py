@@ -1,7 +1,7 @@
 """Shared helpers of the MVP-27 hardening measurement (faults, crashes, load, 16 nodes, long absence).
 
 Python 3 standard library only, everything on 127.0.0.1. Black box like the first measurement (../run.py): the
-gateway is driven through its binary, schild.yaml, its HTTP listeners, its command line and the dashboard API.
+gateway is driven through its binary, its config, its HTTP listeners, its command line and the dashboard API.
 """
 import json
 import os
@@ -104,48 +104,22 @@ class Lab:
 
 
 class HNode(Node):
-    """A gateway of the hardening measurement: optional cluster.advertise (the fault proxy) and extra YAML."""
+    """A gateway of the hardening measurement: another binary (OLD_REV) and the fault proxy in front of it."""
 
-    def __init__(self, lab, name, idx, cluster=None, extra="", binary=None, top=""):
-        self.binary, self.top = binary or lab.bin, top
-        super().__init__(lab, name, idx, cluster, extra)
+    DRAIN_S = (2, 3)
+
+    def __init__(self, lab, name, idx, cluster=None, modules=None, binary=None):
+        super().__init__(lab, name, idx, cluster, modules)
+        self.binary = binary or lab.bin
         self.via = self.mesh + 1  # the port of the fault proxy in front of this node's mesh listener
         lab.nodes.append(self)
 
-    def write_config(self):
-        y = [
-            "config_version: 0", "node_name: %s" % self.name,
-            "upstream:", '  url: "http://127.0.0.1:%d"' % self.lab.backend_port,
-            "listen:", '  proxy: "127.0.0.1:%d"' % self.proxy, '  dashboard: "127.0.0.1:%d"' % self.dash,
-            '  metrics: "127.0.0.1:%d"' % self.metrics,
-            "geo:", "  db_path: %s" % self.lab.geo,
-            "storage:", "  path: %s" % self.data,
-            "agent_api:", "  enabled: true", '  listen: "127.0.0.1:%d"' % self.agent,
-            # no call leaves the machine
-            "rules:", "  crowdsec: { state: off }",
-            "bots:", "  ranges_fetch: false",
-        ]
-        c = self.cluster
-        if c is not None:
-            y += ["cluster:", "  enabled: true", '  listen: "127.0.0.1:%d"' % self.mesh]
-            if c.get("advertise"):
-                y += ['  advertise: "%s"' % c["advertise"]]
-            # cluster.enabled needs cluster.secret_file (ecd319e): every node of the harness gets one
-            y += ["  secret_file: %s" % (c.get("secret_file") or self.lab.secret())]
-            if c.get("peers"):
-                y += ["  peers: [%s]" % ", ".join('"%s"' % p for p in c["peers"])]
-            y += ["  drain:", "    delay_s: %d" % c.get("delay_s", 2), "    grace_s: %d" % c.get("grace_s", 3)]
-            y += c.get("lines", [])
-        if self.extra:
-            y.append(self.extra)
-        with open(self.cfg, "w") as f:
-            f.write("\n".join(y) + "\n")
-
     def start(self, env=None):
+        args = self.write_config()
         self.started_at = now()
         e = dict(os.environ)
         e.update(env or {})
-        self.proc = subprocess.Popen([self.binary, "run", "-config", self.cfg], stdout=open(self.log, "ab"),
+        self.proc = subprocess.Popen([self.binary, *args], stdout=open(self.log, "ab"),
                                      stderr=subprocess.STDOUT, cwd=self.dir, env=e)
         self.lab.procs.append(self.proc)
         if self.lab.net:
@@ -215,7 +189,7 @@ class Net:
         self.rules(r)
 
 
-def group(lab, names, idx0=1, via_proxy=False, extra="", start=True, delay_s=2, grace_s=3, binary=None, lines=None):
+def group(lab, names, idx0=1, via_proxy=False, modules=None, start=True, delay_s=2, grace_s=3, binary=None):
     """Nodes of one group by configuration (cluster.secret_file, cluster.peers), started together."""
     sec = lab.secret()
     idx = list(range(idx0, idx0 + len(names)))
@@ -224,10 +198,10 @@ def group(lab, names, idx0=1, via_proxy=False, extra="", start=True, delay_s=2, 
     peers = ["127.0.0.1:%d" % p for p in reach]
     nodes = []
     for k, name in enumerate(names):
-        c = {"secret_file": sec, "peers": peers, "delay_s": delay_s, "grace_s": grace_s, "lines": lines or []}
+        c = {"secret_file": sec, "peers": peers, "delay_s": delay_s, "grace_s": grace_s}
         if via_proxy:
             c["advertise"] = "127.0.0.1:%d" % reach[k]
-        nodes.append(HNode(lab, name, idx[k], c, extra=extra, binary=binary))
+        nodes.append(HNode(lab, name, idx[k], c, modules=modules, binary=binary))
     if via_proxy:
         if lab.net is None:
             Net(lab)

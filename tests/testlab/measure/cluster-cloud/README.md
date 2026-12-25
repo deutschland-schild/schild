@@ -1,6 +1,6 @@
 # Cluster on cloud servers (MVP-39)
 
-Builds a cluster of Schild Gateways behind a Hetzner load balancer in a Hetzner Cloud project of its own, shows its facts and removes everything again. The spec is [MVP-39](../../../specs/MVP-39-cluster-cloud-lab.yaml). TEST ONLY. It never runs in `make test`, `pnpm check` or a CI workflow.
+Builds a cluster of Schild Gateways behind a Hetzner load balancer in a Hetzner Cloud project of its own, shows its facts and removes everything again. The spec is [MVP-39](../../../specs/MVP-39-cluster-cloud-lab.yaml). TEST ONLY. It never runs in `mise run test`, `pnpm check` or a CI workflow.
 
 The lab harness next to it ([../group-lab](../group-lab/README.md)) runs on one host with Linux VMs. This one uses real servers, a real network and the load balancer of a hoster.
 
@@ -30,9 +30,9 @@ Needs on this machine: `python3`, Go (for the load client and the ACME test serv
 | `SCHILD_LAB_GATEWAY_TYPE`, `SCHILD_LAB_LOAD_TYPE`, `SCHILD_LAB_APP_TYPE` | `cpx32`, `cpx32`, `cpx22` | server types; `ccx23` has 4 dedicated vCPUs |
 | `SCHILD_LAB_BALANCER_TYPE` | `lb11` | lb11 carries 10 000 connections |
 | `SCHILD_LAB_LOCATION` | `nbg1` | location |
-| `SCHILD_LAB_VERSION` | `0.1.0-alpha.11` | version of the package `schild` from the channel `alpha` |
+| `SCHILD_LAB_VERSION` | `0.1.0-alpha.11` | version of the package `schild` from the channel `alpha`. It has to be newer than 0.1.0-alpha.17, because the role writes the settings of the modules into Caddy's JSON. Until there is such a release, `up` needs `SCHILD_LAB_DEV_BINARY` and refuses to start without it |
 | `SCHILD_LAB_DEV_BINARY` | none | path of a linux binary on this machine that replaces the one of the package on every gateway. TEST ONLY, for a recheck of a change; `info` says so |
-| `SCHILD_LAB_HEALTH_443` | `site` | where the health check of port 443 asks: `site` is `/.schild/readyz` on the website port over TLS, `health` is `listen.health` |
+| `SCHILD_LAB_HEALTH_443` | `site` | where the health check of port 443 asks: `site` is `/.schild/readyz` on the website port over TLS, `health` is `health_listen` |
 | `SCHILD_LAB_SSH_FROM` | the public IPv4 address of this machine | networks SSH is let in from, comma separated |
 | `SCHILD_LAB_RUN` | `lab` | name of the run; the label of every resource is `schild-lab=<run>` |
 
@@ -42,7 +42,7 @@ The other defaults are in [vars.yml](vars.yml). The limits of a project (vCPUs, 
 
 | Server | What runs there |
 | --- | --- |
-| `gw-1` ... | one gateway each: the package `schild` from the apt repository, set up as [docs/gateway/03-cluster.md](../../../../docs/gateway/03-cluster.md) says for a deployment with one set of files. Only `cluster.listen` and `listen.health` differ |
+| `gw-1` ... | one gateway each: the package `schild` from the apt repository, set up as [docs/gateway/03-cluster.md](../../../../docs/gateway/03-cluster.md) says for a deployment with one set of files. The template `Caddyfile.j2` has the settings of the gateway and of the modules `cluster` and `dashboard`. Only `cluster.listen` and `health_listen` differ |
 | `app-1` | the application behind the gateways (`app.py` of the lab harness) and the ACME test server pebble, which checks a name over the balancer |
 | `load-1` ... | the load client `loadgen` of the lab harness. The name of the test website resolves to the balancer there |
 
@@ -69,7 +69,7 @@ The facts lie in `out/<run>/cluster.md` and `cluster.json` (mode 0600, ignored b
 
 ## Seen at the builds of 2026-12-04 (two gateways)
 
-- With the PROXY protocol on for a service, the health check of this balancer sends a PROXY header too: `PROXY TCP4 <balancer> <target> <port> <port>`, version 1, before `GET /readyz` (captured with `tcpdump` on a gateway). `listen.health` of 0.1.0-alpha.11 answers it with 400 and the target is unhealthy. So the default check of port 443 asks `/.schild/readyz` over TLS with the name of the website, as the guide says. The check of port 80 (no PROXY protocol) asks `listen.health`.
+- With the PROXY protocol on for a service, the health check of this balancer sends a PROXY header too: `PROXY TCP4 <balancer> <target> <port> <port>`, version 1, before `GET /readyz` (captured with `tcpdump` on a gateway). `health_listen` of 0.1.0-alpha.11 answers it with 400 and the target is unhealthy. So the default check of port 443 asks `/.schild/readyz` over TLS with the name of the website, as the guide says. The check of port 80 (no PROXY protocol) asks `health_listen`.
 - With a development build of the fix (branch `fix/health-listener-proxy-header`, D112) and `SCHILD_LAB_HEALTH_443=health`, both services report both gateways as healthy and the smoke checks pass. Once a release holds the fix, `health` can become the default.
 - A health check may use another port and another protocol than its service.
 - The balancer and the servers take their private addresses from the same subnet. The servers get the low ones, so the balancer has a fixed one at the high end.
@@ -154,14 +154,14 @@ scenarios/run.sh c20 2                     # results/c20-n2.json
 SCHILD_LAB_GATEWAYS=4 SCHILD_LAB_LOAD_CLIENTS=4 SCHILD_LAB_BALANCER_TYPE=lb31 ./run.sh up
 scenarios/run.sh deploy                    # after every `up`: the scenarios read the list of servers from it
 scenarios/run.sh c20 4                     # and so on: 8, 16
-scenarios/run.sh detach c20:16 cluster:off c20:16:off   # at the end: the same servers with cluster.enabled: false
+scenarios/run.sh detach c20:16 cluster:off c20:16:off   # at the end: the same servers with the module cluster off
 scenarios/run.sh fetch
 ```
 
 | Scenario | What |
 | --- | --- |
 | `c20 <N>` | the measurement at N gateways. Flags: `loads=<K>` only the first K load clients send, `straight` only the steps straight to the gateways, `idle` only the idle reading, `off` for a lab with the cluster off |
-| `cluster off`, `cluster on` | writes `cluster.enabled` on every gateway and restarts schild. TEST ONLY |
+| `cluster off`, `cluster on` | writes `enabled` of the block `cluster` in `/etc/schild/Caddyfile` on every gateway and restarts schild. TEST ONLY |
 
 Seen at the measurement of 2026-12-04 ([MVP-39-run3.md](../../../results/MVP-39-run3.md)):
 
@@ -179,5 +179,4 @@ Not written yet: `c2` of the spec (drain against the interval of the health chec
 
 - `up` with eight gateways and two load clients ran in one call. It took 12 minutes, most of it the copy of two binaries from the starting machine.
 - The lab website now answers `/self/*` itself. Without that every request ends at the Python application of the lab, and a throughput step measures that application.
-- `listen.health` holds the private address of each gateway, so `schild.yaml` differs from gateway to gateway in one more key than the cluster's comparison of configurations leaves out. Every gateway then shows the notice `cluster_config_drift`. The report of the run names this.
 - A copy of a binary straight from the starting machine to every load client is slow on a slow line. `scenarios/run.sh deploy` uploads once, packed, and `load-1` hands the load client on.

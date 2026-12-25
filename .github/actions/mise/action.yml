@@ -1,0 +1,23 @@
+name: mise
+description: Install mise and the tools of mise.toml
+# Our own action, because the repository allows no action of others beyond a short list.
+inputs:
+  cache:
+    description: Keep mise and the tools between runs. "false" in a workflow that publishes.
+    default: "true"
+runs:
+  using: composite
+  steps:
+    # One cache for all jobs. A changed tool version or a changed install.sh makes a new one.
+    - if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.local/share/mise-bin
+          ~/.local/share/mise/installs
+        key: mise-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', '*/mise.toml', 'tests/*/mise.toml', '.github/actions/mise/install.sh') }}
+    - shell: bash
+      run: '"$GITHUB_ACTION_PATH/install.sh"'
+      env:
+        # Downloads from GitHub count against the limit of the job, not of the shared address of the runner.
+        MISE_GITHUB_TOKEN: ${{ github.token }}

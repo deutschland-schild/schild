@@ -1,0 +1,154 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"net"
+	"net/http"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
+)
+
+// runState is what Start opened and Stop closes.
+type runState struct {
+	servers []*http.Server
+	// cancel ends the background loops, cancelNew what New started.
+	cancel, cancelNew context.CancelFunc
+	once              sync.Once
+	done              chan struct{}
+	// tmpClaim is this gateway's claim on the process-wide TMPDIR (BodyTemp
+	// only).
+	tmpClaim *body_temp.TmpdirClaim
+}
+
+// Start starts the background loops and opens the health listener. The site listeners belong to Caddy, those of the modules to
+// them.
+//
+// A listener address that cannot be bound fails the start. The caller calls
+// Stop then as well: it ends whatever was started. Start
+// runs once, and Stop after it: the pool of the Caddy module sees to that.
+func (gw *Gateway) Start() error {
+	ctx, cancel := context.WithCancel(context.Background())
+	gw.run.cancel = cancel
+	if gw.opts.BeforeLoops != nil {
+		gw.opts.BeforeLoops(gw)
+	}
+	gw.Loops(ctx)
+	if gw.opts.NoListeners {
+		return nil
+	}
+	return gw.openHealthListener(gw.opts.Settings.HealthListen)
+}
+
+// openHealthListener binds the listener before it serves, so an address that cannot be bound
+// is an error of Start.
+func (gw *Gateway) openHealthListener(addr string) error {
+	if addr == "" {
+		return nil
+	}
+	return gw.serve("health", addr, gw.HealthHandler(), func() (net.Listener, error) { return listenHealth(addr) })
+}
+
+// serve opens a listener and serves h on it in the background.
+func (gw *Gateway) serve(name, addr string, h http.Handler, open func() (net.Listener, error)) error {
+	ln, err := open()
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	gw.addServer(srv)
+	go func() {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			gw.log.Error("listener stopped (request handling is not affected)", "listener", name, "addr", addr, "err", err)
+		}
+	}()
+	return nil
+}
+
+// addServer records a server for Stop.
+func (gw *Gateway) addServer(srv *http.Server) { gw.run.servers = append(gw.run.servers, srv) }
+
+// Stop shuts the management listeners down, waits up to 10 s for the calls that
+// run, those of the modules included, ends the loops and stops the modules, the
+// storage last. It is idempotent, works after a Start that failed partway or never
+// ran, and returns when all of it is done.
+func (gw *Gateway) Stop() {
+	gw.run.once.Do(func() {
+		defer close(gw.run.done)
+		gw.stop()
+	})
+}
+
+func (gw *Gateway) stop() {
+	defer gw.run.tmpClaim.Release()
+	ctx, done := context.WithTimeout(context.Background(), 10*time.Second)
+	defer done()
+	for _, s := range gw.run.servers {
+		_ = s.Shutdown(ctx)
+	}
+	set := gw.modules.Load()
+	set.endCalls(ctx)
+	// What is no module yet, the gateway ends where its slot stands.
+	for slot := range modules.StopSlots() {
+		set.stopSlot(slot)
+		if slot == modules.StopSlotEvents {
+			gw.endLoops()
+		}
+	}
+}
+
+// endLoops ends the background loops of the gateway itself.
+func (gw *Gateway) endLoops() {
+	if gw.run.cancel != nil {
+		gw.run.cancel()
+	}
+	gw.run.cancelNew()
+	if left := gw.loops.Wait(5 * time.Second); left != nil {
+		gw.log.Warn("background loops still running at shutdown; closing the stores anyway", "loops", left)
+	}
+}
+
+// Stopped is closed when Stop has finished.
+func (gw *Gateway) Stopped() <-chan struct{} { return gw.run.done }
+
+// Drain takes this gateway out of traffic and stops it, like SIGTERM.
+func (gw *Gateway) Drain() { gw.drainOnce.Do(func() { close(gw.drainCh) }) }
+
+// DrainRequested is closed by Drain: the process is to stop.
+func (gw *Gateway) DrainRequested() <-chan struct{} { return gw.drainCh }
+
+// DrainTraffic is the first part of the end of the process: a module may first have a
+// balancer send new connections elsewhere (cluster). Then the stop goes on; Caddy ends idle
+// connections and lets running requests finish. From here on no Caddyfile is loaded any more.
+func (gw *Gateway) DrainTraffic() {
+	gw.leaving.Store(true)
+	gw.ingress.Stop()
+	if gw.opts.NoListeners {
+		return
+	}
+	for _, m := range gw.modules.Load().leavesTraffic {
+		m.LeaveTraffic()
+	}
+}
+
+// CheckOwnListeners is what a new config is checked for before it takes the place of the one
+// that serves the data directory: a listener of a module that would not open, such as a
+// dashboard that names every interface without TLS, or whose certificate does not load. It binds
+// nothing. loaded are the modules of the config, with their settings. A listener of the agent API
+// or the integration API that does not open is an error in the log and never stops the gateway,
+// so it is none here.
+func CheckOwnListeners(loaded map[string]modules.SchildServiceFactory) error {
+	for _, id := range slices.Sorted(maps.Keys(loaded)) {
+		if m, ok := loaded[id].(modules.ChecksOwnListener); ok {
+			if err := m.CheckOwnListener(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

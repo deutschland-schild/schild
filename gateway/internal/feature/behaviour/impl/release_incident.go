@@ -1,0 +1,73 @@
+package impl
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"slices"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+)
+
+// ReleaseIncident finds nothing when the incident belongs to another website.
+//
+// The lift and its audit entry are one change, written before the block
+// ends: a node of a group notes the lift for the group in the same
+// transaction (store/outbox.go), and when the entry cannot be written the
+// block keeps running. The reason travels in the origin of ctx.
+func (m *BehaviourService) ReleaseIncident(ctx context.Context, website string, incident decisions.Incident) (found, released bool, err error) {
+	inc, err := stored_events.GetIncident(ctx, m.store, incident)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	// Verify the incident belongs to this website via its event.
+	ev, err := stored_events.GetEvent(ctx, m.store, inc.EventID)
+	if err != nil || ev.Site != website {
+		return false, false, nil
+	}
+	// Check if the block runs, on this node or in the group.
+	if _, live := m.OfIncident(incident); !live {
+		return true, false, nil
+	}
+	// Only automatic blocks can be released via blocks:release.
+	sources := inc.Sources
+	if key, ok := m.Engine.IncidentKey(incident); ok {
+		if run, ok := m.Engine.ActiveBlock(key.Addr()); ok && run.Incident == incident {
+			sources = append(slices.Clone(sources), run.Source)
+		}
+	}
+	if !automaticBlock(sources) {
+		return true, false, nil
+	}
+	client := inc.IP
+	if addr, err := netip.ParseAddr(client); err == nil {
+		client = addr.Unmap().String()
+	}
+	now := time.Now().UTC()
+	released, err = m.Lift(incident, func() error {
+		return m.audit.Change(ctx, audit_log.One("block.lift", incident.String(), website, map[string]any{"client": client}, nil),
+			func(ctx context.Context) error { return stored_events.LiftIncidents(ctx, m.store, now, incident) })
+	})
+	return true, released, err
+}
+
+// automaticBlock reports whether the decision sources of an incident name a
+// block of a scenario and no block a person or an agent set. The sources
+// decide, not the reason: the reason is text for a reader.
+func automaticBlock(sources []decisions.Source) bool {
+	automatic := false
+	for _, s := range sources {
+		if s.IsManual() {
+			return false
+		}
+		automatic = automatic || s.IsBehaviour()
+	}
+	return automatic
+}

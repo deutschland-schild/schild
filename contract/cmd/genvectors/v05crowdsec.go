@@ -153,7 +153,7 @@ func genCrowdsecHub(g *gen) {
 	skipRaw("name-mismatch", "Refusal name_mismatch: the YAML names another rule.", hubYAML("crowdsecurity/vpatch-CVE-2026-9999", hubAnd(leafURI)))
 	skipRaw("no-rules", "Refusal no_rules.", "name: "+name+"\nlabels:\n  type: exploit\n")
 	skipRaw("yaml-broken", "Refusal yaml: does not parse.", "name: [unclosed\n")
-	skipRaw("yaml-anchor", "Refusal yaml: anchors and aliases are refused (the same parser rules as schild.yaml).", "name: "+name+"\nrules:\n  - &a\n    zones:\n      - URI\n    match:\n      type: contains\n      value: /x/y/z\n  - *a\n")
+	skipRaw("yaml-anchor", "Refusal yaml: anchors and aliases are refused.", "name: "+name+"\nrules:\n  - &a\n    zones:\n      - URI\n    match:\n      type: contains\n      value: /x/y/z\n  - *a\n")
 	skipRaw("yaml-tag", "Refusal yaml: explicit tags are refused.", "name: "+name+"\nrules:\n  - zones:\n      - URI\n    match:\n      type: contains\n      value: !!binary eHg=\n")
 	skipRaw("yaml-duplicate-key", "Refusal yaml: duplicate keys are refused.", "name: "+name+"\nname: "+name+"\nrules: []\n")
 	skipRaw("yaml-two-documents", "Refusal yaml: one document.", "name: "+name+"\n---\nname: x\n")
@@ -459,30 +459,6 @@ func genCrowdsecHub(g *gen) {
 	notNet("hub-bracket-not-network", "D39: brackets in selectors are hub profile only.", chain("7700001", "ARGS_GET:a[]", ""))
 	notNet("hub-regex-selector-not-network", "D39: /regex/ selectors are hub profile only.", chain("7700001", "ARGS_GET:/a/", ""))
 
-	// ---- schild.yaml
-	const cfg = "config/schild"
-	add := func(valid bool, code contract.Code, vec, desc string, v any) {
-		m := siteConfig()
-		m["rules"] = map[string]any{"crowdsec": v}
-		g.add(cfg, vec, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	add(true, "", "rules-crowdsec-full", "D39: the whole section.", map[string]any{"state": "block", "auto_update": true, "interval_s": 86400,
-		"pin": "1111111111111111111111111111111111111111", "disabled_rules": []any{a}, "settling_s": 172800})
-	add(true, "", "rules-crowdsec-empty", "D39: an empty section keeps the defaults: detect, auto_update, hourly, 24 h settling.", map[string]any{})
-	add(true, "", "rules-crowdsec-off", "D39: the one switch: off.", map[string]any{"state": "off"})
-	add(true, "", "rules-crowdsec-detect", "D39: the one switch: detect (Erkannt).", map[string]any{"state": "detect"})
-	add(true, "", "rules-crowdsec-no-updates", "D39: updates can be switched off.", map[string]any{"auto_update": false})
-	add(true, "", "rules-crowdsec-no-settling", "D39: settling_s 0.", map[string]any{"settling_s": 0})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-state", "D39: three states only.", map[string]any{"state": "on"})
-	add(false, contract.CodeSchema, "rules-crowdsec-enabled", "D39: one switch: there is no enabled or effect key.", map[string]any{"enabled": true})
-	add(false, contract.CodeSchema, "rules-crowdsec-url", "D39: the hub URL is not configurable.", map[string]any{"url": "https://mirror.example/index.json"})
-	add(false, contract.CodeSchema, "rules-crowdsec-interval-low", "D39: at least 5 minutes between checks.", map[string]any{"interval_s": 60})
-	add(false, contract.CodeSchema, "rules-crowdsec-interval-high", "D39: at most a week.", map[string]any{"interval_s": 2592000})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-pin", "D39: a pin is a commit, not a branch.", map[string]any{"pin": "master"})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-rule", "D39: disabled_rules are hub names of the source.", map[string]any{"disabled_rules": []any{"62846312"}})
-	add(false, contract.CodeSchema, "rules-crowdsec-duplicate-rule", "D39: no duplicates.", map[string]any{"disabled_rules": []any{a, a}})
-	add(false, contract.CodeSchema, "rules-crowdsec-settling-high", "D39: at most 30 days.", map[string]any{"settling_s": 2592001})
-
 	// ---- Events
 	const evc = "events"
 	addEv := func(valid bool, code contract.Code, vec, desc string, ev map[string]any) {
@@ -525,7 +501,7 @@ func genCrowdsecHub(g *gen) {
 	}
 	addEv(true, "", "crowdsec-switched-dashboard", "D39 amendment: the change history: a change in the dashboard.", sw2("hub-sw-d", map[string]any{"from": "detect", "to": "off", "actor": "dashboard", "state_source": "dashboard"}))
 	addEv(true, "", "crowdsec-switched-agent", "D39 amendment: a change through the agent API, with the token and its name.", sw2("hub-sw-a", map[string]any{"from": "detect", "to": "block", "actor": "agent", "state_source": "agent", "token_id": "tok_000000000001", "token_label": "Local agent"}))
-	addEv(true, "", "crowdsec-switched-reset", "D39 amendment: reset_state: schild.yaml counts again.", sw2("hub-sw-r", map[string]any{"from": "off", "to": "detect", "actor": "agent", "state_source": "config", "reset": true, "token_id": "tok_000000000001", "token_label": "Local agent"}))
+	addEv(true, "", "crowdsec-switched-reset", "D39 amendment: reset_state: the config counts again.", sw2("hub-sw-r", map[string]any{"from": "off", "to": "detect", "actor": "agent", "state_source": "config", "reset": true, "token_id": "tok_000000000001", "token_label": "Local agent"}))
 	addEv(false, contract.CodeSchema, "crowdsec-switched-no-token", "D39 amendment: an agent write always names the token.", sw2("hub-sw-n", map[string]any{"from": "detect", "to": "block", "actor": "agent", "state_source": "agent"}))
 	addEv(false, contract.CodeSchema, "crowdsec-switched-dashboard-token", "D39 amendment: the dashboard has no token.", sw2("hub-sw-t", map[string]any{"from": "detect", "to": "off", "actor": "dashboard", "state_source": "dashboard", "token_id": "tok_000000000001", "token_label": "x"}))
 	addEv(true, "", "crowdsec-reset", "D43: the operator went back to the image snapshot.", upd("hub-reset", map[string]any{"outcome": "reset", "set_source": "image", "rules_loaded": 201, "rules_skipped": 5}))

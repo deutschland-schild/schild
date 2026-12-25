@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Both dashboards, copied to where Go embeds them"
+#MISE depends=[':install']
+set -euo pipefail
+
+pnpm -r build
+
+# embed APP FOLDER
+embed() {
+  rm -rf "$2"
+  mkdir -p "$2"
+  cp -R "apps/$1/dist/." "$2/"
+  touch "$2/.gitkeep" # it is in git, so that Go compiles without a build of the dashboard
+  echo "dashboard: apps/$1/dist -> $2"
+}
+embed client-dashboard ../gateway/internal/feature/dashboard/webui/dist
+embed lab-dashboard ../lab/internal/webui/dist

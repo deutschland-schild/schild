@@ -41,7 +41,7 @@ const changes = computed(() => s.value ? recommendationChanges(s.value) : [])
 const recommendedBlocking = computed(() => scenarios.value.filter(x => x.recommended === 'block').length)
 
 function changesTo(mode: BehaviourMode): RecommendationChange[] {
-  return scenarios.value.filter(x => x.mode !== mode).map(x => ({ kind: 'scenario', id: x.id, mode, name: SCENARIOS[x.id].name, from: SCENARIO_MODES[x.mode].label, to: SCENARIO_MODES[mode].label }))
+  return scenarios.value.filter(x => x.mode !== mode && !x.fixed.includes('mode')).map(x => ({ kind: 'scenario', id: x.id, mode, name: SCENARIOS[x.id].name, from: SCENARIO_MODES[x.mode].label, to: SCENARIO_MODES[mode].label }))
 }
 function bulk(title: string, list: RecommendationChange[]) {
   if (!list.length) return
@@ -198,7 +198,10 @@ async function confirm() {
                 </p>
               </div>
               <div class="grid gap-1">
-                <SegmentedControl :model-value="modeOf(sc)" :options="scenarioOptions(sc)" :label="`Schalter für ${SCENARIOS[sc.id].name}`" @update:model-value="(m: BehaviourMode) => setMode(sc, m)" />
+                <SegmentedControl :model-value="modeOf(sc)" :options="scenarioOptions(sc)" :label="`Schalter für ${SCENARIOS[sc.id].name}`" :disabled="sc.fixed.includes('mode')" @update:model-value="(m: BehaviourMode) => setMode(sc, m)" />
+                <p v-if="sc.fixed.includes('mode')" class="text-xs text-muted-foreground" data-testid="scenario-fixed">
+                  Der Schalter steht im Caddyfile und lässt sich nur dort ändern.
+                </p>
                 <p v-if="RECOMMENDED_WHY[sc.id]" class="text-xs text-muted-foreground" data-testid="scenario-recommended-why">
                   Empfohlen: {{ SCENARIO_MODES[sc.recommended].label }}. {{ RECOMMENDED_WHY[sc.id] }}
                 </p>

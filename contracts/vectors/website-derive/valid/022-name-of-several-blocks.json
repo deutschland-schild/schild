@@ -1,0 +1,62 @@
+{
+  "contract": "website-derive",
+  "description": "RFC-0174: blocks with the same name are one website, also when they share no host.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"shop.example.org\"],\"name\":\"shop\",\"proxies\":true,\"schild\":true},{\"addresses\":[\"verein.example\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"laden.example.net\"],\"name\":\"shop\",\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\"}",
+  "input_decoded": {
+    "blocks": [
+      {
+        "addresses": [
+          "shop.example.org"
+        ],
+        "name": "shop",
+        "proxies": true,
+        "schild": true
+      },
+      {
+        "addresses": [
+          "verein.example"
+        ],
+        "proxies": true,
+        "schild": true
+      },
+      {
+        "addresses": [
+          "laden.example.net"
+        ],
+        "name": "shop",
+        "proxies": true,
+        "schild": true
+      }
+    ],
+    "mode": "ingress"
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "websites": [
+        {
+          "hosts": [
+            "shop.example.org",
+            "laden.example.net"
+          ],
+          "id": "shop",
+          "label": "shop",
+          "protection": "protected",
+          "tracked": true
+        },
+        {
+          "hosts": [
+            "verein.example"
+          ],
+          "id": "verein.example",
+          "label": "verein.example",
+          "protection": "protected",
+          "tracked": true
+        }
+      ]
+    }
+  }
+}

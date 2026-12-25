@@ -1,6 +1,6 @@
-// Package composecfg exists only to validate the example schild.yaml and
-// lab.yaml files that the compose stacks mount, against the frozen contract
-// config loaders. A drifted or invalid config fails here rather than at
+// Package composecfg exists only to check the Caddyfiles and
+// lab.yaml files that the compose stacks mount. The gateway checks the Caddyfiles in full
+// (TestTestlabCaddyfiles in gateway/internal/core/caddy_config/ingress_command). A drifted or invalid config fails here rather than at
 // container start (where the schild images are not yet available).
 package composecfg
 
@@ -16,21 +16,27 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-func TestSiteConfigsValid(t *testing.T) {
-	matches, err := filepath.Glob("config/*/*/schild.yaml")
+func readCaddyfile(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestGatewayConfigs(t *testing.T) {
+	matches, err := filepath.Glob("config/*/*/Caddyfile")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(matches) == 0 {
-		t.Fatal("no schild.yaml configs found")
+		t.Fatal("no Caddyfiles found")
 	}
 	for _, p := range matches {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			t.Fatalf("%s: %v", p, err)
-		}
-		if _, err := config.ParseSite(b); err != nil {
-			t.Errorf("%s: invalid: %v", p, err)
+		// The gateway service and the smoke reach the dashboard from other containers.
+		if !strings.Contains(readCaddyfile(t, p), "\n\t\tdashboard {\n\t\t\tlisten 0.0.0.0:8788\n") {
+			t.Errorf("%s: the dashboard does not listen on 0.0.0.0:8788", p)
 		}
 	}
 }
@@ -102,25 +108,11 @@ func TestT12FrontProxyTopology(t *testing.T) {
 	if !slices.Contains(sch.Volumes, "./config/t0/api-t12:/etc/schild:ro") {
 		t.Errorf("schild-t12 volumes %v: want config/t0/api-t12", sch.Volumes)
 	}
-	var site struct {
-		Ingress struct {
-			TrustedProxies []string `yaml:"trusted_proxies"`
-		} `yaml:"ingress"`
-		Listen struct {
-			Proxy string `yaml:"proxy"`
-		} `yaml:"listen"`
+	file := readCaddyfile(t, "config/t0/api-t12/Caddyfile")
+	if !strings.Contains(file, "\n\t\ttrusted_proxies static 127.0.0.1/32 10.66.1.7/32 ") {
+		t.Error("schild-t12 trusted_proxies: want the front (127.0.0.1) and stripper-t12")
 	}
-	sb, err := os.ReadFile("config/t0/api-t12/schild.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := yaml.Unmarshal(sb, &site); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(site.Ingress.TrustedProxies, "127.0.0.1/32") || !slices.Contains(site.Ingress.TrustedProxies, "10.66.1.7/32") {
-		t.Errorf("schild-t12 trusted_proxies %v: want the front (127.0.0.1) and stripper-t12", site.Ingress.TrustedProxies)
-	}
-	if !strings.HasSuffix(site.Listen.Proxy, ":8080") {
-		t.Errorf("schild-t12 listens on %q, the front expects :8080", site.Listen.Proxy)
+	if !strings.Contains(file, "\nhttp://:8080 {\n") {
+		t.Error("schild-t12 has no site on :8080, where the front expects it")
 	}
 }

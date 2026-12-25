@@ -2,7 +2,7 @@
 
 Runs inside the client VM of the test network (Python 3 standard library only). Every other VM runs the
 control agent ctl.py; this module reaches them over the test network. Black box: schild is driven through its
-binary, schild.yaml, the Caddyfile, its listeners, its command line and the documented dashboard API.
+binary, its config, the Caddyfile, its listeners, its command line and the documented dashboard API.
 """
 import http.client
 import json
@@ -12,6 +12,8 @@ import socket
 import threading
 import time
 import urllib.parse
+
+from gateway_config import old_schild_yaml, schild_option  # ../gateway_config.py, run.sh puts it next to this file
 
 CTL_PORT = 9927
 PASSWORD = "measure-27-lab-pass"
@@ -572,7 +574,9 @@ class Dash:
 class Node(VM):
     """One gateway VM: schild as the web server (ingress mode) with the files an operator deploys."""
 
-    CFG = "/etc/schild/schild.yaml"
+    CADDYFILE = "/etc/schild/Caddyfile"
+    OLD_YAML = "/etc/schild/schild-old.yaml"      # for a release that reads its settings there, with
+    OLD_CADDYFILE = "/etc/schild/Caddyfile-old"   # the websites in this file
     LOG = "/var/log/schild/log"
     DATA = "/var/lib/schild"
     PROC = "'schild(-old)?'"      # the process of the current build or of the earlier one (run.sh, OLD_REV), for pgrep and pkill -x
@@ -582,53 +586,46 @@ class Node(VM):
         self.lab = lab
         self.started_at = None
         self.binary = "schild"
+        self.gateway, self.modules, self.caddyfile, self.configs = {}, {}, None, {}
 
-    def write_files(self, peers, balancers, node_name=None, cluster=True, drain=None, extra="", caddy_global="", site_extra="",
+    def write_files(self, peers, balancers, node_name=None, cluster=True, drain=None, modules=None, caddy_global="", site_extra="",
                     site_addr=None, name_from_host=False):
-        """The deployment: schild.yaml, the Caddyfile and the group secret, as docs/gateway/03-cluster.md says.
+        """The deployment: the Caddyfile and the group secret, as docs/gateway/03-cluster.md says. modules: more
+        settings of modules.
 
         Only cluster.listen differs from node to node (and node_name, when one is given). name_from_host: the line
         `name_from_host: true` of the guide, with which one node_name for all nodes still gives every node its own name."""
-        y = ["config_version: 0"]
+        self.gateway = {"data_dir": self.DATA}
         if node_name:
-            y.append("node_name: %s" % node_name)
-        y += [
-            "ingress:",
-            "  caddyfile: /etc/schild/Caddyfile",
-            "listen:",
-            '  dashboard: "0.0.0.0:%d"' % DASH_PORT,   # test network only; the driver calls the documented API here
-            "geo:",
-            "  db_path: /opt/geo.mmdb",               # TEST ONLY geo fixture of the documentation ranges
-            "storage:",
-            "  path: %s" % self.DATA,
+            self.gateway["node_name"] = node_name
+        self.modules = {
+            "dashboard": {"listen": "0.0.0.0:%d" % DASH_PORT},   # test network only; the driver calls the documented API here
+            "geo": {"db_path": "/opt/geo.mmdb"},                 # TEST ONLY geo fixture of the documentation ranges
             # no call leaves the lab (docs/gateway/02-betrieb.md); the VMs have no route out anyway
-            "rules:",
-            "  crowdsec: { state: off }",
-            "bots:",
-            "  ranges_fetch: false",
-        ]
+            "waf": {"crowdsec": {"state": "off"}},
+            "bots": {"ranges_fetch": False},
+        }
         if cluster:
-            y += ["cluster:", "  enabled: true", '  listen: "%s:%d"' % (self.ip, MESH_PORT)]
             # cluster.enabled needs cluster.secret_file (ecd319e): written always, peers when given
-            y += ["  secret_file: /etc/schild/cluster.secret"]
+            c = {"enabled": True, "listen": "%s:%d" % (self.ip, MESH_PORT), "secret_file": "/etc/schild/cluster.secret"}
             if peers is not None:
-                y += ["  peers: [%s]" % ", ".join('"%s:%d"' % (p, MESH_PORT) for p in peers)]
+                c["peers"] = ["%s:%d" % (p, MESH_PORT) for p in peers]
                 if name_from_host:
-                    y += ["  name_from_host: true"]
+                    c["name_from_host"] = True
             if drain:
-                y += ["  drain:", "    delay_s: %d" % drain[0], "    grace_s: %d" % drain[1]]
-        if extra:
-            y.append(extra)
-        self.put(self.CFG, "\n".join(y) + "\n")
-        caddy = [
+                c["drain"] = {"delay_s": drain[0], "grace_s": drain[1]}
+            self.modules["cluster"] = c
+        self.modules.update(modules or {})
+        self.configs = {}
+        more = CADDY_MORE   # as it is now, a scenario clears it later
+        self.caddyfile = lambda settings: "\n".join(l for l in [
             "{",
+            *settings,
             caddy_global or "\tauto_https off",
             "\tservers {",
             "\t\tlistener_wrappers {",
             "\t\t\tproxy_protocol {",
-        ]
-        caddy += ["\t\t\t\tallow %s/32" % b for b in balancers]
-        caddy += [
+            *["\t\t\t\tallow %s/32" % b for b in balancers],
             "\t\t\t}",
             "\t\t\ttls",
             "\t\t}",
@@ -645,8 +642,8 @@ class Node(VM):
             site_extra,
             "\treverse_proxy %s:8080" % self.lab["app"].ip,
             "}",
-        ]
-        self.put("/etc/schild/Caddyfile", "\n".join(l for l in caddy if l != "") + "\n" + CADDY_MORE)
+        ] if l != "") + "\n" + more
+        self.put(self.CADDYFILE, self.caddyfile(schild_option(self.gateway, self.modules)))
         if cluster:
             self.put("/etc/schild/cluster.secret", self.lab["secret"] + "\n", "600")
 
@@ -656,12 +653,28 @@ class Node(VM):
         self.nft_clear()
         self.delay_clear()
 
+    def config(self):
+        """The file schild and its commands read, for the build this node runs. Made once after write_files."""
+        if self.binary not in self.configs:
+            self.configs[self.binary] = self.make_config()
+        return self.configs[self.binary]
+
+    def make_config(self):
+        # a release up to 0.1.0-alpha.17 (run.sh, OLD_REV) reads schild.yaml, and knows `run -config` only
+        if self.binary != "schild" and "--adapter" not in self.run("%s run --help 2>&1" % self.binary)[1]:
+            self.put(self.OLD_CADDYFILE, self.caddyfile([]))
+            self.put(self.OLD_YAML, old_schild_yaml(self.gateway, self.modules, {"ingress": {"caddyfile": self.OLD_CADDYFILE}}))
+            return self.OLD_YAML
+        return self.CADDYFILE
+
     def start(self):
+        cfg = self.config()
+        run = "run -config %s" % cfg if cfg == self.OLD_YAML else "run --config %s" % cfg
         self.started_at = now()
         # The dashboard listens on every interface of the VM without TLS: the
         # driver in the client VM calls it over the host-only test network.
         # Since D114 a gateway refuses that unless this variable says so.
-        self.spawn("SCHILD_DASHBOARD_ANY_INTERFACE=1 exec %s run -config %s >>%s 2>&1" % (self.binary, self.CFG, self.LOG))
+        self.spawn("SCHILD_DASHBOARD_ANY_INTERFACE=1 exec %s %s >>%s 2>&1" % (self.binary, run, self.LOG))
         return self
 
     def alive(self):
@@ -701,8 +714,8 @@ class Node(VM):
         return None
 
     def cli(self, args, timeout=60, stdin=None):
-        """`schild ARGS -config CFG` on the node; answers (exit code, output)."""
-        return self.run("%s %s -config %s" % (self.binary, args, self.CFG), timeout, stdin)
+        """`schild ARGS -config FILE` on the node; answers (exit code, output)."""
+        return self.run("%s %s -config %s" % (self.binary, args, self.config()), timeout, stdin)
 
     def setup_code(self):
         codes = re.findall(r'"setup_code":"([^"]+)"', self.logtext())
@@ -739,7 +752,7 @@ class Node(VM):
         return self.run("hostname")[1].strip().split(".")[0].lower()
 
     def disk(self):
-        """KiB below storage.path: all of it, the stores of the other nodes' metrics, the node's own metrics.db."""
+        """KiB below the data directory: all of it, the stores of the other nodes' metrics, the node's own metrics.db."""
         rc, out = self.run("du -sk %s 2>/dev/null | cut -f1; du -sk %s/metrics-nodes 2>/dev/null | cut -f1 || echo 0; "
                            "ls %s/metrics-nodes 2>/dev/null | grep -c '\\.db$'; du -sk %s/metrics.db 2>/dev/null | cut -f1"
                            % (self.DATA, self.DATA, self.DATA, self.DATA))

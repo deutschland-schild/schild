@@ -2,6 +2,11 @@ go 1.27.5
 
 toolchain go1.27.5
 
+// Every program and every test listens as the released binaries do, which say the same in their
+// main.go: without Multipath TCP. With it Linux refuses to keep the socket of an address over a
+// reload, and a reload loses requests (gateway/internal/feature/hot_path/impl/reload_socket).
+godebug multipathtcp=0
+
 // All Go modules. Components import github.com/deutschland-schild/schild/contract;
 // inside this workspace the import resolves to ./contract. Component go.mod
 // files never carry replace directives (see contracts/conventions.md).

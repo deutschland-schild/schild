@@ -33,7 +33,7 @@ export const WEBSITE_COPY = {
   p95Explain: '95 von 100 Anfragen waren schneller.',
   runsOnThis: 'läuft auf diesem Server',
   runsOnN: (n: number) => `läuft auf ${n} Servern`,
-  unprotected: 'Schild prüft diese Website nicht (ingress.unprotected_sites). Darum gibt es hier keine Zahlen.',
+  unprotected: 'Schild prüft diese Website nicht (schild off im Caddyfile). Darum gibt es hier keine Zahlen.',
   untracked: 'Mehr als 32 Websites: Diese zählt Schild zusammen mit den übrigen unter „Weitere Websites“.',
   noNumbers: 'Noch keine Messwerte.',
   otherWebsites: (n: number) => `${n} weitere ${n === 1 ? 'Website wird' : 'Websites werden'} zusammen gezählt.`,
@@ -69,7 +69,7 @@ export const WEBSITE_COPY = {
   notFoundTitle: 'Diese Website gibt es hier nicht',
   notFound: 'Schild kennt keine Website mit dieser Adresse. Vielleicht wurde sie aus dem Caddyfile entfernt.',
   alertsWithoutMonitoring: 'Die Alarme kommen aus den gespeicherten Ereignissen und laufen auch ohne Messung weiter.',
-  monitoringOff: 'Die Messung ist ausgeschaltet (monitoring.enabled: false in schild.yaml). Die Websites stehen hier trotzdem, nur ohne Zahlen.',
+  monitoringOff: 'Die Messung ist ausgeschaltet (monitoring.enabled: false). Die Websites stehen hier trotzdem, nur ohne Zahlen.',
   // Status line on Zugriffe (D68).
   statusDegraded: 'Grundschutz aktiv, eingeschränkt',
   statusPartial: 'Einige Adressen dieser Website prüft Schild nicht',
@@ -163,7 +163,7 @@ export function reasonText(r: WebsiteStatusReason): string {
     case 'not_ready': return `${r.node ?? 'Schild'} ist noch nicht bereit`
     case 'baseline_off': return `Grundschutz auf ${r.node ?? 'dem Server'} aus`
     case 'baseline_degraded': return 'Grundschutz eingeschränkt'
-    case 'crs_off': return 'Grundschutz für diese Website aus: OWASP CRS steht in schild.yaml auf „Aus“'
+    case 'crs_off': return 'Grundschutz für diese Website aus: OWASP CRS steht im Caddyfile auf „Aus“'
     case 'crs_detect': return 'Grundschutz für diese Website eingeschränkt: OWASP CRS erkennt hier nur'
     case 'unreachable': return `${r.node ?? 'Ein Server'} ist nicht erreichbar`
     case 'unprotected': return 'Schild prüft diese Website nicht'

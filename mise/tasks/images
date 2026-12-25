@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="All Docker images of this repository"
+#MISE depends=['//gateway:image:build --tag {{usage.tag}}', '//lab:image:build --tag {{usage.tag}}', '//relay:image:build --tag {{usage.tag}}', '//tests/testlab:image:build --tag {{usage.tag}}', '//tests/adversaries:image:build --tag {{usage.tag}}']
+#USAGE flag "--tag <tag>" default="dev" help="Tag of the image"
+set -euo pipefail
+
+echo "images: OK"

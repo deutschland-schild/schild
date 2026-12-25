@@ -27,6 +27,8 @@ lab_app_port: 8080
 lab_ssh_from: "{{ lookup('env', 'SCHILD_LAB_SSH_FROM') | default('', true) }}"
 
 # --- what is under test: the released package, never a local build
+# It must be newer than 0.1.0-alpha.17: the role writes the settings of the modules into Caddy's JSON, which no older
+# release reads. Raise the default with the next release; until then `up` needs SCHILD_LAB_DEV_BINARY.
 schild_channel: alpha
 schild_version: "{{ lookup('env', 'SCHILD_LAB_VERSION') | default('0.1.0-alpha.11', true) }}"
 
@@ -35,7 +37,7 @@ schild_version: "{{ lookup('env', 'SCHILD_LAB_VERSION') | default('0.1.0-alpha.1
 schild_dev_binary: "{{ lookup('env', 'SCHILD_LAB_DEV_BINARY') | default('', true) }}"
 
 # Where the health check of port 443 (PROXY protocol on) asks: `site` is /.schild/readyz on the website port
-# over TLS, `health` is listen.health. schild up to 0.1.0-alpha.11 answers the second with 400.
+# over TLS, `health` is health_listen. schild up to 0.1.0-alpha.11 answers the second with 400.
 lab_health_443: "{{ lookup('env', 'SCHILD_LAB_HEALTH_443') | default('site', true) }}"
 
 # --- the test website; the name resolves inside the lab only
@@ -46,8 +48,8 @@ lab_site: "www.{{ lab_site_domain }}"
 lab_label: "schild-lab={{ lab_run }}"
 lab_labels: { schild-lab: "{{ lab_run }}" }
 lab_prefix: "schild-lab-{{ lab_run }}"
-# Port 80 has no PROXY protocol: its check asks listen.health. On port 443 the PROXY protocol is on, and then the
-# check of this balancer sends the PROXY header as well. listen.health takes no PROXY header (it answers 400,
+# Port 80 has no PROXY protocol: its check asks health_listen. On port 443 the PROXY protocol is on, and then the
+# check of this balancer sends the PROXY header as well. health_listen takes no PROXY header (it answers 400,
 # seen 2026-12-04), so that check asks the website port over TLS, as docs/gateway/03-cluster.md says.
 lab_health_check_80:
   protocol: http

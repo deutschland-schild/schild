@@ -66,8 +66,9 @@ describe('rule copy', () => {
 
   it('names who set a switch and who decided on a rule', () => {
     expect(ownerText({ state_source: 'agent', state_set_by: { token_id: 'tok_000000000000', label: 'coding-agent' } })).toContain('Agent „coding-agent“')
-    expect(ownerText({ state_source: 'config' })).toBeNull()
-    expect(decisionText({ kind: 'disabled', by: 'config' })).toBe('Ausgeschaltet in schild.yaml')
+    expect(ownerText({ state_source: 'config' })).toBe('Steht im Caddyfile und lässt sich nur dort ändern.')
+    expect(ownerText({ state_source: 'default' })).toBeNull()
+    expect(decisionText({ kind: 'disabled', by: 'config' })).toBe('Ausgeschaltet in der Konfiguration')
   })
 
   it('says how the test profile holds Sperren back and how updates settle', () => {
@@ -75,7 +76,7 @@ describe('rule copy', () => {
     expect(effectText({ id: 'crowdsec', state: 'block', effect: 'block', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toContain('24 Stunden lang nur')
     expect(effectText({ id: 'crowdsec', state: 'detect', effect: 'detect', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toBeNull()
     expect(effectText({ id: 'crs', state: 'block', effect: 'block' })).toBeNull()
-    expect(stateExplain({ id: 'crs', state: 'block', crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, livewire_exception: false, version: '4.30.0' } })).toContain('Ab 5 Punkten')
+    expect(stateExplain({ id: 'crs', state: 'block', crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: '4.30.0' } })).toContain('Ab 5 Punkten')
   })
 
   it('labels and links the annotation of a switch', () => {
@@ -342,9 +343,9 @@ describe('the switch of a repository', () => {
     await waitFor(() => !!byTestId('repository-counts'))
     expect(byTestId('repository-switch')!.textContent).toMatch(/Aus.*Erkennen.*Sperren/)
     expect(segment('Sperren').getAttribute('aria-checked')).toBe('true')
-    // Set by an agent, schild.yaml says detect: the card says so and offers the way back.
+    // Set by an agent, the configuration says detect: the card says so and offers the way back.
     expect(byTestId('repository-owner')!.textContent).toContain('Agent „coding-agent“')
-    expect(byTestId('repository-owner')!.textContent).toContain('In schild.yaml steht „Erkennen“')
+    expect(byTestId('repository-owner')!.textContent).toContain('In der Konfiguration steht „Erkennen“')
     await click(segment('Aus'))
     await waitFor(() => repos().crowdsec.state === 'off')
     expect(repos().crowdsec.state_source).toBe('dashboard')
@@ -365,13 +366,13 @@ describe('the switch of a repository', () => {
     wrapper.unmount()
   })
 
-  it('CRS: strictness and threshold are set in a dialog and go back to schild.yaml (D101)', async () => {
+  it('CRS: strictness and threshold are set in a dialog and go back to the configuration (D101)', async () => {
     const { wrapper } = await mountApp('/settings/rules/crs')
     await waitFor(() => !!byTestId('crs-settings-open'))
     expect(byTestId('repository-threshold-hint')).toBeNull()
     await click(byTestId('crs-settings-open'))
     await waitFor(() => !!byTestId('crs-settings-form'))
-    expect(byTestId('crs-settings-config')!.textContent).toContain('In schild.yaml: Stufe 1, sperrt ab 5 Punkten')
+    expect(byTestId('crs-settings-config')!.textContent).toContain('In der Konfiguration: Stufe 1, sperrt ab 5 Punkten')
     expect(byTestId('crs-settings-reset')).toBeNull()
     expect(byTestId('crs-settings-threshold-hint')).toBeNull()
 
@@ -389,7 +390,7 @@ describe('the switch of a repository', () => {
     await waitFor(() => repos().crs.crs!.inbound_anomaly_threshold === 12 && repos().crs.crs!.paranoia_level === 2)
     await waitFor(() => !!byTestId('crs-threshold')?.textContent?.includes('angepasst'))
     expect(byTestId('crs-level')!.textContent).toContain('Stufe 2 von 4')
-    expect(byTestId('crs-level')!.textContent).toContain('in schild.yaml: 1')
+    expect(byTestId('crs-level')!.textContent).toContain('in der Konfiguration: 1')
     expect(byTestId('repository-threshold-hint')!.textContent).toContain('Schwelle von 12 Punkten')
     expect(byTestId('repository-explain')!.textContent).toContain('Ab 12 Punkten')
 
@@ -408,12 +409,12 @@ describe('the switch of a repository', () => {
     const { wrapper } = await mountApp('/settings/rules/crs')
     await waitFor(() => !!byTestId('repository-websites'))
     const text = () => byTestId('repository-websites')!.textContent ?? ''
-    expect(text()).toContain('Für 2 Websites gilt ein eigener Wert aus schild.yaml.')
+    expect(text()).toContain('Für 2 Websites gilt ein eigener Wert aus dem Caddyfile.')
     expect(text()).toContain('intern.example: „Aus“')
     expect(text()).toContain('shop.example: „Erkennen“')
     await click(segment('Aus'))
     await waitFor(() => text().includes('wirkt aber nicht'))
-    expect(text()).toContain('shop.example: „Erkennen“ in schild.yaml, wirkt aber nicht, solange der Schalter hier auf „Aus“ steht')
+    expect(text()).toContain('shop.example: „Erkennen“ im Caddyfile, wirkt aber nicht, solange der Schalter hier auf „Aus“ steht')
     expect(text()).toContain('intern.example: „Aus“')
     wrapper.unmount()
   })
@@ -533,10 +534,10 @@ describe('one rule', () => {
     wrapper.unmount()
   })
 
-  it('a rule disabled in schild.yaml says where to change it, and the API refuses (config_limit)', async () => {
+  it('a rule disabled in the configuration says where to change it, and the API refuses (config_limit)', async () => {
     const { wrapper } = await mountApp('/settings/rules/crs?rule=920350')
     await waitFor(() => !!byTestId('rule-switch'))
-    expect(byTestId('rule-switch')!.textContent).toContain('In schild.yaml ausgeschaltet')
+    expect(byTestId('rule-switch')!.textContent).toContain('Im Caddyfile ausgeschaltet')
     const sw = byTestId('rule-enable')!
     expect(sw.hasAttribute('disabled') || sw.getAttribute('data-disabled') !== null).toBe(true)
     const res = await fetch(`${BASE}/rules/crs/920350`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': mock.state.session.csrf_token! }, body: JSON.stringify({ disabled: false }) })

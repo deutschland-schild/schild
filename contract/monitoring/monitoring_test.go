@@ -180,7 +180,7 @@ func TestParseQuery(t *testing.T) {
 }
 
 func TestRings(t *testing.T) {
-	rs := Rings(config.DefaultKeepTenSecondsHours, config.DefaultKeepMinuteHours, config.DefaultKeepTenMinuteDays)
+	rs := Rings(6, 48, 14)
 	if rs[0].Slots() != 2160 || rs[1].Slots() != 2880 || rs[2].Slots() != 2016 {
 		t.Fatalf("slots %d %d %d", rs[0].Slots(), rs[1].Slots(), rs[2].Slots())
 	}

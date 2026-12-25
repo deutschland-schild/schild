@@ -96,7 +96,7 @@ Eine Regel gilt für den Pfad, den Schild sieht. Die App kann denselben Bereich 
 
 | Fall | Verhalten |
 | --- | --- |
-| Regel ungültig | beim Speichern abgelehnt; in der Datei: kein Start, wie bei `schild.yaml`, damit kein Bereich still offen steht |
+| Regel ungültig | beim Speichern abgelehnt; in der Datei: kein Start, wie bei jeder Einstellung im Caddyfile, damit kein Bereich still offen steht |
 | DNS für einen Namen fällt aus | letzte gute Adressen gelten bis zu 24 h weiter, danach zählt der Name nicht mehr (Tür zu); das Dashboard warnt |
 | Adresse wechselt | die Freigabe hinkt um das Prüfintervall nach, bei der Einrichtung zeigt das Dashboard den Abstand |
 | Regel läuft ab | die ganze Regel endet, eine Sperre öffnet also den Bereich; das Dashboard erinnert vorher daran |
@@ -122,7 +122,7 @@ Kein zusätzliches Passwort beim Speichern, wie bei den übrigen Aktionen des Da
 
 ## Datei, Dashboard, Agent
 
-**Zwei Herkünfte, keine Mischung.** Regeln aus `schild.yaml` stehen im Dashboard gesperrt ganz oben, Regeln aus Dashboard und API liegen im Speicher des Gateways und folgen darunter. So überschreibt niemand etwas still, und ein Deployment ändert keine Notfall-Regel.
+**Zwei Herkünfte, keine Mischung.** Regeln aus dem Caddyfile stehen im Dashboard gesperrt ganz oben, Regeln aus Dashboard und API liegen im Speicher des Gateways und folgen darunter. So überschreibt niemand etwas still, und ein Deployment ändert keine Notfall-Regel.
 
 **Agent-API:** `GET` und `PUT /agent/v0/access-rules`, beschrieben im OpenAPI-Dokument, das Schild selbst ausliefert, eigener Scope `access:write`. Ein Agent kann in Sekunden einen verwundbaren Pfad sperren; `expires` ist dabei Pflicht. Jede Änderung landet als Ereignis im Protokoll (wer, was, wann).
 
@@ -130,7 +130,7 @@ Kein zusätzliches Passwort beim Speichern, wie bei den übrigen Aktionen des Da
 
 ## Stufen
 
-**Stufe 1, sofort nutzbar:** `path`, `method`, `list`, `cidr`, `unless`; `block`, `allow`, `log`; `expires`; Listen mit DynDNS; `schild.yaml`, Dashboard mit Vorschau, API, Export für den Rollback.
+**Stufe 1, sofort nutzbar:** `path`, `method`, `list`, `cidr`, `unless`; `block`, `allow`, `log`; `expires`; Listen mit DynDNS; Caddyfile, Dashboard mit Vorschau, API, Export für den Rollback.
 
 **Stufe 2:** `country` und `bot` aus den lokalen Daten, Vorlagen je App, `challenge`.
 

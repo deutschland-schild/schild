@@ -35,3 +35,7 @@ Website operators need full visitor IP addresses locally to debug false positive
 
 - **Hashing visitor IPs everywhere locally:** Rejected because operators cannot troubleshoot false positives, configure allowlists, or perform Art. 17 erasure without knowing the IP.
 - **Sending hashed IPs in federated signals:** Rejected because the IPv4 space (`2^32`) is trivially reversible under any shared key.
+
+## Notes
+
+- **2026-12-24:** `gateway/internal/platform/redact` is `gateway/internal/lib/redact`; the decision stands.

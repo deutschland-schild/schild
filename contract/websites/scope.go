@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -18,10 +19,10 @@ import (
 // SchemaScope is the input schema of the website-scope vectors.
 const SchemaScope = "website-scope"
 
-// The scopes of a key of schild.yaml (x-scope in config/schild.schema.json)
+// The scopes of a setting (x-scope in config/settings.schema.json)
 // are ScopeGateway and ScopeWebsite.
 
-// Kinds of a key of schild.yaml.
+// Kinds of a setting.
 const (
 	KindObject = "object" // holds further keys
 	KindValue  = "value"  // one value: the first set layer holds
@@ -29,11 +30,7 @@ const (
 	KindItems  = "items"  // a list whose items name their website themselves
 )
 
-// SettingsBlock is the key of schild.yaml that holds the settings of single
-// websites, by website id.
-const SettingsBlock = "websites"
-
-// Setting is the scope and the kind of one key of schild.yaml.
+// Setting is the scope and the kind of one setting of the gateway.
 type Setting struct {
 	Path  string `json:"-"`
 	Scope string `json:"scope"`
@@ -41,21 +38,21 @@ type Setting struct {
 }
 
 var (
-	configOnce    sync.Once
-	configDoc     map[string]any
-	configLoadErr error
+	settingsOnce sync.Once
+	settingsDoc  map[string]any
+	settingsErr  error
 )
 
-func configSchema() (map[string]any, error) {
-	configOnce.Do(func() {
-		b, ok := schema.Files()[schema.ConfigSite+".schema.json"]
+func settingsSchema() (map[string]any, error) {
+	settingsOnce.Do(func() {
+		b, ok := schema.Files()[schema.Settings+".schema.json"]
 		if !ok {
-			configLoadErr = fmt.Errorf("websites: schema %s is not embedded", schema.ConfigSite)
+			settingsErr = fmt.Errorf("websites: schema %s is not embedded", schema.Settings)
 			return
 		}
-		configLoadErr = json.Unmarshal(b, &configDoc)
+		settingsErr = json.Unmarshal(b, &settingsDoc)
 	})
-	return configDoc, configLoadErr
+	return settingsDoc, settingsErr
 }
 
 // deref follows a reference into $defs of the same file. A reference to
@@ -111,11 +108,6 @@ func kindOf(doc, node map[string]any, path string) string {
 }
 
 func settingIn(doc map[string]any, path string) (Setting, bool) {
-	// The block websites holds the values of single websites. A key below it
-	// is named by its path in the settings of the gateway.
-	if strings.HasPrefix(path, SettingsBlock+".") {
-		return Setting{}, false
-	}
 	node, scope := doc, scopeOf(doc, "")
 	for _, key := range strings.Split(path, ".") {
 		next := below(node, key)
@@ -129,11 +121,10 @@ func settingIn(doc map[string]any, path string) (Setting, bool) {
 	return Setting{Path: path, Scope: scope, Kind: kindOf(doc, node, path)}, true
 }
 
-// SettingOf returns the scope and kind of a key of schild.yaml, named by its
-// keys joined with a dot (rules.crs.state). ok is false for a key schild.yaml
-// does not have.
+// SettingOf returns the scope and kind of a setting, named by its
+// keys joined with a dot (rules.crs.state). ok is false for a setting that does not exist.
 func SettingOf(path string) (Setting, bool) {
-	doc, err := configSchema()
+	doc, err := settingsSchema()
 	if err != nil {
 		return Setting{}, false
 	}
@@ -160,9 +151,6 @@ func settingsIn(doc map[string]any) []Setting {
 			n := deref(doc, p)
 			s = scopeOf(n, s)
 			out = append(out, Setting{Path: path, Scope: s, Kind: kindOf(doc, n, path)})
-			if path == SettingsBlock {
-				continue
-			}
 			walk(n, path, s)
 		}
 	}
@@ -170,11 +158,11 @@ func settingsIn(doc map[string]any) []Setting {
 	return out
 }
 
-// Settings lists every named key of schild.yaml with its scope and kind, in
+// Settings lists every setting with its scope and kind, in
 // the order of their paths. The keys of a map (behaviour.preset_limit_modes)
 // have no name and are not listed.
 func Settings() []Setting {
-	doc, err := configSchema()
+	doc, err := settingsSchema()
 	if err != nil {
 		return nil
 	}
@@ -320,9 +308,8 @@ type Client struct {
 	// Website: the host of the request resolves to a website. Without one
 	// only the lists of the operator match.
 	Website bool
-	// OperatorIP is the level of the matching own IP of the operator:
-	// none, no_block or bypass_waf.
-	OperatorIP         string
+	// OperatorIP is the level of the matching own IP of the operator.
+	OperatorIP         allow.Level
 	ManualBlock        bool
 	WebsiteIP          bool
 	WebsiteManualBlock bool
@@ -348,13 +335,13 @@ type Decision struct {
 // Decide applies the order of section 6: the first list that matches lets
 // the client through or stops it.
 func Decide(c Client) Decision {
-	operator := c.OperatorIP == "no_block" || c.OperatorIP == "bypass_waf"
+	operator := c.OperatorIP.Known()
 	website := c.Website && c.WebsiteIP
 	d := Decision{Action: "none", WAF: "evaluate", Counted: true, OwnNetworks: operator || website}
 	switch {
 	case operator:
 		d.Action, d.By, d.Counted, d.Allowlisted = "pass", ByOperatorIP, false, ScopeGateway
-		if c.OperatorIP == "bypass_waf" {
+		if c.OperatorIP == allow.BypassWAF {
 			d.WAF = "skip"
 		}
 	case c.ManualBlock:
@@ -384,13 +371,13 @@ func RunScopeVector(raw []byte) (any, error) {
 	case "scope":
 		s, ok := SettingOf(path)
 		if !ok {
-			return nil, schemaErr("schild.yaml has no key %s", path)
+			return nil, schemaErr("there is no setting %s", path)
 		}
 		return s, nil
 	case "value":
 		s, ok := SettingOf(path)
 		if !ok {
-			return nil, schemaErr("schild.yaml has no key %s", path)
+			return nil, schemaErr("there is no setting %s", path)
 		}
 		if s.Scope != ScopeWebsite {
 			return nil, schemaErr("%s has scope %s", path, s.Scope)
@@ -405,7 +392,8 @@ func RunScopeVector(raw []byte) (any, error) {
 	case "set":
 		return CheckSet(path, flag("clear"), strs(v["locked"])), nil
 	case "decide":
-		level, _ := v["operator_ip"].(string)
+		name, _ := v["operator_ip"].(string)
+		level, _ := allow.ParseLevel(name) // none is no level
 		return Decide(Client{Website: flag("website"), OperatorIP: level, ManualBlock: flag("manual_block"), WebsiteIP: flag("website_ip"),
 			WebsiteManualBlock: flag("website_manual_block"), GatewayBlock: flag("gateway_block"), WebsiteBlock: flag("website_block")}), nil
 	}

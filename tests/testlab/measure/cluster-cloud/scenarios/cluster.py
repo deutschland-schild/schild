@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Turns the cluster of the lab off or on again, for the comparison step of c20. TEST ONLY.
 
-    cluster.py off    `cluster.enabled: false` in /etc/schild/schild.yaml of every gateway, then a restart
-    cluster.py on     `cluster.enabled: true` again, then a restart
+    cluster.py off    `enabled off` in the block cluster of /etc/schild/Caddyfile on every gateway, then a restart
+    cluster.py on     `enabled on` again, then a restart
 
 Nothing else in the file changes. With the cluster off every gateway serves alone: it shares no block, no limit
 and no login. The balancer still spreads over all of them. `off` is for a measurement straight to the gateways
@@ -18,10 +18,15 @@ MODE = sys.argv[1] if len(sys.argv) > 1 else ""
 if MODE not in ("off", "on"):
     raise SystemExit("cluster.py off | on")
 R = Results("cluster-" + MODE)
-WANT = "false" if MODE == "off" else "true"
-# the key `enabled` of the block `cluster:` only, whatever follows in the block
-EDIT = ("sed -i '/^cluster:/,/^[^ ]/ s/^\\( *enabled:\\) .*/\\1 %s/' /etc/schild/schild.yaml && "
-        "sed -n '/^cluster:/,/^[^ ]/p' /etc/schild/schild.yaml | grep -c 'enabled: %s' && systemctl restart schild; systemctl is-active schild" % (WANT, WANT))
+EDIT = """python3 - <<'E' && systemctl restart schild; systemctl is-active schild
+import re
+path = "/etc/schild/Caddyfile"
+text, n = re.subn(r"(?m)^(\\t\\tcluster \\{\\n\\t\\t\\tenabled) \\w+$", r"\\1 %s", open(path).read())
+if n == 1:
+    with open(path, "w") as f:
+        f.write(text)
+    print("written")
+E""" % MODE
 
 
 def ready(g):
@@ -35,8 +40,8 @@ def ready(g):
 
 def main():
     out = each(GATEWAYS, lambda g: ssh(g["ip"], EDIT, 60)[1].split())
-    R.check("cl.01", "cluster.enabled: %s written on every gateway (one line changed) and schild restarted" % WANT,
-            all(x == ["1", "active"] for x in out), {"per_gateway": out})
+    R.check("cl.01", "cluster.enabled %s written on every gateway and schild restarted" % MODE,
+            all(x == ["written", "active"] for x in out), {"per_gateway": out})
     end, h, w = now() + 180, [], []
     while now() < end:
         h = each(GATEWAYS, ready)
@@ -44,7 +49,7 @@ def main():
         if all(x == 200 for x in h + w):
             break
         time.sleep(3)
-    R.check("cl.02", "every gateway is ready again (listen.health) and serves the website", all(x == 200 for x in h + w),
+    R.check("cl.02", "every gateway is ready again (health_listen) and serves the website", all(x == 200 for x in h + w),
             {"listen_health": h, "website_port": w})
     st = each(GATEWAYS, lambda g: ssh(g["ip"], "schild cluster status")[1])
     R.check("cl.03", "`schild cluster status` on gw-1 and on the last gateway after the change", "info",

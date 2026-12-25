@@ -7,10 +7,10 @@
 # here as planned parts for their own tests. Since D72 the schild gateway has
 # no network features: it sits on `sites` only and never talks to them.
 #
-#   make testlab-secrets            # TEST ONLY keys, test CA, geo fixture (once)
-#   make testlab-up PROFILE=t0      # users, then the stack (waits for health)
-#   make smoke PROFILE=t0           # end-to-end proof, report in results/runs/
-#   make testlab-down PROFILE=t0
+#   mise run //tests/testlab:test-keys            # TEST ONLY keys, test CA, geo fixture (once)
+#   mise run //tests/testlab:up t0      # users, then the stack (waits for health)
+#   mise run //tests/testlab:smoke t0           # end-to-end proof, report in results/runs/
+#   mise run //tests/testlab:down t0
 #
 # All networks are internal (no route out) except mgmt, which only the gateway
 # joins to publish the dashboards on 127.0.0.1. Subnets are fixed inside
@@ -20,7 +20,7 @@
 # Project name: schild-testlab-t0.
 name: schild-testlab-t0
 
-x-ca: &ca "./secrets/ca.pem:/etc/schild-ca/ca.pem:ro"
+x-ca: &ca "./testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"
 
 x-lab: &lab
   image: schild-lab:dev
@@ -139,15 +139,16 @@ services:
   schild-api:
     image: schild:dev
     environment:
-      SCHILD_CONFIG: /etc/schild/schild.yaml
+      SCHILD_CONFIG: /etc/schild/Caddyfile
       SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: start with test keys and the test CA (D24 preflight)
       SCHILD_DASHBOARD_ANY_INTERFACE: "1"    # TEST LAB ONLY: dashboard on 0.0.0.0 inside internal Docker network (D114)
+      SCHILD_METRICS_ANY_INTERFACE: "1"      # TEST LAB ONLY: metrics on 0.0.0.0 inside internal Docker network
       SCHILD_EVENTS_NDJSON_DIR: /var/lib/schild/export   # evaluator input (TEST LAB only)
       SCHILD_LOG_FORMAT: json
       SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
     volumes:
       - ./config/t0/api:/etc/schild:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
     networks: [sites]                      # D72: no federation, the gateway talks to no lab or relay
@@ -201,15 +202,16 @@ services:
     profiles: ["t12"]
     network_mode: "service:front-api"
     environment:
-      SCHILD_CONFIG: /etc/schild/schild.yaml
+      SCHILD_CONFIG: /etc/schild/Caddyfile
       SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: start with test keys and the test CA (D24 preflight)
       SCHILD_DASHBOARD_ANY_INTERFACE: "1"    # TEST LAB ONLY: dashboard on 0.0.0.0 inside internal Docker network (D114)
+      SCHILD_METRICS_ANY_INTERFACE: "1"      # TEST LAB ONLY: metrics on 0.0.0.0 inside internal Docker network
       SCHILD_EVENTS_NDJSON_DIR: /var/lib/schild/export
       SCHILD_LOG_FORMAT: json
       SCHILD_LOG_LEVEL: ${SCHILD_LOG_LEVEL:-info}
     volumes:
       - ./config/t0/api-t12:/etc/schild:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-api-t12:/var/lib/schild
       - export-api-t12:/var/lib/schild/export
     depends_on: { front-api: { condition: service_started } }
@@ -218,13 +220,13 @@ services:
   # ---- three labs of three operators (planned part, lab-side tests only) -----
   lab-a:
     <<: *lab
-    volumes: ["./config/t0/lab-a:/etc/schild-lab:ro", "./secrets/labs/lab-a:/run/schild-lab:ro", *ca, "labdata-a:/var/lib/schild-lab"]
+    volumes: ["./config/t0/lab-a:/etc/schild-lab:ro", "./testkeys/labs/lab-a:/run/schild-lab:ro", *ca, "labdata-a:/var/lib/schild-lab"]
   lab-b:
     <<: *lab
-    volumes: ["./config/t0/lab-b:/etc/schild-lab:ro", "./secrets/labs/lab-b:/run/schild-lab:ro", *ca, "labdata-b:/var/lib/schild-lab"]
+    volumes: ["./config/t0/lab-b:/etc/schild-lab:ro", "./testkeys/labs/lab-b:/run/schild-lab:ro", *ca, "labdata-b:/var/lib/schild-lab"]
   lab-c:
     <<: *lab
-    volumes: ["./config/t0/lab-c:/etc/schild-lab:ro", "./secrets/labs/lab-c:/run/schild-lab:ro", *ca, "labdata-c:/var/lib/schild-lab"]
+    volumes: ["./config/t0/lab-c:/etc/schild-lab:ro", "./testkeys/labs/lab-c:/run/schild-lab:ro", *ca, "labdata-c:/var/lib/schild-lab"]
 
   # ---- two relays (planned part, lab-side tests only) -------------------------
   relay-1:
@@ -255,7 +257,7 @@ services:
     entrypoint: ["/usr/local/bin/smoke"]
     command:
       - -profile=t0
-      - -sites=api=http://stripper-api:8080|http://schild-api:8788|/export/api|observe
+      - -sites=api=http://stripper-api:8080|http://gateway:18788|/export/api|observe
       - -labs=lab-a=http://lab-a:8789|https://lab-a:7444,lab-b=http://lab-b:8789|https://lab-b:7444,lab-c=http://lab-c:8789|https://lab-c:7444
       - -relays=relay-1=http://relay-1:7480,relay-2=http://relay-2:7480
       - -approvers=1

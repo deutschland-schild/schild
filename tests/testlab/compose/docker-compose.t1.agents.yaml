@@ -1,10 +1,10 @@
 # MVP-11 agent lab: overlay for profile t1 (server check and agents).
 #
 #   docker compose -p schild-testlab-t1 -f docker-compose.t1.yaml -f docker-compose.t1.agents.yaml ...
-#   (make testlab-up PROFILE=t1, on by default; scripts/agent-smoke.sh)
+#   (mise run //tests/testlab:up t1, on by default; scripts/agent-smoke.sh)
 #
 # The gateway is schild-api (site "api", node_name site-api). This overlay
-#   - switches its config to config/t1/api-agents (host_check with the agent
+#   - switches its config to config/t1/api-agents/Caddyfile (the server check with the agent
 #     listener on :8790, test-agent-a enrolled and test-agent-c revoked by
 #     public key) and mounts the listener's TLS key pair and the report dir
 #     (read-only, as on a real gateway host);
@@ -20,10 +20,10 @@
 # The app VMs run the schild-agent binary and gw-host-check the schild binary,
 # both from the schild:dev image (image volume), so the test lab never builds
 # them. schild-agent is not part of the first gateway version (D60b): build
-# that image with `make gateway-image AGENT=1` for this scenario. Canary values: internal/hostcanary
+# that image with `mise run //gateway:image:build --agent` for this scenario. Canary values: internal/hostcanary
 # (compose/agents_test.go keeps this file in sync).
 
-x-ca: &ca "./secrets/ca.pem:/etc/schild-ca/ca.pem:ro"
+x-ca: &ca "./testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"
 
 x-schild-bin: &schildbin
   type: image
@@ -42,7 +42,7 @@ x-app-vm: &appvm
 x-app-vm-env: &appvmenv
   SCHILD_AGENT_GATEWAY: https://schild-api:8790
   SCHILD_AGENT_GATEWAY_NAME: site-api   # node_name of schild-api (Enrolment.gateway_name)
-  SCHILD_AGENT_INTERVAL: 5m             # = host_check.agents.interval_minutes of schild-api
+  SCHILD_AGENT_INTERVAL: 5m             # = servercheck.agents.interval_minutes of schild-api
   SCHILD_AGENT_PIN_FILE: /etc/schild-testlab/gateway.pin
   SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: agents with test keys (D24 preflight)
   SCHILD_LOG_FORMAT: json
@@ -61,8 +61,8 @@ services:
   schild-api:
     volumes: !override
       - ./config/t1/api-agents:/etc/schild:ro
-      - ./secrets/sites/api/agent-tls:/run/schild/agent-tls:ro
-      - ./secrets/geo:/usr/share/schild/geo-fixture:ro
+      - ./testkeys/sites/api/agent-tls:/run/schild/agent-tls:ro
+      - ./testkeys/geo:/var/lib/schild/geo:ro
       - data-api:/var/lib/schild
       - export-api:/var/lib/schild/export
       - hostcheck-api:/var/lib/schild/host-check:ro
@@ -103,7 +103,7 @@ services:
       APP_VM_MODE: agent
     volumes:
       - *schildbin
-      - ./secrets/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
+      - ./testkeys/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
       - agentstate-app-vm:/var/lib/schild-agent
 
   app-revoked:
@@ -115,7 +115,7 @@ services:
       APP_VM_SERVICES: sshd
     volumes:
       - *schildbin
-      - ./secrets/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
+      - ./testkeys/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
       - agentstate-app-revoked:/var/lib/schild-agent
 
   app-unenrolled:
@@ -129,8 +129,8 @@ services:
       SCHILD_AGENT_KEYID: test-agent-b
     volumes:
       - *schildbin
-      - ./secrets/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
-      - ./secrets/agents/app-unenrolled/agent.key:/etc/schild-testlab/agent.key:ro
+      - ./testkeys/sites/api/agent-tls/pin:/etc/schild-testlab/gateway.pin:ro
+      - ./testkeys/agents/app-unenrolled/agent.key:/etc/schild-testlab/agent.key:ro
 
   # One-shot phases of the agent smoke (scripts/agent-smoke.sh runs them).
   # inet with a fixed load-generator address (trusted proxy of schild-api),
@@ -146,7 +146,7 @@ services:
       SMOKE_PASSWORD: ${SMOKE_PASSWORD:-}
       SMOKE_SETUP_CODE_API: ${SMOKE_SETUP_CODE_API:-}
     volumes:
-      - ./secrets/sites/api/agent-tls/pin:/run/agent-tls/pin:ro
+      - ./testkeys/sites/api/agent-tls/pin:/run/agent-tls/pin:ro
       - labdata-a:/scan/lab-a:ro
       - labdata-b:/scan/lab-b:ro
       - labdata-c:/scan/lab-c:ro

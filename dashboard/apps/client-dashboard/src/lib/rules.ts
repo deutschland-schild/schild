@@ -75,7 +75,7 @@ export function crsSettingsText(level: number, threshold: number): string {
   return `Stufe ${level}, sperrt ab ${threshold} Punkten`
 }
 
-/** The dashboard set a value that differs from schild.yaml. */
+/** The dashboard set a value that differs from the configuration. */
 export function crsSettingsChanged(c: NonNullable<RuleRepository['crs']>): { level: boolean, threshold: boolean } {
   return { level: c.paranoia_level !== c.config_paranoia_level, threshold: c.inbound_anomaly_threshold !== c.config_inbound_anomaly_threshold }
 }
@@ -96,12 +96,12 @@ export function effectText(r: Pick<RuleRepository, 'id' | 'state' | 'effect' | '
 
 /**
  * The websites that have a state of their own for this repository (D110), one line each. The value
- * comes from schild.yaml, so the line names the file and offers no switch. A website cannot bring back
+ * comes from the Caddyfile, so the line names the file and offers no switch. A website cannot bring back
  * a repository the gateway has off: the line says so in place of a state that does nothing.
  */
 export function websiteStateLines(r: Pick<RuleRepository, 'state' | 'websites'>): { website: string, text: string }[] {
   return (r.websites ?? []).map((w) => {
-    if (w.state !== 'off' && r.state === 'off') return { website: w.website, text: `„${REPOSITORY_STATES[w.state].label}“ in schild.yaml, wirkt aber nicht, solange der Schalter hier auf „${REPOSITORY_STATES.off.label}“ steht` }
+    if (w.state !== 'off' && r.state === 'off') return { website: w.website, text: `„${REPOSITORY_STATES[w.state].label}“ im Caddyfile, wirkt aber nicht, solange der Schalter hier auf „${REPOSITORY_STATES.off.label}“ steht` }
     if (w.state === 'block' && w.effect === 'would_block') return { website: w.website, text: `„${REPOSITORY_STATES.block.label}“, im Testprofil wird nichts gesperrt` }
     return { website: w.website, text: `„${REPOSITORY_STATES[w.state].label}“` }
   })
@@ -115,11 +115,12 @@ export const REPOSITORY_EFFECT: Record<RuleEffect, { label: string, tone: Status
   off: { label: 'Aus', tone: 'neutral' },
 }
 
-/** Who set the switch, when it is not schild.yaml or the default. */
+/** Who set the switch, when it is not the default. A state in the Caddyfile can only be changed there. */
 export function ownerText(r: Pick<RuleRepository, 'state_source' | 'state_set_at' | 'state_set_by'>): string | null {
   const when = r.state_set_at ? `, ${formatRelative(r.state_set_at)}` : ''
   if (r.state_source === 'agent') return `Über Agent „${r.state_set_by?.label ?? 'ohne Namen'}“ gesetzt${when}.`
   if (r.state_source === 'dashboard') return `Hier im Dashboard gesetzt${when}.`
+  if (r.state_source === 'config') return 'Steht im Caddyfile und lässt sich nur dort ändern.'
   return null
 }
 
@@ -152,7 +153,7 @@ export const RULE_STATUS: Record<RuleStatus, { label: string, tone: StatusTone, 
 export const RULE_STATUS_ORDER: RuleStatus[] = ['settling', 'active', 'disabled']
 
 export const DISABLED_BY: Record<NonNullable<Rule['disabled_by']>, string> = {
-  config: 'in schild.yaml',
+  config: 'in der Konfiguration',
   dashboard: 'im Dashboard',
   agent: 'über einen Agenten',
 }
@@ -292,7 +293,7 @@ export function ruleFileName(r: Pick<Rule, 'id' | 'repository'>): string {
 
 /** A decision on a rule in one line: "Ausgeschaltet im Dashboard, vor 2 Stunden". */
 export function decisionText(d: RuleDecision): string {
-  const by = d.by === 'agent' ? `über Agent „${d.token?.label ?? 'ohne Namen'}“` : d.by === 'config' ? 'in schild.yaml' : 'im Dashboard'
+  const by = d.by === 'agent' ? `über Agent „${d.token?.label ?? 'ohne Namen'}“` : d.by === 'config' ? DISABLED_BY.config : 'im Dashboard'
   const when = d.at ? `, ${formatRelative(d.at)}` : ''
   return `Ausgeschaltet ${by}${when}`
 }

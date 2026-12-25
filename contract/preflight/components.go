@@ -6,29 +6,12 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 )
 
-// Site checks schild.yaml: every agent key that is not revoked (host_check,
-// v0.3) and the trusted CAs of the process. The gateway holds no signing key
-// (D72).
-func Site(cfg *config.Site) *Report {
+// Gateway checks the trusted CAs of the process of schild. The gateway holds no signing key (D72).
+// The keys and certificates in its settings belong to its modules, which add theirs.
+func Gateway() *Report {
 	r := New("schild")
-	r.Site(cfg)
-	return r
-}
-
-// Site adds the checks of schild.yaml to r.
-func (r *Report) Site(cfg *config.Site) {
-	if hc := cfg.HostCheck; hc != nil {
-		for _, k := range hc.Agents.Keys {
-			if k.Revoked {
-				continue
-			}
-			r.PublicKey("host_check.agents.keys", k.KeyID, k.PublicKey)
-		}
-	}
-	if cfg.Dashboard.TLS.CertFile != "" {
-		r.ServingCert("dashboard.tls.cert_file", cfg.Dashboard.TLS.CertFile)
-	}
 	r.TrustAnchors()
+	return r
 }
 
 // Lab checks lab.yaml: the lab's signing keys, the admitted site keys,

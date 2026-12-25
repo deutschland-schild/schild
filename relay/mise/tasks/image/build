@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Docker image schild-relay"
+#USAGE flag "--tag <tag>" default="dev" help="Tag of the image"
+set -euo pipefail
+
+docker build -f Dockerfile -t "schild-relay:$usage_tag" ..

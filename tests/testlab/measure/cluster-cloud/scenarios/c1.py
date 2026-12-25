@@ -24,7 +24,7 @@ def health(g):
 def main():
     h = each(GATEWAYS, health)
     w = each(GATEWAYS, lambda g: get(g["ip"], "/.schild/readyz", claim="198.18.0.1"))
-    R.check("1.01", "every gateway answers 200 on listen.health and on /.schild/readyz of the website port (TLS, PROXY header)",
+    R.check("1.01", "every gateway answers 200 on health_listen and on /.schild/readyz of the website port (TLS, PROXY header)",
             all(x == 200 for x in h + w), {"listen_health": h, "website_port": w})
 
     ver = each(GATEWAYS, lambda g: ssh(g["ip"], "dpkg-query -W -f '${Version}' schild; echo; sha256sum /usr/bin/schild | cut -d' ' -f1; hostname; nproc; "
@@ -56,7 +56,7 @@ def main():
             all(not r for r in reasons), {"baseline_state": [(o.get("baseline") or {}).get("state") for o in ov], "reasons": reasons,
                                           "config_of_the_members_as_gw_1_sees_them": {m.get("name", "?"): m.get("config") for m in G[0].get("members", [])},
                                           "shared_state_as_gw_1_sees_it": {m.get("name", "?"): m.get("shared_state") for m in G[0].get("members", [])}},
-            "listen.health differs from gateway to gateway in this setup (the private address of each); see the report")
+            "health_listen and cluster.listen differ from gateway to gateway in this setup; the comparison leaves both out")
 
     # through the balancer: HTTPS, 48 requests on new connections
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)

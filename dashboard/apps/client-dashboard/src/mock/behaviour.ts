@@ -254,7 +254,7 @@ export function behaviourHandlers(t: BehaviourHandlerTools): HttpHandler[] {
       const b = state()
       const idx = b.limits.findIndex(l => l.id === params.limit_id)
       if (idx < 0) return problem(404, 'not_found', 'Limit nicht gefunden')
-      if (b.limits[idx]!.source !== 'dashboard') return problem(409, 'config_limit', 'Dieses Limit steht in schild.yaml oder einer Voreinstellung')
+      if (b.limits[idx]!.source !== 'dashboard') return problem(409, 'config_limit', 'Dieses Limit ist voreingestellt oder steht in der Konfiguration (rate_limits beim Modul behaviour) und lässt sich nur dort ändern.')
       const errors = validateLimit(body, false)
       if (errors.length) return problem(400, 'invalid', 'Ungültige Eingabe', errors)
       b.limits[idx] = toLimit(b.limits[idx]!.id, body, b.limits[idx])
@@ -264,7 +264,7 @@ export function behaviourHandlers(t: BehaviourHandlerTools): HttpHandler[] {
       const b = state()
       const idx = b.limits.findIndex(l => l.id === params.limit_id)
       if (idx < 0) return problem(404, 'not_found', 'Limit nicht gefunden')
-      if (b.limits[idx]!.source !== 'dashboard') return problem(409, 'config_limit', 'Dieses Limit steht in schild.yaml oder einer Voreinstellung')
+      if (b.limits[idx]!.source !== 'dashboard') return problem(409, 'config_limit', 'Dieses Limit ist voreingestellt oder steht in der Konfiguration (rate_limits beim Modul behaviour) und lässt sich nur dort ändern.')
       b.limits.splice(idx, 1)
       return new HttpResponse(null, { status: 204 })
     })),

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Website on http://localhost:3000"
+#MISE depends=[':install']
+#MISE raw=true
+set -euo pipefail
+
+npm run dev

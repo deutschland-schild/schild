@@ -27,7 +27,7 @@ client ──POST /v0/submit──► ingest ──group commit──► queue (
 | --- | --- | --- |
 | ingest | `0.0.0.0:7443` (TLS if `tls` is set) | `POST /v0/submit`, `GET /healthz`, `GET /readyz` |
 | feed | `0.0.0.0:7444` (TLS if `tls` is set) | `GET /v0/stream`, `GET /v0/bundles/<channel>/<v>.json`, `GET /v0/checkpoint`, `GET /v0/collecting` (peers only, signed request), `POST /v0/signatures`, `GET /v0/log?from=&limit=`, `GET /healthz`, `GET /readyz` |
-| dashboard | `127.0.0.1:8789` | UI (embedded, `make ui`), `/api/v0/...` (lab-dashboard.openapi.yaml), `GET /healthz` |
+| dashboard | `127.0.0.1:8789` | UI (embedded, `mise run //dashboard:build`), `/api/v0/...` (lab-dashboard.openapi.yaml), `GET /healthz` |
 | metrics | `127.0.0.1:9102` | `GET /metrics`, `GET /healthz` |
 
 ## Commands
@@ -110,7 +110,7 @@ Security: localhost sessions (loopback peer and loopback `Host`, no proxy header
 
 ## Tests
 
-`make lab-test` (gofmt, vet, release build, short tests), `cd lab && go test ./...` (full, includes the 10k-client burst), `make lab-bench`, `make lab-smoke` (native binaries: 3 labs with TLS and peers, relay, client, watcher), `make lab-docker-smoke` (same with the images on the internal network `10.66.33.0/24`).
+`mise run //lab:test` (gofmt, vet, release build, short tests), `cd lab && go test ./...` (full, includes the 10k-client burst), `mise run //lab:bench`, `mise run //lab:smoke` (native binaries: 3 labs with TLS and peers, relay, client, watcher), `mise run //lab:smoke:docker` (same with the images on the internal network `10.66.33.0/24`).
 
 ## Data
 

@@ -25,6 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/lab/internal/queue"
@@ -66,7 +67,7 @@ func signal(actionSig string, score int, at time.Time) *msg.Signal {
 	return &msg.Signal{Schema: msg.SchemaSignal, ID: msg.NewID(), Kind: "tip", TimeBucket: msg.TimeBucket(at, 5), ActionSig: actionSig,
 		RequestSig: msg.RequestSig(msg.RequestShape{Method: "POST", PathTemplate: "/wp-login.php", ParamNames: []string{"log", "pwd"}, ContentType: "application/x-www-form-urlencoded", RuleIDs: []int{930120, 949110}}),
 		WAFRules:   []int{930120, 949110}, Score: score, Category: "wordpress-login-bruteforce",
-		Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: "hosting", Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "python-requests", Major: 2}}
+		Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: netclass.Hosting, Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "python-requests", Major: 2}}
 }
 
 func seal(t testing.TB, s dsse.Signer, payload any) json.RawMessage {
@@ -419,7 +420,7 @@ func TestBurstAckLatency(t *testing.T) {
 	if testing.Short() {
 		// Its bounds are latencies and accept rates under load; on a shared CI
 		// runner they failed without a change in the code (2026-11-20). It runs
-		// with make test-full, or in short mode when SCHILD_BENCH_CLIENTS is set.
+		// with mise run test --full, or in short mode when SCHILD_BENCH_CLIENTS is set.
 		if os.Getenv("SCHILD_BENCH_CLIENTS") == "" {
 			t.Skip("load test: skipped in short mode")
 		}
@@ -490,12 +491,12 @@ func TestBurstAckLatency(t *testing.T) {
 				// every goroutine. Then the run is reported as skipped,
 				// with both numbers, never as passed.
 				//
-				// Short mode (make test, CI) never judges it: on a shared
+				// Short mode (mise run test, CI) never judges it: on a shared
 				// runner the same commit measured above and below 50 ms
-				// with a scheduler lateness under the limit. make test-full
+				// with a scheduler lateness under the limit. mise run test --full
 				// on a quiet machine judges the bound.
 				if testing.Short() {
-					t.Skipf("lab ack p99 %.1f ms > 50 ms not judged in short mode (scheduler lateness p99 %s); judge it with make test-full on a quiet machine",
+					t.Skipf("lab ack p99 %.1f ms > 50 ms not judged in short mode (scheduler lateness p99 %s); judge it with mise run test --full on a quiet machine",
 						srv.P99, late.Round(time.Microsecond))
 				}
 				if late > overloadedLateness {

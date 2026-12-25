@@ -3,7 +3,7 @@
 
 contracts-check (Go) and crosscheck.py (Python) then have to agree on them:
 addresses in every spelling, next to each other and inside texts, states of
-every action, calls over several minutes, and rows of every age. Part of `make contracts-fuzz`.
+every action, calls over several minutes, and rows of every age. Part of `mise run //contract:fuzz`.
 """
 
 import argparse

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import type { AgentAPIState, AgentTokenInfo } from '../src/api/agentapi'
+import type { AgentAPISwitch, AgentTokenInfo } from '../src/api/agentapi'
 import getFixture from '../../../../contracts/api/fixtures/client/getAgentAPI.json'
 import callsFixture from '../../../../contracts/api/fixtures/client/listAgentCalls.json'
 import setFixture from '../../../../contracts/api/fixtures/client/setAgentAPI.json'
@@ -33,14 +33,14 @@ afterEach(() => {
 afterAll(() => mock.server.close())
 
 const BASE = 'http://dashboard.schild.test/api/v0'
-const state = getFixture as AgentAPIState
+const state = getFixture as AgentAPISwitch
 const tokens = callsFixture.tokens as AgentTokenInfo[]
 const NOW = Date.parse('2026-11-21T12:00:00Z')
 
 describe('Agent-API copy and helpers', () => {
   it('names on, off and a listener that did not open', () => {
     expect(agentApiStatus(state)).toEqual({ kind: 'on', tone: 'success', label: 'An' })
-    expect(agentApiStatus(setFixture as AgentAPIState)).toEqual({ kind: 'off', tone: 'neutral', label: 'Aus' })
+    expect(agentApiStatus(setFixture as AgentAPISwitch)).toEqual({ kind: 'off', tone: 'neutral', label: 'Aus' })
     expect(agentApiStatus({ enabled: true, listening: false })).toEqual({ kind: 'not_open', tone: 'warning', label: AGENT_API_COPY.notOpen })
     // Off wins: a closed listener is what off means.
     expect(agentApiStatus({ enabled: false, listening: false }).kind).toBe('off')
@@ -88,7 +88,7 @@ describe('Agent-API copy and helpers', () => {
     expect(needsConfirm(s, { enabled: false })).toBe(true)
     expect(needsConfirm({ ...s, firewall_tokens: 0 }, { enabled: false })).toBe(false)
     expect(needsConfirm({ ...s, enabled: false }, { enabled: true })).toBe(false)
-    // A reset counts by what schild.yaml gives back.
+    // A reset counts by what the configuration gives back.
     expect(needsConfirm(s, { reset: true })).toBe(false)
     expect(needsConfirm({ ...s, config_enabled: false }, { reset: true })).toBe(true)
     expect(needsConfirm({ enabled: false, config_enabled: false, firewall_tokens: 1 }, { reset: true })).toBe(false)
@@ -100,9 +100,9 @@ describe('Agent-API copy and helpers', () => {
     expect(all).not.toMatch(/\b(geschützt|sicher|gefährlich|dringend)\b/i)
     expect(all).not.toMatch(/\bSie\b(?! lauscht)|\bIhr(e|en)?\b/)
     expect(all).not.toMatch(/[—–]/)
-    expect(AGENT_API_COPY.reset).toBe('Wert aus schild.yaml einsetzen')
-    expect(configText(true)).toBe('In schild.yaml steht an.')
-    expect(configText(false)).toBe('In schild.yaml steht aus.')
+    expect(AGENT_API_COPY.reset).toBe('Wert aus der Konfiguration einsetzen')
+    expect(configText(true)).toBe('In der Konfiguration steht „An“.')
+    expect(configText(false)).toBe('In der Konfiguration steht „Aus“.')
   })
 
   it('shows the commands of the docs and links to the setup', () => {
@@ -124,7 +124,7 @@ describe('the mock switches the agent API like the gateway', () => {
   it('serves the shape of the contract fixtures', async () => {
     const st = await (await fetch(`${BASE}/agent-api`)).json()
     expect(Object.keys(st).sort()).toEqual(Object.keys(getFixture).sort())
-    expect(st).toMatchObject({ enabled: true, config_enabled: true, state_source: 'config', listening: true, active_tokens: 2, firewall_tokens: 1, updated_at: null, actor: null })
+    expect(st).toMatchObject({ enabled: true, config_enabled: true, source: 'config', listening: true, active_tokens: 2, firewall_tokens: 1, updated_at: null, actor: null })
     const log = await (await fetch(`${BASE}/agent-api/calls?limit=1`)).json()
     expect(Object.keys(log).sort()).toEqual(Object.keys(callsFixture).sort())
     expect(log.tokens).toHaveLength(3)
@@ -143,10 +143,10 @@ describe('the mock switches the agent API like the gateway', () => {
 
   it('stores the value of the dashboard and gives the switch back with reset', async () => {
     let st = await (await put({ enabled: false })).json()
-    expect(st).toMatchObject({ enabled: false, config_enabled: true, state_source: 'dashboard', listening: false, actor: 'admin' })
+    expect(st).toMatchObject({ enabled: false, config_enabled: true, source: 'dashboard', listening: false, actor: 'admin' })
     expect(st.updated_at).toMatch(/^20\d\d-/)
     st = await (await put({ reset: true })).json()
-    expect(st).toMatchObject({ enabled: true, state_source: 'config', listening: true, updated_at: null, actor: null })
+    expect(st).toMatchObject({ enabled: true, source: 'config', listening: true, updated_at: null, actor: null })
   })
 
   it('answers 409 conflict when the listener does not open, and leaves the switch as it was', async () => {
@@ -210,7 +210,7 @@ describe('Agent-API card on Einstellungen', () => {
     expect(bodyText()).toContain(AGENT_API_COPY.savedOff)
   })
 
-  it('switches off straight away without a firewall token, and offers the value of schild.yaml after', async () => {
+  it('switches off straight away without a firewall token, and offers the value of the configuration after', async () => {
     mock.state.agentApi.tokens = mock.state.agentApi.tokens.filter(t => t.scope !== 'firewall:sync')
     await openCard()
     await click(byTestId('agent-api-switch'))
@@ -221,7 +221,7 @@ describe('Agent-API card on Einstellungen', () => {
     expect(byTestId('agent-api-reset')!.textContent!.trim()).toBe(AGENT_API_COPY.reset)
     expect(byTestId('agent-api-source')!.textContent).toContain('Im Dashboard eingestellt')
     expect(byTestId('agent-api-source')!.textContent).toContain('von admin')
-    expect(byTestId('agent-api-source')!.textContent).toContain('In schild.yaml steht an.')
+    expect(byTestId('agent-api-source')!.textContent).toContain('In der Konfiguration steht „An“.')
 
     await click(byTestId('agent-api-reset'))
     await waitFor(() => mock.state.agentApi.override === null)
@@ -258,9 +258,9 @@ describe('Agent-API card on Einstellungen', () => {
     expect(mock.state.agentApi.override!.enabled).toBe(false)
   })
 
-  it('offers no switch when schild.yaml has the agent API off', () => {
+  it('offers no switch when the configuration has the agent API off', () => {
     const view = agentApiView({ configEnabled: false, override: { enabled: true, updated_at: '2026-11-21T10:00:00Z', actor: 'admin' }, listen: '127.0.0.1:8789', portBusy: false, tokens: [] }, Date.now())
-    expect(view).toMatchObject({ enabled: false, config_enabled: false, state_source: 'config', updated_at: null, listening: false })
-    expect(AGENT_API_COPY.lockedText).toContain('agent_api.enabled: false')
+    expect(view).toMatchObject({ enabled: false, config_enabled: false, source: 'config', updated_at: null, listening: false })
+    expect(AGENT_API_COPY.lockedText).toContain('enabled: false beim Modul agentapi')
   })
 })

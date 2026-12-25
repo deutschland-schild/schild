@@ -1,0 +1,49 @@
+# Caddyfile of the Schild Gateway for the Docker quickstart "schild as your
+# Caddy" (compose.yaml next to this file). schild is Caddy with the WAF module
+# built in: it serves the sites of your own Caddyfile, imported at the end of
+# this file, and listens on the ports it says (80 and 443).
+#
+# Caddy takes one block of global options only. When your own Caddyfile starts
+# with such a block, "{ ... }", copy the block "schild { ... }" into it and
+# delete the global options here.
+#
+# Changes take effect with: docker compose exec schild schild reload
+# All settings: https://deutschland-schild.de/doku
+{
+	schild {
+		# The name of this gateway in the dashboard and in the logs.
+		node_name quickstart
+
+		# Inside the container both listen on every address, because Docker
+		# publishes their ports. compose.yaml publishes them on the loopback of
+		# the host only: never change that to a public address.
+		dashboard {
+			listen 0.0.0.0:8788
+		}
+		agentapi {
+			listen 0.0.0.0:8789
+		}
+
+		# Every rule repository has its own switch: off, detect (record only)
+		# or block. By default the OWASP CRS and your own rules block, CrowdSec
+		# rules only detect. For a careful start with a sensitive application,
+		# switch the CRS to detect in the dashboard ("Regeln") for a few days,
+		# then to block. What you set here is fixed, the dashboard shows it.
+	}
+}
+
+# Your Caddyfile, mounted read-only into the container. Every site that reaches
+# a backend needs the line "import schild"; schild refuses to start otherwise.
+# "schild ingress validate" lists the sites.
+import /etc/caddy/Caddyfile
+
+# Certificates and the ACME account lie in /var/lib/schild/caddy, in schild's
+# own volume. It starts as a copy of Caddy's storage (/data/caddy of the caddy
+# image), so nothing is issued again and Caddy's volume stays as it is for the
+# way back. A "storage" option in your global options comes first.
+
+# The server check runs on the host, not in the container, and reads only. Set
+# it up once (docs: "Server-Check einrichten"):
+#   docker cp <container>:/usr/local/bin/schild /tmp/schild
+#   sudo /tmp/schild check install
+# and remove the "#" of the server check lines in compose.yaml.

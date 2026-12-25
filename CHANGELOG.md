@@ -4,6 +4,162 @@ Notable changes per release. Architectural decisions live in [specs/adr/](specs/
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## Unreleased
+
+The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing translates it. The `schild` binary moves to Caddy's own command line (RFC-0153), and the old forms of `schild run` are refused. Read "Upgrade" before you update.
+
+### Breaking: command line, socket and log
+
+- **Breaking:** `schild run -config FILE` is `schild run --config FILE`. A bare `schild run` works as before: it reads `$SCHILD_CONFIG`, else `/etc/schild/Caddyfile`.
+- **Breaking:** `schild run -data DIR` is gone. Set `SCHILD_DATA_DIR=DIR`.
+- **Breaking:** `schild run -check` is gone. Use `schild preflight`.
+- **Breaking:** the log comes from Caddy, as JSON on stderr. Before, it went to stdout. The logger name is `schild`, and the keys are `level` (lower case), `ts`, `logger` and `msg`. The `log` options of the Caddyfile decide what is logged. `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` and `SCHILD_LOG_FORMAT` have no effect on `schild run`.
+- **Breaking:** the local socket is `<data>/caddy-admin.sock`, the admin API of Caddy with mode `0600`. It replaces `<data>/control/schild.sock`. The other host commands keep their names and flags.
+- **Breaking:** `schild ingress reload` is gone. Use `schild reload`, with `--force` for an unchanged Caddyfile. It has no `--check` and no `--json`, and the audit log names `config:caddyfile` in place of the user.
+- **Breaking:** `schild ingress load` is gone. A program writes the Caddyfile and runs `schild reload`.
+- **Breaking:** the gateway keeps no Caddyfile of its own (`<data>/ingress/sent.caddyfile`). See "Upgrade".
+
+### Breaking: `schild.yaml` is gone
+
+- **Breaking:** the whole configuration is a Caddyfile, `/etc/schild/Caddyfile` by default. The global option `schild { … }` holds the settings of the gateway and one block per module. The websites are site blocks, and what holds for one of them stands in its `schild` block. A `schild.yaml` is not read and not translated. `schild init` writes a Caddyfile to start with: `--caddyfile FILE` one that imports yours, `--upstream URL` one for schild behind a web server.
+- **Breaking:** a value in the Caddyfile is fixed. The dashboard and the agent API show it and refuse to change it. Before, a value set there won over the file. Leave a setting out, or give it the value `dashboard`, to choose it in the dashboard.
+- **Breaking:** no proxy is trusted by default. Before, `127.0.0.1` and `::1` were. Behind a web server set `servers { trusted_proxies static … }`, as `schild init --upstream` does. Only `static` ranges are accepted, and every `servers` option that names proxies has to name the same ones.
+
+  | In `schild.yaml` | In the Caddyfile |
+  | --- | --- |
+  | `node_name`, `profile` | the same keys in `schild { … }` |
+  | `storage.path` | `data_dir` in `schild { … }` |
+  | `listen.health` | `health_listen` in `schild { … }` |
+  | `listen.proxy`, `upstream.url` | a site with `reverse_proxy`, such as `http://:8080` |
+  | `upstream.timeout_ms` | `response_header_timeout` of the `transport http` in `reverse_proxy` |
+  | `ingress.caddyfile` | `import FILE`, or the sites themselves |
+  | `ingress.storage` | Caddy's option `storage file_system DIR`, else `<data_dir>/caddy` |
+  | `ingress.trusted_proxies`, `ingress.client_ip_headers` | the same names in Caddy's option `servers` |
+  | `ingress.unprotected_sites` | `schild off` in the site block |
+  | `ingress.expose_server_headers` | `hot_path.expose_server_headers` |
+  | `websites.<id>.rules` | `schild { rules { … } }` in the site block |
+  | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes`, `waf.body`, `waf.requests`, `waf.connections` | the same keys in `hot_path` |
+  | `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms` | the same keys in `waf` |
+  | `waiting_page.enabled` | `hot_path.waiting_page` |
+  | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local` |
+  | `listen.dashboard`, `listen.metrics` | `dashboard.listen`, `metrics.listen` |
+  | `retention`, `audit` | `storage.retention`, `audit_log` |
+  | `agent_api`, `integration_api`, `host_check` | `agentapi`, `integrationapi`, `servercheck` |
+  | `allowlist` (a list) | `allowlist`, one block `entries` each |
+  | `behaviour`, `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | the same name |
+  | `mode`, `config_version`, `upstream.site_hosts` | nowhere. If `mode` said `observe`, set each rule repository that must not block to `detect` |
+
+- Before, `schild.yaml`:
+
+  ```yaml
+  config_version: 0
+  node_name: web-1
+  upstream:
+    url: "http://127.0.0.1:3000"
+  agent_api:
+    enabled: false
+  rules:
+    crs:
+      state: detect
+  ```
+
+  After, `/etc/schild/Caddyfile`:
+
+  ```caddyfile
+  {
+  	auto_https off
+  	servers {
+  		trusted_proxies static 127.0.0.1/32 ::1/128
+  	}
+  	schild {
+  		node_name web-1
+  		agentapi {
+  			enabled off
+  		}
+  		waf {
+  			crs {
+  				state detect
+  			}
+  		}
+  	}
+  }
+
+  http://:8080 {
+  	bind 127.0.0.1
+  	schild
+  	reverse_proxy 127.0.0.1:3000
+  }
+  ```
+
+- New: `schild proxy --listen ADDR --upstream URL` runs schild in front of one application without a file, for a trial.
+- New: `bots.robots_upstream` says where the `robots.txt` of the websites is read when the backend in the Caddyfile is not the place.
+- Every module of the build runs, also when the Caddyfile does not name it. The server check shows its reports without an entry in the config. Before, it needed `host_check: {}`.
+- The host commands read the same Caddyfile: `--config`, else `$SCHILD_CONFIG`, else `/etc/schild/Caddyfile`.
+- In the Docker quickstarts the file `Caddyfile` takes the place of `schild.yaml`. It sets the `listen` of the dashboard and the agent API to `0.0.0.0` inside the container, and the compose files publish both ports on the loopback of the host.
+- The audit log names every setting that changed, those of the modules too, at a start and at a reload.
+- Settings changed in the dashboard are kept.
+
+### Breaking: websites added over `/api/v0/routes`
+
+- **Breaking:** these websites are stored in `schild.db`. The files `routes.json` and `routes-handover.json` in the data directory are not read any more, and nothing is taken over from them. Set each website again with `PUT /api/v0/routes/{id}` after the update, then delete the two files.
+
+### Breaking: Caddy plugin (`gateway/caddyplugin`)
+
+- **Breaking:** build it with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. The old path without `/standard` is the core alone, without the parts that are modules now: the rules (WAF), behaviour rules with rate limits and blocks, access lock and maintenance mode, allowlist, crawler control, bot catalogue, browser check, geo, export, server check, websites added while the gateway runs, traffic and server monitoring with the request list, the integration API, the agent API, the dashboard and the group of gateways (cluster).
+- **Breaking:** a build without a module does not have what the module does, and schild does not check for it. Only `schild.hot_path`, the way of a request, and `schild.storage`, which keeps `schild.db`, are required: without them schild does not start and names what is missing. Without `schild.waf` nothing inspects the requests, and without `schild.accesslock` a stored lock is not enforced. The build with `/standard` has all modules, and they all run. Settings for a module that is not in the build are refused, and the module is named.
+- **Breaking:** the settings stand in the global option `schild` of the Caddyfile. The option `config` of the directive is gone.
+- **Breaking:** behind a proxy, `servers` needs `trusted_proxies_strict` next to `trusted_proxies`. Without it schild counts the proxy as the client. The connections of a proxy count against the limits of one client too: raise `hot_path.connections` when that is too low.
+- **Breaking:** the plugin logs through the `log` options of the Caddyfile. `SCHILD_LOG_LEVEL` and `SCHILD_LOG_FORMAT` have no effect there.
+- **Breaking:** `caddy reload` takes changed settings over into the running instance. Before, it started a new one. A change of a setting that only a start reads is refused and named: restart Caddy to apply it.
+- **Breaking:** `caddy reload` is refused while an access lock or the maintenance mode is on. The plugin cannot tell whether the new Caddyfile still serves the website with it. End the lock first, then reload.
+- The host commands of schild reach the plugin through Caddy's admin API on a unix socket (`admin unix//path/admin.sock|0600`). On a network port, Caddy's default, they are refused.
+- A Caddy with a module has the commands of that module too, for example `caddy lock` or `caddy allow`: `allow`, `token`, `portal`, `lock`, `rules`, `dashboard`, `firewall`, `cluster`, `check` and `geo-fixture`. A build without the module does not have them. The binary `schild` has all of them, as before.
+
+### Operation
+
+- `schild.db` goes to schema version 5 at the first start, with a backup.
+- `schild ingress validate` warns about an empty or unreadable API token of a DNS provider, as `schild run` does. Before, it refused the Caddyfile. The warning also comes with `--adapt-only`.
+- The refusal of `acme_server` and the check of the DNS token lie in the new module `schild.certificates`. It is in every released binary and image and in `caddyplugin/standard`. A build of your own without it does neither.
+- `schild ingress validate` no longer prints a logrotate rule for a log with `roll_disabled`. It still warns, and `schild check` proposes the rule (`logs.logrotate_config`).
+- `schild reload` takes changes of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
+- A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health_listen`, the modules `cluster`, `monitoring` and `waf`, the limits of `hot_path`, `audit_log.stream`, and `raw_ip_days` and `events_days` of `storage.retention`. Which modules run is fixed too.
+- Live streams of the dashboard and the agent API end with a reload, and their clients connect again.
+- `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
+- An open WebSocket stays open for 5 minutes after a reload. Before, every reload ended it, also one that a website set over `/api/v0/routes` caused. A `stream_close_delay` of your own in a `reverse_proxy` wins. `/metrics` counts open WebSockets by website: `schild_streams_open`, `schild_streams_on_replaced_config` and `schild_streams_ended_by_reload_total`.
+- A stop ends after 30 seconds at the latest, also outside a cluster. Before, a single gateway waited without limit for running requests, such as a long download. In a cluster `cluster.drain.grace_s` counts as before, and a `grace_period` of your own in the Caddyfile wins. After a reload, requests over HTTP/3 have the same time to finish.
+- A website on an address that schild opens for itself (dashboard, metrics, health, agent API, integration API, cluster) is refused at start, reload and `schild validate`, and the error names both. Before, the start ended with "address already in use".
+- Fixed: after the first website set over `/api/v0/routes`, a change of the Caddyfile was not served any more, and `schild reload` reported success. A start and a reload now always read the Caddyfile and add these websites to it, without a moment in which they are not served.
+- Fixed: when the own IPs or the blocks of the websites could not be read from the database, the next entry added over the integration API could have replaced all others.
+- Fixed: a gateway without the server check took the accepted findings of the server check away from the other gateways of its group.
+- The dashboard API answers `GET` and `PUT /agent-api` with `source` in place of `state_source`. Several schemas of the dashboard and the integration API have new names; their fields are the same.
+- The docs write the flags of all commands with two dashes. The host commands still take one.
+- `schild_export_dropped_total` no longer counts records that JetStream had confirmed before the rest of their batch failed. They are in `schild_export_sent_total`.
+
+### Fixed
+
+- A reload that a module refuses at the last moment keeps the Caddyfile that runs. Before, the gateway took over the websites of the refused one.
+- The agent API names a block a person set in the dashboard `dashboard`. It named it `behaviour:dashboard`, and `?source=dashboard` found nothing.
+- The dry run of a rate limit in the dashboard refuses a period such as `90s`, as the config and the API contract do.
+- When the time of the first start cannot be read at a start, it stays as noted. Before, the start noted itself, and the learning time of the block behaviour began again.
+- Integration API: `releaseBlock` answers `400` for an incident number that cannot exist, for example with a wrong character. It answered `404`, as for an unknown one.
+- A change of the list of rate limits moves no counts to another limit. They lie under the limit now, not under its position.
+- Export over OTLP: the event of a blocked request, client or rate limit has the severity WARN. It had INFO.
+- Export over NATS: a record that counts as dropped while the connection is down no longer arrives later. After a short outage fewer records arrive, and the numbers are right.
+- Export: a NATS server that takes the connection and does not answer no longer keeps the last records from being counted as dropped when the gateway stops or reloads.
+- Export over OTLP: records the server rejects in an answer with status 200 (`partialSuccess`) count as dropped. They counted as sent.
+- Export with `ip_mode: none`: the text of the event `schild.access.prefix_locked.v1` no longer names the locked network. The event itself has it in its own field.
+- Export: records that are queued when the gateway stops before the export started count as dropped.
+
+### Upgrade
+
+- From `0.1.0-alpha.17`: with the package or the image and no start command of your own, update as usual. With the binary, install the new `schild.service` together with it: the old unit starts schild with a call that this version refuses.
+- Write `/etc/schild/Caddyfile` before the restart, see "Breaking: `schild.yaml` is gone". Without it schild does not start.
+- Update all gateways of a cluster to this version: they share the rule settings of the dashboard under a new key, which an older version does not know.
+- If you wrote your own systemd unit, drop-in with `ExecStart`, container command or `command:` in a compose file, change `-config` to `--config`, and `-data` and `-check` as above, before the restart.
+- If `<data>/ingress/sent.caddyfile` exists, compare it with your Caddyfile before the update. When it holds other websites or settings, the new version does not start and names both files. Take what you need into your Caddyfile and delete the copy. A copy that only adds the websites of `/api/v0/routes` is removed at the start, and these websites have to be set again.
+- If a program reads the log, change it to stderr and the new keys.
+- The steps are in [docs/gateway/02-betrieb.md](docs/gateway/02-betrieb.md#von-010-alpha17-oder-älter-aktualisieren) (German).
+
 ## 0.1.0-alpha.17
 
 A feature and hardening release for the Schild Gateway. Schild can now be embedded into custom Caddy builds via `xcaddy`, streams local events and optional request records directly to OTLP/HTTP or NATS, and exposes a live SSE event stream and active-blocks endpoint on the agent API. The internal gateway codebase was refactored into explicit hot-path, management, and feature layers with automated quality ratchets, and both the embedded DB-IP GeoIP pin and Go dependencies were updated.

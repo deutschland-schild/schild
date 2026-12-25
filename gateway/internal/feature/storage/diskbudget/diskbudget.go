@@ -1,0 +1,112 @@
+// Package diskbudget is the disk budget of ADR-0011 (contracts/storage-bounds.md
+// section 2): the sum of every bound schild keeps on data_dir, compared
+// with the file system of data_dir and with what the bounded files use
+// now. `schild preflight` and `schild run` refuse to start when the budget
+// exceeds the file system (contract code config, /retention/max_size_mb);
+// the running gateway raises the hint storage_budget when filling the
+// bounds would eat the reserve.
+package diskbudget
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/storage"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+)
+
+// refusalPointer is the JSON pointer of the refusal.
+const refusalPointer = "/retention/max_size_mb"
+
+// boundedFiles are the files below data_dir whose bounds make up the
+// budget (the event store and the metric rings with their WALs). The FEAT-11
+// request ring segments (data_dir/requests, reqring.Dir) count too.
+var boundedFiles = []string{"schild.db", "schild.db-wal", "metrics.db", "metrics.db-wal"}
+
+// Figures is one budget check.
+type Figures struct {
+	Path              string `json:"path"`
+	TotalBytes        int64  `json:"total_bytes"`
+	AvailBytes        int64  `json:"avail_bytes"`
+	UsedBytes         int64  `json:"used_bytes"`
+	MetricsBoundBytes int64  `json:"metrics_bound_bytes"`
+	RequestsMaxSizeMB int64  `json:"requests_max_size_mb"`
+	BodySpoolBytes    int64  `json:"body_spool_bytes"`
+	storage.BudgetResult
+}
+
+// Input returns the budget input without the file system figures: maxSizeMB for schild.db, what the monitoring may store of that many websites (metrics.db and the
+// request ring, 0 for what is off) and the temp space of bodies (ADR-0003).
+func Input(tempSpaceBytes int64, maxSizeMB int, bounds monitoring.StorageBounds, websites int) storage.BudgetInput {
+	return storage.BudgetInput{MaxSizeMB: int64(maxSizeMB), BodySpoolBytes: tempSpaceBytes,
+		MetricsBoundBytes: bounds.MetricsBoundBytes(int64(websites)), RequestsMaxSizeMB: int64(bounds.RequestsMaxSizeMB)}
+}
+
+// usedBytes sums the sizes of the bounded files in dir (missing files count 0).
+func usedBytes(dir string) int64 {
+	var n int64
+	for _, f := range boundedFiles {
+		if st, err := os.Stat(filepath.Join(dir, f)); err == nil && st.Mode().IsRegular() {
+			n += st.Size()
+		}
+	}
+	return n + reqring.UsedBytes(dir)
+}
+
+// Check measures the file system of dataDir (or, before the first start,
+// its nearest existing parent) and decides the budget.
+func Check(tempSpaceBytes int64, maxSizeMB int, bounds monitoring.StorageBounds, dataDir string, websites int) (Figures, error) {
+	total, avail, err := fsOf(dataDir)
+	if err != nil {
+		return Figures{Path: dataDir}, err
+	}
+	in := Input(tempSpaceBytes, maxSizeMB, bounds, websites)
+	in.FSTotalBytes, in.FSAvailBytes = total, avail
+	in.SchildUsedBytes = usedBytes(dataDir)
+	return Figures{Path: dataDir, TotalBytes: total, AvailBytes: avail, UsedBytes: in.SchildUsedBytes,
+		MetricsBoundBytes: in.MetricsBoundBytes, RequestsMaxSizeMB: in.RequestsMaxSizeMB, BodySpoolBytes: in.BodySpoolBytes, BudgetResult: storage.Budget(in)}, nil
+}
+
+// Err is the refusal: nil unless the budget exceeds the file system.
+func (f Figures) Err() error {
+	if f.Verdict != storage.BudgetError {
+		return nil
+	}
+	return contract.Errf(contract.CodeConfig, "storage budget %s (storage.retention.max_size_mb + 10 %% + 2 x 64 MiB WAL + metrics.db bound %s + request ring %d MiB + body temp space %s) exceeds the file system of %s (%s): lower storage.retention.max_size_mb, monitoring.requests.max_size_mb or hot_path.body.max_in_flight_bytes",
+		MiB(f.BudgetBytes), MiB(f.MetricsBoundBytes), f.RequestsMaxSizeMB, MiB(f.BodySpoolBytes), f.Path, MiB(f.TotalBytes)).WithPointer(refusalPointer)
+}
+
+// Hint is the storage_budget hint of these figures: value = what would stay
+// available once the bounds filled, threshold = the reserve.
+func (f Figures) Hint() monitoring.StorageBudget {
+	return monitoring.StorageBudget{Active: f.Verdict == storage.BudgetHint, Path: f.Path,
+		Value: float64(f.AvailBytes - f.NeedBytes), Threshold: float64(f.ReserveBytes)}
+}
+
+// MiB formats bytes as MiB with one decimal.
+func MiB(b int64) string { return fmt.Sprintf("%.1f MiB", float64(b)/(1<<20)) }
+
+// statfsFn is replaced in tests.
+var statfsFn = statfs
+
+// fsOf returns total = f_blocks * f_frsize and available = f_bavail *
+// f_frsize of the file system that holds p or its nearest existing parent.
+func fsOf(p string) (total, avail int64, err error) {
+	p = filepath.Clean(p)
+	for {
+		if _, serr := os.Stat(p); serr == nil {
+			return statfsFn(p)
+		} else if !errors.Is(serr, os.ErrNotExist) {
+			return 0, 0, serr
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return 0, 0, fmt.Errorf("storage budget: no existing directory above %s", p)
+		}
+		p = parent
+	}
+}

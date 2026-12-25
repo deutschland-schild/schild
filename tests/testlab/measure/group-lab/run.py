@@ -20,7 +20,7 @@ from lab import (Conn, Dash, Load, Node, VM, Watch, MESH_PORT, SITE, get, load_i
 OUT = "/opt/sg27/out"
 SEED = 27
 CLIENT_NET = "203.0.113."          # documentation range: the addresses visitors come from (TEST ONLY geo fixture)
-ONE_NAME = "web"                   # the node_name of the one schild.yaml a deployment writes to every node
+ONE_NAME = "web"                   # the node_name of the one Caddyfile a deployment writes to every node
 
 
 class Results:
@@ -126,7 +126,7 @@ class Lab(dict):
         return wait_until(lambda: all(self.lb_state().get(k) == v for k, v in want.items()), timeout, 0.1)
 
 
-def fresh_group(lab, nodes, names=None, drain=None, extra="", start=True, settle=3.0):
+def fresh_group(lab, nodes, names=None, drain=None, modules=None, start=True, settle=3.0):
     """Wipe the nodes, deploy the same files to each and start them together. Answers seconds to ready per node.
 
     Without `names` the files are the guide's: one node_name for all nodes and `name_from_host: true`, so only
@@ -135,9 +135,9 @@ def fresh_group(lab, nodes, names=None, drain=None, extra="", start=True, settle
     for i, n in enumerate(nodes):
         n.wipe()
         if names:
-            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=names[i], drain=drain, extra=extra)
+            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=names[i], drain=drain, modules=modules)
         else:
-            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=ONE_NAME, name_from_host=True, drain=drain, extra=extra)
+            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=ONE_NAME, name_from_host=True, drain=drain, modules=modules)
     if not start:
         return {}
     for n in nodes:
@@ -214,13 +214,13 @@ def s1(lab):
     S = "s1"
     n1, n2 = lab.nodes[0], lab.nodes[1]
     pair = [n1, n2]
-    # "Nur listen unterscheidet sich von Server zu Server": the same schild.yaml on both, with the guide's cluster
-    # block (name_from_host: true included) and one node_name for both
+    # "Nur listen unterscheidet sich von Server zu Server": the same config on both, with the guide's settings of the
+    # module cluster (name_from_host: true included) and one node_name for both
     for n in pair:
         n.wipe()
         n.write_files([m.ip for m in pair], lab.balancers(), node_name=None, name_from_host=True)
-    rc, out = n1.cli("ingress validate")
-    R.check(S, "1.01", "a schild.yaml with the guide's cluster block and no node_name: what schild says", None, {"exit": rc},
+    rc, out = n1.run("schild adapt --config %s 2>&1 >/dev/null" % n1.CADDYFILE)
+    R.check(S, "1.01", "a Caddyfile without node_name: what `schild adapt` says", None, {"exit": rc},
             out.splitlines()[0] if out else "")
     for n in pair:
         n.write_files([m.ip for m in pair], lab.balancers(), node_name=ONE_NAME, name_from_host=True)
@@ -241,7 +241,7 @@ def s1(lab):
     R.check(S, "1.04", "schild cluster status on n1 lists two gateways", two, {}, st1)
     R.check(S, "1.05", "the two members can be told apart by name in schild cluster status (guide: remove NODE by name)",
             len(set(names)) == 2, {"names": names, "host_names": hosts},
-            "the same schild.yaml on both nodes: node_name %s, cluster.name_from_host true" % ONE_NAME)
+            "the same settings on both nodes: node_name %s, cluster.name_from_host true" % ONE_NAME)
     R.check(S, "1.05b", "with name_from_host every node is named after its host (the first label of the host name)", sorted(names) == sorted(hosts),
             {"names": names, "host_names": hosts})
     up = lab.wait_lb({"n1": "UP", "n2": "UP"}, 20)
@@ -352,13 +352,12 @@ def s1(lab):
         "allow 0.0.0.0/0": "\t\t\tproxy_protocol {\n\t\t\t\tallow 0.0.0.0/0\n\t\t\t}\n",
         "allow list with fallback_policy use": "\t\t\tproxy_protocol {\n\t\t\t\tallow %s/32\n\t\t\t\tfallback_policy use\n\t\t\t}\n" % lab.lb.ip,
     }
-    good = n1.get("/etc/schild/Caddyfile")
+    good = n1.get(n1.CADDYFILE)
     for label, block in cfgs.items():
         bad_cf = re.sub(r"\t\t\tproxy_protocol \{.*?\n\t\t\t\}\n", block, good, flags=re.S)
         n1.put("/etc/schild/Caddyfile.bad", bad_cf)
-        n1.put("/etc/schild/bad.yaml", n1.get(Node.CFG).replace("/etc/schild/Caddyfile", "/etc/schild/Caddyfile.bad"))
-        rc, out = n1.run("schild run -check -config /etc/schild/bad.yaml 2>&1 | tail -3")
-        rc2, out2 = n1.run("schild ingress validate -config /etc/schild/bad.yaml 2>&1 | grep -i -E 'REFUSE|proxy|result' | head -4")
+        rc, out = n1.run("schild preflight -config /etc/schild/Caddyfile.bad 2>&1 | tail -3")
+        rc2, out2 = n1.run("schild ingress validate -config /etc/schild/Caddyfile.bad 2>&1 | grep -i -E 'REFUSE|proxy|result' | head -4")
         refused = "REFUSE" in out + out2 or "refuse" in (out + out2).lower()
         cid = {"no allow list": "1.18", "allow 0.0.0.0/0": "1.19", "allow list with fallback_policy use": "1.20"}[label]
         R.check(S, cid, "in a cluster schild refuses to start with a proxy_protocol wrapper: %s" % label,
@@ -1214,7 +1213,7 @@ def s5(lab):
              "of_which_the_harness_waited_before_it_looked": round(max(vals or [0]) + 2 + 1.5, 1)},
             "" if conv is not None else json.dumps({x.node.name: [x.group().get("state"), len(x.group().get("members", []))] for x in d}))
     names = sorted(m.get("name") for m in d[0].group().get("members", []))
-    R.check(S, "5.02b", "the sixteen carry sixteen different names, their host names (one schild.yaml with name_from_host for all)",
+    R.check(S, "5.02b", "the sixteen carry sixteen different names, their host names (one node_name with name_from_host for all)",
             len(set(names)) == 16 and names == sorted(n.hostname() for n in nodes), {"different_names": len(set(names))}, " ".join(names))
     sess = [x.session()[1].get("authenticated") is True for x in d]
     R.check(S, "5.03", "the login made on n1 is valid on all sixteen", all(sess), {"valid_on": sum(sess)})
@@ -1255,7 +1254,7 @@ def s5(lab):
     R.check(S, "5.07", "300 requests a second through the balancer over sixteen nodes (about 19 a node): no failure; per node memory and CPU", st["not_200"] == 0,
             {"requests": st["requests"], "codes": st["codes"], "latency_ms": st["latency_ms"], "rss_mib": summary([u1[k]["rss_mib"] for k in u1 if u1[k]]),
              "cpu_percent_of_one_core": summary(cpu, 2)})
-    # ten minutes of that load: memory and what lies below storage.path, per node
+    # ten minutes of that load: memory and what lies below the data directory, per node
     disk0 = {n.name: n.disk() for n in nodes}
     while now() - load.t0 < 600:
         time.sleep(5)
@@ -1265,14 +1264,14 @@ def s5(lab):
     cpu = [round((u2[k]["cpu_s"] - u0[k]["cpu_s"]) / span * 100, 2) for k in u0 if u0[k] and u2[k]]
     st = load.stats()
     rc, tree = n1.run("cd %s && du -sk * 2>/dev/null | sort -rn | head -12; ls -la metrics-nodes | head -20" % Node.DATA)
-    R.check(S, "5.07b", "after 10 minutes of 300 requests a second over sixteen nodes, per node: resident memory (MiB), CPU, and KiB below storage.path (all, the stores of the other nodes' metrics, the own metrics.db)",
+    R.check(S, "5.07b", "after 10 minutes of 300 requests a second over sixteen nodes, per node: resident memory (MiB), CPU, and KiB below the data directory (all, the stores of the other nodes' metrics, the own metrics.db)",
             None, {"requests": st["requests"], "not_200": st["not_200"], "rss_mib": summary([u2[k]["rss_mib"] for k in u2 if u2[k]]),
                    "rss_mib_at_40_s": summary([u1[k]["rss_mib"] for k in u1 if u1[k]]), "cpu_percent_of_one_core": summary(cpu, 2),
                    "storage_kib": summary([v["storage_kib"] for v in disk1.values()], 0), "storage_kib_at_40_s": summary([v["storage_kib"] for v in disk0.values()], 0),
                    "metrics_nodes_kib": summary([v["metrics_nodes_kib"] for v in disk1.values()], 0),
                    "metrics_nodes_files": sorted(set(v["metrics_nodes_files"] for v in disk1.values())),
-                   "own_metrics_db_kib": summary([v["metrics_db_kib"] for v in disk1.values()], 0)}, "n1, below storage.path (KiB):\n" + tree[:1500])
-    R.check(S, "5.07c", "every node holds a store for the metrics of each of the fifteen others (storage.path/metrics-nodes, one file per member)",
+                   "own_metrics_db_kib": summary([v["metrics_db_kib"] for v in disk1.values()], 0)}, "n1, below the data directory (KiB):\n" + tree[:1500])
+    R.check(S, "5.07c", "every node holds a store for the metrics of each of the fifteen others (metrics-nodes in the data directory, one file per member)",
             all(v["metrics_nodes_files"] == 15 for v in disk1.values()), {"files_per_node": sorted(set(v["metrics_nodes_files"] for v in disk1.values()))})
     lost = nodes[11:16]
     t_kill = now()
@@ -1359,7 +1358,7 @@ def s5(lab):
     R.check(S, "5.14", "after the rolling restart: all sixteen active, the same blocks on every node, the login still valid everywhere",
             conv is not None and all(b == blocks[0] and b for b in blocks) and all(sess),
             {"blocks_per_node": sorted(set(len(b or []) for b in blocks)), "login_valid_on": sum(sess)})
-    R.check(S, "5.15", "after all of it, per node: resident memory (MiB) and KiB below storage.path", None,
+    R.check(S, "5.15", "after all of it, per node: resident memory (MiB) and KiB below the data directory", None,
             {"rss_mib": summary([n.usage().get("rss_mib", 0) for n in nodes]),
              "storage_kib": summary([n.disk()["storage_kib"] for n in nodes], 0),
              "metrics_nodes_kib": summary([n.disk()["metrics_nodes_kib"] for n in nodes], 0)})

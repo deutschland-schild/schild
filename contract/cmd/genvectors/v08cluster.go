@@ -11,6 +11,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
@@ -72,8 +74,8 @@ func genClusterRecord(g *gen) func() {
 	until := cluster.TimeText(Now.Add(time.Hour))
 	const incident = "K7QF-2M9X"
 	ibData := func(client string, bits int, scope string) cluster.IncidentBlock {
-		return cluster.IncidentBlock{Client: client, Bits: bits, Scope: scope, Source: "behaviour:path_probing", Level: 1, Since: cluster.TimeText(Now.Add(-time.Minute)), Until: until,
-			DurationS: 3660, NetClass: "hosting", Node: "web-2"}
+		return cluster.IncidentBlock{Client: client, Bits: bits, Scope: scope, Source: decisions.Behaviour("path_probing"), Level: 1, Since: cluster.TimeText(Now.Add(-time.Minute)), Until: until,
+			DurationS: 3660, NetClass: netclass.Hosting, Node: "web-2"}
 	}
 	blockData := func(client string, bits int) cluster.IncidentBlock { return ibData(client, bits, cluster.ScopeGateway) }
 	// block is the block of one incident; most vectors carry one.
@@ -113,8 +115,8 @@ func genClusterRecord(g *gen) func() {
 		return rec(b, class, cluster.EntryID(thing, key), seq, h(42*time.Minute), deleted, expires, data)
 	}
 	gone := cluster.TimeText(Now.Add(30 * 24 * time.Hour))
-	taken("settings-entry", "One setting of the overlay is one record: its key names the path.",
-		in(roster, entry(cluster.ClassSettings, "settings_overlay_v1", `["rules","crs","state"]`, 3, false, "", cluster.NewValue(`["rules","crs","state"]`, []byte(`"detect"`), "web-2")), nil), nil)
+	taken("settings-entry", "One changed setting is one record: its key names the path.",
+		in(roster, entry(cluster.ClassSettings, "waf_runtime_config_v1", `["crs","state"]`, 3, false, "", cluster.NewValue(`["crs","state"]`, []byte(`"detect"`), "web-2")), nil), nil)
 	taken("access-allowlist-row", "One row of the allowlist is one record.",
 		in(roster, entry(cluster.ClassAccess, "allowlist", `["al_1"]`, 4, false, "", cluster.NewValue(`["al_1"]`, []byte(`["al_1","203.0.113.7"]`), "web-2")), nil), nil)
 	taken("logins-row-removed", "A removed entry is a tombstone with its key, no value and an end.",
@@ -250,7 +252,7 @@ func genClusterRecord(g *gen) func() {
 		refused("schema", name, desc, in(roster, rec(b, cluster.ClassCertificates, id, 7, h(44*time.Minute), deleted, "", f), nil))
 	}
 	one := map[string]string{"": b64("x")}
-	files("files-path-leaves-storage", "A path with .. leaves the storage.", "../schild.yaml", false, cluster.Files{Files: one})
+	files("files-path-leaves-storage", "A path with .. leaves the storage.", "../node.key", false, cluster.Files{Files: one})
 	files("files-absolute-path", "A path is relative.", "/etc/passwd", false, cluster.Files{Files: one})
 	files("files-name-with-directory", "A file name is one element.", certDir, false, cluster.Files{Files: map[string]string{"../../x": b64("x")}})
 	files("files-file-and-directory", "A record is a file or a directory, not both.", certDir, false, cluster.Files{Files: map[string]string{"": b64("x"), "a": b64("y")}})

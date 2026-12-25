@@ -13,40 +13,6 @@ import (
 // v0.4 (MVP-18): distributed attacks. Appended after the MVP-17 vectors so
 // every earlier vector keeps its number.
 
-func genSiteConfigV04Distributed(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, dist map[string]any) {
-		m := siteConfig()
-		m["behaviour"] = map[string]any{"distributed": dist}
-		g.add(c, name, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	add(true, "", "distributed-defaults", "v0.4 MVP-18: empty section, every detector observes, 14 days learning.", map[string]any{})
-	add(true, "", "distributed-full", "v0.4 MVP-18: detectors, responses, marked routes and a JA4 header of a trusted TLS terminator.", map[string]any{
-		"learning_days": 30, "routes": []string{"/checkout/**", "/api/login"},
-		"detectors": map[string]any{
-			"route_wave":          map[string]any{"mode": "respond", "thresholds": map[string]any{"count": 30, "window_s": 60, "factor": 5}},
-			"account_wave":        map[string]any{"mode": "respond", "thresholds": map[string]any{"count": 10, "window_s": 600}},
-			"shape_wave":          map[string]any{"mode": "observe"},
-			"fingerprint_cluster": map[string]any{"mode": "respond", "thresholds": map[string]any{"count": 20, "window_s": 300}},
-			"inconsistency":       map[string]any{"mode": "off"},
-		},
-		"responses":   map[string]any{"route_tighten": map[string]any{"minutes": 20, "max_minutes": 60, "limit_per_minute": 10}, "account_slowdown": map[string]any{"start_s": 5, "max_s": 300}},
-		"fingerprint": map[string]any{"ja4_header": "X-JA4"},
-	})
-	add(true, "", "distributed-short-response", "v0.4 MVP-18: a 1 minute response within the default maximum.", map[string]any{"responses": map[string]any{"route_tighten": map[string]any{"minutes": 1}}})
-	add(false, contract.CodeSchema, "distributed-learning-short", "v0.4 MVP-18: at least 14 days of learning before responding.", map[string]any{"learning_days": 7})
-	add(false, contract.CodeSchema, "distributed-slowdown-over-cap", "v0.4 MVP-18: account wait capped at 5 minutes, never a lockout.", map[string]any{"responses": map[string]any{"account_slowdown": map[string]any{"max_s": 301}}})
-	add(false, contract.CodeSchema, "distributed-tighten-over-cap", "v0.4 MVP-18: route_tighten at most 2 hours.", map[string]any{"responses": map[string]any{"route_tighten": map[string]any{"minutes": 121}}})
-	add(false, contract.CodeConfig, "distributed-minutes-above-max", "v0.4 MVP-18: minutes may not exceed max_minutes.", map[string]any{"responses": map[string]any{"route_tighten": map[string]any{"minutes": 90, "max_minutes": 60}}})
-	add(false, contract.CodeConfig, "distributed-start-above-max", "v0.4 MVP-18: start_s may not exceed max_s.", map[string]any{"responses": map[string]any{"account_slowdown": map[string]any{"start_s": 30, "max_s": 10}}})
-	add(false, contract.CodeSchema, "distributed-wave-hint-on", "D72: wave_hint is an unknown key (there are no signals).", map[string]any{"wave_hint": map[string]any{"enabled": true}})
-	add(false, contract.CodeSchema, "distributed-address-ban", "v0.4 MVP-18: no response bans addresses.", map[string]any{"responses": map[string]any{"ip_ban": map[string]any{"minutes": 10}}})
-	add(false, contract.CodeSchema, "distributed-block-mode", "v0.4 MVP-18: detectors observe or respond, they never block senders.", map[string]any{"detectors": map[string]any{"route_wave": map[string]any{"mode": "block"}}})
-	add(false, contract.CodeSchema, "distributed-unknown-detector", "v0.4 MVP-18: fixed detectors only.", map[string]any{"detectors": map[string]any{"proxy_list": map[string]any{"mode": "observe"}}})
-	add(false, contract.CodeSchema, "distributed-ja4-plus", "v0.4 MVP-18: one header name, not a JA4+ variant list.", map[string]any{"fingerprint": map[string]any{"ja4_header": "X-JA4H,X-JA4S"}})
-}
-
 func genEventsV04Distributed(g *gen) {
 	const c = "events"
 	ctx := vectors.Context{}

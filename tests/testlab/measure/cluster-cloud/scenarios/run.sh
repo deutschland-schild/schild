@@ -11,7 +11,7 @@
 #
 # The scenarios run on load-1, inside the private network, so no timing crosses the line of the starting machine.
 # load-1 gets the SSH key of the run (made for the run, removed with it) to reach the gateways as root: for the
-# dashboard API on loopback and for the faults. Never part of `make test` or of a CI workflow.
+# dashboard API on loopback and for the faults. Never part of `mise run test` or of a CI workflow.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

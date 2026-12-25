@@ -1,13 +1,13 @@
 # MVP-07 adversaries, attached to the running t1 test lab networks.
 #
-# Bring up the honest stack first (make testlab-up PROFILE=t1), then:
+# Bring up the honest stack first (mise run //tests/testlab:up t1), then:
 #   docker compose -p schild-adversaries -f adversaries/compose/docker-compose.adversary.yaml --profile redteam up
 # The networks are the ones the t1 project created (external); every one is
 # internal: true, so these containers have no route out. Attack tools only
 # ever target our own containers here (conventions.md §6/§7).
 name: schild-adversaries
 
-x-ca: &ca "../../testlab/compose/secrets/ca.pem:/etc/schild-ca/ca.pem:ro"
+x-ca: &ca "../../testlab/compose/testkeys/ca.pem:/etc/schild-ca/ca.pem:ro"
 
 networks:
   federation:

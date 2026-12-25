@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="schild check install on six Linux versions"
+#MISE depends=['//gateway:image:build --agent']
+set -euo pipefail
+
+scripts/check-install-proof.sh

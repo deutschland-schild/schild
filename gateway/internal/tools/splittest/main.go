@@ -1,8 +1,8 @@
 // Command splittest runs the tests of one package as several processes side
 // by side. It is for a package whose tests wait for real time and cannot all
-// run in parallel inside one process (internal/app: issue #57).
+// run in parallel inside one process (internal/core: issue #57).
 //
-//	go run ./internal/tools/splittest [-procs N] [-batch M] [-only sequential|parallel] [-pkg ./internal/app] [flags of go test]
+//	go run ./internal/tools/splittest [-procs N] [-batch M] [-only sequential|parallel] [-pkg ./internal/core/test] [flags of go test]
 //
 // The flags of go test are passed on: those of the build (-race, -tags) to
 // the one build of the test binary, the others (-short, -run, -v, -timeout)
@@ -13,7 +13,7 @@
 //   - The binary lists its tests (-test.list). That list is the only source
 //     of names: a test is run because the binary holds it, so a new test
 //     takes part without anybody doing anything.
-//   - A test whose function calls Parallel (t.Parallel, app.Parallel) is a
+//   - A test whose function calls Parallel (t.Parallel, apptest.Parallel) is a
 //     parallel test, every other one is sequential. This is read from the
 //     source of the package. A name the source does not explain counts as
 //     sequential, which is the safe side.
@@ -26,10 +26,10 @@
 //     start when the queue is empty, so a sequential test still never meets
 //     the parallel ones (see the package comment of apptest). The batches
 //     bound the memory: a process keeps memory of every test it ran, and
-//     one process for the 112 parallel tests of internal/app held 11 GiB
+//     one process for the 112 parallel tests of internal/core held 11 GiB
 //     under the race detector, on a runner with 16.
 //
-// With -only the tool runs one of the two kinds. The Makefile uses it: the
+// With -only the tool runs one of the two kinds. mise/lib/go-test.sh uses it: the
 // parallel tests run next to the other packages of the module, the
 // sequential ones when those ended. Among the sequential tests are the ones
 // that measure (a count in a window of real time, an upper bound for a
@@ -231,11 +231,11 @@ func listTests(ctx context.Context, bin, dir, expr string) ([]string, error) {
 
 // parallelTests are the test functions of the package that call Parallel
 // themselves (not in a subtest).
-func parallelTests(pkg goPackage) (map[string]bool, error) {
+func (p goPackage) parallelTests() (map[string]bool, error) {
 	out := map[string]bool{}
 	fset := token.NewFileSet()
-	for _, f := range append(append([]string(nil), pkg.TestGoFiles...), pkg.XTestGoFiles...) {
-		file, err := parser.ParseFile(fset, filepath.Join(pkg.Dir, f), nil, parser.SkipObjectResolution)
+	for _, f := range append(append([]string(nil), p.TestGoFiles...), p.XTestGoFiles...) {
+		file, err := parser.ParseFile(fset, filepath.Join(p.Dir, f), nil, parser.SkipObjectResolution)
 		if err != nil {
 			return nil, err
 		}
@@ -336,6 +336,11 @@ func (r *runner) watch(ctx context.Context, done <-chan struct{}) {
 			progress("after %s, running: %s", time.Since(r.start).Round(time.Second), r.runningNow())
 			r.mu.Unlock()
 		case <-stop:
+			select {
+			case <-done: // the run is over, its end cancels ctx as well
+				return
+			default:
+			}
 			stop = nil
 			why := "interrupted"
 			if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {

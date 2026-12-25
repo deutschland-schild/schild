@@ -93,13 +93,13 @@ export function createAuditState(st: Pick<MockState, 'scenario' | 'events' | 'in
       actor: { kind: 'dashboard' }, address: '203.0.113.150', subject: { kind: 'user' }, count: 12, last: isoS(t0 - 6 * HOUR + 40_000),
     },
     {
-      time: isoS(t0 - DAY), class: 'change', action: 'config.apply', operation: 'config:schild_yaml',
+      time: isoS(t0 - DAY), class: 'change', action: 'config.apply', operation: 'config:caddyfile',
       actor: { kind: 'config' }, subject: { kind: 'config' },
       change: {
         fields: [
           { field: '/digest', change: 'changed', before: '1f2e3d4c5b6a', after: '6a5b4c3d2e1f' },
           { field: '/geo/ipinfo_key', change: 'changed', hidden: 'secret' },
-          { field: '/ingress/trusted_proxies', change: 'changed', hidden: 'unlisted' },
+          { field: '/profile', change: 'changed', hidden: 'unlisted' },
           { field: '/retention/max_size_mb', change: 'changed', hidden: 'unlisted' },
         ],
         more_fields: 3,

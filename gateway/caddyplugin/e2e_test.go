@@ -16,9 +16,10 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/app"
-	"github.com/deutschland-schild/schild/gateway/internal/hotpath/caddymod"
-	"github.com/deutschland-schild/schild/gateway/internal/platform/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/config_text"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // e2eBackend is a test application behind the schild handler.
@@ -35,7 +36,7 @@ func e2eBackend(t *testing.T) (*httptest.Server, *atomic.Int64) {
 }
 
 // adaptedCaddyfile adapts text exactly as Caddy does (stock adapter, the
-// `schild` directive of caddymod) and quiets the default log so the test
+// `schild` directive of caddymodule) and quiets the default log so the test
 // output stays readable.
 func adaptedCaddyfile(t *testing.T, text string) []byte {
 	t.Helper()
@@ -43,7 +44,7 @@ func adaptedCaddyfile(t *testing.T, text string) []byte {
 	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b, _, err := caddymod.ReadCaddyfile(p)
+	b, _, err := caddy_config.ReadCaddyfile(p)
 	if err != nil {
 		t.Fatalf("adapt: %v", err)
 	}
@@ -69,20 +70,38 @@ func adaptedCaddyfile(t *testing.T, text string) []byte {
 	return out
 }
 
-// caddyfileWithSchild is a Caddyfile whose one site uses schild (with the
-// config option naming the schild.yaml) in front of a reverse_proxy.
-func caddyfileWithSchild(port, backendURL, cfgPath string) string {
-	return fmt.Sprintf(`{
+// caddyfileWithSchild is a Caddyfile whose one site uses schild in front of a
+// reverse_proxy, with the settings in dir.
+func caddyfileWithSchild(t *testing.T, port, backendURL, dir, dataDir string) string {
+	t.Helper()
+	return withOptions(t, fmt.Sprintf(`{
 	auto_https off
 	admin off
 }
 http://a.example.test:%s {
-	schild {
-		config %s
-	}
+	schild
 	reverse_proxy %s
 }
-`, port, cfgPath, strings.TrimPrefix(backendURL, "http://"))
+`, port, strings.TrimPrefix(backendURL, "http://")), dir, dataDir)
+}
+
+// withOptions adds the global option schild to a Caddyfile, with the settings in dir, and has
+// Caddy take the client from the header the tests send.
+func withOptions(t *testing.T, caddyfile, dir, dataDir string) string {
+	t.Helper()
+	return withSettings(t, caddyfile, dataDir, settingsOf(t, dir))
+}
+
+func withSettings(t *testing.T, caddyfile, dataDir string, modules map[string]string) string {
+	t.Helper()
+	option, err := config_text.SchildOption(fmt.Sprintf(`{"node_name": "plugin-test", "data_dir": %q}`, dataDir), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(config_text.WithoutGlobalOptions(caddyfile), "\tservers {") {
+		option = config_text.ProxiesOnThisMachine + option
+	}
+	return config_text.WithGlobalOptions(caddyfile, option)
 }
 
 // waitTCP waits until a listener accepts connections on addr.
@@ -138,15 +157,12 @@ func do(t *testing.T, addr, path, xff string) (int, string) {
 // SQLite handle left behind).
 func TestCaddyLoadServeReloadStop(t *testing.T) {
 	backend, hits := e2eBackend(t)
-	site := writeSite(t, "")
+	site := writeSite(t)
 	port := testport.Free(t)
 	_, p, _ := net.SplitHostPort(port)
 	addr := "127.0.0.1:" + p
-	cfg := adaptedCaddyfile(t, caddyfileWithSchild(p, backend.URL, site.cfgPath))
-	key, _, err := instanceKey(site.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg := adaptedCaddyfile(t, caddyfileWithSchild(t, p, backend.URL, site.dir, site.dataDir()))
+	key := site.dataDir()
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatalf("caddy.Load: %v", err)
 	}
@@ -168,7 +184,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	if s0 == nil {
 		t.Fatal("no session in the pool after the load")
 	}
-	if n, _ := shared.pool.References(key); n != 1 {
+	if n, _ := states.References(key); n != 1 {
 		t.Fatalf("pool references after the load: %d", n)
 	}
 
@@ -180,7 +196,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	if got := sessionOfPool(t, key); got != s0 {
 		t.Fatal("a reload made a second Schild session")
 	}
-	if n, _ := shared.pool.References(key); n != 1 {
+	if n, _ := states.References(key); n != 1 {
 		t.Fatalf("pool references after the reload: %d", n)
 	}
 	if code, body := do(t, addr, "/hello", "198.51.100.23"); code != 200 || body != "app ok" {
@@ -189,7 +205,7 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	if code, _ := do(t, addr, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "203.0.113.6"); code != 403 {
 		t.Fatalf("xss after reload: %d", code)
 	}
-	if !s0.Running() {
+	if stopped(s0) {
 		t.Fatal("session not running after the reload")
 	}
 
@@ -200,11 +216,11 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 		t.Fatalf("reload without schild: %v", err)
 	}
 	select {
-	case <-s0.Done():
+	case <-s0.Stopped():
 	case <-time.After(30 * time.Second):
 		t.Fatal("session did not stop when the schild directive left the config")
 	}
-	if _, ok := shared.pool.References(key); ok {
+	if _, ok := states.References(key); ok {
 		t.Fatal("pool entry left after the schild directive left the config")
 	}
 	if dashboardStatus(t, site.dash) != 0 {
@@ -216,13 +232,22 @@ func TestCaddyLoadServeReloadStop(t *testing.T) {
 	waitNoSchildGoroutines(t, 60*time.Second)
 }
 
-// sessionOfPool returns the Session the pool holds under key, or nil.
-func sessionOfPool(t *testing.T, key poolKey) *app.Session {
+func stopped(gw *core.Gateway) bool {
+	select {
+	case <-gw.Stopped():
+		return true
+	default:
+		return false
+	}
+}
+
+// sessionOfPool returns the gateway the pool holds under key, or nil.
+func sessionOfPool(t *testing.T, key string) *core.Gateway {
 	t.Helper()
-	var s *app.Session
-	shared.pool.Range(func(k, v any) bool {
+	var s *core.Gateway
+	states.Range(func(k, v any) bool {
 		if k == key {
-			s, _ = v.(*app.Session)
+			s = v.(*state).app
 			return false
 		}
 		return true

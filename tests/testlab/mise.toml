@@ -1,0 +1,6 @@
+[task_config]
+includes = ["mise/tasks"]
+
+[env]
+# TEST ONLY: signs the ground truth labels inside the test lab. A real run sets its own.
+SCHILD_LABEL_SECRET = "{{ env.SCHILD_LABEL_SECRET | default(value='schild-testlab-dev-secret') }}"

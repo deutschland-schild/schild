@@ -6,12 +6,231 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-const internalPrefix = "github.com/deutschland-schild/schild/gateway/internal/"
+const (
+	modulePrefix   = "github.com/deutschland-schild/schild/gateway/"
+	internalPrefix = modulePrefix + "internal/"
+)
+
+// The packages the rules below are about. Each is named in full, so that
+// TestNamedPackagesExist notices when one moves: a rule about a folder that is
+// gone passes and checks nothing.
+var (
+	contractsPackage    = "internal/core/modules"
+	requestPathPackage  = "internal/feature/hot_path/impl/request_path"
+	hotPathPackage      = "internal/feature/hot_path"
+	corePackage         = "internal/core"
+	storePackage        = "internal/feature/storage/store"
+	storedEventsPackage = "internal/feature/events/stored_events"
+	auditLogPackage     = "internal/feature/audit_log"
+
+	// featurePackages import of each other the contract only.
+	featurePackages = []string{
+		"internal/feature/accesslock",
+		"internal/feature/allowlist",
+		"internal/feature/audit_log",
+		"internal/feature/behaviour",
+		"internal/feature/blocked_addresses",
+		"internal/feature/bots",
+		"internal/feature/certificates",
+		"internal/feature/cluster",
+		"internal/feature/crawlers",
+		"internal/feature/dynamic_routes",
+		"internal/feature/events",
+		"internal/feature/export",
+		"internal/feature/geo",
+		"internal/feature/hot_path",
+		"internal/feature/humancheck",
+		"internal/feature/jobs",
+		"internal/feature/metrics",
+		"internal/feature/preflight",
+		"internal/feature/released_clients",
+		"internal/feature/servercheck",
+		"internal/feature/setup_wizard",
+		"internal/feature/status_command",
+		"internal/feature/storage",
+	}
+	// hotPathPackages must reach neither the store nor the management APIs, and what lies
+	// below them neither.
+	hotPathPackages = []string{
+		"internal/feature/accesslock/impl/access_page",
+		"internal/feature/behaviour",
+		"internal/feature/behaviour/impl/behaviour_engine",
+		"internal/lib/blockpage",
+		"internal/core/caddy_config",
+		"internal/core/caddymodule",
+		"internal/lib/clientip",
+		"internal/lib/decide",
+		"internal/host/failopen",
+		"internal/feature/geo",
+		"internal/feature/hot_path",
+		"internal/feature/humancheck/impl/interstitial_page",
+		"internal/feature/metrics",
+		"internal/feature/monitoring",
+		"internal/lib/pagekit",
+		"internal/feature/waf",
+	}
+	// notHotPath lie below one of the hotPathPackages and do more than answer
+	// requests: the rule repositories load and store their rules in the background,
+	// their exchange with the group runs there too, and the blocks of clients and
+	// the exceptions from rules are stored there. An impl also answers requests, in
+	// called_from_hot_path.go: that it asks no database there, only a review sees.
+	notHotPath = []string{
+		"internal/feature/behaviour/impl",
+		"internal/feature/behaviour/impl/stored_blocks",
+		"internal/feature/waf/impl",
+		"internal/feature/waf/impl/registry",
+		"internal/feature/waf/impl/rule_exceptions",
+		"internal/feature/waf/ruleset",
+	}
+	// managementPackages import of featurePackages the contract only.
+	managementPackages = []string{
+		"internal/feature/agentapi",
+		"internal/feature/dashboard",
+		"internal/feature/integrationapi",
+	}
+	// contractPackages are what a feature lets the others know of it. The feature
+	// itself lies in impl below them. What only features need of each other lies
+	// here, not in contractsPackage (TestCoreHoldsOnlyItsOwnContracts).
+	contractPackages = []string{
+		"internal/feature/accesslock",
+		"internal/feature/agentapi",
+		"internal/feature/allowlist",
+		"internal/feature/audit_log",
+		"internal/feature/audit_log/outbox",
+		"internal/feature/behaviour",
+		"internal/feature/blocked_addresses",
+		"internal/feature/bots",
+		"internal/feature/cluster",
+		"internal/feature/crawlers",
+		"internal/feature/dashboard",
+		"internal/feature/dynamic_routes",
+		"internal/feature/events",
+		"internal/feature/events/stored_events",
+		"internal/feature/geo",
+		"internal/feature/hot_path",
+		"internal/feature/hot_path/hard_limits",
+		"internal/feature/humancheck",
+		"internal/feature/integrationapi",
+		"internal/feature/integrationapi/portal_api_keys",
+		"internal/feature/jobs",
+		"internal/feature/metrics",
+		"internal/feature/monitoring",
+		"internal/feature/monitoring/reqring",
+		"internal/feature/preflight",
+		"internal/feature/released_clients",
+		"internal/feature/servercheck",
+		"internal/feature/storage",
+		"internal/feature/storage/retention",
+		"internal/feature/storage/store",
+		"internal/feature/storage/table_definitions",
+		"internal/feature/waf",
+		"internal/feature/waf/ruleset",
+	}
+	// modulePackages are the features that are modules: a build can leave
+	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
+	modulePackages = []string{
+		"internal/feature/accesslock",
+		"internal/feature/agentapi",
+		"internal/feature/allowlist",
+		"internal/feature/audit_log",
+		"internal/feature/behaviour",
+		"internal/feature/blocked_addresses",
+		"internal/feature/bots",
+		"internal/feature/certificates",
+		"internal/feature/cluster",
+		"internal/feature/crawlers",
+		"internal/feature/dashboard",
+		"internal/feature/dynamic_routes",
+		"internal/feature/events",
+		"internal/feature/export",
+		"internal/feature/geo",
+		"internal/feature/hot_path",
+		"internal/feature/humancheck",
+		"internal/feature/integrationapi",
+		"internal/feature/jobs",
+		"internal/feature/metrics",
+		"internal/feature/monitoring",
+		"internal/feature/preflight",
+		"internal/feature/released_clients",
+		"internal/feature/servercheck",
+		"internal/feature/setup_wizard",
+		"internal/feature/status_command",
+		"internal/feature/storage",
+		"internal/feature/waf",
+	}
+	// notYetModules lie in internal/feature and keep no import rule yet.
+	// TEMPORARY: a package leaves the list when it becomes a module
+	// (RFC-0153, phase 4).
+	notYetModules = []string{
+		"internal/feature/waf_crowdsec",
+	}
+)
+
+// oneOf returns the package of list that pkg is or lies in.
+func oneOf(list []string, pkg string) (string, bool) {
+	for _, p := range list {
+		if pkg == p || strings.HasPrefix(pkg, p+"/") {
+			return p, true
+		}
+	}
+	return "", false
+}
+
+// featureOf returns the folder of internal/feature that pkg is or lies in, ""
+// for none.
+func featureOf(pkg string) string {
+	rest, ok := strings.CutPrefix(pkg, "internal/feature/")
+	if !ok {
+		return ""
+	}
+	name, _, _ := strings.Cut(rest, "/")
+	return name
+}
+
+// TestNamedPackagesExist: every package a check names is there. The checks are
+// the rules in this file, the strict budget in quality_test.go and the list of
+// what schild-agent must not link.
+func TestNamedPackagesExist(t *testing.T) {
+	named := slices.Concat([]string{contractsPackage, requestPathPackage, corePackage, storePackage, auditLogPackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules, exportsMoreThanNeeded)
+	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromAgent := 0
+	ast.Inspect(agent, func(n ast.Node) bool {
+		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+			if s, err := strconv.Unquote(lit.Value); err == nil && strings.HasPrefix(s, internalPrefix) {
+				named, fromAgent = append(named, strings.TrimPrefix(s, modulePrefix)), fromAgent+1
+			}
+		}
+		return true
+	})
+	if fromAgent == 0 {
+		t.Error("cmd/schild-agent/main_test.go names no package of the gateway")
+	}
+	for _, pkg := range named {
+		if files, _ := filepath.Glob(filepath.Join(pkg, "*.go")); len(files) == 0 {
+			t.Errorf("a check names %s, and there is no such package", pkg)
+		}
+	}
+	// The other way round: no folder of internal/feature is without a rule by
+	// accident.
+	folders, err := filepath.Glob("internal/feature/*")
+	if err != nil || len(folders) == 0 {
+		t.Fatalf("internal/feature: %v, %d folders", err, len(folders))
+	}
+	for _, dir := range folders {
+		if !slices.Contains(slices.Concat(featurePackages, managementPackages, hotPathPackages, notYetModules), filepath.ToSlash(dir)) {
+			t.Errorf("%s is in none of the lists of this file", dir)
+		}
+	}
+}
 
 func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, file *ast.File)) {
 	t.Helper()
@@ -37,10 +256,19 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 	}
 }
 
+// definesTables reports whether an import is one of table definitions. A feature defines its
+// tables in impl/<name>_tables, and the store makes the tables of all features, also of those
+// that a build leaves out: schild.db has one version. The package holds data and imports no
+// store, which impl does: so the store can read it.
+func definesTables(importer, target string) bool {
+	feature := featureOf(target)
+	return target == "internal/feature/"+feature+"/impl/"+feature+"_tables" && (importer == storePackage || featureOf(importer) == feature)
+}
+
 // legacyManagementFeatureImports freezes pre-existing files during the
 // incremental migration to feature-owned Routes() mounts. The migration is
-// complete: internal/management/* reaches features only through
-// consumer-side interfaces and DTOs wired in internal/app. Keep this map
+// complete: a management API reaches features only through
+// their contracts, and consumer-side interfaces wired in internal/core. Keep this map
 // empty; never add a new entry.
 var legacyManagementFeatureImports = map[string]bool{}
 
@@ -54,57 +282,243 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			if err != nil || !strings.HasPrefix(importPath, internalPrefix) {
 				continue
 			}
-			target := strings.TrimPrefix(importPath, internalPrefix)
-
-			// Rule 1: internal/verdict must have zero internal dependencies.
-			if pkgRel == "internal/verdict" {
-				t.Errorf("%s: internal/verdict must not import internal/%s", path, target)
+			target := strings.TrimPrefix(importPath, modulePrefix)
+			if definesTables(pkgRel, target) {
+				continue
 			}
 
-			// Rule 2: internal/feature/<A> must not import internal/app or another internal/feature/<B>.
-			if strings.HasPrefix(pkgRel, "internal/feature/") {
-				ownFeature := strings.Split(strings.TrimPrefix(pkgRel, "internal/feature/"), "/")[0]
-				if target == "app" || strings.HasPrefix(target, "app/") {
-					t.Errorf("%s: feature/%s must not import internal/%s", path, ownFeature, target)
-				}
-				if strings.HasPrefix(target, "feature/") {
-					otherFeature := strings.Split(strings.TrimPrefix(target, "feature/"), "/")[0]
-					if otherFeature != ownFeature {
-						t.Errorf("%s: feature/%s must not import feature/%s", path, ownFeature, otherFeature)
-					}
-				}
+			toContract := slices.Contains(contractPackages, target)
+
+			// Rule 2: a feature imports neither the gateway that runs it nor another feature, only its contract.
+			own, isFeature := oneOf(featurePackages, pkgRel)
+			other, toFeature := oneOf(featurePackages, target)
+			if isFeature && (target == corePackage || toFeature && other != own && !toContract) {
+				t.Errorf("%s: %s must not import %s", path, own, target)
 			}
 
-			// Rule 3: internal/hotpath/* must never import SQLite store or management/*.
-			if strings.HasPrefix(pkgRel, "internal/hotpath/") {
-				if target == "store" || target == "platform/store" || strings.HasPrefix(target, "management/") || target == "management" {
-					t.Errorf("%s: hotpath package must not import internal/%s", path, target)
-				}
+			// Rule 2a: of an API it imports the contract only.
+			_, toAPI := oneOf(managementPackages, target)
+			if isFeature && toAPI && !toContract {
+				t.Errorf("%s: %s must not import %s, only the contract of an API", path, own, target)
 			}
 
-			// Rule 4: internal/management/* must not import internal/feature/*.
+			// Rule 2b: a contract knows no feature, not even its own API, so that
+			// a build with a contract has no implementation in it (RFC-0153). The
+			// contract of a feature can be more than one package, as waf and
+			// waf/ruleset: these may know each other.
+			//
+			// The audit log is none of the others: an entry is part of the change it is about,
+			// so a contract can name it.
+			// TEMPORARY: the rows of all tables lie in the storage, and some contracts
+			// name them, until each table lies with its owner. A stored event or incident is
+			// what an EventLog takes and what the APIs answer with.
+			ownContract := toContract && featureOf(target) == featureOf(pkgRel)
+			//
+			// CalledFromHotPath of a feature takes what the hot path knows of a request, and that has
+			// the types of the factsOfRequests.
+			nameable := target == storePackage || target == storedEventsPackage || target == auditLogPackage ||
+				target == hotPathPackage || pkgRel == hotPathPackage && slices.Contains(factsOfRequests, target)
+			if slices.Contains(contractPackages, pkgRel) && !slices.Contains(notYetModules, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && !nameable || target == corePackage) {
+				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
+			}
+
+			// Rule 3: the hot path imports neither the SQLite store, nor the stored events, nor a management API.
+			// What a feature does with every request lies in its impl: that it asks no database there,
+			// only a review sees (notHotPath).
+			_, toManagement := oneOf(managementPackages, target)
+			_, onHotPath := oneOf(hotPathPackages, pkgRel)
+			if onHotPath && !slices.Contains(notHotPath, pkgRel) && (target == storePackage || target == storedEventsPackage || toManagement) {
+				t.Errorf("%s: %s is on the hot path and must not import %s", path, pkgRel, target)
+			}
+
+			// Rule 4: a management API imports no feature, only its contract.
 			// legacyManagementFeatureImports freezes pre-existing files during the
 			// incremental migration to feature-owned Routes() mounts.
-			if strings.HasPrefix(pkgRel, "internal/management/") || pkgRel == "internal/management" {
-				if strings.HasPrefix(target, "feature/") && !legacyManagementFeatureImports[filepath.ToSlash(path)] {
-					t.Errorf("%s: management package must not import internal/%s", path, target)
+			if own, ok := oneOf(managementPackages, pkgRel); ok && toFeature && !toContract && !legacyManagementFeatureImports[filepath.ToSlash(path)] {
+				t.Errorf("%s: management package %s must not import %s", path, own, target)
+			}
+		}
+	})
+}
+
+// moduleImportsForNow are the imports TestModuleImports lets pass, as
+// "importer -> imported". TEMPORARY: never add one without a line that says
+// when it goes.
+var moduleImportsForNow = map[string]string{
+	"cmd/schild-agent -> internal/feature/servercheck/host_cli":           "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
+	"cmd/schild -> internal/feature/preflight/caddymodule":                "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
+	"cmd/schild -> internal/feature/preflight/impl":                       "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
+	"cmd/schild -> internal/feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
+	"cmd/schild -> internal/feature/status_command/caddymodule":           "never: the commands are those of the schild binary, a Caddy with the plugin has none",
+	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
+	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":   "when the crowdsec rules are a module",
+}
+
+// TestModuleImports: a module can be left out of a build. Nobody imports it
+// but its own packages and the list of a build; its contract is there for all.
+// The module imports of other features the contracts only, not the app, and
+// speaks to Caddy in its package caddymodule only.
+//
+// The harness of the tests looks into every module. No build has it, because only tests
+// import it.
+func TestModuleImports(t *testing.T) {
+	const harness = "internal/apptest"
+	used := map[string]bool{}
+	for _, root := range []string{"internal", "caddyplugin", "cmd"} {
+		walkNonTestGoFiles(t, root, func(path, pkgRel string, file *ast.File) {
+			if strings.HasPrefix(pkgRel, "internal/tools/") {
+				return // programs for the build, no part of the gateway
+			}
+			own, inModule := oneOf(modulePackages, pkgRel)
+			inHarness := pkgRel == harness || strings.HasPrefix(pkgRel, harness+"/")
+			for _, imp := range file.Imports {
+				target, err := strconv.Unquote(imp.Path.Value)
+				if err != nil {
+					continue
 				}
+				if target := strings.TrimPrefix(target, modulePrefix); !inHarness && (target == harness || strings.HasPrefix(target, harness+"/")) {
+					t.Errorf("%s: only tests import %s", path, target)
+				}
+				if inModule && strings.HasPrefix(target, "github.com/caddyserver/") && pkgRel != own+"/caddymodule" {
+					t.Errorf("%s: only %s/caddymodule imports Caddy", path, own)
+				}
+				target, ours := strings.CutPrefix(target, modulePrefix)
+				if !ours || definesTables(pkgRel, target) {
+					continue
+				}
+				pair := pkgRel + " -> " + target
+				if _, ok := moduleImportsForNow[pair]; ok {
+					used[pair] = true
+					continue
+				}
+				if other, ok := oneOf(modulePackages, target); ok && other != own && !inHarness && pkgRel != "caddyplugin/standard" && !slices.Contains(contractPackages, target) {
+					t.Errorf("%s: %s is a module, a build can leave it out", path, target)
+				}
+				if inModule && (target == corePackage || strings.HasPrefix(target, "internal/feature/") && !strings.HasPrefix(target+"/", own+"/") && !slices.Contains(contractPackages, target)) {
+					t.Errorf("%s: the module %s must not import %s", path, own, target)
+				}
+			}
+		})
+	}
+	for pair, until := range moduleImportsForNow {
+		if !used[pair] {
+			t.Errorf("%s is gone (it was allowed until %q): take it out of moduleImportsForNow", pair, until)
+		}
+	}
+}
+
+// factsOfRequests are the features whose type stands in hot_path.RequestFacts. So the contract
+// of the hot path names them, and they need nothing of the hot path (RFC-0174, 3.6).
+var factsOfRequests = []string{
+	"internal/feature/allowlist",
+	"internal/feature/geo",
+}
+
+// TestHotPathImportsContractsOnly: of every other feature the hot path imports only the top
+// package (RFC-0174, AC-2). So a build can leave the feature out, and what runs with a request
+// stands in its CalledFromHotPath.
+func TestHotPathImportsContractsOnly(t *testing.T) {
+	imported := map[string]bool{}
+	for _, file := range parseGateway(t).code("internal/feature/hot_path", true) {
+		for _, spec := range file.syntax.Imports {
+			target := strings.TrimPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
+			feature := featureOf(target)
+			if feature == "" || feature == "hot_path" {
+				continue
+			}
+			imported[target] = true
+			if target != "internal/feature/"+feature {
+				t.Errorf("%s: the hot path imports %s, and may import only internal/feature/%s (CODING_GUIDELINES.md, section 8)", file.position(spec), target, feature)
+			}
+		}
+	}
+	if len(imported) == 0 {
+		t.Error("the hot path imports no feature: the test does not see them any more")
+	}
+}
+
+// TestCalledFromHotPathIsTheOnlyWay: what runs with every request stands in one interface of the
+// top package of a feature, in called_from_hot_path.go, so a search for the name shows all of it.
+// The code lies in impl, and no folder is made for the hot path (RFC-0174, AC-2).
+func TestCalledFromHotPathIsTheOnlyWay(t *testing.T) {
+	interfaces := 0
+	for _, file := range parseGateway(t).files {
+		if filepath.Base(file.folder) == "for_hot_path" {
+			t.Errorf("%s: no folder has the name for_hot_path: put the code into impl of the feature (CODING_GUIDELINES.md, section 8)", file.folder)
+		}
+		ast.Inspect(file.syntax, func(node ast.Node) bool {
+			spec, ok := node.(*ast.TypeSpec)
+			if !ok || spec.Name.Name != "CalledFromHotPath" {
+				return true
+			}
+			interfaces++
+			if want := "internal/feature/" + featureOf(file.folder); file.folder != want || filepath.Base(file.path) != "called_from_hot_path.go" {
+				t.Errorf("%s: CalledFromHotPath belongs into %s/called_from_hot_path.go", file.position(spec), want)
+			}
+			return true
+		})
+	}
+	if interfaces == 0 {
+		t.Error("no feature has the interface CalledFromHotPath: the test does not see them any more")
+	}
+}
+
+// TestClusterNamesNoFeature: the group knows the mesh and its members, and nothing of what
+// travels between them (RFC-0174, 3.3). What a feature shares it brings itself, in its
+// impl/for_cluster.go. So a build can leave the feature out, and a new one needs no change in cluster.
+//
+// The storage is no such feature: every build has it, it shares nothing itself, and the group
+// reads and writes the shared rows in it. Nor is the hot path: the group
+// reports whether requests can be inspected. Nor is the audit log: the group writes entries about
+// its own members.
+//
+// TEMPORARY: the group hands on the events and the entries of the audit log itself, because its
+// heads say how far a member is with them. That leaves when each exchange lies in
+// impl/for_cluster.go of its feature.
+func TestClusterNamesNoFeature(t *testing.T) {
+	notShared := []string{"", "cluster", "storage", "hot_path", "audit_log", "events"}
+	walkNonTestGoFiles(t, "internal/feature/cluster", func(path, _ string, file *ast.File) {
+		for _, imp := range file.Imports {
+			target, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				continue
+			}
+			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); !slices.Contains(notShared, feature) {
+				t.Errorf("%s: imports %s; let %s bring it in feature/%s/impl/for_cluster.go", path, target, feature, feature)
+			}
+		}
+	})
+}
+
+// TestMonitoringNamesNoServerCheck: the monitoring says in its own contract what it wants to
+// know of the server (monitoring.ProvidesOperatingSystemSource), and servercheck answers in
+// impl/for_monitoring.go (RFC-0174, 3.11).
+func TestMonitoringNamesNoServerCheck(t *testing.T) {
+	walkNonTestGoFiles(t, "internal/feature/monitoring", func(path, _ string, file *ast.File) {
+		for _, imp := range file.Imports {
+			target, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				continue
+			}
+			if featureOf(strings.TrimPrefix(target, modulePrefix)) == "servercheck" {
+				t.Errorf("%s: imports %s; let servercheck bring it in feature/servercheck/impl/for_monitoring.go", path, target)
 			}
 		}
 	})
 }
 
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
-// registration magic in internal/app, internal/feature/*, and internal/verdict.
+// registration magic in the app, the featurePackages and the contracts between modules.
 func TestNoInitInFeaturesOrApp(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if pkgRel != "internal/app" && !strings.HasPrefix(pkgRel, "internal/feature/") && pkgRel != "internal/verdict" {
+		own, isModule := oneOf(modulePackages, pkgRel)
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && !isModule && pkgRel != corePackage && pkgRel != contractsPackage || isModule && pkgRel == own+"/caddymodule" {
 			return
 		}
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if ok && fn.Recv == nil && fn.Name.Name == "init" {
-				t.Errorf("%s: init() is forbidden in %s; wire components explicitly in app.New", path, pkgRel)
+				t.Errorf("%s: init() is forbidden in %s; wire components explicitly in core.NewGateway", path, pkgRel)
 			}
 		}
 	})
@@ -114,7 +528,7 @@ func TestNoInitInFeaturesOrApp(t *testing.T) {
 // fmt.Print* on the hot path and in feature packages.
 func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if pkgRel != "internal/gate" && pkgRel != "internal/verdict" && !strings.HasPrefix(pkgRel, "internal/feature/") {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != requestPathPackage && pkgRel != contractsPackage {
 			return
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
@@ -138,11 +552,11 @@ func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
 	})
 }
 
-// TestNoTimeSleepOnHotPath forbids blocking time.Sleep calls in feature and
-// verdict packages.
+// TestNoTimeSleepOnHotPath forbids blocking time.Sleep calls in feature
+// packages and the contracts between modules.
 func TestNoTimeSleepOnHotPath(t *testing.T) {
 	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
-		if pkgRel != "internal/verdict" && !strings.HasPrefix(pkgRel, "internal/feature/") {
+		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != contractsPackage {
 			return
 		}
 		ast.Inspect(file, func(n ast.Node) bool {

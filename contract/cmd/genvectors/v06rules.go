@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/contract/rules/rule_vectors"
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
@@ -17,10 +17,10 @@ import (
 // replace the effect, switch, gateway_effect and agent_write ops of the
 // crowdsec-hub vectors and cover the same cases.
 func genRuleEffect(g *gen) {
-	const c = rules.Schema
+	const c = rule_vectors.Schema
 	ctx := vectors.Context{}
 	ok := func(name, desc string, m map[string]any) {
-		res, err := rules.RunVector(mustJSON(m))
+		res, err := rule_vectors.RunVector(mustJSON(m))
 		if err != nil {
 			panic(fmt.Sprintf("%s: %v", name, err))
 		}
@@ -43,7 +43,7 @@ func genRuleEffect(g *gen) {
 	eff("repository-detect", "Repository detect: the rule matches and is logged, never blocks (repository_detect).", map[string]any{"state": "detect"})
 	eff("repository-detect-observe", "Repository detect in the test profile: detect, not would_block.", map[string]any{"state": "detect", "mode": "observe"})
 	eff("repository-off", "Repository off: no rules, effect off.", map[string]any{"state": "off"})
-	eff("disabled-config", "A rule disabled in schild.yaml does nothing, in any state.", map[string]any{"disabled": true, "disabled_by": "config"})
+	eff("disabled-config", "A rule disabled in the settings does nothing, in any state.", map[string]any{"disabled": true, "disabled_by": "config"})
 	eff("disabled-dashboard", "A rule disabled in the dashboard.", map[string]any{"disabled": true, "disabled_by": "dashboard"})
 	eff("disabled-agent", "A rule disabled through the agent API.", map[string]any{"disabled": true, "disabled_by": "agent", "state": "detect"})
 	eff("operator-detect", "The operator's rules in a repository set to detect.", map[string]any{"origin": "operator", "state": "detect"})
@@ -93,24 +93,27 @@ func genRuleEffect(g *gen) {
 	sw("default-crowdsec", "Nothing set: crowdsec detects by default.", map[string]any{"repository": "crowdsec"})
 	sw("default-crs", "Nothing set: crs blocks by default.", map[string]any{"repository": "crs"})
 	sw("default-local", "Nothing set: local blocks by default.", map[string]any{"repository": "local"})
-	sw("config", "schild.yaml counts while the overlay has no value.", map[string]any{"repository": "crowdsec", "config": "block"})
-	sw("overlay-wins", "The value of the settings overlay wins over schild.yaml; the API shows that they differ.", map[string]any{"repository": "crs", "config": "block", "overlay": "detect"})
-	sw("overlay-equal", "The same value in both: nothing to show.", map[string]any{"repository": "crowdsec", "config": "block", "overlay": "block"})
-	sw("off-to-detect", "Off to detect loads the rules: a rebuild.", map[string]any{"repository": "crowdsec", "config": "off", "requested": "detect"})
-	sw("detect-to-off", "Detect to off unloads the rules: a rebuild.", map[string]any{"repository": "local", "config": "detect", "requested": "off"})
+	sw("config", "The state in the Caddyfile counts.", map[string]any{"repository": "crowdsec", "config": "block"})
+	sw("config-wins", "A state in the Caddyfile is fixed: what the dashboard stored before has no effect.", map[string]any{"repository": "crs", "config": "block", "overlay": "detect"})
+	sw("overlay-without-config", "Without a state in the Caddyfile the one of the dashboard counts; the API shows that it differs from the default.", map[string]any{"repository": "crs", "overlay": "detect"})
+	sw("config-refuses", "A state in the Caddyfile: the dashboard cannot set another one.", map[string]any{"repository": "crs", "config": "block", "requested": "detect"})
+	sw("config-refuses-agent", "An agent cannot either.", map[string]any{"repository": "local", "config": "detect", "requested": "off", "actor": "agent"})
+	sw("overlay-equal", "The same value in both: nothing to show, the Caddyfile is the source.", map[string]any{"repository": "crowdsec", "config": "block", "overlay": "block"})
+	sw("off-to-detect", "Off to detect loads the rules: a rebuild.", map[string]any{"repository": "crowdsec", "overlay": "off", "requested": "detect"})
+	sw("detect-to-off", "Detect to off unloads the rules: a rebuild.", map[string]any{"repository": "local", "overlay": "detect", "requested": "off"})
 	sw("crs-to-off", "The CRS can be switched off too: a rebuild.", map[string]any{"repository": "crs", "requested": "off"})
-	sw("detect-to-block", "Detect to block needs no rebuild: the next request decides differently.", map[string]any{"repository": "crowdsec", "config": "detect", "requested": "block"})
+	sw("detect-to-block", "Detect to block needs no rebuild: the next request decides differently.", map[string]any{"repository": "crowdsec", "requested": "block"})
 	sw("block-to-detect", "Back to detect, the same.", map[string]any{"repository": "crs", "requested": "detect"})
-	sw("no-change", "Asking for the current value changes nothing: no rebuild, no entry in the change history.", map[string]any{"repository": "crowdsec", "config": "detect", "requested": "detect"})
-	sw("reset", "reset_state drops the overlay value: schild.yaml counts again.", map[string]any{"repository": "crowdsec", "config": "detect", "overlay": "off", "reset": true})
-	sw("reset-default", "reset_state without a value in schild.yaml: the default counts.", map[string]any{"repository": "local", "overlay": "detect", "reset": true})
+	sw("no-change", "Asking for the current value changes nothing: no rebuild, no entry in the change history.", map[string]any{"repository": "crowdsec", "requested": "detect"})
+	sw("reset", "reset_state drops the value of the dashboard: the default counts again.", map[string]any{"repository": "crowdsec", "overlay": "off", "reset": true})
+	sw("reset-behind-config", "reset_state drops a value that had no effect: the Caddyfile counts as before.", map[string]any{"repository": "local", "config": "block", "overlay": "detect", "reset": true})
 	sw("reset-nothing", "reset_state without an overlay value changes nothing.", map[string]any{"repository": "crowdsec", "config": "block", "reset": true})
-	sw("agent-sets", "An agent sets block: state_source agent.", map[string]any{"repository": "crowdsec", "config": "detect", "requested": "block", "actor": "agent"})
-	sw("agent-value-stays", "state_source stays agent while its value is in the overlay.", map[string]any{"repository": "crowdsec", "config": "detect", "overlay": "off", "overlay_by": "agent"})
+	sw("agent-sets", "An agent sets block: state_source agent.", map[string]any{"repository": "crowdsec", "requested": "block", "actor": "agent"})
+	sw("agent-value-stays", "state_source stays agent while its value is in the overlay.", map[string]any{"repository": "crowdsec", "overlay": "off", "overlay_by": "agent"})
 	sw("dashboard-over-agent", "One overlay value per repository: the last writer owns it.",
-		map[string]any{"repository": "crowdsec", "config": "detect", "overlay": "block", "overlay_by": "agent", "requested": "detect", "actor": "dashboard"})
+		map[string]any{"repository": "crowdsec", "overlay": "block", "overlay_by": "agent", "requested": "detect", "actor": "dashboard"})
 	sw("agent-over-dashboard", "The same the other way round.", map[string]any{"repository": "crs", "overlay": "off", "overlay_by": "dashboard", "requested": "off", "actor": "agent"})
-	sw("agent-reset", "An agent may reset_state, whoever set the value.", map[string]any{"repository": "crowdsec", "config": "block", "overlay": "off", "overlay_by": "dashboard", "reset": true, "actor": "agent"})
+	sw("agent-reset", "An agent may reset_state, whoever set the value.", map[string]any{"repository": "crowdsec", "overlay": "off", "overlay_by": "dashboard", "reset": true, "actor": "agent"})
 
 	// ---- The scopes of the rule writes in the agent API
 	aw := func(name, desc, scope, op string) {
@@ -134,7 +137,7 @@ func genRuleEffect(g *gen) {
 		g.add(c, name, false, code, desc, ctx, raw, decoded)
 	}
 	inv := func(name, desc string, m map[string]any) { bad(name, desc, contract.CodeSchema, mustJSON(m), m) }
-	bad("oversize", "Input above 4 KiB.", contract.CodeOversize, []byte(`{"op":"switch","x":"`+strings.Repeat("a", rules.MaxInputBytes)+`"}`), nil)
+	bad("oversize", "Input above 4 KiB.", contract.CodeOversize, []byte(`{"op":"switch","x":"`+strings.Repeat("a", rule_vectors.MaxInputBytes)+`"}`), nil)
 	bad("not-json", "Not JSON.", contract.CodeMalformed, []byte(`{"op":`), nil)
 	bad("duplicate-key", "Strict JSON: duplicate key.", contract.CodeMalformed, []byte(`{"op":"switch","op":"switch"}`), nil)
 	inv("unknown-op", "Unknown op.", map[string]any{"op": "delete"})
@@ -153,45 +156,6 @@ func genRuleEffect(g *gen) {
 	inv("switch-extra", "No password on the switch.", map[string]any{"op": "switch", "repository": "crs", "password": "x"})
 	inv("repository-bad-mode", "The mode is observe or autoblock.", map[string]any{"op": "repository", "state": "block", "mode": "strict"})
 	inv("agent-write-no-operation", "The check names the operation.", map[string]any{"op": "agent_write", "scope": "rules:write"})
-}
-
-// genSiteConfigRuleRepositories writes the schild.yaml vectors of the rules block (D73):
-// one block for the three repositories replaces waf.crs, crowdsec_hub and
-// SCHILD_LOCAL_RULES; the old keys are refused, no aliases.
-func genSiteConfigRuleRepositories(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, name, desc string, edit func(m map[string]any)) {
-		x := siteConfig()
-		edit(x)
-		var code contract.Code
-		if !valid {
-			code = contract.CodeSchema
-		}
-		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
-	}
-	rulesOf := func(v map[string]any) func(map[string]any) { return func(x map[string]any) { x["rules"] = v } }
-	add(true, "rules-full", "D73: every key of the three repositories.", rulesOf(map[string]any{
-		"crs":      map[string]any{"state": "block", "paranoia_level": 2, "inbound_anomaly_threshold": 7, "livewire_exception": true, "disabled_rules": []any{"942100", "920350"}},
-		"crowdsec": map[string]any{"state": "block", "auto_update": true, "interval_s": 3600, "settling_s": 0, "disabled_rules": []any{"crowdsecurity/vpatch-CVE-2026-1207"}},
-		"local":    map[string]any{"state": "detect", "dir": "/srv/schild/rules.d", "disabled_rules": []any{"10001"}},
-	}))
-	add(true, "rules-empty", "D73: an empty block keeps the defaults: crs and local block, crowdsec detects.", rulesOf(map[string]any{}))
-	add(true, "rules-crs-detect", "D73: the CRS can only detect: matches logged, never a block.", rulesOf(map[string]any{"crs": map[string]any{"state": "detect"}}))
-	add(true, "rules-crs-off", "D73: the CRS can be switched off.", rulesOf(map[string]any{"crs": map[string]any{"state": "off"}}))
-	add(true, "rules-local-off", "D73: local off: rules.d is not read.", rulesOf(map[string]any{"local": map[string]any{"state": "off"}}))
-	add(false, "rules-old-crowdsec-hub", "D73: crowdsec_hub is gone, no alias.", func(x map[string]any) { x["crowdsec_hub"] = map[string]any{"state": "detect"} })
-	add(false, "rules-old-waf-crs", "D73: waf.crs is gone, no alias; waf keeps the engine limits.", func(x map[string]any) {
-		x["waf"] = map[string]any{"crs": map[string]any{"paranoia_level": 1}}
-	})
-	add(false, "rules-crs-enabled", "D73: the state replaces enabled.", rulesOf(map[string]any{"crs": map[string]any{"enabled": true}}))
-	add(false, "rules-unknown-repository", "D73: three repositories in this version; the network comes with its own decision.", rulesOf(map[string]any{"network": map[string]any{"state": "block"}}))
-	add(false, "rules-bad-state", "D73: three states only.", rulesOf(map[string]any{"local": map[string]any{"state": "on"}}))
-	add(false, "rules-crs-disabled-not-crs", "D73: crs disabled_rules are CRS ids (900000 to 999999).", rulesOf(map[string]any{"crs": map[string]any{"disabled_rules": []any{"10001"}}}))
-	add(false, "rules-crs-disabled-number", "D73: rule ids are strings.", rulesOf(map[string]any{"crs": map[string]any{"disabled_rules": []any{942100}}}))
-	add(false, "rules-local-relative-dir", "D73: the directory is an absolute path.", rulesOf(map[string]any{"local": map[string]any{"dir": "rules.d"}}))
-	add(false, "rules-local-duplicate", "D73: no duplicates.", rulesOf(map[string]any{"local": map[string]any{"disabled_rules": []any{"10001", "10001"}}}))
-	add(false, "rules-local-crowdsec-key", "D73: repository keys stay with their repository.", rulesOf(map[string]any{"local": map[string]any{"auto_update": false}}))
 }
 
 // genEventsRuleRepositories writes the event vectors of the rule events (D73).

@@ -2,7 +2,7 @@
 
 How much of the gateway's memory, disk and connections request bodies may hold while they are read, and what a client sees when a limit is reached ([ADR-0003](../specs/adr/0003-bounded-waf-and-fail-closed.md), [FEAT-03](../specs/features/hard-limits-and-waiting-page.md)).
 
-Go: `contract/bodylimit`. Vectors: `body-limits` (input [body-limits.schema.json](body-limits.schema.json)), appended to `waiting-page`, `storage-bounds` and `config-schild`, cross-checked by `tools/crosscheck.py`.
+Go: `contract/bodylimit`. Vectors: `body-limits` (input [body-limits.schema.json](body-limits.schema.json)), appended to `waiting-page` and `storage-bounds`, cross-checked by `tools/crosscheck.py`.
 
 **They act in every mode, observe included.** They protect the ingress, not a website. D29 ("observe acts on nobody") is about behaviour and stays. They are resource limits, not rate limits: they count what runs now, not what happened in a window.
 
@@ -14,22 +14,22 @@ Before the gate, the listener counts connections (section 2c). Order in the gate
 
 A request **has a body** when its declared length is above 0 or unknown (chunked, HTTP/2 and HTTP/3 without a length). A request without a body is not touched by this section, only by section 2a. A request holds one admission however often it is evaluated (D33 re-check).
 
-| Key in `schild.yaml` | Default | Counts |
+| Setting | Default | Counts |
 | --- | --- | --- |
-| `waf.body.max_per_client` | 8 | bodies being read per client key (IPv4 address, IPv6 /64, as D29). Requests, not connections: one HTTP/2 connection carries many |
-| `waf.body.max_per_network` | 32 | bodies being read per IPv4 /24 and IPv6 /48 |
-| `waf.body.max_in_flight` | absent: 512 per GiB of memory, at least 64, at most 65536, 1024 when the memory is unknown (op `in_flight`) | bodies being read on the gateway |
-| `waf.body.max_large_in_flight` | absent: 128 per GiB of memory, at least 16, at most 16384, 256 when the memory is unknown (op `large_in_flight`) | large bodies being read on the gateway: declared over 128 KiB, or of unknown length (D45) |
-| `waf.body.max_in_flight_bytes` | 4 GiB | held bytes of the gateway, section 2 |
-| `waf.body.max_waiting_bytes_per_client` | 64 MiB | waiting bytes per client key, section 2 (D44) |
-| `waf.body.max_waiting_bytes_per_network` | 256 MiB | waiting bytes per IPv4 /24 and IPv6 /48 (D44) |
-| `waf.body.max_waiting_bytes` | absent: a quarter of the memory, at least 32 MiB, at most 16 GiB, 256 MiB when the memory is unknown (op `waiting_limit`) | waiting bytes of the gateway (D44) |
+| `hot_path.body.max_per_client` | 8 | bodies being read per client key (IPv4 address, IPv6 /64, as D29). Requests, not connections: one HTTP/2 connection carries many |
+| `hot_path.body.max_per_network` | 32 | bodies being read per IPv4 /24 and IPv6 /48 |
+| `hot_path.body.max_in_flight` | absent: 512 per GiB of memory, at least 64, at most 65536, 1024 when the memory is unknown (op `in_flight`) | bodies being read on the gateway |
+| `hot_path.body.max_large_in_flight` | absent: 128 per GiB of memory, at least 16, at most 16384, 256 when the memory is unknown (op `large_in_flight`) | large bodies being read on the gateway: declared over 128 KiB, or of unknown length (D45) |
+| `hot_path.body.max_in_flight_bytes` | 4 GiB | held bytes of the gateway, section 2 |
+| `hot_path.body.max_waiting_bytes_per_client` | 64 MiB | waiting bytes per client key, section 2 (D44) |
+| `hot_path.body.max_waiting_bytes_per_network` | 256 MiB | waiting bytes per IPv4 /24 and IPv6 /48 (D44) |
+| `hot_path.body.max_waiting_bytes` | absent: a quarter of the memory, at least 32 MiB, at most 16 GiB, 256 MiB when the memory is unknown (op `waiting_limit`) | waiting bytes of the gateway (D44) |
 
-Memory is what `gateway/internal/memlimit` derived from: the container limit or the machine, or `GOMEMLIMIT` when the operator set it.
+Memory is what `gateway/internal/feature/hot_path/impl/admission/memlimit` derived from: the container limit or the machine, or `GOMEMLIMIT` when the operator set it.
 
 Net classes `cgnat` and `mobile` get four times the client and network limits (`SharedFactor`, as for the evaluation slots), so 32 and 128 by default. `tor` keeps the plain limits. Without a valid client address only the gateway-wide limits apply.
 
-Semantic checks of `schild.yaml` (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_in_flight` when set, `max_in_flight_bytes >= 2 × request_body_limit_bytes`, `max_waiting_bytes_per_client <= max_waiting_bytes_per_network`, `max_waiting_bytes_per_network <= max_waiting_bytes` when set.
+Semantic checks of the settings (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_in_flight` when set, `max_in_flight_bytes >= 2 × request_body_limit_bytes`, `max_waiting_bytes_per_client <= max_waiting_bytes_per_network`, `max_waiting_bytes_per_network <= max_waiting_bytes` when set.
 
 **Decision** (op `admit`), first match wins, so a client over its share gets its own answer whatever else is full:
 
@@ -82,11 +82,11 @@ Waiting bytes count the send queue of the backend, not the receive buffers of cl
 
 A running request costs about 100 KiB with or without a body (section 2). Every request counts from its admission until it ended. The admission comes before any WAF work and before the `bypass_waf` level, so the allowlist does not exempt a request: an entry says who is trusted, not how much memory there is. It acts in every mode. A request holds one place however many schild handlers it passes (D33): a nested evaluation takes none, one that follows in `handle_errors` takes a new one. A WebSocket and an event stream count for as long as they run, because they cost the same.
 
-| Key in `schild.yaml` | Default | Counts |
+| Setting | Default | Counts |
 | --- | --- | --- |
-| `waf.requests.max_waiting_per_client` | 1024 | requests per client key. Requests, not connections: one HTTP/2 connection carries many |
-| `waf.requests.max_waiting_per_network` | 4096 | requests per IPv4 /24 and IPv6 /48 |
-| `waf.requests.max_waiting` | absent: a quarter of the memory at 128 KiB each, at least 256, at most 1048576, 4096 when the memory is unknown (op `request_limit`). 4096 at 2 GiB (D60) | requests on the gateway |
+| `hot_path.requests.max_waiting_per_client` | 1024 | requests per client key. Requests, not connections: one HTTP/2 connection carries many |
+| `hot_path.requests.max_waiting_per_network` | 4096 | requests per IPv4 /24 and IPv6 /48 |
+| `hot_path.requests.max_waiting` | absent: a quarter of the memory at 128 KiB each, at least 256, at most 1048576, 4096 when the memory is unknown (op `request_limit`). 4096 at 2 GiB (D60) | requests on the gateway |
 
 `cgnat` and `mobile` get four times the client and network limits, `tor` keeps the plain ones, without a valid client address only the gateway limit applies, as in section 1.
 
@@ -120,15 +120,15 @@ It is a brake, not a bound: it stops what comes in, not what is inside. It needs
 
 A connection without a running request holds memory that sections 1 to 2a do not see: about 50 KiB on HTTP/2 with TLS and 30 KiB on HTTP/1.1 with the collector at its limit. The listener counts connections below TLS, on every server of the config, the redirect server of automatic HTTPS included. It acts in every mode.
 
-| Key in `schild.yaml` | Default | Counts |
+| Setting | Default | Counts |
 | --- | --- | --- |
-| `waf.connections.max_per_client` | 2048 | open connections per client key (IPv4 address, IPv6 /64) |
-| `waf.connections.max_per_network` | 8192 | open connections per IPv4 /24 and IPv6 /48 |
-| `waf.connections.max_open` | absent: a quarter of the memory at 64 KiB each, at least 1024, at most 1048576, 8192 when the memory is unknown (op `conn_limit`). 8192 at 2 GiB (D60) | open connections of the gateway, all ports together |
+| `hot_path.connections.max_per_client` | 2048 | open connections per client key (IPv4 address, IPv6 /64) |
+| `hot_path.connections.max_per_network` | 8192 | open connections per IPv4 /24 and IPv6 /48 |
+| `hot_path.connections.max_open` | absent: a quarter of the memory at 64 KiB each, at least 1024, at most 1048576, 8192 when the memory is unknown (op `conn_limit`). 8192 at 2 GiB (D60) | open connections of the gateway, all ports together |
 
-`cgnat` and `mobile` get four times the client and network limits, `tor` keeps the plain ones, as in section 1. Semantic checks (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_open` when set. `schild run` warns when a limit lies below the same limit of `waf.requests`, because a client on HTTP/1.1 would then meet the closed connection first, not the answer of section 2a.
+`cgnat` and `mobile` get four times the client and network limits, `tor` keeps the plain ones, as in section 1. Semantic checks (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_open` when set. `schild run` warns when a limit lies below the same limit of `hot_path.requests`, because a client on HTTP/1.1 would then meet the closed connection first, not the answer of section 2a.
 
-**The peer is not always the client.** The listener sees only the address of the connection, before any header. A peer in `ingress.trusted_proxies`, and every peer of a server with `proxy_protocol` in its listener wrappers, counts for the gateway alone (op `conn_admit`, `proxy`). Behind a proxy the client and network limits of this section therefore do not act: there the proxy's own limits and sections 1 and 2a do. With a list that is too broad (G5) nobody is a proxy, as for client attribution. A proxy that is missing from the list meets the client limit; the log says so, at most once per minute.
+**The peer is not always the client.** The listener sees only the address of the connection, before any header. A peer in Caddy's `trusted_proxies`, and every peer of a server with `proxy_protocol` in its listener wrappers, counts for the gateway alone (op `conn_admit`, `proxy`). Behind a proxy the client and network limits of this section therefore do not act: there the proxy's own limits and sections 1 and 2a do. With a list that is too broad (G5) nobody is a proxy, as for client attribution. A proxy that is missing from the list meets the client limit; the log says so, at most once per minute.
 
 **Decision** (op `conn_admit`), first match wins:
 
@@ -154,9 +154,9 @@ Op `size`. The class comes from the `Content-Type` value before the first `;`, r
 
 | Class | Media types | Limit |
 | --- | --- | --- |
-| `text` | `application/x-www-form-urlencoded`, `application/json`, `application/xml`, `text/*`, `+json`, `+xml` | `waf.request_body_limit_bytes` |
-| `multipart` | `multipart/form-data`, nothing else | `waf.request_body_limit_bytes` |
-| `raw` | everything else, also no `Content-Type` and every other `multipart/*` | `waf.raw_body_limit_bytes` (default 128 KiB), at most `request_body_limit_bytes` |
+| `text` | `application/x-www-form-urlencoded`, `application/json`, `application/xml`, `text/*`, `+json`, `+xml` | `hot_path.request_body_limit_bytes` |
+| `multipart` | `multipart/form-data`, nothing else | `hot_path.request_body_limit_bytes` |
+| `raw` | everything else, also no `Content-Type` and every other `multipart/*` | `hot_path.raw_body_limit_bytes` (default 128 KiB), at most `request_body_limit_bytes` |
 
 **Only a form is multipart (D44).** Coraza parses a body as multipart only for this media type, and CRS reads any other body as text. So only this class counts as a cheap file in the cost estimate; every other body counts as text whole, under its class limit. Coraza's own test is a prefix (`multipart/form-data-x`): its parser runs there, here the class stays `raw`, which is stricter, never freer. A form that Go or Coraza cannot read (no or empty `boundary`, a broken or doubled parameter, a comma after the type) is `body_unparseable` before phase 2. `multipart/mixed` and `multipart/related` have real uses (batch APIs), and an application that takes them raises `raw_body_limit_bytes` as for any raw upload.
 
@@ -207,7 +207,7 @@ Go: `bodylimit.Prom*`, `ReadSecondsBuckets`, `RateBuckets`. `schild_bodies_abort
 
 ## 7. Temp space
 
-[storage-bounds.md](storage-bounds.md) section 8: bodies spool to `<storage.path>/tmp`, in the disk budget, cleaned at start. D14: bodies are stored only temporarily during the request.
+[storage-bounds.md](storage-bounds.md) section 8: bodies spool to `<data_dir>/tmp`, in the disk budget, cleaned at start. D14: bodies are stored only temporarily during the request.
 
 ## 8. Settings of the first server
 

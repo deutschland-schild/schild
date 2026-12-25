@@ -65,7 +65,7 @@
       "properties": {
         "op": { "const": "keep" },
         "now": { "$ref": "#/$defs/ms" },
-        "keep_days": { "description": "audit.keep_days (365 by default); null: unlimited, changes are not deleted. Sign-ins and refused calls are kept 90 days, and no longer than this.", "type": ["integer", "null"], "minimum": 1, "maximum": 36500 },
+        "keep_days": { "description": "audit_log.keep_days (365 by default); null: unlimited, changes are not deleted. Sign-ins and refused calls are kept 90 days, and no longer than this.", "type": ["integer", "null"], "minimum": 1, "maximum": 36500 },
         "max_rows": { "description": "Rows of access and of refused (audit.MaxAccessRows, 20000); vectors use small values.", "type": "integer", "minimum": 1, "maximum": 20000 },
         "rows": {
           "type": "array", "maxItems": 2000,

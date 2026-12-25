@@ -117,6 +117,8 @@ const ret = reactive({ raw_ip_days: 14, events_days: 14, summaries_days: 90 })
 watch(s, (x) => {
   if (x) Object.assign(ret, { raw_ip_days: x.retention.raw_ip_days, events_days: x.retention.events_days, summaries_days: x.retention.summaries_days })
 }, { immediate: true })
+/** The values set in the Caddyfile: they can only be changed there. */
+const retFixed = computed<string[]>(() => s.value?.retention.fixed ?? [])
 const retErrors = computed(() => ({
   raw_ip_days: ret.raw_ip_days < 1 || ret.raw_ip_days > 30 ? 'Zwischen 1 und 30 Tagen.' : null,
   events_days: ret.events_days < 1 || ret.events_days > 90 ? 'Zwischen 1 und 90 Tagen.' : null,
@@ -126,7 +128,7 @@ const retDirty = computed(() => !!s.value && (ret.raw_ip_days !== s.value.retent
 /**
  * What schild keeps on its disk now (D38): event store against its cap, plus metrics.db, from the server
  * snapshot (monitoring on). The contract has no field yet for the disk budget and the space available on
- * storage.path (storage-bounds.md section 2), so the page shows what the API serves.
+ * data_dir (storage-bounds.md section 2), so the page shows what the API serves.
  */
 const snapshot = useServerSnapshot()
 const storage = computed(() => {
@@ -179,7 +181,7 @@ async function changePassword() {
 
 <template>
   <div>
-    <PageHeader title="Einstellungen" description="Was Schild auf diesem Server tut und wie es eingestellt ist. Alles hier steht auch in schild.yaml und wird mit denselben Regeln geprüft." />
+    <PageHeader title="Einstellungen" description="Was Schild auf diesem Server tut und wie es eingestellt ist. Alles hier steht auch in der Konfiguration und wird mit denselben Regeln geprüft." />
 
     <div class="space-y-6">
       <p v-if="o?.profile === 'test'" class="rounded-xl border border-status-warning/40 bg-status-warning-subtle p-3 text-sm" role="note">
@@ -324,7 +326,7 @@ async function changePassword() {
           </CardContent>
         </Card>
 
-        <!-- v0.3: server check (only when host_check is configured) -->
+        <!-- v0.3: server check (only when it is switched on) -->
         <ServersCard v-if="o?.servers" :servers="o.servers" class="lg:col-span-2" />
       </div>
 
@@ -345,24 +347,27 @@ async function changePassword() {
             <LastChange :query="{ action: 'settings.set' }" setting />
           </CardHeader>
           <CardContent>
+            <p v-if="retFixed.length" class="mb-4 text-sm text-muted-foreground" data-testid="retention-fixed">
+              Werte aus dem Caddyfile sind hier gesperrt. Ändern kannst du sie nur dort.
+            </p>
             <form class="grid items-start gap-4 sm:grid-cols-3" novalidate @submit.prevent="saveRetention">
               <div class="grid gap-1.5">
                 <Label for="ret-ip">Volle IP-Adressen (Tage)</Label>
-                <Input id="ret-ip" v-model.number="ret.raw_ip_days" type="number" min="1" max="30" :aria-invalid="!!retErrors.raw_ip_days" />
+                <Input id="ret-ip" v-model.number="ret.raw_ip_days" type="number" min="1" max="30" :aria-invalid="!!retErrors.raw_ip_days" :disabled="retFixed.includes('raw_ip_days')" />
                 <p :class="retErrors.raw_ip_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
                   {{ retErrors.raw_ip_days ?? 'Danach gekürzt. 1 bis 30.' }}
                 </p>
               </div>
               <div class="grid gap-1.5">
                 <Label for="ret-ev">Ereignisse (Tage)</Label>
-                <Input id="ret-ev" v-model.number="ret.events_days" type="number" min="1" max="90" :aria-invalid="!!retErrors.events_days" />
+                <Input id="ret-ev" v-model.number="ret.events_days" type="number" min="1" max="90" :aria-invalid="!!retErrors.events_days" :disabled="retFixed.includes('events_days')" />
                 <p :class="retErrors.events_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
                   {{ retErrors.events_days ?? `Höchstens ${formatNumber(s.retention.max_size_mb)} MB. 1 bis 90.` }}
                 </p>
               </div>
               <div class="grid gap-1.5">
                 <Label for="ret-sum">Zusammenfassungen (Tage)</Label>
-                <Input id="ret-sum" v-model.number="ret.summaries_days" type="number" min="1" max="730" :aria-invalid="!!retErrors.summaries_days" />
+                <Input id="ret-sum" v-model.number="ret.summaries_days" type="number" min="1" max="730" :aria-invalid="!!retErrors.summaries_days" :disabled="retFixed.includes('summaries_days')" />
                 <p :class="retErrors.summaries_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
                   {{ retErrors.summaries_days ?? 'Ohne IP-Adressen. 1 bis 730.' }}
                 </p>

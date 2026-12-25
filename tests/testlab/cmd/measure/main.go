@@ -33,6 +33,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/auth"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/testlab/internal/label"
 )
@@ -510,7 +511,7 @@ func presignSubmissions(signers []*auth.SiteKeySigner, n int) [][]byte {
 						ActionSig:  "sqli/api",
 						RequestSig: msg.RequestSig(msg.RequestShape{Method: "GET", PathTemplate: fmt.Sprintf("/api/items/{n}/%d", rng.Intn(40)), ParamNames: []string{"id"}, ContentType: "application/json", RuleIDs: []int{942100}}),
 						WAFRules:   []int{942100}, Score: 80, Category: "sqli",
-						Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: "hosting", Attribution: "tcp_peer"},
+						Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: netclass.Hosting, Attribution: "tcp_peer"},
 						Agent:  msg.Agent{Family: "python-requests", Major: 2},
 					}
 					payload, _ := jsonx.Marshal(&s)

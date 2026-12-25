@@ -4,13 +4,13 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"locked\":[\"behaviour.scenarios\"],\"op\":\"set\",\"path\":\"behaviour.scenarios.path_probing.mode\"}",
+  "input_raw": "{\"locked\":[\"rules.crs\"],\"op\":\"set\",\"path\":\"rules.crs.state\"}",
   "input_decoded": {
     "locked": [
-      "behaviour.scenarios"
+      "rules.crs"
     ],
     "op": "set",
-    "path": "behaviour.scenarios.path_probing.mode"
+    "path": "rules.crs.state"
   },
   "expect": {
     "valid": true,

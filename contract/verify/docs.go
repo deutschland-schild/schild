@@ -1,14 +1,9 @@
 package verify
 
 import (
-	"encoding/json"
 	"fmt"
-	"net"
-	"net/netip"
-	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
@@ -25,7 +20,6 @@ const (
 	DocSubmission Doc = "submission"
 	DocStream     Doc = "stream"
 	DocEvent      Doc = "events"
-	DocConfigSite Doc = "config/schild"
 	DocConfigLab  Doc = "config/lab"
 	DocResults    Doc = "results"
 	// v0.1 (cosign.md)
@@ -45,7 +39,7 @@ func (d Doc) MaxBytes() int {
 		return contract.MaxStreamEventBytes
 	case DocEvent:
 		return contract.MaxLocalEventBytes
-	case DocConfigSite, DocConfigLab:
+	case DocConfigLab:
 		return contract.MaxConfigBytes
 	case DocResults:
 		return contract.MaxResultsBytes
@@ -90,8 +84,6 @@ func Document(d Doc, raw []byte, ctx *Context) (map[string]any, error) {
 		return v, hostcheck.CheckReport(v)
 	case DocStream:
 		return v, checkStream(v, ctx)
-	case DocConfigSite:
-		return v, checkSiteConfig(v)
 	case DocConfigLab:
 		return v, checkLabConfig(v)
 	case DocLogTree:
@@ -141,194 +133,8 @@ func checkStream(v map[string]any, ctx *Context) error {
 	return err
 }
 
-// maxOrder checks r[obj][lo] <= r[obj][hi] with schema defaults.
-func maxOrder(r map[string]any, obj, lo, hi string, dlo, dhi float64) error {
-	m, ok := r[obj].(map[string]any)
-	if !ok {
-		return nil
-	}
-	num := func(k string, d float64) float64 {
-		switch x := m[k].(type) {
-		case float64:
-			return x
-		case json.Number:
-			f, _ := x.Float64()
-			return f
-		}
-		return d
-	}
-	if num(lo, dlo) > num(hi, dhi) {
-		return contract.Errf(contract.CodeConfig, "%s.%s above %s", obj, lo, hi)
-	}
-	return nil
-}
-
 func dupErr(what, id string) error {
 	return contract.Errf(contract.CodeConfig, "duplicate %s %q", what, id)
-}
-
-func checkSiteConfig(v map[string]any) error {
-	keyids := map[string]bool{}
-	pubs := map[string]bool{}
-	// v0.3: one public key, one identity.
-	if hc, ok := v["host_check"].(map[string]any); ok {
-		if ag, ok := hc["agents"].(map[string]any); ok {
-			for _, k := range asList(ag["keys"]) {
-				kid := k["keyid"].(string)
-				if keyids[kid] {
-					return dupErr("keyid", kid)
-				}
-				keyids[kid] = true
-				pub := k["public_key"].(string)
-				if pubs[pub] {
-					return dupErr("public key", pub)
-				}
-				pubs[pub] = true
-			}
-		}
-	}
-	// v0.4 (MVP-17): explicit rate limit ids are unique. (MVP-18): response
-	// durations within their maximum.
-	if b, ok := v["behaviour"].(map[string]any); ok {
-		if d, ok := b["distributed"].(map[string]any); ok {
-			if r, ok := d["responses"].(map[string]any); ok {
-				if err := maxOrder(r, "route_tighten", "minutes", "max_minutes", 20, 120); err != nil {
-					return err
-				}
-				if err := maxOrder(r, "account_slowdown", "start_s", "max_s", 5, 60); err != nil {
-					return err
-				}
-			}
-		}
-		lids := map[string]bool{}
-		for _, l := range asList(b["rate_limits"]) {
-			id, ok := l["id"].(string)
-			if !ok {
-				continue
-			}
-			if lids[id] {
-				return dupErr("rate limit id", id)
-			}
-			lids[id] = true
-		}
-	}
-	// v0.5 (D41): the body limits nest (defaults count).
-	if w, ok := v["waf"].(map[string]any); ok {
-		body, _ := w["body"].(map[string]any)
-		num := func(m map[string]any, key string, d int64) int64 {
-			switch x := m[key].(type) {
-			case float64:
-				return int64(x)
-			case json.Number:
-				n, _ := x.Int64()
-				return n
-			}
-			return d
-		}
-		msg := bodylimit.CheckConfig(int(num(body, "max_per_client", bodylimit.DefaultMaxPerClient)), int(num(body, "max_per_network", bodylimit.DefaultMaxPerNetwork)),
-			int(num(body, "max_in_flight", 0)), num(body, "max_in_flight_bytes", bodylimit.DefaultMaxInFlightBytes), num(w, "request_body_limit_bytes", 13107200),
-			num(body, "max_waiting_bytes_per_client", bodylimit.DefaultMaxWaitingBytesPerClient), num(body, "max_waiting_bytes_per_network", bodylimit.DefaultMaxWaitingBytesPerNetwork), num(body, "max_waiting_bytes", 0))
-		if msg != "" {
-			return contract.Errf(contract.CodeConfig, "%s", msg)
-		}
-		q, _ := w["requests"].(map[string]any)
-		msg = bodylimit.CheckRequests(int(num(q, "max_waiting_per_client", bodylimit.DefaultMaxWaitingPerClient)),
-			int(num(q, "max_waiting_per_network", bodylimit.DefaultMaxWaitingPerNetwork)), int(num(q, "max_waiting", 0)))
-		if msg != "" {
-			return contract.Errf(contract.CodeConfig, "%s", msg)
-		}
-		n, _ := w["connections"].(map[string]any)
-		msg = bodylimit.CheckConnections(int(num(n, "max_per_client", bodylimit.DefaultMaxConnsPerClient)),
-			int(num(n, "max_per_network", bodylimit.DefaultMaxConnsPerNetwork)), int(num(n, "max_open", 0)))
-		if msg != "" {
-			return contract.Errf(contract.CodeConfig, "%s", msg)
-		}
-	}
-	// v0.4 (MVP-21): a coarser monitoring resolution never covers less time.
-	if m, ok := v["monitoring"].(map[string]any); ok {
-		if k, ok := m["keep"].(map[string]any); ok {
-			num := func(key string, d float64) float64 {
-				switch x := k[key].(type) {
-				case float64:
-					return x
-				case json.Number:
-					f, _ := x.Float64()
-					return f
-				}
-				return d
-			}
-			ten, minute, days := num("ten_seconds_hours", 6), num("minute_hours", 48), num("ten_minute_days", 14)
-			if ten > minute || minute > days*24 {
-				return contract.Errf(contract.CodeConfig, "monitoring.keep: ten_seconds_hours <= minute_hours <= ten_minute_days*24 required")
-			}
-		}
-		// v0.5 (MVP-22): the request ring needs the monitoring counters.
-		r, _ := m["requests"].(map[string]any)
-		if on, _ := r["enabled"].(bool); on && m["enabled"] == false {
-			return contract.Errf(contract.CodeConfig, "monitoring.requests.enabled needs monitoring.enabled")
-		}
-	}
-	// v0.4 (MVP-21): the agent listener is never the dashboard, metrics or
-	// dedicated health listener (defaults count).
-	str := func(m map[string]any, k, d string) string {
-		if x, ok := m[k].(string); ok {
-			return x
-		}
-		return d
-	}
-	l, _ := v["listen"].(map[string]any)
-	dash := str(l, "dashboard", "127.0.0.1:8788")
-	met := str(l, "metrics", "127.0.0.1:9101")
-	hl := str(l, "health", "")
-	if hl != "" {
-		proxy := str(l, "proxy", "")
-		if hl == dash || hl == met || (proxy != "" && hl == proxy) {
-			return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.dashboard, listen.metrics or listen.proxy", hl)
-		}
-	}
-	if a, ok := v["agent_api"].(map[string]any); ok {
-		al := str(a, "listen", "127.0.0.1:8789")
-		if al == dash || al == met || (hl != "" && al == hl) {
-			return contract.Errf(contract.CodeConfig, "agent_api.listen %s equals listen.dashboard, listen.metrics or listen.health", al)
-		}
-	}
-	// D114: dashboard.tls cert_file and key_file belong together; non-loopback
-	// listen.dashboard needs dashboard.tls (except unspecified 0.0.0.0 / [::]
-	// for containers, which the runtime checks).
-	if err := checkDashboardTLS(dash, v["dashboard"]); err != nil {
-		return err
-	}
-	return nil
-}
-
-func checkDashboardTLS(dash string, raw any) error {
-	d, _ := raw.(map[string]any)
-	enabled := true
-	if b, ok := d["enabled"].(bool); ok {
-		enabled = b
-	}
-	tlsObj, _ := d["tls"].(map[string]any)
-	cert, _ := tlsObj["cert_file"].(string)
-	key, _ := tlsObj["key_file"].(string)
-	if (cert == "") != (key == "") {
-		return contract.Errf(contract.CodeConfig, "dashboard.tls: cert_file and key_file belong together")
-	}
-	if !enabled || (cert != "" && key != "") {
-		return nil
-	}
-	host, _, err := net.SplitHostPort(dash)
-	if err == nil {
-		if host == "" || strings.EqualFold(host, "localhost") {
-			return nil
-		}
-		if ip, err := netip.ParseAddr(host); err == nil {
-			ip = ip.Unmap()
-			if ip.IsLoopback() || ip.IsUnspecified() {
-				return nil
-			}
-		}
-	}
-	return contract.Errf(contract.CodeConfig, "listen.dashboard %s is not on loopback and needs dashboard.tls (cert_file, key_file): dashboard sessions never travel in plain text", dash)
 }
 
 func checkLabConfig(v map[string]any) error {

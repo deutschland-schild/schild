@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.schild.invalid/v0/config/settings.schema.json",
+  "title": "Settings of the gateway with their scope v0",
+  "description": "D110 (draft, website-scope.md section 2): which setting holds for the gateway and which one a website may have a value of its own for. x-scope names the scope of a property, gateway or website; a property without one has the scope of the nearest property above it that has one. The paths are the ones website-scope.md uses: rules is the module waf with the states and lists of its rule repositories. This file validates nothing: the settings are in the global option schild of the Caddyfile (specs/features/ingress-and-proxy.md), and each module checks its own.",
+  "type": "object",
+  "x-scope": "gateway",
+  "properties": {
+    "node_name": {},
+    "profile": {},
+    "data_dir": {},
+    "health_listen": {},
+    "rules": {
+      "properties": {
+        "crs": {
+          "properties": {
+            "state": {"x-scope": "website"},
+            "paranoia_level": {},
+            "inbound_anomaly_threshold": {"x-scope": "website"},
+            "livewire_exception": {},
+            "disabled_rules": {"x-scope": "website", "items": {"type": "string"}}
+          }
+        },
+        "crowdsec": {
+          "properties": {
+            "state": {"x-scope": "website"},
+            "auto_update": {},
+            "interval_s": {},
+            "pin": {},
+            "settling_s": {},
+            "disabled_rules": {"x-scope": "website", "items": {"type": "string"}}
+          }
+        },
+        "local": {
+          "properties": {
+            "state": {"x-scope": "website"},
+            "dir": {},
+            "disabled_rules": {"x-scope": "website", "items": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "hot_path": {
+      "properties": {
+        "waiting_page": {},
+        "expose_server_headers": {},
+        "request_body_limit_bytes": {},
+        "body": {
+          "properties": {
+            "max_per_client": {},
+            "max_per_network": {},
+            "max_in_flight": {},
+            "max_in_flight_bytes": {},
+            "max_waiting_bytes_per_client": {},
+            "max_waiting_bytes_per_network": {},
+            "max_waiting_bytes": {},
+            "max_large_in_flight": {}
+          }
+        },
+        "requests": {
+          "properties": {
+            "max_waiting_per_client": {},
+            "max_waiting_per_network": {},
+            "max_waiting": {}
+          }
+        },
+        "connections": {
+          "properties": {
+            "max_per_client": {},
+            "max_per_network": {},
+            "max_open": {}
+          }
+        },
+        "raw_body_limit_bytes": {}
+      }
+    },
+    "waf": {
+      "properties": {
+        "eval_timeout_ms": {},
+        "max_concurrent_evals": {},
+        "queue_wait_ms": {}
+      }
+    }
+  }
+}

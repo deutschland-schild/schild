@@ -4,6 +4,7 @@
       "id": "route_wave",
       "mode": "respond",
       "effective_mode": "respond",
+      "fixed": [],
       "thresholds": {
         "count": 30,
         "window_s": 60,
@@ -20,6 +21,7 @@
       "id": "account_wave",
       "mode": "respond",
       "effective_mode": "respond",
+      "fixed": [],
       "thresholds": {
         "count": 10,
         "window_s": 600
@@ -34,6 +36,7 @@
       "id": "shape_wave",
       "mode": "observe",
       "effective_mode": "observe",
+      "fixed": [],
       "thresholds": {
         "count": 20,
         "window_s": 60
@@ -48,6 +51,7 @@
       "id": "fingerprint_cluster",
       "mode": "respond",
       "effective_mode": "respond",
+      "fixed": [],
       "thresholds": {
         "count": 20,
         "window_s": 300
@@ -62,6 +66,7 @@
       "id": "inconsistency",
       "mode": "observe",
       "effective_mode": "observe",
+      "fixed": [],
       "thresholds": {
         "count": 20,
         "window_s": 300

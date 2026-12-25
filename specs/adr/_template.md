@@ -22,7 +22,7 @@ State the binding rule clearly so contributors, reviewers, and tests can verify 
 
 - **Positive:** ...
 - **Trade-offs:** ...
-- **Enforcement:** How this rule is verified in CI/code (`make contracts-test`, `go test`, review).
+- **Enforcement:** How this rule is verified in CI/code (`mise run //contract:test:vectors`, `go test`, review).
 
 ## Alternatives Considered
 

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="All tests with the race detector (needs a C compiler)"
+set -euo pipefail
+
+. mise/lib/go-test.sh
+export CGO_ENABLED=1
+go_test_gateway -race -short

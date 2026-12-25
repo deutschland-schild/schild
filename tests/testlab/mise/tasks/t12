@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Kill and freeze schild under load (needs a running t0)"
+set -euo pipefail
+
+scripts/t12.sh

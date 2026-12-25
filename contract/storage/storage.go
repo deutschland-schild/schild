@@ -2,7 +2,7 @@
 // contracts/storage-bounds.md): when the schild.db size cap runs, what it
 // deletes first, when it gives up and raises a hint instead, how incidents
 // are aggregated per client, rule and minute, whether the configured bounds
-// fit the file system of storage.path, and the MVP-21 hint
+// fit the file system of data_dir, and the MVP-21 hint
 // disk_fill_projection. Everything is integer arithmetic so the Python
 // cross-check (contracts/tools/crosscheck.py) computes the same result.
 package storage
@@ -198,7 +198,7 @@ func CapPass(in CapInput) CapResult {
 	return res
 }
 
-// Disk budget (D38): the sum of every bound schild keeps on storage.path.
+// Disk budget (D38): the sum of every bound schild keeps on data_dir.
 const (
 	// ReserveMinBytes, ReservePerMil and ReserveMaxBytes: the budget hint
 	// keeps reserve = max(1 GiB, min(5 % of the file system, 20 GiB)) free
@@ -226,8 +226,8 @@ type BudgetInput struct {
 	MaxSizeMB         int64
 	MetricsBoundBytes int64
 	RequestsMaxSizeMB int64 // 0: request ring off
-	// BodySpoolBytes is waf.body.max_in_flight_bytes (D41): the temp space of
-	// bodies lies under storage.path. 0: not counted.
+	// BodySpoolBytes is hot_path.body.max_in_flight_bytes (D41): the temp space of
+	// bodies lies under data_dir. 0: not counted.
 	BodySpoolBytes  int64
 	FSTotalBytes    int64
 	FSAvailBytes    int64
@@ -242,7 +242,7 @@ type BudgetResult struct {
 	Verdict      string `json:"verdict"`
 }
 
-// Budget compares the bounds with the file system of storage.path:
+// Budget compares the bounds with the file system of data_dir:
 // budget = cap + 10 % overshoot + two WAL limits + metrics.db bound +
 // request ring cap + body temp space (D41). error when budget > the file system size (preflight
 // refuses to start, code config at /retention/max_size_mb); hint when the

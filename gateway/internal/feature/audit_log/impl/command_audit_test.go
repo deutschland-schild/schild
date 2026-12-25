@@ -1,0 +1,417 @@
+//go:build !release
+
+package impl_test
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	contractaudit "github.com/deutschland-schild/schild/contract/audit"
+	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
+	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
+	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
+	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl"
+)
+
+// FEAT-16, FEAT-01: a reload that puts another Caddyfile in force has its
+// entry with the file as its source, a reload of the same text and a refused
+// one have none.
+func TestAuditReloadOfTheCaddyfile(t *testing.T) {
+	const site = "{\n\tauto_https off\n}\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t), Listeners: true, Caddyfile: site})
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
+	reload := func() error { _, err := h.Reload(); return err }
+	// The entries of the Caddyfile, and none of the way cli.
+	fromFile := func() (out []test_commands.AuditEntry) {
+		t.Helper()
+		if n := len(test_commands.AuditEntries(t, data)); n != 0 {
+			t.Fatalf("a reload left %d entries of a command", n)
+		}
+		for _, e := range test_commands.AuditEntriesOfWay(t, data, author.Config) {
+			if e.Operation == "config:caddyfile" {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	if n := len(fromFile()); n != 1 {
+		t.Fatalf("%d entries of the start, want one", n)
+	}
+	newEntry := func(run func()) test_commands.AuditEntry {
+		t.Helper()
+		before := fromFile()
+		run()
+		after := fromFile()
+		if len(after) != len(before)+1 {
+			t.Fatalf("%d new entries, want exactly one: %+v", len(after)-len(before), after[len(before):])
+		}
+		e := after[len(after)-1]
+		if e.Action != "config.apply" || e.Result != "done" || e.Actor.Kind != "config" || e.Address != "" {
+			t.Fatalf("entry %s", e.Raw)
+		}
+		return e
+	}
+	noEntry := func(what string, run func()) {
+		t.Helper()
+		before := len(fromFile())
+		run()
+		if after := fromFile(); len(after) != before {
+			t.Fatalf("%s: left an entry: %s", what, after[len(after)-1].Raw)
+		}
+	}
+	reloaded := func() {
+		t.Helper()
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	noEntry("a reload of the Caddyfile the gateway started with", func() {
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	f := filepath.Join(h.Dir, "Caddyfile")
+	text, err := os.ReadFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	neu := strings.ReplaceAll(string(text), "shop.example", "neu.example")
+	if err := os.WriteFile(f, []byte(string(text)+neu[strings.Index(neu, "http://"):]), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e := newEntry(func() {
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if e.Class != "change" || e.Subject.Kind != "config" || e.Subject.ID != "caddyfile" || e.Actor.Account != "" || !strings.HasPrefix(e.Field("/digest"), "changed ") {
+		t.Fatalf("reload: %s", e.Raw)
+	}
+	if strings.Contains(e.Raw, "neu.example") {
+		t.Fatalf("the entry holds text of the Caddyfile: %s", e.Raw)
+	}
+	noEntry("a second reload of the same Caddyfile", func() {
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	// A comment gives the same config: no entry. A change in a file the
+	// Caddyfile imports gives another one.
+	now, err := os.ReadFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f, append([]byte("# a comment\n"), now...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	noEntry("a reload after a comment", func() {
+		if err := reload(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	more := filepath.Join(h.Dir, "more.caddy")
+	block := neu[strings.Index(neu, "http://"):]
+	if err := os.WriteFile(more, []byte(strings.ReplaceAll(block, "neu.example", "a.example")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f, append(now, []byte("import more.caddy\n")...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	newEntry(reloaded)
+	if err := os.WriteFile(more, []byte(strings.ReplaceAll(block, "neu.example", "b.example")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	newEntry(reloaded)
+	if err := os.WriteFile(f, []byte(strings.ReplaceAll(string(text), "\tschild\n", "")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	noEntry("a refused reload", func() {
+		if err := reload(); err == nil {
+			t.Fatal("a Caddyfile without schild was reloaded")
+		}
+	})
+}
+
+// The catalogue of the audit log names every command of schild that writes:
+// under the action it records, or under not_audited with the reason
+// (contracts/audit.md section 2). The list here is the commands as main
+// dispatches them; a new writing command has to be put into both.
+func TestAuditCatalogueNamesTheCommands(t *testing.T) {
+	writes := []string{
+		"cli:allow", "cli:allow rm", "cli:token add", "cli:token revoke",
+		"cli:portal add", "cli:portal revoke", "cli:portal website", "cli:portal prune", "cli:portal data-from",
+		"cli:dashboard setup-code", "cli:dashboard reset-password",
+		"cli:rules sync", "cli:rules reset", "cli:lock on", "cli:lock off",
+		"cli:cluster remove", "cli:cluster drain", "cli:cluster secret",
+		"cli:init", "cli:firewall run", "cli:firewall off", "cli:check", "cli:check install", "cli:check uninstall", "cli:geo-fixture",
+	}
+	inCode := map[string]bool{}
+	for _, w := range writes {
+		inCode[w] = true
+	}
+	listed := map[string]bool{}
+	for _, a := range contractaudit.Actions.Actions {
+		for _, op := range a.Operations {
+			if strings.HasPrefix(op, "cli:") {
+				listed[op] = true
+			}
+		}
+	}
+	for _, o := range contractaudit.Actions.NotAudited {
+		if strings.HasPrefix(o.Operation, "cli:") {
+			if listed[o.Operation] {
+				t.Errorf("%s is audited and in not_audited", o.Operation)
+			}
+			listed[o.Operation] = true
+		}
+	}
+	for op := range listed {
+		if !inCode[op] {
+			t.Errorf("the catalogue names %s, which is no writing command of schild", op)
+		}
+	}
+	for op := range inCode {
+		if !listed[op] {
+			t.Errorf("%s writes and is neither in an action nor in not_audited", op)
+		}
+	}
+}
+
+// FEAT-16: `schild audit` lists the entries with each filter, for a person
+// and as JSON lines, and prints text from outside escaped.
+func TestAuditList(t *testing.T) {
+	t.Setenv("SUDO_USER", "deploy")
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
+	cfg := h.CaddyfilePath()
+	data, _ := test_commands.ServeControl(t, h)
+	ctx := context.Background()
+	audit := func(args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		if err := impl.RunAudit(append(args, "-config", cfg, "-data", data), &out, time.Now); err != nil {
+			t.Fatalf("audit %v: %v", args, err)
+		}
+		return out.String()
+	}
+	if err := allowlist.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office Berlin", "-config", cfg, "-data", data}); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	shown := test_commands.CaptureStdout(t, func() {
+		err = agentapi.TokenCommand.Run([]string{"add", "--label", "Laptop", "-config", cfg, "-data", data})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokID := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(shown)
+	test_commands.CaptureStdout(t, func() {
+		err = accesslock.LockCommand.Run([]string{"on", "default", "--address", "198.51.100.0/24", "-config", cfg, "-data", data})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What an agent token did, with a reason that tries to move the cursor
+	// and to turn the direction of the text. The log replaces such
+	// characters when it writes; the command escapes what is left.
+	agent := audit_log.AuditEntry{Action: "rule.set", Operation: "agent:updateAgentRule", Actor: audit_log.Agent(tokID, "Laptop"), Address: "198.51.100.9",
+		Subject: "crs/942100", After: map[string]any{"disabled": true}, Reason: "false positive\x1b[2Jon \"/cart\""}
+	if err := apptest.AuditLogOf(h.Gateway).Write(ctx, agent); err != nil {
+		t.Fatal(err)
+	}
+	// One entry is in audit.db already, the others wait in the outbox or
+	// are moved by the gateway: the command reads both.
+	if err := apptest.AuditLogOf(h.Gateway).Move(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := allowlist.AllowCommand.Run([]string{"203.0.113.8", "-config", cfg, "-data", data}); err != nil {
+		t.Fatal(err)
+	}
+
+	all := audit()
+	lines := strings.Split(strings.TrimSpace(all), "\n")
+	if !strings.HasPrefix(lines[0], "TIME") || !strings.Contains(lines[0], "WAY") || !strings.Contains(lines[0], "WHO") ||
+		!strings.Contains(lines[0], "ACTION") || !strings.Contains(lines[0], "OBJECT") || !strings.Contains(lines[0], "WEBSITE") || !strings.Contains(lines[0], "CHANGE") {
+		t.Fatalf("header: %s", lines[0])
+	}
+	// Newest first.
+	if !strings.Contains(lines[1], "203.0.113.8") {
+		t.Fatalf("the newest entry is not the first:\n%s", all)
+	}
+	for _, want := range []string{
+		"cli:allow", "deploy", "allowlist.add", "allowlist_entry al_", `+ip=203.0.113.7`, `+label="Office Berlin"`, "+level=no_block",
+		"cli:token add", "token.add", "token " + tokID, "+scope=agent:read",
+		"cli:lock on", "access_lock.set", "website default", "+scope=site", "+[198.51.100.0/24]",
+		"agent:updateAgentRule", tokID + " Laptop from 198.51.100.9", "rule crs/942100", "+disabled=true",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("list lacks %q:\n%s", want, all)
+		}
+	}
+	// Nothing a terminal would act on: no control character but the line
+	// ends, and the reason stands quoted.
+	for _, r := range all {
+		if r != '\n' && (r < 0x20 || r == 0x7f) {
+			t.Fatalf("control character %U in the list:\n%q", r, all)
+		}
+	}
+	if !strings.Contains(all, `reason="false positive`) || !strings.Contains(all, `on \"/cart\""`) {
+		t.Errorf("the reason is not printed quoted:\n%s", all)
+	}
+
+	count := func(s string) int { return len(strings.Split(strings.TrimSpace(s), "\n")) - 1 }
+	if got := audit("--action", "allowlist.add"); count(got) != 2 || strings.Contains(got, "token.add") {
+		t.Errorf("--action allowlist.add:\n%s", got)
+	}
+	if got := audit("--website", "default"); count(got) != 1 || !strings.Contains(got, "access_lock.set") {
+		t.Errorf("--website default:\n%s", got)
+	}
+	// --token: what the token did, not the entry about the token itself.
+	if got := audit("--token", tokID); count(got) != 1 || !strings.Contains(got, "rule.set") {
+		t.Errorf("--token %s:\n%s", tokID, got)
+	}
+	if got := audit("--since", "1d", "--action", "token.add"); count(got) != 1 {
+		t.Errorf("--since 1d:\n%s", got)
+	}
+	// An entry of two days ago is outside of --since 1d.
+	old := agent
+	old.Time, old.Subject, old.Reason = time.Now().UTC().Add(-48*time.Hour), "crs/942200", ""
+	if err := apptest.AuditLogOf(h.Gateway).Write(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	if got := audit("--since", "1d", "--token", tokID); count(got) != 1 || strings.Contains(got, "crs/942200") {
+		t.Errorf("--since 1d shows an entry of two days ago:\n%s", got)
+	}
+	if got := audit("--since", "3d", "--token", tokID); count(got) != 2 {
+		t.Errorf("--since 3d:\n%s", got)
+	}
+	if got := audit("--action", "allowlist.add", "--website", "default"); count(got) != 0 {
+		t.Errorf("two filters that fit no entry:\n%s", got)
+	}
+
+	// --json: one entry per line, as stored, and reads back as JSON.
+	js := strings.Split(strings.TrimSpace(audit("--json", "--token", tokID, "--since", "1d")), "\n")
+	if len(js) != 1 {
+		t.Fatalf("--json: %d lines", len(js))
+	}
+	var e test_commands.AuditEntry
+	if err := json.Unmarshal([]byte(js[0]), &e); err != nil || e.Action != "rule.set" || e.Address != "198.51.100.9" || e.Subject.ID != "crs/942100" {
+		t.Fatalf("--json: %v: %s", err, js[0])
+	}
+	if n := len(strings.Split(strings.TrimSpace(audit("--json")), "\n")); n != count(audit()) {
+		t.Errorf("--json has %d lines, the list %d", n, count(audit()))
+	}
+
+	for _, bad := range [][]string{{"--since", "soon"}, {"--nope"}, {"nope"}, {"check", "--json"}} {
+		var out bytes.Buffer
+		if err := impl.RunAudit(append(bad, "-config", cfg, "-data", data), &out, time.Now); err == nil {
+			t.Errorf("audit %v accepted", bad)
+		}
+	}
+	// The command reads: it creates no store where there is none.
+	empty := t.TempDir()
+	if err := impl.RunAudit([]string{"-config", cfg, "-data", empty}, &bytes.Buffer{}, time.Now); err == nil || !strings.Contains(err.Error(), "no store") {
+		t.Errorf("without a store: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(empty, "schild.db")); err == nil {
+		t.Error("schild audit created a store")
+	}
+}
+
+// What is printed for a person never moves a terminal, and a JSON line
+// reads back as the entry it was.
+func TestAuditVisible(t *testing.T) {
+	for in, want := range map[string]string{
+		"deploy":           "deploy",
+		"":                 `""`,
+		"Office Berlin":    `"Office Berlin"`,
+		"a\x1b[31mb":       `"a\x1b[31mb"`,
+		"a\u202eb":         `"a\u202eb"`,
+		"a\u200bb":         `"a\u200bb"`,
+		"tab\there":        `"tab\there"`,
+		"line\nbreak":      `"line\nbreak"`,
+		"x=y":              `"x=y"`,
+		"Büro München":     `"Büro München"`,
+		"203.0.113.0/24":   "203.0.113.0/24",
+		"say \"hi\"":       `"say \"hi\""`,
+		"\u0085next":       `"\u0085next"`,
+		"bell\a":           `"bell\a"`,
+		"back\\slash":      `"back\\slash"`,
+		"replaced\ufffdok": "replaced\ufffdok",
+	} {
+		if got := impl.Visible(in); got != want {
+			t.Errorf("visible(%q) = %s, want %s", in, got, want)
+		}
+	}
+	in := map[string]any{"reason": "a\u202eb\x7f\u0085<c>\U000e0001", "n": json.Number("3")}
+	line, err := impl.JSONLine(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"n":3,"reason":"a\u202eb\u007f\u0085<c>\udb40\udc01"}` + "\n"; string(line) != want {
+		t.Fatalf("json line %s, want %s", line, want)
+	}
+	var back map[string]any
+	if err := json.Unmarshal(line, &back); err != nil || back["reason"] != in["reason"] {
+		t.Fatalf("the line does not read back: %v %q", err, back["reason"])
+	}
+}
+
+// FEAT-16: `schild audit check` names a hole made by deleting a row from
+// audit.db and exits non-zero.
+func TestAuditCheck(t *testing.T) {
+	t.Setenv("SUDO_USER", "deploy")
+	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
+	cfg := h.CaddyfilePath()
+	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
+	ctx := context.Background()
+	check := func() (string, error) {
+		var out bytes.Buffer
+		err := impl.RunAudit([]string{"check", "-config", cfg, "-data", data}, &out, time.Now)
+		return out.String(), err
+	}
+	for _, ip := range []string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4"} {
+		if err := allowlist.AllowCommand.Run([]string{ip, "-config", cfg, "-data", data}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := apptest.AuditLogOf(h.Gateway).Move(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := check(); err != nil || !strings.Contains(out, "no hole") {
+		t.Fatalf("a whole log: %v\n%s", err, out)
+	}
+	es := test_commands.AuditEntries(t, data)
+	if len(es) != 4 {
+		t.Fatalf("%d entries", len(es))
+	}
+	// Somebody with root removes the second and the third entry by hand.
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(data, audit_log.FileName)+"?_pragma=busy_timeout(10000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := db.Exec(`DELETE FROM entries WHERE id IN (?, ?)`, es[1].ID, es[2].ID); err != nil {
+		t.Fatal(err)
+	} else if n, _ := r.RowsAffected(); n != 2 {
+		t.Fatalf("%d rows deleted", n)
+	}
+	db.Close()
+	out, err := check()
+	if err == nil || !strings.Contains(err.Error(), "1 hole, 2 entries missing") {
+		t.Fatalf("a hole of two entries: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "entries "+es[1].ID+" to "+es[2].ID+" are missing (2)") {
+		t.Fatalf("the hole is not named:\n%s", out)
+	}
+}

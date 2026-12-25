@@ -9,7 +9,7 @@ import { countryName, formatBytes, formatDecimal, formatDuration, formatMs, form
 
 export const COPY = {
   empty: 'Noch keine Werte. Die ersten erscheinen nach etwa 10 Sekunden.',
-  monitoringOff: 'Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false in schild.yaml).',
+  monitoringOff: 'Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false).',
   container: 'Schild läuft in einem Container. CPU und Arbeitsspeicher zeigen den ganzen Server, das Limit des Containers steht daneben.',
   ownNetwork: 'Netzwerkwerte zeigen nur den Container. Mit network_mode: host siehst du die Werte des Servers.',
   noHints: 'Keine Auffälligkeiten. CPU, Speicher und Festplatte sind im üblichen Rahmen.',
@@ -152,20 +152,20 @@ export function hintView(h: HealthHint, ctx: HintContext = {}): HintView {
     case 'fail_closed':
       return { ...base, text: `Schild hat ${n} Anfragen mit 503 beantwortet, weil die Prüfung nicht rechtzeitig fertig wurde. Ungeprüft geht keine Anfrage durch.`, to: charts(), action: 'Traffic ansehen' }
     case 'waf_saturated':
-      return { ...base, text: `Alle Prüfplätze waren belegt. ${n} Anfragen bekamen 503 und können es gleich noch einmal versuchen.`, next: 'Mehr Prüfplätze stellst du mit waf.max_concurrent_evals in schild.yaml ein.' }
+      return { ...base, text: `Alle Prüfplätze waren belegt. ${n} Anfragen bekamen 503 und können es gleich noch einmal versuchen.`, next: 'Mehr Prüfplätze stellst du mit waf.max_concurrent_evals im Caddyfile ein.' }
     case 'events_dropped':
       return { ...base, text: `${n} Ereignisse wurden nicht gespeichert, weil zu viele auf einmal kamen. Die Zahlen hier sind trotzdem vollständig.` }
     case 'store_near_cap': {
       const used = ctx.storeBytes ? mb(ctx.storeBytes) : '–'
       const max = ctx.storeMaxBytes ? mb(ctx.storeMaxBytes) : '–'
-      return { ...base, text: `Der Speicher für Ereignisse ist fast voll (${used} von ${max} MB). Ältere Ereignisse werden früher gelöscht.`, next: 'Mehr Platz gibt retention.max_size_mb in schild.yaml.' }
+      return { ...base, text: `Der Speicher für Ereignisse ist fast voll (${used} von ${max} MB). Ältere Ereignisse werden früher gelöscht.`, next: 'Mehr Platz gibt storage.retention.max_size_mb im Caddyfile.' }
     }
     // v0.5 (D38, contracts/storage-bounds.md): value = used bytes, threshold = the cap in bytes.
     case 'store_cap_unreachable': {
       const cap = h.threshold ?? ctx.storeMaxBytes ?? null
       return { ...base, text: `Der Ereignisspeicher bleibt über der Grenze von ${cap ? mb(cap) : '–'} MB. Die neuesten Einträge löscht Schild nicht.`, next: 'Erhöhe retention.max_size_mb oder sieh nach, was so viel schreibt.', to: '/settings#retention', action: 'Speicher ansehen' }
     }
-    // object = storage.path; the reserve is max(1 GiB, min(5 % of the file system, 20 GiB)) (D38, the 20 GiB cap
+    // object = data_dir; the reserve is max(1 GiB, min(5 % of the file system, 20 GiB)) (D38, the 20 GiB cap
     // since 2026-10-29), sent as threshold when known.
     case 'storage_budget': {
       // GiB in the rule: formatBytes shows decimal units (20 GiB = 21,5 GB).
@@ -186,7 +186,7 @@ export function hintView(h: HealthHint, ctx: HintContext = {}): HintView {
       const growth = h.count === null || h.count === undefined
         ? ''
         : ` In den letzten 30 Tagen kamen ${formatNumber(h.count)} Einträge dazu${actor ? `, die meisten ${actor}` : ''}.`
-      return { ...base, text: `Das Protokoll ist ${v === null ? 'über 1 GiB' : formatBytes(v)} groß.${growth} Wegen der Größe löscht Schild nichts.`, next: 'Mit audit.keep_days in schild.yaml behält Schild die Einträge kürzer.' }
+      return { ...base, text: `Das Protokoll ist ${v === null ? 'über 1 GiB' : formatBytes(v)} groß.${growth} Wegen der Größe löscht Schild nichts.`, next: 'Mit audit_log.keep_days im Caddyfile behält Schild die Einträge kürzer.' }
     }
     case 'traffic_spike':
       return { ...base, text: `Gerade kommen etwa ${formatDecimal(v)}-mal so viele Anfragen wie in der letzten Stunde üblich.`, to: charts('?time=1h'), action: 'Traffic ansehen' }

@@ -120,11 +120,11 @@
   no_log: true
   notify: Restart schild
 
-- name: schild.yaml
-  ansible.builtin.template:
-    src: schild.yaml.j2
-    dest: /etc/schild/schild.yaml
-    mode: "0644"
+# a package before the Caddyfile was the only configuration, on a server that is used again
+- name: No drop-in of an earlier run
+  ansible.builtin.file:
+    path: /etc/systemd/system/schild.service.d/caddy-json.conf
+    state: absent
   notify: Restart schild
 
 - name: Certificate storage
@@ -146,11 +146,12 @@
     name: schild
     enabled: true
     state: started
+    daemon_reload: true
 
 - name: Restart now when a file changed
   ansible.builtin.meta: flush_handlers
 
-- name: The gateway is ready (listen.health)
+- name: The gateway is ready (health_listen)
   ansible.builtin.uri:
     url: "http://{{ schild_health_listen }}/readyz"
     status_code: 200

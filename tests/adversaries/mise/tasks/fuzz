@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Fuzz the SecLang checker against a third one"
+#USAGE flag "--seed <seed>" default="42" help="The same seed gives the same run"
+#USAGE flag "--rules <n>" default="100000" help="SecLang rules"
+set -euo pipefail
+
+go run ./cmd/seclang-fuzzer -seed "$usage_seed" -n "$usage_rules"

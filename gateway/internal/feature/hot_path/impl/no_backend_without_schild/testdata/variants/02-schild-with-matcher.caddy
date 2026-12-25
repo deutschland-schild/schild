@@ -1,0 +1,5 @@
+# expect: refuse
+http://a.example.test:18080 {
+	schild /admin/*
+	reverse_proxy 127.0.0.1:18081
+}

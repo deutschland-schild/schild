@@ -18,7 +18,7 @@ func TestCatalogueInSync(t *testing.T) {
 		t.Skip("contracts/ not present")
 	}
 	if err != nil || string(b) != string(actionsJSON) {
-		t.Errorf("actions.json differs from contracts/audit-actions.json (run make contracts-sync): %v", err)
+		t.Errorf("actions.json differs from contracts/audit-actions.json (mise run //contract:sync): %v", err)
 	}
 }
 
@@ -215,7 +215,7 @@ func TestDiffAlwaysFits(t *testing.T) {
 	t.Logf("largest entry %d bytes", biggest)
 }
 
-// TestDeleteShortKeep: audit.keep_days under AccessDays ends sign-ins and
+// TestDeleteShortKeep: audit_log.keep_days under AccessDays ends sign-ins and
 // refused calls with the changes, so no address outlives it.
 func TestDeleteShortKeep(t *testing.T) {
 	const log = "0a1b2c3d4e5f6071"

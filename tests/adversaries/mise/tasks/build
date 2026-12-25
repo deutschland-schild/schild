@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="adversary, agent-flood, malformed-bundle, misbehaving-lab, seclang-fuzzer and sybil into bin/"
+set -euo pipefail
+
+# Always a dev build: these tools use the TEST ONLY keys, which a release build leaves out.
+mkdir -p ../../bin
+go build -trimpath -o "$(cd ../../bin && pwd)/" ./cmd/...

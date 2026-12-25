@@ -17,18 +17,10 @@ import (
 	"regexp"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/rules"
 )
 
 // Schema is the name of the vector input schema.
 const Schema = "crowdsec-hub"
-
-// The states of the repository (contract/rules, D73).
-const (
-	StateOff    = rules.StateOff
-	StateDetect = rules.StateDetect
-	StateBlock  = rules.StateBlock
-)
 
 // Limits of one update. A breach of a set bound refuses the whole update.
 const (

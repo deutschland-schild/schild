@@ -60,13 +60,13 @@ const partialCount = computed(() => (data.value?.features ?? []).filter(f => f.s
         <details class="mt-3 text-sm text-slate">
           <summary class="cursor-pointer font-semibold">Run the scenario test</summary>
           <p class="my-2">From the repository root with Go 1.27.5, look for PASS.</p>
-          <pre class="whitespace-pre-wrap rounded-lg bg-mist p-3 font-mono text-xs text-ink [overflow-wrap:anywhere]"><code>(cd gateway &amp;&amp; CGO_ENABLED=0 go test ./internal/feature/behaviour -run '^TestWAFRepeat$' -count=1 -v)</code></pre>
+          <pre class="whitespace-pre-wrap rounded-lg bg-mist p-3 font-mono text-xs text-ink [overflow-wrap:anywhere]"><code>(cd gateway &amp;&amp; CGO_ENABLED=0 go test ./internal/feature/behaviour/impl/behaviour_engine -run '^TestWAFRepeat$' -count=1 -v)</code></pre>
         </details>
         <div class="mt-auto flex flex-wrap gap-x-3 gap-y-2 pt-5 text-xs font-semibold">
           <NuxtLink to="/developers/features/waf-and-rules" class="text-link hover:underline">WAF spec →</NuxtLink>
           <NuxtLink to="/developers/features/behaviour-and-rate-limits" class="text-link hover:underline">Scenario spec →</NuxtLink>
-          <a :href="sourceUrl('gateway/internal/feature/behaviour/scenarios.go')" class="text-link hover:underline">Code ↗</a>
-          <a :href="sourceUrl('gateway/internal/feature/behaviour/engine_test.go')" class="text-link hover:underline">Tests ↗</a>
+          <a :href="sourceUrl('gateway/internal/feature/behaviour/impl/behaviour_engine/scenarios.go')" class="text-link hover:underline">Code ↗</a>
+          <a :href="sourceUrl('gateway/internal/feature/behaviour/impl/behaviour_engine/engine_test.go')" class="text-link hover:underline">Tests ↗</a>
         </div>
       </div>
 

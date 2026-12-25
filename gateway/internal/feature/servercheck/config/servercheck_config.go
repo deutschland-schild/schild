@@ -1,0 +1,180 @@
+// Package config is what an operator can set for the server check: the JSON of the Caddy
+// module schild.servercheck, its defaults and its checks. It imports nothing of the server
+// check, so the module, the service and the command `schild check` can all use it.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+
+	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/keys"
+	"github.com/deutschland-schild/schild/contract/preflight"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
+)
+
+// ServerCheckConfig says where the reports about the servers come from
+// (contracts/host-check.md). In the Caddyfile it is the
+// block servercheck of the global option schild, in Caddy's JSON
+//
+//	apps.schild.modules.servercheck
+//
+// A change needs a reload.
+type ServerCheckConfig struct {
+	ReportDir   string       `json:"report_dir"`   // where `schild check` writes
+	KeepReports int          `json:"keep_reports"` // for each server
+	Agents      AgentsConfig `json:"agents"`
+}
+
+// AgentsConfig is the gateway side of schild-agent.
+type AgentsConfig struct {
+	Enabled bool `json:"enabled"`
+	// Listen has no default: the listener starts only on an address the operator chose.
+	Listen  string `json:"listen"`
+	TLSCert string `json:"tls_cert"`
+	TLSKey  string `json:"tls_key"`
+	// IntervalMinutes: an agent that is silent for twice as long shows as not reporting.
+	IntervalMinutes      int        `json:"interval_minutes"`
+	EnrolmentCodeMinutes int        `json:"enrolment_code_minutes"`
+	Keys                 []AgentKey `json:"keys"`
+}
+
+// AgentKey is an agent enrolled by its public key, without a one-time code.
+type AgentKey struct {
+	KeyID     string `json:"keyid"`
+	PublicKey string `json:"public_key"`
+	Hostname  string `json:"hostname"`
+	// Revoked keeps the key, so that its reports are answered with "revoked".
+	Revoked bool `json:"revoked"`
+}
+
+// AllowAgentsEnv switches app servers with schild-agent back on (TEST ONLY: the test lab
+// and tests). They are not part of the first gateway version (ADR-0012). Release builds
+// never honour it, like the other test hooks.
+const AllowAgentsEnv = "SCHILD_HOST_AGENTS"
+
+// SetDefaults fills in what is not set.
+func (c *ServerCheckConfig) SetDefaults() {
+	config_defaults.SetIfZero(&c.ReportDir, host_check.DefaultReportDir)
+	config_defaults.SetIfZero(&c.KeepReports, 30)
+	config_defaults.SetIfZero(&c.Agents.IntervalMinutes, 1440)
+	config_defaults.SetIfZero(&c.Agents.EnrolmentCodeMinutes, 30)
+}
+
+// Check refuses values out of range. Call it after SetDefaults. What a gateway may not run with, CheckAgentsAllowed and TestKeys say.
+func (c *ServerCheckConfig) Check() error {
+	for _, n := range []struct {
+		key             string
+		value, min, max int
+	}{
+		{"keep_reports", c.KeepReports, 1, 365},
+		{"agents.interval_minutes", c.Agents.IntervalMinutes, 5, 10080},
+		{"agents.enrolment_code_minutes", c.Agents.EnrolmentCodeMinutes, 5, 1440},
+	} {
+		if n.value < n.min || n.value > n.max {
+			return invalid(n.key, "%d is not between %d and %d", n.value, n.min, n.max)
+		}
+	}
+	for _, p := range []struct{ key, path string }{
+		{"report_dir", c.ReportDir},
+		{"agents.tls_cert", c.Agents.TLSCert},
+		{"agents.tls_key", c.Agents.TLSKey},
+	} {
+		if p.path != "" && !absolutePath.MatchString(p.path) {
+			return invalid(p.key, "%q is not an absolute path of letters, digits and ._/-", p.path)
+		}
+	}
+	if c.Agents.Listen != "" && !hostPort.MatchString(c.Agents.Listen) {
+		return invalid("agents.listen", "%q is not HOST:PORT", c.Agents.Listen)
+	}
+	return checkKeys(c.Agents.Keys)
+}
+
+var (
+	absolutePath = regexp.MustCompile(`^/[A-Za-z0-9._/-]{0,511}$`)
+	hostPort     = regexp.MustCompile(`^([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])?:[0-9]{1,5}$`)
+	keyID        = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]{0,127}$`)
+	publicKey    = regexp.MustCompile(`^ed25519:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$`)
+	hostname     = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,252}$`)
+)
+
+func checkKeys(agents []AgentKey) error {
+	if len(agents) > 256 {
+		return invalid("agents.keys", "more than 256")
+	}
+	for i, k := range agents {
+		if !keyID.MatchString(k.KeyID) {
+			return invalid("agents.keys", "keyid %q is missing or no key id (lower-case letters, digits and ._/-)", k.KeyID)
+		}
+		if !publicKey.MatchString(k.PublicKey) {
+			return invalid("agents.keys", "public_key of %s is missing or not ed25519:BASE64", k.KeyID)
+		}
+		if k.Hostname != "" && !hostname.MatchString(k.Hostname) {
+			return invalid("agents.keys", "hostname %q of %s is no lower-case host name", k.Hostname, k.KeyID)
+		}
+		// One public key, one identity.
+		if slices.ContainsFunc(agents[:i], func(o AgentKey) bool { return o.KeyID == k.KeyID }) {
+			return invalid("agents.keys", "duplicate keyid %q", k.KeyID)
+		}
+		if slices.ContainsFunc(agents[:i], func(o AgentKey) bool { return o.PublicKey == k.PublicKey }) {
+			return invalid("agents.keys", "duplicate public key %q", k.PublicKey)
+		}
+	}
+	return nil
+}
+
+func invalid(key, format string, args ...any) error {
+	return contract.Errf(contract.CodeConfig, "servercheck."+key+": "+format, args...)
+}
+
+// CheckAgentsAllowed refuses agents in the first gateway version (ADR-0012): no agent
+// listener, no enrolment, no agent keys. The server check of the gateway itself stays.
+func (c *ServerCheckConfig) CheckAgentsAllowed(getenv func(string) string) error {
+	return c.checkAgentsAllowed(getenv, keys.Release)
+}
+
+func (c *ServerCheckConfig) checkAgentsAllowed(getenv func(string) string, release bool) error {
+	hook := getenv(AllowAgentsEnv) == "1"
+	if hook && !release {
+		return nil
+	}
+	if c.Agents.Enabled || len(c.Agents.Keys) > 0 {
+		msg := "servercheck.agents: app servers with schild-agent are not part of this version; remove agents from the settings of the module servercheck, the server check of this host keeps working"
+		if hook {
+			msg += " (" + AllowAgentsEnv + " is a test lab switch and is ignored in release builds)"
+		}
+		return errors.New(msg)
+	}
+	return nil
+}
+
+// TestKeys reports the agent keys that are test material and not revoked. No gateway
+// starts with one, except in the test lab (preflight.OverrideEnv).
+func (c *ServerCheckConfig) TestKeys() *preflight.Report {
+	r := preflight.New("schild")
+	for _, k := range c.Agents.Keys {
+		if !k.Revoked {
+			r.PublicKey("servercheck.agents.keys", k.KeyID, k.PublicKey)
+		}
+	}
+	return r
+}
+
+// CheckTrust reports whether every agent key can be trusted. Release builds refuse test
+// keys here, also revoked ones.
+func (c *ServerCheckConfig) CheckTrust() error {
+	trusted := keys.NewTrustStore()
+	for _, k := range c.Agents.Keys {
+		pub, err := keys.ParsePublicKey(k.PublicKey)
+		if err != nil {
+			return fmt.Errorf("agent key %s: %w", k.KeyID, err)
+		}
+		if err := trusted.Add(keys.TrustedKey{KeyID: k.KeyID, Public: pub, Purposes: []contract.Purpose{contract.PurposeAgent}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}

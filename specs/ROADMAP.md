@@ -27,7 +27,7 @@ Focus: production-ready standalone and clustered `schild` gateway operations, mo
 - **Live SSE, Sentinel & Automation:** Real-time SSE event streaming, active blocks visibility, filters, and token budgets on the Agent API ([`FEAT-13`](features/agent-api.md)) for 24/7 Sentinel agents and external consumers.
 - **Logging, Telemetry & SIEM Export:** Non-blocking **OTLP/HTTP** (VictoriaLogs, Grafana Loki, OTel Collector, Elastic/SIEM) and **NATS** (Core & JetStream) event/request export ([`FEAT-11`](features/monitoring-and-request-ring.md)).
 - **Kubernetes & Existing Ingress Compatibility:** Forward mode to run Schild as a sidecar/outbound hop behind Traefik or Kubernetes Ingress (`HTTP_PROXY`), plus ephemeral-pod cluster identity ([`FEAT-01`](features/ingress-and-proxy.md), [`FEAT-15`](features/cluster.md)).
-- **Gateway Architecture & Test Speed:** Incremental modularization of `gateway/internal/app` ([`ADR-0002`](adr/0002-no-sync-storage-in-hot-path.md)) and fast, load-independent tests.
+- **Gateway Architecture & Test Speed:** Incremental modularization of `gateway/internal/core` ([`ADR-0002`](adr/0002-no-sync-storage-in-hot-path.md)) and fast, load-independent tests.
 - **Cluster Hardening, Scale & Rules:** Compact monitoring ring for up to 500 websites, complete per-website settings and ordered path rules ([`FEAT-04`](features/websites-and-scope.md), [`FEAT-09`](features/access-lock-and-maintenance.md)), cluster lock/DNS-challenge hardening ([`FEAT-15`](features/cluster.md)), richer exception conditions ([`FEAT-05`](features/waf-and-rules.md)), and CMS rule packs (e.g. Neos).
 
 ## 2. Lab & Fleet v1 (Agencies & Hosters)

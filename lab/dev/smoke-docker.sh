@@ -13,7 +13,7 @@ export SCHILD_DEV_CFG="$work/cfg"
 cleanup() { "${compose[@]}" --profile smoke down --remove-orphans >/dev/null 2>&1 || true; rm -rf "$work"; rmdir "$root/lab/dev/.run" 2>/dev/null || true; }
 trap cleanup EXIT
 for img in schild-lab:dev schild-relay:dev; do
-  docker image inspect "$img" >/dev/null 2>&1 || { echo "image $img missing: run make images (or docker build -f lab/Dockerfile ...)"; exit 1; }
+  docker image inspect "$img" >/dev/null 2>&1 || { echo "image $img missing: mise run images (or docker build -f lab/Dockerfile ...)"; exit 1; }
 done
 (cd "$root/lab" && go build -o "$work/schild-lab" ./cmd/schild-lab)
 SCHILD_LAB_BIN="$work/schild-lab" "$root/lab/dev/gen-config.sh" "$work/cfg" docker

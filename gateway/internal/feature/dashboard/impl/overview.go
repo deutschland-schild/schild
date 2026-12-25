@@ -1,0 +1,179 @@
+package impl
+
+import (
+	"context"
+	"math"
+	"net/http"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
+)
+
+// Overview is the answer of getOverview, the start page.
+type Overview struct {
+	GeneratedAt string             `json:"generated_at"`
+	Profile     string             `json:"profile"`
+	Baseline    overviewBaseline   `json:"baseline"`
+	Counters24h overviewCounters   `json:"counters_24h"`
+	Rules       overviewRules      `json:"rules"`
+	GeoDB       *overviewGeoDB     `json:"geo_db,omitempty"`
+	Version     string             `json:"version,omitempty"`
+	Series24h   *overviewSeries24h `json:"series_24h,omitempty"`
+	// Servers is the v0.3 Server card (FEAT-16); nil while the
+	// server check is missing and before the first report.
+	Servers *servercheck.ServersSummary `json:"servers,omitempty"`
+}
+
+// overviewSeries24h holds hourly counts for the overview sparklines (contracts
+// v0.1): 24 buckets each, oldest first, the last ending at generated_at.
+type overviewSeries24h struct {
+	Requests   []int64 `json:"requests"`
+	Blocked    []int64 `json:"blocked"`
+	WouldBlock []int64 `json:"would_block"`
+}
+
+// overviewBaseline is the local baseline protection ("Grundschutz aktiv" in the dashboard).
+type overviewBaseline struct {
+	State   string           `json:"state"`
+	Reasons []overviewReason `json:"reasons"`
+}
+
+// overviewReason says why the baseline protection is degraded or off.
+type overviewReason struct {
+	Code  string `json:"code"`
+	Since string `json:"since"`
+}
+
+// overviewCounters are those of the last 24 h.
+type overviewCounters struct {
+	Requests      int64    `json:"requests"`
+	Evaluated     int64    `json:"evaluated"`
+	Blocked       int64    `json:"blocked"`
+	WouldBlock    int64    `json:"would_block"`
+	Incidents     int64    `json:"incidents"`
+	P95OverheadMS *float64 `json:"p95_overhead_ms,omitempty"`
+	// Partial and Since: the counters do not cover
+	// the full 24 h, and the start of the counted window when later than
+	// generated_at - 24 h.
+	Partial bool   `json:"partial,omitempty"`
+	Since   string `json:"since,omitempty"`
+}
+
+type overviewRules struct {
+	CRSVersion string `json:"crs_version"`
+}
+
+// reasons are the codes of what is wrong with the baseline protection now.
+func (s *DashboardService) reasons(now time.Time) []string {
+	var out []string
+	if !s.hotPath.Ready() {
+		out = append(out, "waf_down")
+	}
+	switch state, _ := waf.CRSInForce(s.wafRules); state {
+	case rules.StateOff:
+		out = append(out, "crs_off")
+	case rules.StateDetect:
+		out = append(out, "crs_detect")
+	}
+	if g := s.geoSource(); !g.Loaded || g.Source == "" || now.Sub(g.BuiltAt) > 60*24*time.Hour {
+		out = append(out, "geo_db_old")
+	}
+	if s.hotPath.ProxiesTooBroad() {
+		out = append(out, "trusted_proxies_too_broad")
+	}
+	if s.hotPath.ProxyMissing(now) {
+		out = append(out, "trusted_proxies_missing")
+	}
+	if s.settingsDropped() {
+		out = append(out, "dashboard_settings_dropped")
+	}
+	if s.group != nil {
+		out = append(out, s.group.Reasons()...)
+	}
+	return out
+}
+
+// settingsDropped: settings people made here did not fit the config at the start and are not
+// applied, and nobody has saved them again since (FEAT-12).
+func (s *DashboardService) settingsDropped() bool {
+	return s.storage.RetentionNotApplied() || s.rules != nil && s.rules.SettingsDropped() || s.wafRules != nil && s.wafRules.SettingsDropped()
+}
+
+func (s *DashboardService) getOverview(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, s.Overview(r.Context()))
+}
+
+// counters24hCoverage: Overview.counters_24h.partial and .since (FEAT-04 open
+// items). The counters are in memory since schild's start, so a start
+// inside the window makes them partial, counted since that start. Events
+// dropped inside the window (writer queue full or a failed write) make
+// them partial too, as the contract says. Events deleted by the size cap
+// leave no signal here yet.
+func counters24hCoverage(now, started, lastDrop time.Time) (partial bool, since string) {
+	from := now.Add(-24 * time.Hour)
+	if !started.IsZero() && started.After(from) {
+		partial, since = true, timeText(started)
+	}
+	if !lastDrop.IsZero() && lastDrop.After(from) {
+		partial = true
+	}
+	return partial, since
+}
+
+// Overview builds the Overview (also served to agents in getAgentStatus).
+func (s *DashboardService) Overview(ctx context.Context) Overview {
+	now := s.now()
+	codes := s.reasons(now)
+	s.state.lock.Lock()
+	current := map[string]bool{}
+	for _, code := range codes {
+		current[code] = true
+		if _, ok := s.state.reasonsSince[code]; !ok {
+			s.state.reasonsSince[code] = now
+		}
+	}
+	for code := range s.state.reasonsSince {
+		if !current[code] {
+			delete(s.state.reasonsSince, code)
+		}
+	}
+	baseline := overviewBaseline{State: "active", Reasons: []overviewReason{}}
+	for _, code := range codes {
+		baseline.Reasons = append(baseline.Reasons, overviewReason{Code: code, Since: timeText(s.state.reasonsSince[code])})
+	}
+	s.state.lock.Unlock()
+	switch {
+	case current["waf_down"]:
+		baseline.State = "off"
+	case len(codes) > 0:
+		baseline.State = "degraded"
+	}
+	overview := Overview{GeneratedAt: timeText(now), Profile: s.core.Settings.Profile, Baseline: baseline,
+		Version: buildinfo.String()}
+	counts := s.hotPath.RequestCounts(now)
+	overview.Counters24h = overviewCounters{Requests: counts.Requests, Evaluated: counts.Inspected, Blocked: counts.Blocked, WouldBlock: counts.WouldBlock, Incidents: counts.Incidents}
+	var lastDrop time.Time
+	if s.events != nil {
+		lastDrop = s.events.LastDropped()
+	}
+	// Rows the size cap deleted inside the window also make the counters
+	// partial.
+	if s.store != nil {
+		if t := s.store.LastCapDeleted(); t.After(lastDrop) {
+			lastDrop = t
+		}
+	}
+	overview.Counters24h.Partial, overview.Counters24h.Since = counters24hCoverage(now, s.startedAt, lastDrop)
+	overview.Series24h = &overviewSeries24h{Requests: counts.RequestsByHour, Blocked: counts.BlockedByHour, WouldBlock: counts.WouldBlockByHour}
+	if p95, known := s.inspections.InspectionTime(0.95, now); known {
+		v := math.Round(p95*1000) / 1000
+		overview.Counters24h.P95OverheadMS = &v
+	}
+	overview.Rules = overviewRules{CRSVersion: buildinfo.CRSVersion}
+	overview.GeoDB = newOverviewGeoDB(s.geoSource())
+	overview.Servers = s.servers.ServersSummary(ctx)
+	return overview
+}

@@ -1,6 +1,6 @@
 {
   "contract": "events",
-  "description": "D39 amendment: reset_state: schild.yaml counts again.",
+  "description": "D39 amendment: reset_state: the config counts again.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

@@ -16,7 +16,7 @@ for img in schild-testlab:dev schild:dev schild-lab:dev schild-relay:dev; do
 done
 if [ "$missing" -ne 0 ]; then
   echo "preflight: some images are missing."
-  echo "  build the test-lab image:  make images   (or: make testlab-image traffic-image)"
+  echo "  build the test-lab image:  mise run images   (or: mise run //tests/testlab:image:build)"
   echo "  schild/schild-lab/schild-relay are built by the client/lab/relay agents."
   echo "  the stack will start the parts whose images exist."
 fi

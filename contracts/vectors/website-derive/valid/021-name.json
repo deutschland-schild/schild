@@ -1,0 +1,61 @@
+{
+  "contract": "website-derive",
+  "description": "RFC-0174: a block with a name is the website of that name, whatever its hosts are; a block without one has the name of its first host.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"intern.example.org\"],\"name\":\"intranet\",\"proxies\":true,\"schild\":true},{\"addresses\":[\"shop.example.org\"],\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\",\"resolve\":[\"intern.example.org\",\"shop.example.org\"]}",
+  "input_decoded": {
+    "blocks": [
+      {
+        "addresses": [
+          "intern.example.org"
+        ],
+        "name": "intranet",
+        "proxies": true,
+        "schild": true
+      },
+      {
+        "addresses": [
+          "shop.example.org"
+        ],
+        "proxies": true,
+        "schild": true
+      }
+    ],
+    "mode": "ingress",
+    "resolve": [
+      "intern.example.org",
+      "shop.example.org"
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "result": {
+      "resolved": [
+        "intranet",
+        "shop.example.org"
+      ],
+      "websites": [
+        {
+          "hosts": [
+            "intern.example.org"
+          ],
+          "id": "intranet",
+          "label": "intranet",
+          "protection": "protected",
+          "tracked": true
+        },
+        {
+          "hosts": [
+            "shop.example.org"
+          ],
+          "id": "shop.example.org",
+          "label": "shop.example.org",
+          "protection": "protected",
+          "tracked": true
+        }
+      ]
+    }
+  }
+}

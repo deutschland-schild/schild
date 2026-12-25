@@ -1,6 +1,6 @@
 {
   "contract": "waiting-page",
-  "description": "D41: waiting_page.enabled false: the plain 503.",
+  "description": "D41: hot_path.waiting_page false: the plain 503.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

@@ -2,7 +2,7 @@
 # One canonical config for contributors and CI. Run it from the repository root:
 #   golangci-lint run ./...                     # or: cd gateway && golangci-lint run ./...
 #   golangci-lint fmt                           # goimports + gofumpt formatting
-# CI does not run it yet; the go job runs `go vet` and the tests (make test).
+# CI does not run it yet; the go job runs `go vet` and the tests (mise run test).
 version: "2"
 
 run:

@@ -43,8 +43,8 @@ Bezug: [Lab-Betreiberin](05-lab-betreiber.md), [`SEC-03`](../concept/19-spezifik
 Als Provider möchte ich das Schild Dashboard ins Kundencenter einbinden, damit Kund:innen keinen weiteren Login brauchen.
 
 - **Gegeben** das gehostete Dashboard im Kundencenter. **Wenn** ein Kundenserver verbunden wird. **Dann** baut der Server nur eine ausgehende Verbindung auf; am Server öffnet sich kein Port.
-- **Gegeben** eine Kundin ändert den Modus. **Wenn** sie speichert. **Dann** muss sie erneut bestätigen, und der Schild-Kern auf ihrem Server prüft die Änderung mit demselben Validator wie `schild.yaml`.
-- **Gegeben** eine Kundin will ihre Einstellungen mitnehmen. **Wenn** sie exportiert. **Dann** bekommt sie eine `schild.yaml`, die auch ohne Nordstern funktioniert.
+- **Gegeben** eine Kundin ändert den Modus. **Wenn** sie speichert. **Dann** muss sie erneut bestätigen, und der Schild-Kern auf ihrem Server prüft die Änderung mit demselben Validator wie das Caddyfile.
+- **Gegeben** eine Kundin will ihre Einstellungen mitnehmen. **Wenn** sie exportiert. **Dann** bekommt sie ein Caddyfile, das auch ohne Nordstern funktioniert.
 
 ### US-PR-07: Kund:innen bleiben frei
 

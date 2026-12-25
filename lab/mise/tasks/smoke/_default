@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Three labs and a relay as programs on this machine"
+set -euo pipefail
+
+dev/smoke-native.sh

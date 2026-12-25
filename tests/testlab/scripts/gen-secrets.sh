@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes the TEST ONLY secrets of the test lab into testlab/compose/secrets/
+# Writes the TEST ONLY secrets of the test lab into testlab/compose/testkeys/
 # (gitignored), shared by profiles t0 and t1:
 #
 #   ca.pem                         test CA (labs serve TLS with it; relays trust it)
@@ -15,9 +15,15 @@
 # files are kept unless FORCE=1.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)  # repository root
-out="$root/tests/testlab/compose/secrets"
+out="$root/tests/testlab/compose/testkeys"
+geo_fixture() { # on every start: built today, because the dashboard calls a database old after 60 days
+  mkdir -p "$out/geo"
+  (cd "$root/gateway" && go run ./cmd/schild geo-fixture --out "$out/geo/geo.mmdb" --built "$(date -u +%Y-%m-%d)")
+  chmod -R a+rX "$out/geo"
+}
 if [ -f "$out/ca.pem" ] && [ "${FORCE:-0}" != 1 ]; then
   echo "testlab secrets: present in $out (FORCE=1 regenerates)"
+  geo_fixture
   "$root/tests/testlab/scripts/gen-agent-secrets.sh"   # MVP-11 agent lab (added later: fills in existing setups)
   exit 0
 fi
@@ -37,8 +43,7 @@ done
 seed=$(printf '%s' 'schild/testlab/v0/lab-d-online' | shasum -a 256 | cut -d' ' -f1)
 printf 'ed25519-seed:%s\n' "$seed" > "$out/labs/lab-d/keys/online.key"
 # D72: the gateway holds no site key (it sends no signals), so none is written.
-mkdir -p "$out/geo"
-(cd "$root/gateway" && go run ./cmd/schild geo-fixture -out "$out/geo/geo.mmdb")
+geo_fixture
 chmod -R a+rX "$out"
 find "$out" -type f -name '*.key' -exec chmod 0644 {} +
 find "$out" -type f -name 'key.pem' -exec chmod 0644 {} +

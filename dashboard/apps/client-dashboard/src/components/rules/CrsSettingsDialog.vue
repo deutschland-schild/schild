@@ -7,7 +7,7 @@ import { ruleError, useUpdateRuleRepositorySettings } from '@/api/rules'
 import { CRS_LEVELS, CRS_SINGLE_HIT, crsSettingsText } from '@/lib/rules'
 
 /**
- * Paranoia level and blocking threshold of the CRS (D101). A value equal to the one of schild.yaml is not
+ * Paranoia level and blocking threshold of the CRS (D101). A value equal to the one of the config is not
  * sent, so the file keeps deciding it; saving both as they stand there removes what the dashboard set.
  */
 const props = defineProps<{ repo: RuleRepository }>()
@@ -30,6 +30,9 @@ watch(open, (v) => {
   server.value = {}
   failed.value = null
 }, { immediate: true })
+
+/** Set in the Caddyfile, so it can only be changed there. */
+const fixed = computed(() => ({ level: !!crs.value?.fixed.includes('paranoia_level'), threshold: !!crs.value?.fixed.includes('inbound_anomaly_threshold') }))
 
 const atConfig = computed(() => level.value === config.value.level && threshold.value === config.value.threshold)
 function fillConfig() {
@@ -57,7 +60,7 @@ async function submit() {
   try {
     const r = await update.mutateAsync({ id: props.repo.id, body })
     open.value = false
-    toast.success(atConfig.value ? 'OWASP CRS: wieder wie in schild.yaml' : 'OWASP CRS: Werte geändert', { description: r.crs ? `${crsSettingsText(r.crs.paranoia_level, r.crs.inbound_anomaly_threshold)}.` : undefined })
+    toast.success(atConfig.value ? 'OWASP CRS: wieder wie in der Konfiguration' : 'OWASP CRS: Werte geändert', { description: r.crs ? `${crsSettingsText(r.crs.paranoia_level, r.crs.inbound_anomaly_threshold)}.` : undefined })
   }
   catch (err) {
     server.value = fieldErrors(err)
@@ -79,11 +82,14 @@ async function submit() {
 
         <div class="grid gap-2">
           <label for="crs-settings-level" class="text-sm font-medium">Strenge (Paranoia-Level)</label>
-          <NativeSelect id="crs-settings-level" v-model.number="level" :aria-invalid="!!errors.level" data-testid="crs-settings-level">
+          <NativeSelect id="crs-settings-level" v-model.number="level" :disabled="fixed.level" :aria-invalid="!!errors.level" data-testid="crs-settings-level">
             <NativeSelectOption v-for="l in CRS_LEVELS" :key="l.value" :value="l.value">
               {{ l.label }}
             </NativeSelectOption>
           </NativeSelect>
+          <p v-if="fixed.level" class="text-sm text-muted-foreground" data-testid="crs-settings-level-fixed">
+            Steht im Caddyfile und lässt sich nur dort ändern.
+          </p>
           <p v-if="errors.level" class="text-sm text-destructive" role="alert">
             {{ errors.level }}
           </p>
@@ -101,9 +107,12 @@ async function submit() {
           <span class="text-sm font-medium">Schwelle</span>
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <span>Sperrt ab</span>
-            <Input v-model.number="threshold" type="number" min="1" max="100" class="w-24" aria-label="Punkte, ab denen gesperrt wird" :aria-invalid="!!errors.threshold" data-testid="crs-settings-threshold" />
+            <Input v-model.number="threshold" type="number" min="1" max="100" class="w-24" :disabled="fixed.threshold" aria-label="Punkte, ab denen gesperrt wird" :aria-invalid="!!errors.threshold" data-testid="crs-settings-threshold" />
             <span>Punkten</span>
           </div>
+          <p v-if="fixed.threshold" class="text-sm text-muted-foreground" data-testid="crs-settings-threshold-fixed">
+            Steht im Caddyfile und lässt sich nur dort ändern.
+          </p>
           <p v-if="errors.threshold" class="text-sm text-destructive" role="alert">
             {{ errors.threshold }}
           </p>
@@ -117,10 +126,10 @@ async function submit() {
 
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted p-3 text-sm">
           <p data-testid="crs-settings-config">
-            <span class="font-medium">In schild.yaml:</span> {{ crsSettingsText(config.level, config.threshold) }}
+            <span class="font-medium">In der Konfiguration:</span> {{ crsSettingsText(config.level, config.threshold) }}
           </p>
           <Button v-if="!atConfig" type="button" variant="outline" size="sm" data-testid="crs-settings-reset" @click="fillConfig">
-            Werte aus schild.yaml einsetzen
+            Werte aus der Konfiguration einsetzen
           </Button>
         </div>
 

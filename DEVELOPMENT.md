@@ -3,88 +3,93 @@
 How the code of Deutschland-Schild is built and tested. The Schild Gateway (`gateway/`, binary `schild`) is released as an alpha; lab and relay (`lab/`, `relay/`) are planned parts that run in the test lab only.
 
 ```sh
-make gateway-test     # go vet and the gateway's tests
-make gateway-run      # local, with TEST ONLY keys: proxy on 127.0.0.1:8080 in front of an app on 127.0.0.1:8081
-make gateway-image    # image schild:dev (dev build, dashboard built in the image) with the geo test fixture, no download
-make test             # contracts and every Go module, in short mode (as in CI)
-cd dashboard && pnpm check   # dashboards: typecheck, lint, tests, build
-cd site && npm install && npm run dev   # website on http://localhost:3000 (npm, not pnpm)
+mise run //gateway:test         # go vet and the gateway's tests
+mise run //gateway:dev          # local, with TEST ONLY keys: proxy on 127.0.0.1:8080 in front of an app on 127.0.0.1:8081
+mise run //gateway:image:build  # image schild:dev (dev build, dashboard built in the image) with the geo test fixture, no download
+mise run test                   # contracts and every Go module, in short mode (as in CI)
+mise run test:commit            # the same for the last commit, in a clean copy: what CI will see
+mise run check:vet              # every Go module compiles, tests too: run it after a change in contract/
+mise run //dashboard:check      # dashboards: typecheck, lint, tests, build
+mise run //site:dev             # website on http://localhost:3000
 ```
 
 Installing a released gateway is described for users in [docs/gateway/00-installieren.md](docs/gateway/00-installieren.md) (German). Acceptance criteria and test scenarios (German): [docs/concept/23-verifikation.md](docs/concept/23-verifikation.md), [docs/concept/14-testkonzept.md](docs/concept/14-testkonzept.md). How the prototype got here: [History](#history-stages-of-the-prototype).
 
 ## First PR in 5 minutes (no Docker required)
 
-Most bug fixes and feature changes only need Go (or pnpm for the dashboard) — no Docker testlab:
+Most bug fixes and feature changes need no Docker testlab:
 
 ```sh
-make gateway-unit              # fast Go unit tests across gateway/internal/... except internal/app (< 15 s)
-cd gateway && go test .        # architecture & quality guardrails (arch_test.go + quality_test.go: 0/0/0)
-make contracts-test            # verify 2,520+ Go <-> Python contract vectors
-cd dashboard && pnpm check     # dashboard typecheck, lint, unit tests, build
-python3 scripts/check-specs.py # validate specs/ frontmatter & structure
+mise run //gateway:test:unit      # fast Go unit tests across gateway/internal/..., without whole gateways (< 15 s)
+cd gateway && go test .           # architecture, shape & quality guardrails (quality budgets: 0/0/0)
+mise run //contract:test:vectors  # verify 2,520+ Go <-> Python contract vectors
+mise run //dashboard:check        # dashboard typecheck, lint, unit tests, build
+mise run check:specs              # validate specs/ frontmatter & structure
 ```
 
 ### Navigating `gateway/internal/`
 
-`gateway/internal/` is organized in strict layers — imports only point down, enforced automatically by [gateway/arch_test.go](gateway/arch_test.go) and [gateway/quality_test.go](gateway/quality_test.go):
+`gateway/internal/` is laid out by what a package is for: a core that is mechanism only, and features that a build can leave out. The import boundaries are enforced by [gateway/arch_test.go](gateway/arch_test.go), the shape of a feature by [gateway/feature_shape_test.go](gateway/feature_shape_test.go):
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |
-| Verdict core | `gateway/internal/verdict` | Request-path interfaces (`Stage`, `Observer`, `Chain`, `Request`, `Verdict`). No internal imports |
-| Hot path | `gateway/internal/hotpath/*` | Request handling (`caddymod`, `waf`, `decide`, `clientip`, `connlimit`, `geo`, `pagekit`, `blockpage`, `waitpage`, `failopen`) |
-| Features | `gateway/internal/feature/*` | Self-contained protections (`accesslock`, `allowlist`, `behaviour`, `blockrules`, `crawlers`, `humancheck`) — no cross-feature imports |
-| Request gate | `gateway/internal/gate` | Runs the `verdict.Chain` for each HTTP request |
-| Management | `gateway/internal/management/*` | Operator & agent APIs on separate listeners (`dashboard` `/api/v0`, `agentapi` `/agent/v0`, `integrationapi`) |
-| Wiring root | `gateway/internal/app` | Explicit composition (`App.New`), reload swaps, lifecycle loops, listeners |
-| Host & platform | `gateway/internal/host/*`, `gateway/internal/platform/*` | Host check, nftables, metrics, redaction, disk/memory budgets |
-| Supporting libs | `store`, `cluster`, `auditlog`, `eventlog`, `ruleset`, `hub`, `jobs`, `monitoring`, `reqring`, `sites`, `bots`, `control`, `ingressfile`, `agent`, `webui` | Storage, sync, logging, and embedded UI off the hot path |
+| Contracts between modules | `gateway/internal/core/modules` | What the core and the modules know of each other |
+| Request gate | `gateway/internal/feature/hot_path/impl/request_path` | Checks each HTTP request in a fixed order |
+| Core | `gateway/internal/core/*` | Runs a gateway, whatever its modules do: the steps of a module, reloads, listeners. Below it `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
+| What decides about a request | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec`: of each other they import the contract only |
+| What others are built on | `gateway/internal/feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
+| Knowledge and reports | `gateway/internal/feature/*` | `bots`, `certificates`, `geo`, `monitoring` (with `reqring`), `servercheck` (with `host_check`, `host_agent`, `host_cli`, `host_setup`), `export`, `released_clients`, `dynamic_routes` |
+| Commands only | `gateway/internal/feature/*` | `preflight`, `setup_wizard`, `status_command` |
+| Management APIs | `gateway/internal/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |
+| Libraries | `gateway/internal/lib/*` | Know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent` |
+| Host | `gateway/internal/host/*` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` |
+| Cluster | `gateway/internal/feature/cluster` | The group of gateways: what it shares, peers and signed changes in the background |
 
-Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
+Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale, and an overview of everything a module can do), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
 
 ## Quickstart (local, Docker)
 
-Needs Go 1.27 (`go.work` names `toolchain go1.27.5`; an older local `go` downloads it automatically unless `GOTOOLCHAIN=local` is set), Node >= 22 with pnpm 12, Docker and Python 3 with `jsonschema` (else `make contracts-test` creates `.venv`). Everything runs on internal Docker networks; only the gateway publishes the dashboards on `127.0.0.1`.
+Needs Docker and [mise](https://mise.jdx.dev). `mise trust && mise install` installs Go, Node, pnpm, Python and jq in the versions of `mise.toml`, and a task makes the Python environment `.venv` when it needs it. `mise tasks --all` lists every task; how they are built: [contracts/conventions.md](contracts/conventions.md), section 10. Everything runs on internal Docker networks; only the gateway publishes the dashboards on `127.0.0.1`.
 
 ```sh
-make contracts-test                        # contracts v0.6: Go and Python agree on every golden vector
-make test                                  # contracts + go vet/test of every module + gateway/lab/relay tests, in short mode (as in CI)
-make test-full                             # the same with the load and performance tests (10k burst, fan-out, floods); needs a quiet machine
-(cd dashboard && pnpm install --frozen-lockfile && pnpm check && pnpm test:e2e)   # dashboards: typecheck, lint, unit, build, e2e (mock mode)
-make adversaries-test                      # MVP-07 adversary suite alone (also part of make test)
-make selftest                              # evaluator self-test: every planted fault must be detected
-make testlab-compose-config                # compose files of t0, t1 and t0+traffic are valid
-make ui                                    # build both dashboards and copy them into the Go embed dirs: for go run, make gateway-run, make build
-                                           # and the schild-lab image (the schild image builds its dashboard itself)
-BUILDX_BUILDER=desktop-linux make images   # schild, schild-lab, schild-relay, schild-testlab, schild-testlab-app-vm, schild-traffic, schild-adversary (:dev)
-make testlab-readonly-proof                # MVP-11: schild check (root and nobody) in a disposable app VM changes nothing but its report dir
-make testlab-check-install                 # D100: schild check install under systemd on six distributions, gateway as container and as service
+mise run //contract:test:vectors                             # contracts v0.6: Go and Python agree on every golden vector
+mise run test                                                # contracts + go vet/test of every module + gateway/lab/relay tests, in short mode (as in CI)
+mise run test --full                                         # the same with the load and performance tests (10k burst, fan-out, floods); needs a quiet machine
+mise run //dashboard:check && mise run //dashboard:test:e2e  # dashboards: typecheck, lint, unit, build, e2e (mock mode)
+mise run //tests/adversaries:test                            # MVP-07 adversary suite alone (also part of mise run test)
+mise run //tests/testlab:selftest                            # evaluator self-test: every planted fault must be detected
+mise run //tests/testlab:compose-config                      # compose files of t0, t1 and t0+traffic are valid
+mise run //dashboard:build                                   # build both dashboards and copy them into the Go embed dirs: for go run, mise run //gateway:dev, mise run build
+                                                             # and the schild-lab image (the schild image builds its dashboard itself)
+BUILDX_BUILDER=desktop-linux mise run images                 # schild, schild-lab, schild-relay, schild-testlab, schild-testlab-app-vm, schild-traffic, schild-adversary (:dev)
+mise run //tests/testlab:readonly-proof                      # MVP-11: schild check (root and nobody) in a disposable app VM changes nothing but its report dir
+mise run //tests/testlab:check-install                       # D100: schild check install under systemd on six distributions, gateway as container and as service
 
-make testlab-up PROFILE=t0                 # TEST ONLY secrets, lab users, the stack; waits until healthy
-make smoke PROFILE=t0                      # gateway end-to-end proof (lab chain skipped, D72) + evaluator + browser check
-make testlab-t12                           # T12 fail-open live (front proxy, schild killed / dead / hung) on the running t0
-make testlab-down PROFILE=t0               # removes containers, networks and volumes
+mise run //tests/testlab:up t0                               # TEST ONLY secrets, lab users, the stack; waits until healthy
+mise run //tests/testlab:smoke t0                            # gateway end-to-end proof (lab chain skipped, D72) + evaluator + browser check
+mise run //tests/testlab:t12                                 # T12 fail-open live (front proxy, schild killed / dead / hung) on the running t0
+mise run //tests/testlab:down t0                             # removes containers, networks and volumes
 
-make testlab-up PROFILE=t1                 # 2 sites (observe / autoblock); 4 labs and 2 relays for the lab side,
-                                           # plus the MVP-11 agent lab (gateway host check, 3 app VMs; SCHILD_AGENTS=0 leaves it out)
-make smoke PROFILE=t1                      # incl. agent steps: enrolment, delivery, replay, unknown/revoked keys, gateway down, canaries
-node tests/testlab/scripts/server-page-check.mjs   # MVP-11 Server page against the real backend (after the t1 smoke), tests/results/ux/spec11/real/
-make testlab-down PROFILE=t1
+mise run //tests/testlab:up t1                               # 2 sites (observe / autoblock); 4 labs and 2 relays for the lab side,
+                                                             # plus the MVP-11 agent lab (gateway host check, 3 app VMs; SCHILD_AGENTS=0 leaves it out)
+mise run //tests/testlab:smoke t1                            # incl. agent steps: enrolment, delivery, replay, unknown/revoked keys, gateway down, canaries
+node tests/testlab/scripts/server-page-check.mjs             # MVP-11 Server page against the real backend (after the t1 smoke), tests/results/ux/spec11/real/
+mise run //tests/testlab:down t1
 ```
 
-- `BUILDX_BUILDER=desktop-linux`: the images must land in the local image store. If your default buildx builder is the `docker` driver, leave it out. `make images` and `make gateway-image` build `schild:dev` as a dev build (test keys and the test profile allowed, label `de.deutschland-schild.build` starting with `dev`, never published) with the TEST ONLY geo fixture (no download); `GATEWAY_GEO=dbip` downloads DB-IP Lite, `TAGS=release` makes a local release build. The gateway image builds its dashboard in a Node stage, so it needs no `make ui`. Published images and tarballs come from [.github/workflows/release.yml](.github/workflows/release.yml) only ([docs/ops/release.md](docs/ops/release.md)).
-- Dashboards while a stack is up (t0): gateway `http://127.0.0.1:18788` (user admin), labs `http://127.0.0.1:18789`, `:18790`, `:18791` (users `carol`, `alice`, `bob`). t1: gateways `:28788`, `:28798`, labs `:28789` to `:28792`. TEST ONLY password: `$SMOKE_PASSWORD`, default `schild-testlab-passwort`; the gateway's first password is set by `make smoke` with the one-time setup code from the schild log.
-- Preflight (D24): `schild`, `schild-lab` and `schild-relay` refuse to start with test keys, key ids starting with `test` or the test lab CA. The test lab compose files, `lab/dev`, the UI dev scripts and `make gateway-run` set `SCHILD_ALLOW_TEST_KEYS=1`; anything you start by hand against the TEST ONLY keys needs it too. Never set it in production. `schild preflight`, `schild-lab preflight` and `schild-relay preflight` only print the check.
-- Server check and agents ([FEAT-16](specs/features/audit-log-and-server-check.md)): `schild check` runs on the gateway host, the separate binary `schild-agent enrol|init|run` on app VMs (no proxy, WAF or dashboard; not part of the first gateway version: the gateway refuses `host_check.agents`, the image carries it only with `AGENT=1`, `make gateway-agent` builds it alone); contract [contracts/host-check.md](contracts/host-check.md), commands and rights [gateway/README.md](gateway/README.md), systemd units [docs/ops/systemd/](docs/ops/systemd/). Agent results of the t1 smoke: `tests/results/runs/smoke-t1/agents.json`; read-only proof: `tests/results/runs/readonly-proof/`.
+- `BUILDX_BUILDER=desktop-linux`: the images must land in the local image store. If your default buildx builder is the `docker` driver, leave it out. `mise run images` and `mise run //gateway:image:build` build `schild:dev` as a dev build (test keys and the test profile allowed, label `de.deutschland-schild.build` starting with `dev`, never published) with the TEST ONLY geo fixture (no download); `--geo dbip` downloads DB-IP Lite, `--release` makes a local release build. The gateway image builds its dashboard in a Node stage, so it needs no `mise run //dashboard:build`. Published images and tarballs come from [.github/workflows/release.yml](.github/workflows/release.yml) only ([docs/ops/release.md](docs/ops/release.md)).
+- Dashboards while a stack is up (t0): gateway `http://127.0.0.1:18788` (user admin), labs `http://127.0.0.1:18789`, `:18790`, `:18791` (users `carol`, `alice`, `bob`). t1: gateways `:28788`, `:28798`, labs `:28789` to `:28792`. TEST ONLY password: `$SMOKE_PASSWORD`, default `schild-testlab-passwort`; the gateway's first password is set by `mise run //tests/testlab:smoke` with the one-time setup code from the schild log.
+- Preflight (D24): `schild`, `schild-lab` and `schild-relay` refuse to start with test keys, key ids starting with `test` or the test lab CA. The test lab compose files, `lab/dev`, the UI dev scripts and `mise run //gateway:dev` set `SCHILD_ALLOW_TEST_KEYS=1`; anything you start by hand against the TEST ONLY keys needs it too. Never set it in production. `schild preflight`, `schild-lab preflight` and `schild-relay preflight` only print the check.
+- Server check and agents ([FEAT-16](specs/features/audit-log-and-server-check.md)): `schild check` runs on the gateway host, the separate binary `schild-agent enrol|init|run` on app VMs (no proxy, WAF or dashboard; not part of the first gateway version: the gateway refuses `servercheck.agents`, the image carries it only with `--agent`, `mise run //gateway:build:agent` builds it alone); contract [contracts/host-check.md](contracts/host-check.md), commands and rights [gateway/README.md](gateway/README.md), systemd units [docs/ops/systemd/](docs/ops/systemd/). Agent results of the t1 smoke: `tests/results/runs/smoke-t1/agents.json`; read-only proof: `tests/results/runs/readonly-proof/`.
 - Ops tools: `schild logcheck` (access logs against the hard limits before installing). The lab and relay keep their own tools (`schild-lab export d2`, `schild-lab keygen`, `schild-relay keygen`).
 - Reports: `tests/results/runs/smoke-<profile>/smoke.json` (every step with evidence and timings), `eval/MVP-05.json` (evaluator on the gateways' NDJSON event exports and ground truth), `browser/` (screenshots, `browser-check.json`). `tests/results/runs/` is gitignored.
-- What `make smoke` checks and how the stacks are wired: [tests/testlab/README.md](tests/testlab/README.md). Co-signing protocol, peer requests and the RFC 6962 log root: [contracts/cosign.md](contracts/cosign.md).
+- What `mise run //tests/testlab:smoke` checks and how the stacks are wired: [tests/testlab/README.md](tests/testlab/README.md). Co-signing protocol, peer requests and the RFC 6962 log root: [contracts/cosign.md](contracts/cosign.md).
 
 ## History: stages of the prototype
 
 The prototype was built in stages: interfaces first, then every component as a Docker image, validated locally in the Schild test lab, then the same images live on the initiator's own projects in observe mode.
 
-Status: stage 1 contracts frozen as `v0` and extended by backwards-compatible addenda `v0.1`–`v0.6` (co-signing, server check & agent, behaviour & rate limits, request ring/bots/geo/websites/waiting page/body limits/access lock/crawler policy, rule repositories). Stage 2: the images `schild`, `schild-lab`, `schild-relay` and the test lab are built; the whole loop (traffic, local events, signals, labs, proposal, human approval, co-signed bundle, relays, clients, emergency stop) ran end to end in the test lab profiles t0 and t1. Per [ADR-0004](specs/adr/0004-unified-rule-repositories.md), the standalone gateway release has no federated network features enabled: it sends no signals, takes no rule bundles or withdrawals and talks to no lab or relay ([FEAT-17](specs/features/federated-network-prototype.md)). `make smoke` proves the gateway on its own and reports the lab chain as skipped; labs and relays still run in the stacks for their own checks.
+Status: stage 1 contracts frozen as `v0` and extended by backwards-compatible addenda `v0.1`–`v0.6` (co-signing, server check & agent, behaviour & rate limits, request ring/bots/geo/websites/waiting page/body limits/access lock/crawler policy, rule repositories). Stage 2: the images `schild`, `schild-lab`, `schild-relay` and the test lab are built; the whole loop (traffic, local events, signals, labs, proposal, human approval, co-signed bundle, relays, clients, emergency stop) ran end to end in the test lab profiles t0 and t1. Per [ADR-0004](specs/adr/0004-unified-rule-repositories.md), the standalone gateway release has no federated network features enabled: it sends no signals, takes no rule bundles or withdrawals and talks to no lab or relay ([FEAT-17](specs/features/federated-network-prototype.md)). `mise run //tests/testlab:smoke` proves the gateway on its own and reports the lab chain as skipped; labs and relays still run in the stacks for their own checks.
 
 | Stage | Output | Gate |
 | --- | --- | --- |
@@ -113,17 +118,17 @@ All engineering specifications live in English Markdown under `specs/` and `cont
 Validate all three collections locally with:
 
 ```sh
-python3 scripts/check-specs.py
+mise run check:specs
 ```
 
 ## Layout
 
 ```text
-Makefile               root targets; components add theirs in <dir>/component.mk and tests/<dir>/component.mk
+mise.toml, mise/tasks/  tools with their versions, and the root tasks; each folder has its own mise.toml and mise/tasks/
 go.work                Go workspace: contract gateway lab relay tests/adversaries tests/testlab
 gateway/               Schild Gateway: schild (and schild-agent); see gateway/AGENTS.md for the internal/ layers
 lab/  relay/           Schild Lab and Relay (planned parts, test lab only)
-dashboard/             pnpm workspace with both dashboards, embedded by make ui (the schild image builds its own)
+dashboard/             pnpm workspace with both dashboards, embedded by mise run //dashboard:build (the schild image builds its own)
 specs/                 English engineering specs, rendered statically under /developers
   ROADMAP.md           target-state roadmap (Now / Next / Later)
   features/            code-verified living Feature Specs (FEAT-01..FEAT-17)
@@ -134,7 +139,7 @@ contracts/             schemas, docs, golden vectors, test keys, OpenAPI
   envelope.md auth.md signal.md seclang-subset.md stream.md cosign.md
   *.schema.json        envelope, signal, feedback, ack, submission, checkpoint,
                        rule-bundle, withdrawal, stream, events, results
-  config/              schild.yaml and lab.yaml schemas + examples
+  config/              settings of the gateway with their scope; lab.yaml schema + example
   api/                 client-dashboard and lab-dashboard OpenAPI 3.1 + fixtures
   vectors/             >= 5 valid and >= 10 invalid vectors per contract
   testkeys/            TEST ONLY keys (refused by release builds)
@@ -148,7 +153,7 @@ tests/                 system-level tests (unit tests stay next to the code)
 docs/ops/              runbooks (German), ops log format, systemd units
 ```
 
-Commands: `make contracts-test` (stage 1 gate), `make test` (short mode), `make test-full`, `make build`, `make ui`, `make images`, `make testlab-up PROFILE=t0|t1`, `make smoke PROFILE=t0|t1`, `make testlab-down PROFILE=t0|t1`, `make eval SPEC=MVP-0x` (registered specs: MVP-01, 05, 06, 07), `make selftest`. Details: [contracts/conventions.md](contracts/conventions.md).
+Commands: `mise run //contract:test:vectors` (stage 1 gate), `mise run test` (short mode), `mise run test --full`, `mise run build`, `mise run //dashboard:build`, `mise run images`, `mise run //tests/testlab:up t0|t1`, `mise run //tests/testlab:smoke t0|t1`, `mise run //tests/testlab:down t0|t1`, `mise run //tests/testlab:eval MVP-0x` (registered specs: MVP-01, 05, 06, 07), `mise run //tests/testlab:selftest`. Details: [contracts/conventions.md](contracts/conventions.md).
 
 ## Documentation curation status
 
@@ -157,10 +162,10 @@ So contributors can tell at a glance which developer docs have been verified aga
 | Document / Area | Manually curated | Last verified | Notes |
 | --- | --- | --- | --- |
 | [AGENTS.md](AGENTS.md) | yes | 2026-12-20 | Repo-wide rules & commands |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | yes | 2026-12-20 | Onboarding, monorepo layout, post-refactoring `gateway/internal/` map |
-| [gateway/AGENTS.md](gateway/AGENTS.md) | yes | 2026-12-20 | 10-second layer map, decision table, hot-path invariants |
-| [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) | yes | 2026-12-20 | Package boundaries enforced by `arch_test.go` / `quality_test.go` |
-| [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) | partial | 2026-12-20 | Matches layered layout; open for human review |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | partial | 2026-12-20 | Onboarding, monorepo layout; the `gateway/internal/` map of 2026-12-24 is open for human review |
+| [gateway/AGENTS.md](gateway/AGENTS.md) | partial | 2026-12-20 | Layer map and decision table of 2026-12-24 are open for human review |
+| [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) | partial | 2026-12-20 | Sections 2 and 6 to 8 of 2026-12-24 are open for human review; parts enforced by `arch_test.go` and `feature_shape_test.go` |
+| [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) | partial | 2026-12-20 | Rewritten on 2026-12-24, open for human review; the overview in section 4 is checked by `module_interfaces_test.go` |
 | [gateway/README.md](gateway/README.md) | partial | 2026-12-20 | Paths & spec IDs updated; long reference sections not line-reviewed |
 | [specs/features/](specs/features/README.md) & [specs/adr/](specs/adr/README.md) | partial | 2026-12-20 | `gateway/internal/` code paths verified against disk; prose open for review |
 | [docs/gateway/](docs/gateway/README.md) & [docs/concept/](docs/concept/README.md) | unreviewed | — | Public German `/doku` chapters; review tracked separately (see [docs/AGENTS.md](docs/AGENTS.md)) |

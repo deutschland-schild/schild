@@ -3,7 +3,7 @@
  * with status and effect computed like contract/rules (vectors rule-effect) from the test profile, the
  * repository state, the origin and the settling time (D89: no approvals). Mock mode and tests only.
  *
- * Examples in every scenario: rules disabled in schild.yaml, in the dashboard and through an agent, and
+ * Examples in every scenario: rules disabled in the configuration, in the dashboard and through an agent, and
  * updates that settle. Scenario standalone: no hub, only the rules of the image.
  */
 import type { HttpHandler } from 'msw'
@@ -65,7 +65,7 @@ export interface MockRepository {
   state_set_at?: number
   state_set_by?: Token
   last_change_at: number | null
-  /** D110: states that websites set in schild.yaml; the view adds what they do. */
+  /** D110: states that websites set in the Caddyfile; the view adds what they do. */
   websites?: { website: string, state: RuleRepositoryState }[]
   crs?: NonNullable<RuleRepository['crs']>
   crowdsec?: NonNullable<RuleRepository['crowdsec']>
@@ -294,7 +294,7 @@ export function createRulesState(scenario: Scenario, t0: number): RulesMock {
     file: `REQUEST-${r.id.slice(0, 3)}-EXAMPLE.conf`,
     seclang: `SecRule REQUEST_COOKIES|ARGS_NAMES|ARGS|XML:/* "@rx example" \\\n    "id:${r.id},\\\n    phase:2,\\\n    block,\\\n    t:none,\\\n    msg:'${r.msg}',\\\n    tag:'paranoia-level/${r.pl ?? 1}',\\\n    severity:'CRITICAL',\\\n    setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"`,
   }))
-  // rules.crs.disabled_rules in schild.yaml.
+  // waf.crs.disabled_rules in the configuration.
   crs.find(r => r.id === '920350')!.disabled = { by: 'config' }
   const hub = seedHub(t0, standalone)
   return {
@@ -307,7 +307,7 @@ export function createRulesState(scenario: Scenario, t0: number): RulesMock {
         config_source: 'default',
         state_source: 'default',
         last_change_at: null,
-        crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, livewire_exception: false, version: CRS_VERSION },
+        crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: CRS_VERSION },
       },
       crowdsec: standalone
         ? {
@@ -474,7 +474,7 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
       const repo = repoOf(params.repository)
       return repo ? json(repositoryView(t.state(), repo.id)) : notFound()
     })),
-    // D73: session and CSRF, no password; the overlay wins over schild.yaml until reset_state.
+    // D73: session and CSRF, no password; the overlay wins over the configuration until reset_state.
     http.patch(`${base}/rule-repositories/:repository`, guard('write', async ({ params, request }) => {
       const repo = repoOf(params.repository)
       if (!repo) return notFound()
@@ -491,7 +491,7 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
       }
       return json(repositoryView(t.state(), repo.id))
     })),
-    // D101: the body replaces what the dashboard set; a field left out falls back to schild.yaml.
+    // D101: the body replaces what the dashboard set; a field left out falls back to the configuration.
     http.patch(`${base}/rule-repositories/:repository/settings`, guard('write', async ({ params, request }) => {
       const repo = repoOf(params.repository)
       if (!repo) return notFound()
@@ -561,7 +561,7 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
       if (!r) return notFound()
       const body = await read(request)
       if (typeof body.disabled !== 'boolean') return problem(400, 'invalid', 'Ungültige Eingabe', [{ pointer: '/disabled', detail: 'required' }])
-      if (r.disabled?.by === 'config') return problem(409, 'config_limit', 'Diese Regel ist in schild.yaml ausgeschaltet und lässt sich nur dort wieder einschalten.')
+      if (r.disabled?.by === 'config') return problem(409, 'config_limit', 'Diese Regel ist in der Konfiguration ausgeschaltet (disabled_rules beim Modul waf) und lässt sich nur dort wieder einschalten.')
       r.disabled = body.disabled ? { by: 'dashboard', at: t.now(), note: note(body.note) } : undefined
       return json(ruleDetail(t.state(), r))
     })),

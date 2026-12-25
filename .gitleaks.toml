@@ -7,7 +7,7 @@ useDefault = true
 description = "TEST ONLY canaries and invalid contract vectors"
 paths = [
   '''^tests/adversaries/host-check/canary/run\.sh$''',
-  '''^gateway/internal/host/hostcheck/review_hostcheck_test\.go$''',
+  '''^gateway/internal/feature/servercheck/host_check/review_hostcheck_test\.go$''',
   '''^contract/hostcheck/hostcheck_test\.go$''',
   '''^contracts/vectors/[a-z-]+/invalid/[0-9]+-[a-z-]*(pem|private-key)[a-z-]*\.json$''',
   '''^lab/README\.md$''',
@@ -16,3 +16,5 @@ paths = [
   '''^tests/testlab/internal/hostcanary/hostcanary\.go$''',
   '''^tests/testlab/scripts/readonly-proof\.sh$''',
 ]
+# The Sec-WebSocket-Key of the example in RFC 6455, section 1.3.
+regexes = ['''dGhlIHNhbXBsZSBub25jZQ==''']

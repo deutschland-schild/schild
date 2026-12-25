@@ -28,14 +28,14 @@ What the gateway guarantees about the disk it uses, and what operators and agent
 
 ## 2. Disk budget
 
-`storage.Budget` (op `disk_budget`): the sum of every bound schild keeps on `storage.path`:
+`storage.Budget` (op `disk_budget`): the sum of every bound schild keeps on `data_dir`:
 
-budget = cap + cap / 10 (overshoot) + 2 × 64 MiB (both WAL limits) + `monitoring.MetricsBoundBytes` (0 with monitoring off) + `monitoring.requests.max_size_mb` × 1 MiB (0 with the request ring off) + `waf.body.max_in_flight_bytes` (D41, section 8)
+budget = cap + cap / 10 (overshoot) + 2 × 64 MiB (both WAL limits) + `monitoring.MetricsBoundBytes` (0 with monitoring off) + `monitoring.requests.max_size_mb` × 1 MiB (0 with the request ring off) + `hot_path.body.max_in_flight_bytes` (D41, section 8)
 
-Compared with the file system of `storage.path` (statfs: total = f_blocks × f_frsize, available = f_bavail × f_frsize) and what the bounded files use now (used = `schild.db`, `metrics.db`, both WALs, the request ring segments):
+Compared with the file system of `data_dir` (statfs: total = f_blocks × f_frsize, available = f_bavail × f_frsize) and what the bounded files use now (used = `schild.db`, `metrics.db`, both WALs, the request ring segments):
 
-- **error** when budget > total: `schild preflight` and `schild run` refuse to start, contract code `config`, pointer `/retention/max_size_mb` (the audit's example: `max_size_mb: 100000` on a 20 GB disk; for a small disk also lower `waf.body.max_in_flight_bytes`).
-- **hint `storage_budget`** (notice, object = `storage.path`) when available − max(0, budget − used) < reserve, reserve = max(1 GiB, min(5 % of total, 20 GiB)) (`storage.Reserve`; the 20 GiB cap since 2026-10-29, so a large disk does not get a reserve of 5 %, e.g. 102 GiB on 2 TiB): filling the caps would eat the space everything else needs. Checked at start and once an hour. The dashboard settings page shows budget, used and available.
+- **error** when budget > total: `schild preflight` and `schild run` refuse to start, contract code `config`, pointer `/retention/max_size_mb` (the audit's example: `max_size_mb: 100000` on a 20 GB disk; for a small disk also lower `hot_path.body.max_in_flight_bytes`).
+- **hint `storage_budget`** (notice, object = `data_dir`) when available − max(0, budget − used) < reserve, reserve = max(1 GiB, min(5 % of total, 20 GiB)) (`storage.Reserve`; the 20 GiB cap since 2026-10-29, so a large disk does not get a reserve of 5 %, e.g. 102 GiB on 2 TiB): filling the caps would eat the space everything else needs. Checked at start and once an hour. The dashboard settings page shows budget, used and available.
 - **ok** otherwise.
 
 Caddy access logs and host logs are not in the budget; the host check covers them (section 6).
@@ -81,7 +81,7 @@ Text (de): „{mount} ist in etwa {tage} Tagen voll, wenn es so weitergeht wie i
 
 ## 8. Temp space of bodies (D41)
 
-- Bodies that do not fit in memory spool to `<storage.path>/tmp` (`bodylimit.TempDir`), mode 0700, so they count against the file system of the budget. The gateway sets `TMPDIR` to it: Coraza ignores `SecTmpDir`.
-- `waf.body.max_in_flight_bytes` bounds this space ([body-limits.md](body-limits.md) section 2) and is the term `body_spool_bytes` of `disk_budget`. Absent in the op: not counted, so earlier vectors stay.
+- Bodies that do not fit in memory spool to `<data_dir>/tmp` (`bodylimit.TempDir`), mode 0700, so they count against the file system of the budget. The gateway sets `TMPDIR` to it: Coraza ignores `SecTmpDir`.
+- `hot_path.body.max_in_flight_bytes` bounds this space ([body-limits.md](body-limits.md) section 2) and is the term `body_spool_bytes` of `disk_budget`. Absent in the op: not counted, so earlier vectors stay.
 - **At start, before the first request,** the gateway removes the files `body*` and `crzmp*` (`bodylimit.TempFilePrefixes`) from that directory: an earlier process may have ended without closing its transactions. The content is visitor data, so nothing else may keep it.
 - A body is stored here only during its request (D14 as amended by D41). No event, incident or log holds its content.

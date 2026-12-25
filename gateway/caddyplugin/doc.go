@@ -1,6 +1,9 @@
 // Package caddyplugin lets Caddy v2 builds made with xcaddy import Schild:
 //
-//	xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin
+//	xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
+//
+// Package standard is this package, the core, with all modules. This package
+// alone has none of them, and refuses settings of a module it does not have.
 //
 // With that Caddy, an existing Caddyfile gets Schild protection by adding the
 // one `schild` directive to a site block, before the handlers schild has to
@@ -8,41 +11,29 @@
 // of `schild run`):
 //
 //	example.com {
-//	    schild {
-//	        config /etc/schild/schild.yaml
-//	    }
+//	    schild
 //	    reverse_proxy localhost:8080
 //	}
 //
-// or plain `schild` for the default schild.yaml ($SCHILD_CONFIG, else
-// /etc/schild/schild.yaml). The directive is the same http.handlers.schild
-// module of internal/hotpath/caddymod that `schild run` uses; this package
-// brings its missing half: the Caddy app module `schild` (caddy.app.schild)
-// that owns the Schild instances when nothing is bound with caddymod.Bind.
+// The settings of the gateway and its modules are in the global option `schild` of the same
+// Caddyfile. The directive is the same http.handlers.schild
+// module of internal/core/caddymodule that `schild run` uses; this package
+// brings its missing half: the Caddy app module `schild` that owns the Schild
+// instance. The `schild` binary imports it too.
 //
 // # Reload lifecycle
 //
-// The Schild instance (config store, WAF, gate, dashboard, loops) of a
-// schild.yaml is held in a caddy.UsagePool, keyed by the resolved schild.yaml
-// path, its content digest and its data directory. Every http.handlers.schild
-// handler holds one reference (Provision: LoadOrNew, Cleanup: Delete):
+// The Schild instance (config store, WAF, gate, dashboard, loops) is held in
+// a caddy.UsagePool, keyed by its data directory. Every config that uses the
+// directory holds one reference (state.go):
 //
-//   - a `caddy reload` that keeps the schild.yaml shares the running instance
-//     (refcount up, same gate, no reset of counters and no second SQLite
-//     handle);
-//   - a reload that names another schild.yaml or changes the file replaces it:
-//     the instance of the same data directory is stopped before the new one
-//     starts (its listeners have to be free), and the pool entry of the old
-//     key ends with its last handler;
-//   - a stop, or a config without the schild directive, releases the last
-//     reference: the instance stops (loops cancelled, listeners shut down,
-//     events and summaries flushed, SQLite closed) through
-//     app.Session.Cleanup, which is the pool's Destruct.
-//
-// # Standalone binary unaffected
-//
-// In the `schild` binary (and in tests that call caddymod.Bind) a gate is
-// bound for the whole process; the handler of internal/hotpath/caddymod uses
-// that gate and never asks this package. This package's app module exists
-// only in a Caddy that imports it.
+//   - Provision checks the settings and opens nothing;
+//   - Start starts the instance, unless one runs;
+//   - on Caddy's event "started" the instance that runs takes the settings
+//     over: same gate, same counters, no second SQLite handle, no listener
+//     closed. A setting that only a start reads refuses the reload;
+//   - a load that fails before that has changed nothing;
+//   - a stop, or a config without schild, releases the last reference: loops
+//     cancelled, listeners shut down, events and summaries flushed, SQLite
+//     closed (core.App.Stop).
 package caddyplugin

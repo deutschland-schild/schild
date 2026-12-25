@@ -11,5 +11,5 @@
 !tests/adversaries/go.mod
 **/node_modules
 contract/vectors/
-tests/testlab/compose/secrets/
+tests/testlab/compose/testkeys/
 **/*.key

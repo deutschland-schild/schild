@@ -18,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/dsse"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/lab/internal/queue"
@@ -91,7 +92,7 @@ func (l *lab) feed(t *testing.T, actionSig string, issuers []string, perIssuer i
 			s := msg.Signal{Schema: msg.SchemaSignal, ID: msg.NewID(), Kind: "tip", TimeBucket: msg.TimeBucket(now, 5),
 				ActionSig: actionSig, RequestSig: msg.RequestSig(msg.RequestShape{Method: "POST", PathTemplate: fmt.Sprintf("/api/{n}/%d", i), ContentType: "application/json", RuleIDs: []int{942100}}),
 				WAFRules: []int{942100}, Score: 80, Category: "sqli",
-				Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: "hosting", Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "python-requests", Major: 2}}
+				Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: netclass.Hosting, Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "python-requests", Major: 2}}
 			b, _ := jsonx.Marshal(&s)
 			items = append(items, queue.Item{Prio: queue.NewPattern, Kind: "signal", ID: s.ID, ReceivedMS: now.UnixMilli(), Issuer: iss,
 				KeyID: fmt.Sprintf("site-%s-%d", iss, i), Expires: now.Add(25 * time.Hour).Unix(), Payload: b})

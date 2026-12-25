@@ -1,5 +1,5 @@
 // Command traffic is the test-lab traffic generator. It builds a deterministic
-// plan for a scenario (make traffic SCENARIO=T01 SEED=42) and either prints the
+// plan for a scenario (mise run //tests/testlab:traffic:plan --scenario T01 --seed 42) and either prints the
 // labelled request counts (--count, the reproducibility check) or sends the
 // requests to the test lab, attaching the secret ground-truth label header to
 // every one. It targets only the test lab's own containers.

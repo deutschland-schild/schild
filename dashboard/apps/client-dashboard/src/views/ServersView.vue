@@ -180,7 +180,7 @@ async function doRevoke() {
   }
   catch (err) {
     revokeTarget.value = null
-    toast.error('Zurückziehen hat nicht geklappt', { description: problemOf(err)?.code === 'config_agent' ? 'Dieser Agent steht in schild.yaml. Setz dort revoked: true.' : errorMessage(err) })
+    toast.error('Zurückziehen hat nicht geklappt', { description: problemOf(err)?.code === 'config_agent' ? 'Dieser Agent steht im Caddyfile unter schild, servercheck, agents. Setz dort revoked on.' : errorMessage(err) })
   }
 }
 
@@ -251,7 +251,7 @@ const checkRunning = computed(() => !!checking.value || runCheck.isPending.value
       v-else-if="!hosts.length"
       :icon="ServerCog"
       title="Der Server-Check ist noch nicht eingerichtet"
-      description="Er läuft auf dem Server als eigener Prozess, liest nur und legt seinen Bericht in ein Verzeichnis, das Schild lesen darf. Diesen Befehl führst du einmal auf dem Server aus. Er richtet den täglichen Lauf ein und nennt dir die Zeile für schild.yaml. Läuft Schild in Docker, kopierst du das Binary vorher aus dem Container (Doku: Betreiben, „Server-Check einrichten“)."
+      description="Er läuft auf dem Server als eigener Prozess, liest nur und legt seinen Bericht in ein Verzeichnis, das Schild lesen darf. Diesen Befehl führst du einmal auf dem Server aus. Er richtet den täglichen Lauf ein und nennt dir, was danach noch zu tun ist. Läuft Schild in Docker, kopierst du das Binary vorher aus dem Container (Doku: Betreiben, „Server-Check einrichten“)."
       data-testid="hostcheck-off"
     >
       <CommandBlock command="sudo schild check install" class="mx-auto max-w-md text-left" />
@@ -332,7 +332,7 @@ const checkRunning = computed(() => !!checking.value || runCheck.isPending.value
                   :items="[
                     { text: a.keyid, mono: true },
                     { text: `sha256: ${groupFingerprint(a.fingerprint).slice(0, 19)} …`, mono: true, title: a.fingerprint },
-                    a.source === 'config' ? 'aus schild.yaml' : 'per Code',
+                    a.source === 'config' ? 'aus der Konfiguration' : 'per Code',
                     a.status === 'revoked' && a.revoked_at ? `zurückgezogen ${formatRelative(a.revoked_at)}`
                     : a.status === 'pending' ? `gemeldet ${formatRelative(a.created_at)}`
                       : lastReportText(a),
@@ -347,7 +347,7 @@ const checkRunning = computed(() => !!checking.value || runCheck.isPending.value
                   {{ a.status === 'pending' ? 'Ablehnen' : 'Zurückziehen' }}
                 </Button>
                 <p v-else-if="a.status !== 'revoked'" class="max-w-56 text-xs text-muted-foreground">
-                  Steht in schild.yaml. Zurückziehen geht dort mit <span class="font-mono">revoked: true</span>.
+                  Steht in der Konfiguration (agents.keys beim Modul servercheck). Zurückziehen geht dort mit <span class="font-mono">revoked: true</span>.
                 </p>
               </div>
             </li>

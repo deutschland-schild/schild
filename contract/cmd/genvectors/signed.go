@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/dsse"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
@@ -26,7 +27,7 @@ func baseSignal(name string) msg.Signal {
 		WAFRules:   []int{930120, 949110},
 		Score:      72,
 		Category:   "wordpress-login-bruteforce",
-		Origin:     msg.Origin{Country: "NL", ASN: 14061, NetClass: "hosting", Attribution: "tcp_peer", Protected: false},
+		Origin:     msg.Origin{Country: "NL", ASN: 14061, NetClass: netclass.Hosting, Attribution: "tcp_peer", Protected: false},
 		Agent:      msg.Agent{Family: "python-requests", Major: 2, Bot: false},
 	}
 }

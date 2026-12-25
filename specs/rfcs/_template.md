@@ -45,8 +45,8 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 ## 6. Verification & Documentation Plan
 
 - **Test levels:**
-  - [ ] Contract golden vectors (`make contracts-test`)
-  - [ ] Go unit + race tests (`make test`, `make gateway-race`)
+  - [ ] Contract golden vectors (`mise run //contract:test:vectors`)
+  - [ ] Go unit + race tests (`mise run test`, `mise run //gateway:test:race`)
   - [ ] Dashboard checks / Playwright E2E (`cd dashboard && pnpm check`)
   - [ ] System / load test (`tests/testlab/`)
 - **Living Feature Spec(s) to update:** `specs/features/...`

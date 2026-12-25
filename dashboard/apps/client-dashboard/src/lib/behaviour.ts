@@ -192,7 +192,7 @@ export function recommendationChanges(s: Pick<BehaviourSettings, 'scenarios'>): 
   const out: RecommendationChange[] = []
   for (const id of SCENARIO_ORDER) {
     const sc = s.scenarios.find(x => x.id === id)
-    if (sc && sc.mode !== sc.recommended)
+    if (sc && sc.mode !== sc.recommended && !sc.fixed.includes('mode'))
       out.push({ kind: 'scenario', id, mode: sc.recommended, name: SCENARIOS[id].name, from: SCENARIO_MODES[sc.mode].label, to: SCENARIO_MODES[sc.recommended].label })
   }
   return out
@@ -396,7 +396,7 @@ export function thresholdsText(id: ScenarioId, t: ScenarioThresholds): string {
   return text
 }
 
-/** Bounds of the thresholds form, as in schild.schema.json (D93). The gateway decides. */
+/** Bounds of the thresholds form, as in the module behaviour (D93). The gateway decides. */
 export const THRESHOLD_BOUNDS: Record<ScenarioId, { minCount: number, minWindowS: number, maxWindowS: number }> = {
   login_bruteforce: { minCount: 2, minWindowS: 1, maxWindowS: 86400 },
   credential_stuffing: { minCount: 2, minWindowS: 1, maxWindowS: 86400 },
@@ -506,7 +506,7 @@ export function isIdlePreset(l: Pick<RateLimit, 'source' | 'mode' | 'recommended
 
 export const LIMIT_SOURCES: Record<'preset' | 'config' | 'dashboard', string> = {
   preset: 'Voreinstellung',
-  config: 'schild.yaml',
+  config: 'Konfiguration',
   dashboard: 'Dashboard',
 }
 

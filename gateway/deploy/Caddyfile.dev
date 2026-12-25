@@ -1,0 +1,33 @@
+# Local development config for `mise run //gateway:dev` (TEST ONLY: test profile,
+# nothing is blocked). schild protects with CRS, CrowdSec Hub and local rules.
+{
+	auto_https off
+	log {
+		format console
+	}
+	servers {
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+	schild {
+		profile test
+		node_name dev
+		data_dir /tmp/schild-dev/data
+		geo {
+			db_path /tmp/schild-dev/geo/geo.mmdb
+		}
+		allowlist {
+			entries {
+				ip 192.0.2.10
+				label "Dev admin"
+				level no_block
+				expires never
+			}
+		}
+	}
+}
+
+http://:8080 {
+	bind 127.0.0.1
+	schild
+	reverse_proxy 127.0.0.1:8081
+}

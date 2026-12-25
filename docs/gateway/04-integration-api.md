@@ -5,7 +5,7 @@ description: "Die Integration-API des Schild Gateways für Portale von Hostern u
 
 # Integration-API für Portale
 
-**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [contracts/api/integration.openapi.yaml](../../contracts/api/integration.openapi.yaml)
+**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [contracts/api/integration.openapi.yaml](../../contracts/api/integration.openapi.yaml)
 
 **Gebaut, noch nicht unabhängig gemessen.** Die Tests des Gateways prüfen die Trennung zwischen zwei Websites mit jeder Operation. Die technische Spezifikation steht in `specs/features/integration-api.md` (FEAT-14).
 
@@ -34,24 +34,27 @@ Dein Portal entscheidet, welche Person welche Website sehen darf. Das Gateway ke
 
 ## 1. API einschalten
 
-In `schild.yaml`:
+Die API ist ein Modul. Du schaltest sie im Caddyfile ein, im Block `integrationapi` ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
 
-```yaml
-integration_api:
-  enabled: true
-  listen: 127.0.0.1:8790
+```caddyfile
+integrationapi {
+	enabled on
+	listen 127.0.0.1:8790
+}
 ```
 
-Danach startest du Schild neu. Läuft dein Portal-Backend auf einem anderen Server, nimmst du eine private Adresse und ein Zertifikat:
+Die Änderung gilt nach einem Reload. Läuft dein Portal-Backend auf einem anderen Server, nimmst du eine private Adresse und ein Zertifikat:
 
-```yaml
-integration_api:
-  enabled: true
-  listen: 10.0.0.5:8790
-  allowed_hosts: [schild.intern.example]
-  tls:
-    cert_file: /etc/schild/integration.crt
-    key_file: /etc/schild/integration.key
+```caddyfile
+integrationapi {
+	enabled on
+	listen 10.0.0.5:8790
+	allowed_hosts schild.intern.example
+	tls {
+		cert_file /etc/schild/integration.crt
+		key_file /etc/schild/integration.key
+	}
+}
 ```
 
 Schild nimmt für diesen Port nur Loopback und private Adressen an. Auf einer privaten Adresse verlangt es TLS. Über die Ports deiner Websites ist die API nie erreichbar. `allowed_hosts` nennt die Namen, unter denen dein Backend das Gateway anspricht.
@@ -76,7 +79,7 @@ schild portal add --website shop.example --website blog.example \
 
 Schild zeigt den Schlüssel einmal. Es speichert nur seinen SHA-256. Lege den Schlüssel in den Secret-Speicher deines Backends.
 
-Die ID einer Website zeigt dir das Dashboard, oder später `listWebsites`. Verwaltet dein Portal alle Websites des Gateways, auch künftige, nimmst du `--all-websites` statt `--website`.
+Die ID einer Website ist ihr Name aus dem Caddyfile. Das Dashboard zeigt sie dir, oder später `listWebsites`. Ändert sich der Name, gelten die Rechte des Schlüssels für die Website nicht mehr. Mit [`schild { name … }`](02-betrieb.md#websites-im-caddyfile) bleibt er gleich, auch wenn sich die Hosts ändern. Verwaltet dein Portal alle Websites des Gateways, auch künftige, nimmst du `--all-websites` statt `--website`.
 
 | Recht | Erlaubt |
 | --- | --- |
@@ -248,7 +251,7 @@ Sonst endet sie mit ihrer Zeit. Antwortet ein Aufruf mit `401`, öffnest du eine
 
 Ein Ereignis zeigt den Client ab Werk als Netz (`203.0.113.0/24`, bei IPv6 ein /48) und als Pseudonym. Das Pseudonym ist pro Website verschieden: Zwei Websites können ihre Besucher:innen darüber nicht abgleichen.
 
-Volle Adressen bekommt eine Sitzung nur, wenn der Schlüssel `addresses:full` für die Website erlaubt und die Sitzung mit `"addresses":"full"` geöffnet wird. Kläre vorher, ob du sie deinen Kund:innen zeigen darfst. Das Gateway liefert eine Adresse nur, solange es sie speichert (`retention.raw_ip_days`).
+Volle Adressen bekommt eine Sitzung nur, wenn der Schlüssel `addresses:full` für die Website erlaubt und die Sitzung mit `"addresses":"full"` geöffnet wird. Kläre vorher, ob du sie deinen Kund:innen zeigen darfst. Das Gateway liefert eine Adresse nur, solange es sie speichert (`storage.retention.raw_ip_days`).
 
 ## Wenn eine Website den Besitzer wechselt
 
@@ -283,17 +286,17 @@ Fehler kommen als Problem-Details nach RFC 9457. `code` ist der feste Grund, `de
 
 Eine ID einer anderen Website beantwortet das Gateway genau wie eine unbekannte ID: mit `404`.
 
-| Grenze | Wert | Schlüssel in `schild.yaml` |
+| Grenze | Wert | Schlüssel beim Modul `integrationapi` |
 | --- | --- | --- |
-| Aufrufe pro Schlüssel und pro Sitzung | 600 pro Minute, 8 gleichzeitig | `integration_api.requests_per_minute`, `max_concurrent` |
-| Aufrufe aller Portale gleichzeitig | 32 | `integration_api.max_concurrent_total` |
-| neue Sitzungen pro Schlüssel | 600 pro Minute | `integration_api.sessions_per_minute` |
-| Änderungen pro Website | 60 pro Stunde | `integration_api.writes_per_hour` |
-| Änderungen aller Portale | 600 pro Stunde | `integration_api.gateway_writes_per_hour` |
+| Aufrufe pro Schlüssel und pro Sitzung | 600 pro Minute, 8 gleichzeitig | `requests_per_minute`, `max_concurrent` |
+| Aufrufe aller Portale gleichzeitig | 32 | `max_concurrent_total` |
+| neue Sitzungen pro Schlüssel | 600 pro Minute | `sessions_per_minute` |
+| Änderungen pro Website | 60 pro Stunde | `writes_per_hour` |
+| Änderungen aller Portale | 600 pro Stunde | `gateway_writes_per_hour` |
 | Anfrage, Antwort, Seite | 4 KiB, 1 MiB, 200 Einträge | fest |
 | Portal-Schlüssel pro Gateway | 64 | fest |
 
-Das Gateway führt ab Werk eigene Zahlen für 32 Websites (`monitoring.websites.max_tracked`, einstellbar bis `4096`). Jede weitere Website zählt in einen gemeinsamen Topf. Für sie liefert die API Ereignisse und Ausnahmen; der Bericht bleibt für sie leer.
+Das Gateway führt ab Werk eigene Zahlen für 32 Websites (`websites.max_tracked` beim Modul `monitoring`, einstellbar bis `4096`). Jede weitere Website zählt in einen gemeinsamen Topf. Für sie liefert die API Ereignisse und Ausnahmen; der Bericht bleibt für sie leer.
 
 Die ganze API mit allen Feldern, Einheiten und Beispielen liefert das Gateway selbst:
 

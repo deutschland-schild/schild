@@ -109,7 +109,7 @@ describe('a single gateway', () => {
     expect(byTestId('group-state')).toBeNull()
   })
 
-  it('says so when a group is switched on in schild.yaml but the server belongs to none', async () => {
+  it('says so when a group is switched on in the configuration but the server belongs to none', async () => {
     mock.state.group = noGroupFixture as GroupStatus
     await mountApp('/server')
     await waitFor(() => !!byTestId('group-state'))

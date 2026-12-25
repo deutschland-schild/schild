@@ -1,5 +1,5 @@
 // Command smoke proves the schild gateway end to end in a running test lab
-// (make smoke PROFILE=t0|t1). It runs inside the stack (networks inet and
+// (mise run //tests/testlab:smoke t0|t1). It runs inside the stack (networks inet and
 // federation) and only talks to the test lab's own containers:
 //
 //  1. legit and attack traffic through the label strippers to the sites

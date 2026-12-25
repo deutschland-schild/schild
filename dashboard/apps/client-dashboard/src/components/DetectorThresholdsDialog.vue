@@ -25,6 +25,15 @@ const failed = ref<string | null>(null)
 const id = computed(() => props.detector?.id ?? 'route_wave')
 const hasFactor = computed(() => !!props.detector?.defaults.factor)
 
+/** The thresholds set in the Caddyfile: they can only be changed there. */
+const fixed = computed(() => (props.detector?.fixed ?? []).filter(f => f !== 'mode'))
+const isFixed = (f: string) => (fixed.value as string[]).includes(f)
+/** The built-in values, but for what the Caddyfile sets. */
+const defaults = computed(() => {
+  const x = props.detector!
+  return { ...x.defaults, ...Object.fromEntries(Object.entries(x.thresholds).filter(([k]) => isFixed(k))) }
+})
+
 function fill(t: DetectorSetting['thresholds']) {
   count.value = t.count
   const w = splitWindow(t.window_s)
@@ -94,10 +103,10 @@ async function submit() {
           <span class="text-sm font-medium">Schwelle</span>
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <span>mindestens</span>
-            <Input v-model.number="count" type="number" min="3" max="100000" class="w-24" :aria-label="`Anzahl: ${DETECTOR_COUNTED[detector.id]}`" :aria-invalid="!!errors.count" data-testid="detector-thresholds-count" />
+            <Input v-model.number="count" :disabled="isFixed('count')" type="number" min="3" max="100000" class="w-24" :aria-label="`Anzahl: ${DETECTOR_COUNTED[detector.id]}`" :aria-invalid="!!errors.count" data-testid="detector-thresholds-count" />
             <span>{{ DETECTOR_COUNTED[detector.id] }} in</span>
-            <Input v-model.number="windowN" type="number" min="1" class="w-20" aria-label="Zeitraum" :aria-invalid="!!errors.window" data-testid="detector-thresholds-window-n" />
-            <NativeSelect v-model="windowUnit" aria-label="Einheit des Zeitraums" data-testid="detector-thresholds-window-unit">
+            <Input v-model.number="windowN" :disabled="isFixed('window_s')" type="number" min="1" class="w-20" aria-label="Zeitraum" :aria-invalid="!!errors.window" data-testid="detector-thresholds-window-n" />
+            <NativeSelect v-model="windowUnit" :disabled="isFixed('window_s')" aria-label="Einheit des Zeitraums" data-testid="detector-thresholds-window-unit">
               <NativeSelectOption v-for="u in UNITS" :key="u.value" :value="u.value">
                 {{ u.label }}
               </NativeSelectOption>
@@ -112,7 +121,7 @@ async function submit() {
           <span class="text-sm font-medium">Und deutlich mehr als üblich</span>
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <span>mindestens das</span>
-            <Input v-model.number="factor" type="number" min="2" max="1000" step="any" class="w-24" aria-label="Vielfaches des Üblichen" :aria-invalid="!!errors.factor" data-testid="detector-thresholds-factor" />
+            <Input v-model.number="factor" :disabled="isFixed('factor')" type="number" min="2" max="1000" step="any" class="w-24" aria-label="Vielfaches des Üblichen" :aria-invalid="!!errors.factor" data-testid="detector-thresholds-factor" />
             <span>-Fache dessen, was auf dieser Route üblich ist</span>
           </div>
           <p v-if="errors.factor" class="text-sm text-destructive" role="alert">
@@ -120,11 +129,15 @@ async function submit() {
           </p>
         </div>
 
+        <p v-if="fixed.length" class="text-sm text-muted-foreground" data-testid="detector-thresholds-fixed">
+          Werte aus dem Caddyfile sind hier gesperrt. Ändern kannst du sie nur dort.
+        </p>
+
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted p-3 text-sm">
           <p data-testid="detector-thresholds-defaults">
             <span class="font-medium">Ab Werk:</span> {{ detectorThresholdsText(detector.id, detector.defaults) }}
           </p>
-          <Button v-if="!atDefaults" type="button" variant="outline" size="sm" data-testid="detector-thresholds-reset" @click="fill(detector.defaults)">
+          <Button v-if="!atDefaults" type="button" variant="outline" size="sm" data-testid="detector-thresholds-reset" @click="fill(defaults)">
             Werkswert einsetzen
           </Button>
         </div>

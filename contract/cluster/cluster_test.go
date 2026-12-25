@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/routes"
 )
 
@@ -51,7 +53,7 @@ func blockRecord(t *testing.T, group string, signer ed25519.PrivateKey, seq, hlc
 	t.Helper()
 	until := TimeText(t0.Add(time.Hour))
 	r := &Record{V: Version, Group: group, Class: ClassIncidentBlocks, ID: "K7QF-2M9X", Origin: NodeID(signer.Public().(ed25519.PublicKey)), Seq: seq, HLC: hlc, Expires: until}
-	b := IncidentBlock{Client: client, Bits: 32, Scope: ScopeGateway, Source: "behaviour:path_probing", Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600, NetClass: "hosting", Node: "web-1"}
+	b := IncidentBlock{Client: client, Bits: 32, Scope: ScopeGateway, Source: decisions.Behaviour("path_probing"), Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600, NetClass: netclass.Hosting, Node: "web-1"}
 	if err := r.Sign(signer, b); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +118,7 @@ func TestRosterRefuses(t *testing.T) {
 		{"id is not an incident number", func() *Record {
 			r := good()
 			r.ID = "203.0.113.7"
-			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: "dashboard", Level: 1, Since: TimeText(t0), Until: r.Expires, DurationS: 3600})
+			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: decisions.Dashboard, Level: 1, Since: TimeText(t0), Until: r.Expires, DurationS: 3600})
 			return r
 		}, ErrSchema},
 		{"class blocks of 0.1.0-alpha.6", func() *Record {
@@ -130,7 +132,7 @@ func TestRosterRefuses(t *testing.T) {
 			r := good()
 			until := TimeText(t0.Add(30 * 24 * time.Hour))
 			r.Expires = until
-			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: "dashboard", Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600})
+			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: decisions.Dashboard, Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600})
 			return r
 		}, ErrSchema},
 		{"unknown field", func() *Record {
@@ -297,7 +299,7 @@ func TestValuesAndErasure(t *testing.T) {
 	later := TimeText(t0.Add(30 * 24 * time.Hour))
 	good := []*Record{
 		rec(ClassAccess, EntryID("allowlist", `["al_1"]`), false, NewValue(`["al_1"]`, []byte(`["al_1","203.0.113.7"]`), "web-2"), ""),
-		rec(ClassSettings, EntryID("settings_overlay_v1", `["retention","events_days"]`), false, NewValue(`["retention","events_days"]`, []byte(`30`), "web-2"), ""),
+		rec(ClassSettings, EntryID("retention_runtime_config_v1", `["events_days"]`), false, NewValue(`["events_days"]`, []byte(`30`), "web-2"), ""),
 		rec(ClassLogins, EntryID("users", `["admin"]`), true, &Value{K: `["admin"]`, Node: "web-2"}, later),
 		rec(ClassSettings, EntryID("agent_pseudonym_key_v1", ""), false, NewValue("", []byte{1, 2, 3}, "web-2"), ""),
 		rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.7", Node: "web-2"}, TimeText(t0.Add(ErasureKeepS*time.Second))),
@@ -349,7 +351,7 @@ func TestCertificateFiles(t *testing.T) {
 		}
 	}
 	bad := map[string]*Record{
-		"a path out of the storage":      rec("../schild.yaml", Files{Files: map[string]string{"": b64("x")}}, false),
+		"a path out of the storage":      rec("../node.key", Files{Files: map[string]string{"": b64("x")}}, false),
 		"an absolute path":               rec("/etc/passwd", Files{Files: map[string]string{"": b64("x")}}, false),
 		"a file name with a directory":   rec(dir, Files{Files: map[string]string{"../../x": b64("x")}}, false),
 		"a file and a directory at once": rec(dir, Files{Files: map[string]string{"": b64("x"), "a": b64("y")}}, false),
@@ -476,10 +478,10 @@ func TestDataIsOneValueWithExactFieldNames(t *testing.T) {
 		}
 		return r
 	}
-	const key = `["retention","events_days"]`
-	value := `{"key":"[\"retention\",\"events_days\"]","value":"MzA=","node":"web-2"}`
+	const key = `["events_days"]`
+	value := `{"key":"[\"events_days\"]","value":"MzA=","node":"web-2"}`
 	entry := func(data string) error {
-		_, err := DecodeValue(raw(ClassSettings, EntryID("settings_overlay_v1", key), data))
+		_, err := DecodeValue(raw(ClassSettings, EntryID("retention_runtime_config_v1", key), data))
 		return err
 	}
 	erasure := func(data string) error {

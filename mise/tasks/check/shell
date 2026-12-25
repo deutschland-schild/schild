@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="shellcheck on the tasks and the release scripts"
+#MISE tools={shellcheck="0.12.0"}
+set -euo pipefail
+
+find . -path '*/mise/tasks/*' -type f -not -path '*/node_modules/*' -not -path './.claude/*' -print0 |
+  xargs -0 shellcheck -x -P gateway -e SC2154 # mise sets the variables usage_*
+shellcheck gateway/mise/lib/*.sh gateway/deploy/release/*.sh gateway/deploy/release/pkgtest/steps.sh gateway/deploy/release/deb/*

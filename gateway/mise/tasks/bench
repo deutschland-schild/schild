@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="What the gateway adds to a request"
+set -euo pipefail
+
+go test -run '^$' -bench . -benchtime 3s ./internal/feature/hot_path/impl/request_path ./internal/feature/waf/impl/engine ./internal/core/caddymodule

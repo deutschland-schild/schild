@@ -12,6 +12,7 @@ import (
 	bolt "go.etcd.io/bbolt"
 
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/lab/internal/store"
 )
 
@@ -44,33 +45,33 @@ type Window struct {
 
 // Pattern is the aggregate of all signals with one action_sig.
 type Pattern struct {
-	ID          string           `json:"pattern_id"`
-	ActionSig   string           `json:"action_sig"`
-	Categories  map[string]int64 `json:"categories"`
-	Signals     int64            `json:"signals"`
-	Tips        int64            `json:"tips"`     // score >= min_score
-	Baseline    int64            `json:"baseline"` // sampled comparison traffic
-	Clients     int              `json:"clients"`
-	RequestSigs int              `json:"request_sigs"`
-	ScoreSum    int64            `json:"score_sum"`
-	ByIssuer    map[string]int64 `json:"by_issuer"` // lifetime signals per issuer
-	Countries   map[string]int64 `json:"countries"`
-	ASNs        map[string]int64 `json:"asns"`
-	NetClasses  map[string]int64 `json:"net_classes"`
-	Agents      map[string]int64 `json:"agents"`
-	WAFRules    map[string]int64 `json:"waf_rules"`
-	FirstSeen   time.Time        `json:"first_seen"`
-	LastSeen    time.Time        `json:"last_seen"`
-	Status      string           `json:"status"`
-	ProposalID  string           `json:"proposal_id,omitempty"`
-	Window      Window           `json:"window"`
+	ID          string                   `json:"pattern_id"`
+	ActionSig   string                   `json:"action_sig"`
+	Categories  map[string]int64         `json:"categories"`
+	Signals     int64                    `json:"signals"`
+	Tips        int64                    `json:"tips"`     // score >= min_score
+	Baseline    int64                    `json:"baseline"` // sampled comparison traffic
+	Clients     int                      `json:"clients"`
+	RequestSigs int                      `json:"request_sigs"`
+	ScoreSum    int64                    `json:"score_sum"`
+	ByIssuer    map[string]int64         `json:"by_issuer"` // lifetime signals per issuer
+	Countries   map[string]int64         `json:"countries"`
+	ASNs        map[string]int64         `json:"asns"`
+	NetClasses  map[netclass.Class]int64 `json:"net_classes"`
+	Agents      map[string]int64         `json:"agents"`
+	WAFRules    map[string]int64         `json:"waf_rules"`
+	FirstSeen   time.Time                `json:"first_seen"`
+	LastSeen    time.Time                `json:"last_seen"`
+	Status      string                   `json:"status"`
+	ProposalID  string                   `json:"proposal_id,omitempty"`
+	Window      Window                   `json:"window"`
 }
 
 func newPattern(actionSig string, now time.Time) *Pattern {
 	return &Pattern{
 		ID: PatternID(actionSig), ActionSig: actionSig, Status: StatusNew, FirstSeen: now, LastSeen: now,
 		Categories: map[string]int64{}, ByIssuer: map[string]int64{}, Countries: map[string]int64{}, ASNs: map[string]int64{},
-		NetClasses: map[string]int64{}, Agents: map[string]int64{}, WAFRules: map[string]int64{},
+		NetClasses: map[netclass.Class]int64{}, Agents: map[string]int64{}, WAFRules: map[string]int64{},
 	}
 }
 
@@ -145,14 +146,14 @@ type Count struct {
 	Count int64 `json:"count"`
 }
 
-// Top returns the n largest entries of m, keys as strings (or integers when
-// asInt is set, for ASNs and rule ids).
-func Top(m map[string]int64, n int, asInt bool) []Count {
+// Top returns the n largest entries of m, keys as they are (or as integers when
+// asInt is set, for the texts of ASNs and rule ids).
+func Top[K comparable](m map[K]int64, n int, asInt bool) []Count {
 	out := make([]Count, 0, len(m))
 	for k, v := range m {
 		var key any = k
-		if asInt {
-			if i, err := strconv.ParseInt(k, 10, 64); err == nil {
+		if text, ok := key.(string); ok && asInt {
+			if i, err := strconv.ParseInt(text, 10, 64); err == nil {
 				key = i
 			}
 		}

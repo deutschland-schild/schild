@@ -73,39 +73,26 @@ func main() {
 	genWithdrawal(g)
 	genStream(g)
 	genEvents(g)
-	genSiteConfig(g)
 	genLabConfig(g)
 	genResults(g)
 	genSecLang(g)
 	genLogTree(g)
 	genPeerRequest(g)
 	// v0.3 (host-check.md): appended last so earlier vectors keep their numbers.
-	genSiteConfigV03(g)
 	genHostReport(g)
 	genAgentReport(g)
 	genAgentEnrolment(g)
 	genAgentAck(g)
 	// v0.4 (MVP-17): appended after v0.3.
-	genSiteConfigV04(g)
 	genEventsV04(g)
-	genSiteConfigV04Distributed(g)
 	genEventsV04Distributed(g)
-	// v0.4 (MVP-19): appended after MVP-18.
-	genSiteConfigV04Standalone(g)
-	// v0.4 (MVP-21): appended after MVP-19.
-	genSiteConfigV04Monitoring(g)
-	// v0.4 addendum (2026-10-28): WAF evaluation keys, behaviour reason learning.
+	// v0.4 addendum (2026-10-28): behaviour reason learning.
 	genV04Addendum(g)
-	// v0.4 (MVP-21): agent API.
-	genSiteConfigV04AgentAPI(g)
-	// v0.5 (MVP-22, D35): request ring, bots, geo; bot catalogue, bot
-	// matching and geo field mapping.
-	genSiteConfigV05(g)
+	// v0.5 (MVP-22, D35): bot catalogue, bot matching and geo field mapping.
 	genBotCatalogue(g)
 	genBotMatch(g)
 	genGeoMap(g)
 	// v0.5 (D36): website derivation, host resolution and status rules.
-	genSiteConfigV05Websites(g)
 	genWebsiteDerive(g)
 	genWebsiteStatus(g)
 	genWebsiteException(g)
@@ -115,7 +102,6 @@ func main() {
 	genWebsiteVisitor(g)
 	genWebsiteDeriveOwnHosts(g)
 	// D37 (2026-10-29, MVP-23 step 1): the waiting page.
-	genSiteConfigV05WaitingPage(g)
 	genWaitingPage(g)
 	// D38 (2026-10-29): storage bounds and log hygiene.
 	genStorageBounds(g)
@@ -136,7 +122,6 @@ func main() {
 	genEventsIncidentExport(g)
 	genWaitingRequestLimits(g)
 	genOpenConnectionLimits(g)
-	genSiteConfigLivewireException(g)
 	genEventsAgentRuleExceptions(g)
 	// D56 (2026-11-02, MVP-14 step 1): the access lock.
 	genAccessGate(g)
@@ -144,47 +129,34 @@ func main() {
 	// D57 (2026-11-02, MVP-29): crawler control.
 	genCrawlerPolicy(g)
 	genEventsCrawlerPolicy(g)
-	// D63 (2026-11-04): real paths in the request ring by default.
-	genSiteConfigRequestRingPaths(g)
 	// D69 (2026-11-06): request hosts as Caddy reads them.
 	genWebsiteDeriveCaddyHosts(g)
 	// D70 (2026-11-06): a protected path covers what lies below it.
 	genAccessGateSubpaths(g)
 	// D73 (2026-11-06): rule repositories, one rule effect.
 	genRuleEffect(g)
-	genSiteConfigRuleRepositories(g)
 	genEventsRuleRepositories(g)
-	// D76 (2026-11-10): Host check of the dashboard.
-	genSiteConfigDashboardAllowedHosts(g)
 	// D84 (2026-11-12): rule exceptions from the dashboard.
 	genEventsDashboardRuleExceptions(g)
 	// D88 (2026-11-18): addresses blocked by hand in the dashboard.
 	genEventsManualBlocks(g)
-	genSiteConfigNoProtectionMode(g)
-	// D92 (2026-11-19): no browser check, recommended scenario modes.
-	genSiteConfigRecommendedScenarios(g)
-	// D95 (2026-11-19): preset limits switched one by one.
-	genSiteConfigPresetLimitModes(g)
 	// D105 (MVP-27): the records of a group of gateways.
 	clusterRecordLate := genClusterRecord(g)
 	// Draft (MVP-36): the audit log.
 	genAudit(g)
-	genSiteConfigAgentAPIAnyInterface(g)
-	// MVP-36 as built: audit.keep_days and audit.stream.
-	genSiteConfigAudit(g)
 	// D108: the hints of the audit log mark only the server.
 	genWebsiteStatusAudit(g)
 	// Draft (D110, MVP-34): the website scope, appended last.
 	genWebsiteScope(g)
 	genWebsiteScopeSettings(g)
 	genWebsiteStatusCRS(g)
-	// D114 (2026-12-09): TLS on the dashboard listener.
-	genSiteConfigDashboardTLS(g)
 	// D115: the identity of a rule exception.
 	genRuleException(g)
 	genEventsRuleExceptionKey(g)
 	// Class routes of the group records (review of 2026-12-14).
 	genClusterRoutes(g)
+	// RFC-0174 (2026-12-24): the name of a website in the Caddyfile.
+	genWebsiteDeriveNames(g)
 	clusterRecordLate()
 	g.summary()
 }
@@ -249,6 +221,12 @@ func (g *gen) retire(c string, valid bool) {
 		sub = "valid"
 	}
 	g.counter[c+"/"+sub]++
+}
+
+// retireAll is retire for several vectors in a row.
+func (g *gen) retireAll(c string, valid, invalid int) {
+	g.counter[c+"/valid"] += valid
+	g.counter[c+"/invalid"] += invalid
 }
 
 func (g *gen) valid(c, name, desc string, ctx vectors.Context, raw []byte, decoded any) {

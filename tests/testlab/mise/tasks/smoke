@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Check the running test lab: traffic, attacks, dashboards"
+#USAGE arg "[profile]" default="t0" help="t0: one site. t1: two sites and the agents" {
+#USAGE   choices "t0" "t1"
+#USAGE }
+set -euo pipefail
+
+scripts/smoke.sh "$usage_profile"

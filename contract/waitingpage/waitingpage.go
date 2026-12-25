@@ -52,7 +52,7 @@ const (
 // body of the AnswerProblem answers has code ProblemCode (type
 // https://schild.invalid/problems/waiting) instead of the block page's
 // timeout; the waiting page keeps having no incident number. Answers
-// unchanged by this decision (not_ready, panic, waiting_page.enabled false)
+// unchanged by this decision (not_ready, panic, hot_path.waiting_page false)
 // carry no marker and keep code timeout.
 const (
 	MarkerHeader = "Schild-Waiting"
@@ -119,7 +119,7 @@ type Headers struct {
 type Input struct {
 	// Reason is the fail-closed reason of the request.
 	Reason string
-	// Enabled is waiting_page.enabled of schild.yaml (default true).
+	// Enabled is hot_path.waiting_page (default true).
 	Enabled bool
 	Method  string
 	Headers Headers

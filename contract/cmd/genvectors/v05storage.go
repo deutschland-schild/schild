@@ -209,7 +209,7 @@ func genStorageBounds(g *gen) {
 	// Invalid inputs.
 	bad("unknown-op", "D38: op is one of check_due, cap_pass, disk_budget, incident_aggregate, disk_projection.", M{"op": "vacuum", "max_size_mb": 100})
 	bad("check-due-missing-elapsed", "D38: check_due needs elapsed_s.", M{"op": "check_due", "max_size_mb": 100, "written_bytes": 0})
-	bad("cap-below-minimum", "D38: max_size_mb is at least 10 as in schild.yaml.", due(9, 0, 0))
+	bad("cap-below-minimum", "D38: max_size_mb is at least 10 as in the settings.", due(9, 0, 0))
 	m := capPass(10, 0, 0, 0, req("dup", "passed", t0, 1, true), req("dup", "logged", t0+1, 1, false))
 	g.add(c, "cap-duplicate-row-id", false, contract.CodeSchema, "D38: row ids are unique.", ctx, mustJSON(m), m)
 	r := row("i-1", "incident", t0, 1)
@@ -217,7 +217,7 @@ func genStorageBounds(g *gen) {
 	bad("cap-incident-with-type", "D38: only event rows carry type, outcome, action and sampled.", capPass(10, 0, 0, 0, r))
 	bad("cap-event-without-type", "D38: an event row names its type.", capPass(10, 0, 0, 0, row("e-1", "event", t0, 1)))
 	bad("cap-unknown-outcome", "D38: outcomes are those of events.schema.json.", capPass(10, 0, 0, 0, req("e-1", "denied", t0, 1, false)))
-	bad("budget-ring-too-large", "D38: requests_max_size_mb is at most 4096 as in schild.yaml (0 = ring off).", budget(100, 0, 5000, 20*gib, 10*gib, 0))
+	bad("budget-ring-too-large", "D38: requests_max_size_mb is at most 4096 as in the settings (0 = ring off).", budget(100, 0, 5000, 20*gib, 10*gib, 0))
 	both := breq("c1", sqli, "", t0, draws[0])
 	both["limit"] = "body_size"
 	bad("aggregate-rules-and-limit", "D38: a block has rules or a limit code, not both.", agg(1, both))
