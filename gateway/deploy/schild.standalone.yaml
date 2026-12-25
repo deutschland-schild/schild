@@ -21,9 +21,7 @@ ingress:
   # Add ranges here only when a CDN or load balancer sits in front.
   trusted_proxies: ["127.0.0.1/32", "::1/128"]
 
-listen:
-  # The dashboard is on 127.0.0.1:8788; reach it with: ssh -L 8788:localhost:8788 <server>
-  metrics: "127.0.0.1:9101"
+# The dashboard is on 127.0.0.1:8788; reach it with: ssh -L 8788:localhost:8788 <server>
 
 storage:
   path: /var/lib/schild

@@ -68,7 +68,7 @@ func TestGlobalOptionRefuses(t *testing.T) {
 		"dashboard {\nlisten dashboard x\n}": "wrong argument count",
 		"waf {\ncrs {\nstate loud\n}\n}":     "state",
 		"waf {\ncrs {\nstates detect\n}\n}":  `no setting "states"`,
-		"metrics {\nlisten_nowhere on\n}":    "metrics has no settings",
+		"crawlers {\nlisten_nowhere on\n}":   "crawlers has no settings",
 		"geo {\nrefresh_hours dashboard\n}":  "refresh_hours is a whole number",
 	} {
 		_, _, err := caddyconfig.GetAdapter("caddyfile").Adapt([]byte("{\nschild {\n"+options+"\n}\n}\n"), nil)

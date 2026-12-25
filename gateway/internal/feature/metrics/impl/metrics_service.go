@@ -1,12 +1,12 @@
 package impl
 
 import (
+	"net"
 	"net/http"
-
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/config"
 )
 
 // MetricsState holds the counters of the gateway. It outlives a reload, or they would
@@ -15,15 +15,26 @@ type MetricsState struct {
 	counters *metrics.Metrics
 }
 
-// MetricsService shows the counters in one config.
+// MetricsService shows the counters in one config, on a listener of its own.
 type MetricsService struct {
+	settings config.MetricsConfig
+	core     modules.SchildCore
 	*MetricsState
+
+	takesRequests modules.TakesRequests // from Connect
+	listener      net.Listener          // from Load, nil without listeners
+	server        *http.Server          // from Start
 }
 
 func NewMetricsState() *MetricsState { return &MetricsState{counters: metrics.NewMetrics()} }
 
-func NewMetricsService(state *MetricsState) *MetricsService {
-	return &MetricsService{MetricsState: state}
+func NewMetricsService(settings config.MetricsConfig, core modules.SchildCore, state *MetricsState) *MetricsService {
+	return &MetricsService{settings: settings, core: core, MetricsState: state, takesRequests: modules.NobodyTakesRequests}
+}
+
+func (s *MetricsService) Connect(builtModules modules.BuiltModules) (err error) {
+	s.takesRequests, err = builtModules.FindOrAbsent(modules.NobodyTakesRequests)
+	return err
 }
 
 // Destruct has nothing to close.
@@ -35,18 +46,10 @@ func (*MetricsService) StartSlot() modules.StartSlot { return modules.StartSlotF
 
 func (*MetricsService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
 
-// Start has nothing to do: everyone counts without it.
-func (*MetricsService) Start() {}
-
-func (*MetricsService) Stop() {}
-
-// MetricsHandler answers GET /metrics.
-func (s *MetricsService) MetricsHandler() http.Handler {
-	return promhttp.HandlerFor(s.counters.Reg, promhttp.HandlerOpts{})
-}
-
 var (
-	_ modules.SchildService          = (*MetricsService)(nil)
-	_ modules.ProvidesMetricsHandler = (*MetricsService)(nil)
-	_ metrics.ProvidesMetrics        = (*MetricsService)(nil)
+	_ modules.SchildService    = (*MetricsService)(nil)
+	_ modules.ConnectsToOthers = (*MetricsService)(nil)
+	_ modules.LoadsStoredState = (*MetricsService)(nil)
+	_ modules.EndsCalls        = (*MetricsService)(nil)
+	_ metrics.ProvidesMetrics  = (*MetricsService)(nil)
 )

@@ -31,7 +31,6 @@ func localChecks(modules []preflight.Checks, cfg *config.Site, configPath, dataD
 			out, err = append(out, lines...), errors.Join(err, refused)
 		}
 	}
-	out = append(out, listenaddr.PreflightLine("metrics", cfg.Listen.Metrics, ""))
 	if health := cfg.Listen.Health; health != "" {
 		out = append(out, listenaddr.PreflightLine("health", health, fmt.Sprintf("ok        health on %s (dedicated readiness listener for load balancers)", health)))
 	}

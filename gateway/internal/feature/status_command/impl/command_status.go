@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
@@ -46,6 +47,10 @@ func runStatus(args []string) error {
 		return err
 	}
 	listener, err := dashboardListener(*cfgPath)
+	if err != nil {
+		return err
+	}
+	metrics, err := metricsListener(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -85,7 +90,9 @@ func runStatus(args []string) error {
 	if listener.Address != "" { // "": a build without the dashboard
 		statusListeners = append(statusListeners, statusListener{name: "dashboard", addr: listener.Address, display: dashboard.URL(listener.Address, dashTLS), tlsCertFile: dashCert})
 	}
-	statusListeners = append(statusListeners, statusListener{name: "metrics", addr: cfg.Listen.Metrics, display: cfg.Listen.Metrics})
+	if metrics != "" {
+		statusListeners = append(statusListeners, statusListener{name: "metrics", addr: metrics, display: metrics})
+	}
 	if cfg.Listen.Health != "" {
 		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.Listen.Health, display: cfg.Listen.Health})
 	}
@@ -119,6 +126,19 @@ func dashboardListener(path string) (dashboard.Listener, error) {
 		}
 	}
 	return dashboard.Listener{}, nil
+}
+
+// metricsListener is the address of the metrics by the config at path, "" in a build without
+// them.
+func metricsListener(path string) (string, error) {
+	loaded, err := caddy_config.LoadModules(path)
+	if err != nil {
+		return "", err
+	}
+	if m, ok := loaded["schild.metrics"].(modules.ProvidesOwnListener); ok {
+		return m.OwnListener().Address, nil
+	}
+	return "", nil
 }
 
 // statusTLSConfig builds a verified TLS 1.3 client config for the local

@@ -24,14 +24,14 @@ func TestBuildWithoutHotPathIsRefused(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Setenv("SCHILD_DATA_DIR", dir)
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:9\"}\n", testport.Free(t), testport.Free(t))
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: \"http://127.0.0.1:9\"}\n", testport.Free(t))
 	_, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err == nil || !strings.Contains(err.Error(), "schild.hot_path") {
 		t.Errorf("the adapter: %v, want an error that names schild.hot_path", err)
 	}
 
 	t.Cleanup(func() { _ = caddy.Stop() })
-	app := fmt.Sprintf(`{"admin": {"disabled": true}, "apps": {"schild": {"site": {"config_version": 0, "node_name": "t", "listen": {"metrics": %q}, "upstream": {"url": "http://127.0.0.1:9"}}}}}`, testport.Free(t))
+	app := `{"admin": {"disabled": true}, "apps": {"schild": {"site": {"config_version": 0, "node_name": "t", "upstream": {"url": "http://127.0.0.1:9"}}}}}`
 	if err := caddy.Load([]byte(app), true); err == nil || !strings.Contains(err.Error(), "hot_path.HotPath") {
 		t.Errorf("Caddy: %v, want an error that names hot_path.HotPath", err)
 	}

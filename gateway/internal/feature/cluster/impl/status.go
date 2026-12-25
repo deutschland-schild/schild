@@ -96,7 +96,7 @@ type groupVersions struct {
 // groupConfigVersion is the config version a node tells its group: SHA-256
 // over schild.yaml as loaded, with the settings of the group as its section
 // cluster (withClusterSettings), without the keys and node-local sections that
-// differ from node to node by design (node_name, listen.metrics, listen.health, cluster.name, cluster.name_from_host, cluster.listen,
+// differ from node to node by design (node_name, listen.health, cluster.name, cluster.name_from_host, cluster.listen,
 // cluster.advertise, cluster.allow_public_listen, storage.path) and with
 // cluster.peers in order,
 // and over rules.d. A file that does not parse hashes as its bytes. Leaving
@@ -120,7 +120,7 @@ func groupConfigVersion(raw []byte, localRules string) string {
 				}
 			}
 		}
-		deleteKeys("listen", "metrics", "health")
+		deleteKeys("listen", "health")
 		deleteKeys("storage", "path")
 		if c, ok := doc["cluster"].(map[string]any); ok {
 			for _, k := range []string{"name", "name_from_host", "listen", "advertise", "allow_public_listen"} {

@@ -34,10 +34,9 @@ type moduleSet struct {
 	ids []string
 	// factories are LoadedModules.Factories: a config made while the gateway runs goes
 	// through them.
-	factories              map[string]modules.SchildServiceFactory
-	running                modules.BuiltModules
-	takesRequests          modules.TakesRequests
-	providesMetricsHandler modules.ProvidesMetricsHandler
+	factories     map[string]modules.SchildServiceFactory
+	running       modules.BuiltModules
+	takesRequests modules.TakesRequests
 	// recordsAppliedConfig is told which config came into force.
 	recordsAppliedConfig modules.RecordsAppliedConfig
 	leavesTraffic        []modules.LeavesTraffic
@@ -122,9 +121,6 @@ func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *
 // fields of set, and for the modules that call others. Nobody searches later.
 func (set *moduleSet) connect() (err error) {
 	if set.takesRequests, err = set.running.FindOrAbsent(modules.NobodyTakesRequests); err != nil {
-		return err
-	}
-	if set.providesMetricsHandler, err = set.running.FindOrAbsent(modules.NoMetricsHandler); err != nil {
 		return err
 	}
 	if set.recordsAppliedConfig, err = set.running.FindOrAbsent(modules.NeverRecordsAppliedConfig); err != nil {

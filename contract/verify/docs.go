@@ -141,8 +141,6 @@ func dupErr(what, id string) error {
 }
 
 func checkSiteConfig(v map[string]any) error {
-	// v0.4 (MVP-21): the agent listener is never the metrics or dedicated
-	// health listener (defaults count).
 	str := func(m map[string]any, k, d string) string {
 		if x, ok := m[k].(string); ok {
 			return x
@@ -150,12 +148,11 @@ func checkSiteConfig(v map[string]any) error {
 		return d
 	}
 	l, _ := v["listen"].(map[string]any)
-	met := str(l, "metrics", "127.0.0.1:9101")
 	hl := str(l, "health", "")
 	if hl != "" {
 		proxy := str(l, "proxy", "")
-		if hl == met || (proxy != "" && hl == proxy) {
-			return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.metrics or listen.proxy", hl)
+		if hl == proxy {
+			return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.proxy", hl)
 		}
 	}
 	return nil

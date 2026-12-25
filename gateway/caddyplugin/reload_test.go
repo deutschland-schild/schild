@@ -34,7 +34,6 @@ func writeSiteAt(t *testing.T, dir, dash, metrics, extra string) string {
 node_name: plugin-test
 listen:
   proxy: "` + testport.Free(t) + `"
-  metrics: "` + metrics + `"
 upstream:
   url: "http://127.0.0.1:9"
 storage:
@@ -44,6 +43,7 @@ storage:
 		t.Fatal(err)
 	}
 	dashboardAt(t, p, dash)
+	metricsAt(t, p, metrics)
 	return p
 }
 

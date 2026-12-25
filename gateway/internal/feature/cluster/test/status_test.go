@@ -19,13 +19,13 @@ import (
 func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	apptest.Parallel(t)
 	one := "node_name: web-1\nprofile: production\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	two := "cluster:\n  peers: [\"10.0.0.2:8790\", \"10.0.0.1:8790\"]\n  advertise: \"10.0.0.2:8790\"\n  enabled: true\n  listen: \"0.0.0.0:8790\"\nprofile: production\nnode_name: web-2\nlisten: {metrics: \"10.0.0.2:9090\", health: \"10.0.0.2:8789\"}\n"
+	two := "cluster:\n  peers: [\"10.0.0.2:8790\", \"10.0.0.1:8790\"]\n  advertise: \"10.0.0.2:8790\"\n  enabled: true\n  listen: \"0.0.0.0:8790\"\nprofile: production\nnode_name: web-2\nlisten: {health: \"10.0.0.2:8789\"}\n"
 	v := clusterimpl.GroupConfigVersion([]byte(one), "rules")
 	if len(v) != 64 {
 		t.Fatalf("version %q", v)
 	}
 	if got := clusterimpl.GroupConfigVersion([]byte(two), "rules"); got != v {
-		t.Error("two nodes of one deployment (other name, listen, advertise, metrics and health listeners, order of keys and peers) have different config versions")
+		t.Error("two nodes of one deployment (other name, listen, advertise and health listener, order of keys and peers) have different config versions")
 	}
 	// listen.health is bound to the private address of each server.
 	h1 := "profile: production\nlisten: {health: \"10.0.0.1:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"

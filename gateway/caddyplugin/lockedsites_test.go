@@ -140,9 +140,10 @@ func TestProxyModeReloadsWithAccessLock(t *testing.T) {
 	dir, addr := socketDir(t), testport.Free(t)
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	path := filepath.Join(dir, "schild.yaml")
-	yaml := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: %q}\n",
-		addr, testport.Free(t), backend.URL)
+	yaml := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: %q}\n",
+		addr, backend.URL)
 	dashboardAt(t, path, testport.Free(t))
+	metricsAt(t, path, testport.Free(t))
 	load := func() error {
 		if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
 			t.Fatal(err)

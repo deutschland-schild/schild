@@ -55,8 +55,8 @@ func TestCoreWithWhatItNeedsAlone(t *testing.T) {
 		}
 		return caddy.Load(cfg, true)
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: %q}\n",
-		addr, testport.Free(t), backend.URL)
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: %q}\n",
+		addr, backend.URL)
 	t.Cleanup(func() { _ = caddy.Stop() })
 	// A gateway that belongs to a group never runs alone: settings of a module that the
 	// build lacks are refused, by Caddy and by the adapter, which reads them first.
@@ -82,7 +82,7 @@ func TestCoreWithWhatItNeedsAlone(t *testing.T) {
 	if err := os.WriteFile(caddyfile, []byte("{\n\tauto_https off\n}\nhttp://a.example.test:8080 {\n\tschild\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	refusesGroup(strings.NewReplacer("proxy: "+strconv.Quote(addr)+", ", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site))
+	refusesGroup(strings.NewReplacer("listen: {proxy: "+strconv.Quote(addr)+"}\n", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site))
 	if err := load(site); err != nil {
 		t.Fatal(err)
 	}

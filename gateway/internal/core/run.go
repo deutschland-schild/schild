@@ -28,8 +28,7 @@ type runState struct {
 	tmpClaim *body_temp.TmpdirClaim
 }
 
-// Start starts the background loops and opens the management listeners
-// (metrics, health). The site listeners belong to Caddy, those of the modules to
+// Start starts the background loops and opens the health listener. The site listeners belong to Caddy, those of the modules to
 // them.
 //
 // A listener address that cannot be bound fails the start. The caller calls
@@ -43,29 +42,19 @@ func (gw *Gateway) Start() error {
 		gw.opts.BeforeLoops(gw)
 	}
 	gw.Loops(ctx)
-	WarnMetricsExposed(gw.log, cfg)
 	if gw.opts.NoListeners {
 		return nil
 	}
-	return gw.openListeners(ctx, cfg)
+	return gw.openHealthListener(cfg.Listen.Health)
 }
 
-// openListeners binds each management listener before it serves, so an
-// address that cannot be bound is an error of Start.
-func (gw *Gateway) openListeners(ctx context.Context, cfg *config.Site) error {
-	mux := http.NewServeMux()
-	mux.Handle("GET /metrics", gw.modules.Load().providesMetricsHandler.MetricsHandler())
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
-	mux.HandleFunc("GET /readyz", gw.readiness)
-	if err := gw.serve("metrics", cfg.Listen.Metrics, mux, func() (net.Listener, error) { return listenMetrics(cfg.Listen.Metrics, gw.log) }); err != nil {
-		return err
+// openHealthListener binds the listener before it serves, so an address that cannot be bound
+// is an error of Start.
+func (gw *Gateway) openHealthListener(addr string) error {
+	if addr == "" {
+		return nil
 	}
-	if cfg.Listen.Health != "" {
-		if err := gw.serve("health", cfg.Listen.Health, gw.HealthHandler(), func() (net.Listener, error) { return listenHealth(cfg.Listen.Health) }); err != nil {
-			return err
-		}
-	}
-	return nil
+	return gw.serve("health", addr, gw.HealthHandler(), func() (net.Listener, error) { return listenHealth(addr) })
 }
 
 // serve opens a listener and serves h on it in the background.
@@ -167,20 +156,9 @@ func ValidateCaddySite(cfg *config.Site, loaded map[string]modules.SchildService
 	if cfg == nil {
 		return errors.New("schild: empty config")
 	}
-	for name, addr := range map[string]string{
-		"metrics": cfg.Listen.Metrics,
-		"health":  cfg.Listen.Health,
-	} {
-		if addr == "" {
-			continue
-		}
+	if addr := cfg.Listen.Health; addr != "" {
 		if _, _, err := net.SplitHostPort(addr); err != nil {
-			return fmt.Errorf("%s listener %q: %w", name, addr, err)
-		}
-	}
-	if cfg.Listen.Metrics != "" {
-		if err := checkMetricsListener(cfg.Listen.Metrics, nil); err != nil {
-			return err
+			return fmt.Errorf("health listener %q: %w", addr, err)
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(loaded)) {

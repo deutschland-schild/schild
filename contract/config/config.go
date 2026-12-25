@@ -99,9 +99,8 @@ func (s *Site) RuleState(website string, repository rules.Repository, gateway ru
 }
 
 type SiteListen struct {
-	Proxy   string `json:"proxy"`
-	Metrics string `json:"metrics"`
-	Health  string `json:"health,omitempty"`
+	Proxy  string `json:"proxy"`
+	Health string `json:"health,omitempty"`
 }
 
 type Upstream struct {
@@ -153,7 +152,6 @@ func (s *Site) defaults() {
 		orStr(&s.Listen.Proxy, "0.0.0.0:8080")
 		orInt(&s.Upstream.TimeoutMS, 30000)
 	}
-	orStr(&s.Listen.Metrics, "127.0.0.1:9101")
 	if s.Ingress.TrustedProxies == nil {
 		s.Ingress.TrustedProxies = []string{"127.0.0.1/32", "::1/128"}
 	}
@@ -249,8 +247,8 @@ func (s *Site) checkHealthListen() error {
 	if h == "" {
 		return nil
 	}
-	if h == s.Listen.Metrics || (s.Listen.Proxy != "" && h == s.Listen.Proxy) {
-		return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.metrics or listen.proxy", h)
+	if h == s.Listen.Proxy {
+		return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.proxy", h)
 	}
 	return nil
 }

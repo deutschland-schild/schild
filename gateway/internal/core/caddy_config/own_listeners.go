@@ -20,7 +20,6 @@ import (
 // listenersOfSite are those whose address lies in schild.yaml.
 func listenersOfSite(cfg *config.Site) []modules.OwnListener {
 	own := []modules.OwnListener{
-		{Setting: "listen.metrics", Address: cfg.Listen.Metrics, Opens: true},
 		{Setting: "listen.health", Address: cfg.Listen.Health, Opens: true},
 	}
 	return slices.DeleteFunc(own, withoutAddress)

@@ -215,7 +215,7 @@ func New(t testing.TB, o Options) *Harness {
 		t.Fatal(err)
 	}
 	h.setModuleSettings(o, geoDatabase)
-	yaml := h.yaml(o, metricsAddr)
+	yaml := h.yaml(o)
 	cfgPath := filepath.Join(h.Dir, "schild.yaml")
 	if err := os.WriteFile(cfgPath, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
@@ -475,7 +475,7 @@ func (h *Harness) Reload() (warnings []string, err error) {
 }
 
 // yaml is schild.yaml: the plain proxy to the backend, or a Caddyfile.
-func (h *Harness) yaml(o Options, metricsAddr string) string {
+func (h *Harness) yaml(o Options) string {
 	t := h.T
 	var b strings.Builder
 	b.WriteString("config_version: 0\nnode_name: test-node\n")
@@ -500,9 +500,9 @@ func (h *Harness) yaml(o Options, metricsAddr string) string {
 				t.Fatal(err)
 			}
 		}
-		fmt.Fprintf(&b, "listen:\n  metrics: %q\ningress:\n  caddyfile: %q\n  storage: %q\n", metricsAddr, cf, filepath.Join(h.Dir, "caddy"))
+		fmt.Fprintf(&b, "ingress:\n  caddyfile: %q\n  storage: %q\n", cf, filepath.Join(h.Dir, "caddy"))
 	} else {
-		fmt.Fprintf(&b, "listen:\n  proxy: %q\n  metrics: %q\nupstream:\n  url: %q\n", h.ProxyAddr, metricsAddr, h.Backend.URL)
+		fmt.Fprintf(&b, "listen:\n  proxy: %q\nupstream:\n  url: %q\n", h.ProxyAddr, h.Backend.URL)
 	}
 	fmt.Fprintf(&b, "storage:\n  path: %s\n%s",
 		filepath.Join(h.Dir, "data"), o.Extra)

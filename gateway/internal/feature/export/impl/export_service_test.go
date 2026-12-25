@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	metrics_config "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/config"
 	metricsimpl "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
@@ -313,7 +314,7 @@ func (n *namedSink) NameGateway(gatewayNodeID string) { n.gateway = gatewayNodeI
 // connectToMetrics gives e the counters of a gateway, and returns them.
 func connectToMetrics(t *testing.T, e *ExportService) *metrics.Metrics {
 	t.Helper()
-	counters := metricsimpl.NewMetricsService(metricsimpl.NewMetricsState())
+	counters := metricsimpl.NewMetricsService(metrics_config.MetricsConfig{}, modules.SchildCore{}, metricsimpl.NewMetricsState())
 	if err := e.Connect(modules.BuiltModules{e, counters}); err != nil {
 		t.Fatal(err)
 	}

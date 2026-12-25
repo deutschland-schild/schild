@@ -47,17 +47,17 @@ func writeSite(t *testing.T, extra string) *testSite {
 node_name: plugin-test
 listen:
   proxy: %q
-  metrics: %q
 upstream:
   url: "http://127.0.0.1:9"
 storage:
   path: %s
-%s`, testport.Free(t), s.metrics,
+%s`, testport.Free(t),
 		filepath.Join(dir, "data"), extra)
 	if err := os.WriteFile(s.cfgPath, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	dashboardAt(t, s.cfgPath, s.dash)
+	metricsAt(t, s.cfgPath, s.metrics)
 	return s
 }
 
@@ -67,6 +67,12 @@ storage:
 func dashboardAt(t *testing.T, path, addr string) {
 	t.Helper()
 	settingsAt(t, path, "dashboard", fmt.Sprintf(`{"listen": %q}`, addr))
+}
+
+// metricsAt is the address of the metrics, as dashboardAt has that of the dashboard.
+func metricsAt(t *testing.T, path, addr string) {
+	t.Helper()
+	settingsAt(t, path, "metrics", fmt.Sprintf(`{"listen": %q}`, addr))
 }
 
 // settingsAt are the settings of a module, as dashboardAt has those of the dashboard.

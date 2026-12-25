@@ -12,7 +12,7 @@ features that a build can leave out.
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | Mechanism only: what runs a gateway, whatever its modules do. `internal/core` itself reads `schild.yaml`, takes the modules through their steps, opens `listen.metrics` and `listen.health`, and puts a reload in force. Below it lie what the core and its modules know of each other (`modules`), the config of Caddy for one application and the modules of the build (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), how a Caddy module finds the gateway of its config (`gateway_of_config`), what outlives a reload (`state_pool`), the commands to a running gateway (`host_commands`) and the command line (`command_line`) |
+| `core/` | Mechanism only: what runs a gateway, whatever its modules do. `internal/core` itself reads `schild.yaml`, takes the modules through their steps, opens `listen.health`, and puts a reload in force. Below it lie what the core and its modules know of each other (`modules`), the config of Caddy for one application and the modules of the build (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), how a Caddy module finds the gateway of its config (`gateway_of_config`), what outlives a reload (`state_pool`), the commands to a running gateway (`host_commands`) and the command line (`command_line`) |
 | `feature/` | One folder for each capability, see below |
 | `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
@@ -265,7 +265,6 @@ column one module that has it.
 | `modules.ChecksChangedSettings` | service | Refuses the new config when what people changed does not fit it. At a reload, after `Load`, right before the new modules take over | `behaviour` |
 | `modules.UsesSettings` | service | Prepares the settings in force. Between `Load` and `Start` | `behaviour` |
 | `modules.TakesRequests` | service | Takes the requests of the websites. `TakeOver` between `Load` and `Start`, `Ready` whenever somebody asks `/readyz` | `hot_path` |
-| `modules.ProvidesMetricsHandler` | service | Answers on `listen.metrics`. Once, after the first `Start`, when the core opens the port | `metrics` |
 | `modules.RecordsAppliedConfig` | service | Notes which config came into force. After a start and after each reload | `audit_log` |
 | `modules.PausesChangesDuringReload` | service | Lets no change of its own happen during a reload. Before the checks, and again after the swap or the refusal | `accesslock` |
 | `modules.LoadsSiteBlocks` | service | Says whether its site blocks change right now, and a reload is refused as long as they do. At a reload, before the checks | `dynamic_routes` |

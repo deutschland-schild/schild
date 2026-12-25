@@ -43,7 +43,7 @@
 # network set listen of the module dashboard (JSON config of Caddy) to
 # 0.0.0.0:8788 and publish it on loopback only (-p 127.0.0.1:8788:8788), never
 # on a public address. The HEALTHCHECK
-# asks http://127.0.0.1:9101/readyz; if you move listen.metrics, override it.
+# asks http://127.0.0.1:9101/readyz; if you move metrics.listen, override it.
 # In ingress mode (ingress.caddyfile) also mount the Caddy storage and the log
 # directories the Caddyfile writes to.
 #

@@ -22,6 +22,9 @@ func (h *Harness) setModuleSettings(o Options, geoDatabase string) {
 		}
 		h.ownSettings["waf"] = rules
 	}
+	if o.Without != "schild.metrics" {
+		h.ownSettings["metrics"] = fmt.Sprintf(`{"listen": %q}`, h.MetricsAddr)
+	}
 	if h.AgentAddr != "" {
 		h.ownSettings["agentapi"] = fmt.Sprintf(`{"listen": %q}`, h.AgentAddr)
 	}

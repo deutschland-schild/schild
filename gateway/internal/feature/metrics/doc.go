@@ -1,6 +1,6 @@
 // Package metrics shows how the gateway does as numbers for Prometheus (schild_*).
 //
-// The operator reads them at /metrics on the listener listen.metrics. No label carries data
+// The operator reads them at /metrics on a listener of the module (metrics.listen). No label carries data
 // of a visitor: no IP address, no path and no user agent.
 //
 // # API
@@ -28,6 +28,8 @@
 //     zero looks like a restart to Prometheus.
 //   - A state that outlives a reload takes the counters from its first config only: they
 //     are the same in every other one, and requests already use them.
-//   - The core opens the listener: /healthz and /readyz are on it too, and stay in a build
-//     without this module. /metrics is not found there.
+//   - /healthz and /readyz are on the listener too: the health check of the image asks there. A
+//     build without this module has them on the health listener of the core only.
+//   - Load opens the port, so an address in use refuses a start and a reload. During a reload
+//     both configs may have it (own_listener).
 package metrics

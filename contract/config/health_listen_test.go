@@ -12,7 +12,6 @@ config_version: 0
 node_name: edge-1
 listen:
   proxy: "0.0.0.0:8080"
-  metrics: "127.0.0.1:9101"
   health: "0.0.0.0:8081"
 upstream:
   url: "http://127.0.0.1:3000"
@@ -43,10 +42,6 @@ upstream:
 		name string
 		yaml string
 	}{
-		{
-			name: "equals_metrics",
-			yaml: "config_version: 0\nnode_name: edge-1\nlisten:\n  health: \"127.0.0.1:9101\"\nupstream:\n  url: \"http://127.0.0.1:3000\"\n",
-		},
 		{
 			name: "equals_proxy",
 			yaml: "config_version: 0\nnode_name: edge-1\nlisten:\n  health: \"0.0.0.0:8080\"\nupstream:\n  url: \"http://127.0.0.1:3000\"\n",

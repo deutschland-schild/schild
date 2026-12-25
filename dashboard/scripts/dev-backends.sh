@@ -127,13 +127,14 @@ write_config() {
         "config_version": 0,
         "profile": "production",
         "node_name": "dev-shop",
-        "listen": { "proxy": "127.0.0.1:${b}080", "metrics": "127.0.0.1:${b}101" },
+        "listen": { "proxy": "127.0.0.1:${b}080" },
         "upstream": { "url": "http://127.0.0.1:${b}081", "timeout_ms": 30000 },
         "ingress": { "trusted_proxies": ["127.0.0.1/32"], "client_ip_headers": ["X-Forwarded-For"] },
         "storage": { "path": "$dir/data/client" }
       },
       "modules": {
         "dashboard": { "listen": "127.0.0.1:${b}788" },
+        "metrics": { "listen": "127.0.0.1:${b}101" },
         "geo": { "db_path": "$c/geo.mmdb" },
         "storage": { "retention": { "raw_ip_days": 7, "events_days": 14 } },
         "waf": { "crs": { "state": "detect" }, "crowdsec": { "state": "detect" }, "local": { "state": "detect" } }

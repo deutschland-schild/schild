@@ -22,7 +22,6 @@
 //     to know.
 //   - TakesRequests: who takes the requests of the websites, and whether it is ready.
 //   - ReloadsOnSignal: who reads files again after SIGHUP.
-//   - ProvidesMetricsHandler: who answers on listen.metrics.
 //   - UsesSettings: who prepares the settings of the core.
 //   - ProvidesOwnListener, ChecksOwnListener: what it opens, and whether that would work.
 //

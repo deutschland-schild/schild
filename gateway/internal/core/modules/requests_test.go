@@ -14,9 +14,11 @@ func TestNobodyTakesRequestsIsNeverReady(t *testing.T) {
 	if modules.NobodyTakesRequests.Ready() {
 		t.Error("ready, and nobody checks the requests")
 	}
-	answer := httptest.NewRecorder()
-	modules.NoMetricsHandler.MetricsHandler().ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/metrics", nil))
-	if answer.Code != http.StatusNotFound {
-		t.Errorf("/metrics without its module answers %d", answer.Code)
+	for path, want := range map[string]int{"/readyz": 503, "/health": 503, "/healthz": 200, "/metrics": 404} {
+		answer := httptest.NewRecorder()
+		modules.HealthHandler(func() modules.TakesRequests { return modules.NobodyTakesRequests }).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, path, nil))
+		if answer.Code != want {
+			t.Errorf("%s answers %d, want %d", path, answer.Code, want)
+		}
 	}
 }

@@ -168,17 +168,17 @@ func TestAdaptedSiteServes(t *testing.T) {
 			t.Setenv("SCHILD_DATA_DIR", dir)
 			_, port, _ := net.SplitHostPort(addr)
 			site := "config_version: 0\nnode_name: t\n"
-			listen := fmt.Sprintf("metrics: %q", testport.Free(t))
 			dashboardAt(t, filepath.Join(dir, "schild.yaml"), testport.Free(t))
+			metricsAt(t, filepath.Join(dir, "schild.yaml"), testport.Free(t))
 			if mode == "proxy" {
-				site += fmt.Sprintf("listen: {proxy: %q, %s}\nupstream: {url: %q}\n", addr, listen, backend.URL)
+				site += fmt.Sprintf("listen: {proxy: %q}\nupstream: {url: %q}\n", addr, backend.URL)
 			} else {
 				cf := filepath.Join(dir, "Caddyfile")
 				text := fmt.Sprintf("{\n\tauto_https off\n}\nhttp://a.example.test:%s {\n\tschild\n\treverse_proxy %s\n}\n", port, strings.TrimPrefix(backend.URL, "http://"))
 				if err := os.WriteFile(cf, []byte(text), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				site += fmt.Sprintf("listen: {%s}\ningress: {caddyfile: %s}\n", listen, cf)
+				site += fmt.Sprintf("ingress: {caddyfile: %s}\n", cf)
 			}
 			cfg, err := adaptSite(t, filepath.Join(dir, "schild.yaml"), []byte(site))
 			if err != nil {
@@ -269,7 +269,7 @@ func TestAdapterRefusesSiteOnOwnListener(t *testing.T) {
 	}
 	ingress := "ingress: {caddyfile: " + cf + "}\n"
 	for own, site := range map[string]string{
-		"listen.metrics 127.0.0.1:9555":  "listen: {proxy: \":9555\", metrics: \"127.0.0.1:9555\"}\nupstream: {url: \"http://127.0.0.1:9\"}\n",
+		"metrics.listen 127.0.0.1:9101":  "listen: {proxy: \":9101\"}\nupstream: {url: \"http://127.0.0.1:9\"}\n",
 		"listen.health 127.0.0.1:9555":   ingress + "listen: {health: \"127.0.0.1:9555\"}\n",
 		"agentapi.listen 127.0.0.1:8789": "ingress: {caddyfile: " + onAgentAPI + "}\n",
 		"":                               ingress,
@@ -288,17 +288,17 @@ func TestSiteOnTheAddressOfTheDashboard(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	path, cf := filepath.Join(dir, "schild.yaml"), filepath.Join(dir, "Caddyfile")
-	free, metrics := testport.Free(t), testport.Free(t)
+	free := testport.Free(t)
 	_, port, _ := net.SplitHostPort(free)
 	const head = "config_version: 0\nnode_name: t\n"
 	ingress := func(site string) string {
 		if err := os.WriteFile(cf, []byte("http://shop.example:"+site+" {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		return head + fmt.Sprintf("ingress: {caddyfile: %s}\nlisten: {metrics: %q}\n", cf, metrics)
+		return head + fmt.Sprintf("ingress: {caddyfile: %s}\n", cf)
 	}
 	proxy := func(port string) string {
-		return head + fmt.Sprintf("listen: {proxy: \":%s\", metrics: %q}\nupstream: {url: \"http://127.0.0.1:9\"}\n", port, metrics)
+		return head + fmt.Sprintf("listen: {proxy: \":%s\"}\nupstream: {url: \"http://127.0.0.1:9\"}\n", port)
 	}
 	for mode, site := range map[string]func(port string) string{"ingress": ingress, "proxy": proxy} {
 		_, err := adaptSite(t, filepath.Join(dir, "elsewhere.yaml"), []byte(site("8788")))

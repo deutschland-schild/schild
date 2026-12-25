@@ -62,7 +62,7 @@ example.com {
 
 The schild.yaml is the same file `schild run` reads: `storage.path` (data
 directory with `schild.db`), `waf` (limits for requests), `retention`,
-`listen.metrics` (default `127.0.0.1:9101`). The settings of the modules are not in
+`metrics.listen` (default `127.0.0.1:9101`). The settings of the modules are not in
 it, see "Settings of the modules". Its
 `listen.proxy` and `upstream` are not used in the plugin: Caddy serves the
 sites; the `reverse_proxy` in the site block (not `upstream.url`) names the
@@ -158,7 +158,7 @@ directory. Every Caddy config that uses the directory holds one reference:
 - `caddy reload` **keeps** the running instance: same gate, no reset of
   counters, no second SQLite handle. Changed settings of the schild.yaml are
   taken over into it.
-- For now, some settings are only read at a start (`listen.metrics`, limits, the modules
+- For now, some settings are only read at a start (limits, the modules
   `cluster`, `monitoring` and `waf`, which modules run, and others). A reload that changes one of them is refused
   and names it: restart Caddy to apply it.
 - While an access lock or the maintenance mode is on, `caddy reload` is

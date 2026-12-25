@@ -35,6 +35,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"      // the module schild.dashboard
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"       // the handler and the directive
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/caddymodule"        // the module schild.metrics
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"     // the module schild.monitoring
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"        // the module schild.storage
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"            // the module schild.waf
@@ -80,10 +81,10 @@ func writeIngress(t *testing.T, hosts ...string) *ingressSite {
 	t.Setenv("SCHILD_DATA_DIR", s.dir)
 	s.caddyfile, s.yaml = filepath.Join(s.dir, "Caddyfile"), filepath.Join(s.dir, "schild.yaml")
 	s.write(s.caddyfile, s.text(hosts...))
-	s.write(s.yaml, fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {metrics: %q}\ningress: {caddyfile: %s}\n",
-		testport.Free(t), s.caddyfile))
+	s.write(s.yaml, fmt.Sprintf("config_version: 0\nnode_name: t\ningress: {caddyfile: %s}\n", s.caddyfile))
 	s.dash = testport.Free(t)
 	dashboardAt(t, s.yaml, s.dash)
+	metricsAt(t, s.yaml, testport.Free(t))
 	return s
 }
 

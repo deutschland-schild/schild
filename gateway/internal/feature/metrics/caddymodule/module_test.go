@@ -4,6 +4,7 @@ package caddymodule_test
 
 import (
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -61,7 +62,7 @@ func TestCountersOutliveAReload(t *testing.T) {
 	}
 }
 
-// A build without the module serves its websites, and the checks of its health stay.
+// A build without the module serves its websites, and the health listener stays.
 func TestBuildWithoutMetrics(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Without: "schild.metrics"})
 	if got := h.Visit("GET", "/", "203.0.113.77", "", ""); got.StatusCode != http.StatusOK {
@@ -76,7 +77,7 @@ func TestBuildWithoutMetrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := apptest.FreeAddr(t)
-	if err := os.WriteFile(path, []byte(strings.Replace(string(yaml), `metrics: "127.0.0.1:0"`, `metrics: "`+addr+`"`, 1)), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(strings.Replace(string(yaml), "listen:\n", "listen:\n  health: \""+addr+"\"\n", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	only := map[string]modules.SchildServiceFactory{"schild.hot_path": caddyplugin.Modules()["schild.hot_path"], "schild.storage": caddyplugin.Modules()["schild.storage"], "schild.waf": caddyplugin.Modules()["schild.waf"]}
@@ -94,4 +95,40 @@ func TestBuildWithoutMetrics(t *testing.T) {
 	if status, _ := get(t, "http://"+addr+"/healthz"); status != http.StatusOK {
 		t.Errorf("GET /healthz: %d", status)
 	}
+}
+
+// An address in use refuses a start and a reload, and the gateway that runs keeps its own. A
+// reload can move the listener.
+func TestListenerFollowsAReload(t *testing.T) {
+	h := apptest.New(t, apptest.Options{Listeners: true})
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = taken.Close() }()
+	listen := func(addr string) error {
+		h.ModuleSettings["metrics"] = `{"listen": "` + addr + `"}`
+		_, err := h.Reload()
+		return err
+	}
+	if err := listen(taken.Addr().String()); err == nil || !strings.Contains(err.Error(), "metrics.listen") {
+		t.Fatalf("an address in use: %v", err)
+	}
+	if status, _ := get(t, "http://"+h.MetricsAddr+"/readyz"); status != http.StatusOK {
+		t.Fatalf("after the refused reload: %d", status)
+	}
+	next := apptest.FreeAddr(t)
+	if err := listen(next); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := get(t, "http://"+next+"/metrics"); status != http.StatusOK {
+		t.Errorf("GET /metrics at the new address: %d", status)
+	}
+	h.WaitFor("the old port to close", func() bool {
+		c, err := net.Dial("tcp", h.MetricsAddr)
+		if err == nil {
+			_ = c.Close()
+		}
+		return err != nil
+	})
 }

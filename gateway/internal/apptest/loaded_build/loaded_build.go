@@ -44,7 +44,7 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	address := testport.Free(t)
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: %q}\n", address, testport.Free(t), backend.URL)
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: %q}\n", address, backend.URL)
 	adapted, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {
 		t.Fatal(err)
@@ -57,6 +57,7 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 	for name, own := range map[string]any{
 		"agentapi":  map[string]any{"listen": testport.Free(t)},
 		"dashboard": map[string]any{"listen": testport.Free(t)},
+		"metrics":   map[string]any{"listen": testport.Free(t)},
 		"waf":       map[string]any{"crowdsec": map[string]any{"auto_update": false}},
 	} {
 		if caddyplugin.Modules()["schild."+name] != nil {

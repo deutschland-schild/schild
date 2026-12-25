@@ -29,7 +29,7 @@ func TestABuildWithoutTheStorageIsRefused(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Setenv("SCHILD_DATA_DIR", dir)
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q, metrics: %q}\nupstream: {url: \"http://127.0.0.1:9\"}\n", testport.Free(t), testport.Free(t))
+	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: \"http://127.0.0.1:9\"}\n", testport.Free(t))
 	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
 	if err != nil {
 		t.Fatal(err)
