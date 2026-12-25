@@ -317,3 +317,30 @@ func TestJetStreamCountsWhatArrived(t *testing.T) {
 		t.Errorf("%v records sent and %v dropped, want 2 and 3", sent, dropped)
 	}
 }
+
+// TestStopInterruptsASilentServer: a server that takes the connection and says nothing holds up
+// Stop no longer than a sink may take, and what is lost is counted by then.
+func TestStopInterruptsASilentServer(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	e, err := NewExportService(config.ExportConfig{NATS: config.NATSConfig{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, TimeoutMS: 30_000}}, "gw-1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := connectToMetrics(t, e)
+	e.Start()
+	e.OnEventsStored([]*stored_events.EventRow{{ID: "ev", Time: time.Now(), Type: "schild.request.blocked.v1"}})
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	begin := time.Now()
+	e.drainQueuesAndClose(ctx)
+	if took := time.Since(begin); took > 900*time.Millisecond {
+		t.Errorf("took %v", took)
+	}
+	if n := testutil.ToFloat64(m.ExportDropped.WithLabelValues("nats")); n != 1 {
+		t.Errorf("%v records counted as dropped, want 1", n)
+	}
+}

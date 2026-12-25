@@ -216,7 +216,7 @@ func (s *OTLPSink) buildPayload(batch []export_record.ExportRecord) otlpExportLo
 }
 
 // Connect has nothing to do: each batch is an HTTP request of its own.
-func (s *OTLPSink) Connect() {}
+func (s *OTLPSink) Connect(context.Context) {}
 
 func (s *OTLPSink) Send(ctx context.Context, batch []export_record.ExportRecord) (sent int, err error) {
 	raw, err := json.Marshal(s.buildPayload(batch))

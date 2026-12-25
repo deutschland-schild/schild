@@ -179,6 +179,9 @@ func (e *ExportService) enqueueForAllSinks(record export_record.ExportRecord) {
 // stopWait is how long Stop waits for the sinks.
 const stopWait = 5 * time.Second
 
+// giveUpWait is how long Stop then waits for them to give up and count what is lost.
+const giveUpWait = time.Second
+
 // Stop sends what is queued, for stopWait at most.
 func (e *ExportService) Stop() {
 	ctx, cancel := context.WithTimeout(context.Background(), stopWait)
@@ -210,6 +213,11 @@ func (e *ExportService) drainQueuesAndClose(ctx context.Context) {
 	select {
 	case <-done:
 	case <-ctx.Done():
+		e.cancelSending()
+		select {
+		case <-done:
+		case <-time.After(giveUpWait):
+		}
 	}
 }
 
@@ -220,7 +228,7 @@ func (w *exportSinkWorker) run(ctx context.Context) {
 			ratelog.Warn(w.log, "export sink close", "sink", w.sink.Name(), "err", err)
 		}
 	}()
-	w.sink.Connect()
+	w.sink.Connect(ctx)
 	flushTicker := time.NewTicker(w.flushInterval)
 	defer flushTicker.Stop()
 	pendingRecords := make([]export_record.ExportRecord, 0, w.maxBatchSize)

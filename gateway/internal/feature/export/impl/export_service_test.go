@@ -203,8 +203,8 @@ type blockingSink struct {
 	sent  int
 }
 
-func (b *blockingSink) Name() string { return b.name }
-func (b *blockingSink) Connect()     {}
+func (b *blockingSink) Name() string            { return b.name }
+func (b *blockingSink) Connect(context.Context) {}
 func (b *blockingSink) Send(ctx context.Context, batch []export_record.ExportRecord) (int, error) {
 	select {
 	case <-b.block:

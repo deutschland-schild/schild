@@ -20,8 +20,8 @@ import (
 type ExportSink interface {
 	Name() string
 	// Connect opens a connection that Send would open otherwise. It logs a
-	// failure, and Send tries again.
-	Connect()
+	// failure, and Send tries again. It gives up when ctx ends.
+	Connect(ctx context.Context)
 	// Send delivers the records in their order. After an error, sent is how
 	// many from the front of batch have arrived for sure.
 	Send(ctx context.Context, batch []export_record.ExportRecord) (sent int, err error)

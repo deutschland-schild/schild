@@ -96,8 +96,8 @@ func NewNATSSink(cfg config.NATSConfig, gatewayNodeID string, log *slog.Logger) 
 
 // Connect connects at the start, so that a wrong address is in the log before the
 // first event.
-func (s *NATSSink) Connect() {
-	if err := s.ensureConnected(); err != nil {
+func (s *NATSSink) Connect(ctx context.Context) {
+	if err := s.ensureConnected(ctx); err != nil {
 		ratelog.Warn(s.log, "nats export initial connect failed (will retry on send)", "err", err)
 	}
 }
@@ -106,13 +106,13 @@ func (s *NATSSink) NameGateway(gatewayNodeID string) { s.gatewayNodeID = gateway
 
 func (s *NATSSink) Name() string { return "nats" }
 
-func (s *NATSSink) ensureConnected() error {
+func (s *NATSSink) ensureConnected(ctx context.Context) error {
 	s.connectionLock.Lock()
 	defer s.connectionLock.Unlock()
 	if s.connection != nil && !s.connection.IsClosed() {
 		return nil
 	}
-	connection, err := nats.Connect(s.serverURLs, append(slices.Clone(s.connectOptions), nats.Name("schild-"+s.gatewayNodeID))...)
+	connection, err := connectUntil(ctx, s.serverURLs, append(slices.Clone(s.connectOptions), nats.Name("schild-"+s.gatewayNodeID))...)
 	if err != nil {
 		return err
 	}
@@ -127,6 +127,30 @@ func (s *NATSSink) ensureConnected() error {
 		s.jetStream = jetStream
 	}
 	return nil
+}
+
+// connectUntil is nats.Connect that gives up when ctx ends: nats.go takes no context there.
+func connectUntil(ctx context.Context, serverURLs string, options ...nats.Option) (*nats.Conn, error) {
+	type result struct {
+		connection *nats.Conn
+		err        error
+	}
+	connected := make(chan result, 1)
+	go func() {
+		connection, err := nats.Connect(serverURLs, options...)
+		connected <- result{connection, err}
+	}()
+	select {
+	case r := <-connected:
+		return r.connection, r.err
+	case <-ctx.Done():
+		go func() { // nats.Timeout ends it
+			if r := <-connected; r.connection != nil {
+				r.connection.Close()
+			}
+		}()
+		return nil, ctx.Err()
+	}
 }
 
 func (s *NATSSink) subject(record export_record.ExportRecord) string {
@@ -174,7 +198,7 @@ func shortEventType(evType string) string {
 }
 
 func (s *NATSSink) Send(ctx context.Context, batch []export_record.ExportRecord) (sent int, err error) {
-	if err := s.ensureConnected(); err != nil {
+	if err := s.ensureConnected(ctx); err != nil {
 		return 0, err
 	}
 	s.connectionLock.Lock()
@@ -211,7 +235,9 @@ func (s *NATSSink) Send(ctx context.Context, batch []export_record.ExportRecord)
 			return 0, err
 		}
 	}
-	if err := connection.FlushTimeout(s.cfg.Timeout()); err != nil {
+	flushContext, cancel := context.WithTimeout(ctx, s.cfg.Timeout())
+	defer cancel()
+	if err := connection.FlushWithContext(flushContext); err != nil {
 		return 0, err
 	}
 	return len(batch), nil
