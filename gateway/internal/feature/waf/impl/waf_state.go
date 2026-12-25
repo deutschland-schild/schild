@@ -53,6 +53,8 @@ type WAFState struct {
 	// hits and times are counted since the start.
 	hits  *ruleHits
 	times *inspectionTimes
+	// ownStates follow the config that runs.
+	ownStates *ownStatesOfWebsites
 	// nil until load
 	*registry.RuleRegistry
 	*rule_exceptions.RuleExceptions
@@ -70,7 +72,7 @@ type WAFState struct {
 
 // NewWAFState has no rules until load.
 func NewWAFState(c modules.SchildCore) *WAFState {
-	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), core: c, hubExchange: NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
+	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), ownStates: &ownStatesOfWebsites{running: c.Websites}, core: c, hubExchange: NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
 	s.inspector = request_inspection.NewInspector(s)
 	s.rulesOfGroup = newRulesOfGroup(s.buildStoredRules, c.Log)
 	return s
@@ -92,7 +94,7 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, stored s
 	s.Composer.UseMetrics(s.metrics)
 	start := time.Now()
 	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Audit: auditLog, SettingsChanged: stored.RecordSettings, Events: eventLog, Log: c.Log,
-		Mode: func() string { return c.Settings.Mode() }, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, Websites: c.Websites})
+		Mode: func() string { return c.Settings.Mode() }, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OwnStates: s.ownStates.OfRunningWebsites})
 	if err != nil {
 		return err
 	}
@@ -151,6 +153,11 @@ func (s *WAFState) Instance() waf.Instance {
 		return inst
 	}
 	return nil // and no interface around a nil pointer
+}
+
+// OwnStates are the states that the website sets itself in its site block.
+func (s *WAFState) OwnStates(website string) rules.WebsiteStates {
+	return s.ownStates.OfRunningWebsites()[website]
 }
 
 // Released says whether the operator released client from source.

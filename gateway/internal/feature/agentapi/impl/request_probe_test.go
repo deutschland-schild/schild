@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -139,7 +138,7 @@ func TestAgentRequestTestRefusals(t *testing.T) {
 func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 	a := blockAgent(t, "autoblock")
 	shop := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
-	shop.Rules = map[string]rules.WebsiteStates{"shop.example": {CRS: rules.StateDetect}}
+	shop.SchildBlocks = map[string][]json.RawMessage{"shop.example": {json.RawMessage(`{"rules":{"crs":"detect"}}`)}}
 	a.h.Gateway.UseWebsites(shop)
 	read := a.token(contractapi.ScopeAgentRead, "")
 	if res := testSample(t, a, read); res.WouldBlock || res.Anomaly == 0 {
@@ -155,7 +154,7 @@ func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 func TestAgentTestDropsMatchesOfAnOffRepository(t *testing.T) {
 	a := blockAgent(t, "autoblock")
 	shop := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
-	shop.Rules = map[string]rules.WebsiteStates{"shop.example": {CRS: rules.StateOff}}
+	shop.SchildBlocks = map[string][]json.RawMessage{"shop.example": {json.RawMessage(`{"rules":{"crs":"off"}}`)}}
 	a.h.Gateway.UseWebsites(shop)
 	read := a.token(contractapi.ScopeAgentRead, "")
 	res := testSample(t, a, read)

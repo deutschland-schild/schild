@@ -1,7 +1,8 @@
 package modules
 
 import (
-	"github.com/deutschland-schild/schild/contract/rules"
+	"encoding/json"
+
 	"github.com/deutschland-schild/schild/contract/websites"
 )
 
@@ -19,9 +20,13 @@ type WebsitesOfConfig struct {
 	// Err says why a block is no website, or why the one website "default" stands for all:
 	// the gateway serves and counts all the same.
 	Err error
-	// Rules are the states the websites set themselves for the rule repositories, by their
-	// id (contracts/website-scope.md section 3).
-	Rules map[string]rules.WebsiteStates
+	// SchildBlocks are the settings in `schild { ... }`, by the id of the website, as JSON
+	// that the core does not read: a module takes its own out of them. A website has one for
+	// each `schild` with settings in its site blocks, in no order. Those of a site block
+	// without a website are under "". The name is not in them, it is the id.
+	//
+	// Every module sees all of them, so no setting there may be a secret.
+	SchildBlocks map[string][]json.RawMessage
 }
 
 // NewWebsitesOfConfig are the websites of in. A block that is an error on its own is left

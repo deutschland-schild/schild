@@ -55,10 +55,16 @@ func (m *WAFServiceFactory) EvalTimeout() time.Duration {
 	return time.Duration(m.EvalTimeoutMS) * time.Millisecond
 }
 
+// CheckCaddyConfig refuses states of the rule repositories that no website can have.
+func (*WAFServiceFactory) CheckCaddyConfig(_, _ []byte, of modules.CaddyConfigFor) ([]string, error) {
+	return nil, impl.CheckCaddyConfig(of)
+}
+
 func (*WAFServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks() }
 
 var (
 	_ modules.SchildServiceFactory      = (*WAFServiceFactory)(nil)
+	_ modules.ChecksCaddyConfig         = (*WAFServiceFactory)(nil)
 	_ caddy.Provisioner                 = (*WAFServiceFactory)(nil)
 	_ caddy.Validator                   = (*WAFServiceFactory)(nil)
 	_ preflight.ProvidesPreflightChecks = (*WAFServiceFactory)(nil)

@@ -138,7 +138,7 @@ func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
 	if code, _ := apptest.GetHost(t, "http://"+h.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "a.example:"+port); code != 200 {
 		t.Errorf("a.example: %d, want the request passed", code)
 	}
-	if s := h.Gateway.Websites().Rules["a.example"].InForce(rules.RepoCRS, h.Module[*impl.WAFService]().State(rules.RepoCRS)); s != rules.StateOff {
+	if s := h.Module[*impl.WAFService]().OwnStates("a.example").InForce(rules.RepoCRS, h.Module[*impl.WAFService]().State(rules.RepoCRS)); s != rules.StateOff {
 		t.Errorf("state of crs on a.example: %q, want off", s)
 	}
 	// The view says both: what the website set, and that it does nothing.
@@ -175,6 +175,14 @@ func TestReloadChangesTheRulesOfAWebsite(t *testing.T) {
 	}
 	if code := visit("a.example"); code != 200 {
 		t.Errorf("a.example detects after the reload: %d, want the request passed", code)
+	}
+	// Two that differ for one website are refused, and what runs stays.
+	named := strings.Replace(withRules(apptest.ThreeWebsites, "a.example", "crs detect", "b.example", "crs off"), "\tschild {\n", "\tschild {\n\t\tname one\n", 2)
+	if err := reload(named); err == nil || !strings.Contains(err.Error(), "module schild.waf: caddyfile: the website one has two different") {
+		t.Errorf("two different rules of one website: %v, want them refused", err)
+	}
+	if code := visit("a.example"); code != 200 {
+		t.Errorf("a.example after the refused reload: %d, want the request passed as before", code)
 	}
 	if err := reload(apptest.ThreeWebsites); err != nil {
 		t.Fatal(err)

@@ -90,7 +90,7 @@ func (f ConfigFor) CheckCaddyfile(text []byte, added SiteBlocksOfModules) (*Chec
 		if n.Ingress.JSON, err = BindWebsites(n.Ingress.JSON, n.Websites.Set); err != nil {
 			return n, err
 		}
-		if n.Websites.Rules, err = rulesOfWebsites(n.Ingress.JSON); err != nil {
+		if n.Websites.SchildBlocks, err = schildBlocksOf(n.Ingress.JSON); err != nil {
 			return n, err
 		}
 	}

@@ -59,5 +59,8 @@
 //     and its temporary files until it has really stopped. So abandoned work never adds up.
 //   - WAFState.Finished: counts the hits of each rule and the time of the inspection, once for
 //     each request, when it has ended. The counts are in memory and begin with the process.
+//   - A website can have states of its own (`rules` in its site block). They come with the
+//     websites of the config that runs, so both change together. A repository the
+//     gateway has off stays off everywhere.
 //   - WAFState holds all of this and outlives a reload, so the rules are not compiled again.
 package waf

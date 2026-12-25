@@ -172,7 +172,7 @@ func (s *DashboardService) ownCRSState(website string) rules.State {
 	if state, _ := waf.CRSInForce(s.wafRules); state == rules.StateOff {
 		return rules.State{}
 	}
-	return s.runningWebsites().Rules[website].CRS
+	return s.wafRules.OwnStates(website).CRS
 }
 
 func (s *DashboardService) summary(source string, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {

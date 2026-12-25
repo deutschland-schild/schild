@@ -15,7 +15,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
@@ -65,9 +64,9 @@ type RuleRegistryOptions struct {
 	// of that window.
 	Hits       func(now time.Time) (map[string]int64, int64)
 	CRSVersion string
-	// Websites are the websites of the config that runs, with the states a website sets of
-	// its own (FEAT-02, FEAT-04).
-	Websites func() *modules.WebsitesOfConfig
+	// OwnStates are the states that websites of the config that runs set of their own, by the
+	// id of the website (FEAT-02, FEAT-04).
+	OwnStates func() map[string]rules.WebsiteStates
 	// Hub are the options of the crowdsec source; Store, Settings, Events,
 	// Log, Now, Builder and Decisions are set here.
 	Hub waf_crowdsec.Options
@@ -289,7 +288,7 @@ func (r *RuleRegistry) Effect(website string, repository rules.Repository, id in
 	default:
 		return rules.Rule{Status: rules.StatusActive, Effect: rules.EffectDetect}
 	}
-	in.Mode, in.State, in.Now = mode, r.options.Websites().Rules[website].InForce(repository, r.State(repository)), now.Unix()
+	in.Mode, in.State, in.Now = mode, r.options.OwnStates()[website].InForce(repository, r.State(repository)), now.Unix()
 	return rules.Compute(in)
 }
 
@@ -372,14 +371,14 @@ func countStatus(c *ruleset.Counts, status string) {
 // repository in their site block, in the order of their ids, with what the
 // repository does there: off while the gateway has it off.
 func (r *RuleRegistry) websiteStates(repository rules.Repository, mode string) []ruleset.WebsiteState {
-	websites := r.options.Websites()
+	websites := r.options.OwnStates()
 	var out []ruleset.WebsiteState
-	for _, id := range slices.Sorted(maps.Keys(websites.Rules)) {
-		own := websites.Rules[id].State(repository)
+	for _, id := range slices.Sorted(maps.Keys(websites)) {
+		own := websites[id].State(repository)
 		if own.IsZero() {
 			continue
 		}
-		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(websites.Rules[id].InForce(repository, r.State(repository)), mode).Effect})
+		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(websites[id].InForce(repository, r.State(repository)), mode).Effect})
 	}
 	return out
 }

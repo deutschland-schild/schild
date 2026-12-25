@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -153,6 +154,37 @@ func BindWebsites(cfgJSON []byte, set *websites.Set) ([]byte, error) {
 		}
 	}
 	return json.Marshal(m)
+}
+
+// schildBlocksOf are the settings in the `schild { ... }` of the site blocks, for
+// WebsitesOfConfig.SchildBlocks. In cfgJSON the websites are bound (BindWebsites).
+func schildBlocksOf(cfgJSON []byte) (map[string][]json.RawMessage, error) {
+	var config struct {
+		Apps struct {
+			HTTP map[string]any `json:"http"`
+		} `json:"apps"`
+	}
+	if err := json.Unmarshal(cfgJSON, &config); err != nil {
+		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
+	}
+	blocks := map[string][]json.RawMessage{}
+	var failed error
+	eachHandler(config.Apps.HTTP, func(handler map[string]any) {
+		if handler["handler"] != "schild" {
+			return
+		}
+		website, _ := handler["website"].(string)
+		settings := maps.Clone(handler)
+		delete(settings, "handler")
+		delete(settings, "website")
+		if len(settings) == 0 {
+			return
+		}
+		block, err := json.Marshal(settings)
+		failed = errors.Join(failed, err)
+		blocks[website] = append(blocks[website], block)
+	})
+	return blocks, failed
 }
 
 // bindServer is BindWebsites for one server. withNames: a website of the config has a name.

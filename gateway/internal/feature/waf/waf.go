@@ -23,6 +23,9 @@ type Rules interface {
 	WAF
 	// State is the state in force of a repository: off, detect or block.
 	State(repository rules.Repository) rules.State
+	// OwnStates are the states that the website sets itself in its site block. Where it sets
+	// none, that of the gateway is in force.
+	OwnStates(website string) rules.WebsiteStates
 	// CRSSettings are the values in force of the OWASP CRS.
 	CRSSettings() ruleset.CRSSettings
 	// SettingsText names all settings in force: it is another text when one of them is

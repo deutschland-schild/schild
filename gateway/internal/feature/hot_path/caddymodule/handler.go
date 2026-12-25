@@ -54,8 +54,8 @@ type Handler struct {
 	Website string `json:"website,omitempty"`
 
 	// Rules are the states of the rule repositories on this website, from `rules` of the
-	// directive. The core reads them for the whole website (WebsitesOfConfig.Rules): a
-	// handler that names none is no exception.
+	// directive. The module schild.waf reads them for the whole website
+	// (WebsitesOfConfig.SchildBlocks): a handler that names none is no exception.
 	Rules rules.WebsiteStates `json:"rules,omitzero"`
 
 	gateway *gateway_of_config.Gateway
