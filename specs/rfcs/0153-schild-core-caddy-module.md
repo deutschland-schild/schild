@@ -502,7 +502,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] systemd unit, container image and quickstart read the Caddyfile; the quickstart has run with Docker
 - [ ] The packages and the install scripts are adapted, but `mise run //gateway:package:test` has not run since the Caddyfile became the only config
 - [x] The test lab and the measurement harnesses write a Caddyfile; the group harness has run
-- [ ] The stacks of the test lab (smoke of t0 and t1) once more with the Caddyfile. They last ran before phase 5
+- [x] The stacks of the test lab with the Caddyfile: smoke of t0 and t1, the agents and every dashboard in the browser pass (2026-12-25). The lab chain is left out (D72)
 - [x] User docs, changelog. The old and the new keys stand side by side there; nothing translates an old file
 - [x] Feature specs, `ARCHITECTURE.md`, ADR-0018 for the runtime. ADR-0014 stays in force for the order of the directive and the refusal of unprotected backends
 
