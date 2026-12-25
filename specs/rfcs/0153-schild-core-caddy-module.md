@@ -480,6 +480,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [ ] TO DISCUSS: the two older bugs found with `behaviour` (list "TODO", "Older bugs")
 - [x] `config_sha256` after a reload: the config version is made from the settings that are loaded
 - [x] The settings of every module lie in Caddy's JSON (`apps.schild.modules.<name>`), no longer in `schild.yaml`
+- [x] A reload with another `data_dir` is refused by name. In a Caddy with the plugin it started a second, empty gateway
 - [x] A change of the settings of a module leaves an entry in the audit log, and they lie in the Caddyfile that `schild reload` reads
 - [x] Phase 5: the Caddyfile is the only configuration, `schild.yaml` is gone
 - [ ] LATER: B1 to B6, N1 and C1 of `export` (list "TODO", "Findings in `export`")
@@ -498,10 +499,12 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 
 **Around it**
 
-- [ ] systemd unit, container image, quickstart, release scripts
-- [ ] Test lab
-- [ ] User docs, migration notes, changelog
-- [ ] Feature specs, `ARCHITECTURE.md`, new ADR in place of ADR-0014
+- [x] systemd unit, container image and quickstart read the Caddyfile; the quickstart has run with Docker
+- [ ] The packages and the install scripts are adapted, but `make gateway-pkgtest` has not run since the Caddyfile became the only config
+- [x] The test lab and the measurement harnesses write a Caddyfile; the group harness has run
+- [ ] The stacks of the test lab (smoke of t0 and t1) once more with the Caddyfile. They last ran before phase 5
+- [x] User docs, changelog. The old and the new keys stand side by side there; nothing translates an old file
+- [x] Feature specs, `ARCHITECTURE.md`, ADR-0018 for the runtime. ADR-0014 stays in force for the order of the directive and the refusal of unprotected backends
 
 **The command line after phase 1** (a clean cut: the old forms are refused, not translated)
 
