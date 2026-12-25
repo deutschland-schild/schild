@@ -2,10 +2,8 @@ package caddyplugin
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"net"
 	"net/http"
@@ -52,8 +50,6 @@ listen:
   metrics: %q
 upstream:
   url: "http://127.0.0.1:9"
-waf:
-  eval_timeout_ms: 5000
 storage:
   path: %s
 %s`, testport.Free(t), s.metrics,
@@ -70,21 +66,34 @@ storage:
 // another process.
 func dashboardAt(t *testing.T, path, addr string) {
 	t.Helper()
-	if err := os.WriteFile(path+".dashboard.json", fmt.Appendf(nil, `{"listen": %q}`, addr), 0o600); err != nil {
+	settingsAt(t, path, "dashboard", fmt.Sprintf(`{"listen": %q}`, addr))
+}
+
+// settingsAt are the settings of a module, as dashboardAt has those of the dashboard.
+func settingsAt(t *testing.T, path, module, settings string) {
+	t.Helper()
+	if err := os.WriteFile(path+"."+module+".json", []byte(settings), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// withDashboard is cfg with the settings of dashboardAt, if there are any. A config that
+// withoutWaitingPage is a change that a reload takes over. gateIn(gw).WaitingPage says
+// whether it is in force.
+func withoutWaitingPage(t *testing.T, path string) {
+	t.Helper()
+	settingsAt(t, path, "hot_path", `{"waiting_page": false}`)
+}
+
+// withDashboard is cfg with the settings of dashboardAt and settingsAt, if there are any. A config that
 // lists no modules lists all of the build then.
 func withDashboard(t *testing.T, cfg []byte, path string) []byte {
 	t.Helper()
-	settings, err := os.ReadFile(path + ".dashboard.json")
-	if errors.Is(err, fs.ErrNotExist) {
-		return cfg
-	}
+	files, err := filepath.Glob(path + ".*.json")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		return cfg
 	}
 	var whole, apps, app, list map[string]json.RawMessage
 	read := func(raw json.RawMessage, into *map[string]json.RawMessage) {
@@ -113,7 +122,13 @@ func withDashboard(t *testing.T, cfg []byte, path string) []byte {
 			list[strings.TrimPrefix(id, "schild.")] = json.RawMessage("{}")
 		}
 	}
-	list["dashboard"] = settings
+	for _, file := range files {
+		settings, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list[strings.TrimSuffix(strings.TrimPrefix(file, path+"."), ".json")] = settings
+	}
 	app["modules"] = write(list)
 	apps["schild"] = write(app)
 	whole["apps"] = write(apps)
@@ -150,6 +165,7 @@ func modulesOfTest(t *testing.T, path string) map[string]any {
 	for id := range Modules() {
 		list[strings.TrimPrefix(id, "schild.")] = map[string]any{}
 	}
+	list["waf"] = map[string]any{"eval_timeout_ms": 5000} // a busy machine
 	list["agentapi"] = map[string]any{"listen": agentAddr(t, path)}
 	return list
 }
@@ -358,10 +374,10 @@ func TestChangedConfigKeepsTheState(t *testing.T) {
 	defer func() { _ = caddy.Stop() }()
 	s1 := sessionOfPool(t, site.dataDir())
 	g1 := gateIn(s1)
-	if !s1.Config().WaitingPage.On() {
+	if !g1.WaitingPage() {
 		t.Fatal("waiting page off before the change")
 	}
-	appendTo(t, site.cfgPath, "waiting_page: {enabled: false}\n")
+	withoutWaitingPage(t, site.cfgPath)
 	if err := caddy.Load(siteConfig(t, site.cfgPath, nil), true); err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +391,7 @@ func TestChangedConfigKeepsTheState(t *testing.T) {
 	if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {
 		t.Fatal("the cleanup of the old config stopped the instance")
 	}
-	if s1.Config().WaitingPage.On() {
+	if g1.WaitingPage() {
 		t.Fatal("the changed setting is not in force after the reload")
 	}
 	if err := caddy.Stop(); err != nil {
@@ -400,13 +416,14 @@ func TestFailedLoadLeavesTheSettings(t *testing.T) {
 	}
 	defer func() { _ = caddy.Stop() }()
 	s1 := sessionOfPool(t, site.dataDir())
-	appendTo(t, site.cfgPath, "waiting_page: {enabled: false}\n")
+	g1 := gateIn(s1)
+	withoutWaitingPage(t, site.cfgPath)
 	bad := siteConfig(t, site.cfgPath, failingApps(t))
 	for range 10 {
 		if err := caddy.Load(bad, true); err == nil {
 			t.Fatal("a config with a busy address started")
 		}
-		if !s1.Config().WaitingPage.On() {
+		if !g1.WaitingPage() {
 			t.Fatal("the failed load changed a setting")
 		}
 		if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {

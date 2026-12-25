@@ -18,6 +18,8 @@ type EvaluationSlots struct {
 	Most    int
 	// QueueWait is how long a request waits for its turn.
 	QueueWait time.Duration
+	// Timeout is how long one inspection may take.
+	Timeout time.Duration
 }
 
 // NoInspections has no slots and no times, because nothing is inspected.

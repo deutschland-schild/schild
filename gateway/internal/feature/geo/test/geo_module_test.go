@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
@@ -103,7 +104,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 		t.Errorf("net class of the agent API %q", got)
 	}
 	// Many people share a mobile address, so it may open more connections.
-	perClient := h.Gateway.Config().WAF.Connections.MaxPerClient
+	perClient := bodylimit.DefaultMaxConnsPerClient
 	ln := apptest.HotPathOf(h.Gateway).Connections().Listen(&connsFrom{ip: net.IPv4(127, 9, 9, 9), left: perClient + 1}, false)
 	opened := apptest.HotPathOf(h.Gateway).Connections().Open()
 	for {

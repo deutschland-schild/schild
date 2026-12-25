@@ -22,6 +22,8 @@ type HotPath interface {
 	// MemoryLimit is the memory limit of the process in bytes, 0 without one. It is set
 	// before the first Connect and stays.
 	MemoryLimit() int64
+	// BodyLimit is the largest body of a request in bytes. It stays as MemoryLimit does.
+	BodyLimit() int64
 	// RequestCounts are the requests of the last 24 hours, as far as this process runs.
 	RequestCounts(now time.Time) RequestCounts
 	// ClientOf tells the client of a request from the proxies in front (FEAT-01).

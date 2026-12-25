@@ -382,15 +382,14 @@ func TestReloadIsAudited(t *testing.T) {
 	}
 	want("start", 2)
 	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
-	appendTo(t, s.yaml, "waiting_page: {enabled: false}\n")
 	if err := s.reload(); err != nil {
 		t.Fatal(err)
 	}
-	want("both files changed", 4)
+	want("the Caddyfile changed", 3)
 	if err := s.reload(); err != nil {
 		t.Fatal(err)
 	}
-	want("nothing changed", 4)
+	want("nothing changed", 3)
 }
 
 // TestPortInUse: a reload that adds a port another program holds is refused,

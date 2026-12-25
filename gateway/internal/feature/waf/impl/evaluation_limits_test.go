@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	waf_config "github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
@@ -31,9 +32,9 @@ func TestEvalLimitsFromEnv(t *testing.T) {
 func TestEvalLimitsFromConfig(t *testing.T) {
 	t.Parallel()
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
-	cfg := &config.Site{}
-	cfg.WAF.MaxConcurrentEvals = 8
-	cfg.WAF.QueueWaitMS = 250
+	cfg := waf_config.WAFConfig{}
+	cfg.MaxConcurrentEvals = 8
+	cfg.QueueWaitMS = 250
 	l, err := evalLimits(cfg, env(nil), false)
 	if err != nil || l.MaxConcurrent != 8 || l.QueueWait != 250*time.Millisecond {
 		t.Fatalf("config: %+v %v", l, err)
@@ -62,7 +63,7 @@ func TestEvalLimitsFromConfig(t *testing.T) {
 			t.Fatalf("SCHILD_WAF_MAX_EVALS=%s: %d slots, %d expensive", v, got.MaxConcurrent, got.MaxHeavy)
 		}
 	}
-	cfg.WAF.MaxConcurrentEvals = 0 // absent: derived from GOMAXPROCS by the inspector
+	cfg.MaxConcurrentEvals = 0 // absent: derived from GOMAXPROCS by the inspector
 	if l, _ := evalLimits(cfg, env(nil), false); l.MaxConcurrent != 0 {
 		t.Fatalf("absent key: %+v", l)
 	}
@@ -73,9 +74,9 @@ func TestEvalLimitsFromConfig(t *testing.T) {
 func TestEvalLimitsReleaseIgnoresEnv(t *testing.T) {
 	t.Parallel()
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
-	cfg := &config.Site{}
-	cfg.WAF.MaxConcurrentEvals = 8
-	cfg.WAF.QueueWaitMS = 250
+	cfg := waf_config.WAFConfig{}
+	cfg.MaxConcurrentEvals = 8
+	cfg.QueueWaitMS = 250
 	for _, e := range []map[string]string{{"SCHILD_WAF_MAX_EVALS": "3", "SCHILD_WAF_QUEUE_WAIT_MS": "40"}, {"SCHILD_WAF_MAX_EVALS": "x"}} {
 		l, err := evalLimits(cfg, env(e), true)
 		if err != nil || l.MaxConcurrent != 8 || l.QueueWait != 250*time.Millisecond {

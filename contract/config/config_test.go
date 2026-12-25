@@ -40,9 +40,6 @@ func TestSiteExampleProduction(t *testing.T) {
 	if s.Profile != "production" {
 		t.Fatal("defaults")
 	}
-	if s.WAF.EvalTimeoutMS != 1000 || s.WAF.RequestBodyLimitBytes != 13107200 {
-		t.Fatal("defaults not applied")
-	}
 }
 
 func TestSiteExampleStandalone(t *testing.T) {
@@ -186,32 +183,5 @@ func TestSchemaErrors(t *testing.T) {
 	t.Setenv(SitePathEnv, p)
 	if _, err := LoadSite(""); err != nil {
 		t.Fatalf("env path: %v", err)
-	}
-}
-
-// v0.4 (MVP-21): monitoring is on by default; the ring order is checked in
-// code too. v0.4 addendum: WAF evaluation keys default as documented.
-func TestEvalDefaults(t *testing.T) {
-	s, err := LoadSite(examples + "schild.production.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.WAF.QueueWaitMS != 100 || s.WAF.MaxConcurrentEvals != 0 {
-		t.Fatalf("waf eval defaults: %+v", s.WAF)
-	}
-}
-
-// TestWaitingPageDefault: D37, the waiting page is on unless switched off.
-func TestWaitingPageDefault(t *testing.T) {
-	s, err := LoadSite(examples + "schild.production.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !s.WaitingPage.On() || s.WaitingPage.Enabled == nil || !*s.WaitingPage.Enabled {
-		t.Fatalf("waiting page default: %+v", s.WaitingPage)
-	}
-	off := false
-	if (&WaitingPage{Enabled: &off}).On() || !(&WaitingPage{}).On() {
-		t.Fatal("WaitingPage.On")
 	}
 }

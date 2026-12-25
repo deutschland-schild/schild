@@ -9,6 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
@@ -43,6 +44,10 @@ func checkDiskBudgetBeforeStart(out io.Writer, path string, cfg *config.Site, da
 	if err != nil {
 		return fmt.Errorf("preflight: %w", err)
 	}
+	tempSpace, err := tempSpaceBytes(path)
+	if err != nil {
+		return fmt.Errorf("preflight: %w", err)
+	}
 	var own storage_config.StorageConfig
 	if err := caddy_config.ModuleSettings(path, "storage", &own); err != nil {
 		return fmt.Errorf("preflight: %w", err)
@@ -51,7 +56,7 @@ func checkDiskBudgetBeforeStart(out io.Writer, path string, cfg *config.Site, da
 	if err := own.Check(); err != nil {
 		return fmt.Errorf("preflight: %w", err)
 	}
-	f, err := budgetCheck(cfg, own.Retention.MaxSizeMB, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
+	f, err := budgetCheck(tempSpace, own.Retention.MaxSizeMB, bounds, dataDir, caddy_config.WebsiteCount(cfg, dataDir))
 	if err != nil {
 		fmt.Fprintf(out, "  note      storage budget not checked: %v\n", err)
 		return nil
@@ -90,4 +95,20 @@ func monitoringBounds(path string) (monitoring.StorageBounds, error) {
 		return none, err
 	}
 	return m.StorageBounds(), nil
+}
+
+// tempSpaceBytes is monitoringBounds for the bodies of requests.
+func tempSpaceBytes(path string) (int64, error) {
+	m, ok := caddymodule.Modules()["schild.hot_path"].(hot_path.PlansTempSpace)
+	if !ok {
+		return 0, nil // a build without the module
+	}
+	if err := caddy_config.ModuleSettings(path, "hot_path", m); err != nil {
+		return 0, err
+	}
+	m.SetDefaults()
+	if err := m.Check(); err != nil {
+		return 0, err
+	}
+	return m.TempSpaceBytes(), nil
 }

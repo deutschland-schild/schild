@@ -504,7 +504,7 @@ func (h *Harness) yaml(o Options, metricsAddr string) string {
 	} else {
 		fmt.Fprintf(&b, "listen:\n  proxy: %q\n  metrics: %q\nupstream:\n  url: %q\n", h.ProxyAddr, metricsAddr, h.Backend.URL)
 	}
-	fmt.Fprintf(&b, "waf:\n  eval_timeout_ms: 5000\nstorage:\n  path: %s\n%s",
+	fmt.Fprintf(&b, "storage:\n  path: %s\n%s",
 		filepath.Join(h.Dir, "data"), o.Extra)
 	return b.String()
 }

@@ -107,7 +107,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 		}
 	}
 	before := h.Module[*agentapi.AgentAPIService]()
-	reload("\nwaf:\n", "\nwaiting_page: {enabled: false}\nwaf:\n")
+	reload("\nstorage:\n", "\n# changed\nstorage:\n")
 	after := h.Module[*agentapi.AgentAPIService]()
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
@@ -124,7 +124,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 	if code := agentStatus(addr); code != 0 {
 		t.Errorf("switched off, and the new listener answers %d", code)
 	}
-	reload("waiting_page: {enabled: false}", "waiting_page: {enabled: true}")
+	reload("# changed", "# changed again")
 	if st := agentState(t, h, "GET", nil, 200); st.Enabled || st.Listening || st.Source != "dashboard" {
 		t.Errorf("after a reload with the switch off: %+v", st)
 	}

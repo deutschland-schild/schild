@@ -130,13 +130,12 @@ write_config() {
         "listen": { "proxy": "127.0.0.1:${b}080", "metrics": "127.0.0.1:${b}101" },
         "upstream": { "url": "http://127.0.0.1:${b}081", "timeout_ms": 30000 },
         "ingress": { "trusted_proxies": ["127.0.0.1/32"], "client_ip_headers": ["X-Forwarded-For"] },
-        "waf": { "request_body_limit_bytes": 13107200, "eval_timeout_ms": 1000 },
-        "storage": { "path": "$dir/data/client" },
-        "retention": { "raw_ip_days": 7, "events_days": 14 }
+        "storage": { "path": "$dir/data/client" }
       },
       "modules": {
         "dashboard": { "listen": "127.0.0.1:${b}788" },
         "geo": { "db_path": "$c/geo.mmdb" },
+        "storage": { "retention": { "raw_ip_days": 7, "events_days": 14 } },
         "waf": { "crs": { "state": "detect" }, "crowdsec": { "state": "detect" }, "local": { "state": "detect" } }
       }
     }

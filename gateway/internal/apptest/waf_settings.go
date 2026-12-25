@@ -22,6 +22,7 @@ func (o Options) rulesJSON(dir string) (string, error) {
 	if !strings.Contains(o.Rules, "local:") {
 		rules += fmt.Sprintf("  local: {dir: %q}\n", filepath.Join(dir, "rules.d"))
 	}
+	rules += "  eval_timeout_ms: 5000\n" // a busy machine
 	raw, err := config.YAMLToJSON([]byte(rules))
 	return string(raw), err
 }
@@ -32,7 +33,7 @@ func withoutHub(settings map[string]string) map[string]string {
 	if settings["waf"] != "" {
 		return settings
 	}
-	with := map[string]string{"waf": `{"crowdsec":{"auto_update":false}}`}
+	with := map[string]string{"waf": `{"eval_timeout_ms":5000,"crowdsec":{"auto_update":false}}`}
 	maps.Copy(with, settings)
 	return with
 }

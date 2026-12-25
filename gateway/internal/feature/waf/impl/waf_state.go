@@ -82,7 +82,7 @@ func NewWAFState(c modules.SchildCore) *WAFState {
 func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, stored storage.Storage, eventLog events.EventLog, auditLog audit_log.AuditLog, hotPath hot_path.HotPath, released released_clients.ReleasedClients) error {
 	s.auditLog, s.released = auditLog, released
 	c, database := s.core, stored.Database()
-	base := engine.Config{BodyLimit: int64(c.Config().WAF.RequestBodyLimitBytes), ArgsLimit: hard_limits.DefaultLimits.Args}
+	base := engine.Config{BodyLimit: hotPath.BodyLimit(), ArgsLimit: hard_limits.DefaultLimits.Args}
 	var err error
 	s.RuleExceptions = rule_exceptions.NewRuleExceptions(rule_exceptions.RuleExceptionsOptions{Database: database, Events: eventLog, Audit: auditLog, Websites: c.Websites, Log: c.Log, Rules: s})
 	if base.Exceptions, err = s.LoadExceptions(ctx); err != nil {
@@ -126,11 +126,11 @@ func (s *WAFState) useMetrics(m *metrics.Metrics) {
 
 // useEvaluationLimits is called by every config before load, one after the other. Only the
 // first one sets the limits.
-func (s *WAFState) useEvaluationLimits(memoryLimit int64) error {
+func (s *WAFState) useEvaluationLimits(settings config.WAFConfig, memoryLimit int64) error {
 	if s.hasLimits {
 		return nil
 	}
-	if err := s.setEvaluationLimits(memoryLimit); err != nil {
+	if err := s.setEvaluationLimits(settings, memoryLimit); err != nil {
 		return err
 	}
 	s.hasLimits = true
@@ -165,7 +165,7 @@ func (s *WAFState) InspectionTime(share float64, now time.Time) (milliseconds fl
 
 func (s *WAFState) EvaluationSlots() waf.EvaluationSlots {
 	limits := s.inspector.EvalLimits()
-	return waf.EvaluationSlots{Running: s.inspector.EvalStats().InFlight, Most: limits.MaxConcurrent, QueueWait: limits.QueueWait}
+	return waf.EvaluationSlots{Running: s.inspector.EvalStats().InFlight, Most: limits.MaxConcurrent, QueueWait: limits.QueueWait, Timeout: s.inspector.Timeout()}
 }
 
 // ReloadOnSignal takes the files of rules.d after SIGHUP. The result is logged,

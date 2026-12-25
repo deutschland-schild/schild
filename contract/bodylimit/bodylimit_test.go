@@ -1,44 +1,8 @@
 package bodylimit
 
 import (
-	"encoding/json"
 	"testing"
-
-	"github.com/deutschland-schild/schild/contract/schema"
 )
-
-// The Go defaults are the defaults of schild.schema.json.
-func TestDefaultsMatchSchema(t *testing.T) {
-	var doc struct {
-		Properties struct {
-			WAF struct {
-				Properties struct {
-					Body struct {
-						Properties map[string]struct {
-							Default int64 `json:"default"`
-						} `json:"properties"`
-					} `json:"body"`
-					Raw struct {
-						Default int64 `json:"default"`
-					} `json:"raw_body_limit_bytes"`
-				} `json:"properties"`
-			} `json:"waf"`
-		} `json:"properties"`
-	}
-	if err := json.Unmarshal(schema.Files()["config/schild.schema.json"], &doc); err != nil {
-		t.Fatal(err)
-	}
-	p := doc.Properties.WAF.Properties
-	for key, want := range map[string]int64{"max_per_client": DefaultMaxPerClient, "max_per_network": DefaultMaxPerNetwork, "max_in_flight_bytes": DefaultMaxInFlightBytes,
-		"max_waiting_bytes_per_client": DefaultMaxWaitingBytesPerClient, "max_waiting_bytes_per_network": DefaultMaxWaitingBytesPerNetwork} {
-		if got := p.Body.Properties[key].Default; got != want {
-			t.Errorf("%s: schema default %d, Go %d", key, got, want)
-		}
-	}
-	if p.Raw.Default != DefaultRawLimitBytes {
-		t.Errorf("raw_body_limit_bytes: schema default %d, Go %d", p.Raw.Default, DefaultRawLimitBytes)
-	}
-}
 
 // A shared address never gets a 429, whichever limit it reaches (D29, E5).
 func TestSharedNeverRateLimited(t *testing.T) {

@@ -238,10 +238,15 @@ func (r *RuleRegistry) ChangedSettings(next config.WAFConfig) []string {
 // flatSettings are the settings by their key, e.g. crs.state, each as JSON.
 func flatSettings(c config.WAFConfig) map[string]string {
 	raw, _ := json.Marshal(c) // of texts, numbers and lists
-	var repositories map[string]map[string]json.RawMessage
-	_ = json.Unmarshal(raw, &repositories)
+	var all map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &all)
 	flat := map[string]string{}
-	for repository, settings := range repositories {
+	for repository, value := range all {
+		var settings map[string]json.RawMessage
+		if json.Unmarshal(value, &settings) != nil {
+			flat[repository] = string(value) // a limit of the inspections, which no repository has
+			continue
+		}
 		for key, value := range settings {
 			if string(value) == "null" {
 				value = json.RawMessage("[]") // a list that is not set is an empty one

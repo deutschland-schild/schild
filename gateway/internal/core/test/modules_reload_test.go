@@ -49,7 +49,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, append(text, "waiting_page: {enabled: false}\n"...), 0o600); err != nil {
+	if err := os.WriteFile(path, append(text, "# changed\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	reload(section(addr, 1))

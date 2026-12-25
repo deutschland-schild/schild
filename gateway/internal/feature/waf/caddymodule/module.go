@@ -4,6 +4,7 @@ package caddymodule
 
 import (
 	"context"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
@@ -48,6 +50,11 @@ func (m *WAFServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 	return impl.NewWAFService(m.WAFConfig, wafStates.Take(c, func() *impl.WAFState { return impl.NewWAFState(c) })), nil
 }
 
+// EvalTimeout is for a command that has no gateway to ask.
+func (m *WAFServiceFactory) EvalTimeout() time.Duration {
+	return time.Duration(m.EvalTimeoutMS) * time.Millisecond
+}
+
 func (*WAFServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks() }
 
 var (
@@ -55,4 +62,5 @@ var (
 	_ caddy.Provisioner                 = (*WAFServiceFactory)(nil)
 	_ caddy.Validator                   = (*WAFServiceFactory)(nil)
 	_ preflight.ProvidesPreflightChecks = (*WAFServiceFactory)(nil)
+	_ waf.LimitsEvaluation              = (*WAFServiceFactory)(nil)
 )

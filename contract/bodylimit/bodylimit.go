@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
-// Defaults of schild.yaml waf.body and waf.raw_body_limit_bytes.
+// Defaults of the settings hot_path.body and hot_path.raw_body_limit_bytes.
 const (
 	DefaultMaxPerClient     = 8
 	DefaultMaxPerNetwork    = 32
@@ -43,7 +43,7 @@ const (
 // people share (net classes cgnat and mobile, like the evaluation slots).
 const SharedFactor = 4
 
-// max_in_flight when schild.yaml does not set it: InFlightPerGiB per GiB of
+// max_in_flight when the config does not set it: InFlightPerGiB per GiB of
 // memory, between MinInFlight and MaxInFlight; FallbackInFlight when the
 // memory is unknown.
 const (
@@ -59,7 +59,7 @@ const (
 // file parts.
 const MultipartWeight = 2
 
-// max_large_in_flight when schild.yaml does not set it: a large body, one over
+// max_large_in_flight when the config does not set it: a large body, one over
 // WaitingMemoryBodyBytes or of unknown length, costs far more while it is read
 // than a small one (D45): up to three copies in the page cache, and the buffers
 // of a connection that is busy. LargeInFlightPerGiB per GiB of memory, between
@@ -86,7 +86,7 @@ const (
 	WaitingSendBytes       = int64(384) << 10
 )
 
-// waf.body.max_waiting_bytes when schild.yaml does not set it: 1/WaitingShare
+// hot_path.body.max_waiting_bytes when the config does not set it: 1/WaitingShare
 // of the memory, between MinWaitingBytes and MaxWaitingBytes;
 // FallbackWaitingBytes when the memory is unknown.
 const (
@@ -96,7 +96,7 @@ const (
 	FallbackWaitingBytes = int64(256) << 20
 )
 
-// waf.requests.max_waiting when schild.yaml does not set it: a quarter of the
+// hot_path.requests.max_waiting when the config does not set it: a quarter of the
 // memory in units of WaitingOverheadBytes, between MinWaitingRequests and
 // MaxWaitingRequests; FallbackWaitingRequests when the memory is unknown. A
 // quarter, not half, since D60: the connections of D46 take the other quarter of
@@ -108,7 +108,7 @@ const (
 	FallbackWaitingRequests = 4096
 )
 
-// waf.connections.max_open when schild.yaml does not set it: a quarter of the
+// hot_path.connections.max_open when the config does not set it: a quarter of the
 // memory in units of ConnBytes, between MinConns and MaxConns; FallbackConns when
 // the memory is unknown (D46, a quarter since D60). ConnBytes is a unit, no bound: an HTTP/2 connection with
 // TLS costs about 50 KiB with the collector at its limit and about 80 KiB with room
@@ -557,45 +557,45 @@ func refused(code, scope string) Decision {
 	return Decision{Code: &code, Status: &status, Scope: &scope, Class: &class, FailClosed: &busy}
 }
 
-// CheckRequests is the semantic check of waf.requests: the limits nest. max 0:
+// CheckRequests is the semantic check of hot_path.requests: the limits nest. max 0:
 // derived. It returns "" or the problem.
 func CheckRequests(perClient, perNetwork, maxWaiting int) string {
 	switch {
 	case perClient > perNetwork:
-		return "waf.requests.max_waiting_per_client above max_waiting_per_network"
+		return "hot_path.requests.max_waiting_per_client above max_waiting_per_network"
 	case maxWaiting != 0 && perNetwork > maxWaiting:
-		return "waf.requests.max_waiting_per_network above max_waiting"
+		return "hot_path.requests.max_waiting_per_network above max_waiting"
 	}
 	return ""
 }
 
-// CheckConnections is the semantic check of waf.connections: the limits nest.
+// CheckConnections is the semantic check of hot_path.connections: the limits nest.
 // maxOpen 0: derived. It returns "" or the problem.
 func CheckConnections(perClient, perNetwork, maxOpen int) string {
 	switch {
 	case perClient > perNetwork:
-		return "waf.connections.max_per_client above max_per_network"
+		return "hot_path.connections.max_per_client above max_per_network"
 	case maxOpen != 0 && perNetwork > maxOpen:
-		return "waf.connections.max_per_network above max_open"
+		return "hot_path.connections.max_per_network above max_open"
 	}
 	return ""
 }
 
-// CheckConfig is the semantic check of schild.yaml: the limits nest, and one
+// CheckConfig is the semantic check of hot_path.body: the limits nest, and one
 // multipart body of the largest size fits max_in_flight_bytes. maxInFlight and
 // maxWaiting 0: derived. It returns "" or the problem.
 func CheckConfig(perClient, perNetwork, maxInFlight int, maxBytes, bodyLimit, waitClient, waitNetwork, maxWaiting int64) string {
 	switch {
 	case waitClient > waitNetwork:
-		return "waf.body.max_waiting_bytes_per_client above max_waiting_bytes_per_network"
+		return "hot_path.body.max_waiting_bytes_per_client above max_waiting_bytes_per_network"
 	case maxWaiting != 0 && waitNetwork > maxWaiting:
-		return "waf.body.max_waiting_bytes_per_network above max_waiting_bytes"
+		return "hot_path.body.max_waiting_bytes_per_network above max_waiting_bytes"
 	case perClient > perNetwork:
-		return "waf.body.max_per_client above max_per_network"
+		return "hot_path.body.max_per_client above max_per_network"
 	case maxInFlight != 0 && perNetwork > maxInFlight:
-		return "waf.body.max_per_network above max_in_flight"
+		return "hot_path.body.max_per_network above max_in_flight"
 	case maxBytes < bodyLimit*MultipartWeight:
-		return "waf.body.max_in_flight_bytes below twice request_body_limit_bytes"
+		return "hot_path.body.max_in_flight_bytes below twice request_body_limit_bytes"
 	}
 	return ""
 }

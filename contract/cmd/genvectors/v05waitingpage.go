@@ -12,7 +12,7 @@ import (
 // D37 (initiator, 2026-10-29; MVP-23 step 1, an MVP-19 addendum): the
 // waiting page. Which fail-closed 503 gets it, the Retry-After range, the
 // language from Accept-Language and the website name shown. Appended after
-// the D36 amendment vectors; schild.yaml waiting_page in genSiteConfigV05WaitingPage.
+// the D36 amendment vectors; waiting_page in genSiteConfigV05WaitingPage.
 
 // Header sets as current browsers send them (Chrome, Firefox).
 const (
@@ -118,7 +118,7 @@ func genWaitingPage(g *gen) {
 	ok("panic-unchanged", "D37: a recovered panic keeps its answer (with incident number for the operator).", m, unchanged)
 	m = in("waf_busy", "GET", nav(""), 0)
 	m["enabled"] = false
-	ok("disabled-unchanged", "D37: waiting_page.enabled false: the answer before D37 (block page or problem by Accept, Retry-After 5).", m, unchanged)
+	ok("disabled-unchanged", "D37: hot_path.waiting_page false: the answer before D37 (block page or problem by Accept, Retry-After 5).", m, unchanged)
 
 	// Accept-Language -> language.
 	lang := func(name, desc, al, want string) {

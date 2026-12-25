@@ -16,14 +16,14 @@ import (
 )
 
 // Defaults mirrored from the client: hard_limits.DefaultLimits (body, arguments) and
-// the schild.yaml default waf.eval_timeout_ms (contract/config).
+// the default of waf.eval_timeout_ms (contract/config).
 const (
 	DefaultEvalTimeoutMS = 1000
 	// MSPerKiB is the measured CRS cost of one urlencoded value in Coraza
 	// (gateway/README.md, "Large urlencoded fields": ~9 ms per KiB of a single
 	// form field). Used only to estimate the 503 risk.
 	MSPerKiB = 9.0
-	// MaxBodyLimit is the schema maximum of waf.request_body_limit_bytes.
+	// MaxBodyLimit is the schema maximum of hot_path.request_body_limit_bytes.
 	MaxBodyLimit = 134217728
 	// MaxEvalTimeoutMS is the schema maximum of waf.eval_timeout_ms.
 	MaxEvalTimeoutMS = 10000
@@ -595,7 +595,7 @@ func (lim Limits) suggest(s *site, sz SizeStats) Suggestion {
 			want = MaxBodyLimit
 		}
 		sg.RequestBodyLimitBytes = want
-		sg.Notes = append(sg.Notes, "raise waf.request_body_limit_bytes: largest body seen x 2, rounded up to a MiB (only if those bodies are legitimate)")
+		sg.Notes = append(sg.Notes, "raise hot_path.request_body_limit_bytes: largest body seen x 2, rounded up to a MiB (only if those bodies are legitimate)")
 		if maxBody > MaxBodyLimit {
 			sg.Notes = append(sg.Notes, "largest body exceeds the 128 MiB maximum: route that path around schild or leave the site out (runbook 6.2)")
 		}

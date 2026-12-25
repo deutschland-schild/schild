@@ -23,6 +23,7 @@ type StorageService struct {
 	// Of other modules, from Connect. behaviour and rules are nil in a build without the
 	// module.
 	monitoring monitoring.Monitoring
+	tempSpace  hot_path.UsesTempSpace
 	audit      audit_log.AuditLog
 	behaviour  behaviour.KeepsSettings
 	rules      waf.Rules
@@ -41,6 +42,9 @@ func NewStorageService(config storage_config.StorageConfig, state *StorageState)
 
 func (s *StorageService) Connect(builtModules modules.BuiltModules) (err error) {
 	if s.monitoring, err = builtModules.FindOrAbsent(monitoring.NoMonitoring); err != nil {
+		return err
+	}
+	if s.tempSpace, err = builtModules.FindOrAbsent(hot_path.NoTempSpace); err != nil {
 		return err
 	}
 	if s.audit, err = builtModules.FindOrAbsent(audit_log.NoAuditLog(s.database)); err != nil {

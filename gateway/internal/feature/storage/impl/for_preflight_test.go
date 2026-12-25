@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -28,10 +27,10 @@ func TestPreflightStorageBudget(t *testing.T) {
 	prev := *impl.BudgetCheck
 	t.Cleanup(func() { *impl.BudgetCheck = prev })
 	var gotWebsites int
-	*impl.BudgetCheck = func(cfg *config.Site, _ int, bounds monitoring.StorageBounds, dir string, websites int) (diskbudget.Figures, error) {
+	*impl.BudgetCheck = func(tempSpace int64, _ int, bounds monitoring.StorageBounds, dir string, websites int) (diskbudget.Figures, error) {
 		gotWebsites = websites
 		// The audit's example: max_size_mb 100000 on a 20 GB disk.
-		in := diskbudget.Input(cfg, 100000, bounds, websites)
+		in := diskbudget.Input(tempSpace, 100000, bounds, websites)
 		in.FSTotalBytes, in.FSAvailBytes = 20_000_000_000, 15_000_000_000
 		return diskbudget.Figures{Path: dir, TotalBytes: in.FSTotalBytes, AvailBytes: in.FSAvailBytes, BudgetResult: storage.Budget(in)}, nil
 	}

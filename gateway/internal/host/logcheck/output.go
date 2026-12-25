@@ -82,7 +82,7 @@ func WriteText(w io.Writer, rep *Report) error {
 		if len(s.AppStatuses) > 0 {
 			fmt.Fprintf(w, "baseline, answered by the application itself: %v\n", s.AppStatuses)
 		}
-		fmt.Fprintf(w, "suggested schild.yaml: waf.request_body_limit_bytes: %d   waf.eval_timeout_ms: %d\n",
+		fmt.Fprintf(w, "suggested for the Caddyfile: hot_path.request_body_limit_bytes: %d   waf.eval_timeout_ms: %d\n",
 			s.Suggest.RequestBodyLimitBytes, s.Suggest.EvalTimeoutMS)
 		for _, n := range s.Suggest.Notes {
 			fmt.Fprintf(w, "  - %s\n", n)

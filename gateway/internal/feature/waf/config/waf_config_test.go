@@ -25,6 +25,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := WAFConfig{
+		EvalTimeoutMS: 1000, QueueWaitMS: 100,
 		CRS:      CRSConfig{LivewireException: new(true)},
 		Crowdsec: CrowdsecConfig{AutoUpdate: new(true), IntervalS: 3600, SettlingS: new(86400)},
 		Local:    LocalConfig{Dir: "/etc/schild/rules.d"},

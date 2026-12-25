@@ -99,6 +99,7 @@ export const packageNotes: Record<string, string> = {
   'feature/geo/impl/test_databases': 'Builds small geo databases for tests.',
   'feature/hot_path': 'Says what happens to every request, and in which order.',
   'feature/hot_path/caddymodule': 'Connects Caddy to the gate: the handler, the directive schild and the limits of connections. Allowed requests continue to the next Caddy handler.',
+  'feature/hot_path/config': 'Holds the limits every request meets and the switch of the waiting page, with their defaults and checks.',
   'feature/hot_path/hard_limits': 'Refuses requests that are too large or built to be expensive, before and while the body is read.',
   'feature/hot_path/impl': 'Runs the gate and the limits of connections for a gateway, and gives the gate the features of each config.',
   'feature/hot_path/impl/admission': 'Counts the requests and bodies the gateway has taken on, and refuses more than fit.',

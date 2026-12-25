@@ -329,6 +329,9 @@ without a prefix.
 | --- | --- | --- | --- |
 | `storage.Storage` | service | `schild.db`, open. Nearly every module asks it, and the gateway does not start without it | `storage` |
 | `hot_path.HotPath` | service | The state of the request path. The app module `schild`, `cluster`, `waf`, the dashboard and the agent API ask it | `hot_path` |
+| `hot_path.UsesTempSpace` | service | How much of the disk the bodies of requests may take while they are read. `storage` asks for its disk budget | `hot_path` |
+| `hot_path.PlansTempSpace` | factory | The same before any `Build`. `storage` asks in its preflight check | `hot_path` |
+| `hot_path.LimitsBodies` | factory | How large a body may be. `schild logcheck` asks, which has no gateway | `hot_path` |
 | `metrics.ProvidesMetrics` | service | The counters to increment. Taken in `Connect` by everyone who counts | `metrics` |
 | `events.EventLog` | service | Writes events and incidents. Every module that reports something | `events` |
 | `events.ObservableEventLog` | service | Where an `EventLogObserver` says that it is one. Called in `Connect` only | `events` |
@@ -342,6 +345,7 @@ without a prefix.
 | `bots.Bots` | service | The catalogue of the bots. `crawlers`, `humancheck`, `monitoring`, `behaviour` and the APIs ask | `bots` |
 | `waf.Rules` | service | The settings of the rules in force. The APIs and `storage` ask | `waf` |
 | `waf.Inspections` | service | How long the inspections take, and how many run at once. The APIs and `monitoring` ask | `waf` |
+| `waf.LimitsEvaluation` | factory | How long the rules may take for one request. `schild logcheck` asks, which has no gateway | `waf` |
 | `ruleset.RuleRepositories` | service | The rule repositories and their settings. The dashboard and the agent API ask | `waf` |
 | `ruleset.RuleExceptions` | service | The exceptions from rules. The three APIs ask | `waf` |
 | `behaviour.Blocks` | service | The blocks of clients. The dashboard and the agent API ask | `behaviour` |

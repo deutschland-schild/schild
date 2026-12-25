@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -31,7 +30,7 @@ func fakeFS(t *testing.T, total, avail int64) *[]string {
 var both = monitoring.StorageBounds{Rings: cm.Rings(6, 48, 14), WebsiteTopK: cm.SiteTopK, RequestsMaxSizeMB: 512}
 
 func TestBudgetSum(t *testing.T) {
-	in := Input(new(config.Site), 100, both, 1)
+	in := Input(0, 100, both, 1)
 	if want := monitoring.MetricsBoundBytes(both.Rings, 1); in.MetricsBoundBytes != want || want == 0 {
 		t.Errorf("metrics bound %d, want %d", in.MetricsBoundBytes, want)
 	}
@@ -39,17 +38,15 @@ func TestBudgetSum(t *testing.T) {
 		t.Errorf("%+v", in)
 	}
 	// Request ring off: 0. Monitoring off: both 0 (the ring needs monitoring).
-	cfg := new(config.Site)
-	cfg.WAF.Body.MaxInFlightBytes = 4 << 30
-	if in := Input(cfg, 100, both, 1); in.BodySpoolBytes != 4<<30 {
+	if in := Input(4<<30, 100, both, 1); in.BodySpoolBytes != 4<<30 {
 		t.Fatalf("body temp space not in the budget: %d", in.BodySpoolBytes)
 	}
 	ringOff := both
 	ringOff.RequestsMaxSizeMB = 0
-	if in := Input(new(config.Site), 100, ringOff, 1); in.RequestsMaxSizeMB != 0 || in.MetricsBoundBytes == 0 {
+	if in := Input(0, 100, ringOff, 1); in.RequestsMaxSizeMB != 0 || in.MetricsBoundBytes == 0 {
 		t.Errorf("ring off: %+v", in)
 	}
-	if in := Input(new(config.Site), 100, monitoring.StorageBounds{}, 1); in.RequestsMaxSizeMB != 0 || in.MetricsBoundBytes != 0 {
+	if in := Input(0, 100, monitoring.StorageBounds{}, 1); in.RequestsMaxSizeMB != 0 || in.MetricsBoundBytes != 0 {
 		t.Errorf("monitoring off: %+v", in)
 	}
 	// budget = cap + cap/10 + 2 x 64 MiB + metrics bound + ring.
@@ -62,7 +59,7 @@ func TestBudgetSum(t *testing.T) {
 func TestBudgetRefusesOversizedCap(t *testing.T) {
 	// The audit's example: max_size_mb 100000 on a 20 GB disk.
 	fakeFS(t, 20_000_000_000, 15_000_000_000)
-	f, err := Check(new(config.Site), 100000, both, t.TempDir(), 1)
+	f, err := Check(0, 100000, both, t.TempDir(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +89,7 @@ func TestBudgetHintAndOK(t *testing.T) {
 	// 10 GB cap on a 20 GiB disk with 9 GiB available: the remaining
 	// growth leaves less than the 1 GiB reserve.
 	fakeFS(t, 20*gib, 9*gib)
-	f, err := Check(new(config.Site), 10000, both, dir, 1)
+	f, err := Check(0, 10000, both, dir, 1)
 	if err != nil || f.Verdict != storage.BudgetHint || f.Err() != nil {
 		t.Fatalf("%+v %v", f, err)
 	}
@@ -101,7 +98,7 @@ func TestBudgetHintAndOK(t *testing.T) {
 		t.Errorf("hint %+v figures %+v", h, f)
 	}
 	// Default cap on the same disk: ok.
-	f, _ = Check(new(config.Site), 100, both, dir, 1)
+	f, _ = Check(0, 100, both, dir, 1)
 	if f.Verdict != storage.BudgetOK || f.Hint().Active || f.Err() != nil {
 		t.Errorf("%+v", f)
 	}
@@ -116,12 +113,12 @@ func TestBudgetReserveCappedOnLargeDisk(t *testing.T) {
 	}
 	dir := t.TempDir()
 	fakeFS(t, 2<<40, 50*gib)
-	f, err := Check(new(config.Site), 100, both, dir, 1)
+	f, err := Check(0, 100, both, dir, 1)
 	if err != nil || f.Verdict != storage.BudgetOK || f.ReserveBytes != 20*gib || f.Hint().Active {
 		t.Fatalf("50 GiB available on 2 TiB: %+v %v", f, err)
 	}
 	fakeFS(t, 2<<40, 20*gib+f.NeedBytes/2)
-	f, err = Check(new(config.Site), 100, both, dir, 1)
+	f, err = Check(0, 100, both, dir, 1)
 	if h := f.Hint(); err != nil || f.Verdict != storage.BudgetHint || !h.Active || h.Threshold != float64(20*gib) {
 		t.Fatalf("just over the reserve: %+v %+v %v", f, h, err)
 	}
@@ -131,7 +128,7 @@ func TestBudgetBeforeFirstStart(t *testing.T) {
 	// storage.path does not exist yet: the file system of its parent.
 	base := t.TempDir()
 	seen := fakeFS(t, 100*gib, 50*gib)
-	f, err := Check(new(config.Site), 100, both, filepath.Join(base, "a", "b"), 0)
+	f, err := Check(0, 100, both, filepath.Join(base, "a", "b"), 0)
 	if err != nil || f.Verdict != storage.BudgetOK || f.UsedBytes != 0 {
 		t.Fatalf("%+v %v", f, err)
 	}

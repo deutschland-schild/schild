@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -14,7 +15,7 @@ func serviceBehind(t *testing.T, proxies ...string) *HotPathService {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHotPathService(&HotPathState{resolver: resolver})
+	return NewHotPathService(config.HotPathConfig{}, &HotPathState{resolver: resolver})
 }
 
 // Blocking a proxy would block everyone behind it, and blocking this host the operator.

@@ -6,7 +6,6 @@ import (
 	"context"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -38,11 +37,6 @@ func anotherProcess(t *testing.T, addr string) net.Listener {
 // its own port is no hindrance to a reload.
 func TestPortOfAnotherProcess(t *testing.T) {
 	s := writeIngress(t, "a.example.test")
-	body, err := os.ReadFile(s.yaml)
-	if err != nil {
-		t.Fatal(err)
-	}
-	yaml := string(body)
 	addr, taken := s.dash, testport.Free(t)
 	anotherProcess(t, taken)
 
@@ -53,7 +47,7 @@ func TestPortOfAnotherProcess(t *testing.T) {
 	dashboardAt(t, s.yaml, addr)
 	s.start(s.dir)
 	for i := range 3 {
-		s.write(s.yaml, yaml+"waiting_page: {enabled: "+[]string{"false", "true"}[i%2]+"}\n")
+		settingsAt(t, s.yaml, "hot_path", []string{`{"waiting_page": false}`, "{}"}[i%2])
 		if err := s.reload(); err != nil {
 			t.Fatalf("reload %d with the same addresses: %v", i+1, err)
 		}

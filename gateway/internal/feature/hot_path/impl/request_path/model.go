@@ -116,7 +116,7 @@ type Gate struct {
 	// mods are the modules of the config that runs (UseModules).
 	mods atomic.Pointer[Modules]
 
-	// waitingOff is waiting_page.enabled false (FEAT-03; the default is on).
+	// waitingOff is waiting_page off (FEAT-03; the default is on).
 	waitingOff atomic.Bool
 	// jitter overrides the Retry-After draw of the waiting page decision (tests only).
 	jitter func() uint32

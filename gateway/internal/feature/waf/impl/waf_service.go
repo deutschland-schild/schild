@@ -64,7 +64,7 @@ func (s *WAFService) Connect(builtModules modules.BuiltModules) error {
 	if s.released, err = builtModules.FindOrAbsent[released_clients.ReleasedClients](released_clients.NoReleasedClients); err != nil {
 		return err
 	}
-	return s.useEvaluationLimits(s.hotPath.MemoryLimit())
+	return s.useEvaluationLimits(s.settings, s.hotPath.MemoryLimit())
 }
 
 // Load compiles the rules for the first config only. The next ones take them over as they

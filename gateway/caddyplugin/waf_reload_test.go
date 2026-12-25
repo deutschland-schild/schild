@@ -194,7 +194,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 			if got := []int{get(attack, "20.1.0.1"), get("/stop-here", "20.2.0.1")}; got[0] != 403 || got[1] != 200 {
 				t.Fatalf("before the reload: %v", got)
 			}
-			appendTo(t, s.yaml, "waiting_page: {enabled: false}\n")
+			withoutWaitingPage(t, s.yaml)
 			cfg, err := s.adapt()
 			if err != nil {
 				t.Fatal(err)
@@ -223,7 +223,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 			if err != nil || v.Crowdsec.SetSource != crowdsec.SetStored {
 				t.Errorf("the update of the hub is gone: %+v, %v", v.Crowdsec, err)
 			}
-			if s.app.Config().WaitingPage.On() != fails {
+			if gateIn(s.app).WaitingPage() != fails {
 				t.Error("the reload did not do what the test expects")
 			}
 			s.recorded("system:sighup")

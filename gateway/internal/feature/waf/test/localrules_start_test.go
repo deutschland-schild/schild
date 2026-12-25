@@ -44,7 +44,7 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 			Modules: apptest.LoadModulesWith(t,
 				map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory), "schild.waf": new(caddymodule.WAFServiceFactory), "schild.behaviour": new(behaviour.BehaviourServiceFactory),
 					"schild.storage": new(storage.StorageServiceFactory)},
-				map[string]string{"waf": fmt.Sprintf(`{"crowdsec": {"auto_update": false}, "local": {"dir": %q}}`, rules)})})
+				map[string]string{"waf": fmt.Sprintf(`{"eval_timeout_ms": 5000, "crowdsec": {"auto_update": false}, "local": {"dir": %q}}`, rules)})})
 		if err == nil || !strings.Contains(err.Error(), "not allowed in operator rules") {
 			t.Errorf("%s: started, err = %v", rule, err)
 		}

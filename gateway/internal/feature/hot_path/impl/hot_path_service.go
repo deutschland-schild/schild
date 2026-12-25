@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
@@ -30,7 +31,8 @@ import (
 //
 // Everything a request changes lies in HotPathState, which outlives a reload.
 type HotPathService struct {
-	state *HotPathState
+	settings config.HotPathConfig
+	state    *HotPathState
 
 	// dependencies
 	asks request_path.Modules // of Connect
@@ -38,8 +40,8 @@ type HotPathService struct {
 	started bool
 }
 
-func NewHotPathService(state *HotPathState) *HotPathService {
-	return &HotPathService{state: state}
+func NewHotPathService(settings config.HotPathConfig, state *HotPathState) *HotPathService {
+	return &HotPathService{settings: settings, state: state}
 }
 
 // Connect finds what the gate asks.
@@ -106,7 +108,7 @@ func (s *HotPathService) UseSettings(_ context.Context, settings modules.Setting
 	next := s.state.Gate.Settings()
 	next.Mode = settings.Site.Mode
 	s.state.Gate.SetSettings(next)
-	s.state.Gate.SetWaitingPage(settings.Site.WaitingPage.On())
+	s.state.Gate.SetWaitingPage(s.settings.WaitingPageOn())
 }
 
 func (s *HotPathService) Start() {
@@ -138,6 +140,10 @@ func (s *HotPathService) Ready() bool { return s.state.Gate.Ready() }
 
 func (s *HotPathService) MemoryLimit() int64 { return s.state.memory.Limit }
 
+func (s *HotPathService) BodyLimit() int64 { return s.settings.RequestBodyLimitBytes }
+
+func (s *HotPathService) TempSpaceBytes() int64 { return s.settings.Body.MaxInFlightBytes }
+
 func (s *HotPathService) RequestCounts(now time.Time) hot_path.RequestCounts {
 	return s.state.Gate.RequestCounts(now)
 }
@@ -152,4 +158,5 @@ var (
 	_ modules.UsesSettings     = (*HotPathService)(nil)
 	_ modules.TakesRequests    = (*HotPathService)(nil)
 	_ hot_path.HotPath         = (*HotPathService)(nil)
+	_ hot_path.UsesTempSpace   = (*HotPathService)(nil)
 )

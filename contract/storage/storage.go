@@ -226,7 +226,7 @@ type BudgetInput struct {
 	MaxSizeMB         int64
 	MetricsBoundBytes int64
 	RequestsMaxSizeMB int64 // 0: request ring off
-	// BodySpoolBytes is waf.body.max_in_flight_bytes (D41): the temp space of
+	// BodySpoolBytes is hot_path.body.max_in_flight_bytes (D41): the temp space of
 	// bodies lies under storage.path. 0: not counted.
 	BodySpoolBytes  int64
 	FSTotalBytes    int64

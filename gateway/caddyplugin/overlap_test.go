@@ -82,23 +82,27 @@ func aroundLoads(t *testing.T, before, after func()) {
 	t.Cleanup(func() { core.TestOptions = nil })
 }
 
-// TestRouteKeepsNewerSettings: a reload changes schild.yaml while a route
-// waits to be loaded. The load takes the settings that run.
+// TestRouteKeepsNewerSettings: a reload changes the settings while a route waits to be
+// loaded. The load would bring back the ones from before, so it is refused, and the next
+// try takes the settings that run.
 func TestRouteKeepsNewerSettings(t *testing.T) {
 	var s *ingressSite
 	aroundLoads(t, func() {
-		appendTo(t, s.yaml, "waiting_page: {enabled: false}\n")
+		withoutWaitingPage(t, s.yaml)
 		if err := s.reload(); err != nil {
 			t.Error(err)
 		}
 	}, func() {})
 	s = startIngress(t, "a.example.test")
+	if err := s.putRoute(t.Context(), s.route("b.example.test")); err == nil || !strings.Contains(err.Error(), "the settings of the modules changed") {
+		t.Fatalf("a route with older settings: %v", err)
+	}
 	if err := s.putRoute(t.Context(), s.route("b.example.test")); err != nil {
 		t.Fatal(err)
 	}
 	s.serves("a.example.test", "b.example.test")
-	if s.app.Config().WaitingPage.On() {
-		t.Fatal("the route took the reload of schild.yaml back")
+	if gateIn(s.app).WaitingPage() {
+		t.Fatal("the route took the reload back")
 	}
 }
 

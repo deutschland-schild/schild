@@ -30,7 +30,6 @@ var liveKeys = []string{
 	"listen.proxy",
 	"upstream.timeout_ms",
 	"upstream.url",
-	"waiting_page",
 }
 
 // StartOnlyError refuses a reload that changes settings only a start reads.

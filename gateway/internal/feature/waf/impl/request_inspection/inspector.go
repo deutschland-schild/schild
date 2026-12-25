@@ -57,6 +57,9 @@ func (s *Inspector) SetTimeout(timeout time.Duration) {
 	s.timeout.Store(int64(timeout))
 }
 
+// Timeout is what SetTimeout set.
+func (s *Inspector) Timeout() time.Duration { return time.Duration(s.timeout.Load()) }
+
 func (s *Inspector) Ready() bool { return s.rules.Instance() != nil }
 
 func (s *Inspector) Inspect(r *http.Request, request hot_path.InspectRequest) (hot_path.Inspection, error) {

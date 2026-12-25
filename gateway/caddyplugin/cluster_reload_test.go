@@ -172,7 +172,7 @@ func TestReloadKeepsTheGroup(t *testing.T) {
 	g := startGroupOfTwo(t)
 	g.share("test_before_v1")
 	for _, change := range []func(){
-		func() { appendTo(t, g.yaml, "waiting_page: {enabled: false}\n") },
+		func() { withoutWaitingPage(t, g.yaml) },
 		func() { g.write(g.caddyfile, g.text("a.example.test", "b.example.test")) },
 		func() {}, // the same config
 	} {
@@ -183,7 +183,7 @@ func TestReloadKeepsTheGroup(t *testing.T) {
 			}
 		})
 	}
-	if g.app.Config().WaitingPage.On() {
+	if gateIn(g.app).WaitingPage() {
 		t.Error("the reload did not take the settings")
 	}
 	g.serves("a.example.test", "b.example.test")

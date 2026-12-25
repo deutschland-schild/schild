@@ -152,7 +152,7 @@ export function hintView(h: HealthHint, ctx: HintContext = {}): HintView {
     case 'fail_closed':
       return { ...base, text: `Schild hat ${n} Anfragen mit 503 beantwortet, weil die Prüfung nicht rechtzeitig fertig wurde. Ungeprüft geht keine Anfrage durch.`, to: charts(), action: 'Traffic ansehen' }
     case 'waf_saturated':
-      return { ...base, text: `Alle Prüfplätze waren belegt. ${n} Anfragen bekamen 503 und können es gleich noch einmal versuchen.`, next: 'Mehr Prüfplätze stellst du mit waf.max_concurrent_evals in schild.yaml ein.' }
+      return { ...base, text: `Alle Prüfplätze waren belegt. ${n} Anfragen bekamen 503 und können es gleich noch einmal versuchen.`, next: 'Mehr Prüfplätze stellst du mit waf.max_concurrent_evals im Caddyfile ein.' }
     case 'events_dropped':
       return { ...base, text: `${n} Ereignisse wurden nicht gespeichert, weil zu viele auf einmal kamen. Die Zahlen hier sind trotzdem vollständig.` }
     case 'store_near_cap': {

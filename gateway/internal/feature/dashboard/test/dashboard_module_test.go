@@ -157,7 +157,7 @@ func TestReloadOfTheDashboard(t *testing.T) {
 	before := h.Module[*dashboard.DashboardService]()
 	attempt(http.StatusForbidden)
 	attempt(http.StatusForbidden)
-	if err := reloadWith(t, h, "node_name: test-node\n", "node_name: test-node\nwaiting_page: {enabled: false}\n"); err != nil {
+	if err := reloadWith(t, h, "node_name: test-node\n", "node_name: test-node\n# changed\n"); err != nil {
 		t.Fatal(err)
 	}
 	if h.Module[*dashboard.DashboardService]() == before {

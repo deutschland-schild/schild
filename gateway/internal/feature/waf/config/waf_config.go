@@ -21,10 +21,16 @@ import (
 // JSON they are
 //
 //	apps.schild.modules.waf
-//
-// The body limits and the evaluation slots are not here: they belong to the core, in the
-// section waf of schild.yaml.
 type WAFConfig struct {
+	// EvalTimeoutMS is how long the rules may take for one request. After it the request is
+	// answered with an error (ADR-0003).
+	EvalTimeoutMS int `json:"eval_timeout_ms"`
+	// MaxConcurrentEvals is how many requests are inspected at once. 0: it follows from the
+	// processors.
+	MaxConcurrentEvals int `json:"max_concurrent_evals"`
+	// QueueWaitMS is how long a request waits for its turn.
+	QueueWaitMS int `json:"queue_wait_ms"`
+
 	CRS      CRSConfig      `json:"crs"`
 	Crowdsec CrowdsecConfig `json:"crowdsec"`
 	Local    LocalConfig    `json:"local"`
@@ -78,9 +84,11 @@ type LocalConfig struct {
 
 // Defaults of what is not set.
 const (
-	defaultIntervalS = 3600
-	defaultSettlingS = 86400
-	defaultLocalDir  = "/etc/schild/rules.d"
+	defaultEvalTimeoutMS = 1000
+	defaultQueueWaitMS   = 100
+	defaultIntervalS     = 3600
+	defaultSettlingS     = 86400
+	defaultLocalDir      = "/etc/schild/rules.d"
 )
 
 // State returns the state of a repository, none when nobody set it.
@@ -112,6 +120,8 @@ func (c *WAFConfig) Disabled(repository rules.Repository) []string {
 // SetDefaults fills in what is not set, but what people can change in the dashboard: With has
 // to see whether the config sets it.
 func (c *WAFConfig) SetDefaults() {
+	config_defaults.SetIfZero(&c.EvalTimeoutMS, defaultEvalTimeoutMS)
+	config_defaults.SetIfZero(&c.QueueWaitMS, defaultQueueWaitMS)
 	config_defaults.SetIfZero(&c.Crowdsec.IntervalS, defaultIntervalS)
 	config_defaults.SetIfZero(&c.Local.Dir, defaultLocalDir)
 	if c.CRS.LivewireException == nil {
@@ -127,7 +137,13 @@ func (c *WAFConfig) SetDefaults() {
 
 // Check refuses settings the rules cannot run with. Call it after SetDefaults.
 func (c *WAFConfig) Check() error {
+	if c.MaxConcurrentEvals == 1 {
+		return invalid("max_concurrent_evals", "at least 2: an expensive inspection must not hold up the others")
+	}
 	if err := checkNumbers(
+		number{"eval_timeout_ms", c.EvalTimeoutMS, 5, 10000},
+		number{"max_concurrent_evals", c.MaxConcurrentEvals, 0, 1024},
+		number{"queue_wait_ms", c.QueueWaitMS, 1, 10000},
 		number{"crs.paranoia_level", c.CRS.ParanoiaLevel, 0, maxParanoiaLevel},
 		number{"crs.inbound_anomaly_threshold", c.CRS.InboundAnomalyThreshold, 0, maxInboundAnomalyThreshold},
 		number{"crowdsec.interval_s", c.Crowdsec.IntervalS, 300, 604800},

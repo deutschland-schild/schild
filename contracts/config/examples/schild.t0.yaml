@@ -11,6 +11,3 @@ upstream:
   timeout_ms: 30000
 ingress:
   trusted_proxies: ["127.0.0.1/32", "::1/128"]
-waf:
-  request_body_limit_bytes: 13107200
-  eval_timeout_ms: 1000

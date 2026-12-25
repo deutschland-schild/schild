@@ -1,6 +1,6 @@
 {
   "contract": "waiting-page",
-  "description": "D37: waiting_page.enabled false: the answer before D37 (block page or problem by Accept, Retry-After 5).",
+  "description": "D37: hot_path.waiting_page false: the answer before D37 (block page or problem by Accept, Retry-After 5).",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

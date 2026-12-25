@@ -1,11 +1,9 @@
 package verify
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
@@ -143,38 +141,6 @@ func dupErr(what, id string) error {
 }
 
 func checkSiteConfig(v map[string]any) error {
-	// v0.5 (D41): the body limits nest (defaults count).
-	if w, ok := v["waf"].(map[string]any); ok {
-		body, _ := w["body"].(map[string]any)
-		num := func(m map[string]any, key string, d int64) int64 {
-			switch x := m[key].(type) {
-			case float64:
-				return int64(x)
-			case json.Number:
-				n, _ := x.Int64()
-				return n
-			}
-			return d
-		}
-		msg := bodylimit.CheckConfig(int(num(body, "max_per_client", bodylimit.DefaultMaxPerClient)), int(num(body, "max_per_network", bodylimit.DefaultMaxPerNetwork)),
-			int(num(body, "max_in_flight", 0)), num(body, "max_in_flight_bytes", bodylimit.DefaultMaxInFlightBytes), num(w, "request_body_limit_bytes", 13107200),
-			num(body, "max_waiting_bytes_per_client", bodylimit.DefaultMaxWaitingBytesPerClient), num(body, "max_waiting_bytes_per_network", bodylimit.DefaultMaxWaitingBytesPerNetwork), num(body, "max_waiting_bytes", 0))
-		if msg != "" {
-			return contract.Errf(contract.CodeConfig, "%s", msg)
-		}
-		q, _ := w["requests"].(map[string]any)
-		msg = bodylimit.CheckRequests(int(num(q, "max_waiting_per_client", bodylimit.DefaultMaxWaitingPerClient)),
-			int(num(q, "max_waiting_per_network", bodylimit.DefaultMaxWaitingPerNetwork)), int(num(q, "max_waiting", 0)))
-		if msg != "" {
-			return contract.Errf(contract.CodeConfig, "%s", msg)
-		}
-		n, _ := w["connections"].(map[string]any)
-		msg = bodylimit.CheckConnections(int(num(n, "max_per_client", bodylimit.DefaultMaxConnsPerClient)),
-			int(num(n, "max_per_network", bodylimit.DefaultMaxConnsPerNetwork)), int(num(n, "max_open", 0)))
-		if msg != "" {
-			return contract.Errf(contract.CodeConfig, "%s", msg)
-		}
-	}
 	// v0.4 (MVP-21): the agent listener is never the metrics or dedicated
 	// health listener (defaults count).
 	str := func(m map[string]any, k, d string) string {

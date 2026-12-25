@@ -33,12 +33,12 @@ func TestReloadOfSettings(t *testing.T) {
 	path, text := apptest.SiteFile(t, h)
 	store, gate, counters := apptest.DatabaseOf(h.Gateway), apptest.GateOf(h.Gateway), apptest.BehaviourOf(h.Gateway).Engine.EngineState
 
-	next := text + "waiting_page: {enabled: false}\n"
 	settings := h.AllModuleSettings()
+	settings["hot_path"] = `{"waiting_page": false}`
 	settings["storage"] = `{"retention": {"max_size_mb": 300}}`
 	settings["allowlist"] = strings.Replace(settings["allowlist"], "192.0.2.10", "192.0.2.77", 1)
 	settings["behaviour"] = `{"rate_limits": [{"id": "shop-search", "route": "/suche", "limit": 5, "per": "1m", "mode": "observe"}]}`
-	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(next), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), settings))
+	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), settings))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,12 +48,11 @@ func TestReloadOfSettings(t *testing.T) {
 	if err := change.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	c := h.Gateway.Config()
 	if onAllowlist(t, h, "192.0.2.10") || !onAllowlist(t, h, "192.0.2.77") {
 		t.Error("the allowlist of the new config is not in force")
 	}
-	if len(h.BehaviourSettings().RateLimits) != 1 || c.WaitingPage.On() || h.Module[storage.Storage]().Retention().MaxSizeMB != 300 {
-		t.Errorf("settings after the reload: %+v %+v %+v", h.BehaviourSettings().RateLimits, c.WaitingPage, h.Module[storage.Storage]().Retention())
+	if len(h.BehaviourSettings().RateLimits) != 1 || gate.WaitingPage() || h.Module[storage.Storage]().Retention().MaxSizeMB != 300 {
+		t.Errorf("settings after the reload: %+v %+v %+v", h.BehaviourSettings().RateLimits, gate.WaitingPage(), h.Module[storage.Storage]().Retention())
 	}
 	if apptest.DatabaseOf(h.Gateway) != store || apptest.GateOf(h.Gateway) != gate || apptest.BehaviourOf(h.Gateway).Engine.EngineState != counters {
 		t.Error("the reload built new state")
@@ -77,7 +76,7 @@ func TestConfigVersionOfAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	path, text := apptest.SiteFile(t, h)
 	before := apptest.ConfigHashOf(h.Gateway)
-	next := []byte(text + "waiting_page: {enabled: false}\n")
+	next := []byte(text + "# changed\n")
 	if err := os.WriteFile(path, next, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -102,24 +101,22 @@ func TestReloadNamesStartOnlySettings(t *testing.T) {
 	t.Parallel()
 	h := apptest.New(t, apptest.Options{})
 	path, text := apptest.SiteFile(t, h)
-	next := text + "ingress: {trusted_proxies: [192.0.2.0/24]}\nwaiting_page: {enabled: false}\n"
+	next := text + "ingress: {trusted_proxies: [192.0.2.0/24]}\n"
 	_, err := h.Gateway.CheckSite(path, []byte(next))
 	var start *core.StartOnlyError
 	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"ingress.trusted_proxies"}) {
 		t.Fatalf("err %v", err)
 	}
-	if !h.Gateway.Config().WaitingPage.On() {
-		t.Error("a refused reload changed a setting")
-	}
 	// A module has such settings as well.
 	settings := h.AllModuleSettings()
 	settings["storage"] = `{"retention": {"raw_ip_days": 3, "max_size_mb": 300}}`
+	settings["hot_path"] = `{"waiting_page": false, "connections": {"max_open": 9000}}`
 	_, err = h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), settings))
-	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"storage.retention.raw_ip_days"}) {
+	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"hot_path.connections.max_open", "storage.retention.raw_ip_days"}) {
 		t.Fatalf("err %v", err)
 	}
 	// The same settings written differently are no change.
-	if _, err := h.Gateway.CheckSite(path, []byte("# a comment\n"+text+"waiting_page: {enabled: true}\n")); err != nil {
+	if _, err := h.Gateway.CheckSite(path, []byte("# a comment\n"+text+"profile: production\n")); err != nil {
 		t.Errorf("a default written out: %v", err)
 	}
 	if _, err := h.Gateway.CheckSite(path, []byte(text+"unknown_key: 1\n")); err == nil {

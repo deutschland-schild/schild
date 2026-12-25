@@ -275,7 +275,7 @@ func genWaitingPageBodyBusy(g *gen) {
 	x = in("POST", h, 0)
 	x["enabled"] = false
 	un := m{"answer": "unchanged", "variant": nil, "language": nil, "retry_after": nil, "refresh": nil, "body": nil, "site_name": nil, "marker": false, "problem_code": nil}
-	g.addResult(c, "body-busy-disabled", true, "", "D41: waiting_page.enabled false: the plain 503.", ctx, mustJSON(x), x, un)
+	g.addResult(c, "body-busy-disabled", true, "", "D41: hot_path.waiting_page false: the plain 503.", ctx, mustJSON(x), x, un)
 }
 
 func genStorageBudgetBody(g *gen) {
@@ -290,7 +290,7 @@ func genStorageBudgetBody(g *gen) {
 	}
 	in("disk-budget-body-spool", "D41, E11: the temp space of bodies counts in the budget.", 100*gib, 90*gib, "ok")
 	in("disk-budget-body-spool-hint", "D41: the temp space can bring the budget under the reserve.", 100*gib, 8*gib, "hint")
-	in("disk-budget-body-spool-error", "D41: a disk smaller than the budget refuses the start; lower waf.body.max_in_flight_bytes.", 4*gib, 3*gib, "error")
+	in("disk-budget-body-spool-error", "D41: a disk smaller than the budget refuses the start; lower hot_path.body.max_in_flight_bytes.", 4*gib, 3*gib, "error")
 }
 
 func genEventsAgentBlocks(g *gen) {

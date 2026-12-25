@@ -84,7 +84,7 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 		Profile: profileOf(c), ConfigSHA256: s.configVersion(),
 		Retention: retentionSettings{RawIPDays: keep.RawIPDays, EventsDays: keep.EventsDays, MaxSizeMB: keep.MaxSizeMB, SummariesDays: keep.SummariesDays},
 		WAF: wafSettings{CRSEnabled: crsState != rules.StateOff, ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
-			EvalTimeoutMS: c.WAF.EvalTimeoutMS, MaxConcurrentEvals: max(1, slots.Most), QueueWaitMS: max(1, int(slots.QueueWait/time.Millisecond))},
+			EvalTimeoutMS: int(slots.Timeout / time.Millisecond), MaxConcurrentEvals: max(1, slots.Most), QueueWaitMS: max(1, int(slots.QueueWait/time.Millisecond))},
 		Behaviour:        s.behaviourSettings(),
 		Monitoring:       monitoringSettings{Enabled: s.monitoringSettings.Enabled, Host: s.monitoringSettings.Host, Keep: s.monitoringSettings.Keep},
 		AllowlistEntries: len(allowed),

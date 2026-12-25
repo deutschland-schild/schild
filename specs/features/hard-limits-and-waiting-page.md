@@ -16,7 +16,7 @@ Protects the gateway and backend applications from resource exhaustion (body flo
 ## 2. Behavior & Rules
 
 - **Always-on request shape limits (reject regardless of repository states).** They belong to the module `schild.hot_path` and hold in a build without `schild.waf` too:
-  - Body > `waf.request_body_limit_bytes` (default `12.5 MiB`) or raw non-text/non-multipart body > `waf.raw_body_limit_bytes` (`128 KiB`) → `413`.
+  - Body > `hot_path.request_body_limit_bytes` (default `12.5 MiB`) or raw non-text/non-multipart body > `hot_path.raw_body_limit_bytes` (`128 KiB`) → `413`.
   - Compressed request body (`Content-Encoding` != identity) → `415`.
   - >1,000 arguments, JSON depth >64, broken JSON, >32 KiB query, >100 header values, >64 KiB headers, >150 cookies → `400`.
   - Path + query >40 KiB → `414`.
@@ -26,16 +26,16 @@ Protects the gateway and backend applications from resource exhaustion (body flo
   - Timeout (`waf.eval_timeout_ms`, default `1000 ms`, plus 4 ms/KiB text body up to 10 s) cancels Coraza between rules and returns `503` — never passes uninspected.
 - **Body, waiting-request & connection budgets (`contract/bodylimit`):**
   - Bodies >128 KiB spool to `<storage.path>/tmp`; stalled bodies below minimum rate abort with `400`.
-  - Memory-derived defaults: `waf.requests.max_waiting` = quarter of memory at 128 KiB (`4096` at 2 GiB); `waf.connections.max_open` = quarter of memory at 64 KiB (`8192` at 2 GiB).
+  - Memory-derived defaults: `hot_path.requests.max_waiting` = quarter of memory at 128 KiB (`4096` at 2 GiB); `hot_path.connections.max_open` = quarter of memory at 64 KiB (`8192` at 2 GiB).
   - Pre-TLS connection limits (`gateway/internal/feature/hot_path/impl/admission/connlimit`): evicts oldest idle (>5 s) connection before closing new connections.
   - `GOMEMLIMIT` auto-set at startup to `min(80% total, total - 256 MiB)` (half below 512 MiB) unless explicitly set in env.
-- **Calm waiting page (`waiting_page.enabled`, default `true`):**
+- **Calm waiting page (`hot_path.waiting_page`, default `true`):**
   - Served on `503` caused by `waf_busy`, `waf_timeout`, or `body_busy` for document navigations (`GET`/`HEAD`/`POST` with `Sec-Fetch-Dest: document` or `Accept` preferring HTML).
   - Pre-rendered in memory at startup; returns `503`, jittered `Retry-After` (`5–8 s`), `Schild-Waiting: 1` (stripped from upstream answers), meta refresh + CSS countdown (no refresh on `POST`), German/English by `Accept-Language`, no incident number. Non-document requests get `503` RFC 9457 problem details (`code: waiting`).
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes`, `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms`, `waf.body.*`, `waf.requests.*`, `waf.connections.*`, `waiting_page.enabled`.
+- **Config (`schild { hot_path { … } }` and `schild { waf { … } }` in the Caddyfile):** `hot_path.request_body_limit_bytes`, `hot_path.raw_body_limit_bytes`, `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms`, `hot_path.body.*`, `hot_path.requests.*`, `hot_path.connections.*`, `hot_path.waiting_page`. A reload that changes a limit is refused and names it (`hot_path.body.max_per_client`); `hot_path.waiting_page` changes with a reload.
 - **CLI:** `schild logcheck` (dry-checks existing web server access logs against hard limits before install).
 - **Contracts:** [`contracts/body-limits.md`](../../contracts/body-limits.md), [`contracts/waiting-page.md`](../../contracts/waiting-page.md).
 

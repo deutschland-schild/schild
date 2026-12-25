@@ -29,7 +29,7 @@ func (s *StorageState) checkDiskBudgetRegularly(ctx context.Context) {
 func (s *StorageState) checkDiskBudget() {
 	running, log := s.latest.Load(), s.core.Log
 	counting := running.monitoring
-	f, err := diskbudget.Check(s.core.Config(), running.Retention().MaxSizeMB, counting.StorageBounds(), s.core.DataDir, len(s.core.Websites().Websites))
+	f, err := diskbudget.Check(running.tempSpace.TempSpaceBytes(), running.Retention().MaxSizeMB, counting.StorageBounds(), s.core.DataDir, len(s.core.Websites().Websites))
 	if err != nil {
 		log.Warn("storage budget not checked", "err", err)
 		return

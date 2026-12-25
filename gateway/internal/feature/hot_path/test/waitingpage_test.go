@@ -172,12 +172,12 @@ func TestWaitingPageEndToEnd(t *testing.T) {
 	release()
 }
 
-// TestWaitingPageDisabled: waiting_page.enabled false keeps the answer from
+// TestWaitingPageDisabled: waiting_page false keeps the answer from
 // before FEAT-03 (the block page with an incident number, Retry-After 5).
 func TestWaitingPageDisabled(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.IngressCaddyfile, Extra: "waiting_page:\n  enabled: false\n"})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.IngressCaddyfile, ModuleSettings: map[string]string{"hot_path": `{"waiting_page": false}`}})
 	if apptest.GateOf(h.Gateway).WaitingPage() {
-		t.Fatal("waiting_page.enabled false not applied")
+		t.Fatal("waiting_page false is not applied")
 	}
 	_, port, _ := strings.Cut(h.IngressAddr, ":")
 	host := "shop.example:" + port

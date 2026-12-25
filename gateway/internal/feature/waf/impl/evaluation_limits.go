@@ -8,23 +8,24 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/keys"
+	waf_config "github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 // setEvaluationLimits sets how long an inspection may take and how many run at once, from
-// schild.yaml and the memory limit of the process, 0 without one. A reload changes none of
+// the settings and the memory limit of the process, 0 without one. A reload changes none of
 // them.
-func (s *WAFState) setEvaluationLimits(memoryLimit int64) error {
-	cfg, log := s.core.Config(), s.core.Log
-	limits, err := evalLimits(cfg, os.Getenv, keys.Release)
+func (s *WAFState) setEvaluationLimits(settings waf_config.WAFConfig, memoryLimit int64) error {
+	log := s.core.Log
+	limits, err := evalLimits(settings, os.Getenv, keys.Release)
 	if err != nil {
 		return err
 	}
 	if keys.Release && (os.Getenv("SCHILD_WAF_MAX_EVALS") != "" || os.Getenv("SCHILD_WAF_QUEUE_WAIT_MS") != "") {
-		log.Warn("SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS are test lab switches and are ignored in release builds; set waf.max_concurrent_evals and waf.queue_wait_ms in schild.yaml")
+		log.Warn("SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS are test lab switches and are ignored in release builds; set waf.max_concurrent_evals and waf.queue_wait_ms in the Caddyfile")
 	}
 	limits.MemBudget = evalBudget(memoryLimit, request_inspection.DefaultMemBudget)
-	s.inspector.SetTimeout(time.Duration(cfg.WAF.EvalTimeoutMS) * time.Millisecond)
+	s.inspector.SetTimeout(time.Duration(settings.EvalTimeoutMS) * time.Millisecond)
 	s.inspector.SetEvalLimits(limits)
 	inForce := s.inspector.EvalLimits()
 	log.Info("waf evaluation slots", "max_concurrent", inForce.MaxConcurrent, "max_heavy", inForce.MaxHeavy, "per_client", inForce.PerClient, "net_share", config.NetEvalShare(inForce.MaxHeavy),
@@ -42,17 +43,15 @@ func evalBudget(limit, def int64) int64 {
 }
 
 // evalLimits reads the WAF evaluation slots:
-// waf.max_concurrent_evals and waf.queue_wait_ms of schild.yaml (v0.4
+// waf.max_concurrent_evals and waf.queue_wait_ms of the Caddyfile (v0.4
 // addendum, FEAT-11, FEAT-13), overridden by the test lab's environment variables
 // SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS, which win. Release
 // builds never read them (ADR-0012). Neither sets the expensive slots: the
 // inspector derives them (config.ExpensiveEvalSlots).
-func evalLimits(cfg *config.Site, getenv func(string) string, release bool) (request_inspection.EvalLimits, error) {
+func evalLimits(settings waf_config.WAFConfig, getenv func(string) string, release bool) (request_inspection.EvalLimits, error) {
 	var l request_inspection.EvalLimits
-	if cfg != nil {
-		l.MaxConcurrent = cfg.WAF.MaxConcurrentEvals
-		l.QueueWait = time.Duration(cfg.WAF.QueueWaitMS) * time.Millisecond
-	}
+	l.MaxConcurrent = settings.MaxConcurrentEvals
+	l.QueueWait = time.Duration(settings.QueueWaitMS) * time.Millisecond
 	if release {
 		return l, nil
 	}

@@ -5,6 +5,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // LogcheckCommand is `schild logcheck`: access logs against the hard limits, before
@@ -18,13 +20,17 @@ var LogcheckCommand = command_line.Command{
 
 func runLogcheck(args []string) error {
 	return Main(args, os.Stdin, os.Stdout, os.Stderr, func(path string) (Limits, error) {
-		cfg, _, err := caddy_config.LoadSettings(path)
+		loaded, err := caddy_config.LoadModules(path)
 		if err != nil {
 			return Limits{}, err
 		}
 		l := DefaultLimits()
-		l.BodyBytes = int64(cfg.WAF.RequestBodyLimitBytes)
-		l.EvalTimeoutMS = cfg.WAF.EvalTimeoutMS
+		if m, ok := loaded["schild.hot_path"].(hot_path.LimitsBodies); ok {
+			l.BodyBytes = m.BodyLimit()
+		}
+		if m, ok := loaded["schild.waf"].(waf.LimitsEvaluation); ok {
+			l.EvalTimeoutMS = int(m.EvalTimeout().Milliseconds())
+		}
 		return l, nil
 	})
 }

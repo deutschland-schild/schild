@@ -10,7 +10,6 @@ import (
 	"os"
 
 	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -34,14 +33,12 @@ type Site struct {
 	Profile       string `json:"profile"`
 	// Mode is no setting (D89): ParseSite makes it observe for the test profile, in
 	// which nothing blocks, and autoblock otherwise.
-	Mode        string      `json:"-"`
-	NodeName    string      `json:"node_name"`
-	Listen      SiteListen  `json:"listen"`
-	Upstream    Upstream    `json:"upstream"`
-	Ingress     Ingress     `json:"ingress"`
-	WAF         WAF         `json:"waf"`
-	Storage     Storage     `json:"storage"`
-	WaitingPage WaitingPage `json:"waiting_page"` // v0.5 (D37, MVP-23 step 1)
+	Mode     string     `json:"-"`
+	NodeName string     `json:"node_name"`
+	Listen   SiteListen `json:"listen"`
+	Upstream Upstream   `json:"upstream"`
+	Ingress  Ingress    `json:"ingress"`
+	Storage  Storage    `json:"storage"`
 	// Websites (D110, MVP-34): settings of single websites by website id.
 	Websites map[string]Website `json:"websites,omitempty"`
 }
@@ -101,15 +98,6 @@ func (s *Site) RuleState(website string, repository rules.Repository, gateway ru
 	return gateway
 }
 
-// WaitingPage is the v0.5 (D37, MVP-23 step 1) switch of the waiting page
-// for schild's own overload answers (contract/waitingpage).
-type WaitingPage struct {
-	Enabled *bool `json:"enabled"`
-}
-
-// On reports whether the waiting page is served (default true).
-func (w *WaitingPage) On() bool { return w.Enabled == nil || *w.Enabled }
-
 type SiteListen struct {
 	Proxy   string `json:"proxy"`
 	Metrics string `json:"metrics"`
@@ -138,57 +126,6 @@ type Ingress struct {
 	TrustedProxies      []string `json:"trusted_proxies"`
 	ClientIPHeaders     []string `json:"client_ip_headers"`
 	ExposeServerHeaders bool     `json:"expose_server_headers"`
-}
-
-type WAF struct {
-	RequestBodyLimitBytes int `json:"request_body_limit_bytes"`
-	EvalTimeoutMS         int `json:"eval_timeout_ms"`
-	// v0.4 addendum (2026-10-28): bounded WAF evaluation. MaxConcurrentEvals
-	// 0 = derived at run time (GOMAXPROCS, at least 2). The environment
-	// variables SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS stay as
-	// overrides for the test lab and win over these keys.
-	MaxConcurrentEvals int `json:"max_concurrent_evals,omitempty"`
-	QueueWaitMS        int `json:"queue_wait_ms"`
-	// v0.5 (D41): resource limits of request bodies (contract/bodylimit).
-	Body WAFBody `json:"body"`
-	// v0.5 (D45): requests waiting for the backend (contract/bodylimit).
-	Requests WAFRequests `json:"requests"`
-	// v0.5 (D46): open connections (contract/bodylimit).
-	Connections       WAFConnections `json:"connections"`
-	RawBodyLimitBytes int64          `json:"raw_body_limit_bytes"`
-}
-
-// WAFConnections limits the open connections (D46). MaxOpen 0 = derived from the
-// memory at run time (bodylimit.ConnLimit).
-type WAFConnections struct {
-	MaxPerClient  int `json:"max_per_client"`
-	MaxPerNetwork int `json:"max_per_network"`
-	MaxOpen       int `json:"max_open,omitempty"`
-}
-
-// WAFRequests limits the requests waiting for the backend (D45). MaxWaiting 0 =
-// derived from the memory at run time (bodylimit.RequestLimit).
-type WAFRequests struct {
-	MaxWaitingPerClient  int `json:"max_waiting_per_client"`
-	MaxWaitingPerNetwork int `json:"max_waiting_per_network"`
-	MaxWaiting           int `json:"max_waiting,omitempty"`
-}
-
-// WAFBody limits the request bodies being read (D41). MaxInFlight 0 = derived
-// from the memory at run time (bodylimit.InFlightLimit).
-type WAFBody struct {
-	MaxPerClient     int   `json:"max_per_client"`
-	MaxPerNetwork    int   `json:"max_per_network"`
-	MaxInFlight      int   `json:"max_in_flight,omitempty"`
-	MaxInFlightBytes int64 `json:"max_in_flight_bytes"`
-	// D44: memory of bodies waiting for the backend. MaxWaitingBytes 0 =
-	// derived from the memory at run time (bodylimit.WaitingLimit).
-	MaxWaitingBytesPerClient  int64 `json:"max_waiting_bytes_per_client"`
-	MaxWaitingBytesPerNetwork int64 `json:"max_waiting_bytes_per_network"`
-	MaxWaitingBytes           int64 `json:"max_waiting_bytes,omitempty"`
-	// D45: large bodies being read. 0 = derived from the memory at run time
-	// (bodylimit.LargeInFlightLimit).
-	MaxLargeInFlight int `json:"max_large_in_flight,omitempty"`
 }
 
 type Storage struct {
@@ -220,31 +157,7 @@ func (s *Site) defaults() {
 	if s.Ingress.TrustedProxies == nil {
 		s.Ingress.TrustedProxies = []string{"127.0.0.1/32", "::1/128"}
 	}
-	orInt(&s.WAF.RequestBodyLimitBytes, 13107200)
-	orInt(&s.WAF.EvalTimeoutMS, 1000)
-	orInt(&s.WAF.QueueWaitMS, 100)
-	orInt(&s.WAF.Body.MaxPerClient, bodylimit.DefaultMaxPerClient)
-	orInt(&s.WAF.Body.MaxPerNetwork, bodylimit.DefaultMaxPerNetwork)
-	if s.WAF.Body.MaxInFlightBytes == 0 {
-		s.WAF.Body.MaxInFlightBytes = bodylimit.DefaultMaxInFlightBytes
-	}
-	if s.WAF.Body.MaxWaitingBytesPerClient == 0 {
-		s.WAF.Body.MaxWaitingBytesPerClient = bodylimit.DefaultMaxWaitingBytesPerClient
-	}
-	if s.WAF.Body.MaxWaitingBytesPerNetwork == 0 {
-		s.WAF.Body.MaxWaitingBytesPerNetwork = bodylimit.DefaultMaxWaitingBytesPerNetwork
-	}
-	orInt(&s.WAF.Requests.MaxWaitingPerClient, bodylimit.DefaultMaxWaitingPerClient)
-	orInt(&s.WAF.Requests.MaxWaitingPerNetwork, bodylimit.DefaultMaxWaitingPerNetwork)
-	orInt(&s.WAF.Connections.MaxPerClient, bodylimit.DefaultMaxConnsPerClient)
-	orInt(&s.WAF.Connections.MaxPerNetwork, bodylimit.DefaultMaxConnsPerNetwork)
-	if s.WAF.RawBodyLimitBytes == 0 {
-		s.WAF.RawBodyLimitBytes = bodylimit.DefaultRawLimitBytes
-	}
 	orStr(&s.Storage.Path, "/var/lib/schild")
-	if s.WaitingPage.Enabled == nil {
-		s.WaitingPage.Enabled = boolp(true) // D37: default on (decided by the initiator 2026-10-29)
-	}
 }
 
 // ParseSite parses schild.yaml bytes.
@@ -316,9 +229,6 @@ func (s *Site) check() error {
 			return ErrTestProfileInRelease
 		}
 	}
-	if err := s.checkWAFBody(); err != nil {
-		return err
-	}
 	if s.CaddyIngress() {
 		if !s.Upstream.IsZero() || s.Listen.Proxy != "" {
 			return contract.Errf(contract.CodeConfig, "ingress.caddyfile with upstream or listen.proxy")
@@ -349,23 +259,4 @@ func (s *Site) checkHealthListen() error {
 // instead of proxying listen.proxy to upstream (v0.4, MVP-19).
 func (s *Site) CaddyIngress() bool {
 	return s.Ingress.Caddyfile != ""
-}
-
-// checkWAFBody: the body limits nest (D41), and one body of the largest size
-// must fit max_in_flight_bytes, a multipart body counted twice.
-func (s *Site) checkWAFBody() error {
-	b := s.WAF.Body
-	if msg := bodylimit.CheckConfig(b.MaxPerClient, b.MaxPerNetwork, b.MaxInFlight, b.MaxInFlightBytes, int64(s.WAF.RequestBodyLimitBytes),
-		b.MaxWaitingBytesPerClient, b.MaxWaitingBytesPerNetwork, b.MaxWaitingBytes); msg != "" {
-		return contract.Errf(contract.CodeConfig, "%s", msg)
-	}
-	q := s.WAF.Requests
-	if msg := bodylimit.CheckRequests(q.MaxWaitingPerClient, q.MaxWaitingPerNetwork, q.MaxWaiting); msg != "" {
-		return contract.Errf(contract.CodeConfig, "%s", msg)
-	}
-	n := s.WAF.Connections
-	if msg := bodylimit.CheckConnections(n.MaxPerClient, n.MaxPerNetwork, n.MaxOpen); msg != "" {
-		return contract.Errf(contract.CodeConfig, "%s", msg)
-	}
-	return nil
 }

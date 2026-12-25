@@ -16,6 +16,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
@@ -38,7 +39,7 @@ func BindGateway(t testing.TB, g *request_path.Gate, l *connlimit.Limiter) {
 	if IsBound() {
 		t.Fatal("another gate is bound")
 	}
-	gateway := &gateway_of_config.Gateway{Started: make(chan struct{}), HotPath: impl.NewHotPathService(&impl.HotPathState{Gate: g, Connections: l})}
+	gateway := &gateway_of_config.Gateway{Started: make(chan struct{}), HotPath: impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Gate: g, Connections: l})}
 	close(gateway.Started)
 	t.Cleanup(gateway.UseAsStandIn())
 }

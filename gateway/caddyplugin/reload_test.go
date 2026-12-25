@@ -37,8 +37,6 @@ listen:
   metrics: "` + metrics + `"
 upstream:
   url: "http://127.0.0.1:9"
-waf:
-  eval_timeout_ms: 5000
 storage:
   path: ` + filepath.Join(dir, "data") + `
 ` + extra
