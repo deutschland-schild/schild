@@ -60,7 +60,7 @@ type AllowEntry struct {
 	CIDR      string
 	Host      string
 	Label     string
-	Level     string // no_block | bypass_waf
+	Level     allow.Level
 	Expires   allow.Expiry
 	CreatedAt time.Time
 	Source    string // config | dashboard | cli | integration

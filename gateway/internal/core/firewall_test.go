@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
-	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist_config "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -36,9 +36,9 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	}
 	al := allowlist.NewAllowlistState()
 	al.ReplaceEntries([]store.AllowEntry{
-		{ID: "allow-1", CIDR: "198.51.100.3/32", Level: allowlist_contract.AllowNoBlock},
+		{ID: "allow-1", CIDR: "198.51.100.3/32", Level: allow.NoBlock},
 		// One address inside an IPv6 /64: the block of the /64 would drop it.
-		{ID: "allow-2", CIDR: "2001:db8:1:2::5/128", Level: allowlist_contract.AllowNoBlock},
+		{ID: "allow-2", CIDR: "2001:db8:1:2::5/128", Level: allow.NoBlock},
 	})
 
 	gw := new(Gateway)

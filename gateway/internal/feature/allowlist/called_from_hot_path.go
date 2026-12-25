@@ -3,6 +3,8 @@ package allowlist
 import (
 	"net/netip"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/allow"
 )
 
 // CalledFromHotPath is the part of Allowlist that runs with every request. NoAllowlist stands
@@ -16,8 +18,8 @@ type CalledFromHotPath interface {
 
 // OwnAddress says whether an address is an own one.
 type OwnAddress struct {
-	// Level is AllowNoBlock or AllowBypassWAF, "" for a foreign address.
-	Level string
+	// Level is zero for a foreign address.
+	Level allow.Level
 	// OfWebsite: it is an own address of the website alone, not of the operator.
 	OfWebsite bool
 }

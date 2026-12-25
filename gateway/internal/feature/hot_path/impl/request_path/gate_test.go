@@ -22,7 +22,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
-	allowlist_contract "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	events_impl "github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -369,14 +368,14 @@ func TestHardLimitsInEveryMode(t *testing.T) {
 
 func TestAllowlist(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
-	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: allowlist_contract.AllowNoBlock, Expires: allow.Never}})
+	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: allow.NoBlock, Expires: allow.Never}})
 	if r := e.do(t, "GET", sqli, "", "", nil); r.StatusCode != 200 {
 		t.Fatalf("no_block: %d", r.StatusCode)
 	}
 	if wb := wouldBlockReasons(t, e.events(t, stored_events.EventFilter{Outcome: decide.WouldBlock})); len(wb) != 1 || wb[0] != decide.ReasonAllowlist {
 		t.Fatalf("would_block_reason %v", wb)
 	}
-	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: allowlist_contract.AllowBypassWAF, Expires: allow.Never}})
+	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "me", Level: allow.BypassWAF, Expires: allow.Never}})
 	if r := e.do(t, "POST", "/x", "text/plain", strings.Repeat("a", 70<<10), nil); r.StatusCode != 200 {
 		t.Fatalf("bypass_waf: %d", r.StatusCode)
 	}

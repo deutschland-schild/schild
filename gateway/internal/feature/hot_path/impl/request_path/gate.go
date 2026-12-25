@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
@@ -142,9 +143,9 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 }
 
 // allowBypass forwards a request whose allowlist level skips the WAF
-// (decide.AllowBypassWAF): it is answered as passed without any inspection.
+// (allow.BypassWAF): it is answered as passed without any inspection.
 func (g *Gate) allowBypass(r *http.Request, state *requestState, next http.Handler) bool {
-	if state.Facts.Allowlist.Level != decide.AllowBypassWAF {
+	if state.Facts.Allowlist.Level != allow.BypassWAF {
 		return false
 	}
 	state.Outcome = decide.Passed

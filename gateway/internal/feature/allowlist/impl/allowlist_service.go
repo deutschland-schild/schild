@@ -156,7 +156,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	now := time.Now()
 	for _, m := range s.endsBlocks {
 		m.EndBlocks(func(ip netip.Addr) bool {
-			return s.Lookup(ip, "", now).Level != ""
+			return !s.Lookup(ip, "", now).Level.IsZero()
 		})
 	}
 	return nil
@@ -165,7 +165,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 // NewEntry checks an address another module wants to add, and returns the entry to
 // store. It stores nothing.
 func (s *AllowlistService) NewEntry(ip netip.Addr, label string, ttl allow.TTL, now time.Time) (*store.AllowEntry, bool) {
-	e, errs := allowlist.RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: allowlist.AllowNoBlock, TTL: ttl}.Validate(now)
+	e, errs := allowlist.RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: allow.NoBlock, TTL: ttl}.Validate(now)
 	return e, len(errs) == 0
 }
 

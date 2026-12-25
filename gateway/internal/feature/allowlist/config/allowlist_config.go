@@ -6,7 +6,6 @@ package config
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"unicode/utf8"
 
 	"github.com/deutschland-schild/schild/contract"
@@ -32,7 +31,7 @@ type EntryConfig struct {
 	CIDR    string       `json:"cidr,omitempty"`
 	Host    string       `json:"host,omitempty"` // a DynDNS name
 	Label   string       `json:"label"`
-	Level   string       `json:"level"`   // no_block, or bypass_waf: requests are not checked at all
+	Level   allow.Level  `json:"level"`   // no_block, or bypass_waf: requests are not checked at all
 	Expires allow.Expiry `json:"expires"` // never, or a time in UTC such as 2026-11-30T00:00:00Z
 }
 
@@ -78,7 +77,7 @@ func (e *EntryConfig) check(entry string) error {
 	if n := utf8.RuneCountInString(e.Label); n < 1 || n > 64 {
 		return invalid("label", "%d characters, and it takes 1 to 64", n)
 	}
-	if !slices.Contains([]string{"no_block", "bypass_waf"}, e.Level) {
+	if !e.Level.Known() {
 		return invalid("level", "%q is not no_block or bypass_waf", e.Level)
 	}
 	if !e.Expires.WellFormed() {

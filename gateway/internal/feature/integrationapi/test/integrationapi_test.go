@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/allow"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
@@ -389,7 +390,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	_ = json.Unmarshal([]byte(p.Ok("createAllowlistEntry", 201, "POST", "/allowlist", shA, map[string]any{
 		"ip": "127.0.0.1", "label": "office a",
 	})), &allowA)
-	if allowA.ID == "" || allowA.Level != "no_block" || !allowA.Removable {
+	if allowA.ID == "" || allowA.Level != allow.NoBlock || !allowA.Removable {
 		t.Fatalf("createAllowlistEntry: %+v", allowA)
 	}
 	if raw, err := apptest.DatabaseOf(h.Gateway).Get(context.Background(), allowlist.WebsiteAllowlistKey); err != nil || !strings.Contains(string(raw), `"token_label":"hoster-a"`) {

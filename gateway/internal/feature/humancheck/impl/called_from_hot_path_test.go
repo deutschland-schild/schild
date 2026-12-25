@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/contract/monitoring"
@@ -15,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // checkOfTest has policies that are in force without a database.
@@ -70,7 +70,7 @@ func TestPageOfTheCheck(t *testing.T) {
 		t.Errorf("the website gets the cookies %q, want a=1", c)
 	}
 	own := asked(ip, now)
-	own.Allowlist.Level = decide.AllowNoBlock
+	own.Allowlist.Level = allow.NoBlock
 	if a := g.Answer(view(), own, false); a.Outcome != hot_path.GoesOn {
 		t.Errorf("an own IP gets %s", a.Sources)
 	}

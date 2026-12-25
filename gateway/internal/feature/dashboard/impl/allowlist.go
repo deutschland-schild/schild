@@ -8,7 +8,7 @@ import (
 // allowlisted reports whether ip is an own address of the operator.
 func (s *DashboardService) allowlisted(ip netip.Addr) bool {
 	level := s.allowlist.Lookup(ip, "", s.now()).Level
-	return level != ""
+	return !level.IsZero()
 }
 
 // reloadAllow puts changed entries of the allowlist in force.

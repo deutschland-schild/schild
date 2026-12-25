@@ -1,4 +1,5 @@
-// Package allow has the values of an entry of the allowlist: until when it counts.
+// Package allow has the values of an entry of the allowlist: what it spares a client, and until
+// when it counts.
 package allow
 
 import (

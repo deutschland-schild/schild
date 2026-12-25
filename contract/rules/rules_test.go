@@ -1,12 +1,16 @@
 package rules
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/deutschland-schild/schild/contract/allow"
+)
 
 var (
 	modes    = []string{ModeObserve, ModeAutoblock}
 	states   = []State{StateOff, StateDetect, StateBlock}
 	origins  = []string{OriginRelease, OriginUpdate, OriginOperator}
-	allows   = []string{"", "no_block", "bypass_waf"}
+	allows   = []allow.Level{{}, allow.NoBlock, allow.BypassWAF}
 	settling = []int64{0, 2000}
 )
 
@@ -41,7 +45,7 @@ func TestOnlyActiveBlockBlocks(t *testing.T) {
 		if a.CountsAsHit != (a.Action == ActionBlock) {
 			t.Errorf("%+v %+v: counts_as_hit without a block: %+v", in, q, a)
 		}
-		if a.Action == ActionBlock && (in.State != StateBlock || in.Mode == ModeObserve || r.Status != StatusActive || in.Disabled || q.Allow != "") {
+		if a.Action == ActionBlock && (in.State != StateBlock || in.Mode == ModeObserve || r.Status != StatusActive || in.Disabled || !q.Allow.IsZero()) {
 			t.Errorf("%+v %+v: %+v blocks", in, q, a)
 		}
 	})

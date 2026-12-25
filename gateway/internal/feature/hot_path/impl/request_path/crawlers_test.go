@@ -13,7 +13,6 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
@@ -145,7 +144,7 @@ func TestCrawlerObserveOnlyRecords(t *testing.T) {
 
 func TestCrawlerAllowlistedOnlyRecords(t *testing.T) {
 	e, c, _ := crawlerEnv(t, decide.ModeAutoblock, blockTraining())
-	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: otherIP, Label: "büro", Level: allowlist.AllowNoBlock, Expires: allow.Never}})
+	e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: otherIP, Label: "büro", Level: allow.NoBlock, Expires: allow.Never}})
 	if r := crawlerReq(e, t, uaGPTBot, otherIP); r.StatusCode != 200 {
 		t.Fatalf("allowlisted: %d", r.StatusCode)
 	}

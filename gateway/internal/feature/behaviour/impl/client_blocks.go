@@ -160,6 +160,6 @@ func (m *BehaviourService) EndBlocks(own func(netip.Addr) bool) {
 func (m *BehaviourService) ownAt(now time.Time) func(netip.Addr) bool {
 	return func(ip netip.Addr) bool {
 		level := m.allowlist.Lookup(ip, "", now).Level
-		return level != ""
+		return !level.IsZero()
 	}
 }

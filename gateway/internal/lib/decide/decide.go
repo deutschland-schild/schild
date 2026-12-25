@@ -15,6 +15,7 @@ package decide
 import (
 	"slices"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 )
@@ -64,13 +65,6 @@ func FirstReason(reasons ...string) string {
 	return best
 }
 
-// Allowlist levels.
-const (
-	AllowNone      = ""
-	AllowNoBlock   = "no_block"
-	AllowBypassWAF = "bypass_waf"
-)
-
 // Hit is one repository or rule that matched, with its action on this
 // request (rules.Apply). A hit with action none is not handed in.
 type Hit struct {
@@ -81,7 +75,7 @@ type Hit struct {
 
 // Input of one decision.
 type Input struct {
-	Allow      string
+	Allow      allow.Level
 	HardStatus int // > 0: hard limit violation with this status
 	Hits       []Hit
 	AnyMatch   bool
@@ -100,7 +94,7 @@ type Output struct {
 
 // Decide computes the outcome.
 func Decide(in Input) Output {
-	if in.Allow == AllowBypassWAF {
+	if in.Allow == allow.BypassWAF {
 		return Output{Outcome: Passed}
 	}
 	if in.HardStatus > 0 {

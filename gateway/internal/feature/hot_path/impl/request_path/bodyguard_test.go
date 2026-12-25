@@ -19,7 +19,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/recheck"
@@ -282,7 +281,7 @@ func TestBodyLimitsAndAllowlist(t *testing.T) {
 		s := e.g.Settings()
 		s.Body.MaxPerClient, s.Body.MaxPerNetwork = 1, 1
 		e.g.SetSettings(s)
-		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: allowlist.AllowNoBlock, Expires: allow.Never}, {ID: "b", IP: "192.0.2.7", Label: "me", Level: allowlist.AllowBypassWAF, Expires: allow.Never}})
+		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "198.51.100.7", Label: "me", Level: allow.NoBlock, Expires: allow.Never}, {ID: "b", IP: "192.0.2.7", Label: "me", Level: allow.BypassWAF, Expires: allow.Never}})
 		o := startBody(h, "198.51.100.7", "text/plain")
 		synctest.Wait()
 		if e.inFlight() != 1 {

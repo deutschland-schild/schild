@@ -3,6 +3,7 @@ package rules
 import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
@@ -38,6 +39,7 @@ func RunVector(raw []byte) (any, error) {
 	}
 	str := func(k string) string { s, _ := v[k].(string); return s }
 	state := func(k string) State { s, _ := ParseState(str(k)); return s } // the schema knows the states
+	level := func(k string) allow.Level { l, _ := allow.ParseLevel(str(k)); return l }
 	flag := func(k string) bool { b, _ := v[k].(bool); return b }
 	num := func(k string) int64 {
 		x, ok := v[k].(interface{ Int64() (int64, error) })
@@ -55,7 +57,7 @@ func RunVector(raw []byte) (any, error) {
 	case "effect":
 		return Compute(in()), nil
 	case "request":
-		return Apply(Compute(in()), Request{SiteMode: str("site_mode"), Allow: str("allow"), Excepted: flag("excepted")}), nil
+		return Apply(Compute(in()), Request{SiteMode: str("site_mode"), Allow: level("allow"), Excepted: flag("excepted")}), nil
 	case "repository":
 		return EffectOfRepository(state("state"), str("mode")), nil
 	case "switch":

@@ -31,7 +31,7 @@ type WebsiteAllowlistEntry struct {
 	CIDR       string       `json:"cidr,omitempty"`
 	Host       string       `json:"host,omitempty"`
 	Label      string       `json:"label"`
-	Level      string       `json:"level"` // always AllowNoBlock
+	Level      allow.Level  `json:"level"` // always NoBlock
 	Expires    allow.Expiry `json:"expires"`
 	CreatedAt  time.Time    `json:"created_at"`
 	SetBy      string       `json:"set_by"` // integration | dashboard

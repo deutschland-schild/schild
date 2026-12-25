@@ -42,4 +42,4 @@ type RequestFacts struct {
 }
 
 // FromOwnAddress: the client is an own address of the operator or of the website.
-func (f RequestFacts) FromOwnAddress() bool { return f.Allowlist.Level != "" }
+func (f RequestFacts) FromOwnAddress() bool { return !f.Allowlist.Level.IsZero() }

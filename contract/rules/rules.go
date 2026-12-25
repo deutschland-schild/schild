@@ -7,6 +7,8 @@
 // rule-effect vectors keep both in step.
 package rules
 
+import "github.com/deutschland-schild/schild/contract/allow"
+
 // Schema is the name of the vector input schema.
 const Schema = "rule-effect"
 
@@ -144,8 +146,8 @@ const (
 // Request is what one request adds to the effect of a rule.
 type Request struct {
 	SiteMode string // "" | observe: the website is set to observe
-	Allow    string // "" | no_block | bypass_waf
-	Excepted bool   // an unblock excepts this client from the rule's source
+	Allow    allow.Level
+	Excepted bool // an unblock excepts this client from the rule's source
 }
 
 // Action is the verdict for one matched rule on one request.
@@ -165,7 +167,7 @@ type Action struct {
 // their repository, when the score reached the threshold.
 func Apply(r Rule, q Request) Action {
 	switch {
-	case q.Allow == "bypass_waf", r.Effect == EffectOff:
+	case q.Allow == allow.BypassWAF, r.Effect == EffectOff:
 		return Action{Action: ActionNone, Outcome: "passed"}
 	case r.Effect == EffectDetect:
 		wb := WouldBlockSourceDetect
@@ -179,7 +181,7 @@ func Apply(r Rule, q Request) Action {
 		return Action{Action: ActionWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockGatewayObserve}
 	case q.SiteMode == ModeObserve:
 		return Action{Action: ActionWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockSiteObserve}
-	case q.Allow == "no_block":
+	case q.Allow == allow.NoBlock:
 		return Action{Action: ActionWouldBlock, Outcome: "would_block", WouldBlockReason: WouldBlockAllowlist}
 	}
 	return Action{Action: ActionBlock, Outcome: "blocked", CountsAsHit: true}

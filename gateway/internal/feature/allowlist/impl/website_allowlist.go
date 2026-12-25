@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/allow"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -82,7 +83,7 @@ func (s *AllowlistService) AddToWebsite(ctx context.Context, e allowlist.Website
 	if count >= contract.MaxAllowlistPerWebsite {
 		return allowlist.WebsiteAllowlistEntry{}, allowlist.ErrWebsiteAllowlistFull
 	}
-	e.ID, e.Level, e.CreatedAt, e.SetBy = "wa_"+msg.NewID()[:12], allowlist.AllowNoBlock, now, contractapi.SetByIntegration
+	e.ID, e.Level, e.CreatedAt, e.SetBy = "wa_"+msg.NewID()[:12], allow.NoBlock, now, contractapi.SetByIntegration
 	added := allowEntryOf(&e)
 	if err := s.storeWebsiteEntries(ctx, append(list, e), audit_log.One("allowlist.add", e.ID, e.Website, nil, added.AuditState())); err != nil {
 		return allowlist.WebsiteAllowlistEntry{}, err
@@ -175,5 +176,5 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allow
 // the WAF off.
 func allowEntryOf(e *allowlist.WebsiteAllowlistEntry) store.AllowEntry {
 	return store.AllowEntry{ID: e.ID, Website: e.Website, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
-		Level: allowlist.AllowNoBlock, Expires: e.Expires, CreatedAt: e.CreatedAt, Source: e.SetBy}
+		Level: allow.NoBlock, Expires: e.Expires, CreatedAt: e.CreatedAt, Source: e.SetBy}
 }

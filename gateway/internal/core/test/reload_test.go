@@ -20,7 +20,7 @@ import (
 
 func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
 	level, _, _ := apptest.ModuleOf[*allowlist.AllowlistService](h.Gateway).MatchFor(netip.MustParseAddr(ip), "", time.Now())
-	return level != ""
+	return !level.IsZero()
 }
 
 // TestReloadOfSettings: a config with other settings reaches the running gateway,

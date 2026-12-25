@@ -12,8 +12,9 @@ import (
 
 // RequestedAllowlistEntry is what the dashboard or `schild allow` asks for, not checked yet.
 type RequestedAllowlistEntry struct {
-	IP, CIDR, Host, Label, Level string
-	TTL                          allow.TTL
+	IP, CIDR, Host, Label string
+	Level                 allow.Level
+	TTL                   allow.TTL
 }
 
 var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)+[A-Za-z]{2,63}$`)
@@ -64,7 +65,7 @@ func (r RequestedAllowlistEntry) Validate(now time.Time) (*store.AllowEntry, map
 	if length := len(r.Label); length < 1 || length > 64 {
 		errs["label"] = "1 to 64 characters"
 	}
-	if r.Level != AllowNoBlock && r.Level != AllowBypassWAF {
+	if !r.Level.Known() {
 		errs["level"] = "no_block or bypass_waf"
 	}
 	if len(errs) > 0 {

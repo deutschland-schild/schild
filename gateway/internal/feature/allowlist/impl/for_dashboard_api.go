@@ -22,7 +22,7 @@ type AllowlistEntry struct {
 	Host      string       `json:"host,omitempty"`
 	Resolved  []string     `json:"resolved,omitempty"`
 	Label     string       `json:"label"`
-	Level     string       `json:"level"`
+	Level     allow.Level  `json:"level"`
 	Expires   allow.Expiry `json:"expires"`
 	Expired   bool         `json:"expired"`
 	CreatedAt string       `json:"created_at"`
@@ -112,14 +112,15 @@ func (s *AllowlistService) addForDashboard(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	ttl, notOne := allow.ParseTTL(cmp.Or(in.TTL, "never"))
-	entry, errs := allowlist.RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: in.Level, TTL: ttl}.Validate(time.Now().UTC())
+	level, _ := allow.ParseLevel(in.Level) // Validate names the field
+	entry, errs := allowlist.RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: level, TTL: ttl}.Validate(time.Now().UTC())
 	if errs == nil {
 		errs = map[string]string{}
 	}
 	if notOne != nil {
 		errs["ttl"] = notOne.Error()
 	}
-	if in.Level == allowlist.AllowBypassWAF && !in.ConfirmBypass {
+	if level == allow.BypassWAF && !in.ConfirmBypass {
 		errs["confirm_bypass"] = "Bestätige, dass die Prüfung für diesen Absender ganz entfällt."
 	}
 	s.storeForDashboard(w, r, entry, errs)
@@ -127,7 +128,7 @@ func (s *AllowlistService) addForDashboard(w http.ResponseWriter, r *http.Reques
 
 func (s *AllowlistService) getMyIP(w http.ResponseWriter, _ *http.Request, c dashboard.Call) {
 	level := s.Lookup(c.IP, "", time.Now().UTC()).Level
-	dashboard.WriteJSON(w, http.StatusOK, MyIP{IP: c.IP.String(), Attribution: c.Attribution, Allowlisted: level != ""})
+	dashboard.WriteJSON(w, http.StatusOK, MyIP{IP: c.IP.String(), Attribution: c.Attribution, Allowlisted: !level.IsZero()})
 }
 
 func (s *AllowlistService) allowMyIP(w http.ResponseWriter, r *http.Request, c dashboard.Call) {
@@ -136,7 +137,7 @@ func (s *AllowlistService) allowMyIP(w http.ResponseWriter, r *http.Request, c d
 		return
 	}
 	ttl, notOne := allow.ParseTTL(cmp.Or(in.TTL, "7d"))
-	entry, errs := allowlist.RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allowlist.AllowNoBlock, TTL: ttl}.Validate(time.Now().UTC())
+	entry, errs := allowlist.RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allow.NoBlock, TTL: ttl}.Validate(time.Now().UTC())
 	if errs == nil {
 		errs = map[string]string{}
 	}

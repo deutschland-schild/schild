@@ -241,11 +241,11 @@ func TestNodeAwayLongerThanATombstoneDoesNotBringARemovedEntryBack(t *testing.T)
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	const gone, kept = "198.51.100.41", "198.51.100.42"
-	e := &store.AllowEntry{IP: gone, Label: "removed while web-2 is away", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
+	e := &store.AllowEntry{IP: gone, Label: "removed while web-2 is away", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
 	if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, e); err != nil {
 		t.Fatal(err)
 	}
-	if err := apptest.DatabaseOf(a.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: kept, Label: "stays", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(a.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: kept, Label: "stays", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {

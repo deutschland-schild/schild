@@ -18,7 +18,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
@@ -128,7 +127,7 @@ func TestHubEffectTable(t *testing.T) {
 		name    string
 		mode    string
 		hit     rules.Input
-		allow   string
+		allow   allow.Level
 		except  bool
 		status  int
 		outcome string
@@ -141,13 +140,13 @@ func TestHubEffectTable(t *testing.T) {
 		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.StateBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: rules.ByDashboard}, status: 200, outcome: decide.Passed},
 		{name: "state off", mode: decide.ModeAutoblock, hit: hubHit(rules.StateOff), status: 200, outcome: decide.Passed},
 		{name: "excepted", mode: decide.ModeAutoblock, hit: hubHit(rules.StateBlock), except: true, status: 200, outcome: decide.Logged},
-		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(rules.StateBlock), allow: allowlist.AllowNoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
+		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(rules.StateBlock), allow: allow.NoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			e, _ := hubEnv(t, c.mode, c.hit)
 			ip := "203.0.113.5"
-			if c.allow != "" {
+			if !c.allow.IsZero() {
 				e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: allow.Never}})
 			}
 			if c.except {

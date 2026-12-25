@@ -62,3 +62,19 @@ func TestTTL(t *testing.T) {
 		}
 	}
 }
+
+func TestLevel(t *testing.T) {
+	for name, known := range map[string]bool{"no_block": true, "bypass_waf": true, "": false, "all": false} {
+		parsed, err := ParseLevel(name)
+		if (err == nil) != known || known && parsed.String() != name {
+			t.Errorf("%q was read as %q, %v", name, parsed, err)
+		}
+		var stored, sent Level
+		if err := stored.Scan(name); err != nil || stored.String() != name || stored.Known() != known || stored.IsZero() != (name == "") {
+			t.Errorf("%q: from the database %q, %v", name, stored, err)
+		}
+		if b, err := json.Marshal(stored); err != nil || json.Unmarshal(b, &sent) != nil || sent != stored {
+			t.Errorf("%q: through JSON %q, %v", name, sent, err)
+		}
+	}
+}

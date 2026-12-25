@@ -25,19 +25,13 @@ type CountsConfigEntries interface {
 	CountConfigEntries(configPath string) (int, error)
 }
 
-// The levels of an own address.
-const (
-	AllowNoBlock   = "no_block"   // checked and recorded, never blocked
-	AllowBypassWAF = "bypass_waf" // not checked at all
-)
-
 // EditsAllowlist is the allowlist for those who change its entries in schild.db
 // together with something else: the release of a client, the erasure of an
 // address, the group of gateways.
 type EditsAllowlist interface {
 	Allowlist
 	// NewEntry returns an entry for the own address ip with the level
-	// AllowNoBlock, to be stored by the caller. ok is false when the allowlist
+	// allow.NoBlock, to be stored by the caller. ok is false when the allowlist
 	// does not take it.
 	NewEntry(ip netip.Addr, label string, ttl allow.TTL, now time.Time) (e *store.AllowEntry, ok bool)
 	// Reload puts the entries in schild.db and the config in force.

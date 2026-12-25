@@ -36,7 +36,7 @@ func runAllowCommand(args []string) error {
 	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	ttl := fs.String("ttl", "7d", "24h, 7d, 30d or never")
 	label := fs.String("label", "", "label shown in the dashboard")
-	level := fs.String("level", allowlist.AllowNoBlock, "no_block or bypass_waf")
+	level := fs.String("level", allow.NoBlock.String(), "no_block or bypass_waf")
 	mine := fs.Bool("mine", false, "allow the address of the current SSH session (SSH_CONNECTION or SSH_CLIENT)")
 	if len(args) == 0 {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")
@@ -62,6 +62,10 @@ func runAllowCommand(args []string) error {
 	if target == "" {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")
 	}
+	spares, err := allow.ParseLevel(*level)
+	if err != nil {
+		return fmt.Errorf("allow: level: %w", err)
+	}
 	lasts, err := allow.ParseTTL(*ttl)
 	if err != nil {
 		return fmt.Errorf("allow: ttl: %w", err)
@@ -78,7 +82,7 @@ func runAllowCommand(args []string) error {
 	case "rm":
 		return removeFromAllowlist(ctx, st, al, pos)
 	}
-	return addToAllowlist(ctx, st, al, target, allowlist.RequestedAllowlistEntry{Label: *label, Level: *level, TTL: lasts})
+	return addToAllowlist(ctx, st, al, target, allowlist.RequestedAllowlistEntry{Label: *label, Level: spares, TTL: lasts})
 }
 
 func listAllowlist(ctx context.Context, st *store.Store) error {

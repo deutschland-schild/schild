@@ -124,7 +124,7 @@ func TestHeldBlockStartsWhenTheAllowlistEntryEnds(t *testing.T) {
 	x := decisions.IncidentOfRecord("SSSS-AAA8")
 	a.Block(ip, x, 15*time.Minute)
 	b.H.WaitFor("web-2 runs the block", func() bool { return b.Blocked(ip) == x })
-	entry := &store.AllowEntry{IP: ip, Label: "for a while", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
+	entry := &store.AllowEntry{IP: ip, Label: "for a while", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
 	if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, entry); err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +432,7 @@ func TestBlockThatRunsAgainAfterAnAllowlistEntryCanBeReleased(t *testing.T) {
 	for ip, incident := range blocks {
 		a.Block(ip, incident, 15*time.Minute)
 		b.H.WaitFor("web-2 runs the block "+incident.String(), func() bool { return b.Blocked(ip) == incident })
-		e := &store.AllowEntry{IP: ip, Label: "for a while", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
+		e := &store.AllowEntry{IP: ip, Label: "for a while", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}
 		if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, e); err != nil {
 			t.Fatal(err)
 		}
@@ -857,13 +857,13 @@ func TestFreigebenLiftsEveryBlockOfTheClient(t *testing.T) {
 	start := time.Now()
 	// What runs for the client on the releasing node when the unblock has
 	// acted and still holds the lock of the blocks.
-	var after atomic.Value
+	var after atomic.Pointer[decisions.Incident]
 	var watch atomic.Pointer[core.Gateway]
 	var watched atomic.Value
 	defer apptest.SetTestClientBlocks(func(x *core.Gateway, done bool) {
 		if done && x == watch.Load() {
 			bi, _ := apptest.BehaviourOf(x).Engine.ActiveBlock(netip.MustParseAddr(watched.Load().(string)))
-			after.Store(bi.Incident)
+			after.Store(&bi.Incident)
 		}
 	})()
 	for _, tc := range []struct {
@@ -889,14 +889,14 @@ func TestFreigebenLiftsEveryBlockOfTheClient(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		after.Store("")
+		after.Store(nil)
 		watched.Store(tc.ip)
 		watch.Store(tc.on.H.Gateway)
 		tc.on.Unblock(t, decisions.IncidentOfRecord(tc.click), tc.ip)
 		watch.Store(nil)
 		// The other blocks of the client end in the step of the unblock,
 		// not with the next round: only the clicked one may still run then.
-		if got := after.Load().(string); got != "" && got != tc.click {
+		if got := after.Load(); got != nil && !got.IsZero() && got.String() != tc.click {
 			t.Errorf("%s still runs %q for %s when the unblock of %s has acted, under the lock", tc.on.Name, got, tc.ip, tc.click)
 		}
 		if got := tc.on.Blocked(tc.ip); !got.IsZero() {
@@ -1324,7 +1324,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 	}
 	allowed := func(ip string) bool {
 		lvl, _ := apptest.ModuleOf[*allowlist.AllowlistService](h.Gateway).Match(netip.MustParseAddr(ip), time.Now())
-		return lvl != ""
+		return !lvl.IsZero()
 	}
 	released := func(ip string) bool {
 		return apptest.ReleasedClientsOf(h.Gateway).Running(netip.MustParseAddr(ip), time.Now())

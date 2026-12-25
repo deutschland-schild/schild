@@ -217,7 +217,7 @@ func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 
 func allowed(g *group_of_gateways.GroupNode, ip string) bool {
 	lvl, _ := apptest.ModuleOf[*allowlist.AllowlistService](g.H.Gateway).Match(netip.MustParseAddr(ip), time.Now())
-	return lvl != ""
+	return !lvl.IsZero()
 }
 
 func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
@@ -247,7 +247,7 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	}
 
 	// An own address added on web-1 passes on web-2.
-	if err := apptest.DatabaseOf(a.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.77", Label: "office", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(a.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.77", Label: "office", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	b.H.WaitFor("web-2 allows the address web-1 allowed", func() bool { return allowed(b, "198.51.100.77") })
@@ -275,7 +275,7 @@ func TestGroupErasesAnAddressOnEveryNode(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	const ip = "203.0.113.120"
-	if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.88", Label: "stays", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.88", Label: "stays", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	a.H.WaitFor("web-1 took the allowlist", func() bool { return allowed(a, "198.51.100.88") })
@@ -329,12 +329,12 @@ func TestJoiningNodeAddsWhatItHoldsToTheGroup(t *testing.T) {
 	a, b := nodes[0], nodes[1]
 	ctx := context.Background()
 	a.Start(t)
-	if err := apptest.DatabaseOf(a.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.1", Label: "of the group", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(a.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.1", Label: "of the group", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	// web-2 ran alone before, with an allowlist of its own.
 	solo := apptest.New(t, apptest.Options{Dir: b.Dir})
-	if err := apptest.DatabaseOf(solo.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.2", Label: "of web-2 alone", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+	if err := apptest.DatabaseOf(solo.Gateway).AddAllow(ctx, &store.AllowEntry{IP: "198.51.100.2", Label: "of web-2 alone", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := solo.Stop(); err != nil {
@@ -652,10 +652,10 @@ func TestGroupKeepsBothOfTwoChangesToOneList(t *testing.T) {
 	ctx := context.Background()
 	for i := 0; i < 10; i++ {
 		x, y := fmt.Sprintf("198.51.101.%d", i+1), fmt.Sprintf("198.51.102.%d", i+1)
-		if err := apptest.DatabaseOf(a.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: x, Label: "a", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := apptest.DatabaseOf(a.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: x, Label: "a", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: y, Label: "b", Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := apptest.DatabaseOf(b.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: y, Label: "b", Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -687,7 +687,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 	keep := func(g *group_of_gateways.GroupNode) { sessions[g.Name] = g.H.Client.Jar.Cookies(mustURL(g.H.Dash.URL)) }
 	keep(a)
 	add := func(g *group_of_gateways.GroupNode, ip string) {
-		if err := apptest.DatabaseOf(g.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: ip, Label: g.Name, Level: "no_block", Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
+		if err := apptest.DatabaseOf(g.H.Gateway).AddAllow(ctx, &store.AllowEntry{IP: ip, Label: g.Name, Level: allow.NoBlock, Expires: allow.Never, CreatedAt: time.Now(), Source: "dashboard"}); err != nil {
 			t.Fatal(err)
 		}
 	}

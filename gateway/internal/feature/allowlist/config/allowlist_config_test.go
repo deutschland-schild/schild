@@ -26,7 +26,7 @@ func TestValid(t *testing.T) {
 		{"cidr": "198.51.100.0/24", "label": "Agency", "level": "no_block", "expires": "2026-11-30T00:00:00Z"},
 		{"host": "home.example.net", "label": "Home office", "level": "bypass_waf", "expires": "2026-11-02T00:00:00Z"},
 		{"ip": "2001:db8::1", "label": "Admin IPv6", "level": "no_block", "expires": "never"}]}`)
-	if err != nil || len(a.Entries) != 4 || a.Entries[2].Host != "home.example.net" || a.Entries[2].Level != "bypass_waf" {
+	if err != nil || len(a.Entries) != 4 || a.Entries[2].Host != "home.example.net" || a.Entries[2].Level != allow.BypassWAF {
 		t.Errorf("%v, %+v", err, a)
 	}
 	if a, err := check(t, `{}`); err != nil || len(a.Entries) != 0 {
@@ -60,7 +60,7 @@ func TestRefused(t *testing.T) {
 			}
 		})
 	}
-	entry := EntryConfig{IP: "203.0.113.42", Label: strings.Repeat("ü", 64), Level: "no_block", Expires: allow.Never}
+	entry := EntryConfig{IP: "203.0.113.42", Label: strings.Repeat("ü", 64), Level: allow.NoBlock, Expires: allow.Never}
 	a := AllowlistConfig{Entries: slices.Repeat([]EntryConfig{entry}, 1024)}
 	if err := a.Check(); err != nil {
 		t.Errorf("1024 entries: %v", err)

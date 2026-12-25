@@ -21,7 +21,7 @@ type PortalAllowlistEntry struct {
 	CIDR      string       `json:"cidr,omitempty"`
 	Host      string       `json:"host,omitempty"`
 	Label     string       `json:"label"`
-	Level     string       `json:"level"`
+	Level     allow.Level  `json:"level"`
 	Expires   allow.Expiry `json:"expires"`
 	SetBy     string       `json:"set_by"`
 	Removable bool         `json:"removable"`
@@ -116,7 +116,7 @@ func portalEntryOf(e allowlist.WebsiteAllowlistEntry) PortalAllowlistEntry {
 		CIDR:    e.CIDR,
 		Host:    contractapi.Sanitize(e.Host, 253),
 		Label:   contractapi.Sanitize(e.Label, contract.MaxAllowlistLabel),
-		Level:   allowlist.AllowNoBlock,
+		Level:   allow.NoBlock,
 		Expires: e.Expires,
 		SetBy:   "operator",
 		Created: e.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),

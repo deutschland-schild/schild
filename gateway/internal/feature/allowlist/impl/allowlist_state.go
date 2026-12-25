@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -83,7 +84,7 @@ func compileEntry(e store.AllowEntry) (*CompiledAllowlistEntry, error) {
 	case e.Host == "":
 		return nil, errors.New("needs ip, cidr or host")
 	}
-	if e.Level != allowlist.AllowNoBlock && e.Level != allowlist.AllowBypassWAF {
+	if !e.Level.Known() {
 		return nil, fmt.Errorf("level %q", e.Level)
 	}
 	if e.Expires.Unreadable() {
@@ -92,9 +93,9 @@ func compileEntry(e store.AllowEntry) (*CompiledAllowlistEntry, error) {
 	return compiled, nil
 }
 
-// Match returns the strongest level of the operator's entries for addr, "" for none.
+// Match returns the strongest level of the operator's entries for addr, zero for none.
 // Those of a website need MatchFor.
-func (l *AllowlistState) Match(addr netip.Addr, now time.Time) (string, *CompiledAllowlistEntry) {
+func (l *AllowlistState) Match(addr netip.Addr, now time.Time) (allow.Level, *CompiledAllowlistEntry) {
 	level, entry, _ := l.MatchFor(addr, "", now)
 	return level, entry
 }
@@ -103,9 +104,10 @@ func (l *AllowlistState) Match(addr netip.Addr, now time.Time) (string, *Compile
 // and reports whether the match came from a website-scoped entry. Operator entries
 // (Website == "") always take precedence and may carry bypass_waf; website entries
 // match only when website matches and are capped at no_block.
-func (l *AllowlistState) MatchFor(addr netip.Addr, website string, now time.Time) (string, *CompiledAllowlistEntry, bool) {
+func (l *AllowlistState) MatchFor(addr netip.Addr, website string, now time.Time) (allow.Level, *CompiledAllowlistEntry, bool) {
 	addr = addr.Unmap()
-	operatorLevel, operatorMatch := "", (*CompiledAllowlistEntry)(nil)
+	var operatorLevel allow.Level
+	var operatorMatch *CompiledAllowlistEntry
 	var websiteMatch *CompiledAllowlistEntry
 	for _, e := range l.current.Load().entries {
 		if e.Expires.Passed(now) {
@@ -127,21 +129,21 @@ func (l *AllowlistState) MatchFor(addr netip.Addr, website string, now time.Time
 			continue
 		}
 		if e.Website == "" {
-			if e.Level == allowlist.AllowBypassWAF {
-				return allowlist.AllowBypassWAF, e, false
+			if e.Level == allow.BypassWAF {
+				return allow.BypassWAF, e, false
 			}
-			operatorLevel, operatorMatch = allowlist.AllowNoBlock, e
+			operatorLevel, operatorMatch = allow.NoBlock, e
 		} else if websiteMatch == nil {
 			websiteMatch = e
 		}
 	}
-	if operatorLevel != "" {
+	if !operatorLevel.IsZero() {
 		return operatorLevel, operatorMatch, false
 	}
 	if websiteMatch != nil {
-		return allowlist.AllowNoBlock, websiteMatch, true
+		return allow.NoBlock, websiteMatch, true
 	}
-	return "", nil, false
+	return allow.Level{}, nil, false
 }
 
 // Overlaps reports whether an entry that runs at now shares an address with

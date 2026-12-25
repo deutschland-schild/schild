@@ -83,7 +83,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, errs := allowlist_contract.RequestedAllowlistEntry{IP: "203.0.113.77", Label: "CLI", Level: allowlist_contract.AllowBypassWAF, TTL: allow.OneDay}.Validate(time.Now())
+	e, errs := allowlist_contract.RequestedAllowlistEntry{IP: "203.0.113.77", Label: "CLI", Level: allow.BypassWAF, TTL: allow.OneDay}.Validate(time.Now())
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -94,7 +94,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	cli.Close()
 	h.WaitFor("CLI allowlist entry", func() bool {
 		lvl, _ := apptest.ModuleOf[*allowlist.AllowlistService](h.Gateway).Match(apptest.MustAddr("203.0.113.77"), time.Now())
-		return lvl == allowlist_contract.AllowBypassWAF
+		return lvl == allow.BypassWAF
 	})
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)

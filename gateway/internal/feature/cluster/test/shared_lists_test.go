@@ -209,7 +209,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	}
 	passes := func(g *group_of_gateways.GroupNode, ip string) bool {
 		lvl, _, _ := own(g).MatchFor(netip.MustParseAddr(ip), website, time.Now())
-		return lvl != ""
+		return !lvl.IsZero()
 	}
 	const allowKey = apptest.WebsiteAllowlistKey
 	allow := func(g *group_of_gateways.GroupNode, ip string) string {

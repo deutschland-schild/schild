@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -307,9 +308,8 @@ type Client struct {
 	// Website: the host of the request resolves to a website. Without one
 	// only the lists of the operator match.
 	Website bool
-	// OperatorIP is the level of the matching own IP of the operator:
-	// none, no_block or bypass_waf.
-	OperatorIP         string
+	// OperatorIP is the level of the matching own IP of the operator.
+	OperatorIP         allow.Level
 	ManualBlock        bool
 	WebsiteIP          bool
 	WebsiteManualBlock bool
@@ -335,13 +335,13 @@ type Decision struct {
 // Decide applies the order of section 6: the first list that matches lets
 // the client through or stops it.
 func Decide(c Client) Decision {
-	operator := c.OperatorIP == "no_block" || c.OperatorIP == "bypass_waf"
+	operator := c.OperatorIP.Known()
 	website := c.Website && c.WebsiteIP
 	d := Decision{Action: "none", WAF: "evaluate", Counted: true, OwnNetworks: operator || website}
 	switch {
 	case operator:
 		d.Action, d.By, d.Counted, d.Allowlisted = "pass", ByOperatorIP, false, ScopeGateway
-		if c.OperatorIP == "bypass_waf" {
+		if c.OperatorIP == allow.BypassWAF {
 			d.WAF = "skip"
 		}
 	case c.ManualBlock:
@@ -392,7 +392,8 @@ func RunScopeVector(raw []byte) (any, error) {
 	case "set":
 		return CheckSet(path, flag("clear"), strs(v["locked"])), nil
 	case "decide":
-		level, _ := v["operator_ip"].(string)
+		name, _ := v["operator_ip"].(string)
+		level, _ := allow.ParseLevel(name) // none is no level
 		return Decide(Client{Website: flag("website"), OperatorIP: level, ManualBlock: flag("manual_block"), WebsiteIP: flag("website_ip"),
 			WebsiteManualBlock: flag("website_manual_block"), GatewayBlock: flag("gateway_block"), WebsiteBlock: flag("website_block")}), nil
 	}

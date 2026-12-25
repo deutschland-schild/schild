@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -18,31 +17,31 @@ func TestMatch(t *testing.T) {
 		return []netip.Addr{netip.MustParseAddr("198.51.100.99")}, nil
 	}
 	errs := l.ReplaceEntries([]store.AllowEntry{
-		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: allowlist.AllowNoBlock, Expires: allow.Never},
-		{ID: "b", CIDR: "203.0.113.0/24", Label: "office", Level: allowlist.AllowNoBlock, Expires: allow.ExpiresAt(time.Date(2026, 10, 27, 0, 0, 0, 0, time.UTC))},
-		{ID: "c", IP: "203.0.113.5", Label: "monitor", Level: allowlist.AllowBypassWAF, Expires: allow.Never},
-		{ID: "d", Host: "home.dyndns.example", Label: "home", Level: allowlist.AllowNoBlock, Expires: allow.Never},
-		{ID: "e", IP: "2001:db8::1", Label: "expired", Level: allowlist.AllowNoBlock, Expires: allow.ExpiresAt(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC))},
-		{ID: "bad", IP: "nope", Label: "x", Level: allowlist.AllowNoBlock, Expires: allow.Never},
+		{ID: "a", IP: "192.0.2.10", Label: "admin", Level: allow.NoBlock, Expires: allow.Never},
+		{ID: "b", CIDR: "203.0.113.0/24", Label: "office", Level: allow.NoBlock, Expires: allow.ExpiresAt(time.Date(2026, 10, 27, 0, 0, 0, 0, time.UTC))},
+		{ID: "c", IP: "203.0.113.5", Label: "monitor", Level: allow.BypassWAF, Expires: allow.Never},
+		{ID: "d", Host: "home.dyndns.example", Label: "home", Level: allow.NoBlock, Expires: allow.Never},
+		{ID: "e", IP: "2001:db8::1", Label: "expired", Level: allow.NoBlock, Expires: allow.ExpiresAt(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC))},
+		{ID: "bad", IP: "nope", Label: "x", Level: allow.NoBlock, Expires: allow.Never},
 	})
 	if len(errs) != 1 {
 		t.Fatalf("errs %v", errs)
 	}
 	l.refreshDNS(context.Background())
-	cases := map[string]string{
-		"192.0.2.10":    allowlist.AllowNoBlock,
-		"203.0.113.77":  allowlist.AllowNoBlock,
-		"203.0.113.5":   allowlist.AllowBypassWAF,
-		"198.51.100.99": allowlist.AllowNoBlock,
-		"2001:db8::1":   "",
-		"8.8.8.8":       "",
+	cases := map[string]allow.Level{
+		"192.0.2.10":    allow.NoBlock,
+		"203.0.113.77":  allow.NoBlock,
+		"203.0.113.5":   allow.BypassWAF,
+		"198.51.100.99": allow.NoBlock,
+		"2001:db8::1":   allow.Level{},
+		"8.8.8.8":       allow.Level{},
 	}
 	for ip, want := range cases {
 		if got, _ := l.Match(netip.MustParseAddr(ip), now); got != want {
 			t.Errorf("%s: got %q want %q", ip, got, want)
 		}
 	}
-	if got, _ := l.Match(netip.MustParseAddr("203.0.113.77"), now.Add(24*time.Hour)); got != "" {
+	if got, _ := l.Match(netip.MustParseAddr("203.0.113.77"), now.Add(24*time.Hour)); !got.IsZero() {
 		t.Error("expired range still matches")
 	}
 }
@@ -56,8 +55,8 @@ func TestRefreshDNSWhileSet(t *testing.T) {
 		return []netip.Addr{netip.MustParseAddr("198.51.100.99")}, nil
 	}
 	entries := []store.AllowEntry{
-		{ID: "a", Host: "home.dyndns.example", Label: "home", Level: allowlist.AllowNoBlock, Expires: allow.Never},
-		{ID: "b", Host: "office.dyndns.example", Label: "office", Level: allowlist.AllowNoBlock, Expires: allow.Never},
+		{ID: "a", Host: "home.dyndns.example", Label: "home", Level: allow.NoBlock, Expires: allow.Never},
+		{ID: "b", Host: "office.dyndns.example", Label: "office", Level: allow.NoBlock, Expires: allow.Never},
 	}
 	l.ReplaceEntries(entries)
 	done := make(chan struct{})
@@ -72,7 +71,7 @@ func TestRefreshDNSWhileSet(t *testing.T) {
 	}
 	<-done
 	l.ReplaceEntries(entries)
-	if got, _ := l.Match(netip.MustParseAddr("198.51.100.99"), time.Now()); got != allowlist.AllowNoBlock {
+	if got, _ := l.Match(netip.MustParseAddr("198.51.100.99"), time.Now()); got != allow.NoBlock {
 		t.Fatalf("resolved host lost: %q", got)
 	}
 }
