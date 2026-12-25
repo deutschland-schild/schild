@@ -48,7 +48,7 @@ const (
 	StreamRequest = "request"
 )
 
-func NewFromEvent(gatewayNodeID, ipMode string, event *stored_events.EventRow) ExportRecord {
+func NewFromEvent(gatewayName, ipMode string, event *stored_events.EventRow) ExportRecord {
 	rules := event.Rules
 	if len(rules) > 0 {
 		rules = append([]string(nil), rules...)
@@ -60,7 +60,7 @@ func NewFromEvent(gatewayNodeID, ipMode string, event *stored_events.EventRow) E
 	return ExportRecord{
 		Time:         event.Time.UTC().Format(time.RFC3339Nano),
 		TimeUnixNano: event.Time.UTC().UnixNano(),
-		Node:         gatewayNodeID,
+		Node:         gatewayName,
 		Stream:       StreamEvent,
 		Site:         event.Site,
 		Type:         event.Type,
@@ -83,13 +83,13 @@ func NewFromEvent(gatewayNodeID, ipMode string, event *stored_events.EventRow) E
 
 // NewFromRequest takes tokens and e-mail addresses out of the path, and cuts the
 // user agent to 1024 bytes.
-func NewFromRequest(gatewayNodeID, ipMode string, request monitoring.ServedRequest) ExportRecord {
+func NewFromRequest(gatewayName, ipMode string, request monitoring.ServedRequest) ExportRecord {
 	path := redact.Path(request.RawPath)
 	servedAt := request.Time.UTC()
 	return ExportRecord{
 		Time:         servedAt.Format(time.RFC3339Nano),
 		TimeUnixNano: servedAt.UnixNano(),
-		Node:         gatewayNodeID,
+		Node:         gatewayName,
 		Stream:       StreamRequest,
 		Site:         request.Site,
 		Type:         StreamRequest,

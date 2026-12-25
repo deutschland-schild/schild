@@ -27,9 +27,9 @@ import (
 // connect again.
 type NATSSink struct {
 	// dependencies
-	cfg           config.NATSConfig
-	gatewayNodeID string
-	log           *slog.Logger
+	cfg         config.NATSConfig
+	gatewayName string
+	log         *slog.Logger
 
 	// instantiated
 	connectOptions []nats.Option
@@ -42,7 +42,7 @@ type NATSSink struct {
 }
 
 // NewNATSSink reads the credentials from their files. It does not connect.
-func NewNATSSink(cfg config.NATSConfig, gatewayNodeID string, log *slog.Logger) (*NATSSink, error) {
+func NewNATSSink(cfg config.NATSConfig, gatewayName string, log *slog.Logger) (*NATSSink, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -87,7 +87,7 @@ func NewNATSSink(cfg config.NATSConfig, gatewayNodeID string, log *slog.Logger) 
 
 	return &NATSSink{
 		cfg:            cfg,
-		gatewayNodeID:  gatewayNodeID,
+		gatewayName:    gatewayName,
 		log:            log,
 		connectOptions: connectOptions,
 		serverURLs:     strings.Join(cfg.URLs, ","),
@@ -102,7 +102,7 @@ func (s *NATSSink) Connect(ctx context.Context) {
 	}
 }
 
-func (s *NATSSink) NameGateway(gatewayNodeID string) { s.gatewayNodeID = gatewayNodeID }
+func (s *NATSSink) NameGateway(gatewayName string) { s.gatewayName = gatewayName }
 
 func (s *NATSSink) Name() string { return "nats" }
 
@@ -112,7 +112,7 @@ func (s *NATSSink) ensureConnected(ctx context.Context) error {
 	if s.connection != nil && !s.connection.IsClosed() {
 		return nil
 	}
-	connection, err := connectUntil(ctx, s.serverURLs, append(slices.Clone(s.connectOptions), nats.Name("schild-"+s.gatewayNodeID))...)
+	connection, err := connectUntil(ctx, s.serverURLs, append(slices.Clone(s.connectOptions), nats.Name("schild-"+s.gatewayName))...)
 	if err != nil {
 		return err
 	}

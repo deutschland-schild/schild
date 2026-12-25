@@ -24,7 +24,7 @@ import (
 type OTLPSink struct {
 	// dependencies
 	endpoint           string
-	gatewayNodeID      string
+	gatewayName        string
 	basicAuthUsername  string
 	headers            map[string]string
 	resourceAttributes map[string]string
@@ -76,10 +76,10 @@ type otlpAnyValue struct {
 }
 
 // NewOTLPSink reads the credentials from their files.
-func NewOTLPSink(cfg config.OTLPConfig, gatewayNodeID string) (*OTLPSink, error) {
+func NewOTLPSink(cfg config.OTLPConfig, gatewayName string) (*OTLPSink, error) {
 	s := &OTLPSink{
-		endpoint:      cfg.Endpoint,
-		gatewayNodeID: gatewayNodeID,
+		endpoint:    cfg.Endpoint,
+		gatewayName: gatewayName,
 		client: &http.Client{
 			Timeout: cfg.Timeout(),
 			CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -117,14 +117,14 @@ func NewOTLPSink(cfg config.OTLPConfig, gatewayNodeID string) (*OTLPSink, error)
 	return s, nil
 }
 
-func (s *OTLPSink) NameGateway(gatewayNodeID string) { s.gatewayNodeID = gatewayNodeID }
+func (s *OTLPSink) NameGateway(gatewayName string) { s.gatewayName = gatewayName }
 
 func (s *OTLPSink) Name() string { return "otlp" }
 
 func (s *OTLPSink) buildPayload(batch []export_record.ExportRecord) otlpExportLogsRequest {
 	resourceAttributes := []otlpKeyValue{
 		otlpStr("service.name", "schild-gateway"),
-		otlpStr("host.name", s.gatewayNodeID),
+		otlpStr("host.name", s.gatewayName),
 	}
 	if len(s.resourceAttributes) > 0 {
 		keys := make([]string, 0, len(s.resourceAttributes))

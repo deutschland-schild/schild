@@ -28,9 +28,9 @@ import (
 // It lives as long as its config. A reload makes a new one.
 type ExportService struct {
 	// dependencies
-	cfg           config.ExportConfig
-	gatewayNodeID string
-	log           *slog.Logger
+	cfg         config.ExportConfig
+	gatewayName string
+	log         *slog.Logger
 
 	// instantiated
 	workers []*exportSinkWorker // one per sink
@@ -61,31 +61,31 @@ type exportSinkWorker struct {
 
 // NewExportService takes the name of a gateway without a group. It fails when a secret cannot be read. Without an enabled target the
 // ExportService does nothing.
-func NewExportService(cfg config.ExportConfig, gatewayNodeID string, log *slog.Logger) (*ExportService, error) {
+func NewExportService(cfg config.ExportConfig, gatewayName string, log *slog.Logger) (*ExportService, error) {
 	if log == nil {
 		log = slog.Default()
 	}
 	var sinks []sink.ExportSink
 	if cfg.OTLP.Enabled {
-		otlpSink, err := sink.NewOTLPSink(cfg.OTLP, gatewayNodeID)
+		otlpSink, err := sink.NewOTLPSink(cfg.OTLP, gatewayName)
 		if err != nil {
 			return nil, fmt.Errorf("export.otlp: %w", err)
 		}
 		sinks = append(sinks, otlpSink)
 	}
 	if cfg.NATS.Enabled {
-		natsSink, err := sink.NewNATSSink(cfg.NATS, gatewayNodeID, log)
+		natsSink, err := sink.NewNATSSink(cfg.NATS, gatewayName, log)
 		if err != nil {
 			return nil, fmt.Errorf("export.nats: %w", err)
 		}
 		sinks = append(sinks, natsSink)
 	}
-	return newExportServiceWithSinks(cfg, gatewayNodeID, nil, log, sinks...), nil
+	return newExportServiceWithSinks(cfg, gatewayName, nil, log, sinks...), nil
 }
 
 // newExportServiceWithSinks is NewExportService for sinks that exist already, those
 // of a test for example.
-func newExportServiceWithSinks(cfg config.ExportConfig, gatewayNodeID string, m *metrics.Metrics, log *slog.Logger, sinks ...sink.ExportSink) *ExportService {
+func newExportServiceWithSinks(cfg config.ExportConfig, gatewayName string, m *metrics.Metrics, log *slog.Logger, sinks ...sink.ExportSink) *ExportService {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -98,9 +98,9 @@ func newExportServiceWithSinks(cfg config.ExportConfig, gatewayNodeID string, m 
 		batchSize = config.DefaultBatchSize
 	}
 	e := &ExportService{
-		cfg:           cfg,
-		gatewayNodeID: gatewayNodeID,
-		log:           log,
+		cfg:         cfg,
+		gatewayName: gatewayName,
+		log:         log,
 	}
 	e.sendContext, e.cancelSending = context.WithCancel(context.Background())
 	for _, s := range sinks {
@@ -132,11 +132,11 @@ func (e *ExportService) Connect(builtModules modules.BuiltModules) error {
 	if err != nil {
 		return err
 	}
-	e.gatewayNodeID = group.Identity().NameInEvents(e.gatewayNodeID)
+	e.gatewayName = group.Identity().NameInEvents(e.gatewayName)
 	for _, w := range e.workers {
 		w.metrics = m
 		if s, ok := w.sink.(sink.NamesGateway); ok {
-			s.NameGateway(e.gatewayNodeID)
+			s.NameGateway(e.gatewayName)
 		}
 	}
 	return nil

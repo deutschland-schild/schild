@@ -309,7 +309,7 @@ type namedSink struct {
 	gateway string
 }
 
-func (n *namedSink) NameGateway(gatewayNodeID string) { n.gateway = gatewayNodeID }
+func (n *namedSink) NameGateway(gatewayName string) { n.gateway = gatewayName }
 
 // connectToMetrics gives e the counters of a gateway, and returns them.
 func connectToMetrics(t *testing.T, e *ExportService) *metrics.Metrics {
@@ -370,8 +370,8 @@ func TestExportNamesTheNodeOfAGroup(t *testing.T) {
 		if err := test_config.Load(t, e, test_config.Group(who)); err != nil {
 			t.Fatal(err)
 		}
-		if e.gatewayNodeID != want || named.gateway != want {
-			t.Errorf("records of %q, sink of %q, want %q", e.gatewayNodeID, named.gateway, want)
+		if e.gatewayName != want || named.gateway != want {
+			t.Errorf("records of %q, sink of %q, want %q", e.gatewayName, named.gateway, want)
 		}
 	}
 }

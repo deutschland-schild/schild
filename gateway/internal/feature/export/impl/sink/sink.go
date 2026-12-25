@@ -31,7 +31,7 @@ type ExportSink interface {
 // NamesGateway is a sink that tells its target which gateway sends.
 type NamesGateway interface {
 	// NameGateway is called before Connect and the first Send.
-	NameGateway(gatewayNodeID string)
+	NameGateway(gatewayName string)
 }
 
 // readSecretFile reads a single secret value from path and trims surrounding

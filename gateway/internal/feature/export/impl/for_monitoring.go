@@ -19,7 +19,7 @@ func (e *ExportService) OnRequestServed(r monitoring.ServedRequest) {
 		e.queuesClosedLock.RUnlock()
 		return
 	}
-	record := export_record.NewFromRequest(e.gatewayNodeID, e.cfg.IPMode, r)
+	record := export_record.NewFromRequest(e.gatewayName, e.cfg.IPMode, r)
 	e.enqueueForAllSinks(record)
 	e.queuesClosedLock.RUnlock()
 }

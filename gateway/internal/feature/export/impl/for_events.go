@@ -20,7 +20,7 @@ func (e *ExportService) OnEventsStored(rows []*stored_events.EventRow) {
 		if r == nil {
 			continue
 		}
-		record := export_record.NewFromEvent(e.gatewayNodeID, e.cfg.IPMode, r)
+		record := export_record.NewFromEvent(e.gatewayName, e.cfg.IPMode, r)
 		e.enqueueForAllSinks(record)
 	}
 	e.queuesClosedLock.RUnlock()
