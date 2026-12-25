@@ -103,7 +103,7 @@ func (a *AccessLockService) reportLogins() {
 	a.onLockout = func(website string, prefix netip.Prefix, until time.Time) {
 		if prefix.IsValid() {
 			eventLog.Emit(events.AccessPrefixLocked, time.Now(), events.AccessPrefixLockedData{Website: website, AddressPrefix: prefix.String(), Until: until.UTC().Format(time.RFC3339)},
-				event_log.Index{Site: website, Summary: "access login locked for " + prefix.String()})
+				event_log.Index{Site: website, Summary: "access login locked for a network"})
 		}
 		log.Warn("access lock: too many wrong passwords, prefix locked out", "website", website, "prefix", prefix.String(), "until", until)
 	}
