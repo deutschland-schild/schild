@@ -76,7 +76,7 @@ func TestRestartedNodeTakesTheFailedLoginsOfTheGroup(t *testing.T) {
 // counts that follow do not use it a second time.
 func TestRestartedNodeTakesTheTokensUsedOfARateLimit(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 20, Per: "1h", Burst: 20, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 20, Per: config.PeriodOf(time.Hour), Burst: 20, Mode: config.BehaviourBlock}}
 	const ip = "203.0.113.70"
 	g := newGroup(t, 2, b)
 	for i := 0; i < 10; i++ {
@@ -175,7 +175,7 @@ func TestHandoverLeavesOutAnErasedAddress(t *testing.T) {
 // lock a client out for longer than a count could, or break the engine.
 func TestApplyWarmBoundsWhatItTakes(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 10, Per: "1m", Burst: 10, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 10, Per: config.PeriodOf(time.Minute), Burst: 10, Mode: config.BehaviourBlock}}
 	e, _, c := newEngine(b)
 	e.EnableSharing()
 	huge := make([]byte, 1<<16)
@@ -204,7 +204,7 @@ func TestApplyWarmBoundsWhatItTakes(t *testing.T) {
 // The state of a full table comes in pages and all of it arrives.
 func TestHandoverComesInPages(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 100, Per: "1h", Burst: 100, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 100, Per: config.PeriodOf(time.Hour), Burst: 100, Mode: config.BehaviourBlock}}
 	g := newGroup(t, 2, b)
 	const clients = 3 * warmPageEntries
 	for i := 0; i < clients; i++ {

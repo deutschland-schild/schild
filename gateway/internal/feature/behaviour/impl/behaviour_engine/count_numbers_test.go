@@ -2,6 +2,7 @@ package behaviour_engine
 
 import (
 	"testing"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
@@ -10,7 +11,7 @@ import (
 // count to another limit.
 func TestCountsStayWithTheirLimit(t *testing.T) {
 	limit := func(id, route string) config.RateLimit {
-		return config.RateLimit{ID: id, Route: route, Limit: 1, Per: "1h", Burst: 1, Mode: config.BehaviourBlock}
+		return config.RateLimit{ID: id, Route: route, Limit: 1, Per: config.PeriodOf(time.Hour), Burst: 1, Mode: config.BehaviourBlock}
 	}
 	for name, tc := range map[string]struct{ before, after []config.RateLimit }{
 		"with ids":    {[]config.RateLimit{limit("a", "/a"), limit("b", "/b")}, []config.RateLimit{limit("new", "/new"), limit("b", "/b")}},

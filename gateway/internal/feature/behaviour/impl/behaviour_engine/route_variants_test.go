@@ -41,8 +41,8 @@ func TestRouteVariantsMatch(t *testing.T) {
 
 	b := modes(nil)
 	b.RateLimits = []config.RateLimit{
-		{ID: "xmlrpc", Route: "/xmlrpc.php", Methods: []string{"POST"}, Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourBlock},
-		{ID: "admin", Route: "/wp-admin/*", Limit: 100, Per: "1m", Burst: 100, Mode: config.BehaviourObserve},
+		{ID: "xmlrpc", Route: "/xmlrpc.php", Methods: []string{"POST"}, Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock},
+		{ID: "admin", Route: "/wp-admin/*", Limit: 100, Per: config.PeriodOf(time.Minute), Burst: 100, Mode: config.BehaviourObserve},
 	}
 	e, _, c := newEngine(b)
 	limited := 0
@@ -72,7 +72,7 @@ func TestRouteVariantsMatch(t *testing.T) {
 // 180 tokens short, so the client got 429 for an hour.
 func TestRateLimitClockStepsBack(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "xmlrpc", Route: "/xmlrpc.php", Limit: 3, Per: "1m", Burst: 3, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "xmlrpc", Route: "/xmlrpc.php", Limit: 3, Per: config.PeriodOf(time.Minute), Burst: 3, Mode: config.BehaviourBlock}}
 	e, _, c := newEngine(b)
 	if v := check(e, req(c, "203.0.113.5", "residential", "POST", "/xmlrpc.php")); v.RateLimited {
 		t.Fatal("first request limited")

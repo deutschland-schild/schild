@@ -146,7 +146,7 @@ func TestTrustedProxyNeverBlockedOrLimited(t *testing.T) {
 	b.Presets = []string{"wordpress"}
 	b.RateLimits = []config.RateLimit{{
 		ID: "strict", Route: "/wp-login.php", Methods: []string{"POST"},
-		Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourBlock,
+		Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock,
 	}}
 	e, r, c := newEngine(b)
 

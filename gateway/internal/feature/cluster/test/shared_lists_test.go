@@ -114,7 +114,7 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	ctx := context.Background()
 	const key = apptest.DashboardLimitsKey
 	limit := func(id string, n int) config.RateLimit {
-		return config.RateLimit{ID: id, Route: "/api/" + id + "/*", Methods: []string{"POST"}, Limit: n, Per: "1m", Burst: n + 2, Mode: "observe"}
+		return config.RateLimit{ID: id, Route: "/api/" + id + "/*", Methods: []string{"POST"}, Limit: n, Per: config.PeriodOf(time.Minute), Burst: n + 2, Mode: "observe"}
 	}
 	// set stores the limits of a gateway the way the dashboard does: the
 	// list it holds, with one limit added, changed or left out.

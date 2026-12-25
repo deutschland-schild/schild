@@ -46,7 +46,7 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
-	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourObserve}}
+	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourObserve}}
 	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
 	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {

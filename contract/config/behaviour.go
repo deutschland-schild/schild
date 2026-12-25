@@ -1,10 +1,7 @@
 package config
 
 import (
-	"fmt"
-	"regexp"
 	"strings"
-	"time"
 )
 
 // The scenarios, detectors and rate limits as the dashboard, the agent API and the
@@ -111,7 +108,7 @@ type RateLimit struct {
 	Route           string   `json:"route"`
 	Methods         []string `json:"methods,omitempty"`
 	Limit           int      `json:"limit"`
-	Per             string   `json:"per"`
+	Per             Period   `json:"per"`
 	Burst           int      `json:"burst"`
 	Mode            string   `json:"mode"`
 	Site            string   `json:"site,omitempty"`
@@ -173,14 +170,3 @@ func (b *BehaviourScenarios) Get(id string) *Scenario {
 func SiteWideRoute(route string) bool {
 	return strings.Contains(route, "*") && strings.Trim(route, "/*") == ""
 }
-
-// ParsePer parses the `per` of a rate limit as the contract has it (RateLimitDraft.per): 1s to
-// 59s, 1m to 59m or 1h to 24h.
-func ParsePer(per string) (time.Duration, error) {
-	if !perPattern.MatchString(per) {
-		return 0, fmt.Errorf("per %q is not 1s to 59s, 1m to 59m or 1h to 24h", per)
-	}
-	return time.ParseDuration(per)
-}
-
-var perPattern = regexp.MustCompile(`^(([1-9]|[1-5][0-9])[sm]|([1-9]|1[0-9]|2[0-4])h)$`)

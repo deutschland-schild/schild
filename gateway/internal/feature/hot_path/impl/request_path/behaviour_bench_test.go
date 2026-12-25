@@ -30,7 +30,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 		set.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
 	limited := set
-	limited.RateLimits = []config.RateLimit{{ID: "rl", Route: "/**", Limit: 1, Per: "24h", Burst: 1, Mode: config.BehaviourBlock}}
+	limited.RateLimits = []config.RateLimit{{ID: "rl", Route: "/**", Limit: 1, Per: config.PeriodOf(24 * time.Hour), Burst: 1, Mode: config.BehaviourBlock}}
 	for _, bm := range []struct {
 		name, method, path, body string
 		set                      behaviourconfig.BehaviourConfig

@@ -66,8 +66,7 @@ func (l *Limit) matches(method, host, p, canon, rawQuery string) bool {
 }
 
 func (l *Limit) compile() error {
-	per, err := config.ParsePer(l.Per)
-	if err != nil {
+	if err := l.Per.Check(); err != nil {
 		return err
 	}
 	if l.Limit <= 0 {
@@ -79,8 +78,8 @@ func (l *Limit) compile() error {
 	if l.Mode == "" {
 		l.Mode = config.BehaviourObserve
 	}
-	l.PerS = int(per / time.Second)
-	l.rate = float64(l.Limit) / per.Seconds()
+	l.PerS = int(l.Per.Length() / time.Second)
+	l.rate = float64(l.Limit) / l.Per.Length().Seconds()
 	if base, ok := strings.CutSuffix(l.Route, "/**"); ok && !strings.Contains(base, "*") {
 		// The common form "/api/**" is a prefix; the request path has no line
 		// break, so this equals the regexp.

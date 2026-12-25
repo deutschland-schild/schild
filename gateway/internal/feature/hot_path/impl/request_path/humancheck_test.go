@@ -121,7 +121,7 @@ func TestHumanCheckMoments(t *testing.T) {
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
-	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourObserve}}
+	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourObserve}}
 	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
 	blockForWebsite(e.g, blocked_addresses.BlockedAddress{ID: "wb-1", Website: "shop.example", IP: blocked})
 
@@ -180,7 +180,7 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
-	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	beh := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 
 	al := allowlist.NewAllowlistState()

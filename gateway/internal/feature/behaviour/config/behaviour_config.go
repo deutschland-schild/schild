@@ -214,7 +214,7 @@ func checkRateLimit(l config.RateLimit) error {
 	}); err != nil {
 		return err
 	}
-	if _, err := config.ParsePer(l.Per); err != nil {
+	if err := l.Per.Check(); err != nil {
 		return invalid(key, "%v", err)
 	}
 	if l.Site != "" && (len(l.Site) > 253 || !hostName.MatchString(l.Site)) {

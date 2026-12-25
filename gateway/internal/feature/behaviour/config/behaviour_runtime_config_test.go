@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 )
@@ -28,7 +29,7 @@ func TestConfigWinsOverChange(t *testing.T) {
 	s, err := effective(t, base, `{"preset_limit_modes": {"preset-b": "block", "preset-c": "block"},
 		"scenarios": {"path_probing": {"mode": "block", "thresholds": {"count": 9, "slow_count": 40}}, "waf_repeat": {"mode": "block"}, "aggressive_crawl": {"mode": "block"}},
 		"distributed": {"detectors": {"route_wave": {"mode": "respond"}, "shape_wave": {"thresholds": {"factor": 3}}}}}`,
-		config.RateLimit{ID: "form", Route: "/form", Limit: 3, Per: "1h"})
+		config.RateLimit{ID: "form", Route: "/form", Limit: 3, Per: config.PeriodOf(time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestStoredChallengeObserves(t *testing.T) {
 }
 
 func TestChangeRefused(t *testing.T) {
-	form := config.RateLimit{ID: "form", Route: "/form", Limit: 3, Per: "1h"}
+	form := config.RateLimit{ID: "form", Route: "/form", Limit: 3, Per: config.PeriodOf(time.Hour)}
 	base := parsed(t, `{"rate_limits": [{"id": "form", "route": "/a", "limit": 5, "per": "1m"}]}`)
 	for _, c := range []struct {
 		stored string
@@ -116,7 +117,7 @@ func TestChangeRefused(t *testing.T) {
 		{`{"distributed": {"detectors": {"route_wave": {"thresholds": {"count": 2}}}}}`, nil, "thresholds.count"},
 		{`{"distributed": {"learning_days": 20}}`, nil, "learning_days"},
 		{``, []config.RateLimit{form}, `duplicate rate limit id "form"`},
-		{``, []config.RateLimit{{ID: "all", Route: "/**", Limit: 3, Per: "1h"}}, "confirm_site_wide"},
+		{``, []config.RateLimit{{ID: "all", Route: "/**", Limit: 3, Per: config.PeriodOf(time.Hour)}}, "confirm_site_wide"},
 	} {
 		if _, err := effective(t, base, c.stored, c.limits...); err == nil || !strings.Contains(err.Error(), c.key) {
 			t.Errorf("%s %v: %v, want an error that names %s", c.stored, c.limits, err, c.key)

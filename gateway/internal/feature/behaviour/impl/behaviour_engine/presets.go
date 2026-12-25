@@ -5,6 +5,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/php_form"
@@ -268,9 +269,9 @@ var presetKinds = map[string]struct{ label, recommended string }{
 	"api-write":      {"API (schreibend)", config.BehaviourObserve},
 }
 
-func pl(preset, name, label, route string, methods []string, limit int, per string, burst int, query string) presetLimit {
+func pl(preset, name, label, route string, methods []string, limit int, per time.Duration, burst int, query string) presetLimit {
 	return presetLimit{Preset: preset, Name: name, Label: label, Query: query, Recommended: presetKinds[name].recommended,
-		RateLimit: config.RateLimit{ID: "preset-" + preset + "-" + name, Label: label, Route: route, Methods: methods, Limit: limit, Per: per, Burst: burst}}
+		RateLimit: config.RateLimit{ID: "preset-" + preset + "-" + name, Label: label, Route: route, Methods: methods, Limit: limit, Per: config.PeriodOf(per), Burst: burst}}
 }
 
 var (
@@ -282,31 +283,31 @@ var (
 // presetLimits: login, password reset, xmlrpc, search, contact forms and API
 // writes. Generous on purpose: a person never reaches them, a script does.
 var presetLimits = []presetLimit{
-	pl("wordpress", "login", "WordPress Anmeldung", "/wp-login.php", post, 10, "1m", 10, ""),
-	pl("wordpress", "password-reset", "WordPress Passwort vergessen", "/wp-login.php", post, 3, "10m", 3, "action=lostpassword"),
-	pl("wordpress", "xmlrpc", "WordPress XML-RPC", "/xmlrpc.php", post, 10, "1m", 10, ""),
-	pl("wordpress", "search", "WordPress Suche", "/", get, 30, "1m", 30, "s"),
-	pl("wordpress", "contact", "WordPress Kontaktformular", "/wp-json/contact-form-7/v1/contact-forms/*/feedback", post, 5, "10m", 5, ""),
-	pl("wordpress", "api-write", "WordPress REST-API (schreibend)", "/wp-json/**", writes, 60, "1m", 120, ""),
-	pl("joomla", "login", "Joomla Anmeldung", "/administrator/index.php", post, 10, "1m", 10, ""),
-	pl("joomla", "password-reset", "Joomla Passwort vergessen", "/index.php", post, 3, "10m", 3, "task=reset.request"),
-	pl("joomla", "search", "Joomla Suche", "/index.php", get, 30, "1m", 30, "option=com_finder"),
-	pl("joomla", "api-write", "Joomla Web-API (schreibend)", "/api/**", writes, 60, "1m", 120, ""),
-	pl("drupal", "login", "Drupal Anmeldung", "/user/login", post, 10, "1m", 10, ""),
-	pl("drupal", "password-reset", "Drupal Passwort vergessen", "/user/password", post, 3, "10m", 3, ""),
-	pl("drupal", "search", "Drupal Suche", "/search/**", get, 30, "1m", 30, ""),
-	pl("drupal", "contact", "Drupal Kontaktformular", "/contact/**", post, 5, "10m", 5, ""),
-	pl("drupal", "api-write", "Drupal JSON:API (schreibend)", "/jsonapi/**", writes, 60, "1m", 120, ""),
-	pl("nextcloud", "login", "Nextcloud Anmeldung", "/index.php/login", post, 10, "1m", 10, ""),
-	pl("nextcloud", "password-reset", "Nextcloud Passwort vergessen", "/index.php/lostpassword/email", post, 3, "10m", 3, ""),
-	pl("typo3", "login", "TYPO3 Anmeldung", "/typo3/login", post, 10, "1m", 10, ""),
-	pl("typo3", "password-reset", "TYPO3 Passwort vergessen", "/typo3/login/password-reset/**", post, 3, "10m", 3, ""),
-	pl("laravel", "login", "Laravel Anmeldung", "/login", post, 10, "1m", 10, ""),
-	pl("laravel", "password-reset", "Laravel Passwort vergessen", "/forgot-password", post, 3, "10m", 3, ""),
-	pl("laravel", "api-write", "Laravel API (schreibend)", "/api/**", writes, 60, "1m", 120, ""),
-	pl("generic", "login", "Anmeldung", "/login", post, 10, "1m", 10, ""),
-	pl("generic", "contact", "Kontaktformular", "/contact", post, 5, "10m", 5, ""),
-	pl("generic", "search", "Suche", "/search", get, 30, "1m", 30, ""),
+	pl("wordpress", "login", "WordPress Anmeldung", "/wp-login.php", post, 10, time.Minute, 10, ""),
+	pl("wordpress", "password-reset", "WordPress Passwort vergessen", "/wp-login.php", post, 3, 10*time.Minute, 3, "action=lostpassword"),
+	pl("wordpress", "xmlrpc", "WordPress XML-RPC", "/xmlrpc.php", post, 10, time.Minute, 10, ""),
+	pl("wordpress", "search", "WordPress Suche", "/", get, 30, time.Minute, 30, "s"),
+	pl("wordpress", "contact", "WordPress Kontaktformular", "/wp-json/contact-form-7/v1/contact-forms/*/feedback", post, 5, 10*time.Minute, 5, ""),
+	pl("wordpress", "api-write", "WordPress REST-API (schreibend)", "/wp-json/**", writes, 60, time.Minute, 120, ""),
+	pl("joomla", "login", "Joomla Anmeldung", "/administrator/index.php", post, 10, time.Minute, 10, ""),
+	pl("joomla", "password-reset", "Joomla Passwort vergessen", "/index.php", post, 3, 10*time.Minute, 3, "task=reset.request"),
+	pl("joomla", "search", "Joomla Suche", "/index.php", get, 30, time.Minute, 30, "option=com_finder"),
+	pl("joomla", "api-write", "Joomla Web-API (schreibend)", "/api/**", writes, 60, time.Minute, 120, ""),
+	pl("drupal", "login", "Drupal Anmeldung", "/user/login", post, 10, time.Minute, 10, ""),
+	pl("drupal", "password-reset", "Drupal Passwort vergessen", "/user/password", post, 3, 10*time.Minute, 3, ""),
+	pl("drupal", "search", "Drupal Suche", "/search/**", get, 30, time.Minute, 30, ""),
+	pl("drupal", "contact", "Drupal Kontaktformular", "/contact/**", post, 5, 10*time.Minute, 5, ""),
+	pl("drupal", "api-write", "Drupal JSON:API (schreibend)", "/jsonapi/**", writes, 60, time.Minute, 120, ""),
+	pl("nextcloud", "login", "Nextcloud Anmeldung", "/index.php/login", post, 10, time.Minute, 10, ""),
+	pl("nextcloud", "password-reset", "Nextcloud Passwort vergessen", "/index.php/lostpassword/email", post, 3, 10*time.Minute, 3, ""),
+	pl("typo3", "login", "TYPO3 Anmeldung", "/typo3/login", post, 10, time.Minute, 10, ""),
+	pl("typo3", "password-reset", "TYPO3 Passwort vergessen", "/typo3/login/password-reset/**", post, 3, 10*time.Minute, 3, ""),
+	pl("laravel", "login", "Laravel Anmeldung", "/login", post, 10, time.Minute, 10, ""),
+	pl("laravel", "password-reset", "Laravel Passwort vergessen", "/forgot-password", post, 3, 10*time.Minute, 3, ""),
+	pl("laravel", "api-write", "Laravel API (schreibend)", "/api/**", writes, 60, time.Minute, 120, ""),
+	pl("generic", "login", "Anmeldung", "/login", post, 10, time.Minute, 10, ""),
+	pl("generic", "contact", "Kontaktformular", "/contact", post, 5, 10*time.Minute, 5, ""),
+	pl("generic", "search", "Suche", "/search", get, 30, time.Minute, 30, ""),
 }
 
 // limitsOfPresets returns the preset limits of the enabled presets. A route

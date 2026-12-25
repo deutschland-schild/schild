@@ -81,7 +81,7 @@ func (g *group) triggered(scenario string) (hits []events.BehaviourTriggeredData
 // nodes take in one second.
 func TestGroupLimitCountsForTheGroup(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 30, Per: "1m", Burst: 30, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 30, Per: config.PeriodOf(time.Minute), Burst: 30, Mode: config.BehaviourBlock}}
 	const nodes = 10
 	passed := func(talk bool) int {
 		g := newGroup(t, nodes, b)
@@ -209,7 +209,7 @@ func TestGroupPathProbingCountsForTheGroup(t *testing.T) {
 // parse changes nothing.
 func TestApplyCountsBoundsItsInput(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 30, Per: "1m", Burst: 30, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 30, Per: config.PeriodOf(time.Minute), Burst: 30, Mode: config.BehaviourBlock}}
 	e, _, c := newEngine(b)
 	e.ApplyCounts(nil)
 	e.ApplyCounts(&Counts{
@@ -263,7 +263,7 @@ func TestSweepKeepsRunningBlocksWithoutLadder(t *testing.T) {
 // nodes tell each other what passed, not what they refused.
 func TestGroupLimitIsNotStricterForASustainedClient(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 60, Per: "1m", Burst: 60, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "api", Route: "/api/**", Limit: 60, Per: config.PeriodOf(time.Minute), Burst: 60, Mode: config.BehaviourBlock}}
 	passed := func(nodes int) int {
 		g := newGroup(t, nodes, b)
 		n := 0

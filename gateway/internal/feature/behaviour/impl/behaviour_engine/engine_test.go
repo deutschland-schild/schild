@@ -425,7 +425,7 @@ func TestSuccessfulLoginsDoNotCount(t *testing.T) {
 func TestSharedAddressesNeverBlocked(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock, config.ScenarioPathProbing: config.BehaviourBlock,
 		config.ScenarioAggressiveCrawl: config.BehaviourBlock, config.ScenarioWAFRepeat: config.BehaviourBlock, config.ScenarioCredentialStuffing: config.BehaviourBlock})
-	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
 	for _, nc := range []string{"cgnat", "mobile", "tor"} {
 		ip := map[string]string{"cgnat": "100.64.1.1", "mobile": "2001:db8:7:1::5", "tor": "198.51.100.200"}[nc]
@@ -462,7 +462,7 @@ func TestSharedAddressesNeverBlocked(t *testing.T) {
 
 func TestAllowlistedAndReleasedExempt(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock})
-	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
 	for i := 0; i < 20; i++ {
 		rq := req(c, "192.0.2.10", "business", "POST", "/wp-login.php")
@@ -551,8 +551,8 @@ func TestEndedReportsIncident(t *testing.T) {
 func TestRateLimit(t *testing.T) {
 	b := modes(nil)
 	b.RateLimits = []config.RateLimit{
-		{ID: "contact", Route: "/wp-json/contact-form-7/v1/contact-forms/*/feedback", Methods: []string{"POST"}, Limit: 3, Per: "1m", Burst: 3, Mode: config.BehaviourBlock},
-		{ID: "search", Route: "/search/**", Limit: 2, Per: "1s", Burst: 2, Mode: config.BehaviourObserve},
+		{ID: "contact", Route: "/wp-json/contact-form-7/v1/contact-forms/*/feedback", Methods: []string{"POST"}, Limit: 3, Per: config.PeriodOf(time.Minute), Burst: 3, Mode: config.BehaviourBlock},
+		{ID: "search", Route: "/search/**", Limit: 2, Per: config.PeriodOf(time.Second), Burst: 2, Mode: config.BehaviourObserve},
 	}
 	e, r, c := newEngine(b)
 	for i := 0; i < 3; i++ {
@@ -594,8 +594,8 @@ func TestRateLimit(t *testing.T) {
 // is reported in the verdict, so the gate counts it as would_rate_limit.
 func TestObservedRateLimitInVerdict(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourObserve},
-		{ID: "login", Route: "/wp-login.php", Limit: 2, Per: "1m", Burst: 2, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourObserve},
+		{ID: "login", Route: "/wp-login.php", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock}}
 	e, _, c := newEngine(b)
 	would := 0
 	for i := 0; i < 10; i++ {
@@ -848,7 +848,7 @@ func TestAggressiveCrawl(t *testing.T) {
 // nobody, whatever the scenario modes say; it counts "hätte gesperrt".
 func TestGatewayObserveCapsEverything(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock})
-	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	e := NewEmptyEngine(Config{Behaviour: b, GatewayObserve: true})
 	r := &rec{}
 	e.Sink = r.sink()
@@ -875,7 +875,7 @@ func TestGatewayObserveCapsEverything(t *testing.T) {
 // block by a scenario, no 429 from a limit; they are still counted.
 func TestTorNeverBlockedOrLimited(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock, config.ScenarioPathProbing: config.BehaviourBlock})
-	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: "1m", Burst: 1, Mode: config.BehaviourBlock}}
+	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
 	for i := 0; i < 50; i++ {
 		if v := failLogin(e, c, "198.51.100.201", "tor"); v.blocked || v.RateLimited {

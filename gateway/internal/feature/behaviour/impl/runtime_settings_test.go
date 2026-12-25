@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
@@ -14,7 +15,7 @@ import (
 )
 
 func form(limit int) contractconfig.RateLimit {
-	return contractconfig.RateLimit{ID: "form", Route: "/form", Limit: limit, Burst: limit, Per: "1m", Mode: "block"}
+	return contractconfig.RateLimit{ID: "form", Route: "/form", Limit: limit, Burst: limit, Per: contractconfig.PeriodOf(time.Minute), Mode: "block"}
 }
 
 func newService(t *testing.T, core testCore, s *BehaviourState, cfg config.BehaviourConfig) *BehaviourService {
