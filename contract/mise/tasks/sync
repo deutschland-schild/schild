@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Copy the schemas into the Go library, bundle the agent API document"
+set -euo pipefail
+
+mkdir -p schema/files/config
+rm -f schema/files/*.schema.json schema/files/config/*.schema.json
+cp ../contracts/*.schema.json schema/files/
+cp ../contracts/config/*.schema.json schema/files/config/
+cp ../contracts/audit-actions.json audit/actions.json
+go run ./cmd/genagentspec

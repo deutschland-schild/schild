@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Go and Python agree on every contract vector"
+#MISE depends=[':python']
+set -euo pipefail
+
+scratch=../contracts/.check
+mkdir -p "$scratch"
+go test ./schema ./testkeys ./vectors
+go run ./cmd/contracts-check -contracts ../contracts -out "$scratch/go.json"
+../.venv/bin/python -I ../contracts/tools/crosscheck.py --contracts ../contracts --go "$scratch/go.json" --out "$scratch/python.json"
+echo "contract: OK (Go and Python agree on all vectors)"

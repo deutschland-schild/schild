@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Make the golden vectors and test keys again (deterministic)"
+#MISE depends=[':sync']
+set -euo pipefail
+
+go run ./cmd/genvectors -out ../contracts
