@@ -26,7 +26,7 @@ The features:
 | What decides about a request | `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`, `waf` |
 | What others are built on | `storage` (`schild.db`; `store`: SQLite, `retention`: what deletes old data, `diskbudget`: the space on the disk), `events` (writes what happened), `audit_log` (who changed what), `metrics` (the counters for Prometheus), `jobs` (what is done once per period, in a group by one gateway for all), `cluster` (this gateway as a node of its group) |
 | APIs on listeners of their own | `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
-| Knowledge and reports | `bots`, `geo`, `monitoring`, `servercheck`, `export`, `released_clients` (whom the operator let in again), `dynamic_routes` (websites added while the gateway runs) |
+| Knowledge and reports | `bots`, `certificates` (what of a Caddyfile stands in the way of a certificate), `geo`, `monitoring`, `servercheck`, `export`, `released_clients` (whom the operator let in again), `dynamic_routes` (websites added while the gateway runs) |
 | Commands only | `preflight` (`schild preflight` and the checks of `schild run`), `setup_wizard` (`schild init`), `status_command` (`schild status` and `schild health`). Their `caddymodule` registers a command, and they have no service |
 
 `waf_crowdsec` is a part of `waf` in a folder of its own, and no module yet.
@@ -193,7 +193,7 @@ asks lies in the folder of that feature, also when the hot path asks it.
   `impl/for_caddy_config.go` of each feature: `hot_path` keeps every backend behind `schild`,
   `cluster` shares the certificates, `accesslock` keeps the routes of a locked website, and `waf`
   refuses two different `rules` of one website. `servercheck` warns about log files that Caddy
-  does not rotate. A Caddy
+  does not rotate, and `certificates` refuses `acme_server` and warns about a DNS token. A Caddy
   built with the plugin can run sites that schild does not know. For such a config a factory is
   only asked whether it may be loaded now (`modules.ChecksUnknownSites`).
 - *Changes wait during a reload.* A service whose changes must not fall between the check of a

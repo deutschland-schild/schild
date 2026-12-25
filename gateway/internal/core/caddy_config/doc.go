@@ -16,8 +16,7 @@
 //     a site block on another port.
 //  3. Let Caddy's own adapter make JSON of both, and set the root of the certificate storage.
 //  4. Let every module change its part (modules.ChangesCaddyConfig).
-//  5. Refuse Caddy's ACME server, close the admin API, and give each site the name of its
-//     website.
+//  5. Close the admin API, and give each site the name of its website.
 //  6. Let every module check the result, also against the config that runs
 //     (modules.ChecksCaddyConfig). So schild.hot_path sees whether a site lost the handler
 //     schild.
@@ -34,9 +33,9 @@
 //   - The gateway goes the same way once more with the text it finds in the config
 //     (Caddyfile), and refuses a config that comes out different (ConfigFor.CheckCaddyfileOf).
 //     What it compares with the config that runs lies in RunningConfig.
-//   - The rules of the core are few: the admin API, no ACME server, the root of the
-//     certificate storage, the addresses. Every other rule belongs to a module and lies in
-//     its impl/for_caddy_config.go.
+//   - The rules of the core are few: the admin API, the root of the certificate storage, the
+//     addresses. Every other rule belongs to a module and lies in its
+//     impl/for_caddy_config.go.
 //   - The report of a Caddyfile (Ingress.Check) lists the sites as the operator wrote them,
 //     so it is read before a module changes the config (site_routes).
 //   - The commands of the host that work next to the gateway read their settings here too

@@ -357,10 +357,13 @@ status.example {
   | --- | --- |
   | No backend without `schild` | `hot_path`: it is its guarantee, and `schild off` is its directive |
   | The wrapper around the connections in every server; 0-RTT off; `Server` and `Via` hidden | `hot_path` |
-  | The admin API on a private socket only; `acme_server` refused; the default of the storage root; addresses and sockets | core |
+  | The admin API on a private socket only; the default of the storage root; addresses and sockets | core |
+  | `acme_server` refused; a DNS token that cannot be used | `certificates` (decided on 2026-12-25, before: core and `preflight`) |
+  | Two different `rules` of one website | `waf` (2026-12-25, before: core) |
+  | Log files that Caddy does not rotate | `servercheck` (2026-12-25, before: core) |
   | Shared storage, ticket keys, the grace period at the end, PROXY protocol | `cluster` |
   | A locked website keeps its routes | `accesslock` |
-  | Findings about the host (log rotation, DNS token) | their owners, through `preflight` |
+  | Findings about the host | their owners, through `preflight` |
 
 - **Dynamic routes** go the same way. They are a table in `schild.db`; the file `routes.json` goes. The factory of `dynamic_routes` opens the table for reading, makes site blocks from it and gives them in step 2. A changed route triggers a reload.
 - **A reload loses no request:** the listening socket stays the same over every change of the config. The code lies in `feature/hot_path/impl/reload_socket`.

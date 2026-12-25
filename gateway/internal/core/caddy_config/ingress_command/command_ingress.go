@@ -149,14 +149,6 @@ func validateProvisioning(ing *caddy_config.Ingress, dataDir string) error {
 		return refuse("Caddy provisioning", "schild would not start", []string{"caddy: " + err.Error()})
 	}
 	fmt.Printf("caddy provisioning: valid (caddy %s)\n", caddymodule.CaddyVersion())
-	// Caddy takes a DNS provider without a token; the first order would
-	// find out.
-	if bad := caddy_config.DNSTokenProblems(ing.JSON); len(bad) > 0 {
-		for _, p := range bad {
-			fmt.Printf("  REFUSE    %s\n", p)
-		}
-		return refuse("DNS provider", "schild would start, serve the certificates it holds and obtain or renew none that needs this token", bad)
-	}
 	return nil
 }
 

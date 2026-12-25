@@ -117,6 +117,8 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 
 ### Operation
 
+- `schild ingress validate` warns about an empty or unreadable API token of a DNS provider, as `schild run` does. Before, it refused the Caddyfile. The warning also comes with `--adapt-only`.
+- The refusal of `acme_server` and the check of the DNS token lie in the new module `schild.certificates`. It is in every released binary and image and in `caddyplugin/standard`. A build of your own without it does neither.
 - `schild ingress validate` no longer prints a logrotate rule for a log with `roll_disabled`. It still warns, and `schild check` proposes the rule (`logs.logrotate_config`).
 - `schild reload` takes changes of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
 - A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health_listen`, the modules `cluster`, `monitoring` and `waf`, the limits of `hot_path`, `audit_log.stream`, and `raw_ip_days` and `events_days` of `storage.retention`. Which modules run is fixed too.

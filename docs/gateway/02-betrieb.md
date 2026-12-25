@@ -393,7 +393,7 @@ Let's Encrypt prüft normalerweise über Port 80 oder 443, ob dir eine Domain ge
    }
    ```
 
-5. **Prüfen:** `sudo -u schild schild ingress validate` lehnt ein fehlendes, leeres oder nicht lesbares Token ab. Ob Hetzner es annimmt, zeigt erst die erste Ausstellung.
+5. **Prüfen:** `sudo -u schild schild ingress validate` warnt bei einem fehlenden, leeren oder nicht lesbaren Token. Ob Hetzner es annimmt, zeigt erst die erste Ausstellung.
 
 Liegt die Zone deiner Website selbst in dem Projekt, lässt du den CNAME und die Zeile `dns_challenge_override_domain` weg. Wer das Token hat, kann dann aber alle Einträge dieser Zone ändern. Auch mit der eigenen Zone kann jemand mit dem Token Zertifikate für die Namen holen, die dorthin verweisen.
 

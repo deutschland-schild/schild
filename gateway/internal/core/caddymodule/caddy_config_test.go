@@ -9,7 +9,7 @@ import (
 // out of them, imports this package, so these tests reach it through functions that
 // caddy_config_external_test.go sets.
 
-// hetznerTokenEnv is the variable of the token as core/caddy_config knows it.
+// hetznerTokenEnv is the variable of the token as feature/certificates knows it.
 const hetznerTokenEnv = "LIBDNS_HETZNER_TOKEN"
 
 type IngressOptions struct {

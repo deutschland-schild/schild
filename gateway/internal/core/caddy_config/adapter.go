@@ -82,9 +82,6 @@ func checkedForStart(path string, text []byte, dataDir string, loaded map[string
 	if err != nil {
 		return nil, warnings, fmt.Errorf("ingress: %w", err)
 	}
-	for _, p := range DNSTokenProblems(n.Ingress.JSON) {
-		warnings = append(warnings, p+"; schild serves the certificates it holds and obtains or renews none that needs this token")
-	}
 	if n.Websites.Err != nil {
 		warnings = append(warnings, "a Caddyfile block is no website (dropped), the other websites stay: "+n.Websites.Err.Error())
 	}

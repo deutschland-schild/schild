@@ -17,6 +17,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"         // schild.behaviour
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/caddymodule" // schild.blocked_addresses
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/bots/caddymodule"              // schild.bots
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/certificates/caddymodule"      // schild.certificates
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule"           // schild.cluster
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/caddymodule"          // schild.crawlers
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"         // schild.dashboard

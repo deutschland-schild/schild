@@ -67,8 +67,8 @@ func adaptCaddyfile(path string, body []byte) ([]byte, []string, error) {
 }
 
 // prepare adapts the Caddyfile of the operator, sets the storage root, lets the modules
-// change their part, refuses what the core refuses and disables the admin API: that comes
-// after the modules, so none of them can open it. body is the text in place of the file's
+// change their part and disables the admin API: that comes after the modules, so none of
+// them can open it. body is the text in place of the file's
 // (nil: the file), and imports stay relative to the file. Automatic HTTPS and the storage
 // checks stay as the Caddyfile says.
 func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
@@ -95,9 +95,6 @@ func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
 		return nil, err
 	}
 	ing.StorageRoot = storageRootAfter(m, root)
-	if hasHandler(m, "acme_server") {
-		return nil, errors.New("caddyfile: acme_server is not available under schild: a gateway obtains certificates and issues none (Caddy's ACME server parses keys and tokens that its clients send, through a library with known flaws, GHSA-mgcc-cww5-fp2q)")
-	}
 	if a, ok := m["admin"].(map[string]any); ok && a["disabled"] != true {
 		ing.Check.Warnings = append(ing.Check.Warnings, "the admin option of the Caddyfile is ignored: the Caddy admin API stays disabled under schild (changes of the Caddyfile: schild reload)")
 	}
@@ -136,30 +133,6 @@ func storageRootAfter(m map[string]any, was string) string {
 		return root
 	}
 	return ""
-}
-
-// hasHandler reports whether a handler of that name appears anywhere in the
-// adapted config: routes nest in subroutes, handle_response, errors and
-// named routes, so the whole tree is searched.
-func hasHandler(v any, name string) bool {
-	switch x := v.(type) {
-	case map[string]any:
-		if h, ok := x["handler"].(string); ok && h == name {
-			return true
-		}
-		for _, e := range x {
-			if hasHandler(e, name) {
-				return true
-			}
-		}
-	case []any:
-		for _, e := range x {
-			if hasHandler(e, name) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // Validate provisions the prepared config without starting it, as

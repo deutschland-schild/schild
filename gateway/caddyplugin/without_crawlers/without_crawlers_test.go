@@ -21,6 +21,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/bots/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/certificates/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule"

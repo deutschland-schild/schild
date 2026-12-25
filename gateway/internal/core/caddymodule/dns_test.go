@@ -16,7 +16,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -487,64 +486,6 @@ func TestHetznerProvider(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestDNSTokenProblems(t *testing.T) {
-	dir := t.TempDir()
-	good := embedded_caddy.WriteFile(t, dir, "good", testToken+"\n")
-	empty := embedded_caddy.WriteFile(t, dir, "empty", "\n")
-	spaced := embedded_caddy.WriteFile(t, dir, "spaced", testToken+" \n")
-	locked := embedded_caddy.WriteFile(t, dir, "locked", testToken)
-	if err := os.Chmod(locked, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("SCHILD_TEST_HETZNER", testToken)
-	t.Setenv(hetznerTokenEnv, "")
-	cases := []struct {
-		name, token, want string
-		root              bool // means nothing for root
-	}{
-		{name: "file", token: "{file." + good + "}"},
-		{name: "environment", token: "{env.SCHILD_TEST_HETZNER}"},
-		{name: "in the Caddyfile", token: testToken},
-		{name: "file missing", token: "{file." + dir + "/none}", want: "is empty"},
-		{name: "file empty", token: "{file." + empty + "}", want: "is empty"},
-		{name: "file not readable", token: "{file." + locked + "}", want: "is empty", root: true},
-		{name: "variable not set", token: "{env.SCHILD_TEST_HETZNER_NONE}", want: "is empty"},
-		{name: "space behind it", token: "{file." + spaced + "}", want: "a space or a line break"},
-	}
-	places := map[string]string{
-		"site":   "*.example.test {\n\ttls {\n\t\tdns hetzner %s\n\t}\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n",
-		"global": "{\n\tacme_dns hetzner %s\n}\n*.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n",
-		"dns":    "{\n\tdns hetzner %s\n}\n*.example.test {\n\ttls {\n\t\tdns\n\t}\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n",
-	}
-	for _, c := range cases {
-		for place, body := range places {
-			t.Run(c.name+" "+place, func(t *testing.T) {
-				if c.root && os.Geteuid() == 0 {
-					t.Skip("root reads everything")
-				}
-				got := strings.Join(DNSTokenProblems(adapt(t, fmt.Sprintf(body, c.token))), "; ")
-				if c.want == "" && got != "" || !strings.Contains(got, c.want) {
-					t.Fatalf("got %q, want %q", got, c.want)
-				}
-				if strings.Contains(got, testToken) {
-					t.Fatalf("the token is in %q", got)
-				}
-			})
-		}
-	}
-	t.Run("the module's own variable", func(t *testing.T) {
-		t.Setenv(hetznerTokenEnv, testToken)
-		if got := DNSTokenProblems(adapt(t, fmt.Sprintf(places["site"], "{env.SCHILD_TEST_HETZNER_NONE}"))); len(got) != 0 {
-			t.Fatalf("got %v", got)
-		}
-	})
-	t.Run("no provider", func(t *testing.T) {
-		if got := DNSTokenProblems(adapt(t, "example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")); len(got) != 0 {
-			t.Fatalf("got %v", got)
-		}
-	})
 }
 
 // TestDNSModules: the list of DNS modules is a decision (ADR-0014); a module
